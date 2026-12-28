@@ -92,7 +92,7 @@ describe('BusinessDocumentsPlugin', () => {
 		}
 	});
 
-	it('gives both ORMs its twelve tables, and no other', () => {
+	it('contributes its twelve tables, and no other', () => {
 		const entities = getEntitiesFromPlugins([BusinessDocumentsPlugin]);
 
 		expect(entities).toEqual([...BUSINESS_DOCUMENTS_ENTITIES]);
