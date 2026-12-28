@@ -49,7 +49,7 @@
 - [x] **T4**. Plugin scaffold `packages/plugins/time-off-policies` (package, project, tsconfig, jest, eslint, path
       mapping), `time-off-policies.plugin.ts`, `.features.ts` (`FEATURE_TIME_OFF_POLICIES`, default off),
       `.permissions.ts` (nine keys), `.settings.ts` (`timeOff.*`); registered in `apps/api/src/plugins.ts`. Files:
-      `packages/plugins/time-off-policies/{package.json,project.json,tsconfig.json,jest.config.ts,eslint.config.cjs,src/index.ts}`,
+      `packages/plugins/time-off-policies/{package.json,project.json,tsconfig.json,jest.config.ts,eslint.config.js,src/index.ts}`,
       `tp/{time-off-policies.plugin.ts,time-off-policies.module.ts,time-off-policies.features.ts,time-off-policies.permissions.ts,time-off-policies.settings.ts}`,
       `apps/api/src/plugins.ts`, `tsconfig.json`. Test: `tp/time-off-policies.plugin.spec.ts` plugin
       list spec; routes `404` with the feature off; no job or rule runs with it off.

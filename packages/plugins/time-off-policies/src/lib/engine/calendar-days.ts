@@ -23,10 +23,14 @@ export function addDays(day: CalendarDay, count: number): CalendarDay {
 	return new Date(utcMidnightOf(day) + count * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+/** How many days there are from `first` to `last`, both included; none when `last` is before `first`. */
+export function daysFrom(first: CalendarDay, last: CalendarDay): number {
+	return Math.max((utcMidnightOf(last) - utcMidnightOf(first)) / MS_PER_DAY + 1, 0);
+}
+
 /** The days from `first` to `last`, both included. */
 export function eachDay(first: CalendarDay, last: CalendarDay): CalendarDay[] {
-	const count = (utcMidnightOf(last) - utcMidnightOf(first)) / MS_PER_DAY + 1;
-	return Array.from({ length: Math.max(count, 0) }, (_day, index) => addDays(first, index));
+	return Array.from({ length: daysFrom(first, last) }, (_day, index) => addDays(first, index));
 }
 
 /** The day of a month and year; the last day of the month where it has fewer days, so 29 February is the 28th. */

@@ -417,6 +417,46 @@ describe('counting time off', () => {
 			expect(newYear.periods.map(({ year, amount }) => ({ year, amount }))).toEqual([{ year: 2026, amount: 6 }]);
 		});
 
+		it('counts an hour once where a shift runs into the shift of the next day', () => {
+			const workingHours = {
+				standard: NINE_TO_FIVE,
+				byDate: { '2026-11-02': NIGHT_SHIFT, '2026-11-03': [{ from: '04:00', to: '12:00' }] },
+				timeZone: 'UTC'
+			};
+			const amounts = (start: string, end: string, values: Partial<ITimeOffCount> = {}) =>
+				countHours(start, end, { workingHours, ...values }).days.map((day) => day.amount);
+
+			// The two hours both shifts hold belong to the night shift, which began first.
+			expect(amounts('2026-11-03T04:00:00Z', '2026-11-03T06:00:00Z')).toEqual([2, 0]);
+			// The night from Monday and the shift of Tuesday, 22:00 to 12:00: fourteen hours. The Sunday before is off.
+			expect(amounts('2026-11-02T22:00:00Z', '2026-11-03T12:00:00Z')).toEqual([8, 6]);
+			expect(amounts('2026-11-02T22:00:00Z', '2026-11-03T12:00:00Z', { policy: POLICY })).toEqual([1, 0.75]);
+			// Nobody works the night shift of a holiday, so the shift of the next day keeps all of its hours.
+			const calendars = {
+				...following(EVERY_DAY),
+				calendars: [{ ...EVERY_DAY, holidays: [holiday('2026-11-02')] }]
+			};
+			expect(amounts('2026-11-02T22:00:00Z', '2026-11-03T12:00:00Z', { calendars })).toEqual([0, 8]);
+		});
+
+		it('counts nothing for a window inside the hour the clock skips', () => {
+			const night = {
+				workingHours: { standard: [{ from: '02:30', to: '03:00' }], timeZone: 'Europe/Berlin' },
+				calendars: following(EVERY_DAY),
+				policy: HOURS_POLICY
+			};
+
+			// Sunday 29 March 2026: the clock in Berlin goes from 02:00 to 03:00.
+			const byHours = countHours('2026-03-28T23:00:00Z', '2026-03-29T10:00:00Z', night);
+			const wholeDay = count({ start: '2026-03-29', end: '2026-03-29' }, night);
+			for (const { total, days } of [byHours, wholeDay]) {
+				expect({ total, taken: days.filter((day) => day.hours !== 0 || day.amount !== 0) }).toEqual({
+					total: 0,
+					taken: []
+				});
+			}
+		});
+
 		it('counts the hours the clock really runs in a night it is set forward', () => {
 			const night = {
 				workingHours: { standard: NIGHT_SHIFT, timeZone: 'Europe/Berlin' },
@@ -572,6 +612,13 @@ describe('counting time off', () => {
 			expect(refusalOf(() => count({ start, end: end(MAX_COUNTED_DAYS + 1) }))?.code).toBe(
 				'TIME_OFF_RANGE_TOO_LONG'
 			);
+			// Hours are measured in the days they touch, not in rounds of 24 hours.
+			expect(
+				refusalOf(() => countHours(`${start}T09:00:00Z`, `${end(MAX_COUNTED_DAYS)}T16:00:00Z`))
+			).toBeUndefined();
+			expect(
+				refusalOf(() => countHours(`${start}T09:00:00Z`, `${end(MAX_COUNTED_DAYS + 1)}T08:00:00Z`))?.code
+			).toBe('TIME_OFF_RANGE_TOO_LONG');
 			expect(refusalOf(() => countHours('2026-01-01T09:00:00Z', '2126-01-01T09:00:00Z'))?.code).toBe(
 				'TIME_OFF_RANGE_TOO_LONG'
 			);

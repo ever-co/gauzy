@@ -9,14 +9,12 @@ import {
 	TimeOffUnitEnum
 } from '@gauzy/contracts';
 import { CalendarDay, calendarSpan } from '@gauzy/core';
-import { addDays, isCalendarDay } from './calendar-days';
+import { addDays, daysFrom, isCalendarDay } from './calendar-days';
 import { ICalendarSources, ICountingSubject, workingCalendarDays } from './calendar-resolution';
 import { IWorkingHours, WorkingHoursReader } from './hours';
 import { IEntitlementYear, roundedQuantity, splitByPeriod } from './period-split';
 import { requestedPortion, takenPartOfDay } from './portions';
 import { TimeOffCountError } from './time-off-count.error';
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** The most days one request is counted for, the limit of the core deduction: a guard against a mistyped year. */
 export const MAX_COUNTED_DAYS = 3 * 366;
@@ -61,10 +59,11 @@ function isCounted(day: CalendarDay): boolean {
 	return isCalendarDay(day) && day >= FIRST_COUNTED_DAY && day <= LAST_COUNTED_DAY;
 }
 
-function refuseUncountable(first: CalendarDay, last: CalendarDay, days: number): void {
+function refuseUncountable(first: CalendarDay, last: CalendarDay): void {
 	if (!isCounted(first) || !isCounted(last)) {
 		throw invalidRange();
 	}
+	const days = daysFrom(first, last);
 	if (days > MAX_COUNTED_DAYS) {
 		throw new TimeOffCountError(
 			TimeOffErrorCode.RANGE_TOO_LONG,
@@ -86,7 +85,7 @@ function countWholeDays({
 	if (!span) {
 		throw invalidRange();
 	}
-	refuseUncountable(span.first, span.last, span.days);
+	refuseUncountable(span.first, span.last);
 	const hoursReader = new WorkingHoursReader(workingHours);
 	return workingCalendarDays(span.first, span.last, subject, calendars).map((day) => {
 		const portion = requestedPortion(day.date, span, request);
@@ -104,7 +103,7 @@ function instantOf(value: Date | string): number {
 /**
  * A request between two times: each day takes the working hours between them, in hours or as the part of its own
  * working hours. A shift over midnight belongs to the day it starts on, so the day before the first one takes the rest
- * of its shift.
+ * of its shift. Where it runs into the shift of the next day, the hours they share are taken once, by the earlier one.
  */
 function countHours({ request, policy, subject, calendars, workingHours }: ITimeOffCount): ITimeOffCountedDay[] {
 	const from = instantOf(request.start);
@@ -115,10 +114,12 @@ function countHours({ request, policy, subject, calendars, workingHours }: ITime
 	const hoursReader = new WorkingHoursReader(workingHours);
 	const first = hoursReader.dayOf(from);
 	const last = hoursReader.dayOf(to - 1);
-	refuseUncountable(first, last, Math.ceil((to - from) / MS_PER_DAY));
+	refuseUncountable(first, last);
 
+	let countedUntil = from;
 	const countDay = (day: IWorkingCalendarDay): ITimeOffCountedDay => {
-		const hours = hoursReader.hoursBetween(day, from, to, policy.countsNonWorkingDays === true);
+		const { hours, until } = hoursReader.takenBetween(day, countedUntil, to, policy.countsNonWorkingDays === true);
+		countedUntil = until;
 		const partOfDay = hours > 0 ? hours / hoursReader.hoursOf(day.date) : 0;
 		const amount = policy.unit === TimeOffUnitEnum.HOURS ? hours : partOfDay;
 		return { ...day, portion: DayPortionEnum.FULL, hours, amount };

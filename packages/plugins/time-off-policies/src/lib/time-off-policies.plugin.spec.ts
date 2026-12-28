@@ -10,8 +10,6 @@ jest.mock('@gauzy/config', () => ({
 }));
 
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { getMetadataArgsStorage } from 'typeorm';
 import { GLOBAL_MODULE_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
 import { FeatureEnum } from '@gauzy/contracts';
@@ -39,15 +37,12 @@ function bootRegistry<T extends { onModuleInit(): void }>(Registry: new () => T)
 	return registry;
 }
 
-/** The table each of the entities is stored in. */
-function tablesOf(entities: unknown[]): (string | undefined)[] {
-	const { tables } = getMetadataArgsStorage();
-	return entities.map((entity) => tables.find((table) => table.target === entity)?.name);
-}
-
-/** The tables of the entities the plugin contributes, in the order it contributes them. */
+/** The table each entity the plugin contributes is stored in, in the order it contributes them. */
 function contributedTables(): (string | undefined)[] {
-	return tablesOf(getEntitiesFromPlugins([TimeOffPoliciesPlugin]));
+	const { tables } = getMetadataArgsStorage();
+	return getEntitiesFromPlugins([TimeOffPoliciesPlugin]).map(
+		(entity) => tables.find((table) => table.target === entity)?.name
+	);
 }
 
 describe('TimeOffPoliciesPlugin', () => {
@@ -67,24 +62,13 @@ describe('TimeOffPoliciesPlugin', () => {
 		expect([...contributedTables()].sort()).toEqual([...migrated].sort());
 	});
 
-	it('leaves out of the tenant archive what needs a balance, which the archive does not hold, and nothing else', () => {
-		const skipped = getEntitiesFromPlugins([TimeOffPoliciesPlugin]).filter((entity) => isExportSkipped(entity));
-		const needBalance = TIME_OFF_LEDGER_AND_ACCRUAL_TABLES.filter((table) =>
-			table.foreignKeys.some(({ references }) => references === 'time_off_balance')
-		);
-		const archive = readFileSync(
-			join(__dirname, '../../../../core/src/lib/export-import/repositories/repositories.service.ts'),
-			'utf8'
-		);
+	it('leaves out of the tenant archive what an import could not write with the ids of the new tenant', () => {
+		const exported = getEntitiesFromPlugins([TimeOffPoliciesPlugin]).filter((entity) => !isExportSkipped(entity));
 
-		expect(tablesOf(skipped).sort()).toEqual(needBalance.map((table) => table.name).sort());
-		expect(needBalance).toHaveLength(2);
-		// Once the archive holds the balances, their ledger and their accruals belong in it too.
-		expect(archive).toContain('repository: this.typeOrmTimeOffPolicyRepository');
-		expect(archive).not.toContain('TimeOffBalance');
+		expect(exported.map((entity) => entity.name)).toEqual([]);
 	});
 
-	it('lists a table after the ones it names, so that an import finds the rows they were given', () => {
+	it('lists a table after the ones it names', () => {
 		const order = contributedTables();
 		const early = TIME_OFF_LEDGER_AND_ACCRUAL_TABLES.flatMap((table) =>
 			table.foreignKeys

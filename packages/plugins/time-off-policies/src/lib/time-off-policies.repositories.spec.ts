@@ -148,6 +148,37 @@ describe('the repositories of the time-off policies plugin', () => {
 		}
 	});
 
+	it('store an amount with two decimals, written by either ORM', async () => {
+		const typeOrm = provided(TypeOrmTimeOffLedgerEntryRepository);
+		const entry = {
+			...scope(),
+			balanceId: ids['time_off_balance'],
+			employeeId: ids['employee'],
+			policyId: ids['time_off_policy'],
+			kind: LedgerEntryKindEnum.ACCRUAL,
+			amount: 1.005,
+			effectiveDate: '2026-02-28',
+			actorType: ActorTypeEnum.System
+		};
+
+		await typeOrm.save(typeOrm.create({ ...entry, idempotencyKey: 'rounded:1' }));
+		await provided(MikroOrmTimeOffLedgerEntryRepository).insert({
+			...entry,
+			id: randomUUID(),
+			createdAt: new Date(),
+			updatedAt: new Date(),
+			amount: -2.0833,
+			idempotencyKey: 'rounded:2'
+		});
+
+		const stored = await app
+			.get(DataSource)
+			.query(
+				`SELECT "amount" FROM "time_off_ledger_entry" WHERE "idempotencyKey" LIKE 'rounded:%' ORDER BY "idempotencyKey"`
+			);
+		expect(stored).toEqual([{ amount: 1.01 }, { amount: -2.08 }]);
+	});
+
 	it('refuse a second open assignment of a policy, and show the rule and the policies it gives in both ORMs', async () => {
 		const rules = provided(TypeOrmTimeOffAssignmentRuleRepository);
 		const assignments = provided(TypeOrmTimeOffPolicyAssignmentRepository);

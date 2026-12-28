@@ -15,6 +15,7 @@ import {
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
+	SkipExport,
 	TenantOrganizationBaseEntity,
 	TimeOffPolicy
 } from '@gauzy/core';
@@ -37,7 +38,11 @@ export function openAssignmentKey(employeeId: ID, policyId: ID): string {
 /**
  * An employee under a time-off policy from a day on (`time_off_policy_assignment`). The policy's list of employees,
  * which the core module reads, holds the open ones.
+ *
+ * Left out of the tenant archive: an import gives the employee and the policy new ids and copies `liveKey` as it is, so
+ * the key would no longer stop a second open assignment. The archive holds the policy's list of employees.
  */
+@SkipExport()
 @MultiORMEntity('time_off_policy_assignment', { mikroOrmRepository: () => MikroOrmTimeOffPolicyAssignmentRepository })
 @ColumnIndex('UQ_time_off_policy_assignment_tenant_live', ['tenantId', 'liveKey'], { unique: true })
 @ColumnIndex('IDX_time_off_policy_assignment_policy_start', ['policyId', 'startDate'])

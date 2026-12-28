@@ -124,8 +124,9 @@ flowchart LR
   (encashments, claims, claim days), `1791000097140-CreateTimeOffCoverTables` (proposals). Permissions, role grants, feature and
   settings are contributions; `1791000097190-SeedTimeOffPoliciesFeature` and
   `1791000097195-SeedTimeOffPoliciesRolePermissions` give existing tenants the feature row, switched off, and the grants.
-- The ledger entries and the accrual lines stay out of the tenant archive while it holds no balances: an import could not
-  name the balance they need.
+- The four tables of the first migration stay out of the tenant archive until an import can write them for a new tenant:
+  the archive holds no balances, which ledger entries and accrual lines need, and an import keeps the old ids inside
+  `policies` of a rule and `liveKey` of an assignment. The tasks that first write these tables decide what to add.
 - Idempotent, additive, per dialect; open-assignment uniqueness through `liveKey` on all dialects. The opening ledger
   entries and the first assignments mirroring today's `time_off_policy_employee` rows (source `MANUAL`, so no
   assignment rule ever ends them) are written by the feature-enable handler per tenant (FR-15), not by a migration.

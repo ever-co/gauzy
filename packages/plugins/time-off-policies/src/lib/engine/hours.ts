@@ -34,6 +34,13 @@ interface IDayHours {
 	hours: number;
 }
 
+/** What a request takes of the working time of one day. */
+export interface ITakenHours {
+	hours: number;
+	/** The instant the taken time ends at; the first of the two instants when nothing is taken. */
+	until: number;
+}
+
 const MS_PER_HOUR = 60 * 60 * 1000;
 const DEFAULT_START_TIME = '09:00';
 const DEFAULT_HOURS_PER_DAY = 8;
@@ -119,29 +126,38 @@ export class WorkingHoursReader {
 		return this.read(day).hours;
 	}
 
+	/** What is taken of the working time of a day between two instants. */
+	takenBetween(day: IWorkingCalendarDay, from: number, to: number, countsNonWorkingDays: boolean): ITakenHours {
+		const worked = this.workedOn(day, countsNonWorkingDays);
+		const taken = within(worked.intervals, from, to);
+		return { hours: Math.min(lengthOf(taken), worked.hours), until: taken[taken.length - 1]?.to ?? from };
+	}
+
 	/**
-	 * The working hours of a day between two instants. Only the half that is worked counts on a half holiday, and
-	 * nothing on a rest day or a holiday, unless the policy counts non-working days.
+	 * The working time of a day that counts: only the half that is worked on a half holiday, and nothing on a rest day
+	 * or a holiday, unless the policy counts non-working days.
 	 */
-	hoursBetween(day: IWorkingCalendarDay, from: number, to: number, countsNonWorkingDays: boolean): number {
+	private workedOn(day: IWorkingCalendarDay, countsNonWorkingDays: boolean): IDayHours {
 		const { intervals, hours } = this.read(day.date);
 		if (countsNonWorkingDays || day.kind === WorkingDayKindEnum.WORKING_DAY) {
-			return Math.min(lengthOf(within(intervals, from, to)), hours);
+			return { intervals, hours };
 		}
-		if (day.kind !== WorkingDayKindEnum.HALF_HOLIDAY || intervals.length === 0) {
-			return 0;
+		if (day.kind !== WorkingDayKindEnum.HALF_HOLIDAY) {
+			return { intervals: [], hours: 0 };
 		}
 		const middle = middleOf(intervals);
 		const worked =
 			day.holidayPortion === DayPortionEnum.FIRST_HALF
 				? within(intervals, middle, Number.POSITIVE_INFINITY)
 				: within(intervals, Number.NEGATIVE_INFINITY, middle);
-		return Math.min(lengthOf(within(worked, from, to)), hours / 2);
+		return { intervals: worked, hours: hours / 2 };
 	}
 
 	private read(day: CalendarDay): IDayHours {
 		const shift = this.hours.byDate?.[day];
-		const intervals = joined((shift ?? this.hours.standard).map((window) => this.instantsOf(day, window)));
+		const windows = (shift ?? this.hours.standard).map((window) => this.instantsOf(day, window));
+		// A window inside the hour the clock skips in spring would end before it starts: nobody works it.
+		const intervals = joined(windows.filter(({ from, to }) => to > from));
 		const length = lengthOf(intervals);
 		const limit = shift ? null : this.hours.standardHoursPerDay;
 		return { intervals, hours: limit ? Math.min(length, limit) : length };
