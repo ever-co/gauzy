@@ -451,7 +451,7 @@ export interface IDocumentFileKind {
 	extractText?(document: IDocument): Promise<string>;
 	/** An image of the file. */
 	thumbnail?(document: IDocument): Promise<Uint8Array>;
-	/** The client route that opens a file, with `:id` for the document. */
+	/** The client route that opens a file, with `:id`, a path segment of its own, for the document. */
 	openRoute: string;
 	/** The kind brings its own co-editing logic to the live server. */
 	live?: boolean;

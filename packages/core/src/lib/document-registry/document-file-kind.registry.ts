@@ -30,7 +30,7 @@ function declarationOf(kind: IDocumentFileKind): IDocumentFileKind {
 	if (kind.canCreate && !kind.createBlank) {
 		throw new Error(`The document file kind "${kind.key}" can be created, so it needs createBlank.`);
 	}
-	if (!kind.openRoute.startsWith('/') || !kind.openRoute.includes(':id')) {
+	if (!kind.openRoute.startsWith('/') || !kind.openRoute.split('/').includes(':id')) {
 		throw new Error(
 			`The document file kind "${kind.key}" needs a route that opens one document, such as "/pages/sheets/:id".`
 		);

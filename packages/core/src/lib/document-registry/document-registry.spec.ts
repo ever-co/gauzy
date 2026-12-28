@@ -94,9 +94,16 @@ describe('document file kinds', () => {
 		['a blank file it cannot make', { canCreate: true }, 'needs createBlank'],
 		['an extension with its dot', { extensions: ['.svg'] }, 'without the dot'],
 		['a malformed content type', { mimeTypes: ['svg'] }, 'is not a lower-case content type'],
-		['a route without the document', { openRoute: '/pages/drawings' }, 'needs a route that opens one document']
+		['a route without the document', { openRoute: '/pages/drawings' }, 'needs a route that opens one document'],
+		['a route with another parameter', { openRoute: '/pages/drawings/:identifier' }, 'needs a route that opens one']
 	])('refuse %s', (_name, parts, message) => {
 		expect(() => registerDocumentFileKinds([drawing(parts)])).toThrow(message);
+	});
+
+	it('may have more of the route after the document', () => {
+		registerDocumentFileKinds([drawing({ openRoute: '/pages/drawings/:id/edit' })]);
+
+		expect(documentFileKindOf('drawing').openRoute).toBe('/pages/drawings/:id/edit');
 	});
 
 	it('cannot be changed by who registered them or who reads them', () => {
