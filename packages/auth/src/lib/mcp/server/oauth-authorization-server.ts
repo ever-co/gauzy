@@ -1073,6 +1073,10 @@ export class OAuth2AuthorizationServer {
 				return res.status(500).json({ error: 'Session not available' });
 			}
 
+			// What the person came to authorize, kept over the renewal of the session.
+			const { oauthParams } = req.session as any;
+			await this.renewSession(req);
+
 			const session = req.session as any;
 			session.user = user;
 			session.isAuthenticated = true;
@@ -1080,9 +1084,8 @@ export class OAuth2AuthorizationServer {
 			this.securityLogger.info('User authenticated successfully', { userId: user.userId, email: user.email });
 
 			// Check if we have stored OAuth parameters from the original authorization request
-			if (session.oauthParams) {
+			if (oauthParams) {
 				// Restore the original OAuth authorization URL with all parameters
-				const oauthParams = session.oauthParams;
 				const authUrl = new URL(this.config.authorizationEndpoint, this.config.baseUrl);
 
 				// Add all OAuth parameters back to the authorization URL
@@ -1093,9 +1096,6 @@ export class OAuth2AuthorizationServer {
 				if (oauthParams.state) authUrl.searchParams.set('state', oauthParams.state);
 				if (oauthParams.code_challenge) authUrl.searchParams.set('code_challenge', oauthParams.code_challenge);
 				if (oauthParams.code_challenge_method) authUrl.searchParams.set('code_challenge_method', oauthParams.code_challenge_method);
-
-				// Clear the stored OAuth parameters
-				delete session.oauthParams;
 
 				this.securityLogger.debug(`Redirecting to authorization with restored OAuth params: ${authUrl.toString()}`);
 				return res.redirect(authUrl.toString());
@@ -1109,6 +1109,24 @@ export class OAuth2AuthorizationServer {
 			this.securityLogger.error('Login error:', error);
 			res.redirect(`${this.config.loginEndpoint}?error=server_error`);
 		}
+	}
+
+	/**
+	 * Gives the request a new, empty session under a new id. A sign-in never keeps the id the browser arrived with:
+	 * whoever knew that id would share the signed-in session.
+	 *
+	 * @param req The request of the sign-in.
+	 */
+	private async renewSession(req: Request): Promise<void> {
+		await new Promise<void>((resolve, reject) => {
+			req.session.regenerate((error: unknown) => {
+				if (error) {
+					reject(error);
+					return;
+				}
+				resolve();
+			});
+		});
 	}
 
 	/**
