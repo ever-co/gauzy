@@ -22,6 +22,8 @@ export interface SessionData {
 	ipAddress?: string;
 	userAgent?: string;
 	loginSource: 'api' | 'websocket' | 'http';
+	/** Who the session belongs to once a request with an OAuth token used it */
+	oauthOwner?: string;
 }
 
 export interface ConnectionData {

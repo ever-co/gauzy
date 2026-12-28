@@ -362,6 +362,20 @@ export class SessionManager {
 	}
 
 	/**
+	 * Whether the caller of this OAuth token may use the session: it belongs to the first one that does, as its tools
+	 * run with the Gauzy login made in it. A token that names nobody is not told apart.
+	 */
+	public admitsTokenOf(sessionId: string, caller: { subject?: string; clientId?: string }): boolean {
+		const session = this.getSession(sessionId);
+		const owner = caller.subject ? `subject:${caller.subject}` : caller.clientId && `client:${caller.clientId}`;
+		if (!session || !owner) {
+			return true;
+		}
+		session.oauthOwner ??= owner;
+		return session.oauthOwner === owner;
+	}
+
+	/**
 	 * Get all active sessions for a user
 	 */
 	public getUserSessions(userId: string): SessionData[] {

@@ -412,6 +412,7 @@ export class WebSocketTransport {
 		});
 
 		// OAuth bearer token: required unless the caller is on this machine and sends none (loopback desktop mode)
+		let tokenOwner: { subject?: string; clientId?: string } = {};
 		if (this.tokenValidator) {
 			const bearerToken = this.extractBearerToken(request);
 			if (bearerToken) {
@@ -424,6 +425,7 @@ export class WebSocketTransport {
 					refuse(1008, 'Invalid token');
 					return;
 				}
+				tokenOwner = validation;
 				connection.bearerToken = bearerToken;
 				connection.tokenScopes = Array.isArray(validation.scopes) ? validation.scopes : [];
 				connection.collaborationOnly = !!validation.collaborationOnly;
@@ -446,6 +448,11 @@ export class WebSocketTransport {
 						origin: request.headers.origin
 					});
 
+					if (validation.valid && !sessionManager.admitsTokenOf(sessionId, tokenOwner)) {
+						logger.warn('WebSocket connection rejected: the session belongs to another account');
+						refuse(1008, 'This session belongs to another account. Create a new session.');
+						return;
+					}
 					if (validation.valid) {
 						connection.sessionId = sessionId;
 						connection.userContext = validation.userContext;

@@ -431,9 +431,10 @@ export class HttpTransport {
 			optional: false,
 			isLocalCaller: (req) => this.callerIsLocal(req)
 		});
+		const protection = authMiddleware ? [authMiddleware, this.refuseSessionOfAnother] : [];
 
 		// MCP Protocol endpoint - POST for requests (protected)
-		this.app.post('/sse', ...(authMiddleware ? [authMiddleware] : []), async (req: AuthorizedRequest, res) => {
+		this.app.post('/sse', ...protection, async (req: AuthorizedRequest, res) => {
 			try {
 				await this.handleMcpRequest(req, res);
 			} catch (error) {
@@ -446,7 +447,7 @@ export class HttpTransport {
 		});
 
 		// Server-Sent Events endpoint for streaming (protected)
-		this.app.get('/sse/events', ...(authMiddleware ? [authMiddleware] : []), (req: AuthorizedRequest, res) => {
+		this.app.get('/sse/events', ...protection, (req: AuthorizedRequest, res) => {
 			try {
 				this.handleMcpEventStream(req, res);
 			} catch (error) {
@@ -463,6 +464,22 @@ export class HttpTransport {
 			this.setupSessionRoutes();
 		}
 	}
+
+	private readonly refuseSessionOfAnother = (
+		req: AuthorizedRequest,
+		res: express.Response,
+		next: express.NextFunction
+	): void => {
+		const { sessionId, tokenInfo } = req;
+		if (sessionId && tokenInfo && !sessionManager.admitsTokenOf(sessionId, tokenInfo)) {
+			res.status(403).json({
+				error: 'Forbidden',
+				message: 'This session belongs to another account. Create a new session.'
+			});
+			return;
+		}
+		next();
+	};
 
 	private setupSessionRoutes() {
 		// Rate limiting for session endpoints
