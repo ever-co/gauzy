@@ -20,6 +20,9 @@ import { defaultStoredFileName } from '../helpers/stored-file-name';
 // Retrieve Cloudinary configuration from the environment
 const { cloudinary } = environment;
 
+/** The account a call to Cloudinary is made with. */
+type CloudinaryAccount = Pick<ConfigOptions, 'cloud_name' | 'api_key' | 'api_secret'>;
+
 export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 	public readonly name = FileStorageProviderEnum.CLOUDINARY;
 	private readonly logger = new Logger(CloudinaryProvider.name);
@@ -61,39 +64,36 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 	}
 
 	/**
-	 * Retrieves and configures a Cloudinary instance based on the provided configuration.
-	 * The configuration includes cloud_name, api_key, api_secret, and secure settings.
+	 * The Cloudinary account of the request's tenant, to pass with each call.
 	 *
-	 * @returns ConfigOptions | undefined - The Cloudinary configuration object or undefined in case of an error.
+	 * The SDK can hold an account too, but only one for the whole process: set there, the account of one tenant would
+	 * serve the calls of every other. Without a complete account nothing is passed, so the SDK uses the installation's
+	 * `CLOUDINARY_URL` or refuses the call.
+	 *
+	 * @param request - The request the call is made for. The current one by default.
+	 * @returns The account, or undefined when cloud_name, api_key or api_secret is not configured.
 	 */
-	private getCloudinaryInstance(): ConfigOptions | undefined {
-		try {
-			// Set the Cloudinary configuration based on the current instance's settings
-			this.setCloudinaryConfiguration();
+	private getCloudinaryAccount(request?: Request): CloudinaryAccount | undefined {
+		this.setCloudinaryConfiguration(request);
 
-			if (this.config.cloud_name && this.config.api_key && this.config.api_secret) {
-				// Use cloudinary.config to set the Cloudinary configuration
-				return cloudinaryV2.config({
-					cloud_name: this.config.cloud_name,
-					api_key: this.config.api_key,
-					api_secret: this.config.api_secret,
-					secure: this.config.secure
-				});
-			} else {
-				// Log a warning if any of the required Cloudinary settings are missing
-				this.logger.warn('Missing Cloudinary settings: cloud_name, api_key, or api_secret is not configured');
-			}
-		} catch (error) {
-			// Log any errors that occur during the process
-			this.logger.error(`Error while retrieving ${FileStorageProviderEnum.CLOUDINARY} instance`);
+		const { cloud_name, api_key, api_secret } = this.config;
+		const isComplete = Boolean(cloud_name && api_key && api_secret);
+
+		if (!isComplete) {
+			this.logger.warn('Missing Cloudinary settings: cloud_name, api_key, or api_secret is not configured');
+			return undefined;
 		}
+
+		return { cloud_name, api_key, api_secret };
 	}
 
 	/**
 	 * Sets Cloudinary configuration by updating the existing configuration with values from the current request's tenant settings.
 	 * The function uses default values and trims/validates the obtained settings before updating the configuration.
+	 *
+	 * @param forRequest - The request to read the settings from. The current one by default.
 	 */
-	setCloudinaryConfiguration(): void {
+	setCloudinaryConfiguration(forRequest?: Request): void {
 		// Use the default configuration as a starting point. Never the previous request's configuration: the
 		// provider is shared, and a tenant without settings of its own would get the last tenant's account.
 		this.config = {
@@ -101,7 +101,7 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 		};
 
 		try {
-			const request = RequestContext.currentRequest();
+			const request = forRequest ?? RequestContext.currentRequest();
 
 			if (request) {
 				const settings = request['tenantSettings'];
@@ -158,12 +158,9 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 		const { dest, filename, prefix = 'file' } = options;
 
 		try {
-			/** Get cloudinary instance */
-			this.getCloudinaryInstance();
-
-			return new CloudinaryStorage({
+			const storage = new CloudinaryStorage({
 				cloudinary: cloudinaryV2,
-				params: (_req: Request, file: Express.Multer.File) => {
+				params: (req: Request, file: Express.Multer.File) => {
 					// Extract file format from original name
 					const format = file.originalname.split('.').pop();
 
@@ -194,10 +191,18 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 					return {
 						public_id,
 						folder,
-						format: safeFormat
+						format: safeFormat,
+						...this.getCloudinaryAccount(req)
 					};
 				}
 			});
+
+			// The library removes the file of a refused upload without the options of `params`, so without an account.
+			storage._removeFile = (req: Request, file: Express.Multer.File, callback: (error: Error) => void) => {
+				this.destroyFile(file.filename, { invalidate: true }, callback, req);
+			};
+
+			return storage;
 		} catch (error) {
 			this.logger.error(`Error while creating ${FileStorageProviderEnum.CLOUDINARY} storage engine`);
 			return null;
@@ -304,7 +309,7 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 
 			// Create an upload stream to Cloudinary
 			const stream = cloudinaryV2.uploader.upload_stream(
-				{ public_id },
+				{ public_id, ...this.getCloudinaryAccount() },
 				(error: UploadApiErrorResponse, result: UploadApiResponse) => {
 					if (error) {
 						// Reject the promise with the error if the upload fails
@@ -337,7 +342,7 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 	async deleteFile(file: string): Promise<void> {
 		return new Promise((resolve, reject) => {
 			// Use the Cloudinary v2 SDK for better compatibility and features
-			cloudinaryV2.uploader.destroy(file, (error: any, result: any) => {
+			this.destroyFile(file, {}, (error: any, result: any) => {
 				if (error) {
 					// Reject the promise with the error if deletion fails
 					reject(error);
@@ -347,6 +352,24 @@ export class CloudinaryProvider extends Provider<CloudinaryProvider> {
 				}
 			});
 		});
+	}
+
+	/**
+	 * Removes a file from the account of the request's tenant.
+	 *
+	 * @param publicId - The identifier of the file to remove
+	 * @param options - The options of the removal
+	 * @param callback - Called with the answer of Cloudinary
+	 * @param request - The request the file is removed for. The current one by default.
+	 */
+	private destroyFile(
+		publicId: string,
+		options: { invalidate?: boolean },
+		callback: (error: any, result?: any) => void,
+		request?: Request
+	): void {
+		const optionsWithAccount = { ...options, ...this.getCloudinaryAccount(request) };
+		cloudinaryV2.uploader.destroy(publicId, optionsWithAccount, callback);
 	}
 
 	/**
