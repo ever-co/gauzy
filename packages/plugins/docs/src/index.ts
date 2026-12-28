@@ -5,6 +5,8 @@ export * from './lib/docs.plugin';
 export * from './lib/docs.module';
 export * from './lib/docs.config';
 export * from './lib/docs.constants';
+export * from './lib/docs.permissions';
+export * from './lib/docs.settings';
 
 // Entities (exported for typing only — other plugins must not register them again)
 export * from './lib/entities';

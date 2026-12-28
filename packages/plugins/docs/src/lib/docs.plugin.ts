@@ -1,7 +1,10 @@
 import * as chalk from 'chalk';
 import { SeederModule, skipExport } from '@gauzy/core';
 import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy, IOnPluginSeedable } from '@gauzy/plugin';
+import { DOCS_MIGRATIONS } from './database/docs-migrations';
 import { DocsModule } from './docs.module';
+import { DOCS_PERMISSION_CONTRIBUTIONS } from './docs.permissions';
+import { DOCS_SETTING_CONTRIBUTIONS } from './docs.settings';
 import { ALL_DOC_ENTITIES, DocumentChunk, DocumentIndexState } from './entities';
 import { DocsCommentAnchorFieldResolver, DocsCommentAnchorResolver } from './graphql/docs-comment-anchor.resolver';
 import { docsSchemaExtensions } from './graphql/docs.schema';
@@ -38,6 +41,11 @@ skipExport(DocumentChunk, DocumentIndexState);
 	// "Metadata for entity DocumentInboundAddress not found". A hand-maintained duplicate of a list
 	// that already exists is a latent outage; there is now only one list.
 	entities: [...ALL_DOC_ENTITIES],
+	// The grants of the drive permissions for the tenants that exist; the hub's tables are migrated by core.
+	migrations: [...DOCS_MIGRATIONS],
+	// The drive (`FEATURE_DRIVE`): declared here, read by nothing until its routes arrive.
+	permissions: DOCS_PERMISSION_CONTRIBUTIONS,
+	settings: DOCS_SETTING_CONTRIBUTIONS,
 	// The comment anchors of pages (`Comment.documentAnchor`, `documentCommentAnchors`, set / remove), the REST routes' twins.
 	extensions: {
 		schema: docsSchemaExtensions,
