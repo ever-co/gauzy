@@ -35,6 +35,15 @@ export const CALLER_REFUSED_COLUMNS: Readonly<Record<string, readonly string[]>>
 };
 
 /**
+ * The text of a comment. The comment routes answer a comment by the rules of the record it is on, which no permission
+ * stands for, so nobody filters or sorts another record by it (an employee by the comments assigned to them): which
+ * rows come back would tell what a comment says. Its id, its record, its dates and its state are not listed.
+ */
+export const COMMENT_TEXT_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+	Comment: ['comment']
+};
+
+/**
  * Rate columns a caller may name in `where`, `order` or `select` only while holding {@link RATE_EDITOR_PERMISSION},
  * the right that sets them. Names of columns that are not on an entity yet take effect as soon as they are.
  */

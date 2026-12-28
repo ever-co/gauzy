@@ -3,6 +3,7 @@ import { EntityMetadata } from 'typeorm';
 import { RequestContext } from '../context/request-context';
 import {
 	CALLER_REFUSED_COLUMNS,
+	COMMENT_TEXT_COLUMNS,
 	EMPLOYEE_MONEY_COLUMNS,
 	EMPLOYEE_MONEY_READER_PERMISSIONS,
 	RATE_EDITOR_COLUMNS,
@@ -15,7 +16,8 @@ import { relationPathsOf } from './unowned-row-relations.helper';
 enum ColumnRestriction {
 	REFUSED = 'REFUSED',
 	RATE_EDITORS_ONLY = 'RATE_EDITORS_ONLY',
-	EMPLOYEE_MONEY_READERS_ONLY = 'EMPLOYEE_MONEY_READERS_ONLY'
+	EMPLOYEE_MONEY_READERS_ONLY = 'EMPLOYEE_MONEY_READERS_ONLY',
+	COMMENT_ROUTES_ONLY = 'COMMENT_ROUTES_ONLY'
 }
 
 interface RestrictedColumnUse {
@@ -43,6 +45,9 @@ const OPERATOR_PREFIX = '$';
 
 const DAILY_PLANS = 'dailyPlans';
 
+/** The text of a comment a read starts from, or of one in its thread, which is on the same record. */
+const TEXT_IN_OWN_THREAD = /^(?:(?:parent|replies)\.)*comment$/;
+
 /** Anything of a daily plan reached through a relation, but its id: that one only tells of a plan the caller names. */
 const DAILY_PLAN_CONTENT = /(?:^|\.)dailyPlans\.(?!id(?:\.|$))/;
 
@@ -55,7 +60,8 @@ const SAME_PLAN_OPERATORS = [...GROUPING_OPERATORS, '$not'];
 /**
  * Refuses a read whose caller-supplied `where`, `order` or `select` names a restricted column, at any depth through
  * relations: a credential column for every caller, a rate column for anyone without the right that sets rates, an
- * employee money column for anyone who does not see every employee's money. A filter or a sort through a relation that
+ * employee money column for anyone who does not see every employee's money. The text of a comment is refused to every
+ * caller in a filter or a sort of other records. A filter or a sort through a relation that
  * may be loaded only with a permission takes that permission too: the rows it keeps tell what the relation holds. One
  * through the daily plans, which are loaded without those of other people, is for a caller who reads every plan, or a
  * filter that names the caller's own employee beside what it asks of a plan.
@@ -67,7 +73,8 @@ const SAME_PLAN_OPERATORS = [...GROUPING_OPERATORS, '$not'];
  * @param metadata The metadata of the entity the read starts from.
  * @param read The find options about to be issued (`where`, `order` and `select` are inspected).
  * @param options See {@link CallerColumnCheckOptions}.
- * @throws BadRequestException when the caller names a credential column.
+ * @throws BadRequestException when the caller names a credential column, or filters or sorts other records by the text of
+ * a comment.
  * @throws ForbiddenException when the caller names a rate column without the right that sets rates, or an employee
  * money column without a right that sees every employee's money, or a relation without the permission to load it.
  */
@@ -90,7 +97,7 @@ export function assertCallerColumnsAllowed(
 	visitNode(metadata, read.order, [], uses, 0);
 	const selected: RestrictedColumnUse[] = [];
 	visitNode(metadata, read.select, [], selected, 0);
-	uses.push(...selected.filter((use: RestrictedColumnUse) => !isOwnRecordsMoneySelect(use)));
+	uses.push(...selected.filter((use: RestrictedColumnUse) => !isAnsweredSelect(use)));
 
 	for (const use of uses) {
 		const namedByCaller = callerPaths.some((callerPath: string) => pathsOverlap(use.path, callerPath));
@@ -207,6 +214,11 @@ function assertUseAllowed(use: RestrictedColumnUse): void {
 		throw new BadRequestException(`'${use.path}' cannot be used to filter, sort or select records.`);
 	}
 
+	if (use.restriction === ColumnRestriction.COMMENT_ROUTES_ONLY) {
+		assertFiltersCommentsThemselves(use);
+		return;
+	}
+
 	if (use.restriction === ColumnRestriction.EMPLOYEE_MONEY_READERS_ONLY) {
 		assertReadsEveryEmployeeMoney(use);
 		return;
@@ -218,6 +230,19 @@ function assertUseAllowed(use: RestrictedColumnUse): void {
 			`Filtering, sorting or selecting on '${use.path}' requires ${RATE_EDITOR_PERMISSION}.`
 		);
 	}
+}
+
+function assertFiltersCommentsThemselves(use: RestrictedColumnUse): void {
+	if (!TEXT_IN_OWN_THREAD.test(use.path)) {
+		throw new BadRequestException(
+			`'${use.path}' cannot be used to filter or sort other records. The comment routes answer the comments you may read, and filter them by their text.`
+		);
+	}
+}
+
+/** A select the answer already holds to what the caller may read. The comments loaded by a record are, one by one. */
+function isAnsweredSelect(use: RestrictedColumnUse): boolean {
+	return use.restriction === ColumnRestriction.COMMENT_ROUTES_ONLY || isOwnRecordsMoneySelect(use);
 }
 
 /**
@@ -404,6 +429,11 @@ function restrictionOf(entityName: string, column: string): ColumnRestriction | 
 	const employeeMoney = columnsOf(EMPLOYEE_MONEY_COLUMNS, entityName).includes(column);
 	if (employeeMoney) {
 		return ColumnRestriction.EMPLOYEE_MONEY_READERS_ONLY;
+	}
+
+	const commentText = columnsOf(COMMENT_TEXT_COLUMNS, entityName).includes(column);
+	if (commentText) {
+		return ColumnRestriction.COMMENT_ROUTES_ONLY;
 	}
 
 	return null;
