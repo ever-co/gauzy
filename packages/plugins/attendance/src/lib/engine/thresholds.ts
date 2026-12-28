@@ -15,7 +15,7 @@ type OptionalThresholds = { [Name in keyof IDayThresholds]?: number | null };
  *
  * No day asks for more than its own time, so a shift that is shorter than the standard day, or an hour shorter because
  * the clocks changed that night, can still be a full day. Where nobody set a threshold, coming and leaving within the
- * grace is a full day as well.
+ * grace is a full day as well. Half a day never asks for more than the full day, unless that one asks for no minimum.
  *
  * @param dayMinutes The paid time of the day.
  * @param graceMinutes The grace at its start and its end together.
@@ -33,9 +33,10 @@ export function thresholdsOf(
 		setFull == null
 			? Math.min(standardDayMinutes, Math.max(0, dayMinutes - graceMinutes))
 			: Math.min(setFull, dayMinutes);
+	const mostOfHalfDay = fullDayMinutes > 0 ? fullDayMinutes : dayMinutes;
 	return {
 		fullDayMinutes: Math.ceil(fullDayMinutes),
-		halfDayMinutes: Math.ceil(setHalf == null ? fullDayMinutes / 2 : Math.min(setHalf, dayMinutes))
+		halfDayMinutes: Math.ceil(setHalf == null ? fullDayMinutes / 2 : Math.min(setHalf, mostOfHalfDay))
 	};
 }
 

@@ -151,17 +151,21 @@ function readIn(next: IResolvedMark, state: IPairingState): void {
 }
 
 function readOut(next: IResolvedMark, state: IPairingState): void {
-	if (!state.openIn) {
-		state.result.unpaired.push(next);
+	const { openIn, openBreak, result } = state;
+	// Whoever leaves is on no break any more, so what comes next does not end one.
+	state.openIn = null;
+	state.openBreak = null;
+	if (openBreak) {
+		result.unpaired.push(openBreak);
+	}
+	if (!openIn) {
+		result.unpaired.push(next);
 		return;
 	}
-	if (state.openBreak) {
-		state.result.unfinishedBreaks.push(spanOf(state.openBreak, next));
-		state.result.unpaired.push(state.openBreak);
-		state.openBreak = null;
+	if (openBreak) {
+		result.unfinishedBreaks.push(spanOf(openBreak, next));
 	}
-	state.result.pairs.push(spanOf(state.openIn, next));
-	state.openIn = null;
+	result.pairs.push(spanOf(openIn, next));
 }
 
 function readBreakStart(next: IResolvedMark, state: IPairingState): void {

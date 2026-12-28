@@ -154,7 +154,7 @@ export enum AttendanceDayReasonEnum {
 	EARLY_DEPARTURE = 'EARLY_DEPARTURE',
 	/** Time worked above the day, or above the week's maximum. */
 	OVERTIME = 'OVERTIME',
-	/** Time worked above the day under a shift that allows no overtime: it is not counted as overtime. */
+	/** The same time under a shift that allows no overtime: it is not counted as overtime. */
 	OVERTIME_NOT_ALLOWED = 'OVERTIME_NOT_ALLOWED'
 }
 

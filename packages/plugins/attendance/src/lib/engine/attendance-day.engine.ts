@@ -17,7 +17,7 @@ import { earlyMinutes, lateMinutes } from './lateness';
 import { nightSpans } from './night';
 import { NO_OVERTIME, splitOvertime } from './overtime-split';
 import { IPairedMarks, IResolvedMark, pairMarks } from './pairing';
-import { recordedBreakMinutes, unpaidBreakLeft, workedSpans } from './summing';
+import { recordedBreakMinutes, uncountedMinutes, unpaidBreakLeft, workedSpans } from './summing';
 import { IDayHalves, bothHalves, halvesOfWorkingDay, measureDay, oneHalf } from './thresholds';
 
 /** The marks of a day by where they came from, each source paired on its own. */
@@ -201,14 +201,15 @@ function workedTimeOf(
 	{ checkIns, trackedTime, calendar }: IDaySources,
 	{ rules, fullMinutes }: IExpectedDay
 ): IWorkedTime {
+	const sources = [checkIns, trackedTime, calendar];
 	const spans = workedSpans(checkIns, rules.summing, [trackedTime, calendar]);
-	const recordedMinutes = recordedBreakMinutes(spans, [checkIns, trackedTime, calendar]);
 	const presentMinutes = minutesIn(spans);
-	const unpaidMinutes = unpaidBreakLeft(rules.unpaidBreakMinutes, recordedMinutes, presentMinutes, fullMinutes);
+	const uncounted = uncountedMinutes(spans, sources);
+	const unpaidMinutes = unpaidBreakLeft(rules.unpaidBreakMinutes, uncounted, presentMinutes, fullMinutes);
 	return {
 		spans,
 		workedMinutes: presentMinutes - unpaidMinutes,
-		breakMinutes: recordedMinutes + unpaidMinutes,
+		breakMinutes: recordedBreakMinutes(spans, sources) + unpaidMinutes,
 		unpaidMinutes
 	};
 }
@@ -276,10 +277,8 @@ function overtimeReasons(
 	weeklyMaximum: number | undefined
 ): Array<IAttendanceDayReason | null> {
 	const { OVERTIME, OVERTIME_NOT_ALLOWED } = AttendanceDayReasonEnum;
-	if (!rules.overtimeAllowed) {
-		return [reasonOf(OVERTIME_NOT_ALLOWED, dailyMinutes, expectedMinutes)];
-	}
-	return [reasonOf(OVERTIME, dailyMinutes, expectedMinutes), reasonOf(OVERTIME, weeklyMinutes, weeklyMaximum)];
+	const code = rules.overtimeAllowed ? OVERTIME : OVERTIME_NOT_ALLOWED;
+	return [reasonOf(code, dailyMinutes, expectedMinutes), reasonOf(code, weeklyMinutes, weeklyMaximum)];
 }
 
 /** The marks without their counterpart, in the order they were made. */

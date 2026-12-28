@@ -269,10 +269,29 @@ describe('buildAttendanceDay: missing check-ins', () => {
 		expect(codesOf(day)).toEqual([Reason.FULL_DAY, Reason.MISSING_CHECK_OUT]);
 	});
 
-	it('does not call a stretch a break when a mark inside it has no counterpart', () => {
-		const marks = [mark(IN, '08:00'), mark(OUT, '11:00'), mark(IN, '12:00'), mark(IN, '13:00'), mark(OUT, '16:00')];
+	it.each([
+		// Away from 11:00 to 12:00; from then on nobody knows.
+		['in', mark(IN, '12:00'), 60],
+		// Back at a time nobody knows; away again from 12:00 to 13:00.
+		['out', mark(OUT, '12:00'), 60],
+		['break end', mark(BREAK_END, '12:00'), 0]
+	])('calls only the known part a break when an %s inside it has no counterpart', (_name, single, breakMinutes) => {
+		const marks = [mark(IN, '08:00'), mark(OUT, '11:00'), single, mark(IN, '13:00'), mark(OUT, '16:00')];
 
-		expect(build(marks, { shift: DAY })).toMatchObject({ workedMinutes: 360, breakMinutes: 0 });
+		expect(build(marks, { shift: DAY })).toMatchObject({ workedMinutes: 360, breakMinutes });
+	});
+
+	it('does not take a check-in for the end of a break that somebody left the building from', () => {
+		const marks = [
+			mark(BREAK_START, '12:00'),
+			mark(OUT, '13:00'),
+			mark(UNSPECIFIED, '18:00'),
+			mark(UNSPECIFIED, '20:00')
+		];
+		const day = build(marks, { shift: DAY });
+
+		expect(day).toMatchObject({ workedMinutes: 120, breakMinutes: 0, lastOut: at('20:00') });
+		expect(codesOf(day)).toEqual([Reason.BELOW_HALF_DAY, Reason.UNPAIRED_BREAK, Reason.MISSING_CHECK_IN]);
 	});
 });
 
@@ -358,6 +377,42 @@ describe('buildAttendanceDay: several pairs and breaks', () => {
 			at: at('12:00'),
 			checkInId: 'BREAK_START 12:00'
 		});
+	});
+
+	it.each([
+		['an out', [mark(OUT, '12:00'), mark(OUT, '12:00:20'), mark(IN, '13:00')], 60],
+		['an in', [mark(OUT, '12:00'), mark(IN, '13:00'), mark(IN, '13:00:20')], 60],
+		['a break start', [mark(BREAK_START, '12:00'), mark(BREAK_START, '12:00:20'), mark(BREAK_END, '13:00')], 60],
+		['a break end', [mark(BREAK_START, '12:00'), mark(BREAK_END, '13:00'), mark(BREAK_END, '13:00:20')], 60],
+		// Nobody knows about the minute between the two.
+		['an out, as the minute turns', [mark(OUT, '12:00:50'), mark(OUT, '12:01:10'), mark(IN, '13:00')], 59]
+	])('takes no second break off when the badge is read twice for %s', (_name, lunch, breakMinutes) => {
+		const day = build([mark(IN, '08:00'), ...lunch, mark(OUT, '17:00')], {
+			shift: shift('08:00', '17:00', { unpaidBreakMinutes: 60 })
+		});
+
+		expect(day).toMatchObject({ workedMinutes: 480, breakMinutes, firstHalf: PRESENT, secondHalf: PRESENT });
+		expect(codesOf(day)).not.toContain(Reason.UNPAID_BREAK);
+	});
+
+	it.each([
+		['a break that ends as somebody leaves', [mark(BREAK_START, '16:00'), mark(BREAK_END, '17:00')], 480, 60],
+		['a break that never ended', [mark(BREAK_START, '14:00')], 360, 0]
+	])('takes no unpaid break off beside %s', (_name, last, workedMinutes, breakMinutes) => {
+		const day = build([mark(IN, '08:00'), ...last, mark(OUT, '17:00')], {
+			shift: shift('08:00', '17:00', { unpaidBreakMinutes: 60 })
+		});
+
+		expect(day).toMatchObject({ workedMinutes, breakMinutes });
+		expect(codesOf(day)).not.toContain(Reason.UNPAID_BREAK);
+	});
+
+	it('knows the break of somebody whose arrival is missing', () => {
+		const day = build([mark(BREAK_START, '12:00'), mark(IN, '12:30'), mark(OUT, '17:00')], {
+			shift: shift('08:00', '17:00', { unpaidBreakMinutes: 30 })
+		});
+
+		expect(day).toMatchObject({ workedMinutes: 270, breakMinutes: 30 });
 	});
 
 	it('alternates in and out whatever the terminal says, when the shift says so', () => {
@@ -575,6 +630,16 @@ describe('buildAttendanceDay: overtime', () => {
 		expect(day.reasons).toContainEqual({ code: Reason.OVERTIME_NOT_ALLOWED, minutes: 120, limitMinutes: 480 });
 	});
 
+	it('says so too for time above the weekly maximum alone', () => {
+		const day = build([mark(IN, '08:00'), mark(OUT, '16:00')], {
+			shift: shift('08:00', '16:00'),
+			week: { maxMinutes: 2400, regularMinutesBefore: 2000 }
+		});
+
+		expect(day).toMatchObject({ workedMinutes: 480, overtimeMinutes: 0 });
+		expect(day.reasons).toContainEqual({ code: Reason.OVERTIME_NOT_ALLOWED, minutes: 80, limitMinutes: 2400 });
+	});
+
 	it('adds what the rest of the day brings above the weekly maximum, and counts no minute twice', () => {
 		const day = build(marks, {
 			shift: shift('08:00', '16:00', { overtimeAllowed: true }),
@@ -640,6 +705,25 @@ describe('buildAttendanceDay: thresholds', () => {
 		const day = build(worked, { defaults, shift: shift('08:00', '14:00') });
 
 		expect(day).toMatchObject({ firstHalf: PRESENT, secondHalf: PRESENT, expectedMinutes: 360 });
+	});
+
+	it('never asks more for half a day than for the full one: a short shift worked within its grace is no absence', () => {
+		const defaults = { ...DEFAULTS, halfDayMinutes: 240 };
+		const short = shift('08:00', '12:00', { lateGraceMinutes: 5, earlyGraceMinutes: 5 });
+		const day = build([mark(IN, '08:05'), mark(OUT, '12:00')], { defaults, shift: short });
+
+		expect(day).toMatchObject({ firstHalf: PRESENT, secondHalf: PRESENT, workedMinutes: 235 });
+		expect(day.reasons[0]).toEqual({ code: Reason.FULL_DAY, minutes: 235, limitMinutes: 230 });
+	});
+
+	it('keeps the half-day threshold where the full day asks for no minimum', () => {
+		const defaults = { ...DEFAULTS, fullDayMinutes: 0, halfDayMinutes: 240 };
+
+		expect(build([mark(IN, '08:00'), mark(OUT, '11:59')], { defaults })).toMatchObject({ firstHalf: ABSENT });
+		expect(build([mark(IN, '08:00'), mark(OUT, '12:00')], { defaults })).toMatchObject({
+			firstHalf: PRESENT,
+			secondHalf: PRESENT
+		});
 	});
 
 	it('takes the grace off the default alone: a threshold somebody set stands as it is', () => {
