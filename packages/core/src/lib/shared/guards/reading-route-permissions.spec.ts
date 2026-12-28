@@ -49,7 +49,41 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// (ever-connect-request.ts organizationScope) and reads the rest with the caller's own delegated token. A third-party
 	// app's token and an API token session are refused (launcher-first-party.guard.ts)
 	'EverConnectLauncherController.apps',
-	'EverConnectLauncherController.config'
+	'EverConnectLauncherController.config',
+	// AuthController: the caller's own role and permissions, answered yes or no, and the accounts that share the caller's
+	// address, which needs a first-party session and a confirmed address (auth.service.ts getUserWorkspaces)
+	'AuthController.getUserWorkspaces',
+	'AuthController.hasPermissions',
+	'AuthController.hasRole',
+	// EmailVerificationController: whether the caller's own address is confirmed, and whether a link went out to it
+	'EmailVerificationController.getVerificationStatus',
+	// TwoFactorController: the caller's own state, and whether an organization of the caller's tenant requires it
+	'TwoFactorController.status',
+	// UserApiTokenController: whether the server has API tokens on, and the caller's own tokens without their secrets
+	// (user-api-token.service.ts listOwn)
+	'UserApiTokenController.config',
+	'UserApiTokenController.list',
+	// UserSessionController: the caller's own sessions (user-session.service.ts listOwn)
+	'UserSessionController.list',
+	// InviteController: the invitations sent to the caller's own address, as an id, an expiry and team names, never the
+	// token or the code; those of another workspace only once the address is confirmed (invite.service.ts
+	// getCurrentUserInvites)
+	'InviteController.getCurrentUserInvites',
+	// RolePermissionController: the permissions of the caller's own role, which every client reads to draw its menu
+	'RolePermissionController.findMePermissions',
+	// TenantUiPreferencesController: which web interface the tenant prefers, needed to render the first page
+	'TenantUiPreferencesController.getUiPreferences',
+	// TenantController: the caller's own tenant, by the credential's tenant id and with no relation: its name, logo,
+	// standard hours and the opaque id it bills through, which opens nothing by itself. The route takes no parameter
+	'TenantController.findById',
+	// TermsAcceptanceController: the published documents the caller has not accepted yet; everyone has to be told, also
+	// under a role that may not edit its own profile
+	'TermsAcceptanceController.getPendingDocuments',
+	// UserController: the caller's own account, found by the id of the credential; relations go through the check of
+	// every CRUD read (crud.service.ts assertRelationsPermitted)
+	'UserController.findMe',
+	// AuthZitadelController (auth-zitadel plugin): the Ever ID links of the caller's own account
+	'AuthZitadelController.identities'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -218,17 +252,8 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'TagController.getCount',
 	'TagController.pagination',
 	// ── the rest of core ──
-	'AuthController.getUserWorkspaces',
-	'AuthController.hasPermissions',
-	'AuthController.hasRole',
-	'EmailVerificationController.getVerificationStatus',
-	'TwoFactorController.status',
-	'UserApiTokenController.config',
-	'UserApiTokenController.list',
-	'UserSessionController.list',
 	'BroadcastController.getCount',
 	'BroadcastController.pagination',
-	'InviteController.getCurrentUserInvites',
 	'PollController.findByHost',
 	'PollController.findOne',
 	'ProductOptionController.findAll',
@@ -254,7 +279,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'RequestApprovalController.findById',
 	'RequestApprovalController.getCount',
 	'RequestApprovalController.pagination',
-	'RolePermissionController.findMePermissions',
 	'IssueTypeController.findAll',
 	'IssueTypeController.findAllIssueTypes',
 	'IssueTypeController.findById',
@@ -294,21 +318,15 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'TaskViewController.findById',
 	'TaskViewController.getCount',
 	'TaskViewController.pagination',
-	'TenantUiPreferencesController.getUiPreferences',
-	'TenantController.findById',
-	'TermsAcceptanceController.getPendingDocuments',
 	'ProfileActivityController.getProfileActivity',
 	'UserOrganizationController.findAll',
 	'UserOrganizationController.findById',
 	'UserOrganizationController.findOrganizationCount',
 	'UserOrganizationController.getCount',
 	'UserOrganizationController.pagination',
-	'UserController.findMe',
 	// ── plugins ──
 	// SettingsHubController (admin-console plugin)
 	'SettingsHubController.find',
-	// AuthZitadelController (auth-zitadel plugin)
-	'AuthZitadelController.identities',
 	// ChangelogController (changelog plugin)
 	'ChangelogController.findAll',
 	'ChangelogController.findById',
