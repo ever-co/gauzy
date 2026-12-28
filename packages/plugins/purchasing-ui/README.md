@@ -33,6 +33,17 @@ The product and warehouse pickers read the inventory, which needs `ORG_INVENTORY
 Quantities, rates and amounts are exact decimal strings with up to six decimals, from the API to the field and back
 (`purchasing-ui.helpers.ts`). They are never turned into a JavaScript number, except by `Intl` for display.
 
+A typed comma is a decimal separator, except in a form such as `1,200`: that may mean twelve hundred, so it is refused
+instead of read as 1.2.
+
+## Dates and retries
+
+- Expected, expiry and validity dates are days, stored as midnight UTC. They are shown with `dueDateShown` of
+  `@gauzy/ui-core/common`, so every reader sees the same day.
+- A new order and a receipt are sent with an `Idempotency-Key` (`WriteAttempt`). The key is kept only while the outcome
+  is unknown (no answer, a gateway error, the first try still running). The API repeats a refusal under its key, so the
+  try after a refusal gets a new one.
+
 Registered in `apps/gauzy/src/plugin-ui.config.ts`. Tests:
 
 ```bash

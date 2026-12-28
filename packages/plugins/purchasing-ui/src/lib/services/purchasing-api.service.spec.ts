@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { Observable } from 'rxjs';
 import { PurchasingApiService } from './purchasing-api.service';
 
 describe('PurchasingApiService', () => {
@@ -60,8 +61,10 @@ describe('PurchasingApiService', () => {
 	});
 
 	it.each(['order', 'receipt'] as const)('hands over the lines of the %s in the order they were written', (read) => {
+		const record$: Observable<{ lines?: { id?: string }[] }> =
+			read === 'order' ? api.order('record-1') : api.receipt('record-1');
 		let lines: unknown[] | undefined;
-		api[read]('record-1').subscribe((record) => (lines = record.lines?.map((line) => line.id)));
+		record$.subscribe((record) => (lines = record.lines?.map((line) => line.id)));
 		http.expectOne((request) => request.url.endsWith('/record-1')).flush({
 			lines: [
 				{ id: 'third', createdAt: '2026-12-20T10:00:00.030Z' },
