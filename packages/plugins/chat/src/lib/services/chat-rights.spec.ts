@@ -3,8 +3,8 @@
  * the real `ChatConversationService` and `ChatMessageService`, and the answer lists it exactly when they accept it.
  *
  * `@gauzy/core` is doubled at the module boundary (its barrel boots the whole application). The database double answers
- * the conversation, the memberships and the messages the checks read; whatever a service asks for next means that it let
- * the caller through, and ends the attempt.
+ * the conversation, the memberships, the messages and the employees the checks read; whatever a service asks for next
+ * means that it let the caller through, and ends the attempt.
  */
 jest.mock('@gauzy/core', () => {
 	const decorator = () => () => undefined;
@@ -14,6 +14,7 @@ jest.mock('@gauzy/core', () => {
 		MultiORMEntity: decorator,
 		TenantOrganizationBaseEntity: class {},
 		MikroOrmBaseEntityRepository: class {},
+		Employee: class Employee {},
 		// No message here names a task.
 		parseTaskReferences: () => [],
 		RequestContext: { hasPermission: () => true }
@@ -29,7 +30,7 @@ jest.mock('@gauzy/scheduler', () => ({ SchedulerQueueService: class SchedulerQue
 
 import { HttpException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { ChatActionEnum, ChatConversationKindEnum, ChatMemberRoleEnum } from '@gauzy/contracts';
+import { CHAT_GROUP_MAX_MEMBERS, ChatActionEnum, ChatConversationKindEnum, ChatMemberRoleEnum } from '@gauzy/contracts';
 import { ChatAccessService, IChatCaller } from './chat-access.service';
 import { ChatConversationService } from './chat-conversation.service';
 import { ChatMessageService } from './chat-message.service';
@@ -38,12 +39,16 @@ const { CHANNEL, GROUP, DIRECT } = ChatConversationKindEnum;
 const ARCHIVED = { archivedAt: new Date('2026-11-01T00:00:00Z') };
 const LET_THROUGH = 'let through';
 
-const CONVERSATIONS: Array<[string, Record<string, unknown>]> = [
+/** Each kind of conversation, and how many active members it has when that is not two. */
+const CONVERSATIONS: Array<[string, Record<string, unknown>, number?]> = [
 	['a channel', { kind: CHANNEL }],
 	['an archived channel', { kind: CHANNEL, ...ARCHIVED }],
 	['the default channel', { kind: CHANNEL, isDefault: true }],
 	['a group', { kind: GROUP }],
 	['an archived group', { kind: GROUP, ...ARCHIVED }],
+	['a group with one place left', { kind: GROUP }, CHAT_GROUP_MAX_MEMBERS - 1],
+	['a full group', { kind: GROUP }, CHAT_GROUP_MAX_MEMBERS],
+	['a channel with as many members as a group may have', { kind: CHANNEL }, CHAT_GROUP_MAX_MEMBERS],
 	['a direct conversation', { kind: DIRECT }],
 	['an archived direct conversation', { kind: DIRECT, ...ARCHIVED }]
 ];
@@ -61,7 +66,7 @@ const STANDINGS: Array<[string, IStanding]> = [
 ];
 
 /** The real services over the database double. */
-function chat(fields: Record<string, unknown>, standing: IStanding) {
+function chat(fields: Record<string, unknown>, standing: IStanding, memberCount = 2) {
 	const conversation = {
 		id: 'c1',
 		tenantId: 'ten',
@@ -84,17 +89,21 @@ function chat(fields: Record<string, unknown>, standing: IStanding) {
 			authorUserId: id === 'm-app' ? null : 'u2'
 		})
 	};
+	const lists: Record<string, () => unknown[]> = {
+		// The active members: none of them is the colleague the caller adds.
+		ChatMember: () => Array.from({ length: memberCount }, (_, index) => ({ employeeId: `active-${index}` })),
+		Employee: () => [{ id: 'e2', userId: 'u2' }]
+	};
 	const letThrough = () => {
 		throw new Error(LET_THROUGH);
 	};
 	const getRepository = (entity: string | { name?: string }) => {
-		const findOne = rows[typeof entity === 'string' ? entity : String(entity?.name)];
-		const repository = {
-			findOne: async ({ where }: { where: Record<string, unknown> }) => (findOne ?? letThrough)(where)
+		const name = typeof entity === 'string' ? entity : String(entity?.name);
+		const repository: Record<string, unknown> = {
+			findOne: async ({ where }: { where: Record<string, unknown> }) => (rows[name] ?? letThrough)(where),
+			find: async () => (lists[name] ?? letThrough)()
 		};
-		return new Proxy(repository, {
-			get: (target, name) => (name === 'findOne' ? target.findOne : letThrough)
-		});
+		return new Proxy(repository, { get: (target, method) => target[String(method)] ?? letThrough });
 	};
 	const dataSource = {
 		options: { type: 'postgres' },
@@ -150,7 +159,7 @@ async function accepts(attempt: Promise<unknown>): Promise<boolean> {
 }
 
 describe('the rights answer and the server', () => {
-	describe.each(CONVERSATIONS)('in %s', (_conversation, fields) => {
+	describe.each(CONVERSATIONS)('in %s', (_conversation, fields, memberCount?: number) => {
 		describe.each([
 			['an employee', false],
 			['a CHAT_MANAGE holder', true]
@@ -168,10 +177,10 @@ describe('the rights answer and the server', () => {
 					const accepted: string[] = [];
 					for (const [action, attempt] of Object.entries(ATTEMPTS)) {
 						// Fresh services for each attempt: some change the conversation they were given.
-						if (await accepts(attempt(chat(fields, standing), caller))) accepted.push(action);
+						if (await accepts(attempt(chat(fields, standing, memberCount), caller))) accepted.push(action);
 					}
 
-					const listed = await chat(fields, standing)
+					const listed = await chat(fields, standing, memberCount)
 						.access.rights('c1', caller)
 						.then((rights) => rights.actions)
 						.catch((error: unknown) => {

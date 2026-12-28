@@ -1,6 +1,14 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
-import { ChatActionEnum, ChatMemberRoleEnum, IChatRights, ID, PermissionsEnum } from '@gauzy/contracts';
+import {
+	CHAT_GROUP_MAX_MEMBERS,
+	ChatActionEnum,
+	ChatConversationKindEnum,
+	ChatMemberRoleEnum,
+	IChatRights,
+	ID,
+	PermissionsEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import { ChatConversation } from '../entities/chat-conversation.entity';
 import { ChatMember } from '../entities/chat-member.entity';
@@ -117,7 +125,8 @@ export class ChatAccessService {
 	 * What the caller may do in a conversation as it is now, or not found when they may not read it.
 	 *
 	 * An action is listed when the rules allow it and the caller could call its route: every write needs `CHAT_SEND`,
-	 * and a reaction is an employee's. Exporting is never listed: no route exports messages.
+	 * and a reaction is an employee's. A full group takes nobody else, whoever asks. Exporting is never listed: no route
+	 * exports messages.
 	 */
 	async rights(conversationId: ID, caller: IChatCaller): Promise<IChatRights> {
 		const { conversation, member } = await this.requireMember(conversationId, caller);
@@ -134,10 +143,21 @@ export class ChatAccessService {
 					return canSend;
 			}
 		};
-		const actions = Object.values(ChatActionEnum).filter(
+		const allowed = Object.values(ChatActionEnum).filter(
 			(action) => canCall(action) && this.allows(action, caller, conversation, member)
 		);
+		// The members are read only for someone who could add to them.
+		const isFull =
+			allowed.includes(ChatActionEnum.ADD_MEMBERS) && (await this.isFull(caller.tenantId, conversation));
+		const actions = isFull ? allowed.filter((action) => action !== ChatActionEnum.ADD_MEMBERS) : allowed;
 		return { conversationId: conversation.id as ID, actions };
+	}
+
+	/** Whether a group has as many active members as it may hold, so that adding a person is refused. */
+	private async isFull(tenantId: ID, conversation: ChatConversation): Promise<boolean> {
+		if (conversation.kind !== ChatConversationKindEnum.GROUP) return false;
+		const active = await this.members(tenantId, conversation.id as ID);
+		return active.length >= CHAT_GROUP_MAX_MEMBERS;
 	}
 
 	/** The active members of a conversation. */

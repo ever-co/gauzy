@@ -24,8 +24,14 @@ jest.mock('@gauzy/core', () => {
 });
 
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { ChatActionEnum, ChatConversationKindEnum, ChatMemberRoleEnum, PermissionsEnum } from '@gauzy/contracts';
+import { DataSource, IsNull } from 'typeorm';
+import {
+	CHAT_GROUP_MAX_MEMBERS,
+	ChatActionEnum,
+	ChatConversationKindEnum,
+	ChatMemberRoleEnum,
+	PermissionsEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import { ChatAccessService, IChatCaller } from './chat-access.service';
 
@@ -36,10 +42,12 @@ interface IStored {
 	conversation?: Record<string, unknown> | null;
 	/** The caller's membership. */
 	member?: { role: ChatMemberRoleEnum } | null;
+	/** How many active members it has. */
+	memberCount?: number;
 }
 
 /** The service over one stored conversation and the caller's membership, and the criteria each read was made with. */
-function over({ conversation = {}, member = null }: IStored) {
+function over({ conversation = {}, member = null, memberCount = 2 }: IStored) {
 	const reads: Array<Record<string, unknown>> = [];
 	const stored = conversation && {
 		id: 'c1',
@@ -50,6 +58,9 @@ function over({ conversation = {}, member = null }: IStored) {
 		createdByEmployeeId: 'e9',
 		...conversation
 	};
+	const listMembers = jest.fn(async (_criteria: { where: Record<string, unknown> }) =>
+		Array.from({ length: memberCount }, () => ({}))
+	);
 	const answering = (row: unknown) => ({
 		findOne: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
 			reads.push(where);
@@ -58,10 +69,10 @@ function over({ conversation = {}, member = null }: IStored) {
 	});
 	const repositories: Record<string, unknown> = {
 		ChatConversation: answering(stored),
-		ChatMember: answering(member)
+		ChatMember: { ...answering(member), find: listMembers }
 	};
 	const getRepository = (entity: { name?: string }) => repositories[String(entity?.name)];
-	return { access: new ChatAccessService({ getRepository } as unknown as DataSource), reads };
+	return { access: new ChatAccessService({ getRepository } as unknown as DataSource), reads, listMembers };
 }
 
 const employee: IChatCaller = {
@@ -213,6 +224,30 @@ describe('ChatAccessService', () => {
 			const { actions } = await over({}).access.rights('c1', { ...administrator, employeeId: null });
 			expect(actions).not.toContain(ChatActionEnum.REACT);
 			expect(actions).toContain(ChatActionEnum.PIN);
+		});
+
+		it('offers a manager to add people until the group is full, counting its active members only', async () => {
+			const group = { conversation: { kind: GROUP }, member: manager };
+			const roomy = over({ ...group, memberCount: CHAT_GROUP_MAX_MEMBERS - 1 });
+			expect((await roomy.access.rights('c1', employee)).actions).toContain(ChatActionEnum.ADD_MEMBERS);
+
+			const full = over({ ...group, memberCount: CHAT_GROUP_MAX_MEMBERS });
+			const { actions } = await full.access.rights('c1', employee);
+			expect(actions).not.toContain(ChatActionEnum.ADD_MEMBERS);
+			expect(actions).toContain(ChatActionEnum.REMOVE_MEMBERS);
+			expect(full.listMembers.mock.calls.map(([{ where }]) => where)).toEqual([
+				{ conversationId: 'c1', tenantId: 'ten', leftAt: IsNull() }
+			]);
+		});
+
+		it('counts the members neither of a channel nor for someone who may not add to the group', async () => {
+			const channel = over({ member: manager, memberCount: CHAT_GROUP_MAX_MEMBERS });
+			expect((await channel.access.rights('c1', employee)).actions).toContain(ChatActionEnum.ADD_MEMBERS);
+			expect(channel.listMembers).not.toHaveBeenCalled();
+
+			const group = over({ conversation: { kind: GROUP }, member, memberCount: CHAT_GROUP_MAX_MEMBERS });
+			expect((await group.access.rights('c1', employee)).actions).not.toContain(ChatActionEnum.ADD_MEMBERS);
+			expect(group.listMembers).not.toHaveBeenCalled();
 		});
 
 		it('offers an archived channel its reading and its management, no writing', async () => {

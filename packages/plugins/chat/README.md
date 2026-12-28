@@ -136,7 +136,8 @@ member, a manager, a `CHAT_MANAGE` holder, a guest, a bot), with the limits of t
 conversation's kind and of an archived one. `ChatAccessService` answers its
 refusals with it (404 to someone who is not in the conversation, 403 to someone
 who does not manage it), and the rights route lists the actions it allows and
-whose route the caller's permissions open. The policies are the constant
+whose route the caller's permissions open; adding people is not listed for a
+group that already has its 50 members. The policies are the constant
 `CHAT_DEFAULT_POLICY`: a conversation stores none, and no caller is a guest or a
 bot yet, so nobody gains or loses anything by it. An action whose refusal depends
 on the message (editing or deleting one's own) is not listed.
