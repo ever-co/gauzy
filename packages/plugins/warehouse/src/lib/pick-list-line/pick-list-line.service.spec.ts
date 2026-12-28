@@ -422,6 +422,44 @@ describe('PickListLineService — adding a line to a list (doc 09 §14.5)', () =
 		});
 	});
 
+	it('starts a line with no outcome, whatever outcome the caller states', async () => {
+		const fixture = lineFixture({ lists: [listRow('list-1')] });
+
+		const created = await fixture.service.create({
+			pickListId: 'list-1',
+			variantId: VARIANT,
+			quantityRequested: '5',
+			quantityPicked: '5',
+			quantityShort: '1',
+			status: PickListLineStatus.PICKED,
+			substituteVariantId: VARIANT,
+			substituteQuantity: '1',
+			substitutionReason: 'same size',
+			pickedAt: new Date(),
+			pickedByUserId: 'somebody',
+			packSlipId: 'slip-1',
+			note: 'top shelf'
+		} as never);
+
+		expect(created).toMatchObject({
+			quantityRequested: '5.000000',
+			quantityPicked: '0.000000',
+			quantityShort: '0.000000',
+			status: PickListLineStatus.PENDING,
+			note: 'top shelf'
+		});
+		for (const member of [
+			'substituteVariantId',
+			'substituteQuantity',
+			'substitutionReason',
+			'pickedAt',
+			'pickedByUserId',
+			'packSlipId'
+		]) {
+			expect(created).not.toHaveProperty(member);
+		}
+	});
+
 	it('recomputes the counters of the list it was added to', async () => {
 		// The counters are re-derived from the lines rather than incremented: a counter that drifts is
 		// worse than no counter, because it is believed.

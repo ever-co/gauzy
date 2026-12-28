@@ -56,6 +56,19 @@ import { WarehouseCrudService } from '../warehouse-crud.service';
  */
 const PICK_LIST_LINE_WRITABLE_MEMBERS = ['note', 'metadata'] as const;
 
+/** What pick, substitute, skip and packing write on a line, which a new line therefore starts without. */
+const PICK_LIST_LINE_OPERATION_MEMBERS = [
+	'status',
+	'quantityPicked',
+	'quantityShort',
+	'substituteVariantId',
+	'substituteQuantity',
+	'substitutionReason',
+	'pickedAt',
+	'pickedByUserId',
+	'packSlipId'
+] as const;
+
 @Injectable()
 export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	private readonly logger = new Logger(PickListLineService.name);
@@ -191,6 +204,9 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	 * list that was unassigned when its lines were written is still unassigned and may still be given to
 	 * a picker.
 	 *
+	 * The line starts `PENDING` with nothing picked. An outcome the caller states is ignored rather than refused, so a
+	 * client that sends the whole line with its defaults keeps working.
+	 *
 	 * @param entity The line to add.
 	 * @returns The created line.
 	 */
@@ -209,12 +225,18 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 			throw new BadRequestException('A pick line must request a positive quantity.');
 		}
 
+		const requested = { ...entity };
+
+		for (const member of PICK_LIST_LINE_OPERATION_MEMBERS) {
+			delete requested[member];
+		}
+
 		const line = await super.create({
-			...entity,
+			...requested,
 			quantityRequested: normalizeQuantity(entity.quantityRequested),
-			quantityPicked: normalizeQuantity(entity.quantityPicked ?? 0),
-			quantityShort: normalizeQuantity(entity.quantityShort ?? 0),
-			status: entity.status ?? PickListLineStatus.PENDING,
+			quantityPicked: normalizeQuantity(0),
+			quantityShort: normalizeQuantity(0),
+			status: PickListLineStatus.PENDING,
 			position: entity.position ?? 0,
 			tenantId,
 			organizationId
