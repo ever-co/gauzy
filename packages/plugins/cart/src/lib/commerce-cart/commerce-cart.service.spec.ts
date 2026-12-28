@@ -2726,6 +2726,103 @@ describe('CommerceCartService — the discount is the promotion engine’s (R3-0
 		expect(tables.commerce_cart_promotion.map((row: any) => Number(row.amount))).toEqual([5]);
 	});
 
+	describe('a cart that changed after its promotion was applied', () => {
+		/** A digital cart of 100 with a code worth 30 from 50 upwards, then cut down to 10. */
+		async function reducedCart(fixture: ReturnType<typeof cartFixture>, notice?: string) {
+			fixture.promotionPort!.evaluate.mockImplementation(async (query: any) => {
+				const subtotal = query.lines.reduce((sum: number, line: any) => sum + Number(line.amount), 0);
+				const isGranted = (query.codes ?? []).includes('SAVE30') && subtotal >= 50;
+				const application = {
+					promotionId: 'promotion-SAVE30',
+					code: 'SAVE30',
+					isAutomatic: false,
+					amount: String(subtotal * 0.3),
+					currency: 'USD'
+				};
+				const refusal = {
+					promotionId: 'promotion-SAVE30',
+					code: 'SAVE30',
+					notice: notice ?? 'RULES_NOT_MET',
+					message: 'Not granted.'
+				};
+
+				return {
+					result: {
+						applications: isGranted ? [application] : [],
+						notices: isGranted ? [] : [refusal],
+						discountTotal: '0',
+						currency: 'USD'
+					}
+				};
+			});
+
+			const cart = await fixture.service.create({
+				channelId: 'channel-1',
+				currency: 'USD',
+				email: 'buyer@example.com'
+			});
+			await fixture.service.addLine(cart.id, {
+				variantId: 'v1',
+				title: 'A',
+				quantity: 10,
+				unitPrice: 10,
+				requiresShipping: false
+			});
+			await fixture.service.applyPromotion(cart.id, { code: 'SAVE30' } as any);
+
+			return cart;
+		}
+
+		const setQuantity = async (fixture: ReturnType<typeof cartFixture>, cartId: string, quantity: number) => {
+			const [line] = fixture.tables.commerce_cart_line;
+
+			await fixture.service.updateLine(cartId, line.id, { quantity } as any);
+		};
+
+		const livePromotions = (fixture: ReturnType<typeof cartFixture>) =>
+			fixture.tables.commerce_cart_promotion.filter((row: any) => !row.deletedAt);
+
+		it('is checked out without a promotion it no longer qualifies for', async () => {
+			const fixture = cartFixture();
+			const cart = await reducedCart(fixture);
+			await setQuantity(fixture, cart.id, 1);
+			registerCheckoutHandler();
+
+			const completed = await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+			expect(livePromotions(fixture)).toHaveLength(0);
+			expect(completed.cart.discountTotal).toBe(0);
+			expect(completed.cart.grandTotal).toBe(10);
+		});
+
+		it('is checked out at what the promotion grants on the cart as it is now', async () => {
+			const fixture = cartFixture();
+			const cart = await reducedCart(fixture);
+			await setQuantity(fixture, cart.id, 6);
+			registerCheckoutHandler();
+
+			const completed = await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+			expect(livePromotions(fixture).map((row: any) => Number(row.amount))).toEqual([18]);
+			expect(completed.cart.discountTotal).toBe(18);
+			expect(completed.cart.grandTotal).toBe(42);
+		});
+
+		it.each(['USAGE_LIMIT_EXCEEDED', 'PER_CUSTOMER_LIMIT_EXCEEDED'])(
+			'leaves a promotion refused with %s to the order, which reserves its use',
+			async (notice) => {
+				const fixture = cartFixture();
+				const cart = await reducedCart(fixture, notice);
+				await setQuantity(fixture, cart.id, 1);
+				registerCheckoutHandler();
+
+				await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+				expect(livePromotions(fixture)).toHaveLength(1);
+			}
+		);
+	});
+
 	it('refuses a request that names no promotion at all', async () => {
 		const { service } = cartFixture();
 		const cart = await service.create({ channelId: 'channel-1', currency: 'USD' });
