@@ -16,11 +16,18 @@ describe('HiddenProjectsInterceptor', () => {
 	let interceptor: HiddenProjectsInterceptor;
 	const handler = (): void => undefined;
 	class Controller {}
-	const context = { getHandler: () => handler, getClass: () => Controller } as unknown as ExecutionContext;
+	let query: Record<string, unknown>;
+	const context = {
+		getType: () => 'http',
+		getHandler: () => handler,
+		getClass: () => Controller,
+		switchToHttp: () => ({ getRequest: () => ({ query }) })
+	} as unknown as ExecutionContext;
 	const answering = (answer: unknown): CallHandler => ({ handle: () => of(answer) });
 
 	beforeEach(() => {
 		metadata = {};
+		query = {};
 		hiddenProjects = jest.fn().mockResolvedValue(new Map([[CONFIDENTIAL, 'Client X redesign']]));
 		const moduleRef = { get: jest.fn().mockReturnValue({ hiddenProjects }) } as unknown as ModuleRef;
 		const reflector = {
@@ -43,6 +50,17 @@ describe('HiddenProjectsInterceptor', () => {
 			{ date: '2026-11-09', logs: [{ project: { id: CONFIDENTIAL, projectHidden: true }, sum: 43200 }] }
 		]);
 		expect(hiddenProjects).toHaveBeenCalledTimes(1);
+	});
+
+	it('withholds a project that nothing identifies only where the request chose the columns', async () => {
+		const tasks = [{ id: 'task-1', project: { name: 'Client X redesign' } }];
+
+		expect(await lastValueFrom(interceptor.intercept(context, answering(tasks)))).toBe(tasks);
+
+		query = { relations: ['project'], select: { id: 'true', project: { name: 'true' } } };
+		expect(await lastValueFrom(interceptor.intercept(context, answering(tasks)))).toEqual([
+			{ id: 'task-1', project: { projectHidden: true } }
+		]);
 	});
 
 	it('answers as the route did where nothing is hidden', async () => {

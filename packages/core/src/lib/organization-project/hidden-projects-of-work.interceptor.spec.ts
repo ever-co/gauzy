@@ -134,8 +134,8 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 		});
 	}
 
-	async function intercept(answer: unknown, relations: string[]): Promise<any> {
-		const request = { query: { relations }, body: {} };
+	async function intercept(answer: unknown, relations: string[], select?: object): Promise<any> {
+		const request = { query: { relations, ...(select && { select }) }, body: {} };
 		const context = {
 			getType: () => 'http',
 			getHandler: () => intercept,
@@ -175,6 +175,21 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 		expect(answered.private).toEqual(withheld);
 		expect(answered.ofTask).toEqual(withheld);
 		expect(answered.ofModule).toEqual(withheld);
+	});
+
+	it('does not answer the name of a project to a request that leaves its id out', async () => {
+		const select = { id: true, projects: { id: true, organizationProject: { name: true } } };
+		const paul = await dataSource.getRepository(Employee).findOne({
+			where: { id: PAUL },
+			select,
+			relations: { projects: { organizationProject: true } }
+		} as never);
+		expect(JSON.stringify(paul)).toContain('Client redesign');
+
+		const answer = await intercept(paul, ['projects.organizationProject'], select);
+
+		expect(answer.projects).toHaveLength(2);
+		expect(JSON.stringify(answer)).not.toContain('Client redesign');
 	});
 
 	it('keeps the assignments, the tasks and the other projects', async () => {

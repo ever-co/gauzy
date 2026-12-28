@@ -2,6 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor, SetMetadata
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { Observable, from, map, mergeMap } from 'rxjs';
 import { isPassedThrough } from '../core/interceptors/transform.interceptor';
+import { requestNamesRelation } from '../core/util/request-relations.helper';
 import { HiddenProjectsOptions, withHiddenProjectsWithheld } from './hidden-projects';
 import { OrganizationProjectService } from './organization-project.service';
 
@@ -39,11 +40,12 @@ export class HiddenProjectsInterceptor implements NestInterceptor {
 	) {}
 
 	intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-		const options =
-			this.reflector.getAllAndOverride<HiddenProjectsOptions>(HIDDEN_PROJECT_ROWS, [
-				context.getHandler(),
-				context.getClass()
-			]) ?? {};
+		const stated = this.reflector.getAllAndOverride<HiddenProjectsOptions>(HIDDEN_PROJECT_ROWS, [
+			context.getHandler(),
+			context.getClass()
+		]);
+		const choosesColumns = requestNamesRelation(context, (path) => path.includes('select'));
+		const options: HiddenProjectsOptions = { ...stated, withholdsUnidentified: choosesColumns };
 		return from(this.projectService().hiddenProjects()).pipe(
 			mergeMap((hidden) =>
 				next.handle().pipe(

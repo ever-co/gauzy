@@ -152,6 +152,25 @@ describe('withHiddenProjectsWithheld', () => {
 		]);
 	});
 
+	it('answers a project that nothing identifies as the marker alone, where it is told to', () => {
+		const named = { name: 'Client X redesign' };
+		const identified = { projects: [{ id: 'member-1', organizationProjectId: PUBLIC, organizationProject: named }] };
+		const answer = {
+			tasks: [{ id: 'task-1', project: named }],
+			member: { projects: [{ organizationProject: named }] },
+			client: { projects: [named, publicProject] }
+		};
+		const options = { withholdsUnidentified: true };
+
+		expect(withHiddenProjectsWithheld(answer, HIDDEN)).toBe(answer);
+		expect(withHiddenProjectsWithheld(identified, HIDDEN, options)).toBe(identified);
+		expect(withHiddenProjectsWithheld(answer, HIDDEN, options)).toEqual({
+			tasks: [{ id: 'task-1', project: { projectHidden: true } }],
+			member: { projects: [{ organizationProject: { projectHidden: true } }] },
+			client: { projects: [{ projectHidden: true }, publicProject] }
+		});
+	});
+
 	it('keeps the id of a project answered as a few fields out of the answer, for the walk alone', () => {
 		const row = {
 			id: 'log-3',
