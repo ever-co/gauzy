@@ -15,8 +15,9 @@ import { ChannelTableComponent } from './channel-table.component';
 import { ownPublications, publicationsAfter } from './publication-set';
 
 /**
- * Where a variant is sold: wherever its item is, until it gets channels of its own. The panel says which of the two
- * holds, and changes from one to the other.
+ * Where a variant is sold: wherever its item is, until it gets channels of its own. Those only narrow the ones of
+ * the item: the variant is not sold where the item is not published. The panel says which of the two holds, and
+ * changes from one to the other.
  */
 @Component({
 	selector: 'ngx-variant-publication',

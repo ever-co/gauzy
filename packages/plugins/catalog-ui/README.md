@@ -47,8 +47,8 @@ so and the rest of the page works.
 
 - **Items**: a searchable list that leads to one page per item with the sales
   channels it is published on, the items it leads to by kind, and its variants.
-  A variant follows its item until it gets channels of its own; its images and
-  tags are changed there too.
+  A variant follows its item until it gets channels of its own, which only
+  narrow those of the item; its images and tags are changed there too.
 - **Collections**: the tree, and for the chosen collection its settings, the
   items and single variants in it with their order, and its channels.
 - **Units**: the units of each family with the factor to the one the family is

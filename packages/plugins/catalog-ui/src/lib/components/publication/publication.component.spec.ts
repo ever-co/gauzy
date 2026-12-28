@@ -119,7 +119,7 @@ describe('The channels of a variant', () => {
 			{ channelId: 'pos', status: DRAFT },
 			{ channelId: 'b2b', status: DRAFT }
 		]);
-		expect(page.text('variant-mode')).toBe('Sold only on the channels published here');
+		expect(page.text('variant-mode')).toBe('Sold only where both the item and this variant are published');
 		expect(page.text('channel-web')).toContain('Published');
 	});
 
@@ -149,7 +149,7 @@ describe('The channels of a variant', () => {
 		api.variantChannels.mockReturnValue(of([{ channelId: 'b2b', status: ACTIVE }]));
 		page.click('variant-mode-change');
 		expect(api.replaceVariantChannels).not.toHaveBeenCalled();
-		expect(page.text('variant-mode')).toBe('Sold only on the channels published here');
+		expect(page.text('variant-mode')).toBe('Sold only where both the item and this variant are published');
 		expect(textOf(page.find('channel-b2b'))).toContain('Published');
 	});
 

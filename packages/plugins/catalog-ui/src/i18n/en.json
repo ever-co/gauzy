@@ -69,7 +69,7 @@
 		"CLOSED": "This channel is not active",
 		"NONE": "This organization has no sales channels yet",
 		"FOLLOWS_ITEM": "Sold wherever the item is published",
-		"OWN": "Sold only on the channels published here",
+		"OWN": "Sold only where both the item and this variant are published",
 		"LEAVE_ITEM": "Choose its own channels",
 		"FOLLOW_ITEM": "Follow the item again"
 	},
