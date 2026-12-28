@@ -1,0 +1,112 @@
+.series-dialog {
+  display: block;
+  width: min(36rem, 92vw);
+
+  nb-card {
+    max-height: 90vh;
+    margin: 0;
+  }
+}
+
+h5 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 575px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hint,
+.explanation,
+.then,
+dt {
+  color: var(--text-hint-color);
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.explanation {
+  margin: 0;
+}
+
+// Before and after, side by side: the number people check before they save.
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
+  border-radius: var(--border-radius);
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+  }
+
+  dd {
+    margin: 0.25rem 0 0;
+  }
+}
+
+code {
+  padding: 0;
+  background: none;
+  font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  color: var(--text-hint-color);
+}
+
+.numbers .next {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-basic-color);
+}
+
+.then {
+  display: block;
+  font-size: 0.75rem;
+
+  code {
+    font-size: inherit;
+  }
+}
+
+nb-alert {
+  margin: 1rem 0 0;
+}
+
+.refusal {
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  // The API words its reasons as the end of a sentence.
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

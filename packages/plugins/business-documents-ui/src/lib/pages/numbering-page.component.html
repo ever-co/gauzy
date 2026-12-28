@@ -1,0 +1,183 @@
+<nb-card class="page" data-test="numbering-page">
+	<nb-card-header>
+		<h4>{{ 'BUSINESS_DOCUMENTS.NUMBERING.TITLE' | translate }}</h4>
+		<p class="subtitle">{{ 'BUSINESS_DOCUMENTS.NUMBERING.SUBTITLE' | translate }}</p>
+	</nb-card-header>
+	<nb-card-body>
+		@switch (view()) {
+			@case ('loading') {
+				<div class="loading" data-test="loading" [nbSpinner]="true"></div>
+			}
+			@case ('off') {
+				<p class="notice" data-test="off">{{ 'BUSINESS_DOCUMENTS.NUMBERING.OFF' | translate }}</p>
+			}
+			@case ('forbidden') {
+				<p class="notice" data-test="forbidden">{{ 'BUSINESS_DOCUMENTS.NUMBERING.FORBIDDEN' | translate }}</p>
+			}
+			@case ('error') {
+				<nb-alert status="danger" role="alert" data-test="error">{{
+					'BUSINESS_DOCUMENTS.NUMBERING.LOAD_FAILED' | translate
+				}}</nb-alert>
+				<button nbButton size="small" status="basic" type="button" data-test="retry" (click)="retry()">
+					{{ 'BUTTONS.RETRY' | translate }}
+				</button>
+			}
+			@default {
+				@if (series().length) {
+					<div class="toolbar">
+						<label class="label" for="numbering-key">{{
+							'BUSINESS_DOCUMENTS.NUMBERING.KEY_FILTER' | translate
+						}}</label>
+						<input
+							nbInput
+							id="numbering-key"
+							class="key-filter"
+							type="search"
+							fieldSize="small"
+							autocomplete="off"
+							spellcheck="false"
+							data-test="key-filter"
+							[ngModel]="keyFilter()"
+							(ngModelChange)="keyFilter.set($event)"
+						/>
+					</div>
+				}
+
+				@if (rows().length) {
+					<div class="table-panel">
+						<table data-test="series">
+							<thead>
+								<tr>
+									<th scope="col">{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.SERIES' | translate }}</th>
+									<th scope="col">
+										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.NEXT_NUMBER' | translate }}
+									</th>
+									<th scope="col">{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.PREFIX' | translate }}</th>
+									<th scope="col" class="figure">
+										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.DIGITS' | translate }}
+									</th>
+									<th scope="col" class="figure">
+										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.NEXT_VALUE' | translate }}
+									</th>
+									<th scope="col" class="figure">
+										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.STEP' | translate }}
+									</th>
+									<th scope="col">
+										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.RESTARTS' | translate }}
+									</th>
+									@if (canEdit()) {
+										<th scope="col" class="actions" data-test="actions-column">
+											{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.ACTIONS' | translate }}
+										</th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								@for (row of rows(); track row.series.id) {
+									<tr [class.inactive]="!row.isActive" [attr.data-series]="row.series.key">
+										<th scope="row" class="series">
+											<bdi class="key">{{ row.series.key }}</bdi>
+											@if (!row.isActive) {
+												<span class="state" data-test="inactive">{{
+													'BUSINESS_DOCUMENTS.NUMBERING.INACTIVE' | translate
+												}}</span>
+											}
+											@if (row.series.channelId) {
+												<span class="detail" data-test="channel">
+													@if (row.channelName) {
+														{{
+															'BUSINESS_DOCUMENTS.NUMBERING.CHANNEL'
+																| translate: { name: row.channelName }
+														}}
+													} @else {
+														{{ 'BUSINESS_DOCUMENTS.NUMBERING.CHANNEL_UNNAMED' | translate }}
+													}
+												</span>
+											}
+											@if (row.description) {
+												<span class="detail">{{ row.description }}</span>
+											}
+										</th>
+										<td>
+											<code dir="ltr" data-test="next-number">{{ row.nextNumber }}</code>
+										</td>
+										<td>
+											<bdi data-test="prefix">{{ row.prefix || '–' }}</bdi>
+										</td>
+										<td class="figure" data-test="digits">{{ row.padding }}</td>
+										<td class="figure" data-test="next-value">{{ row.nextValue }}</td>
+										<td class="figure" data-test="step">{{ row.step }}</td>
+										<td data-test="restarts">
+											{{
+												'BUSINESS_DOCUMENTS.NUMBERING.RESET_POLICY.' + row.resetPolicy
+													| translate
+											}}
+											@if (row.restartDue) {
+												<span class="detail" data-test="restart-due">{{
+													'BUSINESS_DOCUMENTS.NUMBERING.RESTART_DUE' | translate
+												}}</span>
+											}
+										</td>
+										@if (canEdit()) {
+											<td class="actions">
+												<button
+													nbButton
+													ghost
+													size="tiny"
+													status="primary"
+													type="button"
+													data-test="edit"
+													(click)="open(row.series, 'edit')"
+												>
+													{{ 'BUTTONS.EDIT' | translate }}
+												</button>
+												<button
+													nbButton
+													ghost
+													size="tiny"
+													status="primary"
+													type="button"
+													data-test="advance"
+													(click)="open(row.series, 'advance')"
+												>
+													{{ 'BUSINESS_DOCUMENTS.NUMBERING.ADVANCE' | translate }}
+												</button>
+												<button
+													nbButton
+													ghost
+													size="tiny"
+													status="primary"
+													type="button"
+													data-test="restart"
+													[disabled]="row.resetPolicy === NEVER"
+													[title]="
+														row.resetPolicy === NEVER
+															? ('BUSINESS_DOCUMENTS.NUMBERING.NEVER_RESTARTS'
+																| translate)
+															: ''
+													"
+													(click)="open(row.series, 'restart')"
+												>
+													{{ 'BUSINESS_DOCUMENTS.NUMBERING.RESTART' | translate }}
+												</button>
+											</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				} @else if (series().length) {
+					<p class="notice" data-test="no-match">
+						{{ 'BUSINESS_DOCUMENTS.NUMBERING.NO_MATCH' | translate: { text: keyFilter().trim() } }}
+					</p>
+				} @else {
+					<div class="notice" data-test="empty">
+						<p class="notice-title">{{ 'BUSINESS_DOCUMENTS.NUMBERING.EMPTY_TITLE' | translate }}</p>
+						<p>{{ 'BUSINESS_DOCUMENTS.NUMBERING.EMPTY_HINT' | translate }}</p>
+					</div>
+				}
+			}
+		}
+	</nb-card-body>
+</nb-card>

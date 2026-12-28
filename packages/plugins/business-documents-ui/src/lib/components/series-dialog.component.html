@@ -1,0 +1,190 @@
+<form class="series-dialog" data-test="series-dialog" [formGroup]="form" (ngSubmit)="submit()">
+	<nb-card>
+		<nb-card-header>
+			<h5>{{ titleKey | translate: { key: series.key } }}</h5>
+		</nb-card-header>
+		<nb-card-body>
+			@switch (action) {
+				@case ('edit') {
+					<div class="fields" formGroupName="configuration">
+						<div class="field">
+							<label class="label" for="series-prefix">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.PREFIX' | translate
+							}}</label>
+							<input
+								nbInput
+								fullWidth
+								id="series-prefix"
+								type="text"
+								autocomplete="off"
+								spellcheck="false"
+								formControlName="prefix"
+							/>
+						</div>
+						<div class="field">
+							<label class="label" for="series-digits">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.DIGITS' | translate
+							}}</label>
+							<input
+								nbInput
+								fullWidth
+								id="series-digits"
+								type="number"
+								min="0"
+								[max]="digitsMax"
+								step="1"
+								aria-describedby="series-digits-hint"
+								[status]="configuration.controls.padding.invalid ? 'danger' : 'basic'"
+								[attr.aria-invalid]="configuration.controls.padding.invalid"
+								formControlName="padding"
+							/>
+							<p class="hint" id="series-digits-hint">
+								{{ 'BUSINESS_DOCUMENTS.NUMBERING.DIGITS_HINT' | translate: { max: digitsMax } }}
+							</p>
+						</div>
+						<div class="field">
+							<label class="label" for="series-step">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.STEP' | translate
+							}}</label>
+							<input
+								nbInput
+								fullWidth
+								id="series-step"
+								type="number"
+								min="1"
+								[max]="counterMax"
+								step="1"
+								aria-describedby="series-step-hint"
+								[status]="configuration.controls.step.invalid ? 'danger' : 'basic'"
+								[attr.aria-invalid]="configuration.controls.step.invalid"
+								formControlName="step"
+							/>
+							<p class="hint" id="series-step-hint">
+								{{ 'BUSINESS_DOCUMENTS.NUMBERING.STEP_HINT' | translate }}
+							</p>
+						</div>
+						<div class="field">
+							<label class="label" for="series-restarts">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.RESTARTS' | translate
+							}}</label>
+							<nb-select
+								fullWidth
+								id="series-restarts"
+								aria-describedby="series-restarts-hint"
+								formControlName="resetPolicy"
+							>
+								@for (policy of policies; track policy) {
+									<nb-option [value]="policy">{{
+										'BUSINESS_DOCUMENTS.NUMBERING.RESET_POLICY.' + policy | translate
+									}}</nb-option>
+								}
+							</nb-select>
+							<p class="hint" id="series-restarts-hint">
+								{{ 'BUSINESS_DOCUMENTS.NUMBERING.RESTARTS_HINT' | translate }}
+							</p>
+						</div>
+						<div class="field wide">
+							<label class="label" for="series-description">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.DESCRIPTION' | translate
+							}}</label>
+							<input
+								nbInput
+								fullWidth
+								id="series-description"
+								type="text"
+								formControlName="description"
+							/>
+						</div>
+						<div class="field wide">
+							<nb-toggle formControlName="isActive">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.ACTIVE' | translate
+							}}</nb-toggle>
+							<p class="hint">{{ 'BUSINESS_DOCUMENTS.NUMBERING.ACTIVE_HINT' | translate }}</p>
+						</div>
+					</div>
+				}
+				@case ('advance') {
+					<label class="label" for="series-counter">{{
+						'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.NEXT_VALUE' | translate
+					}}</label>
+					<input
+						nbInput
+						fullWidth
+						id="series-counter"
+						type="number"
+						min="1"
+						[max]="counterMax"
+						step="1"
+						aria-describedby="series-counter-hint"
+						[status]="counter.touched && counter.invalid ? 'danger' : 'basic'"
+						[attr.aria-invalid]="counter.touched && counter.invalid"
+						formControlName="counter"
+					/>
+					<p class="hint" id="series-counter-hint">
+						{{ 'BUSINESS_DOCUMENTS.NUMBERING.ADVANCE_HINT' | translate }}
+					</p>
+				}
+				@case ('restart') {
+					<p class="explanation">{{ 'BUSINESS_DOCUMENTS.NUMBERING.RESTART_HINT' | translate }}</p>
+				}
+			}
+
+			<dl class="numbers">
+				<div>
+					<dt>
+						{{
+							(action === 'restart'
+								? 'BUSINESS_DOCUMENTS.NUMBERING.COUNTER_NOW'
+								: 'BUSINESS_DOCUMENTS.NUMBERING.NEXT_NOW'
+							) | translate
+						}}
+					</dt>
+					<dd>
+						<code dir="ltr" data-test="number-now">{{ now() }}</code>
+					</dd>
+				</div>
+				<div aria-live="polite">
+					<dt>{{ 'BUSINESS_DOCUMENTS.NUMBERING.NEXT_AFTERWARDS' | translate }}</dt>
+					<dd data-test="numbers-afterwards">
+						@if (afterwards(); as numbers) {
+							<code class="next" dir="ltr" data-test="number-afterwards">{{ numbers.next }}</code>
+							<span class="then">
+								{{ 'BUSINESS_DOCUMENTS.NUMBERING.THEN' | translate }}
+								<code dir="ltr" data-test="number-then">{{ numbers.then }}</code>
+							</span>
+						} @else {
+							<span class="then">–</span>
+						}
+						@if (isOffAfterwards()) {
+							<span class="then" data-test="off-afterwards">{{
+								'BUSINESS_DOCUMENTS.NUMBERING.OFF_AFTERWARDS' | translate
+							}}</span>
+						}
+					</dd>
+				</div>
+			</dl>
+
+			@if (refusal(); as reason) {
+				<nb-alert status="danger" role="alert"
+					><p class="refusal" data-test="refusal">{{ reason }}</p></nb-alert
+				>
+			}
+		</nb-card-body>
+		<nb-card-footer class="buttons">
+			<button nbButton status="basic" type="button" data-test="cancel" [disabled]="saving()" (click)="cancel()">
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button
+				nbButton
+				status="primary"
+				type="submit"
+				data-test="submit"
+				[nbSpinner]="saving()"
+				nbSpinnerSize="tiny"
+				[disabled]="!canSubmit()"
+			>
+				{{ submitKey | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>
