@@ -110,6 +110,11 @@ export class ContactBuyerService extends TenantAwareCrudService<ContactBuyer> {
 		}
 
 		this.assertTerms(input);
+		// The membership is written through the transaction's manager, past the check the base service's writes make
+		await this.assertNestedGraphNotForeign(
+			[{ invitedByUserId: input.invitedByUserId }],
+			RequestContext.currentTenantId()
+		);
 
 		const role = input.role ?? ContactBuyerRole.PURCHASER;
 
