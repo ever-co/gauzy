@@ -1075,6 +1075,23 @@ describe('PaymentCaptureService — the payment, the capture and the collection 
 		}
 	);
 
+	it('captures nothing on an authorisation that was released after the capture read it', async () => {
+		const fixture = captureFixture({
+			payments: [paymentRow(PAYMENT, { canceledAmount: '100', status: 'CANCELED' })]
+		});
+		const readBeforeTheVoid = { ...fixture.tables.payment[0], canceledAmount: '0', status: 'AUTHORIZED' };
+
+		jest.spyOn(fixture.service, 'findPaymentOrFail').mockResolvedValueOnce(readBeforeTheVoid as never);
+
+		await expect(fixture.service.capture(captureInput({ amount: '100' }) as never)).rejects.toMatchObject({
+			response: { code: 'PAYMENT_CAPTURE_CONFLICT' }
+		});
+
+		expect(fixture.tables.payment[0]).toMatchObject({ capturedAmount: '0', status: 'CANCELED' });
+		expect(fixture.tables.payment_capture).toHaveLength(0);
+		expect(fixture.published).toHaveLength(0);
+	});
+
 	it.each(['postgres', 'sqlite'] as const)(
 		'two captures racing past what the collection is for leave exactly one capture standing (%s)',
 		async (dialect) => {

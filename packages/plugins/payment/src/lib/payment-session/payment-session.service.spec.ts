@@ -951,6 +951,34 @@ describe('PaymentSessionService — voiding an attempt (doc 10 §8.5, §13.3)', 
 		);
 	});
 
+	it('refuses to void an authorisation whose payment was captured, even when the collection has room', async () => {
+		// A second attempt keeps the collection's uncaptured total above what the void would release, so the
+		// collection alone accepts it: the captured payment is what has to refuse.
+		const fixture = world();
+		const captured = await fixture.service.openSession(attempt({ amount: '40' }) as never);
+		const waiting = await fixture.service.openSession(
+			attempt({ amount: '60', providerId: OTHER_PROVIDER }) as never
+		);
+
+		await fixture.service.authorizeSession(captured.id);
+		await fixture.service.authorizeSession(waiting.id);
+		Object.assign(fixture.tables.payment[0], { capturedAmount: '40', status: 'CAPTURED' });
+		Object.assign(fixture.collection(), { capturedAmount: '40' });
+		fixture.published.length = 0;
+
+		await expect(fixture.service.voidSession(captured.id)).rejects.toThrow(/PAYMENT_ALREADY_CAPTURED/);
+
+		expect(fixture.tables.payment[0]).toMatchObject({ canceledAmount: '0', status: 'CAPTURED' });
+		expect(fixture.collection().canceledAmount).toBe('0');
+		expect(fixture.session(captured.id).status).toBe(PaymentSessionStatus.AUTHORIZED);
+		expect(fixture.published).toEqual([]);
+
+		// The attempt nothing was captured on is still voided.
+		await fixture.service.voidSession(waiting.id);
+
+		expect(fixture.tables.payment[1]).toMatchObject({ canceledAmount: '60', status: 'CANCELED' });
+	});
+
 	it('releases nothing when the attempt never reached the provider', async () => {
 		// Cancelling an attempt that holds no authorisation is not a movement: the release is zero and the
 		// collection's amounts stay where they were.

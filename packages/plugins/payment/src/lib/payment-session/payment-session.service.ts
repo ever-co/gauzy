@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import * as chalk from 'chalk';
-import { EntityManager } from 'typeorm';
+import { EntityManager, IsNull } from 'typeorm';
 import { DecimalString, ID, IPagination } from '@gauzy/contracts';
 import { BaseEvent, EventBus, Money, Payment, readAffectedRows } from '@gauzy/core';
 import { PaymentSession } from './payment-session.entity';
@@ -370,6 +370,8 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 	 * @param released The amount the void released.
 	 * @returns The payment as it now stands, or `undefined` for a session authorised before the payment row
 	 * was written.
+	 * @throws BadRequestException with `PAYMENT_ALREADY_CAPTURED` when money was captured on the authorisation.
+	 * @throws ConflictException when a capture landed between the read here and the write.
 	 */
 	private async releaseAuthorizedPayment(
 		manager: EntityManager,
@@ -384,20 +386,33 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 			return undefined;
 		}
 
+		// Captured money goes back through a refund. A capture leaves the session AUTHORIZED, so the status the void
+		// was decided on does not say it happened, and the collection only refuses a release past its own total.
+		if (Money.of(String(payment.capturedAmount ?? '0'), session.currency).isPositive()) {
+			throw new BadRequestException({
+				message: `PAYMENT_ALREADY_CAPTURED: payment '${payment.id}' has captured money, so its session is not voided. Refund the payment instead.`,
+				code: 'PAYMENT_ALREADY_CAPTURED'
+			});
+		}
+
 		const canceledAt = new Date();
 		const canceledAmount = Money.of(String(payment.canceledAmount ?? '0'), session.currency).add(
 			Money.of(released, session.currency)
 		).amount;
 
-		await manager.update(
+		const written = await manager.update(
 			Payment,
-			{ id: payment.id } as never,
+			{ id: payment.id, capturedAmount: payment.capturedAmount ?? IsNull() } as never,
 			{
 				canceledAmount,
 				canceledAt,
 				status: 'CANCELED'
 			} as never
 		);
+
+		if (readAffectedRows(written) === 0) {
+			throw this.sessionMoved(session.id, session.status);
+		}
 
 		return { ...payment, canceledAmount, canceledAt } as unknown as Payment;
 	}
@@ -512,7 +527,7 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 	 * @param id The session to void.
 	 * @param metadata Optional diagnostic detail, such as the reason the operator gave.
 	 * @returns The stored session.
-	 * @throws BadRequestException when the attempt is already closed.
+	 * @throws BadRequestException when the attempt is already closed, or its payment has captured money.
 	 */
 	async voidSession(id: ID, metadata: Record<string, unknown> = {}): Promise<IPaymentSession> {
 		const session = await this.findSessionOrFail(id);
