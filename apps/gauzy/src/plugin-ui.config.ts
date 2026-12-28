@@ -9,6 +9,7 @@ import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
+import { TaxUiPlugin } from '@gauzy/plugin-tax-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -104,6 +105,10 @@ export const uiPluginConfig: PluginUiConfig = {
 		// shortcuts). The nav entries, the shortcuts and the chip appear only where the API serves the task views
 		// extensions (GAUZY_TASK_VIEWS_ENABLED=true); elsewhere (the default) the routes only say they are off.
 		TaskViewsUiPlugin,
+
+		// Settings > Tax categories, Tax rates, Tax regimes and Tax test bench. The entries and the pages show only with
+		// FEATURE_TAX on, each with the permission to view what it lists.
+		TaxUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,
