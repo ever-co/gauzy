@@ -44,7 +44,14 @@ const { SUPER_ADMIN_EDIT, ORG_USERS_EDIT } = PermissionsEnum;
  * contributor made of the caller's permissions has to be on the request here as well.
  */
 describe('RegisterAuthorizationGuard and a contributed authorization state', () => {
-	const caller = { id: 'caller-1', tenantId: 'tenant-1', roleId: 'role-sa', isActive: true, isArchived: false };
+	const caller = {
+		id: 'caller-1',
+		email: 'admin@example.com',
+		tenantId: 'tenant-1',
+		roleId: 'role-sa',
+		isActive: true,
+		isArchived: false
+	};
 	const role = {
 		id: 'role-sa',
 		name: RolesEnum.SUPER_ADMIN,
@@ -111,16 +118,17 @@ describe('RegisterAuthorizationGuard and a contributed authorization state', () 
 		expect(RequestContext.hasPermission(ORG_USERS_EDIT)).toBe(true);
 	});
 
-	it('names the credential of the token to the contributors', async () => {
+	it('asks the contributors about the caller as loaded, and names the credential of the token', async () => {
 		const contributor = answering({});
 
 		await register([contributor], { [USER_API_TOKEN_CLAIM]: 'token-1' });
 
 		expect(contributor.contribute).toHaveBeenCalledWith(
-			expect.objectContaining({ id: 'caller-1' }),
+			expect.objectContaining({ id: 'caller-1', email: 'admin@example.com' }),
 			expect.objectContaining({ roleId: 'role-sa' }),
 			{ tenantId: 'tenant-1', credential: { kind: CredentialKind.USER_API_TOKEN, id: 'token-1' } }
 		);
+		expect(RequestContext.currentUser()).not.toHaveProperty('email');
 	});
 
 	it('refuses the registration when a contributor fails', async () => {

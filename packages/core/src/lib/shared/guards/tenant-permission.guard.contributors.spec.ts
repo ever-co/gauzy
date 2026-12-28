@@ -117,6 +117,15 @@ describe('TenantPermissionGuard and a contributed authorization state', () => {
 
 			await expect(guard.canActivate(routeNeeding(INVOICES_EDIT))).resolves.toBe(allowed);
 		});
+
+		it('leaves a route that needs no permission open, whatever the ceiling', async () => {
+			const { guard, checkRolePermission } = guardOver([], { added: [], ceiling: [] });
+			jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(true);
+
+			await expect(guard.canActivate(routeNeeding())).resolves.toBe(true);
+
+			expect(checkRolePermission).not.toHaveBeenCalled();
+		});
 	});
 
 	it('decides about any other permission as before for a user somebody contributed to', async () => {

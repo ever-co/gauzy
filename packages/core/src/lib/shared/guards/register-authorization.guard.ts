@@ -348,8 +348,14 @@ export class RegisterAuthorizationGuard implements CanActivate {
 
 		// What JwtStrategy does on every other route: the handler asks `RequestContext.hasPermission` before it creates a
 		// SUPER_ADMIN, and a caller held to fewer permissions than their role grants must not pass that here.
+		// They are asked about the caller as loaded, as they are there; the request keeps the few fields above.
 		if (this.roleAuthorizationService.hasContributors) {
-			await this.roleAuthorizationService.attachAuthorizationState(user as IAuthenticatedUser, credential);
+			const { role, permissions, permissionContribution, authorizationFlags } =
+				await this.roleAuthorizationService.attachAuthorizationState(
+					{ ...caller, ...user } as IAuthenticatedUser,
+					credential
+				);
+			Object.assign(user, { role, permissions, permissionContribution, authorizationFlags });
 		}
 
 		(request as { user?: RegisterRequestUser }).user = user;

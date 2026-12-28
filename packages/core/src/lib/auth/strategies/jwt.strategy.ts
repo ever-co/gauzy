@@ -72,7 +72,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 	 * @param {JwtPayload} payload - The JWT payload to validate.
 	 * @returns {Promise<IAuthenticatedUser>} The authenticated user.
 	 * @throws {UnauthorizedException} When the token does not authenticate a user.
-	 * @throws {ServiceUnavailableException} When the database could not be reached to judge the token.
+	 * @throws {ServiceUnavailableException} When the database, or a contributor to what the user holds, could not be
+	 * reached to judge the token.
 	 */
 	async validate(payload: JwtPayload): Promise<IAuthenticatedUser> {
 		let outcome: IAuthenticatedUser | UnauthorizedException;
@@ -85,6 +86,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 			// re-authenticate, multiplying the load that caused the outage; a 503 is retried with the same token.
 			if (isDatabaseUnavailableError(error)) {
 				throw new ServiceUnavailableException(DATABASE_UNAVAILABLE_MESSAGE, { cause: error });
+			}
+			// A contributor that says it cannot answer now has not judged the token either.
+			if (this._roleAuthorizationService.hasContributors && error instanceof ServiceUnavailableException) {
+				throw error;
 			}
 			// Logged above and kept as the cause; never sent: it can name database, DNS or TLS internals (CWE-209).
 			throw new UnauthorizedException('unauthorized', { cause: error });

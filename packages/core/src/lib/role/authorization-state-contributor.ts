@@ -102,8 +102,10 @@ export async function contributedAuthorizationState(
 	}
 
 	const ceiling = ceilingOf(contributions);
-	const permissions = withinCeiling(withAdditions(base.permissions, contributions), ceiling);
-	const added = permissions.filter((permission) => !base.permissions.includes(permission));
+	const additions = contributions.flatMap((contribution) => contribution.add ?? []);
+	const permissions = withinCeiling([...new Set([...base.permissions, ...additions])], ceiling);
+	// One the role grants as well is named too: the role's state is a cached one, and the role may just have lost it.
+	const added = permissions.filter((permission) => additions.includes(permission));
 	const flags = flagsOf(contributions);
 
 	return {
@@ -111,15 +113,6 @@ export async function contributedAuthorizationState(
 		...((ceiling || added.length > 0) && { contribution: { added, ceiling } }),
 		...(Object.keys(flags).length > 0 && { flags })
 	};
-}
-
-/** The role's permissions and every key a contributor adds, each once. */
-function withAdditions(
-	granted: readonly string[],
-	contributions: readonly IAuthorizationStateContribution[]
-): string[] {
-	const added = contributions.flatMap((contribution) => contribution.add ?? []);
-	return [...new Set([...granted, ...added])];
 }
 
 /** What every contributor that narrows allows; `null` when none narrows. An empty list allows nothing. */

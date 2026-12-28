@@ -109,8 +109,12 @@ describe('RoleAuthorizationService with authorization state contributors', () =>
 			const user = await service.attachAuthorizationState(userOf());
 
 			expect(user.permissions).toEqual([...ROLE_PERMISSIONS, PermissionsEnum.INVOICES_VIEW]);
-			// Only what the role does not grant is named as added.
-			expect(user.permissionContribution).toEqual({ added: [PermissionsEnum.INVOICES_VIEW], ceiling: null });
+			// The one the role grants as well is named too: a check that asks the role's rows finds them changed before
+			// the state cached for the role is.
+			expect(user.permissionContribution).toEqual({
+				added: [PermissionsEnum.PROFILE_EDIT, PermissionsEnum.INVOICES_VIEW],
+				ceiling: null
+			});
 		});
 
 		it('narrows the permissions, and grants nothing by naming a permission in the ceiling', async () => {

@@ -9,6 +9,7 @@ jest.mock('../../role/role-authorization.service', () => ({
 	RoleAuthorizationService: class RoleAuthorizationService {}
 }));
 
+import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { CredentialKind, ICredentialRef } from '@gauzy/contracts';
 import { USER_API_TOKEN_CLAIM } from '../user-api-token/user-api-token-session';
 import { AuthenticatedUserCache } from './authenticated-user-cache';
@@ -41,7 +42,7 @@ describe('JwtStrategy and a contributed authorization state', () => {
 		);
 		const credentials = () => attachAuthorizationState.mock.calls.map(([, credential]) => credential);
 
-		return { strategy, credentials };
+		return { strategy, credentials, attachAuthorizationState };
 	}
 
 	it('names the API token behind a session, and none for a sign-in', async () => {
@@ -60,6 +61,18 @@ describe('JwtStrategy and a contributed authorization state', () => {
 
 		expect(credentials()).toHaveLength(2);
 		expect(second).not.toBe(first);
+	});
+
+	it('says it is unavailable, rather than that the token is bad, when a contributor cannot answer now', async () => {
+		const { strategy, attachAuthorizationState } = build(true);
+
+		attachAuthorizationState.mockRejectedValueOnce(
+			new ServiceUnavailableException('The grants are not available.')
+		);
+		await expect(strategy.validate(signIn)).rejects.toThrow(ServiceUnavailableException);
+
+		attachAuthorizationState.mockRejectedValueOnce(new Error('The grants could not be read.'));
+		await expect(strategy.validate(signIn)).rejects.toThrow(UnauthorizedException);
 	});
 
 	it('reuses a user judged moments ago when none is bound', async () => {

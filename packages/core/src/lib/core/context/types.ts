@@ -14,7 +14,7 @@ export type SerializedRequestContext = {
  * What the contributors bound to `AUTHORIZATION_STATE_CONTRIBUTORS` made of a user's permissions.
  */
 export interface IPermissionContribution {
-    /** The permissions the user holds beside those of their role. */
+    /** The permissions a contributor gave the user, whether or not their role grants them as well. */
     readonly added: readonly string[];
     /** The only permissions the user may hold, or `null` when no contributor narrows them. */
     readonly ceiling: readonly string[] | null;
@@ -37,7 +37,7 @@ export interface IAuthenticatedUser extends IUser {
      */
     permissions?: PermissionsEnum[];
     /**
-     * The part of `permissions` that does not come from the role, for the checks that ask the role itself. Set by
+     * What contributors made of `permissions`, for the checks that ask the role itself. Set by
      * `RoleAuthorizationService`, and only when a contributor added a permission or narrowed them.
      */
     permissionContribution?: IPermissionContribution;
