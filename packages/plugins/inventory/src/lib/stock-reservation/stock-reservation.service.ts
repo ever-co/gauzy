@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, FindManyOptions, FindOptionsWhere, In, LessThanOrEqual, Not, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID, IPagination } from '@gauzy/contracts';
-import { RequestContext, WarehouseProductVariant } from '@gauzy/core';
+import { RequestContext, WarehouseProductVariant, assertPlainReferencesNotForeign } from '@gauzy/core';
 import { StockMovementType, StockMovementReferenceType, StockReservationReferenceType, StockReservationStatus } from './../inventory.enums';
 import { InventoryErrorCode, invariantViolation, inventoryError } from './../inventory.errors';
 import { assertLocationInScope, assertVariantInScope, narrowLevelReadToTenant, requestScope } from './../inventory.scope';
@@ -12,6 +12,7 @@ import { StockReservation } from './stock-reservation.entity';
 import { TypeOrmStockReservationRepository } from './repository/type-orm-stock-reservation.repository';
 import { MikroOrmStockReservationRepository } from './repository/mikro-orm-stock-reservation.repository';
 import { InventoryCrudService } from '../inventory-crud.service';
+import { STOCK_RESERVATION_REFERENCES } from '../inventory.references';
 
 /** Default lifetimes, in minutes, of a hold that names no expiry of its own. */
 const DEFAULT_TTL_MINUTES: Record<StockReservationReferenceType, number> = {
@@ -162,6 +163,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * @param input the quantity to hold, the policy for this call and the document it belongs to.
 	 * @returns the persisted hold, with the level row it was counted against.
+	 * @throws ForbiddenException when the document or its line belongs to another tenant.
 	 */
 	public async reserve(input: {
 		variantId: ID;
@@ -191,6 +193,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		const manager = this.typeOrmStockReservationRepository.manager;
 		await assertLocationInScope(manager, input.warehouseId);
 		await assertVariantInScope(manager, input.variantId);
+		await this.assertDocumentNotForeign(input.referenceType, input);
 
 		// The caller may tighten the level’s backorder policy for this call, never widen it (review R2-02):
 		// the GraphQL input carried `allowBackorder` straight here, and `true` let a hold past what a
@@ -530,6 +533,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 * @returns The update result, as the base class answers it.
 	 * @throws ConflictException with `STOCK_INVARIANT_VIOLATION` (invariant `INV-03`) when the change would move a
 	 * hold's quantity, status, location or variant.
+	 * @throws ForbiddenException when the change names a document or a line of another tenant.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<StockReservation>,
@@ -537,8 +541,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	): Promise<StockReservation | UpdateResult> {
 		const patch = (partialEntity ?? {}) as Record<string, unknown>;
 		const stated = HOLD_COUNTED_MEMBERS.filter((member) => patch[member] !== undefined);
+		const namesDocument = patch.referenceId !== undefined || patch.lineId !== undefined;
 
-		if (stated.length > 0) {
+		if (stated.length > 0 || namesDocument) {
 			const current =
 				typeof id === 'string' ? [await this.findOneByIdString(id)] : await this.find({ where: id });
 
@@ -556,10 +561,32 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 						{ reservationId: reservation.id, fields: moved }
 					);
 				}
+
+				const referenceType = patch.referenceType ?? reservation.referenceType;
+				await this.assertDocumentNotForeign(referenceType as StockReservationReferenceType, patch);
 			}
 		}
 
 		return super.update(id as any, partialEntity);
+	}
+
+	/**
+	 * Refuses a hold whose document or line is a row of another tenant.
+	 *
+	 * @param referenceType The kind of the document, which says what tables the two ids are of.
+	 * @param written The members of the hold as the caller stated them.
+	 * @throws ForbiddenException when one of the two belongs to another tenant.
+	 */
+	private async assertDocumentNotForeign(
+		referenceType: StockReservationReferenceType,
+		written: object
+	): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmStockReservationRepository.manager,
+			written,
+			STOCK_RESERVATION_REFERENCES[referenceType] ?? {},
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/** Lists holds with the filters the resource exposes. */

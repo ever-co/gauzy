@@ -72,6 +72,8 @@ jest.mock('@gauzy/core', () => {
 		quoteIdentifier: (identifier: string) => `"${identifier}"`,
 		prepareSQLQuery: (query: string) => query,
 		TenantAwareCrudService,
+		// Whose document a hold names is pinned in stock-reservation-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
