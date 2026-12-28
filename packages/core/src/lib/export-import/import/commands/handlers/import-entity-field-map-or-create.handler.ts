@@ -6,6 +6,7 @@ import { RequestContext } from './../../../../core/context';
 import { ImportRecordFindOrFailCommand } from './../../../import-record';
 import { ExportEntityClass, omitExportRedactionPlaceholders } from '../../../export-redact.decorator';
 import { ImportEntityFieldMapOrCreateCommand } from './../import-entity-field-map-or-create.command';
+import { awaitingOwnerToken, holdsProvenAddress } from '../../../../auth/proven-address';
 import { isEmailAddressChange, UNCONFIRMED_EMAIL_STATE } from '../../../../user/email-change.util';
 
 /** Table of the `User` entity (`@MultiORMEntity('user')`). */
@@ -68,7 +69,9 @@ export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<Impo
 	 * the confirmation flow, for the address it was sent to. An archive row must not set it — that
 	 * would mark any address as confirmed, or plant a code the confirm endpoint accepts — and an
 	 * archive row that moves the user to a different address resets it, as every other address
-	 * change does. New rows are unaffected: those columns are not inserted.
+	 * change does. A row that brings another password asks the owner to confirm the address again, as
+	 * a password set by an administrator does (`UserService.updateProfile`): whoever made the archive
+	 * knows it. New rows are unaffected: those columns are not inserted.
 	 */
 	private async _withServerOwnedEmailConfirmation(repository, id: string, row: Record<string, any>) {
 		const {
@@ -78,11 +81,25 @@ export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<Impo
 			codeExpireAt: _codeExpireAt,
 			...rest
 		} = row;
-		if (!('email' in rest)) {
+		const statesEmail = 'email' in rest;
+		const statesPassword = !!rest.hash;
+		if (!statesEmail && !statesPassword) {
 			return rest;
 		}
-		const current = await repository.findOne({ where: { id }, select: { id: true, email: true } });
-		return isEmailAddressChange(current?.email, rest.email) ? { ...rest, ...UNCONFIRMED_EMAIL_STATE } : rest;
+		const current = await repository.findOne({
+			where: { id },
+			select: { id: true, email: true, hash: true, emailVerifiedAt: true, emailToken: true }
+		});
+		if (statesEmail && isEmailAddressChange(current?.email, rest.email)) {
+			return { ...rest, ...UNCONFIRMED_EMAIL_STATE };
+		}
+
+		const isPasswordChanged = statesPassword && rest.hash !== current?.hash;
+		const isOwnAccount = RequestContext.currentUserId() === id;
+		if (isPasswordChanged && !isOwnAccount && holdsProvenAddress(current)) {
+			return { ...rest, emailToken: awaitingOwnerToken() };
+		}
+		return rest;
 	}
 
 	private async _create(repository, entity) {
