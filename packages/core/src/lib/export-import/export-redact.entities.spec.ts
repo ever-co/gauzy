@@ -332,7 +332,17 @@ describe('export redaction of the real entity graph', () => {
 			'ReportRun.accessHash':
 				'a digest of the reader’s access context (organizations, employee visibility, scope values), the key the run cache and the run log group a reader’s runs by; it grants nothing and no route accepts it',
 			'ReportSnapshotRow.dimensionHash':
-				'a digest of the row’s dimension values, which the same row carries in clear (`dimensions`), so masking it hides nothing; it is the NOT NULL key a snapshot row is found by'
+				'a digest of the row’s dimension values, which the same row carries in clear (`dimensions`), so masking it hides nothing; it is the NOT NULL key a snapshot row is found by',
+			'StockValuationKey.keyHash':
+				'a digest of the organization, item, location, lot, serial unit and dimensions, which the same row carries in clear, so masking it hides nothing; it is the NOT NULL key a stock value is found by',
+			'StockValuationLayer.keyHash':
+				'the digest of its StockValuationKey, of the identifiers the same row carries in clear; layers are read by it',
+			'StockLayerRemaining.keyHash':
+				'the digest of its StockValuationKey, copied from the layer the row belongs to; it orders the open layers',
+			'StockClosingBalance.keyHash':
+				'the digest of its StockValuationKey, of random record ids (the row carries all but the serial unit in clear); it grants nothing, and is NOT NULL and unique in a closing',
+			'StockValueReset.keyHash':
+				'the digest of its StockValuationKey, of the identifiers the same row carries in clear; it names the value to reset'
 		};
 
 		/** `refreshTokenTtl` -> ['refresh', 'token', 'ttl'] */
