@@ -13,6 +13,7 @@ import {
 	IConsoleBulkResult,
 	IConsoleDeadLetter,
 	IConsoleDeadLetterDetail,
+	IConsoleDeadLettersQuery,
 	IPage
 } from '../../models/admin-console.model';
 import { AdminConsoleAccessService } from '../../services/admin-console-access.service';
@@ -72,6 +73,8 @@ export class AdminDeadLettersComponent implements OnInit {
 	protected readonly jobName = signal('');
 	protected readonly from = signal('');
 	protected readonly to = signal('');
+	/** The filters the list was last asked with: what is typed counts once it is applied, not on the next page. */
+	private readonly applied = signal(this.typedFilters());
 	protected readonly offset = signal(0);
 
 	protected readonly openId = signal<ID | null>(null);
@@ -89,11 +92,10 @@ export class AdminDeadLettersComponent implements OnInit {
 	);
 
 	/** Whether the list is narrowed beyond what it opens with. */
-	protected readonly hasFilters = computed(
-		() =>
-			this.status() !== DeadLetterStatus.NEW ||
-			!!(this.queueName().trim() || this.jobName().trim() || this.from() || this.to())
-	);
+	protected readonly hasFilters = computed(() => {
+		const { status, queueName, jobName, failedAfter, failedBefore } = this.applied();
+		return status !== DeadLetterStatus.NEW || !!(queueName || jobName || failedAfter || failedBefore);
+	});
 
 	ngOnInit(): void {
 		this.load();
@@ -102,20 +104,13 @@ export class AdminDeadLettersComponent implements OnInit {
 	load(): void {
 		this.closeDetails();
 		this.read.start(
-			this.api.deadLetters({
-				status: this.status() || null,
-				queueName: this.queueName().trim(),
-				jobName: this.jobName().trim(),
-				failedAfter: startOfDay(this.from()),
-				failedBefore: endOfDay(this.to()),
-				limit: this.pageSize,
-				offset: this.offset()
-			}),
+			this.api.deadLetters({ ...this.applied(), limit: this.pageSize, offset: this.offset() }),
 			this.access.noteRefusal
 		);
 	}
 
 	protected applyFilters(): void {
+		this.applied.set(this.typedFilters());
 		this.goTo(0);
 	}
 
@@ -216,11 +211,21 @@ export class AdminDeadLettersComponent implements OnInit {
 		this.picked.set(new Set(result.failed.map((failure) => failure.id ?? '').filter(Boolean)));
 		// The last page may have emptied: its rows were the ones decided on.
 		const total = this.read.answer()?.total ?? 0;
-		const left = this.status() === DeadLetterStatus.NEW ? total - result.succeededCount : total;
+		const left = this.applied().status === DeadLetterStatus.NEW ? total - result.succeededCount : total;
 		if (this.offset() > 0 && this.offset() >= left) {
 			this.offset.set(Math.max(0, this.offset() - this.pageSize));
 		}
 		this.load();
+	}
+
+	private typedFilters(): Omit<IConsoleDeadLettersQuery, 'limit' | 'offset'> {
+		return {
+			status: this.status() || null,
+			queueName: this.queueName().trim(),
+			jobName: this.jobName().trim(),
+			failedAfter: startOfDay(this.from()),
+			failedBefore: endOfDay(this.to())
+		};
 	}
 
 	private closeDetails(): void {

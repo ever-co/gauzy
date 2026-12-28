@@ -225,6 +225,17 @@ describe('AdminDeadLettersComponent', () => {
 		expect(text('selection')).toContain('Select all');
 	});
 
+	it('turns the page of the list on screen, not of a filter typed and not applied', () => {
+		api.deadLetters.mockReturnValue(of({ items: [letter('a')], total: 120 }));
+		const { click, find, lastQuery } = render();
+		const queue = find('queue-name') as HTMLInputElement;
+		queue.value = 'mail';
+		queue.dispatchEvent(new Event('input'));
+		click('next');
+		expect(lastQuery()).toMatchObject({ queueName: '', offset: 50 });
+		expect(find('clear-filters')).toBeNull();
+	});
+
 	it('goes back a page when the last one was decided on whole', async () => {
 		api.deadLetters.mockReturnValue(of({ items: [letter('a')], total: 51 }));
 		api.discardDeadLetters.mockReturnValue(of(bulkResult()));
