@@ -1,8 +1,8 @@
 /**
  * The append-only rule of the valuation ledger on a real SQLite database: the database refuses to change or
  * delete a layer or a consumption, whatever wrote the statement, while what is left of a layer is updated in place;
- * and a tenant or organization that is removed still takes its ledger with it. On PostgreSQL and MySQL, the
- * statements that install the same rule.
+ * and a later migration can still rebuild the platform's tables. On PostgreSQL and MySQL, the statements that install
+ * the same rule.
  */
 // The core barrel boots the whole application graph; the migration calls only the migration helpers.
 jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
@@ -15,8 +15,10 @@ import {
 	insertRow,
 	openSqliteDatabase,
 	ORGANIZATION_ID,
+	rebuildSqliteTable,
 	recordedDown,
 	recordedUp,
+	recordingRunner,
 	runUp,
 	softDelete,
 	sqliteColumns,
@@ -152,11 +154,25 @@ describe('the append-only valuation ledger', () => {
 	it.each([
 		['tenant', TENANT_ID],
 		['organization', ORGANIZATION_ID]
-	])('goes with its %s when that is removed', async (owner, id) => {
-		await dataSource.query(`DELETE FROM "${owner}" WHERE "id" = ?`, [id]);
+	])('keeps its %s from being removed on SQLite, as the stock movements do', async (owner, id) => {
+		const removal = dataSource.query(`DELETE FROM "${owner}" WHERE "id" = ?`, [id]);
 
+		await expect(removal).rejects.toThrow(/is append-only/);
 		for (const table of Object.keys(ids)) {
-			expect({ table, rows: await countRows(dataSource, table) }).toEqual({ table, rows: 0 });
+			expect(await countRows(dataSource, table)).toBeGreaterThan(0);
+		}
+	});
+
+	it.each(['tenant', 'organization'])('lets a later migration rebuild the %s table on SQLite', async (owner) => {
+		const before = await contentOf(owner);
+
+		await rebuildSqliteTable(dataSource, owner);
+
+		expect(await contentOf(owner)).toEqual(before);
+		for (const table of LEDGER) {
+			const hardDelete = dataSource.query(`DELETE FROM "${table}" WHERE "id" = ?`, [ids[table]]);
+			await expect(hardDelete).rejects.toThrow(`${table} is append-only`);
+			await expect(softDelete(dataSource, table, ids[table])).rejects.toThrow(`${table} is append-only`);
 		}
 	});
 
@@ -192,5 +208,19 @@ describe('the append-only valuation ledger', () => {
 				`CREATE TRIGGER \`TRG_${table}_no_delete\` BEFORE DELETE ON \`${table}\` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '${table} is append-only'`
 			])
 		);
+	});
+
+	it('looks for the triggers and creates them under one lock on MySQL, where two processes may start together', async () => {
+		const { queryRunner, statements } = recordingRunner('mysql');
+
+		await new CreateValuationLayerTables1791000086100().up(queryRunner);
+
+		const locked = statements.findIndex((sql) => sql.includes('GET_LOCK'));
+		const released = statements.findIndex((sql) => sql.includes('RELEASE_LOCK'));
+		const trigger = statements.flatMap((sql, index) => (/TRIGGER/.test(sql) ? [index] : []));
+		expect(trigger).toHaveLength(8);
+		expect(locked).toBeGreaterThan(-1);
+		expect(locked).toBeLessThan(Math.min(...trigger));
+		expect(released).toBeGreaterThan(Math.max(...trigger));
 	});
 });

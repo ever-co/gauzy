@@ -1,6 +1,7 @@
 // cspell:ignore nspname relname relnamespace tgname tgrelid
 import { QueryRunner } from 'typeorm';
-import { MigrationDialect, migrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import { MigrationDialect, migrationDialect, quoteIdentifierFor, withDatabaseScopedMysqlLock } from '@gauzy/core';
+import { INVENTORY_VALUATION_MIGRATION_LOCK } from './migration-lock';
 
 /** The PostgreSQL function behind the triggers; the other dialects write the refusal in the trigger itself. */
 const APPEND_ONLY_FUNCTION = 'stock_valuation_append_only';
@@ -10,7 +11,7 @@ interface ITriggerSpec {
 	readonly statement: string;
 }
 
-/** The owners whose removal takes a tenant's ledger with it. */
+/** The owners whose removal takes a tenant's ledger with it on PostgreSQL. */
 const OWNERS = [
 	{ table: 'tenant', column: 'tenantId' },
 	{ table: 'organization', column: 'organizationId' }
@@ -46,16 +47,18 @@ function postgresTriggers(table: string): ITriggerSpec[] {
 	];
 }
 
+/**
+ * SQLite refuses every delete, as it does on `stock_movement`, so a tenant or organization with a ledger stays. The
+ * trigger must not name the owners' tables: SQLite resolves every trigger of the database when it renames a table, so
+ * a later migration that rebuilds one of them (create, copy, drop, rename) would fail while that table is gone.
+ */
 function sqliteTriggers(table: string): ITriggerSpec[] {
 	const refuse = `BEGIN SELECT RAISE(ABORT, '${table} is append-only'); END`;
 	const noUpdate = `TRG_${table}_no_update`;
 	const noDelete = `TRG_${table}_no_delete`;
 	return [
 		{ name: noUpdate, statement: `CREATE TRIGGER "${noUpdate}" BEFORE UPDATE ON "${table}" ${refuse}` },
-		{
-			name: noDelete,
-			statement: `CREATE TRIGGER "${noDelete}" BEFORE DELETE ON "${table}" WHEN NOT (${OWNER_IS_GONE}) ${refuse}`
-		}
+		{ name: noDelete, statement: `CREATE TRIGGER "${noDelete}" BEFORE DELETE ON "${table}" ${refuse}` }
 	];
 }
 
@@ -84,13 +87,21 @@ const TRIGGER_PROBE: Readonly<Record<MigrationDialect, string>> = {
 };
 
 /**
- * Makes the tables append-only: the database refuses every update of a row, and every delete but the one that
- * removes a whole tenant or organization. A trigger that exists is left alone, so running it again issues no DDL.
+ * Makes the tables append-only: the database refuses every update of a row and every delete of one, except, on
+ * PostgreSQL and MySQL, the delete that removes a whole tenant or organization. A trigger that exists is left alone,
+ * so running it again issues no DDL. On MySQL two processes that start together look and create one after the other,
+ * under the plugin's named lock.
  */
 export async function createAppendOnlyTriggersIfMissing(
 	queryRunner: QueryRunner,
 	tables: readonly string[]
 ): Promise<void> {
+	await withDatabaseScopedMysqlLock(queryRunner, INVENTORY_VALUATION_MIGRATION_LOCK, () =>
+		createMissingTriggers(queryRunner, tables)
+	);
+}
+
+async function createMissingTriggers(queryRunner: QueryRunner, tables: readonly string[]): Promise<void> {
 	const dialect = migrationDialect(queryRunner);
 	const missing: ITriggerSpec[] = [];
 	for (const table of tables) {

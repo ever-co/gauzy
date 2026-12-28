@@ -81,9 +81,21 @@ export async function sqliteForeignKeyRules(dataSource: DataSource, table: strin
 	return rows.map((row) => `${row.from} -> ${row.table} ${row.on_delete}`).sort();
 }
 
+/** Builds a platform table again under its own name, as a core migration that changes one does on SQLite. */
+export async function rebuildSqliteTable(dataSource: DataSource, table: string): Promise<void> {
+	const { [table]: statement } = await sqliteSchema(dataSource);
+	const temporary = `temporary_${table}`;
+	await dataSource.query('PRAGMA foreign_keys = OFF');
+	await dataSource.query(statement.replace(`"${table}"`, `"${temporary}"`));
+	await dataSource.query(`INSERT INTO "${temporary}" SELECT * FROM "${table}"`);
+	await dataSource.query(`DROP TABLE "${table}"`);
+	await dataSource.query(`ALTER TABLE "${temporary}" RENAME TO "${table}"`);
+	await dataSource.query('PRAGMA foreign_keys = ON');
+}
+
 /**
- * A query runner for a dialect this machine has no server for: it records each statement, and every probe finds
- * nothing, so the migration sends everything it would send to an empty database.
+ * A query runner for a dialect this machine has no server for: it records each statement, every named lock is free and
+ * every probe finds nothing, so the migration sends everything it would send to an empty database.
  */
 export function recordingRunner(type: 'postgres' | 'mysql'): { queryRunner: QueryRunner; statements: string[] } {
 	const statements: string[] = [];
@@ -92,6 +104,9 @@ export function recordingRunner(type: 'postgres' | 'mysql'): { queryRunner: Quer
 		hasTable: async () => false,
 		query: async (sql: string) => {
 			statements.push(sql);
+			if (sql.includes('GET_LOCK')) {
+				return [{ acquired: 1 }];
+			}
 			return [];
 		}
 	} as unknown as QueryRunner;
