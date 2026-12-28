@@ -232,27 +232,23 @@ describe('the filters of the chat search, on a real database', () => {
 		for (const [id, kind] of Object.entries(CONVERSATIONS)) {
 			await dataSource.getRepository(ChatConversation).insert({ id, kind, ...scope } as never);
 			if (id !== 'foreign') {
-				await dataSource
-					.getRepository(ChatMember)
-					.insert({
-						id: `member-${id}`,
-						conversationId: id,
-						userId: 'me',
-						leftAt: id === 'left' ? new Date() : null,
-						...scope
-					} as never);
+				await dataSource.getRepository(ChatMember).insert({
+					id: `member-${id}`,
+					conversationId: id,
+					userId: 'me',
+					leftAt: id === 'left' ? new Date() : null,
+					...scope
+				} as never);
 			}
 		}
 		for (const message of MESSAGES) {
-			await dataSource
-				.getRepository(ChatMessage)
-				.insert({
-					kind: ChatMessageKindEnum.MESSAGE,
-					body: `deploy ${message.id}`,
-					updatedAt: message.createdAt,
-					...scope,
-					...message
-				} as never);
+			await dataSource.getRepository(ChatMessage).insert({
+				kind: ChatMessageKindEnum.MESSAGE,
+				body: `deploy ${message.id}`,
+				updatedAt: message.createdAt,
+				...scope,
+				...message
+			} as never);
 		}
 
 		const registry = new SearchIndexRegistry(dataSource);
