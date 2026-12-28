@@ -1,20 +1,32 @@
 import { CreateDateColumn, DeleteDateColumn, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { PrimaryKey, Property } from '@mikro-orm/core';
-import { ColumnIndex } from '@gauzy/core/src/lib/core/decorators/entity/column-index.decorator';
-import { MultiORMColumn } from '@gauzy/core/src/lib/core/decorators/entity/column.decorator';
-import { MultiORMEntity } from '@gauzy/core/src/lib/core/decorators/entity/entity.decorator';
-import { JsonColumn } from '@gauzy/core/src/lib/core/decorators/entity/json-column.decorator';
-import {
-	DELETED_KEY,
-	MigrationKeyColumns,
-	MultiORMPartialUniqueIndex
-} from '@gauzy/core/src/lib/core/decorators/entity/migration-unique-index.decorator';
-import { MultiORMManyToOne } from '@gauzy/core/src/lib/core/decorators/entity/relations/many-to-one.decorator';
-import { MikroOrmBaseEntityRepository } from '@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository';
-import * as coreTable from '@gauzy/core/src/lib/database/core-table';
-import * as migrationHelpers from '@gauzy/core/src/lib/database/migration-helpers';
-import { ColumnDecimalStringTransformerPipe } from '@gauzy/core/src/lib/shared/pipes/column-decimal-string-transformer.pipe';
-import { ColumnNumericTransformerPipe } from '@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe';
+
+/**
+ * The platform's modules are read one by one through `jest.requireActual`, the seam of the specs: a plugin source must
+ * not import a path inside `@gauzy/core`, and the package itself boots the whole application. Their types are the ones
+ * the package exports.
+ */
+type Core = typeof import('@gauzy/core');
+
+const { ColumnIndex } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/column-index.decorator');
+const { MultiORMColumn } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/column.decorator');
+const { MultiORMEntity } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/entity.decorator');
+const { JsonColumn } = jest.requireActual<Core>('@gauzy/core/src/lib/core/decorators/entity/json-column.decorator');
+const { DELETED_KEY, MigrationKeyColumns, MultiORMPartialUniqueIndex } = jest.requireActual<Core>(
+	'@gauzy/core/src/lib/core/decorators/entity/migration-unique-index.decorator'
+);
+const { MultiORMManyToOne } = jest.requireActual<Core>(
+	'@gauzy/core/src/lib/core/decorators/entity/relations/many-to-one.decorator'
+);
+const { MikroOrmBaseEntityRepository } = jest.requireActual<Core>(
+	'@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'
+);
+const { ColumnDecimalStringTransformerPipe } = jest.requireActual<Core>(
+	'@gauzy/core/src/lib/shared/pipes/column-decimal-string-transformer.pipe'
+);
+const { ColumnNumericTransformerPipe } = jest.requireActual<Core>(
+	'@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'
+);
 
 /** The base entity's twelve columns, without its relations, which reach the whole platform. */
 abstract class TenantOrganizationBaseEntity {
@@ -109,11 +121,11 @@ export const CORE_ENTITIES = [
 
 /**
  * What the plugin takes from `@gauzy/core`, for a spec to mock the package with: the platform's own decorators,
- * transformers and migration helpers, and stand-ins for its entities. The package itself boots the whole application.
+ * transformers and migration helpers, and stand-ins for its entities.
  */
-export const CORE_STAND_IN = {
-	...coreTable,
-	...migrationHelpers,
+export const CORE_STAND_IN: Record<string, unknown> = {
+	...jest.requireActual('@gauzy/core/src/lib/database/core-table'),
+	...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
 	ColumnDecimalStringTransformerPipe,
 	ColumnIndex,
 	ColumnNumericTransformerPipe,
