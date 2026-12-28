@@ -1675,6 +1675,7 @@
 					"LAST_DAY": "Ultimo giorno",
 					"DAYS_LIMIT": "Una sincronizzazione legge al massimo {{ days }} giorni",
 					"DAYS_OPTIONAL": "L'ultima sincronizzazione ha letto fino al {{ date }}. Lascia vuoti entrambi i giorni per continuare da lì, oppure scegli al massimo {{ days }} giorni.",
+					"DAYS_UTC": "I giorni iniziano e finiscono a mezzanotte UTC",
 					"FULL_HINT": "Legge le attività di tutti i progetti, non solo di quelli modificati",
 					"ALWAYS_FULL": "Ogni sincronizzazione di questa connessione è completa: legge tutto ciò che è nell'intervallo",
 					"SUBMIT": "Avvia",
@@ -1700,7 +1701,7 @@
 					"NOT_IMPORTED_HERE": "Lo stesso tempo è già presente e non è stato importato da questa connessione",
 					"LOCKED": "La sua registrazione di tempo è in un foglio ore approvato o fatturato",
 					"EDITED": "Una persona ha modificato la sua registrazione di tempo dopo l'importazione",
-					"SLOTS_NOT_SAVED": "Non è stato possibile salvare una parte del suo tempo. La prossima sincronizzazione completa riproverà.",
+					"SLOTS_NOT_SAVED": "Non è stato possibile salvare una parte del suo tempo. La prossima sincronizzazione completa che leggerà questi giorni riproverà.",
 					"SEVERAL_CONTACTS": "Più contatti hanno il nome di questo cliente",
 					"LINKING_NOT_CONFIRMED": "Il collegamento dei clienti per nome attende la conferma dell'anteprima"
 				}

@@ -14,6 +14,8 @@ import {
 	map,
 	of,
 	switchMap,
+	take,
+	takeWhile,
 	tap,
 	throwError,
 	timer
@@ -42,6 +44,9 @@ import { HubstaffRunStartDialogComponent, IHubstaffRunStarted } from '../run-sta
 import { ISettingsDialogResult, SettingsDialogComponent } from '../settings-dialog/settings-dialog.component';
 import { HUBSTAFF_RUN_POLL_MS, isAuthorizationExpired } from '../sync-runs/hubstaff-run.model';
 import { HubstaffSyncRunsComponent } from '../sync-runs/sync-runs.component';
+
+/** How many times more the page looks for a run whose start was not answered: for half a minute. */
+const STARTED_RUN_LOOKS = 6;
 
 /** The feature of Hubstaff sync runs, contributed by the integration's API plugin: the platform's enum does not list it. */
 const HUBSTAFF_SYNC_RUNS_FEATURE = 'FEATURE_HUBSTAFF_SYNC_RUNS' as unknown as FeatureEnum;
@@ -147,7 +152,9 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 				this.syncRunsEnabled = enabled;
 				this.syncState = null;
 				this.loadSyncState();
-				this._runs?.reload();
+				if (enabled) {
+					this._runs?.reload();
+				}
 			});
 	}
 
@@ -366,13 +373,17 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 	}
 
 	/**
-	 * Lists the runs again after a start whose answer is not known: at once, and once more a little later, as the server
-	 * may still be starting the run.
+	 * Lists the runs again after a start whose answer is not known: at once, and then a few more times until a run is
+	 * live, as the server may still be starting it.
 	 */
 	private _lookForStartedRun(): void {
 		this._runs?.reload();
-		timer(HUBSTAFF_RUN_POLL_MS)
-			.pipe(untilDestroyed(this))
+		timer(HUBSTAFF_RUN_POLL_MS, HUBSTAFF_RUN_POLL_MS)
+			.pipe(
+				take(STARTED_RUN_LOOKS),
+				takeWhile(() => !this._runs?.hasLiveRun()),
+				untilDestroyed(this)
+			)
 			.subscribe(() => this._runs?.reload());
 	}
 

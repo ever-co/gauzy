@@ -1675,6 +1675,7 @@
 					"LAST_DAY": "Letzter Tag",
 					"DAYS_LIMIT": "Ein Lauf liest höchstens {{ days }} Tage",
 					"DAYS_OPTIONAL": "Der letzte Lauf hat bis {{ date }} gelesen. Lassen Sie beide Tage leer, um dort fortzusetzen, oder wählen Sie höchstens {{ days }} Tage.",
+					"DAYS_UTC": "Die Tage beginnen und enden um Mitternacht UTC",
 					"FULL_HINT": "Liest die Aufgaben aller Projekte, nicht nur der geänderten",
 					"ALWAYS_FULL": "Jeder Lauf dieser Verbindung ist vollständig: Er liest alles im Zeitraum",
 					"SUBMIT": "Lauf starten",
@@ -1700,7 +1701,7 @@
 					"NOT_IMPORTED_HERE": "Dieselbe Zeit ist bereits vorhanden und wurde nicht von dieser Verbindung importiert",
 					"LOCKED": "Der Zeiteintrag gehört zu einem genehmigten oder abgerechneten Stundenzettel",
 					"EDITED": "Der Zeiteintrag wurde nach dem Import von einer Person geändert",
-					"SLOTS_NOT_SAVED": "Ein Teil der Zeit konnte nicht gespeichert werden. Der nächste vollständige Lauf versucht es erneut.",
+					"SLOTS_NOT_SAVED": "Ein Teil der Zeit konnte nicht gespeichert werden. Der nächste vollständige Lauf, der diese Tage liest, versucht es erneut.",
 					"SEVERAL_CONTACTS": "Mehrere Kontakte tragen den Namen dieses Kunden",
 					"LINKING_NOT_CONFIRMED": "Das Verknüpfen von Kunden nach Namen wartet auf die Bestätigung der Vorschau"
 				}

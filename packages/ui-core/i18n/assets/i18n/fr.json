@@ -1676,6 +1676,7 @@
 					"LAST_DAY": "Dernier jour",
 					"DAYS_LIMIT": "Une synchronisation lit au plus {{ days }} jours",
 					"DAYS_OPTIONAL": "La dernière synchronisation a lu jusqu'au {{ date }}. Laissez les deux jours vides pour continuer à partir de là, ou choisissez au plus {{ days }} jours.",
+					"DAYS_UTC": "Les jours commencent et se terminent à minuit UTC",
 					"FULL_HINT": "Lit les tâches de tous les projets, pas seulement de ceux qui ont changé",
 					"ALWAYS_FULL": "Toutes les synchronisations de cette connexion sont complètes : elles lisent tout ce qui est dans la période",
 					"SUBMIT": "Lancer",
@@ -1701,7 +1702,7 @@
 					"NOT_IMPORTED_HERE": "Le même temps existe déjà et n'a pas été importé par cette connexion",
 					"LOCKED": "Son entrée de temps figure sur une feuille de temps approuvée ou facturée",
 					"EDITED": "Une personne a modifié son entrée de temps après l'importation",
-					"SLOTS_NOT_SAVED": "Une partie de son temps n'a pas pu être enregistrée. La prochaine synchronisation complète réessaiera.",
+					"SLOTS_NOT_SAVED": "Une partie de son temps n'a pas pu être enregistrée. La prochaine synchronisation complète qui lira ces jours réessaiera.",
 					"SEVERAL_CONTACTS": "Plusieurs contacts portent le nom de ce client",
 					"LINKING_NOT_CONFIRMED": "L'association des clients par nom attend la confirmation de son aperçu"
 				}

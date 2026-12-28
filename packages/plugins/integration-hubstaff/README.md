@@ -60,14 +60,14 @@ no `outcome` while it is live; the page reads it every five seconds until it has
 `counts` holds the records imported per kind. `issues` lists the first 200 records the run left, each with its reason, and
 `issuesNotListed` counts the others:
 
-| Reason                           | Meaning                                                               |
-| -------------------------------- | --------------------------------------------------------------------- |
-| `not-imported-here`              | The same time is already there, and this connection did not import it |
-| `locked`                         | The time log is on an approved or billed timesheet                    |
-| `edited`                         | A person changed the time log after the import                        |
-| `slots-not-saved`                | Part of the time could not be saved; the next full run tries again    |
-| `several-contacts-have-its-name` | Several contacts have the name of the client, so none is linked       |
-| `linking-not-confirmed`          | Linking clients by name waits until its preview is confirmed          |
+| Reason                           | Meaning                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| `not-imported-here`              | The same time is already there, and this connection did not import it          |
+| `locked`                         | The time log is on an approved or billed timesheet                             |
+| `edited`                         | A person changed the time log after the import                                 |
+| `slots-not-saved`                | Part of the time could not be saved; the next full run of its days tries again |
+| `several-contacts-have-its-name` | Several contacts have the name of the client, so none is linked                |
+| `linking-not-confirmed`          | Linking clients by name waits until its preview is confirmed                   |
 
 ### Options
 

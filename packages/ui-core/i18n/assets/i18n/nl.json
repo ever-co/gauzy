@@ -1675,6 +1675,7 @@
 					"LAST_DAY": "Laatste dag",
 					"DAYS_LIMIT": "Een synchronisatie leest hoogstens {{ days }} dagen",
 					"DAYS_OPTIONAL": "De laatste synchronisatie las tot en met {{ date }}. Laat beide dagen leeg om daar verder te gaan, of kies hoogstens {{ days }} dagen.",
+					"DAYS_UTC": "De dagen beginnen en eindigen om middernacht UTC",
 					"FULL_HINT": "Leest de taken van alle projecten, niet alleen van de gewijzigde",
 					"ALWAYS_FULL": "Elke synchronisatie van deze verbinding is volledig: ze leest alles in de periode",
 					"SUBMIT": "Starten",
@@ -1700,7 +1701,7 @@
 					"NOT_IMPORTED_HERE": "Dezelfde tijd bestaat al en is niet door deze verbinding geïmporteerd",
 					"LOCKED": "De tijdregistratie staat op een goedgekeurde of gefactureerde urenstaat",
 					"EDITED": "Iemand heeft de tijdregistratie na de import gewijzigd",
-					"SLOTS_NOT_SAVED": "Een deel van de tijd kon niet worden opgeslagen. De volgende volledige synchronisatie probeert het opnieuw.",
+					"SLOTS_NOT_SAVED": "Een deel van de tijd kon niet worden opgeslagen. De volgende volledige synchronisatie die deze dagen leest, probeert het opnieuw.",
 					"SEVERAL_CONTACTS": "Meerdere contacten hebben de naam van deze klant",
 					"LINKING_NOT_CONFIRMED": "Klanten koppelen op naam wacht tot het voorbeeld is bevestigd"
 				}

@@ -105,6 +105,8 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 
 	/** The last start sent, and the key it was sent with. */
 	private sent: { asked: string; key: string } | null = null;
+	/** The keys of the starts whose answer is not known. */
+	private readonly unanswered = new Set<string>();
 
 	ngOnInit(): void {
 		const { hubstaffOrganizationId, full } = this.form.controls;
@@ -141,9 +143,9 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		return visited ? ((this.form.errors?.['range'] as string | undefined) ?? null) : null;
 	}
 
-	/** Whether a start was sent and its answer is not known: the server may have started the run. */
+	/** Whether the answer of a start is not known, be it an earlier one: the server may have started its run. */
 	get mayHaveStarted(): boolean {
-		return this.sent !== null;
+		return this.unanswered.size > 0;
 	}
 
 	submit(): void {
@@ -152,17 +154,19 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 			return;
 		}
 		const input = this.asked();
+		const key = this.keyFor(input);
+		this.unanswered.add(key);
 		this.starting.set(true);
 		this.refusal.set(null);
 		this.hubstaff
-			.startRun(this.integrationId, input, this.keyFor(input))
+			.startRun(this.integrationId, input, key)
 			.pipe(
 				finalize(() => this.starting.set(false)),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe({
 				next: (run) => this.close({ run, alreadyRunning: false }),
-				error: (error: HttpErrorResponse) => this.refused(error)
+				error: (error: HttpErrorResponse) => this.refused(error, key)
 			});
 	}
 
@@ -170,7 +174,7 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		this.dialogRef.close(started);
 	}
 
-	private refused(error: HttpErrorResponse): void {
+	private refused(error: HttpErrorResponse, key: string): void {
 		const live = liveRunOf(error);
 		if (live) {
 			this.close({ run: live, alreadyRunning: true });
@@ -179,6 +183,7 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		const lost = LOST_ANSWERS.has(error?.status) || error?.error?.code === 'IDEMPOTENCY_IN_PROGRESS';
 		if (!lost) {
 			this.sent = null;
+			this.unanswered.delete(key);
 		}
 		this.refusal.set({ reason: reasonOf(error) });
 	}

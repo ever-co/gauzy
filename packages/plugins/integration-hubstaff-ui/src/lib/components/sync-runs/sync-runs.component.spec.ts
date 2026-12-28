@@ -8,6 +8,7 @@ import { HUBSTAFF_RUN_POLL_MS } from './hubstaff-run.model';
 import { HubstaffSyncRunsComponent } from './sync-runs.component';
 
 const CONNECTION = '11111111-1111-4111-8111-111111111111';
+const OTHER_CONNECTION = '22222222-2222-4222-8222-222222222222';
 
 const runOf = (id: string, over: Partial<IHubstaffRun> = {}): IHubstaffRun =>
 	({
@@ -226,6 +227,33 @@ describe('HubstaffSyncRunsComponent', () => {
 			expect(getRun).toHaveBeenCalledTimes(1);
 		});
 
+		it('stays ended when a list asked for before its end answers after it', () => {
+			open([runOf('b')]);
+			const late = new Subject<IHubstaffRunPage>();
+			getRuns.mockReturnValueOnce(late);
+			component.reload();
+			getRun.mockReturnValueOnce(of(ended('b')));
+			pass(1);
+
+			late.next({ items: [runOf('b')] });
+			pass(2);
+
+			expect(component.runs().map(({ outcome }) => outcome)).toEqual([HubstaffRunOutcome.SUCCEEDED]);
+			expect(getRun).toHaveBeenCalledTimes(1);
+			expect(endings.map(({ id }) => id)).toEqual(['b']);
+		});
+
+		it('is followed again when a failed run was retried', () => {
+			open([ended('b', HubstaffRunOutcome.FAILED)]);
+			getRuns.mockReturnValueOnce(of({ items: [runOf('b')] }));
+
+			component.reload();
+			pass(1);
+
+			expect(component.hasLiveRun()).toBe(true);
+			expect(getRun).toHaveBeenCalledTimes(1);
+		});
+
 		it('is not looked for while every run has ended', () => {
 			open([ended('a')]);
 
@@ -363,6 +391,38 @@ describe('HubstaffSyncRunsComponent', () => {
 			expect(endings.map(({ id }) => id)).toEqual(['b']);
 		});
 
+		it('does not bring a run back that ended before the answer came', async () => {
+			open([runOf('b')]);
+			await permissionsRead();
+			const answer = new Subject<IHubstaffRun>();
+			cancelRun.mockReturnValueOnce(answer);
+			click('cancel');
+			getRun.mockReturnValueOnce(of(ended('b', HubstaffRunOutcome.CANCELLED)));
+			pass(1);
+
+			answer.next(runOf('b'));
+			pass(2);
+
+			expect(component.hasLiveRun()).toBe(false);
+			expect(endings).toHaveLength(1);
+		});
+
+		it.each([409, 500])('says nothing of a refusal (%i) for the connection shown before', async (status) => {
+			open([runOf('b')]);
+			await permissionsRead();
+			const answer = new Subject<IHubstaffRun>();
+			cancelRun.mockReturnValueOnce(answer);
+			click('cancel');
+			fixture.componentRef.setInput('integrationId', OTHER_CONNECTION);
+			fixture.detectChanges();
+			const reads = getRuns.mock.calls.length;
+
+			answer.error(refusal(status));
+
+			expect(handleError).not.toHaveBeenCalled();
+			expect(getRuns).toHaveBeenCalledTimes(reads);
+		});
+
 		it('can be asked again after it failed', async () => {
 			open([runOf('b')]);
 			await permissionsRead();
@@ -379,11 +439,28 @@ describe('HubstaffSyncRunsComponent', () => {
 		open([runOf('b')]);
 		getRuns.mockReturnValueOnce(of({ items: [ended('z')] }));
 
-		fixture.componentRef.setInput('integrationId', '22222222-2222-4222-8222-222222222222');
+		fixture.componentRef.setInput('integrationId', OTHER_CONNECTION);
 		fixture.detectChanges();
 		pass(3);
 
 		expect(component.runs().map(({ id }) => id)).toEqual(['z']);
 		expect(getRun).not.toHaveBeenCalled();
+	});
+
+	it('reads the earlier runs of another connection while those of the one before are still awaited', () => {
+		open([ended('b')], 'before-b');
+		const late = new Subject<IHubstaffRunPage>();
+		getRuns
+			.mockReturnValueOnce(late)
+			.mockReturnValueOnce(of({ items: [ended('z')], nextCursor: 'before-z' }))
+			.mockReturnValueOnce(of({ items: [ended('y')] }));
+		click('more');
+
+		fixture.componentRef.setInput('integrationId', OTHER_CONNECTION);
+		fixture.detectChanges();
+		click('more');
+		late.next({ items: [ended('a')] });
+
+		expect(component.runs().map(({ id }) => id)).toEqual(['z', 'y']);
 	});
 });

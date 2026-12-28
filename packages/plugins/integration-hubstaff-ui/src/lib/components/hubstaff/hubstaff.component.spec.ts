@@ -224,7 +224,7 @@ describe('HubstaffComponent', () => {
 			expect(handleError).not.toHaveBeenCalled();
 		});
 
-		it('looks for the run at once and a little later when the dialog closed before the start was answered', async () => {
+		it('looks for the run until it is there when the dialog closed before the start was answered', async () => {
 			jest.useFakeTimers();
 			await create();
 			mayHaveStarted = true;
@@ -233,13 +233,27 @@ describe('HubstaffComponent', () => {
 			closed$.next(undefined);
 			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(2);
 
-			// The server had not started it yet at the first look
-			(hubstaff['getRuns'] as jest.Mock).mockReturnValue(of({ items: [LIVE] }));
+			// The server has not started it yet at the first two looks
 			jest.advanceTimersByTime(HUBSTAFF_RUN_POLL_MS);
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(3);
+			(hubstaff['getRuns'] as jest.Mock).mockReturnValue(of({ items: [LIVE] }));
+			jest.advanceTimersByTime(HUBSTAFF_RUN_POLL_MS * 5);
 			fixture.detectChanges();
 
-			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(3);
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(4);
 			expect(query('run-run-1')).not.toBeNull();
+		});
+
+		it('stops looking after half a minute for a run that was never started', async () => {
+			jest.useFakeTimers();
+			await create();
+			mayHaveStarted = true;
+			click('start-run');
+
+			closed$.next(undefined);
+			jest.advanceTimersByTime(10 * 60 * 1000);
+
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(1 + 1 + 6);
 		});
 
 		it('leaves the list as it is when the dialog closed without a start', async () => {
@@ -283,6 +297,20 @@ describe('HubstaffComponent', () => {
 
 			expect(query('auto-sync')).toBeNull();
 			expect(query('start-run')).not.toBeNull();
+			expect(hubstaff['getSyncState']).toHaveBeenCalledTimes(1);
+		});
+
+		it('asks for no runs when the feature is turned off', async () => {
+			await create();
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(1);
+
+			enabled = false;
+			toggles$.next([{}]);
+			fixture.detectChanges();
+			await permissionsRead();
+
+			expect(query('auto-sync')).not.toBeNull();
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(1);
 			expect(hubstaff['getSyncState']).toHaveBeenCalledTimes(1);
 		});
 

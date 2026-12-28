@@ -91,6 +91,9 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 	/** The run that is live, or was while the panel is open. */
 	private readonly followed = signal<ID | null>(null);
 
+	/** Whether a run of the connection is live. */
+	readonly hasLiveRun = computed(() => this.runs().some(isLiveRun));
+
 	/** What screen readers are told: where the followed run is, and how it ended. */
 	readonly announced = computed(() => {
 		const run = this.runs().find(({ id }) => id === this.followed());
@@ -118,6 +121,7 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 	private readonly destroyRef = inject(DestroyRef);
 
 	private reading?: Subscription;
+	private readingMore?: Subscription;
 	private polling?: Subscription;
 	private polledId: ID | null = null;
 
@@ -139,16 +143,18 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 		this.reading?.unsubscribe();
 		this.loading.set(true);
 		this.loadFailed.set(false);
+		const asked = this.runs();
 		this.reading = this.hubstaff
 			.getRuns(this.integrationId())
 			.pipe(finalize(() => this.loading.set(false)))
 			.subscribe({
 				next: ({ items, nextCursor }) => {
 					const before = this.runs();
-					this.runs.set(items);
+					const runs = items.map((run) => this.newerOf(run, asked));
+					this.runs.set(runs);
 					this.nextCursor.set(nextCursor ?? null);
 					this.followLive();
-					this.tellEnded(before, items);
+					this.tellEnded(before, runs);
 				},
 				error: () => this.loadFailed.set(true)
 			});
@@ -160,18 +166,17 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 		if (!cursor || this.loadingMore()) {
 			return;
 		}
-		const integrationId = this.integrationId();
 		this.loadingMore.set(true);
-		this.hubstaff
-			.getRuns(integrationId, cursor)
+		this.readingMore = this.hubstaff
+			.getRuns(this.integrationId(), cursor)
 			.pipe(
 				finalize(() => this.loadingMore.set(false)),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe({
 				next: ({ items, nextCursor }) => {
-					// The list was read again meanwhile, or is another connection's: this page does not go on from it
-					if (this.nextCursor() !== cursor || this.integrationId() !== integrationId) {
+					// The list was read again meanwhile: this page does not go on from it
+					if (this.nextCursor() !== cursor) {
 						return;
 					}
 					const listed = new Set(this.runs().map(({ id }) => id));
@@ -208,8 +213,11 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe({
-				next: (answer) => this.show(answer),
+				next: (answer) => this.show(this.newerOf(answer, [run])),
 				error: (error: HttpErrorResponse) => {
+					if (this.integrationId() !== integrationId) {
+						return;
+					}
 					this.markCanceling(run.id, false);
 					if (error?.status === HttpStatus.CONFLICT) {
 						// It ended before the request came
@@ -237,6 +245,7 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 	}
 
 	private reset(): void {
+		this.readingMore?.unsubscribe();
 		this.stopPolling();
 		this.runs.set([]);
 		this.followed.set(null);
@@ -244,6 +253,17 @@ export class HubstaffSyncRunsComponent implements OnDestroy {
 		this.canceling.set(new Set());
 		this.opened.set(new Set());
 		this.reload();
+	}
+
+	/**
+	 * A run as answered, or as shown when it ended after the answer was asked for, while it was live: the answer may be
+	 * from before its end. A run that had ended by then may be live again, as a failed one can be retried.
+	 */
+	private newerOf(answered: IHubstaffRun, asked: IHubstaffRun[]): IHubstaffRun {
+		const isSame = ({ id }: IHubstaffRun) => id === answered.id;
+		const shown = this.runs().find(isSame);
+		const endedSince = shown && !isLiveRun(shown) && asked.some((run) => isSame(run) && isLiveRun(run));
+		return endedSince && isLiveRun(answered) ? shown : answered;
 	}
 
 	/** Puts a run in its place in the list, or first when it is not listed, and follows it while it is live. */

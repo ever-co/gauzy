@@ -311,6 +311,29 @@ describe('HubstaffRunStartDialogComponent', () => {
 		expect(component.mayHaveStarted).toBe(false);
 	});
 
+	it('still knows of a start that was not answered when another one is refused', () => {
+		startRun
+			.mockReturnValueOnce(throwError(() => refusal(504)))
+			.mockReturnValueOnce(throwError(() => refusal(403)));
+		open();
+		submit();
+
+		setDays('2026-03-01', '2026-03-31');
+		submit();
+
+		expect(startRun.mock.calls.map(([, , key]) => key)).toEqual(['key-1', 'key-2']);
+		expect(component.mayHaveStarted).toBe(true);
+	});
+
+	it.each([
+		['must be given', stateOf()],
+		['may be left out', CONTINUES]
+	])('says in which time zone the days are where they %s', (_what, syncState) => {
+		open({ syncState });
+
+		expect(query('days-utc')?.textContent).toContain('INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.DAYS_UTC');
+	});
+
 	it('closes with nothing on cancel', () => {
 		open();
 

@@ -1563,6 +1563,7 @@
 					"LAST_DAY": "Last day",
 					"DAYS_LIMIT": "A run reads at most {{ days }} days",
 					"DAYS_OPTIONAL": "The last run read up to {{ date }}. Leave both days empty to go on from there, or choose at most {{ days }} days.",
+					"DAYS_UTC": "The days start and end at midnight UTC",
 					"FULL_HINT": "Reads the tasks of every project, not only of those with changes",
 					"ALWAYS_FULL": "Every run of this connection is a full run: it reads everything in the range",
 					"SUBMIT": "Start run",
@@ -1588,7 +1589,7 @@
 					"NOT_IMPORTED_HERE": "The same time is already there, and this connection did not import it",
 					"LOCKED": "Its time log is on an approved or billed timesheet",
 					"EDITED": "A person changed its time log after the import",
-					"SLOTS_NOT_SAVED": "Part of its time could not be saved. The next full run tries again.",
+					"SLOTS_NOT_SAVED": "Part of its time could not be saved. The next full run that reads these days tries again.",
 					"SEVERAL_CONTACTS": "Several contacts have the name of this client",
 					"LINKING_NOT_CONFIRMED": "Linking clients by name waits until its preview is confirmed"
 				}

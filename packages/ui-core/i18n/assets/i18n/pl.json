@@ -1674,6 +1674,7 @@
 					"LAST_DAY": "Ostatni dzień",
 					"DAYS_LIMIT": "Największa liczba dni w jednej synchronizacji: {{ days }}",
 					"DAYS_OPTIONAL": "Ostatnia synchronizacja odczytała dane do {{ date }}. Pozostaw oba dni puste, aby kontynuować od tego miejsca, lub wybierz zakres (największa liczba dni: {{ days }}).",
+					"DAYS_UTC": "Dni zaczynają się i kończą o północy UTC",
 					"FULL_HINT": "Odczytuje zadania wszystkich projektów, nie tylko zmienionych",
 					"ALWAYS_FULL": "Każda synchronizacja tego połączenia jest pełna: odczytuje wszystko w zakresie dat",
 					"SUBMIT": "Uruchom",
@@ -1699,7 +1700,7 @@
 					"NOT_IMPORTED_HERE": "Ten sam czas już istnieje i nie został zaimportowany przez to połączenie",
 					"LOCKED": "Jego wpis czasu jest w zatwierdzonej lub zafakturowanej karcie czasu pracy",
 					"EDITED": "Ktoś zmienił jego wpis czasu po imporcie",
-					"SLOTS_NOT_SAVED": "Nie udało się zapisać części jego czasu. Następna pełna synchronizacja spróbuje ponownie.",
+					"SLOTS_NOT_SAVED": "Nie udało się zapisać części jego czasu. Następna pełna synchronizacja, która odczyta te dni, spróbuje ponownie.",
 					"SEVERAL_CONTACTS": "Kilka kontaktów ma nazwę tego klienta",
 					"LINKING_NOT_CONFIRMED": "Łączenie klientów według nazwy czeka na potwierdzenie podglądu"
 				}
