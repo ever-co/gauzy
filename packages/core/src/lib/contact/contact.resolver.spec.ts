@@ -16,6 +16,7 @@ import { CursorCodec } from '../api/cursor';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { ContactController } from './contact.controller';
+import { CONTACT_READ_PERMISSIONS } from './contact-read-access';
 import { ContactModule } from './contact.module';
 import { ContactResolver } from './contact.resolver';
 import { ContactService } from './contact.service';
@@ -33,9 +34,8 @@ import { ContactService } from './contact.service';
  *   resumes here and a refusal is the query protocol's own code;
  * - every field reaches the same service method the REST route reaches, so a client does not choose
  *   a better surface by choosing a protocol;
- * - **the guard is the controller's guard and no permission is stated**, because the delivered
- *   controller states none on any of its routes: a resolver that demanded one would refuse a caller
- *   the REST route serves;
+ * - **the guards and the permissions are the controller's**, reads included, and the service keeps each
+ *   caller to the contacts they may read on both surfaces (`contact-read-access.orm-parity.spec.ts`);
  * - a contact that is not there is `null` on the one-row field rather than a refusal, and the edit
  *   reads the row back because the delivered route answers the store's update result and not a row;
  * - **no relation is a field and none is a filter.** The three links this row takes part in are
@@ -92,6 +92,7 @@ function surfaces() {
 	const contactService = {
 		findAll: jest.fn().mockResolvedValue({ items: ROWS, total: ROWS.length }),
 		findOneByIdString: jest.fn().mockResolvedValue(ROWS[0]),
+		findReadableById: jest.fn().mockResolvedValue(ROWS[0]),
 		countBy: jest.fn().mockResolvedValue(ROWS.length),
 		create: jest.fn().mockResolvedValue(ROWS[0]),
 		update: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -431,12 +432,12 @@ describe('ContactResolver — one concept, two protocols, the same operations', 
 		const { resolver, contactService } = surfaces();
 
 		expect(await resolver.contact(CONTACT)).toBe(ROWS[0]);
-		expect(contactService.findOneByIdString).toHaveBeenCalledWith(CONTACT);
+		expect(contactService.findReadableById).toHaveBeenCalledWith(CONTACT);
 	});
 
 	it('answers null for a contact that is not there, which is the REST route’s 404 in this vocabulary', async () => {
 		const { resolver, contactService } = surfaces();
-		contactService.findOneByIdString.mockRejectedValueOnce(new NotFoundException());
+		contactService.findReadableById.mockRejectedValueOnce(new NotFoundException());
 
 		expect(await resolver.contact(OTHER_CONTACT)).toBeNull();
 	});
@@ -555,21 +556,24 @@ describe('ContactResolver — the guard stack is the controller’s, field by fi
 
 		expect(controllerGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
 		expect(resolverGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
-		// Neither surface carries the permission guard on the class: the writes state it on their own
-		// handlers and fields, and the reads state none, so a class-level one would scope nothing.
+		// Neither surface carries the permission guard on the class: every handler and field states its own.
 		expect(controllerGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
 		expect(resolverGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
 	});
 
-	it('states no permission on the resolver and none on the controller', () => {
+	it('states the contact read permissions on every read of both surfaces', () => {
 		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ContactResolver)).toBeUndefined();
 		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ContactController)).toBeUndefined();
 
 		const reads = ROUTE_PARITY.filter(({ route }) => ['findAll', 'findById', 'getCount'].includes(route));
 		for (const { field } of reads) {
-			expect(Reflect.getMetadata(PERMISSIONS_METADATA, fieldsOf(ContactResolver)[field])).toBeUndefined();
-			expect(permissionOfField(field)).toBeUndefined();
+			expect(guardsOfField(field)).toContain(PermissionGuard);
+			expect(permissionOfField(field)).toEqual(CONTACT_READ_PERMISSIONS);
 		}
+
+		// The page has no field of its own: the connection pages the list.
+		expect(guardsOfRoute(ContactController, 'pagination')).toContain(PermissionGuard);
+		expect(permissionOfRoute(ContactController, 'pagination')).toEqual(CONTACT_READ_PERMISSIONS);
 	});
 
 	it.each(ROUTE_PARITY)('$field mirrors $route exactly', ({ field, route }) => {
