@@ -8,8 +8,7 @@ import {
 	lockMigrations,
 	MigrationColumnType,
 	migrationDialect,
-	MigrationIndexSpec,
-	quoteIdentifierFor
+	MigrationIndexSpec
 } from '@gauzy/core';
 import { INVENTORY_MIGRATIONS_LOCK } from './1791000085100-EnableInventoryForActiveTenants';
 
@@ -45,24 +44,57 @@ export class AddStockMovementReferenceLine1791000085120 implements MigrationInte
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		console.log(chalk.yellow(this.name + ' start running!'));
-
 		await lockMigrations(queryRunner, INVENTORY_MIGRATIONS_LOCK);
-		await addColumnIfMissing(queryRunner, TABLE, COLUMN, LINE_ID);
-		await createIndexIfMissing(queryRunner, TABLE, LINE_INDEX);
+
+		switch (migrationDialect(queryRunner)) {
+			case 'postgres':
+				await this.postgresUpQueryRunner(queryRunner);
+				break;
+			case 'mysql':
+				await this.mysqlUpQueryRunner(queryRunner);
+				break;
+			case 'sqlite':
+				await this.sqliteUpQueryRunner(queryRunner);
+				break;
+		}
 	}
 
 	public async down(queryRunner: QueryRunner): Promise<void> {
 		console.log(chalk.yellow(this.name + ' reverting changes!'));
-
 		await lockMigrations(queryRunner, INVENTORY_MIGRATIONS_LOCK);
-		const dialect = migrationDialect(queryRunner);
-		const table = quoteIdentifierFor(dialect, TABLE);
+
+		const isMysql = migrationDialect(queryRunner) === 'mysql';
 		if (await hasIndex(queryRunner, TABLE, LINE_INDEX.name)) {
-			const index = quoteIdentifierFor(dialect, LINE_INDEX.name);
-			await queryRunner.query(dialect === 'mysql' ? `DROP INDEX ${index} ON ${table}` : `DROP INDEX ${index}`);
+			await queryRunner.query(
+				isMysql
+					? 'DROP INDEX `IDX_stock_movement_reference_line` ON `stock_movement`'
+					: 'DROP INDEX "IDX_stock_movement_reference_line"'
+			);
 		}
 		if (await hasColumn(queryRunner, TABLE, COLUMN)) {
-			await queryRunner.query(`ALTER TABLE ${table} DROP COLUMN ${quoteIdentifierFor(dialect, COLUMN)}`);
+			await queryRunner.query(
+				isMysql
+					? 'ALTER TABLE `stock_movement` DROP COLUMN `referenceLineId`'
+					: 'ALTER TABLE "stock_movement" DROP COLUMN "referenceLineId"'
+			);
 		}
+	}
+
+	public async postgresUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
+		await this.addLine(queryRunner);
+	}
+
+	public async mysqlUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
+		await this.addLine(queryRunner);
+	}
+
+	public async sqliteUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
+		await this.addLine(queryRunner);
+	}
+
+	/** The helpers write each dialect's statements from the types above, and skip what is already there. */
+	private async addLine(queryRunner: QueryRunner): Promise<void> {
+		await addColumnIfMissing(queryRunner, TABLE, COLUMN, LINE_ID);
+		await createIndexIfMissing(queryRunner, TABLE, LINE_INDEX);
 	}
 }

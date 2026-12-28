@@ -11,8 +11,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { DataSource, QueryRunner } from 'typeorm';
-import { CreateInventoryTables1791000000161 } from './1791000000161-CreateInventoryTables';
-import { AddStockMovementReferenceLine1791000085120 } from './1791000085120-AddStockMovementReferenceLine';
+import { CreateInventoryTables1791000000161 } from './migrations/1791000000161-CreateInventoryTables';
+import { AddStockMovementReferenceLine1791000085120 } from './migrations/1791000085120-AddStockMovementReferenceLine';
 
 const INDEX = 'IDX_stock_movement_reference_line';
 const LINE = '00000000-0000-4000-8000-0000000000a1';
@@ -140,14 +140,14 @@ describe('AddStockMovementReferenceLine1791000085120', () => {
 		});
 	});
 
-	/** A runner for a dialect that is not served here: it records each statement and finds nothing there. */
-	function recordingRunner(type: 'postgres' | 'mysql') {
+	/** A runner for a dialect that is not served here: it records each statement and answers every one with `rows`. */
+	function recordingRunner(type: 'postgres' | 'mysql', rows: unknown[] = []) {
 		const statements: string[] = [];
 		const queryRunner = {
 			connection: { options: { type } },
 			query: async (sql: string) => {
 				statements.push(sql);
-				return [];
+				return rows;
 			}
 		} as unknown as QueryRunner;
 		return { queryRunner, statements };
@@ -172,5 +172,16 @@ describe('AddStockMovementReferenceLine1791000085120', () => {
 
 		expect(statements).toContain('ALTER TABLE `stock_movement` ADD COLUMN `referenceLineId` varchar(36) NULL');
 		expect(statements).toContain(`CREATE INDEX \`${INDEX}\` ON \`stock_movement\` (\`referenceLineId\`)`);
+	});
+
+	it('names the table when it drops the index on MySQL', async () => {
+		const { queryRunner, statements } = recordingRunner('mysql', [{ present: 1 }]);
+
+		await migration.down(queryRunner);
+
+		expect(statements.filter((sql) => !sql.trimStart().startsWith('SELECT'))).toEqual([
+			`DROP INDEX \`${INDEX}\` ON \`stock_movement\``,
+			'ALTER TABLE `stock_movement` DROP COLUMN `referenceLineId`'
+		]);
 	});
 });
