@@ -35,7 +35,7 @@
   needs none of the other contracts and can be built and merged first, on its
   own, before T59 and T61. That shared
   core part is delivered with T59 and T61 (PR #12243, 68309229e8); the rest of
-  T1 stays open.
+  T1 stays open. The tree, purpose and owner fields on `IWarehouse` are delivered with T3.
 - [x] **T2**. Feature wiring: `FeatureFlagGuard` +
   `@FeatureFlag(FEATURE_INVENTORY)` on every controller under
   `packages/plugins/inventory/src/lib/**/**.controller.ts` and resolvers; menu entries read the code; data step
@@ -54,12 +54,12 @@
   to a gated route: the Inventory entry opens the core product pages behind
   FEATURE_ORGANIZATION_INVENTORY, so the menu waits for the stock pages of T32
   and T33.
-- [ ] **T3**. Core migration `packages/core/src/lib/database/migrations/1791000085900-AddStockLocationTree.ts` + entity columns in `packages/core/src/lib/warehouse/warehouse.entity.ts`
+- [x] **T3**. Core migration `packages/core/src/lib/database/migrations/1791000085900-AddStockLocationTree.ts` + entity columns in `packages/core/src/lib/warehouse/warehouse.entity.ts`
   (`parentId`, `isGroup`, `path`, `isNonSellable`, `nonSellablePurpose`, `inTransitWarehouseId`, `expectedTransitDays`,
   `ownerContactId`, `ownerVendorId`), `WarehouseType.TRANSIT`. Test:
-  `packages/core/src/lib/database/stock-location-tree-migration.spec.ts` on SQLite; `CW/warehouse.resolver.spec.ts`
+  `packages/core/src/lib/database/stock-location-tree-migration.spec.ts` on SQLite; `CW/stock-location-columns.spec.ts`
   (entity metadata for both ORMs; one owner column at most). Migration timestamps: `1791000085100` to `1791000085199` (`packages/plugins/inventory`); `1791000085200` to `1791000085299` (`packages/plugins/warehouse`); `1791000085900` to `1791000085999` (`packages/core`).
-- [ ] **T4** (parallel). Core migration `packages/core/src/lib/database/migrations/1791000085910-AddStockLevelProjection.ts`
+- [x] **T4** (parallel). Core migration `packages/core/src/lib/database/migrations/1791000085910-AddStockLevelProjection.ts`
   (`inTransitQuantity`, `requestedQuantity`, `plannedQuantity` on `CW/warehouse-product-variant.entity.ts`;
   `incomingQuantity` keeps its documented meaning). Test: `packages/core/src/lib/database/stock-level-projection-migration.spec.ts`
   on SQLite.
