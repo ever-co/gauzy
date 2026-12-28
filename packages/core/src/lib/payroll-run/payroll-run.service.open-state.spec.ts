@@ -4,7 +4,12 @@
 import '../core/entities/internal';
 
 import { BadRequestException } from '@nestjs/common';
-import { IPayrollRunUpdateInput, PayrollItemCategoryEnum, PayrollItemTypeEnum, PayrollRunStatusEnum } from '@gauzy/contracts';
+import {
+	IPayrollRunUpdateInput,
+	PayrollItemCategoryEnum,
+	PayrollItemTypeEnum,
+	PayrollRunStatusEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { PayrollItem } from '../payroll-item/payroll-item.entity';
 import { PayrollRun } from './payroll-run.entity';
