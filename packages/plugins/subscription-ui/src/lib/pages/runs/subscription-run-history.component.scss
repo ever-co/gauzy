@@ -26,6 +26,11 @@
     list-style: none;
   }
 
+  // The app sets a size on every list item.
+  li {
+    font: inherit;
+  }
+
   .why {
     margin-inline-start: 0.5rem;
     color: var(--text-hint-color);

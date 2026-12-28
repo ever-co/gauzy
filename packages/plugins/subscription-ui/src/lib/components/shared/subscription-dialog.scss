@@ -4,10 +4,6 @@
   max-height: 90vh;
   margin: 0;
   text-align: start;
-
-  &.wide {
-    width: min(48rem, 92vw);
-  }
 }
 
 h5,
@@ -28,11 +24,10 @@ p {
     font: inherit;
     color: var(--text-hint-color);
   }
+}
 
-  nb-select {
-    width: 100%;
-    max-width: none;
-  }
+ngx-subscription-notice + .field {
+  margin-top: 0;
 }
 
 // Keeps its line when it is empty, so the dialog does not jump when a problem is named.
@@ -59,17 +54,14 @@ p {
   cursor: default;
 }
 
-.sub {
-  color: var(--text-hint-color);
-}
-
 // The app draws the edge of a field as a shadow, so a field that is wrong says so there.
 [aria-invalid='true'] {
   box-shadow: inset 0 0 0 1px var(--color-danger-default);
 }
 
 // The browser draws the calendar of a date field: a dark theme has to tell it so.
-:host-context([class*='-dark']) input[type='date'] {
+:host-context([class*='-dark']) input[type='date'],
+:host-context([class*='-cosmic']) input[type='date'] {
   color-scheme: dark;
 }
 

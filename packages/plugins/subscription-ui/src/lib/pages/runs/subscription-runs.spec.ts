@@ -38,7 +38,7 @@ describe('SubscriptionRunsPageComponent', () => {
 				message: 'The API says it differently.'
 			}),
 			runLine({
-				subscriptionId: 'subscription-3',
+				subscriptionId: '5f3c9a10-1',
 				customerId: 'customer-9',
 				decision: 'REFUSE',
 				reason: 'SOMETHING_NEW',
@@ -127,7 +127,7 @@ describe('SubscriptionRunsPageComponent', () => {
 		expect(rows('lines')).toEqual([
 			'Ada Lovelace Coffee club Will be billed Dec 1, 2026 – Jan 1, 2027 €29.50',
 			'Grace Hopper Coffee club Waits The next attempt is planned for later Dec 1, 2026 – Jan 1, 2027 €29.50',
-			'Subscription subscrip Coffee club Cannot be billed The price is not known. Dec 1, 2026 – Jan 1, 2027 –',
+			'Subscription 5f3c9a10 Coffee club Cannot be billed The price is not known. Dec 1, 2026 – Jan 1, 2027 –',
 			'Ada Lovelace Coffee club Will expire Dec 1, 2026 – Jan 1, 2027 –'
 		]);
 	});
@@ -207,9 +207,7 @@ describe('SubscriptionRunHistoryComponent', () => {
 			failed: 1,
 			skipped: 1,
 			held: 1,
-			failures: [
-				{ subscriptionId: 'subscription-7', errorCode: 'CARD_DECLINED', message: 'The card was declined.' }
-			]
+			failures: [{ subscriptionId: '8b1e4d27-1', errorCode: 'CARD_DECLINED', message: 'The card was declined.' }]
 		}
 	);
 	const running = billingRun({
@@ -231,9 +229,9 @@ describe('SubscriptionRunHistoryComponent', () => {
 		const { click, find, text } = open({ runs: () => of(pageOf(finished)) });
 		expect(find('failures-run-2')?.getAttribute('aria-expanded')).toBe('false');
 		click('failures-run-2');
-		expect(text('failures-of-run-2')).toBe('Subscription subscrip The card was declined.');
+		expect(text('failures-of-run-2')).toBe('Subscription 8b1e4d27 The card was declined.');
 		expect(find('failures-of-run-2')?.querySelector('a')?.getAttribute('href')).toBe(
-			'/pages/sales/subscriptions/subscription-7'
+			'/pages/sales/subscriptions/8b1e4d27-1'
 		);
 		expect(find('failures-run-2')?.getAttribute('aria-expanded')).toBe('true');
 		click('failures-run-2');

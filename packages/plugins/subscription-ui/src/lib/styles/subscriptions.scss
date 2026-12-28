@@ -123,7 +123,8 @@ $radius: var(--gauzy-radius-sm, 0.375rem);
     border-top: $hairline;
   }
 
-  tbody tr:hover {
+  // On the cells, because the app paints the row itself with importance.
+  tbody tr:hover > * {
     background: $hover;
   }
 
@@ -232,12 +233,6 @@ a {
   }
 }
 
-.state {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-}
-
 // ------------------------------------------------------------ forms
 
 .fields {
@@ -285,16 +280,17 @@ a {
 }
 
 // The browser draws the calendar of a date field: a dark theme has to tell it so.
-:host-context([class*='-dark']) input[type='date'] {
+:host-context([class*='-dark']) input[type='date'],
+:host-context([class*='-cosmic']) input[type='date'] {
   color-scheme: dark;
+}
+
+.back + .page-title {
+  margin-bottom: 1rem;
 }
 
 .form-actions {
   display: flex;
   gap: 0.5rem;
   margin-top: 1.5rem;
-}
-
-.page-title.title {
-  margin-bottom: 1rem;
 }

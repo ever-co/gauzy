@@ -4,6 +4,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
 
   .note {
     color: var(--text-hint-color);

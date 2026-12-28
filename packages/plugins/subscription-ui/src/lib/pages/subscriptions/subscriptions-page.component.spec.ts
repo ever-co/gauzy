@@ -21,7 +21,7 @@ describe('SubscriptionsPageComponent', () => {
 	const rows = [
 		subscription({ metadata: { cancelAtPeriodEnd: true } }),
 		subscription({
-			id: 'subscription-2',
+			id: '5f3c9a10-1',
 			customerId: 'customer-9',
 			planId: 'plan-2',
 			status: 'PAUSED',
@@ -40,7 +40,7 @@ describe('SubscriptionsPageComponent', () => {
 		expect(first).toContain('Ada Lovelace');
 		expect(first).toContain('Coffee club');
 		expect(first).toContain('Active Ends on Jan 1, 2027');
-		expect(second).toContain('Subscription subscrip');
+		expect(second).toContain('Subscription 5f3c9a10');
 		expect(second).toContain('Pro');
 		expect(second).toContain('Paused');
 	});

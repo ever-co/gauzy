@@ -17,6 +17,11 @@ $radius: 0.25rem;
   // The squares begin where the text of the page does.
   margin: -0.25rem;
 
+  // The app paints every table row in the color of a panel, with importance.
+  tr {
+    background: none !important;
+  }
+
   th,
   td {
     padding: 0;
@@ -103,6 +108,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  // The app sets a size on every list item.
+  font: inherit;
 }
 
 .swatch {
