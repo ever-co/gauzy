@@ -70,6 +70,19 @@ describe('OrganizationTeamJoinRequestService.validateJoinRequest attempt settlem
 		expect(attempt.release).toHaveBeenCalledTimes(1);
 	});
 
+	it('looks up nothing for a code that is not text under TypeORM', async () => {
+		await expect(
+			service.validateJoinRequest({
+				email: 'victim@ever.co',
+				code: { $ne: null },
+				organizationTeamId: 't1'
+			} as any)
+		).rejects.toBeInstanceOf(BadRequestException);
+
+		expect(getOneOrFail).not.toHaveBeenCalled();
+		expect(attempt.release).toHaveBeenCalledTimes(1);
+	});
+
 	it.each([
 		{ supplied: 'a token and an object', input: { token: 'wrong', code: { $ne: null } }, lookup: [{ token: 'wrong' }] },
 		{ supplied: 'a token beside a null code', input: { token: 'wrong', code: null }, lookup: [{ token: 'wrong' }] },
