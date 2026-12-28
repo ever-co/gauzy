@@ -139,6 +139,7 @@ export * from './lib/known-default-secrets';
 export * from './lib/landed-cost.model';
 export * from './lib/language.model';
 export * from './lib/make-com.model';
+export * from './lib/manufacturing-structure.model';
 export * from './lib/marketplace.model';
 export * from './lib/mention.model';
 export * from './lib/money.model';
