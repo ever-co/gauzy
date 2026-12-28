@@ -56,16 +56,18 @@ describe('InviteService.resendEmail - the status of the invitation', () => {
 	});
 
 	// The clients offer the resend for each of these
-	it.each([InviteStatusEnum.INVITED, InviteStatusEnum.EXPIRED, InviteStatusEnum.REJECTED])(
-		'sends an invitation that reads %s again',
-		async (status) => {
-			await resend(status);
+	it.each<[InviteStatusEnum, unknown]>([
+		[InviteStatusEnum.INVITED, { id: 'invite-1', status: InviteStatusEnum.INVITED }],
+		[InviteStatusEnum.REJECTED, { id: 'invite-1', status: InviteStatusEnum.REJECTED }],
+		// Read as expired by its date, whatever is stored
+		[InviteStatusEnum.EXPIRED, 'invite-1']
+	])('sends an invitation that reads %s again', async (status, criteria) => {
+		await resend(status);
 
-			expect(inviteUser).toHaveBeenCalledTimes(1);
-			expect(update).toHaveBeenCalledWith(
-				'invite-1',
-				expect.objectContaining({ status: InviteStatusEnum.INVITED, token: expect.any(String) })
-			);
-		}
-	);
+		expect(inviteUser).toHaveBeenCalledTimes(1);
+		expect(update).toHaveBeenCalledWith(
+			criteria,
+			expect.objectContaining({ status: InviteStatusEnum.INVITED, token: expect.any(String) })
+		);
+	});
 });
