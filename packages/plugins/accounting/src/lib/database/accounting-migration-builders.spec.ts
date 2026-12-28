@@ -4,7 +4,7 @@
  */
 jest.mock('@gauzy/core', () => jest.requireActual('../testing/core-stand-in').CORE_MIGRATION_HELPERS);
 
-import { DataSource, QueryRunner } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { AccountingDatabase } from '../testing/accounting-database';
 import {
 	BOOLEAN,
@@ -162,15 +162,15 @@ describe('the accounting table builders', () => {
 
 		it('creates only what is missing', async () => {
 			await database.insert('shelf', { name: 'Left' });
-			const before = [await database.definitionOf('shelf'), await database.definitionOf('box')];
+			const box = await database.definitionOf('box');
 			await queryRunner.query('DROP INDEX "IDX_shelf_organization_position"');
 
 			await createTablesIfMissing(queryRunner, TABLES);
 
-			expect(await rowCount(database.dataSource, 'shelf')).toBe(1);
+			expect(await database.rows('shelf', ['name'])).toEqual([{ name: 'Left' }]);
 			const shelf = await queryRunner.getTable('shelf');
 			expect(shelf?.indices.map(({ name }) => name)).toContain('IDX_shelf_organization_position');
-			expect(await database.definitionOf('box')).toBe(before[1]);
+			expect(await database.definitionOf('box')).toBe(box);
 		});
 
 		it('drops a table before the one it names', async () => {
@@ -223,8 +223,3 @@ describe('the accounting table builders', () => {
 		});
 	});
 });
-
-async function rowCount(dataSource: DataSource, table: string): Promise<number> {
-	const rows: unknown[] = await dataSource.query(`SELECT 1 FROM "${table}"`);
-	return rows.length;
-}

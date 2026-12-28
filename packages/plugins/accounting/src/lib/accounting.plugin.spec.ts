@@ -11,7 +11,7 @@ jest.mock('@gauzy/config', () => ({
 import 'reflect-metadata';
 import { BetterSqliteDriver } from '@mikro-orm/better-sqlite';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { DynamicModule } from '@nestjs/common';
+import { ModuleMetadata } from '@nestjs/common';
 import { GLOBAL_MODULE_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -131,7 +131,7 @@ describe('AccountingPlugin', () => {
 });
 
 /** The two connections the application opens before its plugins start, here on empty databases in memory. */
-function connections(): DynamicModule[] {
+function connections(): NonNullable<ModuleMetadata['imports']> {
 	return [
 		TypeOrmModule.forRoot({ type: 'better-sqlite3', database: ':memory:', entities: ACCOUNTING_ENTITIES }),
 		MikroOrmModule.forRoot({ driver: BetterSqliteDriver, dbName: ':memory:', entities: ACCOUNTING_ENTITIES })
