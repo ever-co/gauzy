@@ -62,6 +62,7 @@
 		"@gauzy/plugin-marketplace": "^0.1.0",
 		"@gauzy/plugin-search": "^0.1.0",
 		"@gauzy/plugin-business-documents": "^0.1.0",
+		"@gauzy/plugin-time-off-policies": "^0.1.0",
 		"@gauzy/plugin-organization-structure": "^0.1.0",
 		"@gauzy/plugin-admin-console": "^0.1.0",
 		"@gauzy/plugin-changelog": "^0.1.0",
