@@ -715,16 +715,15 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 						const entity = await this.mikroOrmRepository.findOne(partialEntity['id']);
 						if (entity) {
 							// If the entity has an ID, perform an upsert operation
-							// An embedded object's relation-id mirror (a plugin's `customFields: { repositoryId }`) is written only
-							// through its relation on an assign (see `stateRelationsFromMirrors`).
+							// A relation-id mirror (`roleId`, a plugin's `customFields: { repositoryId }`) is written only through its
+							// relation on an assign (see `stateRelationsFromMirrors`).
 							this.mikroOrmRepository.assign(
 								entity,
 								stateRelationsFromMirrors(
 									this.mikroOrmMetadata(),
 									this.withoutUncascadedNewRows(
 										withCollectionsAsItems(partialEntity as Record<string, unknown>)
-									),
-									{ embeddedOnly: true }
+									)
 								) as any,
 								assignOptions
 							);
@@ -1275,8 +1274,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 				: null;
 
 			if (existing) {
-				// An embedded object's relation-id mirror is written only through its relation on an assign.
-				repository.assign(existing, stateRelationsFromMirrors(meta, data, { embeddedOnly: true }) as any, {
+				// A relation-id mirror is written only through its relation on an assign.
+				repository.assign(existing, stateRelationsFromMirrors(meta, data) as any, {
 					updateNestedEntities: false,
 					onlyOwnProperties: true,
 					onlyProperties: true

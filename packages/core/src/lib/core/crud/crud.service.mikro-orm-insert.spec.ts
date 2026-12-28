@@ -123,6 +123,7 @@ const TYPEORM = mappedFor(MultiORMEnum.TypeORM, () => {
 });
 
 const TENANT = '67000000-0000-4000-8000-00000000000a';
+const OTHER_TENANT = '67000000-0000-4000-8000-00000000000b';
 const MISSING_TENANT = '67000000-0000-4000-8000-0000000000ff';
 const STORED = '67000000-0000-4000-8000-000000000001';
 const STATED = '67000000-0000-4000-8000-000000000002';
@@ -286,6 +287,34 @@ describe('CrudService inserts the rows it creates under MikroORM', () => {
 		await service().saveMany([{ ...created, tenant: TENANT, name: 'round-tripped-again' }]);
 
 		expect(await rows()).toContainEqual({ id: created.id, name: 'round-tripped-again', tenantId: TENANT });
+	});
+
+	it('moves a stored row to the row its relation-id mirror names, on save, saveMany and create', async () => {
+		const tenantOf = async (): Promise<unknown> => (await rows()).find((row) => row.id === STORED)?.tenantId;
+		await orm.em.getConnection().execute('INSERT INTO insert_tenant (id) VALUES (?)', [OTHER_TENANT]);
+
+		try {
+			await service().save({ id: STORED, tenantId: OTHER_TENANT } as any);
+			expect(await tenantOf()).toBe(OTHER_TENANT);
+
+			await service().saveMany([{ id: STORED, tenantId: TENANT }] as any);
+			expect(await tenantOf()).toBe(TENANT);
+
+			await service().create({ id: STORED, tenantId: OTHER_TENANT } as any);
+			expect(await tenantOf()).toBe(OTHER_TENANT);
+
+			await service().save({ id: STORED, tenantId: null } as any);
+			expect(await tenantOf()).toBeNull();
+		} finally {
+			await orm.em.getConnection().execute('DELETE FROM insert_row');
+			await orm.em.getConnection().execute('DELETE FROM insert_tenant WHERE id = ?', [OTHER_TENANT]);
+		}
+	});
+
+	it('leaves the relation of a stored row alone when the payload states neither it nor its mirror', async () => {
+		await service().save({ id: STORED, name: 'renamed', tenantId: undefined } as any);
+
+		expect(await rows()).toEqual([{ id: STORED, name: 'renamed', tenantId: TENANT }]);
 	});
 
 	it('saves a new row without an id as TypeORM does: a generated uuid, where upsert sent none', async () => {

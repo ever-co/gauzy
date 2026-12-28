@@ -114,32 +114,26 @@ export function readMikroOrmScopeColumn(entity: unknown, column: IMikroOrmScopeC
  * existing row, exactly as it does for the `{ id }` the tenant-aware base stamps. The mirror is kept, so the new
  * entity carries it as TypeORM's does. A payload that states the relation, or no mirror, is returned as it is.
  *
- * Only for `em.create()`: handed both keys, `nativeUpdate` and `upsert` name the relation as a column of its own
+ * Only for `em.create()` and `assign()`: handed both keys, `nativeUpdate` and `upsert` name the relation as a column of its own
  * and the statement is refused.
  *
  * **Embedded objects** — a plugin's custom fields, `customFields: { repositoryId }` — are read the same way against
- * the embeddable's properties. There `assign()` onto a loaded entity does NOT write a mirror-only payload: measured,
- * `customFields: { repositoryId }` left `organization_project.repositoryId` NULL through `create()`, `save()` and
- * `em.assign()` alike (the GitHub integration links a repository exactly so). With `embeddedOnly`, only embedded
- * objects are stated, which is what the `assign()` paths need: at the entity's own level a mirror-only payload is
- * already written there.
+ * the embeddable's properties.
+ *
+ * **Loaded entities** need it as well: `assign()` does not write a mirror-only payload at either level. Measured,
+ * `customFields: { repositoryId }` left `organization_project.repositoryId` NULL (the GitHub integration links a
+ * repository exactly so), and `save({ id, roleId })` answered with the user while the user kept the role it had.
  *
  * @param meta The entity's MikroORM metadata.
  * @param data The payload.
- * @param options `embeddedOnly`: leave the entity's own level as it is.
  * @returns The payload with the relations its mirrors describe, or the payload itself when there are none.
  */
-export function stateRelationsFromMirrors<D extends object>(
-	meta: EntityMetadata | undefined,
-	data: D,
-	options: { embeddedOnly?: boolean } = {}
-): D {
+export function stateRelationsFromMirrors<D extends object>(meta: EntityMetadata | undefined, data: D): D {
 	if (!meta?.properties || !data || typeof data !== 'object') {
 		return data;
 	}
 
-	return (stateMirrorsAt(meta.properties as PropertyMap, data as Record<string, unknown>, !options.embeddedOnly) ??
-		data) as D;
+	return (stateMirrorsAt(meta.properties as PropertyMap, data as Record<string, unknown>) ?? data) as D;
 }
 
 /** The properties one level of a payload is read against: an entity's, or an embeddable's (`embeddedProps`). */
@@ -157,8 +151,7 @@ const isEmbeddedData = (value: unknown): value is Record<string, unknown> =>
  */
 function stateMirrorsAt(
 	properties: PropertyMap,
-	payload: Record<string, unknown>,
-	atThisLevel: boolean
+	payload: Record<string, unknown>
 ): Record<string, unknown> | undefined {
 	let stated: Record<string, unknown> | undefined;
 
@@ -166,7 +159,7 @@ function stateMirrorsAt(
 		if (property.kind === ReferenceKind.EMBEDDED) {
 			const nested = payload[name];
 			if (property.embeddedProps && isEmbeddedData(nested)) {
-				const inner = stateMirrorsAt(property.embeddedProps as PropertyMap, nested, true);
+				const inner = stateMirrorsAt(property.embeddedProps as PropertyMap, nested);
 				if (inner) {
 					stated ??= { ...payload };
 					stated[name] = inner;
@@ -175,12 +168,7 @@ function stateMirrorsAt(
 			continue;
 		}
 
-		if (
-			!atThisLevel ||
-			property.kind !== ReferenceKind.SCALAR ||
-			property.persist !== false ||
-			payload[name] === undefined
-		) {
+		if (property.kind !== ReferenceKind.SCALAR || property.persist !== false || payload[name] === undefined) {
 			continue;
 		}
 
