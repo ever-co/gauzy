@@ -98,6 +98,7 @@ export abstract class RecurringExpenseEditHandler<
 			),
 			value: input.value,
 			categoryName: input.categoryName,
+			currency: input.currency
 		};
 		// No `originalExpense`: on this path an employee assignment is only ever written when the
 		// caller explicitly asked for one. Base class leaves `updateObject` untouched.
@@ -165,8 +166,8 @@ export abstract class RecurringExpenseEditHandler<
 			endDate:
 				originalEndDate > newStartDate ? originalExpense.endDate : null,
 			value: input.value,
-			categoryName: originalExpense.categoryName,
-			currency: originalExpense.currency,
+			categoryName: input.categoryName ?? originalExpense.categoryName,
+			currency: input.currency ?? originalExpense.currency,
 			parentRecurringExpenseId: originalExpense.parentRecurringExpenseId
 		};
 		// With `originalExpense`: the replacement row inherits the original's employee unless the

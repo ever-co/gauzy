@@ -76,6 +76,44 @@ describe('RecurringExpenseEditHandler (shared base)', () => {
 		} as any);
 	}
 
+	// The currency was never written, and a new start month put the previous category back.
+	describe('the category and the currency of the edit', () => {
+		const changed = { categoryName: 'Hosting', currency: 'USD' };
+
+		it('are written on a same-month edit', async () => {
+			arrange();
+
+			await edit({ ...changed, startDateUpdateType: StartDateUpdateTypeEnum.WITHIN_MONTH });
+
+			expect(crudService.update.mock.calls[0][1]).toMatchObject(changed);
+		});
+
+		it('are written on the replacement expense of a later-month edit', async () => {
+			arrange();
+
+			await edit({
+				...changed,
+				startMonth: 8,
+				startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT
+			});
+
+			expect(crudService.create.mock.calls[0][0]).toMatchObject(changed);
+		});
+
+		it('stay as stored on the replacement expense when the edit does not state them', async () => {
+			arrange();
+
+			await edit({
+				categoryName: undefined,
+				currency: undefined,
+				startMonth: 8,
+				startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT
+			});
+
+			expect(crudService.create.mock.calls[0][0]).toMatchObject({ categoryName: 'Software', currency: 'EUR' });
+		});
+	});
+
 	describe('assignEmployeeId', () => {
 		it('is a no-op, so an organization recurring expense can never be given an employee', () => {
 			arrange();
