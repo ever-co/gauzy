@@ -1,8 +1,10 @@
 import { GauzyCorePlugin as Plugin } from '@gauzy/plugin';
+import { ACCOUNTING_ENTITIES } from './accounting-entities';
 import { ACCOUNTING_FEATURE_CONTRIBUTIONS } from './accounting.features';
 import { AccountingModule } from './accounting.module';
 import { ACCOUNTING_PERMISSION_CONTRIBUTIONS } from './accounting.permissions';
 import { ACCOUNTING_SETTING_CONTRIBUTIONS } from './accounting.settings';
+import { ACCOUNTING_MIGRATIONS } from './database/accounting-migrations';
 
 /**
  * Accounting: the chart of accounts, the fiscal calendar, the ledger books, the analytic dimensions and the opening
@@ -14,6 +16,8 @@ import { ACCOUNTING_SETTING_CONTRIBUTIONS } from './accounting.settings';
  */
 @Plugin({
 	imports: [AccountingModule],
+	entities: ACCOUNTING_ENTITIES,
+	migrations: ACCOUNTING_MIGRATIONS,
 	permissions: ACCOUNTING_PERMISSION_CONTRIBUTIONS,
 	features: ACCOUNTING_FEATURE_CONTRIBUTIONS,
 	settings: ACCOUNTING_SETTING_CONTRIBUTIONS

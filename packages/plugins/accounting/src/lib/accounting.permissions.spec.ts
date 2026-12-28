@@ -1,3 +1,5 @@
+jest.mock('@gauzy/core', () => jest.requireActual('./testing/core-stand-in').CORE_STAND_IN);
+
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { getPermissionsFromPlugins } from '@gauzy/plugin';
 import { AccountingSchedulePlugin } from './accounting-schedule.plugin';
