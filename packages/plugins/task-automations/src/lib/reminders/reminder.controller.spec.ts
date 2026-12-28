@@ -151,6 +151,7 @@ describe('/api/reminders', () => {
 			recipientUserId: ada.userId
 		});
 		expect(created.body).not.toHaveProperty('sourceRemindAt');
+		expect(created.body).not.toHaveProperty('timesSet');
 
 		const listed = await call('get', '/api/reminders?status=PENDING&take=10');
 		expect(listed.headers['cache-control']).toBe('no-store');

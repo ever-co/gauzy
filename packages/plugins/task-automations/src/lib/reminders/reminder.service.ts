@@ -5,7 +5,7 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common';
-import { DataSource, FindOptionsWhere, Not, Raw, Repository } from 'typeorm';
+import { DataSource, FindOperator, FindOptionsWhere, Not, Raw, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
 	ID,
@@ -113,9 +113,31 @@ function boundedText(name: string, value: string | undefined, maxLength: number)
 	return text;
 }
 
-/** The `LIKE` pattern of the keys that start with a prefix, for `ESCAPE '!'`, which every database reads alike. */
-function startingWith(prefix: string): string {
-	return `${prefix.replace(/[!%_]/g, '!$&')}%`;
+/**
+ * A feature's key as it is stored: as given, so that {@link ReminderService.cancel} finds it by its start.
+ *
+ * @throws BadRequestException for one that does not fit, or that has a space at either end.
+ */
+function sourceKeyOf(input: IReminderScheduleInput): string {
+	const sourceKey = boundedText('source key', input.sourceKey, REMINDER_LIMITS.sourceKey);
+	if (sourceKey !== input.sourceKey) {
+		throw new BadRequestException('The source key of a reminder has no space at either end.');
+	}
+	return sourceKey;
+}
+
+/**
+ * The keys that start with a prefix, told apart as the unique index does: `LIKE` alone ignores the case on SQLite,
+ * where keys that differ in case only are two. `ESCAPE '!'` is what every database reads alike.
+ */
+function startingWith(prefix: string): FindOperator<string> {
+	const pattern = `${prefix.replace(/[!%_]/g, '!$&')}%`;
+	return Raw((column) => `${column} LIKE :pattern ESCAPE '!' AND SUBSTR(${column}, 1, :length) = :prefix`, {
+		pattern,
+		prefix,
+		// In characters, as the databases count them.
+		length: Array.from(prefix).length
+	});
 }
 
 /** The columns a feature's reminder takes from what it asked for, its time and its person aside. */
@@ -158,7 +180,7 @@ export class ReminderService implements IReminderScheduler {
 	/** See {@link IReminderScheduler.schedule}. */
 	async schedule(input: IReminderScheduleInput): Promise<IReminder> {
 		const scope = scopeOf(input);
-		const sourceKey = boundedText('source key', input.sourceKey, REMINDER_LIMITS.sourceKey);
+		const sourceKey = sourceKeyOf(input);
 		const remindAt = wholeSecondsOf(input.remindAt);
 		const person = await this.people.require(scope, input.recipient);
 		const content = contentOf(input, person);
@@ -184,7 +206,7 @@ export class ReminderService implements IReminderScheduler {
 			if (!patch) {
 				return reminderOf(existing);
 			}
-			const asRead = { id: existing.id, status: existing.status };
+			const asRead = { id: existing.id, status: existing.status, timesSet: existing.timesSet };
 			if ((await updateReminders(this.reminders, asRead, patch)) === 1) {
 				return this.scheduled(key);
 			}
@@ -199,12 +221,7 @@ export class ReminderService implements IReminderScheduler {
 			// Every reminder of the tenant starts with nothing.
 			throw new BadRequestException('Cancelling reminders takes the source key they start with.');
 		}
-		const pattern = startingWith(sourceKeyPrefix);
-		const pending = {
-			tenantId,
-			status: ReminderStatusEnum.PENDING,
-			sourceKey: Raw((column) => `${column} LIKE :pattern ESCAPE '!'`, { pattern })
-		};
+		const pending = { tenantId, status: ReminderStatusEnum.PENDING, sourceKey: startingWith(sourceKeyPrefix) };
 		return updateReminders(this.reminders, pending, { status: ReminderStatusEnum.CANCELLED, sentAt: null });
 	}
 
@@ -290,15 +307,20 @@ export class ReminderService implements IReminderScheduler {
 		}
 		const remindAt = input.remindAt === undefined ? reminder.remindAt : wholeSecondsOf(input.remindAt);
 		if (remindAt.getTime() !== reminder.remindAt.getTime()) {
-			Object.assign(patch, { remindAt, status: ReminderStatusEnum.PENDING, sentAt: null });
+			const timesSet = reminder.timesSet + 1;
+			Object.assign(patch, { remindAt, timesSet, status: ReminderStatusEnum.PENDING, sentAt: null });
 		}
 		if (Object.keys(patch).length === 0) {
 			return reminderOf(reminder);
 		}
-		const notCancelled = { id: reminder.id, status: Not(ReminderStatusEnum.CANCELLED) };
-		const changed = await updateReminders(this.reminders, notCancelled, patch);
-		if (changed !== 1) {
+		if (reminder.status === ReminderStatusEnum.CANCELLED) {
 			throw new ConflictException('The reminder was cancelled, so it can no longer be changed.');
+		}
+		const { timesSet } = reminder;
+		const asRead = { id: reminder.id, timesSet, status: Not(ReminderStatusEnum.CANCELLED) };
+		const changed = await updateReminders(this.reminders, asRead, patch);
+		if (changed !== 1) {
+			throw new ConflictException('The reminder changed since it was read. Read it again, then change it.');
 		}
 		return this.get(caller, id);
 	}
@@ -322,7 +344,7 @@ export class ReminderService implements IReminderScheduler {
 			status: isRecipient ? ReminderStatusEnum.DISMISSED : ReminderStatusEnum.CANCELLED,
 			...(isPending ? { sentAt: null } : {})
 		};
-		const asRead = { id: reminder.id, status: reminder.status };
+		const asRead = { id: reminder.id, status: reminder.status, timesSet: reminder.timesSet };
 		const changed = await updateReminders(this.reminders, asRead, patch);
 		if (changed !== 1) {
 			throw new ConflictException('The reminder changed since it was read. Read it again, then dismiss it.');
@@ -341,7 +363,7 @@ export class ReminderService implements IReminderScheduler {
 		const isSameOrganization = existing.organizationId === asked.organizationId;
 		const isCancelled = existing.status === ReminderStatusEnum.CANCELLED;
 		if (!isSameTime || !isSamePerson || !isSameOrganization || isCancelled) {
-			return asked;
+			return { ...asked, timesSet: existing.timesSet + 1 };
 		}
 		const isPending = existing.status === ReminderStatusEnum.PENDING;
 		return isPending && !hasContent(existing, content) ? content : null;

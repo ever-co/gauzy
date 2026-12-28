@@ -97,6 +97,16 @@ describe('reminders', () => {
 			permissions
 		});
 
+	/** Lets another process act between what the first one read and its next write. */
+	function beforeTheNextWrite(meanwhile: () => Promise<unknown>): void {
+		const reminders = dataSource.getRepository(Reminder);
+		const write = reminders.update.bind(reminders);
+		jest.spyOn(reminders, 'update').mockImplementationOnce(async (...args) => {
+			await meanwhile();
+			return write(...args);
+		});
+	}
+
 	beforeAll(() => {
 		registerRecordTypes([
 			{
@@ -190,6 +200,35 @@ describe('reminders', () => {
 			expect(dispatcher.filed).toHaveLength(2);
 		});
 
+		it('goes out again when the feature comes back to a person and a time it was sent for', async () => {
+			const bob = await addPerson(dataSource, ada);
+
+			for (const { employeeId } of [ada, bob, ada]) {
+				await service.schedule(ask({ recipient: { employeeId } }));
+				await deliveries.sweep();
+			}
+
+			const reminded = dispatcher.filed.map(({ recipients }) => recipients[0].employeeId);
+			expect(reminded).toEqual([ada.employeeId, bob.employeeId, ada.employeeId]);
+		});
+
+		it('gives nobody the text of a reminder another process turned to someone else meanwhile', async () => {
+			const bob = await addPerson(dataSource, ada);
+			const other = processOver(await database.connect());
+			const forAda = await service.schedule(ask());
+			beforeTheNextWrite(() =>
+				other.service.schedule(ask({ recipient: { userId: bob.userId }, title: 'For Bob' }))
+			);
+
+			await service.schedule(ask({ title: 'For Ada' }));
+
+			expect(await rowOf(forAda.id)).toMatchObject({
+				recipientUserId: ada.userId,
+				recipientEmployeeId: ada.employeeId,
+				title: 'For Ada'
+			});
+		});
+
 		it('leaves a sent, a dismissed and a snoozed reminder as it is when the feature repeats itself', async () => {
 			const tomorrow = fromNow(86_400);
 			const sent = await service.schedule(ask({ sourceKey: 'a' }));
@@ -230,6 +269,7 @@ describe('reminders', () => {
 				ask({ remindAt: 'tomorrow' }),
 				ask({ sourceKey: 'k'.repeat(161) }),
 				ask({ sourceKey: ' ' }),
+				ask({ sourceKey: ' contract:1:renewal' }),
 				ask({ title: '' }),
 				ask({ tenantId: undefined })
 			];
@@ -282,6 +322,14 @@ describe('reminders', () => {
 				'a_b%c!d:1': ReminderStatusEnum.CANCELLED,
 				'axb-c-d:1': ReminderStatusEnum.PENDING
 			});
+		});
+
+		it('leaves a key that differs in case only, where the database holds both', async () => {
+			await service.schedule(ask({ sourceKey: 'contract:Ab:1' }));
+			await service.schedule(ask({ sourceKey: 'contract:aB:1' }));
+
+			expect(await service.cancel('contract:Ab:', { tenantId: ada.tenantId })).toBe(1);
+			expect((await statuses())['contract:aB:1']).toBe(ReminderStatusEnum.PENDING);
 		});
 
 		it('sends no cancelled reminder, and one the feature schedules again', async () => {
@@ -386,6 +434,37 @@ describe('reminders', () => {
 			await deliveries.sweep();
 
 			expect(await rowOf(due.id)).toMatchObject({ status: ReminderStatusEnum.PENDING, remindAt: later });
+		});
+
+		it('reminds the person a feature turned the reminder to after the sweep read it, and not the one before', async () => {
+			const bob = await addPerson(dataSource, ada);
+			const other = processOver(await database.connect());
+			const due = await service.schedule(ask());
+			beforeTheNextWrite(() => other.service.schedule(ask({ recipient: { userId: bob.userId } })));
+
+			await deliveries.sweep();
+			expect(await rowOf(due.id)).toMatchObject({
+				status: ReminderStatusEnum.PENDING,
+				recipientUserId: bob.userId
+			});
+			await deliveries.sweep();
+
+			const reminded = dispatcher.filed.map(({ recipients }) => recipients[0].employeeId);
+			expect(reminded).toEqual([bob.employeeId]);
+			expect((await rowOf(due.id)).status).toBe(ReminderStatusEnum.SENT);
+		});
+
+		it('sends the text and the record as they are when the notice goes out', async () => {
+			const recordId = await addProbe(dataSource, ada);
+			const erased = { recordType: PROBE, recordId: randomUUID() };
+			const record = { recordType: PROBE, recordId };
+			const other = processOver(await database.connect());
+			await service.schedule(ask({ record: erased }));
+			beforeTheNextWrite(() => other.service.schedule(ask({ record, title: 'Renew it today' })));
+
+			await deliveries.sweep();
+
+			expect(dispatcher.filed).toEqual([expect.objectContaining({ record, title: 'Renew it today' })]);
 		});
 
 		it('cancels a reminder whose record was deleted, and opens the record of one that is there', async () => {
@@ -561,6 +640,27 @@ describe('reminders', () => {
 			await deliveries.sweep();
 
 			expect(dispatcher.filed).toHaveLength(2);
+		});
+
+		it('changes nothing of a reminder its feature turned to someone else meanwhile', async () => {
+			const other = processOver(await database.connect());
+			const turnedToBob = () => other.service.schedule(ask({ recipient: { userId: bob.userId } }));
+			const attempts = [
+				(id: string) => service.change(callerOf(ada), id, { remindAt: fromNow(3600) }),
+				(id: string) => service.dismiss(callerOf(ada), id)
+			];
+
+			for (const attempt of attempts) {
+				const { id } = await service.schedule(ask());
+				beforeTheNextWrite(turnedToBob);
+
+				await expect(attempt(id as string)).rejects.toBeInstanceOf(ConflictException);
+				expect(await rowOf(id)).toMatchObject({
+					recipientUserId: bob.userId,
+					remindAt: dueAt,
+					status: ReminderStatusEnum.PENDING
+				});
+			}
 		});
 
 		it('changes the text of the reminders they set, and only the time of the others', async () => {

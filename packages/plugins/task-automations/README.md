@@ -102,14 +102,17 @@ await this.reminders?.cancel(`contract:${id}:`);
 - **One reminder per `sourceKey`** of a tenant. Asking again for the same time and person changes nothing but the text of
   a reminder that still waits, so a snooze and a dismissal stay; another time or person sets it again, sent or not.
 - **`cancel(prefix)`** cancels the waiting reminders whose key starts with the prefix. A reminder is also cancelled when
-  its record was deleted, or its recipient has no active employee record any more, by the time it is due.
+  its record was deleted, or its recipient has no active employee record any more, by the time it is due. A record is
+  looked up through the record type registry: a feature whose record type is not registered there cancels its reminders
+  itself when it deletes the record.
 - Outside a request (a job, a consumer) state `tenantId` and `organizationId`.
 - `category` is one the feature declared with `registerNotificationCategories`, or `reminder`.
 
 **Delivery**: every minute the worker's schedule queues a sweep and the API runs it (without a queue root the API sweeps
 on a timer of its own). Each due reminder is taken up by one sweep and sent once through the platform's notification
 dispatcher, so through the recipient's preferences. One that could not be sent is tried again five minutes later; the
-API logs `Reminder <id> was not delivered`.
+API logs `Reminder <id> was not delivered`, or `The notice of reminder <id> was not filed` when the dispatcher reported
+the failure itself.
 
 **A person's own reminders**: `GET`, `POST /api/reminders` and `GET`, `PATCH`, `DELETE /api/reminders/:id` list, set,
 snooze or change, and dismiss them. The routes come with the task automations and answer `404` until the tenant switches

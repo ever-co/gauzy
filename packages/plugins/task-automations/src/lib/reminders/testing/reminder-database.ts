@@ -38,6 +38,7 @@ const reminderSchema = new EntitySchema<Reminder>({
 		category: { type: String },
 		status: { type: String },
 		sentAt: { type: Date, nullable: true },
+		timesSet: { type: Number, default: 1 },
 		source: { type: String },
 		sourceKey: { type: String, nullable: true },
 		runId: { type: String, nullable: true }
@@ -155,7 +156,7 @@ export async function addProbe(
 	return id;
 }
 
-/** The platform's dispatcher as the sweep sees it: one notice per dedupe key, and none for an undeclared category. */
+/** The platform's dispatcher as the sweep sees it: one notice per dedupe key and person, none for an undeclared category. */
 export class DispatcherDouble {
 	readonly filed: INotificationDispatch[] = [];
 	/** How many notices reached it, those of a key it filed before included. */
@@ -168,7 +169,9 @@ export class DispatcherDouble {
 		this.calls++;
 		notificationCategoryFilingOf(dispatch.category);
 		await this.before();
-		const isFiled = this.filed.some(({ dedupeKey }) => dedupeKey === dispatch.dedupeKey);
+		const receiptOf = ({ dedupeKey, recipients }: INotificationDispatch) =>
+			`${dedupeKey} ${recipients[0].employeeId}`;
+		const isFiled = this.filed.some((filed) => receiptOf(filed) === receiptOf(dispatch));
 		const outcome = isFiled ? NotificationDispatchOutcomeEnum.ALREADY_SENT : this.outcome;
 		if (outcome === NotificationDispatchOutcomeEnum.SENT) {
 			this.filed.push(dispatch);

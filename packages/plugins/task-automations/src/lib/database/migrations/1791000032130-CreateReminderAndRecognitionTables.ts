@@ -63,6 +63,7 @@ const REMINDER: ITableSpec = {
 		{ name: 'category', type: varchar(64), notNull: true },
 		{ name: 'status', type: varchar(16), notNull: true, default: "'PENDING'" },
 		{ name: 'sentAt', type: TIMESTAMP },
+		{ name: 'timesSet', type: INTEGER, notNull: true, default: '1' },
 		{ name: 'source', type: varchar(16), notNull: true },
 		{ name: 'sourceKey', type: varchar(160) },
 		{ name: 'runId', type: UUID }

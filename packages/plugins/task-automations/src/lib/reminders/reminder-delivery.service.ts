@@ -76,7 +76,7 @@ function recordOf(reminder: Reminder): IRecordRef | null {
 }
 
 /**
- * The notice of a due reminder: once per reminder and time, whichever sweep sends it.
+ * The notice of a due reminder: once each time it was set, whichever sweep sends it.
  *
  * @param senderId The employee who set it for someone else; none for a person's own reminder and a feature's.
  */
@@ -88,7 +88,7 @@ function noticeOf(reminder: Reminder, person: IReminderPerson, senderId: ID | nu
 		record: recordOf(reminder) ?? { recordType: REMINDER_RECORD_TYPE, recordId: id },
 		title: reminder.title,
 		body: noticeBodyOf(reminder.note),
-		dedupeKey: `reminder:${id}:${reminder.remindAt.toISOString()}`,
+		dedupeKey: `reminder:${id}:${reminder.timesSet}`,
 		sentByEmployeeId: senderId,
 		...scopeOf(reminder)
 	};
@@ -168,15 +168,15 @@ export class ReminderDeliveryService implements OnModuleInit {
 		});
 	}
 
-	private async deliver(reminder: Reminder): Promise<Delivery> {
-		const claimedAt = await this.claim(reminder);
-		if (!claimedAt) {
+	private async deliver(due: Reminder): Promise<Delivery> {
+		const reminder = await this.claim(due);
+		if (!reminder) {
 			return null;
 		}
 		try {
 			const person = await this.reachablePerson(reminder);
 			if (!person) {
-				return (await this.close(reminder, claimedAt, ReminderStatusEnum.CANCELLED)) ? 'cancelled' : null;
+				return (await this.close(reminder, ReminderStatusEnum.CANCELLED)) ? 'cancelled' : null;
 			}
 			const notice = noticeOf(reminder, person, await this.senderOf(reminder));
 			const { recipients } = await runInMikroOrmContext(this.orm, () => this.dispatcher.notify(notice));
@@ -185,7 +185,7 @@ export class ReminderDeliveryService implements OnModuleInit {
 				this.logger.warn(`The notice of reminder ${reminder.id} was not filed; it is tried again later.`);
 				return 'failed';
 			}
-			return (await this.close(reminder, claimedAt, ReminderStatusEnum.SENT)) ? 'sent' : null;
+			return (await this.close(reminder, ReminderStatusEnum.SENT)) ? 'sent' : null;
 		} catch (error) {
 			// Redacted: a driver error carries the bound values (the title, the note) in its parameters.
 			this.logger.warn(
@@ -222,28 +222,23 @@ export class ReminderDeliveryService implements OnModuleInit {
 	 * Takes a due reminder up: the one sweep whose write finds the row as it was read sends it. A sweep that fails
 	 * keeps its claim, so a reminder that cannot be sent now waits {@link REMINDER_CLAIM_MS} and holds up no other.
 	 *
-	 * @returns When it was taken up, or null when another sweep has it or it was changed since.
+	 * @returns The reminder as it stands now, since its text or its record may have changed after the sweep read it; or
+	 * null when another sweep has it or it was set again.
 	 */
-	private async claim(reminder: Reminder): Promise<Date | null> {
+	private async claim({ id, timesSet, sentAt }: Reminder): Promise<Reminder | null> {
+		const pending = { id, timesSet, status: ReminderStatusEnum.PENDING };
 		const claimedAt = wholeSecondsOf(new Date());
-		const asRead = {
-			id: reminder.id,
-			status: ReminderStatusEnum.PENDING,
-			remindAt: reminder.remindAt,
-			sentAt: reminder.sentAt ?? IsNull()
-		};
-		const claimed = await updateReminders(this.reminders, asRead, { sentAt: claimedAt });
-		return claimed === 1 ? claimedAt : null;
+		const asRead = { ...pending, sentAt: sentAt ?? IsNull() };
+		if ((await updateReminders(this.reminders, asRead, { sentAt: claimedAt })) !== 1) {
+			return null;
+		}
+		return this.reminders.findOne({ where: { ...pending, sentAt: claimedAt } });
 	}
 
 	/** Records what became of a reminder this sweep took up, unless a person or its feature changed it meanwhile. */
-	private async close(reminder: Reminder, claimedAt: Date, status: ReminderStatusEnum): Promise<boolean> {
-		const claimed = {
-			id: reminder.id,
-			status: ReminderStatusEnum.PENDING,
-			remindAt: reminder.remindAt,
-			sentAt: claimedAt
-		};
+	private async close(reminder: Reminder, status: ReminderStatusEnum): Promise<boolean> {
+		const { id, timesSet, sentAt: claimedAt } = reminder;
+		const claimed = { id, timesSet, status: ReminderStatusEnum.PENDING, sentAt: claimedAt };
 		const sentAt = status === ReminderStatusEnum.SENT ? wholeSecondsOf(new Date()) : null;
 		const closed = await updateReminders(this.reminders, claimed, { status, sentAt });
 		return closed === 1;

@@ -55,6 +55,13 @@ export class Reminder extends TenantOrganizationBaseEntity implements IReminder 
 	@MultiORMColumn({ nullable: true })
 	sentAt?: Date;
 
+	/**
+	 * How often it was set: it grows with each other time or person, whoever asks for one. A write holds only while it
+	 * is as it was read, so none reaches a reminder that is someone else's by now, and each setting has its own notice.
+	 */
+	@MultiORMColumn({ type: 'int', default: 1 })
+	timesSet!: number;
+
 	@MultiORMColumn({ type: 'varchar', length: 16 })
 	source!: ReminderSourceEnum;
 

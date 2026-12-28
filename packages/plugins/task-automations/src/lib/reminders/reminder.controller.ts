@@ -85,7 +85,10 @@ export class ReminderController {
 	@UseValidationPipe({ transform: true, whitelist: true })
 	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ summary: 'Snooze a reminder of mine to another time, or change the text of one I set.' })
-	@ApiResponse({ status: HttpStatus.CONFLICT, description: 'The reminder was cancelled.' })
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description: 'The reminder was cancelled, or set again since it was read.'
+	})
 	async change(@Param('id', UUIDValidationPipe) id: ID, @Body() body: ReminderUpdateDTO): Promise<IReminder> {
 		const { organizationId, ...input } = body;
 		return this.reminders.change(await this.callerOf(organizationId), id, input);
