@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { firstValueFrom, map, of, Subject } from 'rxjs';
 import { ImageAssetService, ProductCategoryService, Store } from '@gauzy/ui-core/core';
 import { LanguageSelectorModule } from '@gauzy/ui-core/shared';
 import { CategoryFormDialogComponent } from './category-form-dialog.component';
@@ -190,6 +190,19 @@ describe('CategoryFormDialogComponent', () => {
 		await save();
 		expect(api.update).toHaveBeenCalledTimes(1);
 		expect(ref.close).toHaveBeenCalledWith('Tasses');
+	});
+
+	it('closes with the name it sent, whatever is typed before the answer', async () => {
+		const { api, ref, save, settle, type } = await open(null);
+		const answer = new Subject<void>();
+		api.create.mockImplementation((created) => firstValueFrom(answer.pipe(map(() => created))));
+		type('name', 'Mugs');
+		await save();
+		type('name', '');
+		expect(ref.close).not.toHaveBeenCalled();
+		answer.next();
+		await settle();
+		expect(ref.close).toHaveBeenCalledWith('Mugs');
 	});
 
 	it('removes the picture', async () => {

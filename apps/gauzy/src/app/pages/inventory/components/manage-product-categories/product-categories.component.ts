@@ -382,10 +382,16 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
-		const { items } = await firstValueFrom(
-			this.productCategoryService.getAllTranslated({ organizationId, tenantId })
-		);
-		this.categoryNames = new Map(items.map((category) => [category.id, categoryName(category)]));
+		// The names of the organization before are not for this one, and the table is shown without them too.
+		this.categoryNames = new Map();
+		try {
+			const { items } = await firstValueFrom(
+				this.productCategoryService.getAllTranslated({ organizationId, tenantId })
+			);
+			this.categoryNames = new Map(items.map((category) => [category.id, categoryName(category)]));
+		} catch (error) {
+			this.toastrService.danger(error);
+		}
 	}
 
 	private parentNameOf({ parentId }: ICategoryRow): string {

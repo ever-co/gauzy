@@ -140,12 +140,14 @@ export class CategoryFormDialogComponent implements OnInit {
 		}
 		await this.run('INVENTORY_PAGE.CATEGORY_NOT_SAVED', async () => {
 			const change = this.value();
+			// The page takes a close without a name for a cancel, and a name that was emptied leaves its language behind.
+			// It is the name that is sent: the field can be typed in until the answer is there.
+			const nameIn = (code: string) => this.texts().get(code)?.name.trim();
+			const name = nameIn(this.store.preferredLanguage) || nameIn(this.namedCodes()[0]);
 			await (this.category
 				? this.categories.update({ ...change, id: this.category.id })
 				: this.categories.create(change));
-			// The page takes a close without a name for a cancel, and a name that was emptied leaves its language behind.
-			const nameIn = (code: string) => this.texts().get(code)?.name.trim();
-			this.ref.close(nameIn(this.store.preferredLanguage) || nameIn(this.namedCodes()[0]));
+			this.ref.close(name);
 		});
 	}
 

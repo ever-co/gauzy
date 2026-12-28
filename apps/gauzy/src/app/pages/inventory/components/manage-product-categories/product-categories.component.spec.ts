@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NbDialogService } from '@nebular/theme';
 import { NgxPermissionsService } from 'ngx-permissions';
-import { BehaviorSubject, delay, Observable, of } from 'rxjs';
+import { BehaviorSubject, delay, Observable, of, throwError } from 'rxjs';
 import { ComponentLayoutStyleEnum } from '@gauzy/contracts';
 import { ProductCategoryService, Store, ToastrService } from '@gauzy/ui-core/core';
 import { ProductCategoryMutationComponent } from '@gauzy/ui-core/shared';
@@ -19,7 +19,9 @@ describe('ProductCategoriesComponent', () => {
 	const open = async (features: string[], closedWith: unknown = undefined, all: object[] = [KITCHEN, MUGS]) => {
 		const categories = {
 			getById: jest.fn(async () => ({ ...MUGS, translations: [{ languageCode: 'en', name: 'Mugs' }] })),
-			getAllTranslated: jest.fn(() => of({ items: all, total: all.length }).pipe(delay(0))),
+			getAllTranslated: jest.fn<Observable<object>, unknown[]>(() =>
+				of({ items: all, total: all.length }).pipe(delay(0))
+			),
 			delete: jest.fn()
 		};
 		const http = {
@@ -71,7 +73,7 @@ describe('ProductCategoriesComponent', () => {
 		/** The titles of the columns, and the rows without their picture. */
 		const titles = () => table('thead tr:first-child')[0];
 		const rows = () => table('tbody tr').map(([, ...cells]) => cells);
-		return { categories, dialogs, page: fixture.componentInstance, rows, settle, titles, toasts };
+		return { categories, dialogs, page: fixture.componentInstance, rows, settle, store, titles, toasts };
 	};
 
 	describe.each([[[] as string[]], [['FEATURE_CATALOG']]])('with only %j on', (features) => {
@@ -132,6 +134,20 @@ describe('ProductCategoriesComponent', () => {
 			const translations = [{ languageCode: 'fr', name: 'Cuisine' }];
 			const { rows } = await open(ON, undefined, [{ ...KITCHEN, name: undefined, translations }, MUGS]);
 			expect(rows()[0]).toEqual(['Mugs', 'To drink from', 'Cuisine', '7']);
+		});
+
+		it('shows the categories of the next organization although the names of their parents cannot be read', async () => {
+			const { categories, page, rows, settle, store, toasts } = await open(ON);
+			const before = page.smartTableSource;
+			categories.getAllTranslated.mockReturnValue(throwError(() => new Error('Not now.')));
+			store.selectedOrganization$.next({ id: 'org-2', tenantId: 'tenant-1' });
+			await settle();
+			expect(page.smartTableSource).not.toBe(before);
+			expect(rows()).toEqual([
+				['Mugs', 'To drink from', '', '7'],
+				['Kitchen', 'For the kitchen', '', '2']
+			]);
+			expect(toasts.danger).toHaveBeenCalledTimes(1);
 		});
 
 		it('adds and edits in the dialog with the place, the image and every language', async () => {
