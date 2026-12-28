@@ -1607,7 +1607,103 @@
 			"CLIENT_ID": "Hubstaff Kundennummer",
 			"CLIENT_SECRET": "Hubstaff Klientengeheimnis",
 			"GRANT_PERMISSION": "Als nächstes werden Sie zu Hubstaff weitergeleitet, um Gauzy Berechtigungen zu gewähren.",
-			"ENTER_CLIENT_SECRET": "Geben Sie das Client-Geheimnis ein, um Zugriffstoken zu erhalten."
+			"ENTER_CLIENT_SECRET": "Geben Sie das Client-Geheimnis ein, um Zugriffstoken zu erhalten.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff akzeptiert diese Verbindung nicht mehr",
+				"TEXT": "Autorisieren Sie sie erneut, um aus Hubstaff zu lesen. Bereits Importiertes bleibt erhalten.",
+				"ACTION": "Erneut autorisieren"
+			},
+			"OPTIONS": {
+				"MODE": "Was ein Synchronisierungslauf liest",
+				"RANGE": "Alles im Zeitraum",
+				"RANGE_HINT": "Jeder Lauf liest alle Datensätze und die Zeit der gewählten Tage",
+				"CHANGES": "Änderungen seit dem letzten Lauf",
+				"CHANGES_HINT": "Jeder Lauf setzt dort fort, wo der letzte aufgehört hat. Er liest die Aufgaben neuer Projekte und der Projekte, für die in seinen Tagen Zeit erfasst wurde.",
+				"MARGIN": "Stunden vor dem letzten Lauf, die erneut gelesen werden",
+				"FULL_RUN_EVERY": "Tage zwischen vollständigen Läufen",
+				"LIMITS": "Eine ganze Zahl von {{ min }} bis {{ max }}"
+			},
+			"RUNS": {
+				"TITLE": "Synchronisierungsläufe",
+				"EMPTY": "Noch kein Synchronisierungslauf. Die automatische Synchronisierung startet einen.",
+				"LOAD_FAILED": "Die Synchronisierungsläufe konnten nicht geladen werden",
+				"PROGRESS_LOST": "Der Fortschritt dieses Laufs kann gerade nicht gelesen werden",
+				"EARLIER": "Frühere Läufe anzeigen",
+				"STARTED": "Gestartet",
+				"DAYS": "Tage",
+				"STATUS": "Status",
+				"IMPORTED": "Importiert",
+				"NOT_IMPORTED": "Nicht importiert",
+				"FULL": "Vollständiger Lauf",
+				"CANCEL": "Lauf abbrechen",
+				"CANCELING": "Wird angehalten",
+				"WAITING": "Wartet auf den Start",
+				"RUNNING": "Läuft",
+				"STOPPED_AT": "Angehalten bei: {{ step }}",
+				"ALREADY_RUNNING": "Für diese Verbindung läuft bereits ein Lauf. Er wird hier angezeigt.",
+				"STEPS": {
+					"PROJECTS": "Projekte werden gelesen",
+					"CLIENTS": "Kunden werden gelesen",
+					"TASKS": "Aufgaben werden gelesen",
+					"TIME": "Zeit wird gelesen",
+					"ACTIVITIES": "Apps und Websites werden gelesen",
+					"SCREENSHOTS": "Screenshots werden gelesen",
+					"FINISH": "Wird abgeschlossen"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Erfolgreich",
+					"RATE_LIMITED": "Durch das Anfragelimit von Hubstaff gestoppt",
+					"AUTHORIZATION_EXPIRED": "Gestoppt, weil die Autorisierung abgelaufen ist",
+					"CANCELLED": "Abgebrochen",
+					"FAILED": "Fehlgeschlagen"
+				},
+				"COUNTS": {
+					"PROJECT": "Projekte",
+					"CLIENT": "Kunden",
+					"TASK": "Aufgaben",
+					"ACTIVITY": "Zeiteinträge",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Screenshots"
+				},
+				"START": {
+					"TITLE": "Synchronisierungslauf starten",
+					"ORGANIZATION": "Hubstaff-Organisation",
+					"ORGANIZATION_REQUIRED": "Wählen Sie eine Hubstaff-Organisation",
+					"FIRST_DAY": "Erster Tag",
+					"LAST_DAY": "Letzter Tag",
+					"DAYS_LIMIT": "Ein Lauf liest höchstens {{ days }} Tage",
+					"DAYS_OPTIONAL": "Der letzte Lauf hat bis {{ date }} gelesen. Lassen Sie beide Tage leer, um dort fortzusetzen, oder wählen Sie höchstens {{ days }} Tage.",
+					"FULL_HINT": "Liest die Aufgaben aller Projekte, nicht nur der geänderten",
+					"ALWAYS_FULL": "Jeder Lauf dieser Verbindung ist vollständig: Er liest alles im Zeitraum",
+					"SUBMIT": "Lauf starten",
+					"REFUSED": "Der Lauf konnte nicht gestartet werden",
+					"RANGE": {
+						"REQUIRED": "Wählen Sie den ersten und den letzten Tag",
+						"ORDER": "Der letzte Tag liegt vor dem ersten",
+						"TOO_LONG": "Ein Lauf liest höchstens {{ days }} Tage"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Datensätze: {{ count }}",
+				"RECORD": "Datensatz",
+				"HUBSTAFF_ID": "Hubstaff-ID",
+				"REASON": "Grund",
+				"NOT_LISTED": "Hier nicht aufgeführte Datensätze: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Zeiteintrag",
+					"CLIENT": "Kunde"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Dieselbe Zeit ist bereits vorhanden und wurde nicht von dieser Verbindung importiert",
+					"LOCKED": "Der Zeiteintrag gehört zu einem genehmigten oder abgerechneten Stundenzettel",
+					"EDITED": "Der Zeiteintrag wurde nach dem Import von einer Person geändert",
+					"SLOTS_NOT_SAVED": "Ein Teil der Zeit konnte nicht gespeichert werden. Der nächste vollständige Lauf versucht es erneut.",
+					"SEVERAL_CONTACTS": "Mehrere Kontakte tragen den Namen dieses Kunden",
+					"LINKING_NOT_CONFIRMED": "Das Verknüpfen von Kunden nach Namen wartet auf die Bestätigung der Vorschau"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Aktivitäten",

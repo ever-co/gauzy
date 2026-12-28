@@ -1,0 +1,50 @@
+.run-start {
+  width: 28rem;
+  max-width: calc(100vw - 2rem);
+  margin-bottom: 0;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0 1rem;
+
+  .field {
+    margin-bottom: 0.5rem;
+  }
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.hint {
+  color: var(--text-hint-color);
+}
+
+.error {
+  color: var(--text-danger-color);
+}
+
+.full {
+  display: block;
+  margin-top: 1rem;
+}
+
+.reason {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

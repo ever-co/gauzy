@@ -1,0 +1,184 @@
+<section class="runs" aria-labelledby="hubstaff-runs-title">
+	<h6 id="hubstaff-runs-title" class="title">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.TITLE' | translate }}</h6>
+	<p class="announced" role="status" data-test="announced">
+		@if (announced(); as key) {
+			{{ key | translate }}
+		}
+	</p>
+
+	@if (loadFailed()) {
+		<p class="message" role="alert" data-test="load-failed">
+			{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.LOAD_FAILED' | translate }}
+			<button nbButton ghost size="small" type="button" data-test="retry" (click)="reload()">
+				{{ 'BUTTONS.RETRY' | translate }}
+			</button>
+		</p>
+	}
+	@if (progressLost()) {
+		<p class="message" role="alert" data-test="progress-lost">
+			{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.PROGRESS_LOST' | translate }}
+		</p>
+	}
+
+	@if (runs().length) {
+		<div class="scroll">
+			<table class="list" data-test="runs">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.STARTED' | translate }}</th>
+						<th scope="col">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.DAYS' | translate }}</th>
+						<th scope="col">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.STATUS' | translate }}</th>
+						<th scope="col">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.IMPORTED' | translate }}</th>
+						<th scope="col">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.NOT_IMPORTED' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (run of runs(); track run.id) {
+						<tr [attr.data-test]="'run-' + run.id">
+							<td>
+								{{ run.createdAt | dateTimeFormat: '' : '' : false }}
+								<span class="meta">{{ organizationOf(run) }}</span>
+							</td>
+							<td>
+								{{ localDayOf(run.start) | dateFormat }} – {{ localDayOf(run.end) | dateFormat }}
+								@if (run.full) {
+									<span class="meta">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.FULL' | translate }}</span>
+								}
+							</td>
+							<td>
+								<span [class]="'status ' + toneOf(run)" data-test="status">{{
+									statusKey(run) | translate
+								}}</span>
+								@if (stoppedAtKeyOf(run); as step) {
+									<span class="meta" data-test="stopped-at">{{
+										'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.STOPPED_AT'
+											| translate: { step: step | translate }
+									}}</span>
+								}
+								@if (isLive(run)) {
+									<ng-template [ngxPermissionsOnly]="permGateIntegrationEdit">
+										<button
+											nbButton
+											outline
+											size="tiny"
+											type="button"
+											class="cancel"
+											data-test="cancel"
+											[disabled]="canceling().has(run.id)"
+											(click)="cancel(run)"
+										>
+											{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.CANCEL' | translate }}
+										</button>
+									</ng-template>
+								}
+							</td>
+							<td data-test="counts">
+								@for (imported of countsOf(run); track imported.kind) {
+									<span class="count" data-test="count"
+										>{{ imported.key ? (imported.key | translate) : imported.kind }}:
+										{{ imported.count }}</span
+									>
+								} @empty {
+									<span class="none">–</span>
+								}
+							</td>
+							<td>
+								@if (issueCountOf(run); as count) {
+									<button
+										nbButton
+										ghost
+										size="tiny"
+										type="button"
+										data-test="toggle-issues"
+										[attr.aria-expanded]="opened().has(run.id)"
+										[attr.aria-controls]="
+											opened().has(run.id) ? 'hubstaff-run-issues-' + run.id : null
+										"
+										(click)="toggleIssues(run)"
+									>
+										<nb-icon
+											[icon]="
+												opened().has(run.id) ? 'chevron-down-outline' : 'chevron-right-outline'
+											"
+										></nb-icon>
+										{{ 'INTEGRATIONS.HUBSTAFF_PAGE.ISSUES.COUNT' | translate: { count: count } }}
+									</button>
+								} @else {
+									<span class="none">–</span>
+								}
+							</td>
+						</tr>
+						@if (opened().has(run.id) && issueCountOf(run)) {
+							<tr class="issues-row" [id]="'hubstaff-run-issues-' + run.id" data-test="issues">
+								<td colspan="5">
+									<table class="issues">
+										<thead>
+											<tr>
+												<th scope="col">
+													{{ 'INTEGRATIONS.HUBSTAFF_PAGE.ISSUES.RECORD' | translate }}
+												</th>
+												<th scope="col">
+													{{ 'INTEGRATIONS.HUBSTAFF_PAGE.ISSUES.HUBSTAFF_ID' | translate }}
+												</th>
+												<th scope="col">
+													{{ 'INTEGRATIONS.HUBSTAFF_PAGE.ISSUES.REASON' | translate }}
+												</th>
+											</tr>
+										</thead>
+										<tbody>
+											@for (issue of run.issues; track $index) {
+												<tr data-test="issue">
+													<td>
+														@if (issueKindKeyOf(issue.entity); as kind) {
+															{{ kind | translate }}
+														} @else {
+															{{ issue.entity }}
+														}
+													</td>
+													<td class="id">{{ issue.sourceId ?? '–' }}</td>
+													<td>
+														@if (issueReasonKeyOf(issue.reason); as reason) {
+															{{ reason | translate }}
+														} @else {
+															{{ issue.reason }}
+														}
+													</td>
+												</tr>
+											}
+										</tbody>
+									</table>
+									@if (run.issuesNotListed) {
+										<p class="more-issues" data-test="not-listed">
+											{{
+												'INTEGRATIONS.HUBSTAFF_PAGE.ISSUES.NOT_LISTED'
+													| translate: { count: run.issuesNotListed }
+											}}
+										</p>
+									}
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+		@if (nextCursor()) {
+			<button
+				nbButton
+				ghost
+				size="small"
+				type="button"
+				data-test="more"
+				[disabled]="loadingMore()"
+				[nbSpinner]="loadingMore()"
+				(click)="loadMore()"
+			>
+				{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.EARLIER' | translate }}
+			</button>
+		}
+	} @else if (loading()) {
+		<div class="loading" [nbSpinner]="true" data-test="loading"></div>
+	} @else if (!loadFailed()) {
+		<p class="message" data-test="empty">{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.EMPTY' | translate }}</p>
+	}
+</section>

@@ -1495,7 +1495,103 @@
 			"CLIENT_ID": "crwdns7018:0crwdne7018:0",
 			"CLIENT_SECRET": "crwdns7020:0crwdne7020:0",
 			"GRANT_PERMISSION": "crwdns9498:0crwdne9498:0",
-			"ENTER_CLIENT_SECRET": "crwdns9500:0crwdne9500:0"
+			"ENTER_CLIENT_SECRET": "crwdns9500:0crwdne9500:0",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff no longer accepts this connection",
+				"TEXT": "Authorize it again to read from Hubstaff. What was imported is kept.",
+				"ACTION": "Authorize again"
+			},
+			"OPTIONS": {
+				"MODE": "What a sync run reads",
+				"RANGE": "Everything in the range",
+				"RANGE_HINT": "Each run reads every record, and the time of the days you choose",
+				"CHANGES": "Changes since the last run",
+				"CHANGES_HINT": "Each run goes on from where the last one ended. It reads the tasks of new projects and of projects with time in its days.",
+				"MARGIN": "Hours before the last run to read again",
+				"FULL_RUN_EVERY": "Days between full runs",
+				"LIMITS": "A whole number from {{ min }} to {{ max }}"
+			},
+			"RUNS": {
+				"TITLE": "Sync runs",
+				"EMPTY": "No sync run yet. Auto sync starts one.",
+				"LOAD_FAILED": "The sync runs could not be loaded",
+				"PROGRESS_LOST": "The progress of this run cannot be read at the moment",
+				"EARLIER": "Show earlier runs",
+				"STARTED": "Started",
+				"DAYS": "Days",
+				"STATUS": "Status",
+				"IMPORTED": "Imported",
+				"NOT_IMPORTED": "Not imported",
+				"FULL": "Full run",
+				"CANCEL": "Cancel run",
+				"CANCELING": "Stopping",
+				"WAITING": "Waiting to start",
+				"RUNNING": "Running",
+				"STOPPED_AT": "Stopped at: {{ step }}",
+				"ALREADY_RUNNING": "This connection already has a run going. It is shown here.",
+				"STEPS": {
+					"PROJECTS": "Reading projects",
+					"CLIENTS": "Reading clients",
+					"TASKS": "Reading tasks",
+					"TIME": "Reading time",
+					"ACTIVITIES": "Reading apps and websites",
+					"SCREENSHOTS": "Reading screenshots",
+					"FINISH": "Finishing"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Succeeded",
+					"RATE_LIMITED": "Stopped by the Hubstaff request limit",
+					"AUTHORIZATION_EXPIRED": "Stopped because the authorization expired",
+					"CANCELLED": "Canceled",
+					"FAILED": "Failed"
+				},
+				"COUNTS": {
+					"PROJECT": "Projects",
+					"CLIENT": "Clients",
+					"TASK": "Tasks",
+					"ACTIVITY": "Time logs",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Screenshots"
+				},
+				"START": {
+					"TITLE": "Start a sync run",
+					"ORGANIZATION": "Hubstaff organization",
+					"ORGANIZATION_REQUIRED": "Choose a Hubstaff organization",
+					"FIRST_DAY": "First day",
+					"LAST_DAY": "Last day",
+					"DAYS_LIMIT": "A run reads at most {{ days }} days",
+					"DAYS_OPTIONAL": "The last run read up to {{ date }}. Leave both days empty to go on from there, or choose at most {{ days }} days.",
+					"FULL_HINT": "Reads the tasks of every project, not only of those with changes",
+					"ALWAYS_FULL": "Every run of this connection is a full run: it reads everything in the range",
+					"SUBMIT": "Start run",
+					"REFUSED": "The run could not be started",
+					"RANGE": {
+						"REQUIRED": "Choose the first and the last day",
+						"ORDER": "The last day is before the first day",
+						"TOO_LONG": "A run reads at most {{ days }} days"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Records: {{ count }}",
+				"RECORD": "Record",
+				"HUBSTAFF_ID": "Hubstaff ID",
+				"REASON": "Reason",
+				"NOT_LISTED": "Records not listed here: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Time log",
+					"CLIENT": "Client"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "The same time is already there, and this connection did not import it",
+					"LOCKED": "Its time log is on an approved or billed timesheet",
+					"EDITED": "A person changed its time log after the import",
+					"SLOTS_NOT_SAVED": "Part of its time could not be saved. The next full run tries again.",
+					"SEVERAL_CONTACTS": "Several contacts have the name of this client",
+					"LINKING_NOT_CONFIRMED": "Linking clients by name waits until its preview is confirmed"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "crwdns4192:0crwdne4192:0",

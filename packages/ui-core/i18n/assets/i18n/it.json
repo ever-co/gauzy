@@ -1607,7 +1607,103 @@
 			"CLIENT_ID": "ID del cliente Hubstaff",
 			"CLIENT_SECRET": "Hubstaff Segreto del Cliente",
 			"GRANT_PERMISSION": "Successivamente verrai indirizzato a Hubstaff per concedere il permesso a Gauzy",
-			"ENTER_CLIENT_SECRET": "Inserisci il client secret per ottenere il token di accesso"
+			"ENTER_CLIENT_SECRET": "Inserisci il client secret per ottenere il token di accesso",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff non accetta più questa connessione",
+				"TEXT": "Autorizzala di nuovo per leggere da Hubstaff. Ciò che è stato importato resta.",
+				"ACTION": "Autorizza di nuovo"
+			},
+			"OPTIONS": {
+				"MODE": "Che cosa legge una sincronizzazione",
+				"RANGE": "Tutto ciò che è nell'intervallo",
+				"RANGE_HINT": "Ogni sincronizzazione legge tutti i record e il tempo dei giorni scelti",
+				"CHANGES": "Le modifiche dall'ultima sincronizzazione",
+				"CHANGES_HINT": "Ogni sincronizzazione riprende da dove si è conclusa la precedente. Legge le attività dei nuovi progetti e dei progetti con tempo registrato nei suoi giorni.",
+				"MARGIN": "Ore prima dell'ultima sincronizzazione da rileggere",
+				"FULL_RUN_EVERY": "Giorni tra le sincronizzazioni complete",
+				"LIMITS": "Un numero intero da {{ min }} a {{ max }}"
+			},
+			"RUNS": {
+				"TITLE": "Sincronizzazioni",
+				"EMPTY": "Nessuna sincronizzazione finora. La sincronizzazione automatica ne avvia una.",
+				"LOAD_FAILED": "Impossibile caricare le sincronizzazioni",
+				"PROGRESS_LOST": "Al momento non è possibile leggere l'avanzamento di questa sincronizzazione",
+				"EARLIER": "Mostra le precedenti",
+				"STARTED": "Inizio",
+				"DAYS": "Giorni",
+				"STATUS": "Stato",
+				"IMPORTED": "Importati",
+				"NOT_IMPORTED": "Non importati",
+				"FULL": "Sincronizzazione completa",
+				"CANCEL": "Annulla la sincronizzazione",
+				"CANCELING": "Arresto in corso",
+				"WAITING": "In attesa dell'avvio",
+				"RUNNING": "In corso",
+				"STOPPED_AT": "Interrotta a: {{ step }}",
+				"ALREADY_RUNNING": "Questa connessione ha già una sincronizzazione in corso. È mostrata qui.",
+				"STEPS": {
+					"PROJECTS": "Lettura dei progetti",
+					"CLIENTS": "Lettura dei clienti",
+					"TASKS": "Lettura delle attività",
+					"TIME": "Lettura del tempo",
+					"ACTIVITIES": "Lettura di app e siti web",
+					"SCREENSHOTS": "Lettura degli screenshot",
+					"FINISH": "Completamento"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Riuscita",
+					"RATE_LIMITED": "Interrotta dal limite di richieste di Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Interrotta perché l'autorizzazione è scaduta",
+					"CANCELLED": "Annullata",
+					"FAILED": "Non riuscita"
+				},
+				"COUNTS": {
+					"PROJECT": "Progetti",
+					"CLIENT": "Clienti",
+					"TASK": "Attività",
+					"ACTIVITY": "Registrazioni di tempo",
+					"APPLICATION": "App",
+					"URL": "Siti web",
+					"SCREENSHOT": "Screenshot"
+				},
+				"START": {
+					"TITLE": "Avvia una sincronizzazione",
+					"ORGANIZATION": "Organizzazione Hubstaff",
+					"ORGANIZATION_REQUIRED": "Scegli un'organizzazione Hubstaff",
+					"FIRST_DAY": "Primo giorno",
+					"LAST_DAY": "Ultimo giorno",
+					"DAYS_LIMIT": "Una sincronizzazione legge al massimo {{ days }} giorni",
+					"DAYS_OPTIONAL": "L'ultima sincronizzazione ha letto fino al {{ date }}. Lascia vuoti entrambi i giorni per continuare da lì, oppure scegli al massimo {{ days }} giorni.",
+					"FULL_HINT": "Legge le attività di tutti i progetti, non solo di quelli modificati",
+					"ALWAYS_FULL": "Ogni sincronizzazione di questa connessione è completa: legge tutto ciò che è nell'intervallo",
+					"SUBMIT": "Avvia",
+					"REFUSED": "Impossibile avviare la sincronizzazione",
+					"RANGE": {
+						"REQUIRED": "Scegli il primo e l'ultimo giorno",
+						"ORDER": "L'ultimo giorno precede il primo",
+						"TOO_LONG": "Una sincronizzazione legge al massimo {{ days }} giorni"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Record: {{ count }}",
+				"RECORD": "Record",
+				"HUBSTAFF_ID": "ID Hubstaff",
+				"REASON": "Motivo",
+				"NOT_LISTED": "Record non elencati qui: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Registrazione di tempo",
+					"CLIENT": "Cliente"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Lo stesso tempo è già presente e non è stato importato da questa connessione",
+					"LOCKED": "La sua registrazione di tempo è in un foglio ore approvato o fatturato",
+					"EDITED": "Una persona ha modificato la sua registrazione di tempo dopo l'importazione",
+					"SLOTS_NOT_SAVED": "Non è stato possibile salvare una parte del suo tempo. La prossima sincronizzazione completa riproverà.",
+					"SEVERAL_CONTACTS": "Più contatti hanno il nome di questo cliente",
+					"LINKING_NOT_CONFIRMED": "Il collegamento dei clienti per nome attende la conferma dell'anteprima"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Attività",

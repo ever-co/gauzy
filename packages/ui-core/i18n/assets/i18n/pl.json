@@ -1606,7 +1606,103 @@
 			"CLIENT_ID": "ID klienta Hubstaff",
 			"CLIENT_SECRET": "Sekret klienta Hubstaff",
 			"GRANT_PERMISSION": "Następnie zostaniesz przeniesiony do Hubstaff, aby udzielić uprawnień dla Gauzy",
-			"ENTER_CLIENT_SECRET": "Wprowadź tajny klucz klienta, aby otrzymać token dostępu"
+			"ENTER_CLIENT_SECRET": "Wprowadź tajny klucz klienta, aby otrzymać token dostępu",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff nie akceptuje już tego połączenia",
+				"TEXT": "Autoryzuj je ponownie, aby odczytywać dane z Hubstaff. To, co zaimportowano, zostaje zachowane.",
+				"ACTION": "Autoryzuj ponownie"
+			},
+			"OPTIONS": {
+				"MODE": "Co odczytuje synchronizacja",
+				"RANGE": "Wszystko w zakresie dat",
+				"RANGE_HINT": "Każda synchronizacja odczytuje wszystkie rekordy oraz czas z wybranych dni",
+				"CHANGES": "Zmiany od ostatniej synchronizacji",
+				"CHANGES_HINT": "Każda synchronizacja zaczyna tam, gdzie skończyła się poprzednia. Odczytuje zadania nowych projektów oraz projektów z czasem zarejestrowanym w jej dniach.",
+				"MARGIN": "Godziny przed ostatnią synchronizacją odczytywane ponownie",
+				"FULL_RUN_EVERY": "Dni między pełnymi synchronizacjami",
+				"LIMITS": "Liczba całkowita od {{ min }} do {{ max }}"
+			},
+			"RUNS": {
+				"TITLE": "Synchronizacje",
+				"EMPTY": "Nie ma jeszcze synchronizacji. Uruchamia ją automatyczna synchronizacja.",
+				"LOAD_FAILED": "Nie udało się wczytać synchronizacji",
+				"PROGRESS_LOST": "W tej chwili nie można odczytać postępu tej synchronizacji",
+				"EARLIER": "Pokaż wcześniejsze",
+				"STARTED": "Rozpoczęto",
+				"DAYS": "Dni",
+				"STATUS": "Stan",
+				"IMPORTED": "Zaimportowano",
+				"NOT_IMPORTED": "Nie zaimportowano",
+				"FULL": "Pełna synchronizacja",
+				"CANCEL": "Anuluj synchronizację",
+				"CANCELING": "Zatrzymywanie",
+				"WAITING": "Oczekuje na rozpoczęcie",
+				"RUNNING": "W toku",
+				"STOPPED_AT": "Zatrzymano na etapie: {{ step }}",
+				"ALREADY_RUNNING": "To połączenie ma już synchronizację w toku. Jest pokazana tutaj.",
+				"STEPS": {
+					"PROJECTS": "Odczytywanie projektów",
+					"CLIENTS": "Odczytywanie klientów",
+					"TASKS": "Odczytywanie zadań",
+					"TIME": "Odczytywanie czasu",
+					"ACTIVITIES": "Odczytywanie aplikacji i stron",
+					"SCREENSHOTS": "Odczytywanie zrzutów ekranu",
+					"FINISH": "Kończenie"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Zakończona powodzeniem",
+					"RATE_LIMITED": "Zatrzymana przez limit żądań Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Zatrzymana, ponieważ autoryzacja wygasła",
+					"CANCELLED": "Anulowana",
+					"FAILED": "Nieudana"
+				},
+				"COUNTS": {
+					"PROJECT": "Projekty",
+					"CLIENT": "Klienci",
+					"TASK": "Zadania",
+					"ACTIVITY": "Wpisy czasu",
+					"APPLICATION": "Aplikacje",
+					"URL": "Strony",
+					"SCREENSHOT": "Zrzuty ekranu"
+				},
+				"START": {
+					"TITLE": "Uruchom synchronizację",
+					"ORGANIZATION": "Organizacja w Hubstaff",
+					"ORGANIZATION_REQUIRED": "Wybierz organizację w Hubstaff",
+					"FIRST_DAY": "Pierwszy dzień",
+					"LAST_DAY": "Ostatni dzień",
+					"DAYS_LIMIT": "Największa liczba dni w jednej synchronizacji: {{ days }}",
+					"DAYS_OPTIONAL": "Ostatnia synchronizacja odczytała dane do {{ date }}. Pozostaw oba dni puste, aby kontynuować od tego miejsca, lub wybierz zakres (największa liczba dni: {{ days }}).",
+					"FULL_HINT": "Odczytuje zadania wszystkich projektów, nie tylko zmienionych",
+					"ALWAYS_FULL": "Każda synchronizacja tego połączenia jest pełna: odczytuje wszystko w zakresie dat",
+					"SUBMIT": "Uruchom",
+					"REFUSED": "Nie udało się uruchomić synchronizacji",
+					"RANGE": {
+						"REQUIRED": "Wybierz pierwszy i ostatni dzień",
+						"ORDER": "Ostatni dzień jest wcześniejszy niż pierwszy",
+						"TOO_LONG": "Największa liczba dni w jednej synchronizacji: {{ days }}"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Rekordy: {{ count }}",
+				"RECORD": "Rekord",
+				"HUBSTAFF_ID": "ID w Hubstaff",
+				"REASON": "Powód",
+				"NOT_LISTED": "Rekordy, których tu nie ma: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Wpis czasu",
+					"CLIENT": "Klient"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Ten sam czas już istnieje i nie został zaimportowany przez to połączenie",
+					"LOCKED": "Jego wpis czasu jest w zatwierdzonej lub zafakturowanej karcie czasu pracy",
+					"EDITED": "Ktoś zmienił jego wpis czasu po imporcie",
+					"SLOTS_NOT_SAVED": "Nie udało się zapisać części jego czasu. Następna pełna synchronizacja spróbuje ponownie.",
+					"SEVERAL_CONTACTS": "Kilka kontaktów ma nazwę tego klienta",
+					"LINKING_NOT_CONFIRMED": "Łączenie klientów według nazwy czeka na potwierdzenie podglądu"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Aktywności",

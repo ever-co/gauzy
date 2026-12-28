@@ -1,0 +1,130 @@
+.runs {
+  margin-top: 1.5rem;
+}
+
+.title {
+  margin: 0 0 0.5rem;
+}
+
+.message {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-hint-color);
+}
+
+.message[role='alert'] {
+  color: var(--text-basic-color);
+}
+
+.loading {
+  position: relative;
+  min-height: 4rem;
+}
+
+// Read by screen readers only: the list shows the same state.
+.announced {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.list,
+.issues {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border-basic-color-3);
+  }
+
+  th {
+    font-weight: 600;
+    color: var(--text-hint-color);
+    white-space: nowrap;
+  }
+}
+
+.list {
+  margin-bottom: 0.5rem;
+}
+
+.issues-row > td {
+  padding: 0 0.75rem 0.75rem;
+  background: var(--background-basic-color-2);
+}
+
+.issues tr:last-child td {
+  border-bottom: 0;
+}
+
+.meta {
+  display: block;
+  color: var(--text-hint-color);
+}
+
+.none {
+  color: var(--text-hint-color);
+}
+
+.count {
+  display: inline-block;
+  margin-inline-end: 0.75rem;
+  white-space: nowrap;
+}
+
+.more-issues {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0;
+  font-size: 0.8125rem;
+  color: var(--text-hint-color);
+}
+
+.cancel {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--text-hint-color);
+  }
+
+  &.live::before {
+    background: var(--color-info-default);
+  }
+
+  &.success::before {
+    background: var(--color-success-default);
+  }
+
+  &.warning::before {
+    background: var(--color-warning-default);
+  }
+
+  &.danger::before {
+    background: var(--color-danger-default);
+  }
+}

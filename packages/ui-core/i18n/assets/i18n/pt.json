@@ -1622,7 +1622,103 @@
 			"CLIENT_SECRET": "Segredo do Cliente do Hubstaff",
 			"GRANT_PERMISSION": "Em seguida, você será redirecionado para o Hubstaff para conceder permissão ao Gauzy.",
 			"ENTER_CLIENT_SECRET": "Digite o segredo do cliente para obter o token de acesso.",
-			"DESCRIPTION": "Ative a integração com o Hubstaff para uma gestão de equipe mais completa."
+			"DESCRIPTION": "Ative a integração com o Hubstaff para uma gestão de equipe mais completa.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "O Hubstaff não aceita mais esta conexão",
+				"TEXT": "Autorize-a novamente para ler do Hubstaff. O que já foi importado é mantido.",
+				"ACTION": "Autorizar novamente"
+			},
+			"OPTIONS": {
+				"MODE": "O que uma sincronização lê",
+				"RANGE": "Tudo o que está no período",
+				"RANGE_HINT": "Cada sincronização lê todos os registros e o tempo dos dias escolhidos",
+				"CHANGES": "As alterações desde a última sincronização",
+				"CHANGES_HINT": "Cada sincronização continua de onde a anterior terminou. Ela lê as tarefas dos projetos novos e dos projetos com tempo nos seus dias.",
+				"MARGIN": "Horas antes da última sincronização que são lidas de novo",
+				"FULL_RUN_EVERY": "Dias entre sincronizações completas",
+				"LIMITS": "Um número inteiro de {{ min }} a {{ max }}"
+			},
+			"RUNS": {
+				"TITLE": "Sincronizações",
+				"EMPTY": "Ainda não há sincronizações. A sincronização automática inicia uma.",
+				"LOAD_FAILED": "Não foi possível carregar as sincronizações",
+				"PROGRESS_LOST": "No momento, não é possível ler o progresso desta sincronização",
+				"EARLIER": "Mostrar as anteriores",
+				"STARTED": "Início",
+				"DAYS": "Dias",
+				"STATUS": "Status",
+				"IMPORTED": "Importado",
+				"NOT_IMPORTED": "Não importado",
+				"FULL": "Sincronização completa",
+				"CANCEL": "Cancelar a sincronização",
+				"CANCELING": "Parando",
+				"WAITING": "Aguardando o início",
+				"RUNNING": "Em andamento",
+				"STOPPED_AT": "Parou em: {{ step }}",
+				"ALREADY_RUNNING": "Esta conexão já tem uma sincronização em andamento. Ela é mostrada aqui.",
+				"STEPS": {
+					"PROJECTS": "Lendo projetos",
+					"CLIENTS": "Lendo clientes",
+					"TASKS": "Lendo tarefas",
+					"TIME": "Lendo o tempo",
+					"ACTIVITIES": "Lendo aplicativos e sites",
+					"SCREENSHOTS": "Lendo capturas de tela",
+					"FINISH": "Finalizando"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Concluída",
+					"RATE_LIMITED": "Interrompida pelo limite de solicitações do Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Interrompida porque a autorização expirou",
+					"CANCELLED": "Cancelada",
+					"FAILED": "Falhou"
+				},
+				"COUNTS": {
+					"PROJECT": "Projetos",
+					"CLIENT": "Clientes",
+					"TASK": "Tarefas",
+					"ACTIVITY": "Registros de tempo",
+					"APPLICATION": "Aplicativos",
+					"URL": "Sites",
+					"SCREENSHOT": "Capturas de tela"
+				},
+				"START": {
+					"TITLE": "Iniciar uma sincronização",
+					"ORGANIZATION": "Organização do Hubstaff",
+					"ORGANIZATION_REQUIRED": "Escolha uma organização do Hubstaff",
+					"FIRST_DAY": "Primeiro dia",
+					"LAST_DAY": "Último dia",
+					"DAYS_LIMIT": "Uma sincronização lê no máximo {{ days }} dias",
+					"DAYS_OPTIONAL": "A última sincronização leu até {{ date }}. Deixe os dois dias vazios para continuar dali ou escolha no máximo {{ days }} dias.",
+					"FULL_HINT": "Lê as tarefas de todos os projetos, não só dos que mudaram",
+					"ALWAYS_FULL": "Toda sincronização desta conexão é completa: lê tudo o que está no período",
+					"SUBMIT": "Iniciar",
+					"REFUSED": "Não foi possível iniciar a sincronização",
+					"RANGE": {
+						"REQUIRED": "Escolha o primeiro e o último dia",
+						"ORDER": "O último dia é anterior ao primeiro",
+						"TOO_LONG": "Uma sincronização lê no máximo {{ days }} dias"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Registros: {{ count }}",
+				"RECORD": "Registro",
+				"HUBSTAFF_ID": "ID do Hubstaff",
+				"REASON": "Motivo",
+				"NOT_LISTED": "Registros que não aparecem aqui: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Registro de tempo",
+					"CLIENT": "Cliente"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "O mesmo tempo já existe e não foi importado por esta conexão",
+					"LOCKED": "O registro de tempo está em uma folha de horas aprovada ou faturada",
+					"EDITED": "Uma pessoa alterou o registro de tempo depois da importação",
+					"SLOTS_NOT_SAVED": "Não foi possível salvar parte do tempo. A próxima sincronização completa tentará de novo.",
+					"SEVERAL_CONTACTS": "Vários contatos têm o nome deste cliente",
+					"LINKING_NOT_CONFIRMED": "A vinculação de clientes por nome aguarda a confirmação da prévia"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Atividades",
