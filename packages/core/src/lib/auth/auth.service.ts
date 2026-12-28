@@ -154,6 +154,7 @@ import {
 	narrowPermissionsToOAuthAppScopes,
 	narrowRolesToOAuthAppScopes
 } from './oauth-app-scope';
+import { proveAddressForSession, sessionProvesAddress } from './user-session/session-address-proof';
 import {
 	IUserSessionClaims,
 	keepSessionForRequest,
@@ -179,6 +180,14 @@ function throwIfDatabaseUnavailable(error: unknown): void {
 	if (isDatabaseUnavailableError(error)) {
 		throw new ServiceUnavailableException(DATABASE_UNAVAILABLE_MESSAGE, { cause: error });
 	}
+}
+
+/** What a workspace sign-in token says: the account it opens, and whether its holder proved they hold the address. */
+interface IWorkspaceSigninClaims {
+	userId: string;
+	email: string;
+	tenantId?: string | null;
+	holdsAddress?: boolean;
 }
 
 @Injectable()
@@ -1167,12 +1176,14 @@ export class AuthService extends SocialAuthService {
 				throw new Error(`ORM type not implemented: ${this.ormType}`);
 		}
 
-		// Determining the response based on the number of matching users
+		// Determining the response based on the number of matching users. The password of an account whose address is
+		// confirmed says the same person holds the others that take it.
 		const response: IUserSigninWorkspaceResponse = await this.createUserSigninWorkspaceResponse({
 			users,
 			code,
 			email,
-			includeTeams
+			includeTeams,
+			holdsAddress: users.some((user: IUser) => holdsProvenAddress(user))
 		});
 
 		if (response.total_workspaces > 0) {
@@ -1336,7 +1347,8 @@ export class AuthService extends SocialAuthService {
 			users,
 			code,
 			email,
-			includeTeams
+			includeTeams,
+			holdsAddress: true
 		});
 
 		if (response.total_workspaces > 0) {
@@ -1388,16 +1400,19 @@ export class AuthService extends SocialAuthService {
 	 * access token (GHSA-28wv-vrxj-rp4q).
 	 *
 	 * @param user - The user object for which to generate the token.
+	 * @param code - The code of the sign-in.
+	 * @param holdsAddress - Whether the person proved they hold the address (see session-address-proof.ts).
 	 * @returns The JWT token as a string.
 	 */
-	private generateToken(user: IUser, code: string): string {
+	private generateToken(user: IUser, code: string, holdsAddress = false): string {
 		return signPurposeToken(
 			TokenPurposeEnum.WORKSPACE_SIGNIN,
 			{
 				userId: user.id,
 				email: user.email,
 				tenantId: user.tenant ? user.tenantId : null,
-				code
+				code,
+				...(holdsAddress && { holdsAddress })
 			},
 			{ expiresIn: `${environment.JWT_TOKEN_EXPIRATION_TIME}s` }
 		);
@@ -2910,7 +2925,8 @@ export class AuthService extends SocialAuthService {
 				users,
 				code,
 				email,
-				includeTeams
+				includeTeams,
+				holdsAddress: true
 			});
 
 			// Return the response if there are matching workspaces
@@ -2973,6 +2989,7 @@ export class AuthService extends SocialAuthService {
 			const payload = this.verifyToken(token);
 
 			const { userId, tenantId } = payload;
+			const holdsAddress = payload.holdsAddress === true;
 
 			// A tenant-less user (not onboarded yet) legitimately carries `tenantId: null`, which the
 			// lookup below turns into `IS NULL`. Anything else must be a real id: an absent value
@@ -2998,10 +3015,14 @@ export class AuthService extends SocialAuthService {
 					email: user.email,
 					tenantId: user.tenantId ?? null,
 					lastOrganizationId,
-					lastTeamId
+					lastTeamId,
+					holdsAddress
 				});
 			}
 
+			if (holdsAddress) {
+				proveAddressForSession(user);
+			}
 			return await this.issueWorkspaceSession(user, employee, { lastOrganizationId, lastTeamId });
 		} catch (error) {
 			if (error instanceof TwoFactorRequiredException) {
@@ -3032,6 +3053,9 @@ export class AuthService extends SocialAuthService {
 
 		try {
 			const { user, employee } = await this.findSigninAccount(claims.userId, claims.email, claims.tenantId);
+			if (claims.holdsAddress) {
+				proveAddressForSession(user);
+			}
 			return await this.issueWorkspaceSession(user, employee, {
 				lastOrganizationId: claims.lastOrganizationId,
 				lastTeamId: claims.lastTeamId
@@ -3227,9 +3251,9 @@ export class AuthService extends SocialAuthService {
 	 * @param token - The JWT token to verify.
 	 * @returns The token payload or throws an error.
 	 */
-	private verifyToken(token: string): JwtPayload & { userId: string; email: string; tenantId?: string | null } {
+	private verifyToken(token: string): JwtPayload & IWorkspaceSigninClaims {
 		try {
-			return verifyPurposeToken<{ userId: string; email: string; tenantId?: string | null }>(
+			return verifyPurposeToken<IWorkspaceSigninClaims>(
 				token,
 				TokenPurposeEnum.WORKSPACE_SIGNIN,
 				{ requiredClaims: ['userId', 'email'] }
@@ -3409,19 +3433,23 @@ export class AuthService extends SocialAuthService {
 		users,
 		email,
 		code,
-		includeTeams
+		includeTeams,
+		holdsAddress
 	}: {
 		users: IUser[];
 		email: string;
 		code: string;
 		includeTeams: boolean;
+		holdsAddress: boolean;
 	}): Promise<IUserSigninWorkspaceResponse> {
 		// The accounts whose sign-in will ask for a two-factor code, read once for the whole list
 		const askingForCode = await this.usersAskingForTwoFactorCode(users.map((user: IUser) => user.id));
 
 		// Build all workspace responses concurrently — each user is independent
 		const workspaces = await Promise.all(
-			users.map((user: IUser) => this.createWorkspace(user, code, includeTeams, askingForCode.has(user.id)))
+			users.map((user: IUser) =>
+				this.createWorkspace(user, code, includeTeams, askingForCode.has(user.id), holdsAddress)
+			)
 		);
 
 		return {
@@ -3439,20 +3467,22 @@ export class AuthService extends SocialAuthService {
 	 * @param code The code used for generating the user token.
 	 * @param includeTeams Flag indicating whether to include team information in the response.
 	 * @param asksForCode Whether signing in to this workspace asks for a two-factor code (said only when it does).
+	 * @param holdsAddress Whether the person proved they hold the address, which the session then carries.
 	 * @returns A promise that resolves to the workspace response object of type IWorkspaceResponse.
 	 */
 	private async createWorkspace(
 		user: IUser,
 		code: string,
 		includeTeams: boolean,
-		asksForCode = false
+		asksForCode = false,
+		holdsAddress = false
 	): Promise<IWorkspaceResponse> {
 		const tenantId = user.tenant ? user.tenantId : null;
 		const employeeId = await this.employeeService.findEmployeeIdByUserId(user.id);
 
 		const workspace: IWorkspaceResponse = {
 			user: this.createUserObject(user),
-			token: this.generateToken(user, code)
+			token: this.generateToken(user, code, holdsAddress)
 		};
 		if (asksForCode) {
 			workspace.twoFactorRequired = true;
@@ -3514,13 +3544,14 @@ export class AuthService extends SocialAuthService {
 	 * A magic sign-in code does not record one. It unlocks EVERY account that holds the address, including
 	 * one someone else created with it in a tenant they run (and holds the password of): counting the
 	 * owner's next sign-in as a confirmation of all of them would hand that account the owner's workspaces.
-	 * An unconfirmed caller still reaches them all by signing in with a code, which lists every workspace.
+	 * An unconfirmed caller still reaches them all by signing in with a code, which lists every workspace; the
+	 * session it opens carries that proof, for itself only (see session-address-proof.ts).
 	 *
 	 * @param user - The authenticated caller, as loaded for this request.
-	 * @returns Whether the caller's address is confirmed.
+	 * @returns Whether the caller's address is confirmed, or their session was opened by someone who proved it.
 	 */
 	private sharesProvenAddress(user: IUser): boolean {
-		return holdsProvenAddress(user);
+		return holdsProvenAddress(user) || sessionProvesAddress(user);
 	}
 
 	/**
@@ -3583,7 +3614,8 @@ export class AuthService extends SocialAuthService {
 				users: users.map((user) => this.serialize(user)),
 				code: '', // Empty code - not needed for authenticated workspace retrieval
 				email,
-				includeTeams
+				includeTeams,
+				holdsAddress: this.sharesProvenAddress(currentUser)
 			});
 
 			return response;
@@ -3677,6 +3709,8 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
+			const holdsAddress = this.sharesProvenAddress(currentUser);
+
 			// The account of the other workspace has two-factor authentication on: its session waits for its code, as a
 			// sign-in into it would (`POST /auth/two-factor/verify` issues it).
 			if (await this.asksForTwoFactorCode(user.id)) {
@@ -3684,8 +3718,14 @@ export class AuthService extends SocialAuthService {
 					userId: user.id,
 					email: user.email,
 					tenantId: user.tenantId ?? null,
-					lastOrganizationId: employee?.organizationId
+					lastOrganizationId: employee?.organizationId,
+					holdsAddress
 				});
+			}
+
+			// The new session keeps the proof, so the person can switch back
+			if (holdsAddress) {
+				proveAddressForSession(user);
 			}
 
 			// Determine organization context for tokens. The stored organization counts only while the user is
@@ -3788,7 +3828,8 @@ export class AuthService extends SocialAuthService {
 		if (!caller?.email) {
 			throw new UnauthorizedException();
 		}
-		if (!this.sharesProvenAddress(caller)) {
+		// The new account is recorded as confirmed for good, so the caller's own must be: a session's proof is not enough
+		if (!holdsProvenAddress(caller)) {
 			throw new ForbiddenException(WORKSPACE_ADDRESS_UNPROVEN_MESSAGE);
 		}
 		await this.assertWorkspaceEntitlement(caller.email);

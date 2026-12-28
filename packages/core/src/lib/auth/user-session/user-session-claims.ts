@@ -14,10 +14,14 @@ export const SESSION_ID_CLAIM = 'sessionId';
 /** The claim holding when the session started (ISO 8601), carried by every token of the session. */
 export const SESSION_STARTED_AT_CLAIM = 'sessionStartedAt';
 
-/** The two session claims of a token. */
+/** The claim holding the proof that whoever opened the session holds the account's address (session-address-proof.ts). */
+export const SESSION_ADDRESS_PROOF_CLAIM = 'addressProof';
+
+/** The session claims of a token. */
 export interface IUserSessionClaims {
 	sessionId: string;
 	sessionStartedAt: string;
+	addressProof?: string;
 }
 
 /**
@@ -49,6 +53,10 @@ export function readSessionClaims(payload: unknown): IUserSessionClaims | null {
 	const hasStart = typeof sessionStartedAt === 'string' && sessionStartedAt.length > 0;
 	if (!hasSessionId || !hasStart) {
 		return null;
+	}
+	const addressProof = claims[SESSION_ADDRESS_PROOF_CLAIM];
+	if (typeof addressProof === 'string') {
+		return { sessionId, sessionStartedAt, addressProof };
 	}
 	return { sessionId, sessionStartedAt };
 }
