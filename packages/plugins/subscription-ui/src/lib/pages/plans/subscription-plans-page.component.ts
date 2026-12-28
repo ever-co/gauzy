@@ -6,6 +6,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import { pagedList } from '../../common/paged-list';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
 import { SubscriptionPagerComponent } from '../../components/shared/subscription-pager.component';
+import { SubscriptionSelectLabelDirective } from '../../components/shared/subscription-select-label.directive';
 import { ISubscriptionPlan } from '../../models/subscription.model';
 import { SubscriptionAccessService } from '../../services/subscription-access.service';
 import { SubscriptionFormatService } from '../../services/subscription-format.service';
@@ -26,6 +27,7 @@ type PlanFilter = (typeof PLAN_FILTERS)[number];
 		RouterLink,
 		SubscriptionNoticeComponent,
 		SubscriptionPagerComponent,
+		SubscriptionSelectLabelDirective,
 		TranslatePipe
 	],
 	templateUrl: './subscription-plans-page.component.html',

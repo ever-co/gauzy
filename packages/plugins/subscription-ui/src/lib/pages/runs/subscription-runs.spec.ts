@@ -53,7 +53,7 @@ describe('SubscriptionRunsPageComponent', () => {
 		const calls: string[] = [];
 		return {
 			calls,
-			plans: jest.fn(() => of(pageOf(plan(), plan({ id: 'plan-2', name: 'Pro' })))),
+			allPlans: jest.fn(() => of([plan(), plan({ id: 'plan-2', name: 'Pro' })])),
 			previewRun: jest.fn((_: IRunRequest) => {
 				calls.push('preview');
 				return of(found);
@@ -90,6 +90,23 @@ describe('SubscriptionRunsPageComponent', () => {
 			{ asOf: found.asOf, subscriptionIds: ['subscription-1', 'subscription-4'] },
 			expect.stringMatching(/^.{8,255}$/)
 		);
+	});
+
+	it('keeps its question open until the start is answered, so that no other run comes in between', () => {
+		const answer = new Subject<{ operationId: string }>();
+		const api = apiMock();
+		api.startRun.mockReturnValue(answer);
+		const { click, dialog, preview } = open([BILL], api);
+		preview();
+		click('start');
+		dialog.click('confirm');
+		expect(dialog.find('cancel')?.getAttribute('aria-disabled')).toBe('true');
+		dialog.click('cancel');
+		dialog.escape();
+		expect(dialog.root()).not.toBeNull();
+		answer.error(noAnswer());
+		dialog.escape();
+		expect(dialog.root()).toBeNull();
 	});
 
 	it('asks for a new preview after a start', () => {
@@ -269,7 +286,7 @@ describe('SubscriptionRunHistoryComponent', () => {
 	const running = billingRun({
 		status: OperationStatus.RUNNING,
 		steps: [{ name: 'select', output: { subscriptionIds: ['a', 'b', 'c', 'd'] } }] as never,
-		state: { variables: { billingOutcomes: [{}] } } as never
+		state: { variables: { billingOutcomes: [{ subscriptionId: 'a' }] } } as never
 	});
 	function open(api: object) {
 		return renderPage(SubscriptionRunHistoryComponent, { api, permissions: [OPERATIONS] });

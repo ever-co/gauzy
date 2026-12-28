@@ -18,10 +18,10 @@ export class PageRead<T> {
 	start(source: Observable<T>, onAnswer?: (answer: T) => void): void {
 		this.request?.unsubscribe();
 		this.loading.set(true);
+		this.refusal.set(null);
 		this.request = source.subscribe({
 			next: (answer) => {
 				this.answer.set(answer);
-				this.refusal.set(null);
 				this.loading.set(false);
 				onAnswer?.(answer);
 			},

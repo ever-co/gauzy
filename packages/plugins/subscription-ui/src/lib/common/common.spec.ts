@@ -230,6 +230,19 @@ describe('Billing runs', () => {
 		});
 	});
 
+	it('are as far as their bill step came, also when it stopped before its deadline', () => {
+		const steps = [
+			{ name: 'select', output: { subscriptionIds: ['a', 'b', 'c'] } },
+			// A subscription that could not be chosen has an outcome too, and is none of those that were.
+			{
+				name: 'bill',
+				status: 'COMPLETED',
+				output: { outcomes: [{ subscriptionId: 'x' }, { subscriptionId: 'a' }] }
+			}
+		] as never;
+		expect(runProgressOf(billingRun({ steps, state: null }))).toEqual({ done: 1, total: 3 });
+	});
+
 	it('have words for the reasons they know, and leave the others to the API', () => {
 		expect(reasonKey('SUBSCRIPTION_PAUSED')).toBe('SUBSCRIPTIONS.REASONS.SUBSCRIPTION_PAUSED');
 		expect(reasonKey('SOMETHING_NEW')).toBeNull();
@@ -238,7 +251,7 @@ describe('Billing runs', () => {
 
 	it('say how far they are once the subscriptions are chosen', () => {
 		const steps = [{ name: 'select', output: { subscriptionIds: ['a', 'b', 'c'] } }] as never;
-		const state = { variables: { billingOutcomes: [{}, {}] } } as never;
+		const state = { variables: { billingOutcomes: [{ subscriptionId: 'a' }, { subscriptionId: 'b' }] } } as never;
 		expect(runProgressOf(billingRun({ status: OperationStatus.RUNNING }))).toBeNull();
 		expect(runProgressOf(billingRun({ steps, state }))).toEqual({ done: 2, total: 3 });
 	});

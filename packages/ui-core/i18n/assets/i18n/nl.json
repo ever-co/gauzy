@@ -4552,23 +4552,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Elke dag",
-				"MANY": "Elke {{ count }} dagen"
+				"MANY": "Elke {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Elke week",
-				"MANY": "Elke {{ count }} weken"
+				"MANY": "Elke {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Elke maand",
-				"MANY": "Elke {{ count }} maanden"
+				"MANY": "Elke {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Elk kwartaal",
-				"MANY": "Elke {{ count }} kwartalen"
+				"ONE": "Elk kwartaal"
 			},
 			"YEARLY": {
 				"ONE": "Elk jaar",
-				"MANY": "Elke {{ count }} jaar"
+				"MANY": "Elke {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4584,7 +4583,7 @@
 			"STATE": "Status",
 			"QUANTITY": "Aantal",
 			"NEXT_BILL": "Volgende rekening",
-			"PERIODS_BILLED": "Gefactureerde perioden",
+			"PERIODS_BILLED": "Rekeningen tot nu toe",
 			"CREATED_ON": "Aangemaakt op",
 			"CANCELED_ON": "Geannuleerd op",
 			"CURRENT_PERIOD": "Huidige periode",
@@ -4602,7 +4601,7 @@
 			"SELLS": "Product",
 			"BILLS": "Facturering",
 			"INTERVAL": "Perioden per rekening",
-			"PERIODS_LIMIT": "Aantal perioden",
+			"PERIODS_LIMIT": "Aantal rekeningen",
 			"TRIAL_DAYS": "Proefdagen",
 			"CURRENCY": "Valuta",
 			"SETUP_FEE": "Opstartkosten",
@@ -4720,7 +4719,7 @@
 			"SELLS_HINT": "Het product of de variant waarvoor de klant betaalt. Laat dit leeg voor een plan dat geen product verkoopt.",
 			"SELLS_HIDDEN": "Om een product te kiezen hebt u toestemming nodig om de voorraad te bekijken.",
 			"TIMING": "Facturering",
-			"PERIODS_LIMIT_HINT": "Hoeveel perioden er in totaal in rekening worden gebracht. Laat dit leeg voor een plan zonder einde.",
+			"PERIODS_LIMIT_HINT": "Hoeveel rekeningen er in totaal zijn. Laat dit leeg voor een plan zonder einde.",
 			"PRICE": "Prijs",
 			"SETUP_FEE_HINT": "Eenmalig in rekening gebracht, met de eerste rekening.",
 			"DISCOUNT_HINT": "Gaat van elke rekening af.",

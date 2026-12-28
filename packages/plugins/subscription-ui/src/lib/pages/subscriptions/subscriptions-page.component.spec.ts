@@ -1,5 +1,5 @@
-import { of, throwError } from 'rxjs';
-import { ISubscriptionQuery } from '../../models/subscription.model';
+import { NEVER, of, Subject, throwError } from 'rxjs';
+import { IChoice, ISubscriptionQuery } from '../../models/subscription.model';
 import {
 	apiError,
 	lookupMock,
@@ -30,7 +30,7 @@ describe('SubscriptionsPageComponent', () => {
 	];
 	const apiMock = () => ({
 		subscriptions: jest.fn((_: ISubscriptionQuery) => of(pageOf(...rows))),
-		plans: jest.fn(() => of(pageOf(plan(), plan({ id: 'plan-2', name: 'Pro' }))))
+		allPlans: jest.fn(() => of([plan(), plan({ id: 'plan-2', name: 'Pro' })]))
 	});
 	const open = (api: object = apiMock(), setup: object = {}) =>
 		renderPage(SubscriptionsPageComponent, { api, ...setup });
@@ -116,6 +116,31 @@ describe('SubscriptionsPageComponent', () => {
 		expect(el.textContent).toContain(text);
 	});
 
+	it('says that it is loading while it tries again', () => {
+		const api = { ...apiMock(), subscriptions: jest.fn(() => throwError(() => noAnswer())) };
+		const { click, find } = open(api);
+		api.subscriptions.mockReturnValue(NEVER);
+		click('retry');
+		expect(find('notice')).toBeNull();
+		expect(find('loading')).not.toBeNull();
+	});
+
+	it('offers no customer of the organization before, however late the answer', () => {
+		jest.useFakeTimers();
+		const slow = new Subject<IChoice[]>();
+		const lookup = { ...lookupMock(), findCustomers: jest.fn((_: string) => slow.asObservable()) };
+		const store = storeWith(VIEW_PERMISSIONS);
+		const { choose, settle } = open(apiMock(), { lookup, store });
+		jest.advanceTimersByTime(1000);
+		expect(lookup.findCustomers).toHaveBeenCalledTimes(1);
+		store.selectedOrganization$.next({ id: 'organization-2', tenantId: 'tenant-1', currency: 'USD' });
+		settle();
+		lookup.findCustomers.mockReturnValue(NEVER);
+		slow.next([{ value: 'customer-1', label: 'Ada Lovelace' }]);
+		settle();
+		expect(() => choose('customer-filter', 'Ada Lovelace')).toThrow('No option');
+	});
+
 	it('reads another organization anew', () => {
 		const api = apiMock();
 		const store = storeWith(VIEW_PERMISSIONS);
@@ -123,7 +148,7 @@ describe('SubscriptionsPageComponent', () => {
 		choose('status-filter', 'Paused');
 		store.selectedOrganization$.next({ id: 'organization-2', tenantId: 'tenant-1', currency: 'USD' });
 		settle();
-		expect(api.plans).toHaveBeenCalledTimes(2);
+		expect(api.allPlans).toHaveBeenCalledTimes(2);
 		expect(api.subscriptions.mock.calls.at(-1)?.[0]).toMatchObject({ skip: 0 });
 	});
 });

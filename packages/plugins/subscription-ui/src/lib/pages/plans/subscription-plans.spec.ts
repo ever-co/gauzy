@@ -1,9 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { IPlanBody, ISubscriptionPlan } from '../../models/subscription.model';
-import { apiError, lookupMock, pageOf, plan, renderPage } from '../../testing/subscription-fixtures';
+import {
+	apiError,
+	lookupMock,
+	pageOf,
+	plan,
+	renderPage,
+	storeWith,
+	textOf,
+	VIEW_PERMISSIONS
+} from '../../testing/subscription-fixtures';
 import { SubscriptionPlanEditorComponent } from './subscription-plan-editor.component';
 import { SubscriptionPlansPageComponent } from './subscription-plans-page.component';
 
@@ -33,7 +42,7 @@ describe('SubscriptionPlansPageComponent', () => {
 	it('lists what each plan bills, and whether it is offered', () => {
 		expect(open().rows('plans')).toEqual([
 			'Coffee club COFFEE Every month – – – – Yes',
-			'Pro PRO Every 2 quarters 8 14 €25.00 12.5% No'
+			'Pro PRO Every 6 months 8 14 €25.00 12.5% No'
 		]);
 	});
 
@@ -73,9 +82,16 @@ describe('SubscriptionPlanEditorComponent', () => {
 		createPlan: jest.fn((_: Omit<ISubscriptionPlan, 'id'>) => of(plan())),
 		updatePlan: jest.fn((_: string, __: Partial<IPlanBody>) => of(yearly))
 	});
-	async function open(setup: { id?: string; api?: ReturnType<typeof apiMock>; lookup?: object } = {}) {
+	async function open(
+		setup: { id?: string; api?: ReturnType<typeof apiMock>; lookup?: object; store?: object } = {}
+	) {
 		const api = setup.api ?? apiMock();
-		const page = renderPage(SubscriptionPlanEditorComponent, { api, id: setup.id, lookup: setup.lookup });
+		const page = renderPage(SubscriptionPlanEditorComponent, {
+			api,
+			id: setup.id,
+			lookup: setup.lookup,
+			store: setup.store
+		});
 		const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 		// The fields of a form take their values a moment after they are drawn.
 		await page.fixture.whenStable();
@@ -145,6 +161,49 @@ describe('SubscriptionPlanEditorComponent', () => {
 		choose('target', 'Coffee beans (BEANS-1KG)');
 		save();
 		expect(api.updatePlan.mock.calls[0][1]).toEqual({ productId: null, variantId: 'variant-1' });
+	});
+
+	it('takes the target off a plan, naming both: somebody may have put another kind there meanwhile', async () => {
+		const { api, save, type } = await open({ id: 'plan-2' });
+		type('target', '');
+		save();
+		expect(api.updatePlan.mock.calls[0][1]).toEqual({ productId: null, variantId: null });
+	});
+
+	it('names what a select is for, and what is chosen', async () => {
+		const { find } = await open({ id: 'plan-2' });
+		const button = find('billing-period')?.querySelector('button');
+		const names = button?.getAttribute('aria-labelledby')?.split(' ') ?? [];
+		document.body.append(find('plan-form') as HTMLElement);
+		const spoken = names.map((id) => {
+			const one = document.getElementById(id);
+			return one?.getAttribute('aria-label') ?? textOf(one);
+		});
+		expect(spoken).toEqual(['Billing period', 'Quarter']);
+	});
+
+	it.each([
+		[
+			'another organization was chosen',
+			(store: ReturnType<typeof storeWith>) => {
+				store.selectedOrganization$.next({ id: 'organization-2', tenantId: 'tenant-1', currency: 'USD' });
+			}
+		],
+		['the page was left', (_: unknown, leave: () => void) => leave()]
+	])('leaves everything alone when a save is answered after %s', async (_, happen) => {
+		const store = storeWith([...VIEW_PERMISSIONS, PermissionsEnum.SUBSCRIPTIONS_EDIT]);
+		const [api, answer] = [apiMock(), new Subject<never>()];
+		api.updatePlan.mockReturnValue(answer);
+		const { fixture, find, navigate, save, settle } = await open({ id: 'plan-2', api, store });
+		save();
+		expect(find('save')?.getAttribute('aria-disabled')).toBe('true');
+		happen(store, () => fixture.destroy());
+		if (!fixture.componentRef.hostView.destroyed) {
+			settle();
+			expect(find('save')?.getAttribute('aria-disabled')).toBe('false');
+		}
+		answer.next(undefined as never);
+		expect(navigate).not.toHaveBeenCalled();
 	});
 
 	it('sends nothing while a field is wrong, says what is wrong, and leads to the first one', async () => {

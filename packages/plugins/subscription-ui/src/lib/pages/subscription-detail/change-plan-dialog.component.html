@@ -97,7 +97,15 @@
 			<ngx-subscription-problem [error]="problem()"></ngx-subscription-problem>
 		</nb-card-body>
 		<nb-card-footer class="dialog-actions">
-			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+			<button
+				nbButton
+				size="small"
+				status="basic"
+				type="button"
+				data-test="cancel"
+				[ngxSubscriptionInactive]="saving()"
+				(click)="cancel()"
+			>
 				{{ 'SUBSCRIPTIONS.DIALOG.BACK' | translate }}
 			</button>
 			@if (choices().length) {

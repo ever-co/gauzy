@@ -4578,23 +4578,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "כל יום",
-				"MANY": "כל {{ count }} ימים"
+				"MANY": "כל {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "כל שבוע",
-				"MANY": "כל {{ count }} שבועות"
+				"MANY": "כל {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "כל חודש",
-				"MANY": "כל {{ count }} חודשים"
+				"MANY": "כל {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "כל רבעון",
-				"MANY": "כל {{ count }} רבעונים"
+				"ONE": "כל רבעון"
 			},
 			"YEARLY": {
 				"ONE": "כל שנה",
-				"MANY": "כל {{ count }} שנים"
+				"MANY": "כל {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4610,7 +4609,7 @@
 			"STATE": "מצב",
 			"QUANTITY": "כמות",
 			"NEXT_BILL": "החיוב הבא",
-			"PERIODS_BILLED": "תקופות שחויבו",
+			"PERIODS_BILLED": "חיובים עד כה",
 			"CREATED_ON": "נוצר ב",
 			"CANCELED_ON": "בוטל ב",
 			"CURRENT_PERIOD": "התקופה הנוכחית",
@@ -4628,7 +4627,7 @@
 			"SELLS": "מוצר",
 			"BILLS": "חיוב",
 			"INTERVAL": "תקופות בכל חיוב",
-			"PERIODS_LIMIT": "מספר התקופות",
+			"PERIODS_LIMIT": "מספר החיובים",
 			"TRIAL_DAYS": "ימי ניסיון",
 			"CURRENCY": "מטבע",
 			"SETUP_FEE": "דמי הקמה",
@@ -4746,7 +4745,7 @@
 			"SELLS_HINT": "המוצר או הגרסה שהלקוח משלם עליהם. יש להשאיר ריק לתוכנית שאינה מוכרת מוצר.",
 			"SELLS_HIDDEN": "כדי לבחור מוצר נדרשת הרשאה לצפייה במלאי.",
 			"TIMING": "חיוב",
-			"PERIODS_LIMIT_HINT": "כמה תקופות מחויבות בסך הכול. יש להשאיר ריק לתוכנית ללא סוף.",
+			"PERIODS_LIMIT_HINT": "כמה חיובים יהיו בסך הכול. יש להשאיר ריק לתוכנית ללא סוף.",
 			"PRICE": "מחיר",
 			"SETUP_FEE_HINT": "נגבים פעם אחת, עם החיוב הראשון.",
 			"DISCOUNT_HINT": "מופחתת מכל חיוב.",

@@ -4548,23 +4548,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Jeden Tag",
-				"MANY": "Alle {{ count }} Tage"
+				"MANY": "Alle {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Jede Woche",
-				"MANY": "Alle {{ count }} Wochen"
+				"MANY": "Alle {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Jeden Monat",
-				"MANY": "Alle {{ count }} Monate"
+				"MANY": "Alle {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Jedes Quartal",
-				"MANY": "Alle {{ count }} Quartale"
+				"ONE": "Jedes Quartal"
 			},
 			"YEARLY": {
 				"ONE": "Jedes Jahr",
-				"MANY": "Alle {{ count }} Jahre"
+				"MANY": "Alle {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4580,7 +4579,7 @@
 			"STATE": "Status",
 			"QUANTITY": "Menge",
 			"NEXT_BILL": "Nächste Abrechnung",
-			"PERIODS_BILLED": "Abgerechnete Zeiträume",
+			"PERIODS_BILLED": "Bisherige Abrechnungen",
 			"CREATED_ON": "Erstellt am",
 			"CANCELED_ON": "Gekündigt am",
 			"CURRENT_PERIOD": "Aktueller Zeitraum",
@@ -4598,7 +4597,7 @@
 			"SELLS": "Produkt",
 			"BILLS": "Abrechnung",
 			"INTERVAL": "Zeiträume pro Abrechnung",
-			"PERIODS_LIMIT": "Anzahl der Zeiträume",
+			"PERIODS_LIMIT": "Anzahl der Abrechnungen",
 			"TRIAL_DAYS": "Testtage",
 			"CURRENCY": "Währung",
 			"SETUP_FEE": "Einrichtungsgebühr",
@@ -4716,7 +4715,7 @@
 			"SELLS_HINT": "Das Produkt oder die Variante, für die der Kunde bezahlt. Lassen Sie das Feld leer, wenn der Plan kein Produkt verkauft.",
 			"SELLS_HIDDEN": "Um ein Produkt zu wählen, brauchen Sie die Berechtigung, das Inventar zu sehen.",
 			"TIMING": "Abrechnung",
-			"PERIODS_LIMIT_HINT": "Wie viele Zeiträume insgesamt abgerechnet werden. Lassen Sie das Feld leer für einen Plan ohne Ende.",
+			"PERIODS_LIMIT_HINT": "Wie viele Abrechnungen es insgesamt gibt. Lassen Sie das Feld leer für einen Plan ohne Ende.",
 			"PRICE": "Preis",
 			"SETUP_FEE_HINT": "Wird einmal mit der ersten Abrechnung berechnet.",
 			"DISCOUNT_HINT": "Wird von jeder Abrechnung abgezogen.",

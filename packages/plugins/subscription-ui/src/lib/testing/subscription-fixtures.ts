@@ -158,7 +158,7 @@ export function renderPage<T>(page: Type<T>, setup: IPageSetup) {
 			{ provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: {} } }
 		]
 	});
-	speakEnglish();
+	speak('en');
 	provideOverlayHost();
 	const fixture = TestBed.createComponent(page);
 	for (const [name, value] of Object.entries(setup.inputs ?? {})) fixture.componentRef.setInput(name, value);
@@ -203,10 +203,10 @@ function provideOverlayHost(): void {
 	TestBed.inject(NbOverlayContainerAdapter).setContainer(host);
 }
 
-export function speakEnglish(): void {
+export function speak(language: string): void {
 	const translate = TestBed.inject(TranslateService);
-	translate.setTranslation('en', appTexts('en') as Parameters<TranslateService['setTranslation']>[1]);
-	translate.use('en');
+	translate.setTranslation(language, appTexts(language) as Parameters<TranslateService['setTranslation']>[1]);
+	translate.use(language);
 }
 
 /** The text piece by piece, a space between each: `textContent` runs the cells of a table together. */
@@ -269,6 +269,11 @@ export function openDialog(name = 'action-dialog') {
 		},
 		click: (test: string) => {
 			find(test)?.click();
+			TestBed.tick();
+		},
+		/** Presses Escape, anywhere on the page. */
+		escape: () => {
+			document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', keyCode: 27 }));
 			TestBed.tick();
 		}
 	};

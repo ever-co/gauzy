@@ -60,13 +60,19 @@ export function draftOf(plan: ISubscriptionPlan): IPlanDraft {
 
 /**
  * What a changed plan is sent as: only the fields that differ from the plan as it was read. Plans have no version, so a
- * field sent back unchanged would undo what somebody else did to it meanwhile.
+ * field sent back unchanged would undo what somebody else did to it meanwhile. What a plan sells is one choice in two
+ * fields, so both are sent once either differs.
  */
 export function planChanges(read: ISubscriptionPlan, body: IPlanBody): Partial<IPlanBody> {
 	const before = planOf(draftOf(read)).body;
+	const differs = (field: keyof IPlanBody) => body[field] !== before[field];
+	const isTarget = (field: keyof IPlanBody) => field === 'productId' || field === 'variantId';
+	const targetDiffers = differs('productId') || differs('variantId');
 	const fields = Object.keys(body) as (keyof IPlanBody)[];
 	return Object.fromEntries(
-		fields.filter((field) => body[field] !== before[field]).map((field) => [field, body[field]])
+		fields
+			.filter((field) => (isTarget(field) ? targetDiffers : differs(field)))
+			.map((field) => [field, body[field]])
 	);
 }
 

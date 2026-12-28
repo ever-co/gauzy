@@ -140,6 +140,21 @@ describe('SubscriptionPickerComponent', () => {
 		expect(field.value).toBe('Pro');
 	});
 
+	it('keeps what is typed when the person comes back at once', () => {
+		const { field, settle, type } = open('plan-1');
+		type('Pr');
+		field.dispatchEvent(new Event('blur'));
+		type('Pro');
+		jest.advanceTimersByTime(500);
+		settle();
+		expect(field.value).toBe('Pro');
+		field.dispatchEvent(new Event('blur'));
+		field.dispatchEvent(new Event('focus'));
+		jest.advanceTimersByTime(500);
+		settle();
+		expect(field.value).toBe('Pro');
+	});
+
 	it('takes an emptied field as no choice at once, for a button may be pressed right after', () => {
 		const { field, fixture, leave, picks, settle, type } = open('plan-1');
 		type('');

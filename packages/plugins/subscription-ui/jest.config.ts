@@ -1,3 +1,6 @@
+// The specs name days, and a day begins at another moment in every time zone.
+process.env['TZ'] = 'UTC';
+
 export default {
 	displayName: 'plugin-subscription-ui',
 	preset: '../../../jest.preset.js',

@@ -121,6 +121,8 @@ export class SubscriptionDetailComponent {
 	protected load(): void {
 		this.read.start(this.api.subscription(this.id() as ID), (record) => {
 			this.last = record;
+			// What the next bill came to was said of the subscription as it was before.
+			this.upcomingRead.clear();
 			this.upcomingRead.start(this.api.upcoming(record.id));
 			this.customerRead.start(this.lookup.customers([record.customerId]));
 			this.planRead.start(this.lookup.plans([record.planId, record.metadata?.scheduledPlanChange?.planId]));
@@ -252,7 +254,8 @@ export class SubscriptionDetailComponent {
 				done: (outcome: IPlanChangeOutcome) => this.finish(this.settled(outcome)),
 				refused: () => this.load()
 			},
-			closeOnBackdropClick: false
+			closeOnBackdropClick: false,
+			closeOnEsc: false
 		});
 	}
 

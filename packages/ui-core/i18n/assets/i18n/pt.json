@@ -5076,23 +5076,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Todo dia",
-				"MANY": "A cada {{ count }} dias"
+				"MANY": "A cada {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Toda semana",
-				"MANY": "A cada {{ count }} semanas"
+				"MANY": "A cada {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Todo mês",
-				"MANY": "A cada {{ count }} meses"
+				"MANY": "A cada {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Todo trimestre",
-				"MANY": "A cada {{ count }} trimestres"
+				"ONE": "Todo trimestre"
 			},
 			"YEARLY": {
 				"ONE": "Todo ano",
-				"MANY": "A cada {{ count }} anos"
+				"MANY": "A cada {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -5108,7 +5107,7 @@
 			"STATE": "Situação",
 			"QUANTITY": "Quantidade",
 			"NEXT_BILL": "Próxima cobrança",
-			"PERIODS_BILLED": "Períodos cobrados",
+			"PERIODS_BILLED": "Cobranças até agora",
 			"CREATED_ON": "Criada em",
 			"CANCELED_ON": "Cancelada em",
 			"CURRENT_PERIOD": "Período atual",
@@ -5126,7 +5125,7 @@
 			"SELLS": "Produto",
 			"BILLS": "Cobrança",
 			"INTERVAL": "Períodos por cobrança",
-			"PERIODS_LIMIT": "Número de períodos",
+			"PERIODS_LIMIT": "Número de cobranças",
 			"TRIAL_DAYS": "Dias de teste",
 			"CURRENCY": "Moeda",
 			"SETUP_FEE": "Taxa de adesão",
@@ -5244,7 +5243,7 @@
 			"SELLS_HINT": "O produto ou a variante que o cliente paga. Deixe vazio para um plano que não vende nenhum produto.",
 			"SELLS_HIDDEN": "Você precisa de permissão para ver o inventário para escolher um produto.",
 			"TIMING": "Cobrança",
-			"PERIODS_LIMIT_HINT": "Quantos períodos são cobrados ao todo. Deixe vazio para um plano sem fim.",
+			"PERIODS_LIMIT_HINT": "Quantas cobranças há ao todo. Deixe vazio para um plano sem fim.",
 			"PRICE": "Preço",
 			"SETUP_FEE_HINT": "Cobrada uma vez, com a primeira cobrança.",
 			"DISCOUNT_HINT": "Descontado de cada cobrança.",

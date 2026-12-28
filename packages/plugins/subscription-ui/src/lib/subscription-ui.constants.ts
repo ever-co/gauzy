@@ -33,7 +33,7 @@ export const SUBSCRIPTIONS_VIEW_PERMISSIONS: PermissionsEnum[] = [PermissionsEnu
 /** How many rows a page of a list shows. Their names are asked for in one request, which takes at most twenty. */
 export const PAGE_SIZE = 20;
 
-/** The most rows the API answers with at once; the plans of an organization are read in one request. */
+/** Plans asked for at once by a field that offers them all: the most rows the API answers with. */
 export const PLANS_READ = 100;
 
 /** The most subscriptions one billing run can be named, so a preview looks at no more. */

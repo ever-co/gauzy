@@ -55,6 +55,24 @@ describe('SubscriptionsApiService', () => {
 		expect(address).toContain(`where[isActive]=${value}`);
 	});
 
+	it('reads every plan, however many pages they fill', () => {
+		let names: string[] = [];
+		const many = Array.from({ length: 100 }, (_, index) => plan({ id: `p${index}`, name: `Plan ${index}` }));
+		const at = (skip: number) =>
+			http.expectOne((one) => Number(one.params.get('skip') ?? 0) === skip && one.params.get('take') === '100');
+		api.allPlans({ isActive: true, currency: 'EUR' }).subscribe((plans) => (names = plans.map(({ name }) => name)));
+		at(0).flush({ items: many, total: 101 });
+		const last = at(100);
+		const address = decodeURIComponent(last.request.urlWithParams);
+		expect(address).toContain('where[isActive]=1');
+		expect(address).toContain('where[currency]=EUR');
+		// Plans may share a name, and the pages of a list that is not fully ordered may overlap.
+		expect(address).toContain('order[name]=ASC&order[id]=ASC');
+		last.flush({ items: [plan({ id: 'p-last', name: 'Plan 100' })], total: 101 });
+		expect(names).toHaveLength(101);
+		expect(names.at(-1)).toBe('Plan 100');
+	});
+
 	it('does not ask whether a plan is offered when nobody narrowed the list', () => {
 		expect(sent(api.plans({ skip: 0, take: 20 })).address).not.toContain('isActive');
 	});

@@ -4530,7 +4530,7 @@
 		"CYCLE_STATUS": {
 			"PAID": "Pagado",
 			"INVOICED": "Facturado",
-			"PENDING": "Aún sin cobrar",
+			"PENDING": "Aún sin facturar",
 			"FAILED": "Fallido",
 			"WAIVED": "Condonado",
 			"REFUNDED": "Reembolsado"
@@ -4554,23 +4554,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Cada día",
-				"MANY": "Cada {{ count }} días"
+				"MANY": "Cada {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Cada semana",
-				"MANY": "Cada {{ count }} semanas"
+				"MANY": "Cada {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Cada mes",
-				"MANY": "Cada {{ count }} meses"
+				"MANY": "Cada {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Cada trimestre",
-				"MANY": "Cada {{ count }} trimestres"
+				"ONE": "Cada trimestre"
 			},
 			"YEARLY": {
 				"ONE": "Cada año",
-				"MANY": "Cada {{ count }} años"
+				"MANY": "Cada {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4585,8 +4584,8 @@
 			"PLAN": "Plan",
 			"STATE": "Estado",
 			"QUANTITY": "Cantidad",
-			"NEXT_BILL": "Próximo cobro",
-			"PERIODS_BILLED": "Periodos cobrados",
+			"NEXT_BILL": "Próxima factura",
+			"PERIODS_BILLED": "Facturas hasta ahora",
 			"CREATED_ON": "Creada el",
 			"CANCELED_ON": "Cancelada el",
 			"CURRENT_PERIOD": "Periodo actual",
@@ -4602,19 +4601,19 @@
 			"CODE": "Código",
 			"DESCRIPTION": "Descripción",
 			"SELLS": "Producto",
-			"BILLS": "Cobro",
-			"INTERVAL": "Periodos por cobro",
-			"PERIODS_LIMIT": "Número de periodos",
+			"BILLS": "Factura",
+			"INTERVAL": "Periodos por factura",
+			"PERIODS_LIMIT": "Número de facturas",
 			"TRIAL_DAYS": "Días de prueba",
 			"CURRENCY": "Moneda",
 			"SETUP_FEE": "Cuota de alta",
 			"DISCOUNT": "Descuento",
 			"DISCOUNT_PERCENT": "Descuento (%)",
 			"OFFERED": "Ofrecido",
-			"DUE_BY": "Cobros pendientes hasta el",
+			"DUE_BY": "Por facturar hasta el",
 			"DECISION": "Qué ocurre",
 			"STARTED_ON": "Inicio",
-			"BILLED": "Cobradas",
+			"BILLED": "Facturadas",
 			"LEFT_OUT": "Omitidas",
 			"FAILED": "Fallidas"
 		},
@@ -4622,42 +4621,42 @@
 			"ALL": "Todas las suscripciones",
 			"LINES": "Líneas",
 			"LINE": "Línea {{ number }}",
-			"NO_LINES": "No hay líneas, así que no hay nada que cobrar.",
+			"NO_LINES": "No hay líneas, así que no hay nada que facturar.",
 			"HISTORY": "Historial de facturación",
-			"NO_HISTORY": "Todavía no se ha cobrado nada.",
+			"NO_HISTORY": "Todavía no se ha facturado nada.",
 			"ONLY_MONTH": "Solo {{ month }}",
 			"ALL_MONTHS": "Mostrar todos los meses"
 		},
 		"HEAT_MAP": {
-			"TITLE": "Cobros de los últimos 36 meses",
+			"TITLE": "Facturas de los últimos 36 meses",
 			"LEGEND": "Qué significan los cuadros",
-			"NOTHING": "sin cobro"
+			"NOTHING": "sin factura"
 		},
 		"ACTIONS": {
 			"ACTIVATE": {
 				"BUTTON": "Activar",
 				"TITLE": "Activar la suscripción",
-				"MESSAGE": "Empieza ahora. Un proceso de cobro la cobra cuando toca.",
+				"MESSAGE": "Empieza ahora. Un proceso de facturación la factura cuando toca.",
 				"DONE": "La suscripción está activa."
 			},
 			"PAUSE": {
 				"BUTTON": "Pausar",
 				"TITLE": "Pausar la suscripción",
-				"MESSAGE": "No se cobra nada mientras está en pausa.",
+				"MESSAGE": "No se factura nada mientras está en pausa.",
 				"DAY": "Reanudar el (opcional)",
 				"DONE": "La suscripción está en pausa."
 			},
 			"RESUME": {
 				"BUTTON": "Reanudar",
 				"TITLE": "Reanudar la suscripción",
-				"MESSAGE": "Se vuelve a cobrar desde ahora.",
+				"MESSAGE": "Se vuelve a facturar desde ahora.",
 				"DONE": "La suscripción vuelve a estar activa."
 			},
 			"CANCEL": {
 				"BUTTON": "Cancelar",
 				"CONFIRM": "Cancelar la suscripción",
 				"TITLE": "Cancelar la suscripción",
-				"MESSAGE": "Al cliente no se le cobra nada después de que termine.",
+				"MESSAGE": "Al cliente no se le factura nada después de que termine.",
 				"WHEN": "Cuándo termina",
 				"AT_PERIOD_END": "Cuando acabe el periodo actual ({{ date }})",
 				"NOW": "Ahora",
@@ -4666,7 +4665,7 @@
 			"UNDO_CANCELLATION": {
 				"BUTTON": "Deshacer la cancelación",
 				"TITLE": "Deshacer la cancelación",
-				"MESSAGE": "La suscripción sigue después del {{ date }} y se cobra como antes.",
+				"MESSAGE": "La suscripción sigue después del {{ date }} y se factura como antes.",
 				"DONE": "La cancelación está deshecha."
 			},
 			"EXPIRE": {
@@ -4684,9 +4683,9 @@
 				"WHEN": "Cuándo cambia el plan",
 				"IMMEDIATE": "Ahora, liquidando el resto de este periodo",
 				"NEXT_PERIOD": "Cuando empiece el próximo periodo",
-				"CHARGED": "El plan ha cambiado. Se cobran {{ amount }} por el resto de este periodo.",
-				"DEFERRED": "El plan ha cambiado. Se descuentan {{ amount }} del próximo cobro.",
-				"WAIVED": "El plan ha cambiado. No se cobra nada por el resto de este periodo.",
+				"CHARGED": "El plan ha cambiado. Se facturan {{ amount }} por el resto de este periodo.",
+				"DEFERRED": "El plan ha cambiado. Se descuentan {{ amount }} de la próxima factura.",
+				"WAIVED": "El plan ha cambiado. No se factura nada por el resto de este periodo.",
 				"SCHEDULED": "El plan cambia el {{ date }}."
 			},
 			"PAY": {
@@ -4698,9 +4697,9 @@
 			},
 			"WAIVE": {
 				"BUTTON": "Condonar",
-				"TITLE": "Condonar el cobro",
+				"TITLE": "Condonar la factura",
 				"MESSAGE": "El cliente no tiene que pagar {{ amount }} por {{ period }}.",
-				"DONE": "El cobro está condonado."
+				"DONE": "La factura está condonada."
 			},
 			"REFUND": {
 				"BUTTON": "Marcar como reembolsado",
@@ -4722,53 +4721,53 @@
 			"SELLS_HINT": "El producto o la variante que paga el cliente. Déjelo vacío si el plan no vende ningún producto.",
 			"SELLS_HIDDEN": "Necesita permiso para ver el inventario para elegir un producto.",
 			"TIMING": "Facturación",
-			"PERIODS_LIMIT_HINT": "Cuántos periodos se cobran en total. Déjelo vacío para un plan sin fin.",
+			"PERIODS_LIMIT_HINT": "Cuántas facturas hay en total. Déjelo vacío para un plan sin fin.",
 			"PRICE": "Precio",
-			"SETUP_FEE_HINT": "Se cobra una vez, con el primer cobro.",
-			"DISCOUNT_HINT": "Se descuenta de cada cobro.",
+			"SETUP_FEE_HINT": "Se factura una vez, con la primera factura.",
+			"DISCOUNT_HINT": "Se descuenta de cada factura.",
 			"OFFER": "Ofrecer este plan a los clientes"
 		},
 		"RUNS": {
-			"TITLE": "Procesos de cobro",
-			"NEW": "Nuevo proceso de cobro",
-			"HINT": "Un proceso cobra todas las suscripciones con un cobro pendiente. Mire primero qué haría y luego inícielo.",
+			"TITLE": "Procesos de facturación",
+			"NEW": "Nuevo proceso de facturación",
+			"HINT": "Un proceso factura todas las suscripciones que toca facturar. Mire primero qué haría y luego inícielo.",
 			"PREVIEW": "Vista previa",
-			"PREVIEW_OF": "Cobros pendientes hasta el {{ date }}",
+			"PREVIEW_OF": "Por facturar hasta el {{ date }}",
 			"SUMMARY": "Suscripciones en el proceso: {{ count }}. Fallarían: {{ failures }}. Total: {{ totals }}.",
 			"RESUMES": "Su pausa termina con el proceso",
-			"NOTHING_TO_DO": "Aquí no se puede cobrar nada por ahora.",
-			"NOTHING_DUE": "No hay suscripciones con un cobro pendiente.",
+			"NOTHING_TO_DO": "Aquí no se puede facturar nada por ahora.",
+			"NOTHING_DUE": "No hay suscripciones por facturar.",
 			"MORE": "Solo se muestran las primeras {{ count }}. Inicie otro proceso para las demás.",
 			"START": {
 				"BUTTON": "Iniciar el proceso",
-				"TITLE": "Iniciar el proceso de cobro"
+				"TITLE": "Iniciar el proceso de facturación"
 			},
 			"STARTED": "El proceso ha empezado. Es el primero de la lista de abajo.",
-			"STARTED_UNSEEN": "El proceso ha empezado. Las suscripciones muestran lo que cobró.",
+			"STARTED_UNSEEN": "El proceso ha empezado. Las suscripciones muestran lo que facturó.",
 			"HISTORY": "Procesos anteriores",
 			"HISTORY_HIDDEN": "Necesita permiso para ver las operaciones para consultar los procesos anteriores y el avance de cada uno.",
-			"NONE": "Todavía no hay procesos de cobro.",
+			"NONE": "Todavía no hay procesos de facturación.",
 			"PROGRESS": "{{ done }} de {{ total }}",
 			"SHOW_FAILURES": "Mostrar fallos",
 			"HIDE_FAILURES": "Ocultar fallos",
-			"OFF": "El cobro recurrente está desactivado aquí, o usted no puede cobrar."
+			"OFF": "La facturación recurrente está desactivada aquí, o usted no puede facturar."
 		},
 		"DECISION": {
-			"BILL": "Se cobrará",
+			"BILL": "Se facturará",
 			"CANCEL": "Se cancelará",
 			"EXPIRE": "Vencerá",
 			"HOLD": "Espera",
 			"SKIP": "Omitida",
-			"REFUSE": "No se puede cobrar",
+			"REFUSE": "No se puede facturar",
 			"FAIL": "Fallaría"
 		},
 		"REASONS": {
-			"MAX_BILLING_CYCLES_REACHED": "Todos los periodos del plan están cobrados",
+			"MAX_BILLING_CYCLES_REACHED": "Todos los periodos del plan están facturados",
 			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Cancelada para el final del periodo",
 			"SUBSCRIPTION_ENDED": "La suscripción ha terminado",
 			"SUBSCRIPTION_INVOICE_OPEN": "Una factura anterior sigue abierta",
-			"SUBSCRIPTION_ITEMS_REQUIRED": "La suscripción no tiene líneas que cobrar",
-			"SUBSCRIPTION_NOT_DUE": "Todavía no toca cobrarla",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "La suscripción no tiene líneas que facturar",
+			"SUBSCRIPTION_NOT_DUE": "Todavía no toca facturarla",
 			"SUBSCRIPTION_NOT_FOUND": "La suscripción ya no existe",
 			"SUBSCRIPTION_NOT_STARTED": "La suscripción no ha empezado",
 			"SUBSCRIPTION_PAUSED": "La suscripción está en pausa",
@@ -4794,7 +4793,7 @@
 		"ERRORS": {
 			"CHANGED_MEANWHILE": "Alguien cambió esto mientras tanto. Mírelo de nuevo antes de continuar.",
 			"IN_PROGRESS": "Se está trabajando en esto ahora mismo. Inténtelo de nuevo en un momento.",
-			"RUN_IN_PROGRESS": "Otro proceso de cobro sigue en curso. Inicie este cuando haya terminado.",
+			"RUN_IN_PROGRESS": "Otro proceso de facturación sigue en curso. Inicie este cuando haya terminado.",
 			"OTHER_CURRENCY": "El plan tiene otra moneda que la suscripción.",
 			"CODE_IN_USE": "El código no se puede cambiar mientras haya clientes con el plan.",
 			"CODE_TAKEN": "Otro plan ya tiene este código.",

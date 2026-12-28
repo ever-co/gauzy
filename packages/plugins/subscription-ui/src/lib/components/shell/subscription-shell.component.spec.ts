@@ -57,6 +57,15 @@ describe('SubscriptionShellComponent', () => {
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
+	it('shows nothing once no organization is selected, for what it showed belonged to the one before', () => {
+		const store = storeWith(billing);
+		const { el, later, navigate } = open(store);
+		store.selectedOrganization$.next(null);
+		later();
+		expect(textOf(el)).toBe('');
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
 	it('leaves when another organization does not use subscriptions', () => {
 		const store = storeWith(billing);
 		const { later, navigate } = open(store);

@@ -4381,23 +4381,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Every day",
-				"MANY": "Every {{ count }} days"
+				"MANY": "Every {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Every week",
-				"MANY": "Every {{ count }} weeks"
+				"MANY": "Every {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Every month",
-				"MANY": "Every {{ count }} months"
+				"MANY": "Every {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Every quarter",
-				"MANY": "Every {{ count }} quarters"
+				"ONE": "Every quarter"
 			},
 			"YEARLY": {
 				"ONE": "Every year",
-				"MANY": "Every {{ count }} years"
+				"MANY": "Every {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4413,7 +4412,7 @@
 			"STATE": "State",
 			"QUANTITY": "Quantity",
 			"NEXT_BILL": "Next bill",
-			"PERIODS_BILLED": "Periods billed",
+			"PERIODS_BILLED": "Bills so far",
 			"CREATED_ON": "Created on",
 			"CANCELED_ON": "Canceled on",
 			"CURRENT_PERIOD": "Current period",
@@ -4431,7 +4430,7 @@
 			"SELLS": "Product",
 			"BILLS": "Bills",
 			"INTERVAL": "Periods per bill",
-			"PERIODS_LIMIT": "Number of periods",
+			"PERIODS_LIMIT": "Number of bills",
 			"TRIAL_DAYS": "Trial days",
 			"CURRENCY": "Currency",
 			"SETUP_FEE": "Setup fee",
@@ -4549,7 +4548,7 @@
 			"SELLS_HINT": "The product or variant the customer pays for. Leave it empty for a plan that sells no product.",
 			"SELLS_HIDDEN": "You need permission to see the inventory to choose a product.",
 			"TIMING": "Billing",
-			"PERIODS_LIMIT_HINT": "How many periods are billed in all. Leave it empty for a plan without an end.",
+			"PERIODS_LIMIT_HINT": "How many bills there are in all. Leave it empty for a plan without an end.",
 			"PRICE": "Price",
 			"SETUP_FEE_HINT": "Charged once, with the first bill.",
 			"DISCOUNT_HINT": "Taken off every bill.",

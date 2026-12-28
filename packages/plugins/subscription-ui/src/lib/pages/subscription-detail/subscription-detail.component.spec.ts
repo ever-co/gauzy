@@ -1,9 +1,10 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { ISubscription, IUpcomingBilling } from '../../models/subscription.model';
 import {
 	apiError,
 	cycle,
+	noAnswer,
 	onDay,
 	openDialog,
 	pageOf,
@@ -35,7 +36,7 @@ describe('SubscriptionDetailComponent', () => {
 					nextBillingAt: '2027-01-01T12:00:00.000Z'
 				})
 			),
-			plans: jest.fn((_: object) => of(pageOf(plan(), plan({ id: 'plan-2', name: 'Pro', billingInterval: 3 })))),
+			allPlans: jest.fn((_: object) => of([plan(), plan({ id: 'plan-2', name: 'Pro', billingInterval: 3 })])),
 			activate: changed(),
 			pause: changed(),
 			resume: changed(),
@@ -266,6 +267,17 @@ describe('SubscriptionDetailComponent', () => {
 			expect(api.expire).toHaveBeenCalledWith(record, 'Contract ended');
 		});
 
+		it('and forgets the bill that no longer comes, also when the API cannot say so', () => {
+			const { api, click, dialog, record, settle, text } = open();
+			expect(text('upcoming')).toBe('€26.55 Jan 1, 2027');
+			api.subscription.mockReturnValue(of({ ...record, version: 8, status: 'CANCELED' }));
+			api.upcoming.mockReturnValue(throwError(() => apiError(500)));
+			click('action-cancel');
+			dialog.click('confirm');
+			settle();
+			expect(text('upcoming')).toBe('–');
+		});
+
 		it('and reads it again when somebody else was faster', () => {
 			const { api, click, dialog, settle, text } = open({ status: 'PAUSED' });
 			api.resume.mockReturnValue(throwError(() => apiError(412, 'ENTITY_VERSION_CONFLICT')));
@@ -320,7 +332,7 @@ describe('SubscriptionDetailComponent', () => {
 		it('to another one in the same currency, and says what was settled', () => {
 			const { api, click, planDialog, record, settle, text } = open();
 			click('action-changePlan');
-			expect(api.plans).toHaveBeenCalledWith({ isActive: true, currency: 'EUR', skip: 0, take: 100 });
+			expect(api.allPlans).toHaveBeenCalledWith({ isActive: true, currency: 'EUR' });
 			planDialog.click('confirm');
 			expect(planDialog.find('plan-missing')?.textContent).toContain('Choose a plan');
 			expect(api.changePlan).not.toHaveBeenCalled();
@@ -356,10 +368,25 @@ describe('SubscriptionDetailComponent', () => {
 
 		it('says when there is no other plan', () => {
 			const { api, click, planDialog } = open();
-			api.plans.mockReturnValue(of(pageOf(plan())));
+			api.allPlans.mockReturnValue(of([plan()]));
 			click('action-changePlan');
 			expect(planDialog.text()).toContain('There is no other plan in EUR to move to.');
 			expect(planDialog.find('confirm')).toBeNull();
+		});
+
+		it('and stays open until that is answered, so that its key is not lost', () => {
+			const { api, click, planDialog } = open();
+			const answer = new Subject<never>();
+			api.changePlan.mockReturnValue(answer);
+			click('action-changePlan');
+			planDialog.choose('plan', 'Pro (Every 3 months)');
+			planDialog.click('confirm');
+			planDialog.click('cancel');
+			planDialog.escape();
+			expect(planDialog.root()).not.toBeNull();
+			answer.error(noAnswer());
+			planDialog.click('cancel');
+			expect(planDialog.root()).toBeNull();
 		});
 
 		it('repeats a change that got no answer under the same key', () => {
@@ -379,7 +406,7 @@ describe('SubscriptionDetailComponent', () => {
 			api.changePlan.mockReturnValue(throwError(() => ({ status: 0 })));
 			api.subscription.mockReturnValue(of({ ...record, version: 8, planId: 'plan-2', quantity: '5.000000' }));
 			// The plan it leaves is no longer offered, so the chosen one is all there is to move to.
-			api.plans.mockReturnValue(of(pageOf(plan({ id: 'plan-2', name: 'Pro', billingInterval: 3 }))));
+			api.allPlans.mockReturnValue(of([plan({ id: 'plan-2', name: 'Pro', billingInterval: 3 })]));
 			click('action-changePlan');
 			planDialog.choose('plan', 'Pro (Every 3 months)');
 			planDialog.type('quantity', '5');

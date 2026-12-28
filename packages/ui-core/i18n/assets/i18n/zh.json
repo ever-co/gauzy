@@ -5079,23 +5079,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "每天",
-				"MANY": "每 {{ count }} 天"
+				"MANY": "每{{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "每周",
-				"MANY": "每 {{ count }} 周"
+				"MANY": "每{{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "每月",
-				"MANY": "每 {{ count }} 个月"
+				"MANY": "每{{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "每季度",
-				"MANY": "每 {{ count }} 个季度"
+				"ONE": "每季度"
 			},
 			"YEARLY": {
 				"ONE": "每年",
-				"MANY": "每 {{ count }} 年"
+				"MANY": "每{{ time }}"
 			}
 		},
 		"NOTE": {
@@ -5111,7 +5110,7 @@
 			"STATE": "状态",
 			"QUANTITY": "数量",
 			"NEXT_BILL": "下次账单",
-			"PERIODS_BILLED": "已计费周期",
+			"PERIODS_BILLED": "已出账单数",
 			"CREATED_ON": "创建日期",
 			"CANCELED_ON": "取消日期",
 			"CURRENT_PERIOD": "当前周期",
@@ -5129,7 +5128,7 @@
 			"SELLS": "产品",
 			"BILLS": "计费",
 			"INTERVAL": "每张账单的周期数",
-			"PERIODS_LIMIT": "周期总数",
+			"PERIODS_LIMIT": "账单总数",
 			"TRIAL_DAYS": "试用天数",
 			"CURRENCY": "货币",
 			"SETUP_FEE": "开通费",
@@ -5247,7 +5246,7 @@
 			"SELLS_HINT": "客户付费购买的产品或变体。如果套餐不销售产品，请留空。",
 			"SELLS_HIDDEN": "您需要查看库存的权限才能选择产品。",
 			"TIMING": "计费",
-			"PERIODS_LIMIT_HINT": "总共计费多少个周期。如果套餐没有期限，请留空。",
+			"PERIODS_LIMIT_HINT": "总共有多少张账单。如果套餐没有期限，请留空。",
 			"PRICE": "价格",
 			"SETUP_FEE_HINT": "只收取一次，计入第一张账单。",
 			"DISCOUNT_HINT": "从每张账单中扣减。",

@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, Input, OnInit, si
 import { FormsModule } from '@angular/forms';
 import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbRadioModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { IPagination } from '@gauzy/contracts';
 import { typeable, typedQuantity } from '../../common/decimal';
 import { pageRead } from '../../common/page-read';
 import { RetryKey } from '../../common/retry-key';
@@ -19,7 +18,7 @@ import {
 } from '../../models/subscription.model';
 import { SubscriptionFormatService } from '../../services/subscription-format.service';
 import { SubscriptionsApiService } from '../../services/subscriptions-api.service';
-import { NOTE_MAX_LENGTH, PLANS_READ } from '../../subscription-ui.constants';
+import { NOTE_MAX_LENGTH } from '../../subscription-ui.constants';
 
 /**
  * Moves a subscription to another plan in the same currency: now, with the difference for the rest of the period
@@ -40,6 +39,8 @@ import { NOTE_MAX_LENGTH, PLANS_READ } from '../../subscription-ui.constants';
 		SubscriptionProblemComponent,
 		TranslatePipe
 	],
+	// The dialog of the app would close on Escape also while the answer is awaited.
+	host: { '(document:keyup.escape)': 'cancel()' },
 	templateUrl: './change-plan-dialog.component.html',
 	styleUrl: '../../components/shared/subscription-dialog.scss'
 })
@@ -55,13 +56,13 @@ export class ChangePlanDialogComponent implements OnInit {
 
 	protected readonly times = PLAN_CHANGE_TIMES;
 	protected readonly noteMaxLength = NOTE_MAX_LENGTH;
-	protected readonly plans = pageRead<IPagination<ISubscriptionPlan>>();
+	protected readonly plans = pageRead<ISubscriptionPlan[]>();
 	/**
 	 * The plans in the order a person looks for them, each with how often it bills. The chosen one stays also when the
 	 * subscription is on it by now: the change may have been made although its answer was lost.
 	 */
 	protected readonly choices = computed(() =>
-		(this.plans.answer()?.items ?? [])
+		(this.plans.answer() ?? [])
 			.filter((plan) => plan.id !== this.record().planId || plan.id === this.planId())
 			.map((plan) => ({ value: plan.id, label: `${plan.name} (${this.format.cadence(plan)})` }))
 	);
@@ -87,9 +88,7 @@ export class ChangePlanDialogComponent implements OnInit {
 	}
 
 	protected readPlans(): void {
-		this.plans.start(
-			this.api.plans({ isActive: true, currency: this.record().currency, skip: 0, take: PLANS_READ })
-		);
+		this.plans.start(this.api.allPlans({ isActive: true, currency: this.record().currency }));
 	}
 
 	protected confirm(): void {
@@ -120,7 +119,8 @@ export class ChangePlanDialogComponent implements OnInit {
 		});
 	}
 
+	/** Not before the change is answered: the key that makes it safe to repeat goes with the dialog. */
 	protected cancel(): void {
-		this.ref.close();
+		if (!this.saving()) this.ref.close();
 	}
 }

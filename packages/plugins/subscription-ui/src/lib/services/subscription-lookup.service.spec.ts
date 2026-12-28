@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
-import { ORGANIZATION_ID, plan, speakEnglish, storeWith } from '../testing/subscription-fixtures';
+import { ORGANIZATION_ID, plan, speak, storeWith } from '../testing/subscription-fixtures';
 import { SubscriptionFormatService } from './subscription-format.service';
 import { PRODUCT_PAGE_SIZE, SubscriptionLookupService } from './subscription-lookup.service';
 
@@ -20,7 +20,7 @@ function setUp(...permissions: PermissionsEnum[]) {
 			{ provide: Store, useValue: storeWith(permissions) }
 		]
 	});
-	speakEnglish();
+	speak('en');
 	const http = TestBed.inject(HttpTestingController);
 	return {
 		http,
@@ -106,6 +106,21 @@ describe('SubscriptionFormatService', () => {
 		expect(format.percent('0.125000')).toBe('12.5%');
 		expect(format.cadence(plan())).toBe('Every month');
 		expect(format.cadence(plan({ billingPeriod: 'WEEKLY', billingInterval: 2 }))).toBe('Every 2 weeks');
+		expect(format.cadence(plan({ billingPeriod: 'QUARTERLY', billingInterval: 2 }))).toBe('Every 6 months');
+	});
+
+	it.each([
+		['pl', 'YEARLY', 2, 'Co 2 lata'],
+		['pl', 'YEARLY', 5, 'Co 5 lat'],
+		['ru', 'MONTHLY', 5, 'Раз в 5 месяцев'],
+		['ar', 'DAILY', 2, 'الدورة: يومان'],
+		['ar', 'YEARLY', 3, 'الدورة: 3 سنوات'],
+		// There are no number formats for Acholi, and its texts are English.
+		['ach', 'WEEKLY', 2, 'Every 2 weeks']
+	] as const)('counts the way the language does (%s, %s × %s)', (language, billingPeriod, billingInterval, words) => {
+		const { format } = setUp();
+		speak(language);
+		expect(format.cadence(plan({ billingPeriod, billingInterval }))).toBe(words);
 	});
 
 	it('writes no date where there is none', () => {

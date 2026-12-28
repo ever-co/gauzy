@@ -12,7 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NbButtonModule, NbDialogService, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
+import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { dayOf, endOfDay } from '../../common/day';
 import { pageRead } from '../../common/page-read';
 import { RetryKey } from '../../common/retry-key';
@@ -27,7 +27,7 @@ import { SubscriptionAccessService } from '../../services/subscription-access.se
 import { SubscriptionFormatService } from '../../services/subscription-format.service';
 import { SubscriptionLookupService } from '../../services/subscription-lookup.service';
 import { SubscriptionsApiService } from '../../services/subscriptions-api.service';
-import { PAGE_SIZE, PLANS_READ, RUN_SIZE, SUBSCRIPTIONS_LINK } from '../../subscription-ui.constants';
+import { PAGE_SIZE, RUN_SIZE, SUBSCRIPTIONS_LINK } from '../../subscription-ui.constants';
 import { SubscriptionRunHistoryComponent } from './subscription-run-history.component';
 
 /**
@@ -72,9 +72,9 @@ export class SubscriptionRunsPageComponent {
 	protected readonly planId = signal<ID | null>(null);
 	protected readonly dayWrong = computed(() => this.day() > this.today);
 
-	private readonly plans = pageRead<IPagination<ISubscriptionPlan>>();
+	private readonly plans = pageRead<ISubscriptionPlan[]>();
 	protected readonly planChoices = computed<IChoice[]>(() =>
-		(this.plans.answer()?.items ?? []).map(({ id, name }) => ({ value: id, label: name }))
+		(this.plans.answer() ?? []).map(({ id, name }) => ({ value: id, label: name }))
 	);
 
 	protected readonly preview = pageRead<IRunPreview>();
@@ -107,7 +107,7 @@ export class SubscriptionRunsPageComponent {
 				this.isStarted.set(false);
 				this.forget();
 				this.plans.clear();
-				this.plans.start(this.api.plans({ skip: 0, take: PLANS_READ }));
+				this.plans.start(this.api.allPlans());
 			});
 		});
 	}

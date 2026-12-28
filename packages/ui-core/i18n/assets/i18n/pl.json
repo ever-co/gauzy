@@ -4551,23 +4551,22 @@
 		"EVERY": {
 			"DAILY": {
 				"ONE": "Codziennie",
-				"MANY": "Co {{ count }} dni"
+				"MANY": "Co {{ time }}"
 			},
 			"WEEKLY": {
 				"ONE": "Co tydzień",
-				"MANY": "Co {{ count }} tyg."
+				"MANY": "Co {{ time }}"
 			},
 			"MONTHLY": {
 				"ONE": "Co miesiąc",
-				"MANY": "Co {{ count }} mies."
+				"MANY": "Co {{ time }}"
 			},
 			"QUARTERLY": {
-				"ONE": "Co kwartał",
-				"MANY": "Co {{ count }} kwart."
+				"ONE": "Co kwartał"
 			},
 			"YEARLY": {
 				"ONE": "Co rok",
-				"MANY": "Co {{ count }} lat(a)"
+				"MANY": "Co {{ time }}"
 			}
 		},
 		"NOTE": {
@@ -4583,7 +4582,7 @@
 			"STATE": "Stan",
 			"QUANTITY": "Ilość",
 			"NEXT_BILL": "Następny rachunek",
-			"PERIODS_BILLED": "Rozliczone okresy",
+			"PERIODS_BILLED": "Dotychczasowe rachunki",
 			"CREATED_ON": "Utworzono",
 			"CANCELED_ON": "Anulowano",
 			"CURRENT_PERIOD": "Bieżący okres",
@@ -4601,7 +4600,7 @@
 			"SELLS": "Produkt",
 			"BILLS": "Rozliczanie",
 			"INTERVAL": "Okresy na rachunek",
-			"PERIODS_LIMIT": "Liczba okresów",
+			"PERIODS_LIMIT": "Liczba rachunków",
 			"TRIAL_DAYS": "Dni próbne",
 			"CURRENCY": "Waluta",
 			"SETUP_FEE": "Opłata początkowa",
@@ -4719,7 +4718,7 @@
 			"SELLS_HINT": "Produkt lub wariant, za który płaci klient. Pozostaw puste dla planu, który nie sprzedaje produktu.",
 			"SELLS_HIDDEN": "Aby wybrać produkt, potrzebujesz uprawnienia do wyświetlania magazynu.",
 			"TIMING": "Rozliczanie",
-			"PERIODS_LIMIT_HINT": "Ile okresów zostanie rozliczonych łącznie. Pozostaw puste dla planu bez końca.",
+			"PERIODS_LIMIT_HINT": "Ile rachunków będzie łącznie. Pozostaw puste dla planu bez końca.",
 			"PRICE": "Cena",
 			"SETUP_FEE_HINT": "Pobierana raz, z pierwszym rachunkiem.",
 			"DISCOUNT_HINT": "Odliczany od każdego rachunku.",

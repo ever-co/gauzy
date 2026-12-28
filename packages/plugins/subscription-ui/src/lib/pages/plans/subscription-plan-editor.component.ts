@@ -2,6 +2,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -22,6 +23,7 @@ import { SubscriptionInactiveDirective } from '../../components/shared/subscript
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
 import { SubscriptionPickerComponent } from '../../components/shared/subscription-picker.component';
 import { SubscriptionProblemComponent } from '../../components/shared/subscription-problem.component';
+import { SubscriptionSelectLabelDirective } from '../../components/shared/subscription-select-label.directive';
 import { BILLING_PERIODS, IChoice, ISubscriptionPlan } from '../../models/subscription.model';
 import { SubscriptionAccessService } from '../../services/subscription-access.service';
 import { SubscriptionLookupService } from '../../services/subscription-lookup.service';
@@ -48,6 +50,7 @@ import {
 		SubscriptionNoticeComponent,
 		SubscriptionPickerComponent,
 		SubscriptionProblemComponent,
+		SubscriptionSelectLabelDirective,
 		TranslatePipe
 	],
 	templateUrl: './subscription-plan-editor.component.html',
@@ -89,7 +92,11 @@ export class SubscriptionPlanEditorComponent {
 	});
 	protected readonly decimals = computed(() => currencyDecimals(this.draft()?.currency ?? 'USD'));
 
+	/** Counts what the page was opened for: the answer to a save belongs to what was open when it was sent. */
+	private opened = 0;
+
 	constructor() {
+		inject(DestroyRef).onDestroy(() => this.opened++);
 		effect(() => {
 			const id = this.id();
 			if (!this.access.organizationId()) return;
@@ -124,9 +131,13 @@ export class SubscriptionPlanEditorComponent {
 		this.saving.set(true);
 		this.problem.set(null);
 		const read = this.read.answer();
+		const opened = this.opened;
 		(read ? this.api.updatePlan(read.id, planChanges(read, body)) : this.api.createPlan(body)).subscribe({
-			next: () => void this.router.navigateByUrl(PLANS_LINK),
+			next: () => {
+				if (opened === this.opened) void this.router.navigateByUrl(PLANS_LINK);
+			},
 			error: (error: unknown) => {
+				if (opened !== this.opened) return;
 				this.saving.set(false);
 				this.problem.set(error);
 			}
@@ -134,6 +145,8 @@ export class SubscriptionPlanEditorComponent {
 	}
 
 	private open(id: ID | null): void {
+		this.opened++;
+		this.saving.set(false);
 		[this.read, this.targetRead, this.targetNameRead].forEach((one) => one.clear());
 		this.draft.set(null);
 		this.tried.set(false);

@@ -18,16 +18,23 @@ export function runResultOf(run: Pick<IRunOperation, 'result'>): IRunResult | nu
 	return typeof result?.output?.examined === 'number' ? result.output : null;
 }
 
+/** What a run notes of each subscription it came to; one that could not be chosen has an outcome too. */
+interface IOutcomeOf {
+	subscriptionId: ID;
+}
+
 /** How many of the subscriptions a run took it has billed so far; nothing until it chose them. */
 export function runProgressOf(run: Pick<IRunOperation, 'state' | 'steps'>): { done: number; total: number } | null {
 	const step = (name: string) => run.steps?.find((one) => one.name === name);
 	const chosen = step('select')?.output as { subscriptionIds?: ID[] } | null | undefined;
 	if (!Array.isArray(chosen?.subscriptionIds)) return null;
-	const total = chosen.subscriptionIds.length;
-	// The outcomes are kept on the run while it bills, and move to the step once it is through.
-	const billing = run.state?.variables as { billingOutcomes?: unknown[] } | null | undefined;
-	const done = step('bill')?.status === 'COMPLETED' ? total : (billing?.billingOutcomes?.length ?? 0);
-	return { done, total };
+	const taken = new Set(chosen.subscriptionIds);
+	// The outcomes are kept on the run while it bills, and move to the step once it is through. A run may stop before
+	// its deadline, so a step that is through has not always billed them all.
+	const underWay = run.state?.variables as { billingOutcomes?: IOutcomeOf[] } | null | undefined;
+	const through = step('bill')?.output as { outcomes?: IOutcomeOf[] } | null | undefined;
+	const outcomes = through?.outcomes ?? underWay?.billingOutcomes ?? [];
+	return { done: outcomes.filter(({ subscriptionId }) => taken.has(subscriptionId)).length, total: taken.size };
 }
 
 /** Why a run stopped, in the API's own words. The operation keeps its error as the text of an object. */

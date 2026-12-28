@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { EMPTY, expand, map, Observable, scan } from 'rxjs';
 import { ID, IPagination } from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import {
@@ -18,6 +18,7 @@ import {
 	IUpcomingBilling
 } from '../models/subscription.model';
 import { IPageOf } from '../common/paged-list';
+import { PLANS_READ } from '../subscription-ui.constants';
 import { SubscriptionAccessService } from './subscription-access.service';
 
 const SUBSCRIPTIONS = `${API_PREFIX}/subscriptions`;
@@ -65,11 +66,21 @@ export class SubscriptionsApiService {
 		return this.http.get<IPagination<ISubscriptionPlan>>(PLANS, {
 			params: toParams({
 				where: { ...this.access.scope(), ...stated({ isActive: offered, currency }) },
-				order: { name: 'ASC' },
+				order: { name: 'ASC', id: 'ASC' },
 				take,
 				...(skip ? { skip } : {})
 			})
 		});
+	}
+
+	/** Every plan, for a field that offers them: page by page, each answer with all that were read so far. */
+	allPlans(narrowed: { isActive?: boolean; currency?: string } = {}): Observable<ISubscriptionPlan[]> {
+		const page = (skip: number) =>
+			this.plans({ ...narrowed, skip, take: PLANS_READ }).pipe(map(({ items }) => ({ skip, items })));
+		return page(0).pipe(
+			expand(({ skip, items }) => (items.length < PLANS_READ ? EMPTY : page(skip + PLANS_READ))),
+			scan((all, { items }) => [...all, ...items], [] as ISubscriptionPlan[])
+		);
 	}
 
 	plan(id: ID): Observable<ISubscriptionPlan> {

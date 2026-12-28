@@ -9,6 +9,11 @@ const DATE_STYLES = {
 	monthName: { month: 'short' }
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+const MONTHS_OF_A_QUARTER = 3;
+
+/** The billing periods as the units of time a browser can count. */
+const UNITS = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' } as const;
+
 /** What a cell shows when there is nothing to show. */
 const NONE = '–';
 
@@ -67,12 +72,20 @@ export class SubscriptionFormatService {
 		);
 	}
 
-	/** `Every month`, `Every 3 months`. */
+	/** `Every month`, `Every 3 months`; two quarters are `Every 6 months`. */
 	cadence({ billingPeriod, billingInterval }: Pick<ISubscriptionPlan, 'billingPeriod' | 'billingInterval'>): string {
-		const words = `SUBSCRIPTIONS.EVERY.${billingPeriod}`;
-		return billingInterval > 1
-			? this.translate.instant(`${words}.MANY`, { count: this.quantity(billingInterval) })
-			: this.translate.instant(`${words}.ONE`);
+		if (billingInterval <= 1) return this.translate.instant(`SUBSCRIPTIONS.EVERY.${billingPeriod}.ONE`);
+		const [period, count] =
+			billingPeriod === 'QUARTERLY'
+				? (['MONTHLY', billingInterval * MONTHS_OF_A_QUARTER] as const)
+				: ([billingPeriod, billingInterval] as const);
+		// The browser knows the form a word takes after each number; the texts cannot hold them all.
+		const time = new Intl.NumberFormat(this.languages, {
+			style: 'unit',
+			unit: UNITS[period],
+			unitDisplay: 'long'
+		}).format(count);
+		return this.translate.instant(`SUBSCRIPTIONS.EVERY.${period}.MANY`, { time });
 	}
 
 	private dateIn(instant: string | Date | null | undefined, style: keyof typeof DATE_STYLES): string {
@@ -86,6 +99,11 @@ export class SubscriptionFormatService {
 			this.dateFormats.set(key, format);
 		}
 		return format.format(date);
+	}
+
+	/** For words: a language the browser has none of is shown in English, as the texts of the app are. */
+	private get languages(): string[] | undefined {
+		return this.language ? [this.language, 'en'] : undefined;
 	}
 
 	/** The language the app shows; the browser's own while none is chosen yet. */

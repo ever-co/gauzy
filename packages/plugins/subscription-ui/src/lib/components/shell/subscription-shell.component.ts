@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NbCardModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { combineLatest, debounceTime, filter, map } from 'rxjs';
+import { combineLatest, debounceTime, map } from 'rxjs';
 import { Store } from '@gauzy/ui-core/core';
 import { SubscriptionAccessService } from '../../services/subscription-access.service';
 import { SUBSCRIPTION_FEATURE, SUBSCRIPTIONS_FALLBACK_LINK, SUBSCRIPTIONS_LINK } from '../../subscription-ui.constants';
@@ -62,15 +62,15 @@ export class SubscriptionShellComponent {
 	constructor() {
 		combineLatest([this.store.selectedOrganization$, this.store.featureOrganizations$, this.store.featureTenant$])
 			.pipe(
-				filter(([organization]) => !!organization),
 				// The organization and its switches are two writes to the store: decide once both have landed.
 				debounceTime(0),
-				map(() => this.store.hasFeatureEnabled(SUBSCRIPTION_FEATURE)),
+				// Before an organization is selected there is nothing to decide, and nothing to show.
+				map(([organization]) => (organization ? this.store.hasFeatureEnabled(SUBSCRIPTION_FEATURE) : null)),
 				takeUntilDestroyed()
 			)
 			.subscribe((enabled) => {
-				this.enabled.set(enabled);
-				if (!enabled) void this.router.navigateByUrl(SUBSCRIPTIONS_FALLBACK_LINK);
+				this.enabled.set(!!enabled);
+				if (enabled === false) void this.router.navigateByUrl(SUBSCRIPTIONS_FALLBACK_LINK);
 			});
 	}
 }

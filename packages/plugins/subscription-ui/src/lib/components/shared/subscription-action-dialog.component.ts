@@ -68,6 +68,8 @@ export interface IQuestion<T> {
 		SubscriptionProblemComponent,
 		TranslatePipe
 	],
+	// The dialog of the app would close on Escape also while the answer is awaited.
+	host: { '(document:keyup.escape)': 'cancel()' },
 	templateUrl: './subscription-action-dialog.component.html',
 	styleUrl: './subscription-dialog.scss'
 })
@@ -130,8 +132,9 @@ export class SubscriptionActionDialogComponent {
 		});
 	}
 
+	/** Not before the change is answered: a failure must be seen, and nothing else be started meanwhile. */
 	protected cancel(): void {
-		this.ref.close();
+		if (!this.saving()) this.ref.close();
 	}
 }
 
@@ -139,6 +142,7 @@ export class SubscriptionActionDialogComponent {
 export function askBefore<T>(dialogs: NbDialogService, question: IQuestion<T>): void {
 	dialogs.open(SubscriptionActionDialogComponent, {
 		context: { question: question as IQuestion<unknown> },
-		closeOnBackdropClick: false
+		closeOnBackdropClick: false,
+		closeOnEsc: false
 	});
 }

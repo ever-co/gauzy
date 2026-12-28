@@ -1,5 +1,5 @@
 $quiet: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
-$radius: 0.25rem;
+$radius: var(--border-radius);
 
 :host {
   display: block;
@@ -116,7 +116,7 @@ button {
   flex: none;
   width: 0.875rem;
   height: 0.625rem;
-  border-radius: 0.125rem;
+  border-radius: calc(var(--border-radius) * 0.5);
 }
 
 @media (forced-colors: active) {
