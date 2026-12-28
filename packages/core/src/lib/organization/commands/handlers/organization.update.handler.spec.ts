@@ -1,13 +1,19 @@
 import '../../../core/entities/internal';
 
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { EntityMetadata } from 'typeorm';
-import { EEA_UK_AGENT_RESTRICTION_ERR_MSG, IOrganizationUpdateInput, PermissionsEnum } from '@gauzy/contracts';
+import {
+	EEA_UK_AGENT_RESTRICTION_ERR_MSG,
+	FeatureEnum,
+	IOrganizationUpdateInput,
+	PermissionsEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '../../../core/context';
 import { ApiErrorCode } from '../../../core/errors/api-error-codes';
 import { ApiException } from '../../../core/errors/api-exception';
 import { assertSensitiveRelationsAllowed } from '../../../core/util/sensitive-relations.helper';
 import { asTenantUser, createTenantFixture } from '../../../core/testing/tenant-isolation/tenant-isolation.fixtures';
+import { TrackingSettingsChangeRecorder } from '../../tracking-settings-change';
 import { OrganizationUpdateCommand } from '../organization.update.command';
 import { OrganizationUpdateHandler } from './organization.update.handler';
 
@@ -67,6 +73,7 @@ describe('OrganizationUpdateHandler — public profile flags', () => {
 			organizationService,
 			activityLogService: {},
 			moduleRef: { get: jest.fn() },
+			trackingSettingsRecorder: { record: jest.fn() },
 			logger: { error: jest.fn() }
 		};
 		self.update = (OrganizationUpdateHandler.prototype as any).update.bind(self);
@@ -163,6 +170,7 @@ describe('OrganizationUpdateHandler — screen capture acknowledgement', () => {
 			activityLogService,
 			contactService,
 			moduleRef: { get: jest.fn() },
+			trackingSettingsRecorder: { record: jest.fn() },
 			logger: { error: jest.fn() }
 		};
 		const prototype = OrganizationUpdateHandler.prototype as unknown as { update: (...args: unknown[]) => unknown };
@@ -397,6 +405,7 @@ describe('OrganizationUpdateHandler — agent exit/logout restriction location',
 			activityLogService,
 			contactService,
 			moduleRef,
+			trackingSettingsRecorder: { record: jest.fn() },
 			logger: { error: jest.fn() }
 		};
 		const prototype = OrganizationUpdateHandler.prototype as unknown as Record<
@@ -594,6 +603,7 @@ describe('OrganizationUpdateHandler — a settings editor who may not view conta
 			activityLogService: { create: jest.fn().mockResolvedValue({}) },
 			contactService,
 			moduleRef: { get: jest.fn() },
+			trackingSettingsRecorder: { record: jest.fn() },
 			logger: { error: jest.fn() }
 		};
 		const prototype = OrganizationUpdateHandler.prototype as unknown as Record<
@@ -638,5 +648,171 @@ describe('OrganizationUpdateHandler — a settings editor who may not view conta
 
 		expect(contactService.findOneOrFailByIdString).toHaveBeenCalledWith('contact-uk');
 		expect(organizationService.create).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * A save that changes one of the time tracking controls is kept in the organization's activity log, with who made it
+ * and the values before and after. A save that changes any setting the desktop timer reads appends one outbox event
+ * naming the settings, while the controls are on. Neither can undo the save.
+ */
+describe('OrganizationUpdateHandler — a change of the tracking settings', () => {
+	const fixture = createTenantFixture();
+	const ORGANIZATION_ID = fixture.organizationId;
+
+	let restore: () => void;
+	let stored: Record<string, unknown>;
+	let organizationService: { findOneByIdString: jest.Mock; create: jest.Mock; update: jest.Mock };
+	let activityLogService: { create: jest.Mock };
+	let featureService: { isFeatureEnabledIn: jest.Mock };
+	let outbox: { append: jest.Mock };
+	let handler: OrganizationUpdateHandler;
+	let logged: jest.SpyInstance;
+
+	beforeEach(() => {
+		({ restore } = asTenantUser(fixture));
+		stored = {
+			id: ORGANIZATION_ID,
+			name: 'Acme Studio',
+			tenantId: fixture.tenantId,
+			timeFollowsTaskProject: false,
+			allowWebTimer: true,
+			measureActivityLevel: true,
+			requireProject: false,
+			// A numeric column, as PostgreSQL gives it back
+			screenshotFrequency: '10'
+		};
+		organizationService = {
+			findOneByIdString: jest.fn(async () => stored),
+			// The row read before the save is the row saved, as in an ORM that keeps one object per row
+			create: jest.fn(async (entity) => Object.assign(stored, entity)),
+			update: jest.fn()
+		};
+		activityLogService = { create: jest.fn().mockResolvedValue({}) };
+		featureService = { isFeatureEnabledIn: jest.fn().mockResolvedValue(true) };
+		outbox = { append: jest.fn(async (_manager, event) => event) };
+		const dataSource = { manager: { transaction: (work: (manager: unknown) => unknown) => work({}) } };
+		logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+		handler = new OrganizationUpdateHandler(
+			organizationService as never,
+			activityLogService as never,
+			{ get: jest.fn() } as never,
+			contactLookup({}) as never,
+			new TrackingSettingsChangeRecorder(
+				activityLogService as never,
+				featureService as never,
+				outbox as never,
+				dataSource as never
+			)
+		);
+	});
+
+	afterEach(() => {
+		restore();
+		jest.restoreAllMocks();
+	});
+
+	const update = (input: Partial<IOrganizationUpdateInput>) =>
+		handler.execute(new OrganizationUpdateCommand(ORGANIZATION_ID, input as IOrganizationUpdateInput));
+
+	it.each([
+		['timeFollowsTaskProject', false, true],
+		['allowWebTimer', true, false],
+		['measureActivityLevel', true, false]
+	])('writes one log entry and one event when %s changes', async (control, before, after) => {
+		await update({ name: 'Acme Studio', [control]: after });
+
+		expect(organizationService.create).toHaveBeenCalledWith(expect.objectContaining({ [control]: after }));
+		expect(activityLogService.create).toHaveBeenCalledTimes(1);
+		expect(activityLogService.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				entity: 'Organization',
+				entityId: ORGANIZATION_ID,
+				action: 'Updated',
+				updatedFields: [control],
+				previousValues: [{ [control]: before }],
+				updatedValues: [{ [control]: after }],
+				organizationId: ORGANIZATION_ID,
+				tenantId: fixture.tenantId
+			})
+		);
+		expect(outbox.append).toHaveBeenCalledTimes(1);
+		expect(outbox.append.mock.calls[0][1]).toEqual({
+			name: 'organization.tracking_settings.changed',
+			aggregateType: 'ORGANIZATION',
+			aggregateId: ORGANIZATION_ID,
+			data: { tenantId: fixture.tenantId, organizationId: ORGANIZATION_ID, changedFields: [control] },
+			tenantId: fixture.tenantId,
+			organizationId: ORGANIZATION_ID
+		});
+	});
+
+	it('writes one entry and one event for a save that changes several settings', async () => {
+		await update({ timeFollowsTaskProject: true, allowWebTimer: false, requireProject: true });
+
+		expect(activityLogService.create).toHaveBeenCalledTimes(1);
+		expect(activityLogService.create).toHaveBeenCalledWith(
+			expect.objectContaining({ updatedFields: ['timeFollowsTaskProject', 'allowWebTimer'] })
+		);
+		expect(outbox.append).toHaveBeenCalledTimes(1);
+		expect(outbox.append.mock.calls[0][1].data.changedFields).toEqual([
+			'timeFollowsTaskProject',
+			'allowWebTimer',
+			'requireProject'
+		]);
+	});
+
+	it('writes nothing for a save that sends the stored values back, or none of them', async () => {
+		await update({
+			timeFollowsTaskProject: false,
+			allowWebTimer: true,
+			measureActivityLevel: true,
+			requireProject: false,
+			screenshotFrequency: 10
+		});
+		await update({ name: 'Renamed' });
+
+		expect(organizationService.create).toHaveBeenCalledTimes(2);
+		expect(activityLogService.create).not.toHaveBeenCalled();
+		expect(outbox.append).not.toHaveBeenCalled();
+	});
+
+	it('writes no event with the time tracking controls off for the organization', async () => {
+		featureService.isFeatureEnabledIn.mockResolvedValue(false);
+
+		await update({ requireProject: true });
+
+		expect(featureService.isFeatureEnabledIn).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: fixture.tenantId,
+			organizationId: ORGANIZATION_ID
+		});
+		expect(outbox.append).not.toHaveBeenCalled();
+	});
+
+	it('keeps the save and appends the event when the log entry cannot be written', async () => {
+		activityLogService.create.mockRejectedValue(new Error('the log is unavailable'));
+
+		await expect(update({ allowWebTimer: false })).resolves.toMatchObject({ allowWebTimer: false });
+
+		expect(outbox.append).toHaveBeenCalledTimes(1);
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining('the log is unavailable'));
+	});
+
+	it('keeps the save and the log entry when the event cannot be written', async () => {
+		outbox.append.mockRejectedValue(new Error('the outbox is unavailable'));
+
+		await expect(update({ allowWebTimer: false })).resolves.toMatchObject({ allowWebTimer: false });
+
+		expect(activityLogService.create).toHaveBeenCalledTimes(1);
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining('the outbox is unavailable'));
+	});
+
+	it('records nothing when the save fails', async () => {
+		organizationService.create.mockRejectedValue(new Error('the save failed'));
+
+		await expect(update({ allowWebTimer: false })).rejects.toThrow('the save failed');
+
+		expect(activityLogService.create).not.toHaveBeenCalled();
+		expect(outbox.append).not.toHaveBeenCalled();
 	});
 });
