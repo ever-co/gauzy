@@ -1,3 +1,6 @@
+# The databases and their consoles answer this computer only: most of them ask for no login, or for the default one.
+# Set GAUZY_INFRA_HOST=0.0.0.0 (in the shell or in `.env`) to publish them on every network interface, and set your own
+# passwords first. The containers reach each other over the `overlay` network either way.
 services:
   db:
     image: postgres:17-alpine
@@ -16,7 +19,7 @@ services:
       - postgres_data:/var/lib/postgresql/data/
       - ./.deploy/db/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
     ports:
-      - '5432:5432'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:5432:5432'
     networks:
       - overlay
 
@@ -32,7 +35,7 @@ services:
       # - JAVA_OPTS=-Xms128m -Xmx128m -XX:+ExitOnOutOfMemoryError
     ports:
       # Port used for the Zipkin UI and HTTP Api
-      - 9411:9411
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:9411:9411'
     networks:
       - overlay
 
@@ -40,8 +43,8 @@ services:
     image: cubejs/cube:latest
     container_name: cube
     ports:
-      - '4000:4000' # Cube Playground
-      - '5430:5430' # Port for Cube SQL
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:4000:4000' # Cube Playground
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:5430:5430' # Port for Cube SQL
     environment:
       CUBEJS_DEV_MODE: 'true'
       CUBEJS_DB_TYPE: postgres
@@ -114,9 +117,9 @@ services:
     volumes:
       - opensearch-data:/usr/share/opensearch/data
     ports:
-      - 9200:9200
-      - 9300:9300
-      - 9600:9600
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:9200:9200'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:9300:9300'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:9600:9600'
     networks:
       - overlay
 
@@ -124,7 +127,7 @@ services:
     image: opensearchproject/opensearch-dashboards:latest
     container_name: opensearch-dashboards
     ports:
-      - 5601:5601
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:5601:5601'
     expose:
       - '5601'
     environment:
@@ -137,7 +140,7 @@ services:
     image: appbaseio/dejavu:3.8.3
     container_name: dejavu
     ports:
-      - '1358:1358'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:1358:1358'
     links:
       - opensearch
     networks:
@@ -153,7 +156,7 @@ services:
       interval: 1s
       timeout: 30s
     ports:
-      - '6379'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}::6379'
     volumes:
       - ./.deploy/redis/data:/data
     networks:
@@ -169,7 +172,7 @@ services:
       interval: 1s
       timeout: 30s
     ports:
-      - '6380'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}::6380'
     volumes:
       - ./.deploy/redis/jitsu_users_recognition/data:/data
       - ./.deploy/redis/jitsu_users_recognition/redis.conf:/usr/local/etc/redis/redis.conf
@@ -193,7 +196,7 @@ services:
       retries: 5
     ports:
       - 9000:9000
-      - 9001:9001
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:9001:9001'
     networks:
       - overlay
 
@@ -235,7 +238,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASS:-gauzy_password}
       PGWEB_DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS:-gauzy_password}@${DB_HOST:-db}:${DB_PORT:-5432}/${DB_NAME:-gauzy}?sslmode=disable
     ports:
-      - '8081:8081'
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:8081:8081'
     networks:
       - overlay
 
