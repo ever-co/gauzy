@@ -152,20 +152,23 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 			currency: billings[0]?.currency || 'USD'
 		};
 
+		// Added up in cents: summing decimals as floats drifts (0.1 + 0.2)
+		const add = (total: number, amount: number) => (Math.round(total * 100) + Math.round(amount * 100)) / 100;
+
 		billings.forEach((billing) => {
-			summary.totalAmount += billing.amount;
+			summary.totalAmount = add(summary.totalAmount, billing.amount);
 
 			switch (billing.status) {
 				case PluginBillingStatus.PAID:
 				case PluginBillingStatus.PARTIALLY_PAID:
-					summary.paidAmount += billing.amount;
+					summary.paidAmount = add(summary.paidAmount, billing.amount);
 					break;
 				case PluginBillingStatus.PENDING:
 				case PluginBillingStatus.PROCESSED:
-					summary.pendingAmount += billing.amount;
+					summary.pendingAmount = add(summary.pendingAmount, billing.amount);
 					break;
 				case PluginBillingStatus.OVERDUE:
-					summary.overdueAmount += billing.amount;
+					summary.overdueAmount = add(summary.overdueAmount, billing.amount);
 					break;
 			}
 		});

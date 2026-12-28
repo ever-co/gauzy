@@ -1,6 +1,12 @@
 import { isMySQL, isPostgres } from '@gauzy/config';
 import { ID, PluginBillingPeriod, PluginBillingStatus } from '@gauzy/contracts';
-import { MultiORMColumn, MultiORMEntity, MultiORMManyToOne, TenantOrganizationBaseEntity } from '@gauzy/core';
+import {
+	ColumnNumericTransformerPipe,
+	MultiORMColumn,
+	MultiORMEntity,
+	MultiORMManyToOne,
+	TenantOrganizationBaseEntity
+} from '@gauzy/core';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDate, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { JoinColumn, Relation, RelationId } from 'typeorm';
@@ -13,7 +19,7 @@ export class PluginBilling extends TenantOrganizationBaseEntity implements IPlug
 	@ApiProperty({ type: Number, description: 'Billing amount' })
 	@IsNumber({}, { message: 'Amount must be a number' })
 	@Min(0, { message: 'Amount must be greater than or equal to 0' })
-	@MultiORMColumn({ type: 'decimal', precision: 10, scale: 2 })
+	@MultiORMColumn({ type: 'decimal', precision: 10, scale: 2, transformer: new ColumnNumericTransformerPipe(2) })
 	amount: number;
 
 	@ApiProperty({ type: String, description: 'Currency code' })
