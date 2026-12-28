@@ -35,7 +35,10 @@ export class OrganizationContextService {
 
 	/** Discard a delayed membership list or switch result after a change of login or organization. */
 	captureContext(): () => boolean {
-		const { user, userId, tenantId, token, organizationId, loginGeneration } = this.store;
+		const { user, userId, tenantId, organizationId, loginGeneration } = this.store;
+		// The refresh interceptor rotates access tokens during the same login. Token loss
+		// and store.clear() advance loginGeneration, even for a return as the same member.
+		const authenticated = !!this.store.token;
 		const memberId = user?.id;
 		const memberTenant = user?.tenantId;
 		const lastOrganizationId = user?.lastOrganizationId;
@@ -50,7 +53,7 @@ export class OrganizationContextService {
 				current?.lastOrganizationId === lastOrganizationId &&
 				this.store.userId === userId &&
 				this.store.tenantId === tenantId &&
-				this.store.token === token &&
+				!!this.store.token === authenticated &&
 				this.store.organizationId === organizationId &&
 				this.store.selectedOrganization?.id === selectedId
 			);

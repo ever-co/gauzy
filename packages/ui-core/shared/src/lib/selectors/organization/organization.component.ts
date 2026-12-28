@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, AfterViewInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, distinctUntilChanged, filter, map, of, skip, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, firstValueFrom, map, of, skip, startWith, tap } from 'rxjs';
 import { Observable } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { uniq } from 'underscore';
@@ -72,13 +72,15 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		await this.loadOrganizations();
 	}
 
-	private observeRoute(userId: ID, tenantId: ID): void {
+	private observeRoute(userId: ID, tenantId: ID, initialId: ID | undefined): void {
 		const { loginGeneration } = this._store;
 		this._activatedRoute.queryParams
 			.pipe(
 				map((query) => query.organizationId),
+				// Suppress the startup choice, including after a refusal, but keep a newer route
+				// that arrived while its authorized switch was in progress.
+				startWith(initialId),
 				distinctUntilChanged(),
-				// Angular replays the current URL on subscription. Only a later change is a new selection.
 				skip(1),
 				filter(
 					(id) =>
@@ -161,7 +163,7 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 	 */
 	private async loadOrganizations(): Promise<void> {
 		try {
-			const { userId, tenantId } = this._store;
+			const { userId, tenantId, loginGeneration } = this._store;
 			if (!this.isCurrentMember(userId, tenantId)) return;
 			const current = this._organizationContextService.captureContext();
 
@@ -177,6 +179,8 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			const { items = [] } = await this._userOrganizationService.getAll(relations, { userId, tenantId });
 
 			if (this.destroyed || !current()) return;
+			const { organizationId: initialId } = await firstValueFrom(this._activatedRoute.queryParams);
+			if (this.destroyed || !current()) return;
 			const fetchedOrganizations: IOrganization[] = items
 				.map(({ organization }) => organization)
 				.filter((org) => !!org?.id && (!org.tenantId || org.tenantId === tenantId));
@@ -184,9 +188,15 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			// Remove duplicate organizations based on their ID
 			this.organizations = uniq(fetchedOrganizations, 'id');
 
-			// A refused initial switch must not disable later route-driven choices.
-			if (this.organizations.length) this.observeRoute(userId, tenantId);
-			await this.selectAndSetOrganization();
+			await this.selectAndSetOrganization(initialId);
+			if (
+				!this.destroyed &&
+				this.organizations.length &&
+				this._store.loginGeneration === loginGeneration &&
+				this.isCurrentMember(userId, tenantId)
+			) {
+				this.observeRoute(userId, tenantId, initialId);
+			}
 		} catch (error) {
 			// Handle errors during organization loading
 			console.error('Failed to load organizations:', error);
@@ -194,9 +204,9 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 	}
 
 	/**
-	 * Selects and sets the active organization based on stored ID, default, or the first available.
+	 * Use an authorized startup link, then a stored membership, default or first organization.
 	 */
-	private async selectAndSetOrganization(): Promise<boolean> {
+	private async selectAndSetOrganization(initialId?: ID): Promise<boolean> {
 		if (!this.organizations.length) {
 			this.resetStore();
 			return false;
@@ -212,6 +222,13 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 				return false;
 			}
 			this._store.selectedOrganization = stored;
+		}
+
+		// The requested URL already names the target. Avoid navigating over it, or
+		// overwriting a newer route while the switch is awaiting the server.
+		const requested = this.organizations.find((org) => org.id === initialId);
+		if (requested) return this._organizationContextService.switchOrganization(requested);
+		if (organizationId) {
 			await this.updateQueryParams({ organizationId });
 			return true;
 		}

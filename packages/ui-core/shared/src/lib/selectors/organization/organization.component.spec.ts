@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AuthService, OrganizationContextService, Store, ToastrService } from '@gauzy/ui-core/core';
 import { OrganizationSelectorComponent } from './organization.component';
 
@@ -71,6 +71,90 @@ describe('Initial organization context', () => {
 		await component.ngOnInit();
 		expect(switchOrganization).toHaveBeenCalledWith(first.id);
 		expect(store['organizationId']).toBe(first.id);
+	});
+
+	it('honors a startup deep link instead of rewriting it to the persisted organization', async () => {
+		store['organizationId'] = first.id;
+		await navigate({ organizationId: preferred.id });
+		navigate.mockClear();
+		await component.ngOnInit();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(switchOrganization).toHaveBeenCalledWith(preferred.id);
+		expect(store['organizationId']).toBe(preferred.id);
+		expect(store['selectedOrganization']).toBe(preferred);
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('does not retry or report a refused startup deep link as the active choice', async () => {
+		store['organizationId'] = first.id;
+		await navigate({ organizationId: preferred.id });
+		navigate.mockClear();
+		switchOrganization.mockReturnValueOnce(of(null));
+		await component.ngOnInit();
+		await navigate({ organizationId: preferred.id, page: 2 });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['selectedOrganization']).toBe(first);
+		expect(store['organizationId']).toBe(first.id);
+		expect(navigate).toHaveBeenCalledTimes(1);
+		await navigate({ organizationId: first.id });
+		await navigate({ organizationId: preferred.id });
+		await Promise.resolve();
+		expect(switchOrganization).toHaveBeenCalledTimes(2);
+		expect(store['organizationId']).toBe(preferred.id);
+	});
+
+	it('switches directly to the linked membership when there is no persisted organization', async () => {
+		await navigate({ organizationId: first.id });
+		navigate.mockClear();
+		await component.ngOnInit();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(switchOrganization).toHaveBeenCalledWith(first.id);
+		expect(store['organizationId']).toBe(first.id);
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('keeps memberships and route changes after a same-login token refresh', async () => {
+		store['loginGeneration'] = 1;
+		store['organizationId'] = first.id;
+		getAll.mockImplementation(async () => {
+			store['token'] = 'refreshed';
+			return memberships;
+		});
+		await component.ngOnInit();
+		expect(component.organizations).toEqual([first, preferred]);
+		expect(store['selectedOrganization']).toBe(first);
+		await navigate({ organizationId: preferred.id });
+		await Promise.resolve();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['organizationId']).toBe(preferred.id);
+	});
+
+	it('observes a newer route only after the pending startup choice finishes', async () => {
+		store['organizationId'] = first.id;
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		await navigate({ organizationId: preferred.id });
+		const loading = component.ngOnInit();
+		await Promise.resolve();
+		await Promise.resolve();
+		await navigate({ organizationId: first.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		pending.next({ token: 'switched', user: { ...user, lastOrganizationId: preferred.id } });
+		await loading;
+		await Promise.resolve();
+		expect(switchOrganization.mock.calls.map(([id]) => id)).toEqual([preferred.id, first.id]);
+		expect(store['organizationId']).toBe(first.id);
+		expect(store['selectedOrganization']).toBe(first);
+	});
+
+	it('ignores a startup deep link outside the authorized membership list', async () => {
+		store['organizationId'] = first.id;
+		await navigate({ organizationId: 'foreign' });
+		navigate.mockClear();
+		await component.ngOnInit();
+		expect(switchOrganization).not.toHaveBeenCalled();
+		expect(navigate).toHaveBeenCalledWith({ organizationId: first.id });
+		expect(store['selectedOrganization']).toBe(first);
 	});
 
 	it('restores a known persisted choice without minting another session', async () => {
@@ -154,7 +238,9 @@ describe('Initial organization context', () => {
 	});
 
 	it('ignores a membership list that arrived after a session change', async () => {
+		store['loginGeneration'] = 1;
 		getAll.mockImplementation(async () => {
+			store['loginGeneration']++;
 			store['token'] = 'new session';
 			return memberships;
 		});

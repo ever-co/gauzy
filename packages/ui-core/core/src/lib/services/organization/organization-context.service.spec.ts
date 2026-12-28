@@ -97,6 +97,35 @@ describe('OrganizationContextService', () => {
 		}
 	);
 
+	it('keeps an authorized pending switch across a same-login access token refresh', async () => {
+		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'old', loginGeneration: 1 });
+		const pending = new Subject<unknown>();
+		authService.switchOrganization.mockReturnValue(pending);
+		const switching = service.switchOrganization(target);
+		store['token'] = 'refreshed';
+		expect(await service.switchOrganization(target)).toBe(false);
+		pending.next({ token: 'switched', user: { ...user, lastOrganizationId: target.id } });
+		expect(await switching).toBe(true);
+		expect(authService.switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['token']).toBe('switched');
+		expect(store['organizationId']).toBe(target.id);
+	});
+
+	it('rejects a pending switch after logout and re-login with the same member', async () => {
+		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'old', loginGeneration: 1 });
+		const pending = new Subject<unknown>();
+		authService.switchOrganization.mockReturnValue(pending);
+		const switching = service.switchOrganization(target);
+		store['loginGeneration']++;
+		store['token'] = 'another login';
+		pending.next({ token: 'stale', user: { ...user, lastOrganizationId: target.id } });
+		expect(await switching).toBe(false);
+		expect(store['token']).toBe('another login');
+		expect(store['organizationId']).toBe('org-1');
+	});
+
 	it('rejects a delayed switch after a new login with the same identifiers', async () => {
 		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
 		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'same', loginGeneration: 1 });
