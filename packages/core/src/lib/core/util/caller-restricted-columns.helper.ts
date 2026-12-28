@@ -41,15 +41,24 @@ const PATH_SEPARATOR = '.';
 
 const OPERATOR_PREFIX = '$';
 
+const DAILY_PLANS = 'dailyPlans';
+
 /** Anything of a daily plan reached through a relation, but its id: that one only tells of a plan the caller names. */
 const DAILY_PLAN_CONTENT = /(?:^|\.)dailyPlans\.(?!id(?:\.|$))/;
+
+/** The operators that leave a condition on the plans as it was written. The others may turn it around. */
+const GROUPING_OPERATORS = ['$and', '$or'];
+
+/** The operators both conditions of a plan stay on one joined row with. One on the whole list of plans is none. */
+const SAME_PLAN_OPERATORS = [...GROUPING_OPERATORS, '$not'];
 
 /**
  * Refuses a read whose caller-supplied `where`, `order` or `select` names a restricted column, at any depth through
  * relations: a credential column for every caller, a rate column for anyone without the right that sets rates, an
  * employee money column for anyone who does not see every employee's money. A filter or a sort through a relation that
  * may be loaded only with a permission takes that permission too: the rows it keeps tell what the relation holds. One
- * through the daily plans, which are loaded without those of other people, is for a caller who reads every plan.
+ * through the daily plans, which are loaded without those of other people, is for a caller who reads every plan, or a
+ * filter that names the caller's own employee beside what it asks of a plan.
  *
  * Only what the caller sent counts. A restricted column in the read is refused when the current request's own
  * find options name it too, and so is a relation, so the lookups services build themselves (sign-in by code, token and invite checks,
@@ -105,17 +114,86 @@ function assertCallerRelationsAllowed(
 		callerRelationPaths.some((callerPath: string) => pathsOverlap(readPath, callerPath))
 	);
 	assertSensitiveRelationsAllowed(metadata, namedByCaller);
-	assertDailyPlanConditionsAllowed(namedByCaller, callerPaths);
+	assertDailyPlanConditionsAllowed(read, namedByCaller, callerPaths);
 }
 
-function assertDailyPlanConditionsAllowed(readPaths: string[], callerPaths: string[]): void {
-	const reachesPlans = readPaths.some((readPath: string) => splitPath(readPath).includes('dailyPlans'));
+function assertDailyPlanConditionsAllowed(
+	read: Record<string, unknown>,
+	readPaths: string[],
+	callerPaths: string[]
+): void {
+	const reachesPlans = readPaths.some((readPath: string) => splitPath(readPath).includes(DAILY_PLANS));
 	const namesTheirContent = callerPaths.some((callerPath: string) => DAILY_PLAN_CONTENT.test(callerPath));
-	if (reachesPlans && namesTheirContent && !readsEveryPlan()) {
+	if (!reachesPlans || !namesTheirContent || readsEveryPlan()) {
+		return;
+	}
+
+	const sortsByPlans = namesPlanContent(read.order);
+	if (sortsByPlans || !filtersOnlyPlansOf(RequestContext.currentEmployeeId(), read.where)) {
 		throw new ForbiddenException(
-			"Filtering or sorting through 'dailyPlans' requires the right to read every daily plan. The daily plan routes answer the plans you may read."
+			"Filtering or sorting through 'dailyPlans' requires the right to read every daily plan. To filter by your own plans, add your own employeeId to the filter, inside 'dailyPlans'. The daily plan routes answer the plans you may read."
 		);
 	}
+}
+
+function namesPlanContent(condition: unknown): boolean {
+	const paths = new Set<string>();
+	collectPaths(condition, [], paths, 0);
+	return [...paths].some((path: string) => DAILY_PLAN_CONTENT.test(path));
+}
+
+/**
+ * Whether every condition on what a plan holds also names the employee, in the same object: both ORMs then check the two on
+ * one joined plan. Anywhere else, one plan could meet the first and another plan the second.
+ */
+function filtersOnlyPlansOf(employeeId: string | null, condition: unknown): boolean {
+	if (!namesPlanContent(condition)) {
+		return true;
+	}
+	if (!employeeId) {
+		return false;
+	}
+	if (Array.isArray(condition)) {
+		return condition.every((alternative: unknown) => filtersOnlyPlansOf(employeeId, alternative));
+	}
+	return Object.entries(condition).every(([key, value]) => entryFiltersOnlyPlansOf(employeeId, key, value));
+}
+
+function entryFiltersOnlyPlansOf(employeeId: string, key: string, value: unknown): boolean {
+	if (!namesPlanContent({ [key]: value })) {
+		return true;
+	}
+	if (key === DAILY_PLANS) {
+		const alternatives = Array.isArray(value) ? value : [value];
+		return alternatives.every((plan: unknown) => isConditionOnPlanOf(employeeId, plan));
+	}
+
+	const isJoinedKey = splitPath(key).includes(DAILY_PLANS);
+	const mayTurnAround = key.startsWith(OPERATOR_PREFIX) && !GROUPING_OPERATORS.includes(key);
+	if (isJoinedKey || mayTurnAround) {
+		return false;
+	}
+	return filtersOnlyPlansOf(employeeId, value);
+}
+
+function isConditionOnPlanOf(employeeId: string, plan: unknown): boolean {
+	if (!namesPlanContent({ [DAILY_PLANS]: plan })) {
+		return true;
+	}
+	if (!isObject(plan)) {
+		return false;
+	}
+
+	const operators = Object.keys(plan).filter((key: string) => key.startsWith(OPERATOR_PREFIX));
+	const staysOnOnePlan = operators.every((operator: string) => SAME_PLAN_OPERATORS.includes(operator));
+	return namesEmployee(plan, employeeId) && staysOnOnePlan && filtersOnlyPlansOf(employeeId, plan);
+}
+
+function namesEmployee(plan: Record<string, unknown>, employeeId: string): boolean {
+	if (plan.employeeId === employeeId) {
+		return true;
+	}
+	return isObject(plan.employee) && plan.employee.id === employeeId;
 }
 
 /** `user.role.name` leads through `user` and `user.role`, whether it was sent nested or as one key. */

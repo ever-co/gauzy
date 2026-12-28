@@ -25,7 +25,8 @@ type Conditions = Record<string, unknown>;
 
 /**
  * The daily plans loaded beside a record are answered without those the caller may not read. A filter or a sort cannot
- * leave them out, so it takes the right to read them all.
+ * leave them out, so it takes the right to read them all, or the own employee named beside the content (see
+ * `crud.service.own-daily-plans.orm-parity.spec.ts`).
  */
 describe('conditions through the daily plans', () => {
 	let dataSource: DataSource;
