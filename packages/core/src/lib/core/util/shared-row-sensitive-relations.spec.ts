@@ -55,7 +55,6 @@ describe('records reached from a row every member reads', () => {
 		[Tag, 'expenses', PermissionsEnum.ORG_EXPENSES_VIEW],
 		[Tag, 'incomes', PermissionsEnum.ORG_INCOMES_VIEW],
 		[Tag, 'requestApprovals', PermissionsEnum.REQUEST_APPROVAL_VIEW],
-		[Equipment, 'tags.payments', PermissionsEnum.ORG_PAYMENT_VIEW],
 		[Skill, 'employees', PermissionsEnum.ORG_EMPLOYEES_VIEW],
 		[OrganizationDepartment, 'candidates', PermissionsEnum.ORG_CANDIDATES_VIEW],
 		[OrganizationEmploymentType, 'candidates', PermissionsEnum.ORG_CANDIDATES_VIEW],
@@ -99,6 +98,16 @@ describe('records reached from a row every member reads', () => {
 		expect(() => assertSensitiveRelationsAllowed(relationGraphOf(root), [path])).not.toThrow();
 	});
 
+	// A tag may belong to no tenant and be linked to the rows of several, so what its lists hold is not followed from
+	// another row, whatever the caller holds. Read from the tag itself, `payments` asks for its permission (above).
+	it('refuses the lists of a tag reached from another row, with or without the permission', () => {
+		const load = () => assertSensitiveRelationsAllowed(relationGraphOf(Equipment), ['tags.payments']);
+		expect(load).toThrow(ForbiddenException);
+
+		granted = [PermissionsEnum.ORG_PAYMENT_VIEW];
+		expect(load).toThrow(ForbiddenException);
+	});
+
 	it('leaves the relations the screens load on these rows alone', () => {
 		const loaded: Array<[Function, string[]]> = [
 			[Tag, ['tagType', 'organizationTeam']],
@@ -115,13 +124,22 @@ describe('records reached from a row every member reads', () => {
 		}
 	});
 
+	// An activity points at its employee and a time log at its team, a screenshot at its time slot, with no list on the
+	// employee or the team: nothing loads under these names, nor under others. They take effect if a list is added.
+	const NOT_DECLARED_YET = [
+		'Employee.activities',
+		'Employee.screenshots',
+		'OrganizationTeam.timeLogs',
+		'OrganizationTeam.activities'
+	];
+
 	it('names only relations the entities declare', () => {
 		const declared = new Set(relationEdges().map(({ from, property }) => `${from}.${property}`));
 		const gated = Object.entries(TRACKED_DATA_SENSITIVE_RELATIONS).flatMap(([entity, relations]) =>
 			Object.keys(relations).map((relation) => `${entity}.${relation}`)
 		);
 
-		expect(gated.filter((relation) => !declared.has(relation))).toEqual([]);
+		expect(gated.filter((relation) => !declared.has(relation))).toEqual(NOT_DECLARED_YET);
 	});
 
 	it('gates every relation that lands on a candidate from outside the hiring records', () => {
