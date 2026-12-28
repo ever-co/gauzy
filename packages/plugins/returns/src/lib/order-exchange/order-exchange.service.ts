@@ -7,7 +7,7 @@ import {
 	Optional
 } from '@nestjs/common';
 import { DecimalString, ID } from '@gauzy/contracts';
-import { Money, RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext, SequenceService } from '@gauzy/core';
 import {
 	IOrderExchangeLineInput,
 	IOrderFulfillmentPort,
@@ -22,6 +22,7 @@ import { MikroOrmOrderExchangeRepository } from './repository/mikro-orm-order-ex
 import { TypeOrmOrderExchangeRepository } from './repository/type-orm-order-exchange.repository';
 import { conditionalWriteLanded } from '../returns-conditional-write';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_REFERENCES } from '../returns.references';
 
 /** The series key exchanges are numbered from. */
 const EXCHANGE_NUMBER_KEY = 'EXCHANGE';
@@ -70,6 +71,7 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 	 *
 	 * @param entity The exchange to create, with its outbound lines.
 	 * @returns The created exchange, with its lines.
+	 * @throws ForbiddenException when the order belongs to another tenant.
 	 */
 	public async create(
 		entity: Partial<OrderExchange> & { lines?: IOrderExchangeLineInput[] }
@@ -89,6 +91,13 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 		if (!lines.length) {
 			throw new BadRequestException('An exchange needs at least one outbound line.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderExchangeRepository.manager,
+			header,
+			ORDER_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 

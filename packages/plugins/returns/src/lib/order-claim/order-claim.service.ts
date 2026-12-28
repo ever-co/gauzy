@@ -10,7 +10,7 @@ import {
 	Optional
 } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
-import { Money, RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext, SequenceService } from '@gauzy/core';
 import {
 	IOrderClaimLineInput,
 	IOrderTotalsPort,
@@ -30,6 +30,7 @@ import { MikroOrmOrderClaimRepository } from './repository/mikro-orm-order-claim
 import { TypeOrmOrderClaimRepository } from './repository/type-orm-order-claim.repository';
 import { conditionalWriteLanded } from '../returns-conditional-write';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_REFERENCES } from '../returns.references';
 
 /** The series key claims are numbered from. */
 const CLAIM_NUMBER_KEY = 'CLAIM';
@@ -83,6 +84,7 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 	 *
 	 * @param entity The claim to create, with its claimed lines.
 	 * @returns The created claim, with its lines.
+	 * @throws ForbiddenException when the order belongs to another tenant.
 	 */
 	public async create(entity: Partial<OrderClaim> & { lines?: IOrderClaimLineInput[] }): Promise<OrderClaim> {
 		const tenantId = RequestContext.currentTenantId();
@@ -100,6 +102,13 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 		if (!lines.length) {
 			throw new BadRequestException('A claim needs at least one line.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderClaimRepository.manager,
+			header,
+			ORDER_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 

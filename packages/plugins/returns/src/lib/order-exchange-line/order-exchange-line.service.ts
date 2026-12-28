@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException, Optional } 
 import { FindOptionsWhere, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { Money, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext } from '@gauzy/core';
 import {
 	IOrderExchangeLineInput,
 	IOrderFulfillmentPort,
@@ -17,6 +17,7 @@ import { OrderExchangeLine } from './order-exchange-line.entity';
 import { MikroOrmOrderExchangeLineRepository } from './repository/mikro-orm-order-exchange-line.repository';
 import { TypeOrmOrderExchangeLineRepository } from './repository/type-orm-order-exchange-line.repository';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_EXCHANGE_LINE_REFERENCES } from '../returns.references';
 import { changedMembers } from '../returns-line-changes';
 
 /** The exchange statuses in which its outbound line set may still be written. */
@@ -79,6 +80,7 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 	 * @returns The written lines.
 	 * @throws BadRequestException when the exchange is not editable, or when a replacement price
 	 * cannot be resolved.
+	 * @throws ForbiddenException when a line names an order line of another tenant.
 	 */
 	public async replaceLines(exchangeId: ID, inputs: IOrderExchangeLineInput[]): Promise<OrderExchangeLine[]> {
 		const exchange = await this.readEditableExchange(exchangeId);
@@ -86,6 +88,8 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 		if (!Array.isArray(inputs) || inputs.length === 0) {
 			throw new BadRequestException('An exchange needs at least one outbound line.');
 		}
+
+		await this.assertReferencesNotForeign(inputs);
 
 		const fulfilled = await this.readFulfilledLines(exchange.orderId);
 		const priced = inputs.map((input) => this.price(input, fulfilled, exchange.currency));
@@ -122,9 +126,12 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 	 * @param entity The line to add.
 	 * @returns The created line.
 	 * @throws BadRequestException when the exchange is not editable, or when its price cannot be resolved.
+	 * @throws ForbiddenException when the line names an order line of another tenant.
 	 */
 	public async create(entity: Partial<OrderExchangeLine>): Promise<OrderExchangeLine> {
 		const exchange = await this.readEditableExchange(entity.exchangeId);
+		await this.assertReferencesNotForeign(entity);
+
 		const fulfilled = await this.readFulfilledLines(exchange.orderId);
 		const priced = this.price(entity as IOrderExchangeLineInput, fulfilled, exchange.currency);
 
@@ -144,6 +151,7 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 	 * @param changes The members to change.
 	 * @returns What the platform's update answers.
 	 * @throws BadRequestException when the exchange is not editable, or when its price cannot be resolved.
+	 * @throws ForbiddenException when the change names an order line of another tenant.
 	 */
 	public async update(
 		criteria: string | FindOptionsWhere<OrderExchangeLine>,
@@ -151,6 +159,8 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 	): Promise<OrderExchangeLine | UpdateResult> {
 		const id = typeof criteria === 'string' ? criteria : (criteria.id as ID);
 		const line = await this.findOneByIdString(id);
+
+		await this.assertReferencesNotForeign(changes);
 
 		if (!changedMembers(line, changes, PRICED_MEMBERS).length) {
 			return await super.update(criteria, changes);
@@ -165,6 +175,19 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 		const { quantity, unitPrice } = this.price(edited as IOrderExchangeLineInput, fulfilled, exchange.currency);
 
 		return await super.update(criteria, { ...changes, quantity, unitPrice });
+	}
+
+	/**
+	 * @param written The lines, or the change of one, as the caller stated them.
+	 * @throws ForbiddenException when one names an order line of another tenant.
+	 */
+	private async assertReferencesNotForeign(written: unknown): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderExchangeLineRepository.manager,
+			written,
+			ORDER_EXCHANGE_LINE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

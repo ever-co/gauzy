@@ -127,6 +127,8 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in returns-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
