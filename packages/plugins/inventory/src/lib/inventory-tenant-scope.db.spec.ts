@@ -830,6 +830,46 @@ describe('inventory domain verbs keep to the caller’s tenant (DB-backed, two t
 			expect((await h.adjustments.cancel(canceled.id)).status).toBe(StockAdjustmentStatus.CANCELED);
 			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 6, reservedQuantity: 0 });
 		});
+
+		it('a movement hook that refuses takes the whole instruction back, with what other hooks wrote', async () => {
+			const draft = await draftOf(TENANT_A, ORG_A, WAREHOUSE_A, VARIANT_A);
+			await h.dataSource.query('CREATE TABLE "hook_row" ("movementId" varchar NOT NULL)');
+			let refuses = true;
+			const engine = new StockLevelService(h.dataSource, [
+				{
+					after: async ({ movementId }, manager) => {
+						await manager.query('INSERT INTO "hook_row" ("movementId") VALUES (?)', [movementId]);
+					}
+				},
+				{
+					after: async () => {
+						if (refuses) {
+							throw new Error('refused by another package');
+						}
+					}
+				}
+			]);
+			const adjustments = new StockAdjustmentService(
+				h.dataSource.getRepository(StockAdjustment) as any,
+				undefined as any,
+				undefined as any,
+				engine
+			);
+
+			await expect(adjustments.apply(draft.id)).rejects.toThrow('refused by another package');
+
+			expect((await h.row('stock_adjustment', draft.id))?.status).toBe(StockAdjustmentStatus.DRAFT);
+			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 10, reservedQuantity: 0 });
+			expect(await h.countOf('stock_movement')).toBe(0);
+			expect(await h.countOf('hook_row')).toBe(0);
+
+			refuses = false;
+			await adjustments.apply(draft.id);
+
+			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 6, reservedQuantity: 0 });
+			expect(await h.countOf('stock_movement')).toBe(1);
+			expect(await h.countOf('hook_row')).toBe(1);
+		});
 	});
 
 	/*
