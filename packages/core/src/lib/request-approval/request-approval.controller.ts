@@ -1,4 +1,4 @@
-import { CrudController } from './../core/crud';
+import { BaseQueryDTO, CrudController } from './../core/crud';
 import { RequestApproval } from './request-approval.entity';
 import { RequestApprovalService } from './request-approval.service';
 import {
@@ -12,6 +12,7 @@ import {
 import { Query, HttpStatus, UseGuards, Get, Post, Body, HttpCode, Put, Param, Controller, Delete, UsePipes } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { FindOptionsWhere } from 'typeorm';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { Permissions } from './../shared/decorators';
 import { RequestApprovalStatusCommand } from './commands';
@@ -27,6 +28,44 @@ export class RequestApprovalController extends CrudController<RequestApproval> {
 		private readonly commandBus: CommandBus
 	) {
 		super(requestApprovalService);
+	}
+
+	/**
+	 * Counts the requests.
+	 *
+	 * Overrides the inherited `CrudController.getCount()` route only to state the read grant the list states,
+	 * `REQUEST_APPROVAL_VIEW`. The GraphQL field that mirrors it states the same.
+	 *
+	 * @param options The criterion, forwarded to the base route.
+	 * @returns How many requests match.
+	 */
+	@ApiOperation({ summary: 'Get total record count' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Total record count retrieved successfully' })
+	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
+	@Get('count')
+	async getCount(@Query() options?: FindOptionsWhere<RequestApproval>): Promise<number | void> {
+		return await super.getCount(options);
+	}
+
+	/**
+	 * Pages through the requests.
+	 *
+	 * Overrides the inherited `CrudController.pagination()` route only to state the read grant the list states,
+	 * `REQUEST_APPROVAL_VIEW`.
+	 *
+	 * @param filter The page and the criterion, forwarded to the base route.
+	 * @param options The inherited options, forwarded to the base route.
+	 * @returns One page of requests.
+	 */
+	@ApiOperation({ summary: 'Get paginated records' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Records retrieved successfully' })
+	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
+	@Get('pagination')
+	async pagination(
+		@Query() filter?: BaseQueryDTO<RequestApproval>,
+		...options: any[]
+	): Promise<IPagination<RequestApproval> | undefined> {
+		return await super.pagination(filter, ...options);
 	}
 
 	/**
@@ -135,6 +174,26 @@ export class RequestApprovalController extends CrudController<RequestApproval> {
 		const { relations = [], findInput = {} } = data ?? {};
 
 		return this.requestApprovalService.findAllRequestApprovals({ relations }, findInput);
+	}
+
+	/**
+	 * Reads one request.
+	 *
+	 * Overrides the inherited `CrudController.findById()` route only to state the read grant the list states,
+	 * `REQUEST_APPROVAL_VIEW`. The GraphQL field that mirrors it states the same. It is declared after `count` and
+	 * `pagination` so that `:id` does not shadow them.
+	 *
+	 * @param id The request to read.
+	 * @param options The inherited options, forwarded to the base route.
+	 * @returns The request.
+	 */
+	@ApiOperation({ summary: 'Find record by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Record retrieved successfully' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Record not found' })
+	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
+	@Get(':id')
+	async findById(@Param('id', UUIDValidationPipe) id: ID, ...options: any[]): Promise<RequestApproval> {
+		return await super.findById(id, ...options);
 	}
 
 	/**
