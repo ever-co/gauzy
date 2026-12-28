@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
-import { FindManyOptions, FindOptionsOrder, FindOptionsWhere, Not } from 'typeorm';
+import { FindManyOptions, FindOptionsOrder, FindOptionsWhere, In, Not } from 'typeorm';
 import {
 	ActionTypeEnum,
 	ActorTypeEnum,
@@ -20,6 +20,7 @@ import {
 	generateActivityLogDescription,
 	serializeActivityLogForSqlite
 } from './activity-log.helper';
+import { historyKindsReadByGrant, isHistoryReadByGrant } from './activity-log-read-access';
 import { ActivityLogEvent } from './events/activity-log.event';
 import { GetActivityLogsDTO, allowedOrderDirections, allowedOrderFields } from './dto/get-activity-logs.dto';
 import { ActivityLog } from './activity-log.entity';
@@ -106,13 +107,22 @@ export class ActivityLogService extends TenantAwareCrudService<ActivityLog> {
 			return { items: [], total: 0 };
 		}
 
+		let entityCondition: FindOptionsWhere<ActivityLog>['entity'] = entity ?? Not(BaseEntityEnum.TimeLog);
+		if (isHistoryReadByGrant()) {
+			const kinds = historyKindsReadByGrant(entityId).filter((kind) => !entity || kind === entity);
+			if (kinds.length === 0) {
+				return { items: [], total: 0 };
+			}
+			entityCondition = In(kinds);
+		}
+
 		// Define order option
 		const orderOption: FindOptionsOrder<ActivityLog> = { [orderField]: orderDirection };
 
 		// Build the 'where' condition using concise syntax
 		const where: FindOptionsWhere<ActivityLog> = {
 			...(organizationId && { organizationId }),
-			entity: entity ?? Not(BaseEntityEnum.TimeLog),
+			entity: entityCondition,
 			...(entityId && { entityId }),
 			...(action && { action }),
 			...(isNotNullOrUndefined(actorType) && { actorType }),
