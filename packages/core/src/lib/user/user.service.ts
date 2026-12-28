@@ -76,6 +76,7 @@ import {
 	magicCodeClaimWhere
 } from '../shared/single-use/claim-criteria';
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
+import { awaitingOwnerToken, holdsProvenAddress } from '../auth/proven-address';
 import {
 	detachEmployeeReferences,
 	detachUserReferences,
@@ -715,6 +716,13 @@ export class UserService extends TenantAwareCrudService<User> {
 				for (const column of ['email', ...Object.keys(UNCONFIRMED_EMAIL_STATE)]) {
 					delete entity[column];
 				}
+			}
+
+			// Somebody else now knows the password of this account, so signing in to it no longer says the person holds
+			// the address: the account works as before, and its owner confirms the address again to reach their others.
+			const isPasswordSetByAnother = !!entity['hash'] && String(currentUserId) !== String(id);
+			if (isPasswordSetByAnother && !emailChanged && holdsProvenAddress(user)) {
+				entity.emailToken = awaitingOwnerToken();
 			}
 
 			// A removed photo falls back to the placeholder a user created without one has (their initial).
