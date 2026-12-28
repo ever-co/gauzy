@@ -473,7 +473,7 @@ export enum AnalyticDimensionSourceKind {
 	TAG_TYPE = 'TAG_TYPE'
 }
 
-/** An axis an organization analyses its figures by: cost center, project, team, region. */
+/** An axis an organization analyzes its figures by: cost center, project, team, region. */
 export interface IAnalyticDimension extends IBasePerTenantAndOrganizationEntityModel {
 	code: string;
 	name: string;

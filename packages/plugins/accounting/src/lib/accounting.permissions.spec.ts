@@ -21,7 +21,7 @@ const KEYS = [
 ];
 
 describe('accounting permissions', () => {
-	it('contributes the thirteen keys through the plugin, each labelled, grouped and described', () => {
+	it('contributes the thirteen keys through the plugin, each labeled, grouped and described', () => {
 		expect(getPermissionsFromPlugins([AccountingPlugin])).toEqual(ACCOUNTING_PERMISSION_CONTRIBUTIONS);
 		expect(ACCOUNTING_PERMISSION_CONTRIBUTIONS.map((contribution) => contribution.value)).toEqual(KEYS);
 		expect(Object.entries(AccountingPermissions)).toEqual(KEYS.map((key) => [key, key]));

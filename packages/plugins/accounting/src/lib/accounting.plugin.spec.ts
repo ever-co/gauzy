@@ -9,6 +9,7 @@ jest.mock('@gauzy/config', () => ({
 
 import 'reflect-metadata';
 import { GLOBAL_MODULE_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
+import { Test } from '@nestjs/testing';
 import { FeatureEnum } from '@gauzy/contracts';
 import {
 	getEntitiesFromPlugins,
@@ -84,6 +85,20 @@ describe('AccountingPlugin', () => {
 		expect(metadataOf(MODULE_METADATA.CONTROLLERS)).toEqual([]);
 		expect(metadataOf(MODULE_METADATA.PROVIDERS)).toEqual([]);
 		expect(metadataOf(MODULE_METADATA.EXPORTS)).toEqual([]);
+	});
+});
+
+describe('the plugin classes as Nest modules', () => {
+	it.each([
+		['the API', AccountingPlugin],
+		['the worker', AccountingSchedulePlugin]
+	])('starts in %s', async (_host, plugin) => {
+		const application = await Test.createTestingModule({ imports: [plugin] }).compile();
+
+		await expect(application.init()).resolves.toBeDefined();
+		expect(application.get(plugin)).toBeInstanceOf(plugin);
+
+		await application.close();
 	});
 });
 
