@@ -70,16 +70,19 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 				parentId: parentSubscriptionId,
 				subscriberId: In(userIds),
 				tenantId
-			},
-			select: ['subscriberId']
+			}
 		});
 
 		const existingUserIds = new Set(existingChildren.map((child) => child.subscriberId));
 		const newUserIds = userIds.filter((userId) => !existingUserIds.has(userId));
 
-		if (newUserIds.length === 0) {
-			return [];
-		}
+		// A revoked user keeps a cancelled child, and a user holds one subscription per plugin (unique index): assigning
+		// them again takes that child back into use
+		const restoredChildren = await Promise.all(
+			existingChildren
+				.filter((child) => child.status === PluginSubscriptionStatus.CANCELLED)
+				.map((child) => this.restoreChildSubscription(child, parent))
+		);
 
 		// Create child subscriptions in parallel (create() already persists)
 		const createdChildren = await Promise.all(
@@ -107,9 +110,37 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			)
 		);
 
-		this.logger.log(`Created ${createdChildren.length} child subscriptions for parent ${parentSubscriptionId}`);
+		this.logger.log(
+			`Created ${createdChildren.length} and restored ${restoredChildren.length} child subscriptions for parent ${parentSubscriptionId}`
+		);
 
-		return createdChildren;
+		return [...createdChildren, ...restoredChildren];
+	}
+
+	/**
+	 * Takes a cancelled child subscription back into use, on the terms its parent has now.
+	 *
+	 * @param child - The cancelled child
+	 * @param parent - Its parent
+	 * @returns The restored child
+	 */
+	private async restoreChildSubscription(
+		child: PluginSubscription,
+		parent: PluginSubscription
+	): Promise<PluginSubscription> {
+		const { revokedAt, revokedBy, ...metadata } = child.metadata ?? {};
+		const terms = {
+			status: parent.status,
+			planId: parent.planId ?? null,
+			startDate: new Date(),
+			endDate: parent.endDate ?? null,
+			trialEndDate: parent.trialEndDate ?? null,
+			cancelledAt: null,
+			cancellationReason: null,
+			metadata: { ...metadata, assignedAt: new Date().toISOString() } as any
+		};
+		await this.update(child.id, terms);
+		return Object.assign(child, terms);
 	}
 
 	/**

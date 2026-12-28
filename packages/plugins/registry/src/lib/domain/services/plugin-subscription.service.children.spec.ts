@@ -81,4 +81,31 @@ describe('the subscriptions of the users a plugin is assigned to', () => {
 
 		await expect(revoke('user-1')).resolves.toEqual([]);
 	});
+
+	// The cancelled child used to count as an assignment: nothing was created, and the user got no access.
+	it('come back when a revoked user is assigned again', async () => {
+		const { assign, revoke, rows } = childrenOf(ACTIVE);
+		await assign('user-1');
+		await revoke('user-1');
+
+		await expect(assign('user-1', 'user-2')).resolves.toHaveLength(2);
+
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toMatchObject({
+			subscriberId: 'user-1',
+			status: ACTIVE,
+			planId: 'plan-1',
+			cancelledAt: null,
+			cancellationReason: null
+		});
+		expect(rows[0].metadata.revokedAt).toBeUndefined();
+	});
+
+	it('are left alone when the user is still assigned', async () => {
+		const { assign, rows } = childrenOf(ACTIVE);
+		await assign('user-1');
+
+		await expect(assign('user-1')).resolves.toEqual([]);
+		expect(rows).toHaveLength(1);
+	});
 });
