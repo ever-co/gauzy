@@ -18,8 +18,6 @@ export class FiverrStrategy extends PassportStrategy(Strategy, 'fiverr') {
 	 */
 	async validate(profile: any, done: (error: any, user?: any) => void) {
 		try {
-			console.log('Fiverr OAuth validate:', profile);
-
 			// Ensure session strategy exists before modifying
 			if (passport['_strategies'].session) {
 				passport['_strategies'].session.role_name = '';
