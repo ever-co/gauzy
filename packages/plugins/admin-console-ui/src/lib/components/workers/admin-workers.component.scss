@@ -1,0 +1,26 @@
+@use '../../styles/console' as *;
+
+.served {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+}
+
+summary {
+  width: fit-content;
+  border-radius: 0.125rem;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+}
+
+details[open] summary {
+  margin-bottom: 0.5rem;
+}

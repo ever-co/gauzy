@@ -405,12 +405,16 @@ export class Store {
 		});
 	}
 
-	/*
+	/**
 	 * Check features are enabled/disabled for tenant organization
+	 *
+	 * @param feature The feature code.
+	 * @param organizationToggles The organization's own toggles, which count before the tenant's; the loaded ones of the
+	 * selected organization when left out.
 	 */
-	hasFeatureEnabled(feature: FeatureEnum) {
+	hasFeatureEnabled(feature: FeatureEnum, organizationToggles?: ReadonlyArray<IFeatureOrganization>) {
 		const { featureTenant = [], featureOrganizations = [], featureToggles = [] } = this.appQuery.getValue();
-		const filtered = uniq([...featureOrganizations, ...featureTenant], (x) => x.featureId);
+		const filtered = uniq([...(organizationToggles ?? featureOrganizations), ...featureTenant], (x) => x.featureId);
 
 		const unleashToggle = featureToggles.find((toggle) => toggle.name === feature && toggle.enabled === false);
 		if (unleashToggle) {

@@ -114,6 +114,37 @@ describe('tax — a row of another organization of the tenant', () => {
 			expect(updated).not.toHaveBeenCalled();
 		});
 
+		it('keeps the parts and the regime rows an admin writes in the organization of their rate and regime', async () => {
+			jest.spyOn(RequestContext, 'hasRoles').mockImplementation((roles: RolesEnum[]) =>
+				roles.includes(RolesEnum.ADMIN)
+			);
+			storedIn(OTHER_ORG);
+			const inserted: Array<Record<string, unknown>> = [];
+			const find = jest.fn<Promise<unknown[]>, [{ where: Record<string, unknown> }]>(async () => []);
+			const manager = { insert: async (_entity: unknown, row: Record<string, unknown>) => inserted.push(row) };
+			const repository = {
+				find,
+				manager: { transaction: async (work: (manager: unknown) => Promise<void>) => await work(manager) }
+			};
+			const rates = { find: jest.fn(async () => [{ id: 'rate' }]) };
+			const parts = new TaxRatePartService(repository as never, {} as never);
+			const members = new TaxRegimeRateService(repository as never, {} as never);
+			const regimes = new TaxRegimeService({} as never, {} as never, members, rates as never);
+			const service = new TaxRateService({} as never, {} as never, {} as never, parts, regimes);
+
+			await service.setParts('rate', [
+				{ sequence: 1, partType: 'TAX', factorPercent: 100, baseFactor: 1 }
+			] as never);
+			await regimes.setRates('regime', ['rate']);
+
+			expect(inserted.map(({ organizationId }) => organizationId)).toEqual([OTHER_ORG, OTHER_ORG]);
+			expect(rates.find).toHaveBeenCalledWith(
+				expect.objectContaining({ where: expect.objectContaining({ organizationId: OTHER_ORG }) })
+			);
+			// What the write answers is read back from there too.
+			expect(find.mock.calls.filter(([{ where }]) => where['organizationId'] === OTHER_ORG)).toHaveLength(2);
+		});
+
 		it('does not retire another organization’s rate', async () => {
 			storedIn(OTHER_ORG);
 			// The statement the retirement would issue once the row is found: the kernel's own soft delete

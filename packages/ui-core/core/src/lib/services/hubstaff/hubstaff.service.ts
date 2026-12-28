@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, BehaviorSubject, forkJoin, debounceTime } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { switchMap, tap } from 'rxjs/operators';
@@ -7,8 +7,14 @@ import { clone } from 'underscore';
 import moment from 'moment';
 import {
 	IIntegrationTenant,
+	ID,
 	IHubstaffOrganization,
 	IHubstaffProject,
+	IHubstaffRun,
+	IHubstaffRunPage,
+	IHubstaffRunStartInput,
+	IHubstaffSyncOptionsInput,
+	IHubstaffSyncState,
 	IIntegrationEntitySetting,
 	IIntegrationMap,
 	IntegrationEntity,
@@ -17,6 +23,13 @@ import {
 } from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import { environment } from '@gauzy/ui-config';
+import { HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION } from '../../interceptors/hubstaff-token-interceptor';
+
+/** How the page wants an expired authorization told by the requests that read Hubstaff. */
+export interface IHubstaffReadOptions {
+	/** The page tells it: the user is not sent to authorize again. */
+	staysOnExpiredAuthorization?: boolean;
+}
 
 const TODAY = new Date();
 
@@ -132,10 +145,12 @@ export class HubstaffService {
 	 * page never holds or sends one.
 	 *
 	 * @param integrationId The connection.
+	 * @param options How an expired authorization is told.
 	 */
-	getOrganizations(integrationId: string): Observable<IHubstaffOrganization[]> {
+	getOrganizations(integrationId: string, options?: IHubstaffReadOptions): Observable<IHubstaffOrganization[]> {
 		return this._http.get<IHubstaffOrganization[]>(`${API_PREFIX}/integration/hubstaff/organizations`, {
-			params: toParams({ integrationId })
+			params: toParams({ integrationId }),
+			...this._readContext(options)
 		});
 	}
 
@@ -144,14 +159,91 @@ export class HubstaffService {
 	 *
 	 * @param hubstaffOrganizationId The Hubstaff organization.
 	 * @param integrationId The connection.
+	 * @param options How an expired authorization is told.
 	 */
-	getProjects(hubstaffOrganizationId: string, integrationId: string): Observable<IHubstaffProject[]> {
+	getProjects(
+		hubstaffOrganizationId: string,
+		integrationId: string,
+		options?: IHubstaffReadOptions
+	): Observable<IHubstaffProject[]> {
 		return this._http.get<IHubstaffProject[]>(
 			`${API_PREFIX}/integration/hubstaff/projects/${hubstaffOrganizationId}`,
 			{
-				params: toParams({ integrationId })
+				params: toParams({ integrationId }),
+				...this._readContext(options)
 			}
 		);
+	}
+
+	/** Marks a request whose page tells an expired authorization itself; any other request is left as it is. */
+	private _readContext(options?: IHubstaffReadOptions): { context?: HttpContext } {
+		return options?.staysOnExpiredAuthorization
+			? { context: new HttpContext().set(HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION, true) }
+			: {};
+	}
+
+	/**
+	 * A connection's sync options, whether Hubstaff still accepts its authorization, and how far its last run read.
+	 * Like the routes of the runs, it answers `404` where Hubstaff sync runs are off.
+	 *
+	 * @param integrationId The connection.
+	 */
+	getSyncState(integrationId: ID): Observable<IHubstaffSyncState> {
+		return this._http.get<IHubstaffSyncState>(this._connectionUrl(integrationId, 'sync-state'));
+	}
+
+	/**
+	 * Changes a connection's sync options; what is left out keeps its value.
+	 *
+	 * @param integrationId The connection.
+	 * @param options The options to change.
+	 */
+	updateSyncOptions(integrationId: ID, options: IHubstaffSyncOptionsInput): Observable<IHubstaffSyncState> {
+		return this._http.put<IHubstaffSyncState>(this._connectionUrl(integrationId, 'sync-state'), options);
+	}
+
+	/** A key to start a run with: the start sent again with it, because its answer was lost, starts no second run. */
+	newRunKey(): string {
+		return uuid();
+	}
+
+	/**
+	 * Starts a run of a connection's sync, which goes on after the answer.
+	 *
+	 * @param integrationId The connection.
+	 * @param input What the run imports.
+	 * @param idempotencyKey See `newRunKey`. The server keeps its answer, a refusal too, for the key.
+	 */
+	startRun(integrationId: ID, input: IHubstaffRunStartInput, idempotencyKey: string): Observable<IHubstaffRun> {
+		return this._http.post<IHubstaffRun>(this._connectionUrl(integrationId, 'runs'), input, {
+			headers: { 'Idempotency-Key': idempotencyKey }
+		});
+	}
+
+	/**
+	 * A page of a connection's runs, newest first.
+	 *
+	 * @param integrationId The connection.
+	 * @param cursor The `nextCursor` of the page before; none for the first page.
+	 */
+	getRuns(integrationId: ID, cursor?: string): Observable<IHubstaffRunPage> {
+		return this._http.get<IHubstaffRunPage>(this._connectionUrl(integrationId, 'runs'), {
+			params: cursor ? { cursor } : {}
+		});
+	}
+
+	/** A run: where it is, what it imported, what it left and why. */
+	getRun(integrationId: ID, runId: ID): Observable<IHubstaffRun> {
+		return this._http.get<IHubstaffRun>(this._connectionUrl(integrationId, `runs/${runId}`));
+	}
+
+	/** Asks a live run to stop; what it imported is kept. */
+	cancelRun(integrationId: ID, runId: ID): Observable<IHubstaffRun> {
+		return this._http.post<IHubstaffRun>(this._connectionUrl(integrationId, `runs/${runId}/cancel`), {});
+	}
+
+	private _connectionUrl(integrationId: ID, path: string): string {
+		return `${API_PREFIX}/integration/hubstaff/${integrationId}/${path}`;
 	}
 
 	/**

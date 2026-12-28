@@ -1,0 +1,93 @@
+<form (ngSubmit)="confirm()">
+	<nb-card
+		class="dialog"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="returns-action-title"
+		data-test="action-dialog"
+	>
+		<nb-card-header>
+			<h5 id="returns-action-title">{{ question.titleKey | translate: question.params }}</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<p data-test="message">{{ words().messageKey! | translate: words().params }}</p>
+			@if (question.amount; as asked) {
+				<div class="field">
+					<label for="returns-action-amount">{{ asked.labelKey | translate }} ({{ asked.currency }})</label>
+					<input
+						#amountField
+						nbInput
+						fullWidth
+						id="returns-action-amount"
+						name="amount"
+						type="text"
+						inputmode="decimal"
+						autocomplete="off"
+						data-test="amount"
+						aria-describedby="returns-action-amount-note"
+						[attr.aria-invalid]="amountMissing()"
+						[readOnly]="attempt.fixed()"
+						[ngModel]="amount()"
+						(ngModelChange)="amount.set($event)"
+					/>
+					<p id="returns-action-amount-note" class="note" aria-live="polite">
+						@if (amountMissing()) {
+							<span class="missing" data-test="amount-missing">{{
+								'RETURNS.DIALOG.AMOUNT_REQUIRED' | translate
+							}}</span>
+						} @else {
+							<span data-test="amount-in-words">{{ amountInWords() }}</span>
+						}
+					</p>
+				</div>
+			}
+			@if (question.text; as asked) {
+				<div class="field">
+					<label for="returns-action-text">{{ asked.labelKey | translate }}</label>
+					<textarea
+						#textField
+						nbInput
+						fullWidth
+						id="returns-action-text"
+						name="text"
+						rows="3"
+						data-test="text"
+						aria-describedby="returns-action-replaces returns-action-text-note"
+						[attr.aria-invalid]="textMissing()"
+						[attr.aria-required]="!!asked.requiredKey"
+						[maxlength]="asked.maxLength"
+						[readOnly]="attempt.fixed()"
+						[ngModel]="text()"
+						(ngModelChange)="text.set($event)"
+					></textarea>
+					@if (words().replaces; as replaced) {
+						<p id="returns-action-replaces" class="replaces" data-test="replaces">
+							{{ 'RETURNS.DIALOG.REPLACES' | translate: { text: replaced } }}
+						</p>
+					}
+					<p id="returns-action-text-note" class="note" aria-live="polite">
+						@if (textMissing()) {
+							<span class="missing" data-test="text-missing">{{ asked.requiredKey! | translate }}</span>
+						}
+					</p>
+				</div>
+			}
+			<ngx-returns-problem [error]="attempt.problem()" [hintKey]="attempt.hintKey()"></ngx-returns-problem>
+		</nb-card-body>
+		<nb-card-footer class="dialog-actions">
+			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+				{{ 'RETURNS.DIALOG.BACK' | translate }}
+			</button>
+			<button
+				nbButton
+				size="small"
+				type="submit"
+				data-test="confirm"
+				[status]="question.danger ? 'danger' : 'primary'"
+				[ngxReturnsInactive]="attempt.inactive()"
+			>
+				{{ (attempt.saving() ? 'RETURNS.DIALOG.WORKING' : question.confirmKey) | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

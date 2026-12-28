@@ -1,0 +1,227 @@
+@let shown = values();
+@let wrong = problems();
+<section class="panel" data-test="term-form">
+	<h5>{{ (term() ? 'PURCHASING.TERMS.EDIT_TITLE' : 'PURCHASING.TERMS.NEW') | translate }}</h5>
+	<ngx-purchasing-error [error]="error()"></ngx-purchasing-error>
+	<div class="fields">
+		<div class="field">
+			<label for="term-vendor">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</label>
+			<ngx-purchasing-picker
+				inputId="term-vendor"
+				data-test="term-vendor"
+				[choices]="vendors()"
+				[value]="shown.vendorId"
+				[fallback]="term()?.vendor?.name ?? ''"
+				[disabled]="!!term()"
+				[invalid]="checked() && !shown.vendorId"
+				(valueChange)="pickVendor($event)"
+			></ngx-purchasing-picker>
+		</div>
+		<div class="field">
+			<label for="term-product">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</label>
+			<ngx-purchasing-picker
+				inputId="term-product"
+				data-test="term-product"
+				[choices]="variants()"
+				[value]="shown.variantId"
+				[fallback]="productName()"
+				[disabled]="!!term()"
+				[invalid]="checked() && !shown.variantId"
+				(valueChange)="change({ variantId: $event })"
+			></ngx-purchasing-picker>
+		</div>
+		<div class="field">
+			<label for="term-currency">{{ 'PURCHASING.FIELDS.CURRENCY' | translate }}</label>
+			<ngx-purchasing-picker
+				inputId="term-currency"
+				data-test="term-currency"
+				[choices]="currencies()"
+				[value]="shown.currency"
+				[fallback]="shown.currency ?? ''"
+				[disabled]="!!term()"
+				[invalid]="checked() && !shown.currency"
+				(valueChange)="change({ currency: $event })"
+			></ngx-purchasing-picker>
+		</div>
+		@if (!term()) {
+			<div class="field">
+				<label for="term-price-per">{{ 'PURCHASING.TERMS.PRICE_PER' | translate }}</label>
+				<nb-select
+					id="term-price-per"
+					data-test="term-price-per"
+					[selected]="shown.pricePer"
+					(selectedChange)="change({ pricePer: $event })"
+				>
+					<nb-option value="UNIT">{{ 'PURCHASING.TERMS.PER_UNIT' | translate }}</nb-option>
+					<nb-option value="PACK">{{ 'PURCHASING.TERMS.PER_PACK' | translate }}</nb-option>
+				</nb-select>
+			</div>
+		}
+		<div class="field">
+			<label for="term-price">{{
+				(shown.pricePer === 'PACK' ? 'PURCHASING.TERMS.PACK_PRICE' : 'PURCHASING.FIELDS.UNIT_COST') | translate
+			}}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="decimal"
+				id="term-price"
+				data-test="term-price"
+				[status]="checked() && wrong.has('price') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('price')"
+				[value]="shown.price"
+				(input)="change({ price: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-min">{{ 'PURCHASING.FIELDS.MIN_QUANTITY' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="decimal"
+				id="term-min"
+				data-test="term-min"
+				[status]="checked() && wrong.has('minQuantity') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('minQuantity')"
+				[value]="shown.minQuantity"
+				(input)="change({ minQuantity: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-pack-size">{{ 'PURCHASING.FIELDS.PACK_SIZE' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="decimal"
+				id="term-pack-size"
+				data-test="term-pack-size"
+				[status]="checked() && wrong.has('packSize') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('packSize')"
+				[value]="shown.packSize"
+				(input)="change({ packSize: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-pack-label">{{ 'PURCHASING.FIELDS.PACK_LABEL' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				maxlength="16"
+				id="term-pack-label"
+				data-test="term-pack-label"
+				[value]="shown.packLabel"
+				(input)="change({ packLabel: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-discount">{{ 'PURCHASING.FIELDS.DISCOUNT_PERCENT' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="decimal"
+				id="term-discount"
+				data-test="term-discount"
+				[status]="checked() && wrong.has('discount') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('discount')"
+				[value]="shown.discountPercent"
+				(input)="change({ discountPercent: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-lead">{{ 'PURCHASING.FIELDS.LEAD_TIME' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="numeric"
+				id="term-lead"
+				data-test="term-lead"
+				[status]="checked() && wrong.has('leadTime') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('leadTime')"
+				[value]="shown.leadTimeDays"
+				(input)="change({ leadTimeDays: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-tolerance">{{ 'PURCHASING.FIELDS.TOLERANCE' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="decimal"
+				id="term-tolerance"
+				data-test="term-tolerance"
+				[status]="checked() && wrong.has('tolerance') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('tolerance')"
+				[value]="shown.tolerancePercent"
+				(input)="change({ tolerancePercent: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-priority">{{ 'PURCHASING.FIELDS.PRIORITY' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				inputmode="numeric"
+				id="term-priority"
+				data-test="term-priority"
+				aria-describedby="term-priority-hint"
+				[status]="checked() && wrong.has('priority') ? 'danger' : 'basic'"
+				[attr.aria-invalid]="checked() && wrong.has('priority')"
+				[value]="shown.priority"
+				(input)="change({ priority: $any($event.target).value })"
+			/>
+			<p class="hint" id="term-priority-hint">{{ 'PURCHASING.TERMS.PRIORITY_HINT' | translate }}</p>
+		</div>
+		<div class="field">
+			<label for="term-code">{{ 'PURCHASING.FIELDS.VENDOR_CODE' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				maxlength="64"
+				id="term-code"
+				data-test="term-code"
+				[value]="shown.code"
+				(input)="change({ code: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-name">{{ 'PURCHASING.FIELDS.VENDOR_PRODUCT_NAME' | translate }}</label>
+			<input
+				nbInput
+				fullWidth
+				maxlength="255"
+				id="term-name"
+				data-test="term-name"
+				[value]="shown.name"
+				(input)="change({ name: $any($event.target).value })"
+			/>
+		</div>
+		<div class="field">
+			<label for="term-status">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</label>
+			<nb-select
+				id="term-status"
+				data-test="term-status"
+				[selected]="shown.status"
+				(selectedChange)="change({ status: $event })"
+			>
+				@for (status of statuses; track status) {
+					<nb-option [value]="status">{{ 'PURCHASING.STATUS.TERM.' + status | translate }}</nb-option>
+				}
+			</nb-select>
+		</div>
+	</div>
+
+	@if (term()?.startsAt || term()?.endsAt) {
+		<p class="hint" data-test="term-window">{{ 'PURCHASING.TERMS.WINDOW_KEPT' | translate }}</p>
+	}
+	@if (checked() && wrong.size) {
+		<p class="field-error" role="alert" data-test="term-problems">{{ 'PURCHASING.VALIDATION.TERM' | translate }}</p>
+	}
+	<div class="form-actions">
+		<button nbButton ghost type="button" data-test="term-dismiss" [disabled]="busy()" (click)="dismissed.emit()">
+			{{ 'PURCHASING.ACTIONS.DISMISS' | translate }}
+		</button>
+		<button nbButton status="primary" type="button" data-test="term-save" [disabled]="busy()" (click)="save()">
+			{{ 'BUTTONS.SAVE' | translate }}
+		</button>
+	</div>
+</section>

@@ -3,6 +3,7 @@ jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/
 
 import 'reflect-metadata';
 import { GLOBAL_MODULE_METADATA, GUARDS_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
+import { Test } from '@nestjs/testing';
 import { FEATURE_METADATA } from '@gauzy/constants';
 import { featureFlagsOf } from '@gauzy/common';
 import {
@@ -15,6 +16,8 @@ import { BusinessDocumentsModule } from './business-documents.module';
 import { BusinessDocumentsPlugin } from './business-documents.plugin';
 import { BusinessDocumentsFeatures } from './business-documents.features';
 import { BUSINESS_DOCUMENTS_SETTING_DEFAULTS, BusinessDocumentsSetting } from './business-documents.settings';
+import { FiscalLabelService } from './numbering/fiscal-label';
+import { BusinessDocumentTypeRegistry } from './registry/business-document-type.registry';
 
 type ControllerClass = { name: string; prototype: object };
 
@@ -84,11 +87,23 @@ describe('BusinessDocumentsPlugin', () => {
 		}
 	});
 
-	it("leaves the owners' numbering and statuses alone: no table, no subscriber, no provider, nothing global", () => {
+	it("leaves the owners' numbering and statuses alone: no table, no subscriber, nothing global, only the registry shared", () => {
 		expect(getEntitiesFromPlugins([BusinessDocumentsPlugin])).toEqual([]);
 		expect(getSubscribersFromPlugins([BusinessDocumentsPlugin])).toEqual([]);
 		expect(Reflect.getMetadata(GLOBAL_MODULE_METADATA, BusinessDocumentsModule)).toBeUndefined();
-		expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, BusinessDocumentsModule) ?? []).toEqual([]);
-		expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, BusinessDocumentsModule) ?? []).toEqual([]);
+		expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, BusinessDocumentsModule)).toEqual([
+			BusinessDocumentTypeRegistry,
+			FiscalLabelService
+		]);
+		expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, BusinessDocumentsModule)).toEqual([
+			BusinessDocumentTypeRegistry
+		]);
+	});
+
+	it('gives another module its registry, with no document type and no fiscal calendar bound', async () => {
+		const application = await Test.createTestingModule({ imports: [BusinessDocumentsModule] }).compile();
+
+		expect(application.get(BusinessDocumentTypeRegistry).list()).toEqual([]);
+		await application.close();
 	});
 });

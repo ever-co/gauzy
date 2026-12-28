@@ -729,6 +729,25 @@ describe('PurchaseOrderService — raising an order (doc 09 §9.2, doc 05 §16.1
 		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
 		expect(fixture.liveLines()).toEqual([]);
 	});
+
+	it('leaves neither a number nor an empty draft behind when a line is refused', async () => {
+		const fixture = orderFixture({ terms: [] });
+
+		await expect(
+			fixture.service.create({
+				vendorId: VENDOR,
+				warehouseId: WAREHOUSE,
+				currency: 'USD',
+				lines: [
+					{ variantId: VARIANT, quantity: '1' },
+					{ variantId: OTHER_VARIANT, quantity: '1' }
+				]
+			} as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+		expect(fixture.sequenceCalls).toEqual([]);
+		expect(fixture.tables.purchase_order).toEqual([]);
+		expect(fixture.tables.purchase_order_line).toEqual([]);
+	});
 });
 
 describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)', () => {
@@ -801,6 +820,24 @@ describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)
 
 		expect(amended.expectedAt).toEqual(first);
 		expect(fixture.liveLines('order-1')).toHaveLength(2);
+	});
+
+	it('keeps the lines and the totals of a draft whose new line set is refused', async () => {
+		const fixture = orderFixture({
+			orders: [orderRow('order-1', { subtotal: '20.000000', grandTotal: '20.000000' })],
+			lines: [lineRow('line-1')]
+		});
+
+		await expect(
+			fixture.service.update('order-1', {
+				lines: [
+					{ variantId: VARIANT, quantity: '3', unitCost: '10' },
+					{ variantId: OTHER_VARIANT, quantity: '1' }
+				]
+			} as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+		expect(fixture.liveLines('order-1')).toEqual([expect.objectContaining({ id: 'line-1' })]);
+		expect(fixture.order('order-1')).toMatchObject({ grandTotal: '20.000000', version: 1 });
 	});
 
 	it('withdraws the approval of a draft it amends, so the amended order is approved again before it is sent', async () => {

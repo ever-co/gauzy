@@ -56,6 +56,47 @@ describe('RedisHealthIndicator boot logging', () => {
 		expect(logs.lines.join('\n')).not.toContain(SECRET);
 	});
 
+	it('sends credentials with special characters as they are, and never logs them', async () => {
+		const password = 'p@ss:w/rd#1%';
+		const encodedPassword = 'p%40ss%3Aw%2Frd%231%25';
+		process.env.REDIS_ENABLED = 'true';
+		process.env.REDIS_HOST = 'cache.internal';
+		process.env.REDIS_PORT = '6379';
+		process.env.REDIS_USER = 'app@team';
+		process.env.REDIS_PASSWORD = password;
+
+		await bootIndicator();
+
+		expect(createClient).toHaveBeenCalledTimes(1);
+		// The client decodes the credentials of the URL, and takes the separate options as they are.
+		expect((createClient as jest.Mock).mock.calls[0][0]).toMatchObject({
+			url: `redis://app%40team:${encodedPassword}@cache.internal:6379`,
+			username: 'app@team',
+			password,
+			socket: { host: 'cache.internal', port: 6379 }
+		});
+		expect(logs.lines).toContain('REDIS_URL: redis://app%40team:***@cache.internal:6379');
+		expect(logs.lines.join('\n')).not.toContain(password);
+		expect(logs.lines.join('\n')).not.toContain(encodedPassword);
+	});
+
+	it('sends a password without a user name for the default user', async () => {
+		process.env.REDIS_ENABLED = 'true';
+		process.env.REDIS_HOST = 'cache.internal';
+		process.env.REDIS_PORT = '6379';
+		process.env.REDIS_USER = '';
+		process.env.REDIS_PASSWORD = SECRET;
+
+		await bootIndicator();
+
+		expect((createClient as jest.Mock).mock.calls[0][0]).toMatchObject({
+			url: `redis://:${SECRET}@cache.internal:6379`,
+			username: undefined,
+			password: SECRET
+		});
+		expect(logs.lines).toContain('REDIS_URL: redis://:***@cache.internal:6379');
+	});
+
 	it('never logs the password through the error path when REDIS_URL is malformed', async () => {
 		process.env.REDIS_ENABLED = 'true';
 		// A space in the host makes new URL() throw ERR_INVALID_URL, which carries the whole URL on error.input.

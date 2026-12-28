@@ -7,9 +7,11 @@ import {
 	Type,
 	UseInterceptors
 } from '@nestjs/common';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { defer, Observable } from 'rxjs';
+import { concatMap, map } from 'rxjs/operators';
+import { boundFieldAccessPolicy, recordTypeOfResource } from './field-access-policy';
 import { FieldVisibility } from './field-visibility.service';
+import { getApiQuerySchema } from './query-schema';
 import { collectVisibleWithFields, findWithheldField, readRequestedFields } from './visibility-metadata';
 
 /**
@@ -32,6 +34,10 @@ import { collectVisibleWithFields, findWithheldField, readRequestedFields } from
  * A GraphQL response is not projected here: a schema must not vary by caller, so the field stays
  * declared and resolves to `null` with a typed error through `FieldVisibility.guard`. The decisions
  * themselves are the same, which is what keeps the two surfaces from drifting.
+ *
+ * While a policy is bound to `FIELD_ACCESS_POLICY`, both directions also wait for its answer. A request body has no
+ * class yet when an interceptor sees it, so the record type of a write is the resource the controller declares with
+ * `@ApiResource`: a route whose fields take rules must be on a controller that declares one.
  */
 @Injectable()
 export class ResourceProjectionInterceptor implements NestInterceptor {
@@ -63,6 +69,10 @@ export class ResourceProjectionInterceptor implements NestInterceptor {
 
 		this.rejectGatedWrite(request);
 
+		if (boundFieldAccessPolicy()) {
+			return this.interceptWithPolicy(context, next);
+		}
+
 		return next.handle().pipe(
 			map((data: unknown) => {
 				this.rejectWithheldSelection(request, data);
@@ -70,6 +80,45 @@ export class ResourceProjectionInterceptor implements NestInterceptor {
 				return this.visibility.projectResponse(data);
 			})
 		);
+	}
+
+	/**
+	 * The same two directions while a field access policy is bound: the handler runs once the policy has let the body
+	 * through, and the response is served once it has decided about every row.
+	 *
+	 * @param context The execution context.
+	 * @param next The call handler.
+	 * @returns The projected response.
+	 */
+	private interceptWithPolicy(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+		const request = context.switchToHttp().getRequest();
+		const resource = getApiQuerySchema(context.getClass())?.resource;
+		const recordType = resource ? recordTypeOfResource(resource) : undefined;
+
+		return defer(() => this.rejectRefusedWrite(request, recordType)).pipe(
+			concatMap(() => next.handle()),
+			concatMap(async (data: unknown) => {
+				this.rejectWithheldSelection(request, data);
+
+				return this.visibility.projectResponse(data, { recordType, requested: requestedFields(request) });
+			})
+		);
+	}
+
+	/**
+	 * Refuses a body that carries a field the policy does not let the caller set.
+	 *
+	 * @param request The HTTP request.
+	 * @param recordType The record type the route writes, when its controller declares one.
+	 * @throws ApiException `403 PERMISSION_DENIED` naming the field, before the handler runs.
+	 */
+	private async rejectRefusedWrite(request: unknown, recordType?: string): Promise<void> {
+		const body = (request as { body?: unknown })?.body;
+		const refusals = await this.visibility.refusedWrites(Array.isArray(body) ? body : [body], recordType);
+
+		for (const refusal of refusals.values()) {
+			throw refusal;
+		}
 	}
 
 	/**
@@ -134,7 +183,7 @@ export class ResourceProjectionInterceptor implements NestInterceptor {
 	 * `details.requiredPermission`.
 	 */
 	private rejectWithheldSelection(request: unknown, data: unknown): void {
-		const paths = readRequestedFields((request as { apiQuery?: { fields?: unknown } })?.apiQuery?.fields);
+		const paths = requestedFields(request);
 
 		if (paths.length === 0) {
 			return;
@@ -176,6 +225,16 @@ export class ResourceProjectionInterceptor implements NestInterceptor {
  * @returns The method decorator.
  */
 export const ProjectedResponse = (): MethodDecorator => UseInterceptors(ResourceProjectionInterceptor);
+
+/**
+ * The field paths a request asked for by name.
+ *
+ * @param request The HTTP request.
+ * @returns The paths, empty when it named none.
+ */
+function requestedFields(request: unknown): readonly string[] {
+	return readRequestedFields((request as { apiQuery?: { fields?: unknown } })?.apiQuery?.fields);
+}
 
 /**
  * Whether a body supplies a property.

@@ -1,0 +1,52 @@
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  padding: 1rem;
+  border-radius: var(--gauzy-radius-sm, 0.5rem);
+  box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
+}
+
+.part + .part {
+  margin-top: 0.75rem;
+}
+
+.part-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.part-title {
+  flex: 1;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+// The theme fills a disabled ghost button, which here would read as the pressed one of the two arrows.
+.part-head button[disabled] {
+  background-color: transparent;
+}
+
+.part .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.foot .note {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

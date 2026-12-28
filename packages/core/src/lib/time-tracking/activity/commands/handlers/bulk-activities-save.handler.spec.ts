@@ -44,7 +44,13 @@ function createHandler() {
 		metadata: { findRelationWithPropertyPath: (): undefined => undefined },
 		manager: {}
 	};
-	const handler = new BulkActivitiesSaveHandler(activityRepository as any, employeeRepository as any);
+	// An organization that measures activity: every activity is stored (activity-measurement.spec.ts holds the rule)
+	const measurement = { withoutInputRecords: async (activities: any[]) => activities };
+	const handler = new BulkActivitiesSaveHandler(
+		activityRepository as any,
+		employeeRepository as any,
+		measurement as any
+	);
 	return { handler, employeeRepository, activityRepository };
 }
 

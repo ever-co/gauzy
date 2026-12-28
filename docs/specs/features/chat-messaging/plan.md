@@ -146,7 +146,7 @@ All under `/api/chat` unless another prefix is shown, guarded as today (tenant, 
 | `GET` | `/activity?kind=&unread=&cursor=` · `POST /activity/read` · `GET /saved/counts` | VIEW | activity feed over the caller's chat notifications and reaction bundles (read marks go to the notification, so the Inbox shows them read too); Saved badge from saved messages and fired reminders whose notification is unread | New |
 | `PATCH` | `/conversations/:id/state` | VIEW | gains `muteUntil` | Changed |
 | `PUT` `DELETE` | `/api/realtime/presence/status` · `GET /api/realtime/presence?employeeIds=` (realtime plugin) | signed in | availability and custom status on the person's platform presence; presence and status of colleagues | New (realtime) |
-| `GET` | `/search?…&tab=&authorId=&kind=&mentionsMe=&hasFile=&hasLink=&hasPoll=&hasCard=&pinned=&saved=&inThread=&from=&to=` · `GET /search/quick?q=` · `GET /links?q=&host=` | VIEW | search with filters | Changed / New |
+| `GET` | `/search?…&tab=&authorEmployeeId=&conversationKind=&mentionsMe=&hasFile=&hasLink=&hasPoll=&hasCard=&pinned=&saved=&inThread=&from=&to=` · `GET /search/quick?q=` · `GET /links?q=&host=` | VIEW | search with filters | Changed / New |
 | `GET` | `/conversations/:id/files?type=&q=&cursor=` | VIEW | gains filters | Changed |
 | `POST` | `/messages/:id/files/:documentId/attach` · `/save` · `/grant-view` · `POST /messages/:id/files/zip` | VIEW (+ record edit, drive manage) | file actions through drive ports | New |
 | `GET` | `/states?sort=relevance` | VIEW | gains ranks and reasons | Changed |

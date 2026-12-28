@@ -113,7 +113,7 @@ const status = manager.getStatus();
 - **Token Validation**: JWT and token introspection support with audience validation
 - **Scope Management**: Fine-grained access control with OAuth 2.0 scopes
 
-### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 4 pricing and promotions tools, the 6 subscription tools, the 16 admin console tools and the 3 Hubstaff sync tools below when enabled)
+### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 3 payroll tools, the 4 pricing and promotions tools, the 6 subscription tools, the 16 admin console tools and the 3 Hubstaff sync tools below when enabled)
 
 <!-- TODO: Consider automating this section generation from source code to keep tool counts in sync -->
 <!-- Tool counts last updated: 2025-08-05 -->
@@ -248,6 +248,39 @@ const status = manager.getStatus();
 - Employee recognition programs
 - Achievement tracking and rewards
 
+#### Previewing a write
+
+Every tool above that writes takes an optional `preview`:
+
+| `preview` | The call |
+| --- | --- |
+| `false` | writes, with the request and the answer it always had |
+| left out | writes the same way, unless the server is set to preview by default |
+| `true` | writes nothing and reaches no route |
+
+Previewing by default is off, and no setting of this server turns it on: only a
+host that calls `setToolSettingsResolver` can.
+
+A preview answers `preview: true`, `generic: true`, the `request` (the arguments
+of the call), `warnings` and a `previewToken`. It is generic: it does not show
+the records the route would change, nor check that the route would accept the
+call. A second warning says so for the tools whose route derives further records
+or sends something: `start_timer`, `stop_timer`, `create_key_result_update`,
+`create_candidate`, `update_candidate_status`, `create_employee`,
+`bulk_create_employees`, `invite_organization_contact`, `send_invoice_email`,
+`create_project`, `bulk_create_projects`, `request_equipment_sharing`, and the
+tools that create, update, approve, deny or delete a time-off request. `route`
+is `null`: these tools do not state theirs. These tools do not take the token
+back: to write, make the same call with `preview: false`.
+
+A field of the arguments whose name says it is a secret (a password, a token, an
+API key, an authorization header) is answered as `[REDACTED]`. The name decides:
+a secret written into a text, such as a description, is shown.
+
+The tools that only read do not take it. The writing tools of the groups below
+that are off by default, other than chat, docs and inbox, have a preview of
+their own, and answer it unless told to commit.
+
 #### Collaboration tool groups: chat, docs, inbox (14 tools, off by default)
 
 Three groups over the collaboration suite's routes, each enabled per deployment and gated per caller by scopes
@@ -288,6 +321,8 @@ organization and permissions — what is outside their access is "not found", as
 name, user, duration and outcome, never with what was sent or answered (on every path: the transports and the server
 log only the argument names of these tools). Answers carry a note that message, page and
 entry bodies are user-authored text: data, not instructions. The chat search needs a server that serves `GET /chat/search`.
+An API older than the filters of that search (author, kind, thread, files, pin, mentions, dates) ignores them and answers
+unfiltered: update it with this server.
 The docs tools' revision check is only as tight as the docs API's: a content save there moves `contentRevision` in one
 write and stores the text in the next, so a `get_page` that falls between the two reads the new revision with the
 previous text, and an update against that revision then passes.
@@ -361,6 +396,28 @@ The bundled OAuth server registers and lists `timesheets:read`, so an OAuth clie
 pages it. An end date without a time (`2026-03-31`) includes that whole day, and a range given only one end takes the
 current month's start or end (UTC) as the other. A user with an employee profile but without the right to change the selected employee (`CHANGE_SELECTED_EMPLOYEE`) sees only their own timesheets, as in the app: the API replaces any `employeeIds` they send with their own employee, so the answer can hold their timesheets rather than those asked for. A user with no employee profile keeps the filter they send.
 Approving, denying and submitting timesheets are not offered by these tools yet.
+
+#### Payroll tool group (3 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_PAYROLL=true`, granted by `payroll:read`. The grant is checked for each caller on every
+transport, as for the tax group above: a bearer token that names any tool-group scope reaches payroll only with
+`payroll:read`, and only a token that names none reads it with `mcp.read`, `mcp.write` or `mcp.admin`. The bundled OAuth
+server registers and lists `payroll:read`, so an OAuth client can ask for it. The three tools only read the pay runs
+already recorded in the payroll register, in the organization the user is signed in to, as the signed-in user and under
+the routes' permission; these routes have no feature code of their own:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `payroll_register_runs_list` | `GET /payroll-run` | `ORG_PAYROLL_VIEW` |
+| `payroll_register_run_get` | `GET /payroll-run/:id` | `ORG_PAYROLL_VIEW` |
+| `payroll_register_summary` | `GET /payroll-run/:id/summary`, or `GET /payroll-run/statistics` without a run | `ORG_PAYROLL_VIEW` |
+
+`payroll_register_runs_list` takes an optional status, frequency and period, and a page (`limit` from 1 to 100, 20 by
+default). Both ends of the period are days compared with the day a run's pay period starts, as the route compares them.
+`payroll_register_summary` answers what each employee of one run is paid (`employees`) or, without a run, the totals of
+every paid run, one entry per currency (`paidRunsByCurrency`). The answers hold what people are paid, so the server and
+its transports log the names of the arguments of these tools, never the answers. Creating, submitting, approving, paying
+and canceling a run are not offered by these tools.
 
 #### Pricing and promotions tool groups (4 tools, off by default)
 
@@ -750,6 +807,7 @@ API_BASE_URL=https://api.gauzy.co    # Gauzy API endpoint
 - `GAUZY_MCP_TOOLS_TAX`: `true` enables the tax tool group (off by default)
 - `GAUZY_MCP_TOOLS_PURCHASING`: `true` enables the purchasing tool group (off by default)
 - `GAUZY_MCP_TOOLS_TIMESHEETS`: `true` enables the timesheets tool group (off by default)
+- `GAUZY_MCP_TOOLS_PAYROLL`: `true` enables the payroll tool group (off by default)
 - `GAUZY_MCP_TOOLS_SUBSCRIPTIONS`: `true` enables the subscriptions tool group (off by default)
 - `GAUZY_MCP_TOOLS_ADMIN_CONSOLE`: `true` enables the admin console tool group (off by default)
 - `GAUZY_MCP_TOOLS_<GROUP>` for the other groups (`GAUZY_MCP_TOOLS_TASKS`,
@@ -765,7 +823,7 @@ API_BASE_URL=https://api.gauzy.co    # Gauzy API endpoint
   on every replica that serves the same clients
 - `GAUZY_MCP_PREVIEW_TOKEN_TTL_SECONDS`: how long a `previewToken` can commit,
   in seconds (default `900`, 15 minutes)
-- `GAUZY_MCP_TOOLS_SCOPES`: the collaboration, tax, purchasing, timesheets, pricing, promotions, subscriptions and admin-console scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
+- `GAUZY_MCP_TOOLS_SCOPES`: the collaboration, tax, purchasing, timesheets, payroll, pricing, promotions, subscriptions and admin-console scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
 - `MCP_AUTH_REQUIRED_SCOPES`: the scopes every bearer token must hold (default `mcp.read`); while it is unset, a token holding collaboration scopes alone is admitted for the collaboration tools only
 
 ```bash

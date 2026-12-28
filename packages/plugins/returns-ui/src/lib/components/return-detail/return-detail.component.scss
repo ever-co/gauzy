@@ -1,0 +1,31 @@
+@use '../../styles/returns';
+
+.state {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
+}
+
+// How much of a line came back: sound goods, then damaged ones, and the rest of the track still to come. The numbers
+// beside it say the same.
+.arrived {
+  display: flex;
+  height: 0.25rem;
+  max-width: 12rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
+}
+
+.sound {
+  background: var(--color-success-default);
+}
+
+.damaged {
+  background: var(--color-warning-default);
+}

@@ -53,6 +53,7 @@ import { isTaskAutomationsEnabled, TaskAutomationsPlugin } from '@gauzy/plugin-t
 import { reportBuilderPlugins } from '@gauzy/plugin-report-builder';
 import { IntegrationHubPlugin, isIntegrationHubEnabled } from '@gauzy/plugin-integration-hub';
 import { AdvancedAccessPlugin, isAdvancedAccessEnabled } from '@gauzy/plugin-advanced-access';
+import { AccountingPlugin, isAccountingEnabled } from '@gauzy/plugin-accounting';
 import { EmailProviderPostmarkPlugin, isPostmarkEnabled } from '@gauzy/plugin-email-provider-postmark';
 import { EmailProviderResendPlugin, isResendEnabled } from '@gauzy/plugin-email-provider-resend';
 import { EmailProviderMailgunPlugin, isMailgunEnabled } from '@gauzy/plugin-email-provider-mailgun';
@@ -219,6 +220,12 @@ export const plugins = [
 	// when off it is not loaded at all (no route, no table, no role grant). Loaded, its routes answer only tenants whose
 	// FEATURE_ADVANCED_ACCESS toggle is on, off by default. Any other value keeps it off and is logged once.
 	...advancedAccessPlugins(),
+
+	// Accounting (chart of accounts, fiscal calendar, ledger books, analytic dimensions and opening balances), not
+	// usable yet: this release ships its feature, settings and permissions only. Off unless
+	// GAUZY_ACCOUNTING_ENABLED=true; when off it is not loaded at all. Loaded, it answers only tenants whose
+	// FEATURE_ACCOUNTING toggle is on, off by default. Any other value keeps it off and is logged once.
+	...(isAccountingEnabled(process.env, (message) => console.warn(message)) ? [AccountingPlugin] : []),
 
 	// Inbox email (mailboxes, the inbound pipeline, email provider accounts and the transport seam's provider
 	// transports; plan 04 §5). Only on top of the Inbox, and off unless GAUZY_INBOX_EMAIL_ENABLED=true as well; when

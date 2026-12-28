@@ -35,6 +35,7 @@ describe('QuickActionsComponent', () => {
 		save: jest.Mock;
 	};
 	let toastr: { success: jest.Mock; danger: jest.Mock };
+	let timeTracker: { running: boolean; webTimerAllowed: boolean };
 
 	const element = (): HTMLElement => fixture.nativeElement;
 	const query = <T extends HTMLElement = HTMLElement>(selector: string): T => element().querySelector<T>(selector);
@@ -85,13 +86,15 @@ describe('QuickActionsComponent', () => {
 			save: jest.fn().mockResolvedValue(undefined)
 		};
 		toastr = { success: jest.fn(), danger: jest.fn() };
+		timeTracker = { running: false, webTimerAllowed: true };
 
 		await TestBed.configureTestingModule({
 			// Declared in DialogsModule (not standalone): import it so the template gets that module's scope. The real
-			// TimeTrackerService starts a Web Worker, which jsdom lacks; the menu only reads `running`.
+			// TimeTrackerService starts a Web Worker, which jsdom lacks; the menu only reads `running`
+			// and `webTimerAllowed`.
 			imports: [DialogsModule],
 			providers: [
-				{ provide: TimeTrackerService, useValue: { running: false } },
+				{ provide: TimeTrackerService, useValue: timeTracker },
 				{ provide: QuickActionsPreferencesService, useValue: preferencesService },
 				{ provide: ToastrService, useValue: toastr }
 			]
@@ -143,6 +146,52 @@ describe('QuickActionsComponent', () => {
 				'QUICK_ACTIONS_GROUP.TIME_TRACKING'
 			]);
 			expect(queryAll('nb-menu')).toHaveLength(3);
+		});
+	});
+
+	describe('while the organization turned the web timer off', () => {
+		beforeEach(() => {
+			timeTracker.webTimerAllowed = false;
+			fixture = TestBed.createComponent(QuickActionsComponent);
+			component = fixture.componentInstance;
+			component.items = [
+				...ITEMS,
+				{ title: 'View Time Activity', link: 'activity', data: { action: 'viewTimeActivity' } }
+			];
+			component.shortcutDialog = 'ctrl+Q';
+			fixture.detectChanges();
+		});
+
+		it('lists the other time tracking actions, not the timer ones', () => {
+			const timeTracking = component.groupedQuickActions.find(({ group }) => group === 'time_tracking');
+			expect(timeTracking.items.map(({ title }) => title)).toEqual(['View Time Activity']);
+		});
+
+		it('offers no timer action to customize, and frees their shortcuts', async () => {
+			preferences$.next({ shortcuts: { stopTimer: 'y' } });
+			startEditing();
+			expect(row('Start Timer')).toBeUndefined();
+			expect('startTimer' in component.draftShortcuts).toBe(false);
+			expect('stopTimer' in component.draftShortcuts).toBe(false);
+
+			record('Create Task', 's');
+			expect(component.draftShortcuts['createTask']).toBe('s');
+			await clickSave();
+			// -- the timer action's own choice is kept for when the web timer is back
+			expect(preferencesService.save).toHaveBeenCalledWith({ shortcuts: { createTask: 's', stopTimer: 'y' } });
+		});
+
+		it('keeps the shortcut chosen for a timer action when another action takes that very key', async () => {
+			preferences$.next({ shortcuts: { startTimer: 'y', viewTasks: 'u' } });
+			startEditing();
+			record('Create Task', 'y');
+			expect(component.shortcutErrors['createTask']).toBeUndefined();
+			expect(component.draftShortcuts['createTask']).toBe('y');
+
+			await clickSave();
+			expect(preferencesService.save).toHaveBeenCalledWith({
+				shortcuts: { createTask: 'y', viewTasks: 'u', startTimer: 'y' }
+			});
 		});
 	});
 

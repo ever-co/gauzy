@@ -1,0 +1,143 @@
+<a class="back" data-test="back" [routerLink]="home">{{ 'RETURNS.EXCHANGES.ALL_EXCHANGES' | translate }}</a>
+
+<div role="status">
+	@if (page.outcomeKey(); as key) {
+		<p class="outcome" data-test="outcome">{{ key | translate }}</p>
+	}
+</div>
+
+<ngx-returns-notice
+	[refusal]="page.read.refusal()"
+	[loading]="page.read.loading() && !page.read.answer()"
+	(retry)="page.load()"
+></ngx-returns-notice>
+
+@if (page.read.answer(); as exchange) {
+	<div class="page-header">
+		<div>
+			<h5 class="page-title">{{ exchange.number }}</h5>
+			<ngx-returns-status class="state" [status]="exchange.status"></ngx-returns-status>
+			@if (blockerKey(); as key) {
+				<p class="hint" id="returns-exchange-blocker" data-test="blocker">{{ key | translate }}</p>
+			}
+		</div>
+		@if (actions().length) {
+			<div class="actions" data-test="actions">
+				@for (action of actions(); track action) {
+					@let isBlocked = action === 'approve' && !!blockerKey();
+					<button
+						nbButton
+						size="small"
+						type="button"
+						[status]="action === 'approve' ? 'primary' : 'basic'"
+						[attr.data-test]="'action-' + action"
+						[attr.aria-describedby]="isBlocked ? 'returns-exchange-blocker' : null"
+						[ngxReturnsInactive]="isBlocked"
+						(click)="start(action)"
+					>
+						{{ 'RETURNS.ACTIONS.' + action.toUpperCase() + '.BUTTON' | translate }}
+					</button>
+				}
+			</div>
+		}
+	</div>
+
+	<dl class="facts" data-test="facts">
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.ORDER' | translate }}</dt>
+			<dd data-test="order">{{ page.order()?.number ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.CUSTOMER' | translate }}</dt>
+			<dd data-test="customer">{{ page.order()?.customer ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.DIFFERENCE' | translate }}</dt>
+			<dd data-test="difference">
+				<ngx-exchange-difference [exchange]="exchange"></ngx-exchange-difference>
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.COMING_BACK' | translate }}</dt>
+			<dd data-test="return">
+				@if (exchange.return; as linked) {
+					@if (canOpenReturns()) {
+						<a [routerLink]="[returns, linked.id]">{{ linked.number }}</a>
+					} @else {
+						{{ linked.number }}
+					}
+				} @else {
+					–
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.BACKORDER' | translate }}</dt>
+			<dd>
+				{{
+					(exchange.allowBackorder ? 'RETURNS.EXCHANGES.BACKORDER_YES' : 'RETURNS.EXCHANGES.BACKORDER_NO')
+						| translate
+				}}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.CREATED_ON' | translate }}</dt>
+			<dd>{{ format.dateTime(exchange.createdAt) }}</dd>
+		</div>
+		@if (exchange.canceledAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.CANCELED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(exchange.canceledAt) }}</dd>
+			</div>
+		}
+		@if (exchange.note) {
+			<div class="wide">
+				<dt>{{ 'RETURNS.FIELDS.NOTE' | translate }}</dt>
+				<dd data-test="note">{{ exchange.note }}</dd>
+			</div>
+		}
+	</dl>
+
+	<h6 class="section-title">{{ 'RETURNS.EXCHANGES.GOODS_OUT' | translate }}</h6>
+	@if (exchange.lines?.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="page.read.loading()"
+			[attr.aria-label]="'RETURNS.EXCHANGES.GOODS_OUT' | translate"
+		>
+			<table class="returns-table" data-test="lines">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'RETURNS.FIELDS.ITEM' | translate }}</th>
+						<th scope="col" class="num">{{ 'RETURNS.FIELDS.QUANTITY' | translate }}</th>
+						<th scope="col" class="num">{{ 'RETURNS.FIELDS.UNIT_PRICE' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (line of exchange.lines; track line.id) {
+						@let named = page.item(line);
+						<tr [attr.data-test]="'line-' + line.id">
+							<th scope="row">
+								<span class="name">{{
+									named?.title ?? ('RETURNS.DETAIL.ITEM_NUMBER' | translate: { number: $index + 1 })
+								}}</span>
+								@if (named?.sku) {
+									<span class="sub">{{ named?.sku }}</span>
+								}
+								@if (line.note) {
+									<span class="sub">{{ line.note }}</span>
+								}
+							</th>
+							<td class="num">{{ format.quantity(line.quantity) }}</td>
+							<td class="num">{{ format.money(line.unitPrice, exchange.currency) }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty">{{ 'RETURNS.EXCHANGES.NO_GOODS_OUT' | translate }}</p>
+	}
+}

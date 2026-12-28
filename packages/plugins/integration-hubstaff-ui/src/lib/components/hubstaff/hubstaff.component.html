@@ -27,6 +27,30 @@
 		</div>
 	</nb-card-header>
 	<nb-card-body>
+		@if (syncRunsEnabled && authorizationExpired) {
+			<nb-alert accent="warning" role="alert" class="authorize-again" data-test="authorize-again">
+				<div>
+					<p class="authorize-title">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.AUTHORIZATION_EXPIRED.TITLE' | translate }}
+					</p>
+					<p class="authorize-text">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.AUTHORIZATION_EXPIRED.TEXT' | translate }}
+					</p>
+				</div>
+				<ng-template [ngxPermissionsOnly]="permGateIntegrationEdit">
+					<button
+						nbButton
+						size="small"
+						status="primary"
+						type="button"
+						data-test="authorize"
+						(click)="navigateToResetIntegration()"
+					>
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.AUTHORIZATION_EXPIRED.ACTION' | translate }}
+					</button>
+				</ng-template>
+			</nb-alert>
+		}
 		<div class="mb-3">
 			<button
 				nbButton
@@ -38,10 +62,26 @@
 				<nb-icon class="mr-1" icon="edit-outline"></nb-icon>
 				{{ 'BUTTONS.SYNC' | translate }}
 			</button>
-			<button nbButton (click)="autoSync()" status="primary" class="mr-2">
-				<nb-icon class="mr-1" icon="edit-outline"></nb-icon>
-				{{ 'BUTTONS.AUTO_SYNC' | translate }}
-			</button>
+			@if (syncRunsEnabled) {
+				<ng-template [ngxPermissionsOnly]="permGateIntegrationEdit">
+					<button
+						nbButton
+						(click)="openRunStart()"
+						[disabled]="organizations.length === 0"
+						status="primary"
+						class="mr-2"
+						data-test="start-run"
+					>
+						<nb-icon class="mr-1" icon="sync-outline"></nb-icon>
+						{{ 'BUTTONS.AUTO_SYNC' | translate }}
+					</button>
+				</ng-template>
+			} @else {
+				<button nbButton (click)="autoSync()" status="primary" class="mr-2" data-test="auto-sync">
+					<nb-icon class="mr-1" icon="edit-outline"></nb-icon>
+					{{ 'BUTTONS.AUTO_SYNC' | translate }}
+				</button>
+			}
 		</div>
 		<div class="hubstaff-container">
 			<ng-select
@@ -62,5 +102,12 @@
 				#projectsTable
 			></angular2-smart-table>
 		</div>
+		@if (syncRunsEnabled) {
+			<ngx-hubstaff-sync-runs
+				[integrationId]="integrationId"
+				[organizations]="organizations"
+				(ended)="loadSyncState()"
+			></ngx-hubstaff-sync-runs>
+		}
 	</nb-card-body>
 </nb-card>

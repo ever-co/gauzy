@@ -1,0 +1,65 @@
+<ngx-returns-filter
+	titleKey="RETURNS.EXCHANGES.TITLE"
+	[statuses]="statuses"
+	[status]="list.status()"
+	(filter)="list.filter($event)"
+	(refresh)="list.load()"
+></ngx-returns-filter>
+
+<ngx-returns-notice
+	[refusal]="list.read.refusal()"
+	[loading]="list.read.loading() && !list.read.answer()"
+	(retry)="list.load()"
+></ngx-returns-notice>
+
+@if (list.read.answer(); as page) {
+	@if (page.items.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="list.read.loading()"
+			[attr.aria-label]="'RETURNS.EXCHANGES.TITLE' | translate"
+		>
+			<table class="returns-table" data-test="exchanges">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'RETURNS.FIELDS.EXCHANGE' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.STATE' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.ORDER' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.CUSTOMER' | translate }}</th>
+						<th scope="col" class="num">{{ 'RETURNS.FIELDS.GOING_OUT' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.DIFFERENCE' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.CREATED_ON' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (exchange of page.items; track exchange.id) {
+						@let order = list.order(exchange.orderId);
+						<tr [attr.data-test]="'exchange-' + exchange.id">
+							<th scope="row" class="nowrap">
+								<a class="name" [routerLink]="[home, exchange.id]">{{ exchange.number }}</a>
+							</th>
+							<td><ngx-returns-status [status]="exchange.status"></ngx-returns-status></td>
+							<td class="nowrap">{{ order?.number ?? '–' }}</td>
+							<td>{{ order?.customer ?? '–' }}</td>
+							<td class="num">{{ goingOut(exchange) }}</td>
+							<td><ngx-exchange-difference [exchange]="exchange"></ngx-exchange-difference></td>
+							<td class="nowrap">{{ format.day(exchange.createdAt) }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (list.status() ? 'RETURNS.FILTER.NO_MATCH' : 'RETURNS.EXCHANGES.EMPTY') | translate }}
+		</p>
+	}
+	<ngx-returns-pager
+		[total]="page.total"
+		[offset]="list.offset()"
+		[limit]="list.pageSize"
+		(move)="list.goTo($event)"
+	></ngx-returns-pager>
+}

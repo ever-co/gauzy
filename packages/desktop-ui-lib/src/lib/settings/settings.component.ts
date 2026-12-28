@@ -53,6 +53,7 @@ import { SwitchThemeComponent } from '../theme-selector/switch-theme/switch-them
 import { ReplacePipe } from '../time-tracker/pipes/replace.pipe';
 import { TimeTrackerService } from '../time-tracker/time-tracker.service';
 import { SslComponent } from './ssl/ssl.component';
+import { WhatIsMeasuredComponent } from './what-is-measured/what-is-measured.component';
 import {
 	isValidServerHost,
 	normalizeServerHost,
@@ -102,7 +103,8 @@ import { PermissionManagerComponent } from '../permission-manager/permission-man
 		TitleCasePipe,
 		TranslatePipe,
 		ReplacePipe,
-		PermissionManagerComponent
+		PermissionManagerComponent,
+		WhatIsMeasuredComponent
 	]
 })
 export class SettingsComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -735,6 +737,14 @@ export class SettingsComponent implements OnInit, AfterViewInit, OnDestroy {
 					const { setting } = arg.data;
 					this.appSetting = setting;
 					this.rememberSettings(this.appSetting, this.persistedAppSetting);
+				});
+				break;
+			case 'auth_setting_update':
+				// The organization's settings the timer read last. Before the page has read its own, that read brings them.
+				this._ngZone.run(() => {
+					if (this.authSetting) {
+						this.authSetting = { ...this.authSetting, ...arg.data };
+					}
 				});
 				break;
 			case 'update_not_available': {

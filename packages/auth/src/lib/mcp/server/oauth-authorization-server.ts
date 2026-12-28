@@ -907,7 +907,7 @@ export class OAuth2AuthorizationServer {
 				`${this.config.baseUrl}${this.config.introspectionEndpoint}` : undefined,
 			userinfo_endpoint: this.config.userInfoEndpoint ?
 				`${this.config.baseUrl}${this.config.userInfoEndpoint}` : undefined,
-			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'],
+			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'payroll:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'],
 			response_types_supported: ['code'],
 			grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
 			code_challenge_methods_supported: ['S256', 'plain'],
@@ -2097,6 +2097,7 @@ export class OAuth2AuthorizationServer {
 			'inbox:read': 'Read your inbox and its counts',
 			'inbox:write': 'Change the state of your inbox entries',
 			'timesheets:read': 'Read the timesheets you may review',
+			'payroll:read': 'Read the pay runs of your organization, with what each employee is paid',
 			'tax:read': 'Determine the taxes of a sale or a purchase',
 			'purchasing:read': 'Read purchase orders and vendor terms',
 			'purchasing:write': 'Send purchase orders and record receipts in your name',

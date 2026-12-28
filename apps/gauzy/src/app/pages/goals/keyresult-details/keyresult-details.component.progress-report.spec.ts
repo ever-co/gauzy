@@ -70,6 +70,22 @@ describe('KeyResultDetailsComponent — reporting progress', () => {
 		expect(keyResultService.findKeyResult).toHaveBeenCalledWith('kr-2');
 	});
 
+	it('files a task key result’s report when its owner was removed and is not read with it', async () => {
+		const keyResult = { id: 'kr-3', type: KeyResultTypeEnum.TASK, owner: null, ownerId: 'removed-employee' };
+		const { component, keyResultUpdateService } = build(keyResult, {
+			status: TaskStatusEnum.COMPLETED,
+			estimateDays: 0,
+			estimateHours: 0,
+			estimateMinutes: 0
+		});
+
+		await component.keyResultUpdate();
+
+		expect(keyResultUpdateService.createUpdate).toHaveBeenCalledWith(
+			expect.objectContaining({ keyResultId: 'kr-3', owner: 'removed-employee', update: 1 })
+		);
+	});
+
 	describe('who is offered the Update button', () => {
 		const keyResult = { id: 'kr-1', owner: { id: 'owner-employee' }, lead: { id: 'lead-employee' } };
 		const user = (role: RolesEnum, employeeId?: string) =>

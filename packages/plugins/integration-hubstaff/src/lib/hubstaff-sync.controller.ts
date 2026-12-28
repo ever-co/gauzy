@@ -19,6 +19,7 @@ import {
 	HUBSTAFF_SYNC_OPTION_LIMITS,
 	ID,
 	IHubstaffRun,
+	IHubstaffRunPage,
 	IHubstaffRunStartInput,
 	IHubstaffSyncOptionsInput,
 	IHubstaffSyncState,
@@ -36,7 +37,7 @@ import {
 } from '@gauzy/core';
 import { HubstaffFeatures } from './hubstaff.features';
 import { HubstaffSyncStateService } from './hubstaff-sync-state.service';
-import { HubstaffSyncRunService, IHubstaffRunPage } from './hubstaff-sync-run.service';
+import { HubstaffSyncRunService } from './hubstaff-sync-run.service';
 
 const { updateMarginHours, fullRunEveryDays } = HUBSTAFF_SYNC_OPTION_LIMITS;
 

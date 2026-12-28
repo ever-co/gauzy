@@ -36,7 +36,8 @@ describe('TimeSlotBulkCreateHandler', () => {
 		const handler = new TimeSlotBulkCreateHandler(
 			typeOrmTimeLogRepository as never,
 			typeOrmTimeSlotRepository as never,
-			commandBus as never
+			commandBus as never,
+			{ discardUnmeasured: jest.fn() } as never
 		);
 		const run = () =>
 			handler.execute(

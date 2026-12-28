@@ -214,3 +214,50 @@ describe('HttpTransport — the tax grant of a request', () => {
 		expect(names).not.toContain('tax_determine');
 	});
 });
+
+/**
+ * Every caller of the shared server is answered by the same `test_mcp_capabilities`, which named the tools of a group
+ * that is switched on to a caller whose token does not grant that group. It now names what the caller can call.
+ */
+describe('HttpTransport — the capabilities a request is told', () => {
+	const PAYROLL_TOOLS = ['payroll_register_runs_list', 'payroll_register_run_get', 'payroll_register_summary'];
+	const saved = { ...process.env };
+
+	beforeEach(() => {
+		process.env['GAUZY_MCP_TOOLS_PAYROLL'] = 'true';
+		process.env['GAUZY_MCP_TOOLS_CHAT'] = 'true';
+		delete process.env['GAUZY_MCP_TOOLS_SCOPES'];
+	});
+
+	afterEach(() => {
+		process.env = { ...saved };
+	});
+
+	/** What the tool tells a caller holding these scopes, and what the transport lists for the same caller. */
+	async function toldTo(tokenScopes: string[]) {
+		const { server } = createMcpServer();
+		const transport = transportOver(server);
+		transport.callTool = ({ name }: { name: string }) => server.invokeTool(name, {});
+		const answer = await routed(transport, 'tools/call', callOf('test_mcp_capabilities'), tokenScopes);
+		const told = JSON.parse(answer.result.content[0].text) as {
+			tools: Record<string, string[]>;
+			totalTools: number;
+		};
+		return { ...told, listed: await listed(transport, tokenScopes) };
+	}
+
+	it('names no payroll or chat tool to a token that does not grant them, and only tools the caller is listed', async () => {
+		const told = await toldTo(['mcp.read', 'timesheets:read', 'docs:read']);
+		const named = Object.values(told.tools).flat();
+
+		expect(Object.keys(told.tools).filter((name) => ['payroll', 'chat'].includes(name))).toEqual([]);
+		expect(named.filter((name) => !told.listed.includes(name))).toEqual([]);
+		expect(told.totalTools).toBe(named.length);
+	});
+
+	it('names the payroll tools to a token that holds payroll:read', async () => {
+		const told = await toldTo(['mcp.read', 'payroll:read']);
+
+		expect(told.tools.payroll).toEqual(PAYROLL_TOOLS);
+	});
+});

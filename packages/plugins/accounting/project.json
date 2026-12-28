@@ -1,0 +1,44 @@
+{
+	"name": "plugin-accounting",
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"sourceRoot": "packages/plugins/accounting/src",
+	"projectType": "library",
+	"release": {
+		"version": {
+			"manifestRootsToUpdate": ["dist/{projectRoot}"],
+			"currentVersionResolver": "git-tag",
+			"fallbackCurrentVersionResolver": "disk"
+		}
+	},
+	"tags": ["type:plugin"],
+	"implicitDependencies": ["contracts", "plugin"],
+	"targets": {
+		"build": {
+			"executor": "@nx/js:tsc",
+			"outputs": ["{options.outputPath}"],
+			"options": {
+				"outputPath": "dist/packages/plugins/accounting",
+				"tsConfig": "packages/plugins/accounting/tsconfig.lib.json",
+				"packageJson": "packages/plugins/accounting/package.json",
+				"main": "packages/plugins/accounting/src/index.ts",
+				"assets": ["packages/plugins/accounting/*.md"]
+			},
+			"dependsOn": ["^build"]
+		},
+		"nx-release-publish": {
+			"options": {
+				"packageRoot": "dist/{projectRoot}"
+			}
+		},
+		"lint": {
+			"executor": "@nx/eslint:lint"
+		},
+		"test": {
+			"executor": "@nx/jest:jest",
+			"outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+			"options": {
+				"jestConfig": "packages/plugins/accounting/jest.config.ts"
+			}
+		}
+	}
+}

@@ -1,13 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { HubstaffSyncMode } from '@gauzy/contracts';
-import {
-	HUBSTAFF_RUN_MAX_DAYS,
-	HubstaffRunWindowState,
-	newProjectsSince,
-	planRunWindow,
-	progressOf,
-	runEndOf
-} from './hubstaff-run-window';
+import { HUBSTAFF_RUN_MAX_DAYS, HubstaffSyncMode } from '@gauzy/contracts';
+import { HubstaffRunWindowState, newProjectsSince, planRunWindow, progressOf, runEndOf } from './hubstaff-run-window';
 
 const NOW = Date.parse('2026-12-20T15:00:00Z');
 const at = (iso: string) => new Date(iso);

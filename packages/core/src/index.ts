@@ -205,6 +205,10 @@ export { FEATURE_GRAPHQL } from './lib/feature/graphql-feature.code';
 // graphql-js only.
 export { DecimalScalar } from './lib/graphql/scalars/decimal.scalar';
 export { RoleAuthorizationService, RoleModule, RoleService } from './lib/role';
+// What adds to or narrows the permissions a role grants, user by user (`AUTHORIZATION_STATE_CONTRIBUTORS`): bound by
+// the packages that grant permissions beside the role. Unbound, a user holds what their role grants.
+export { AUTHORIZATION_STATE_CONTRIBUTORS, provideAuthorizationStateContributors, USER_TYPE_FLAG } from './lib/role';
+export type { AuthorizationStateContributors } from './lib/role';
 export { RolePermissionModule, RolePermissionService } from './lib/role-permission';
 // The approval machinery is public API for the same reason as `FeatureModule` above: a package that
 // wants a decision recorded on a document it owns has to file the request against the platform's own
@@ -410,6 +414,11 @@ export {
 	TIMESHEET_STATUS_CHANGED,
 	TimesheetStatusTransition
 } from './lib/time-tracking/time-tracking-events';
+// The event of an organization whose tracking settings changed: it names the settings, never their values.
+export {
+	ORGANIZATION_AGGREGATE_TYPE,
+	ORGANIZATION_TRACKING_SETTINGS_CHANGED
+} from './lib/organization/tracking-settings-change';
 // The optional ports a feature binds to refuse a time entry, task or timesheet status write before it is written.
 export * from './lib/time-tracking/time-tracking.ports';
 // The reminders of a timer left running. The worker application fires their schedule, so it imports the schedule's
@@ -734,3 +743,8 @@ export type {
 	ISharedEntityLinkScope,
 	ISharedEntityLinkVisit
 } from './lib/shared-entity/shared-entity.links';
+
+// The contracts of personal data and retention: a package declares the kinds of records and logs it keeps for a time
+// (`RETENTION_SOURCES`) and how to find, export and erase what it holds of a person (`PERSONAL_DATA_HANDLERS`,
+// `registerPersonalDataHandlers`). Declaring either touches no record.
+export * from './lib/privacy';

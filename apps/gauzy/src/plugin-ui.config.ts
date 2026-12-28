@@ -6,9 +6,13 @@ import { JobSearchPlugin } from '@gauzy/plugin-job-search-ui';
 import { JobsPlugin } from '@gauzy/plugin-jobs-ui';
 import { DocsUiPlugin } from '@gauzy/plugin-docs-ui';
 import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
+import { AdminConsoleUiPlugin } from '@gauzy/plugin-admin-console-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
+import { ReturnsUiPlugin } from '@gauzy/plugin-returns-ui';
+import { PurchasingUiPlugin } from '@gauzy/plugin-purchasing-ui';
+import { TaxUiPlugin } from '@gauzy/plugin-tax-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -100,10 +104,27 @@ export const uiPluginConfig: PluginUiConfig = {
 		// default) the route only says it is off.
 		TaskAutomationsUiPlugin,
 
+		// Settings → Administration (background jobs, workers, queues, failed jobs). The entry and the routes answer only
+		// where FEATURE_ADMIN_CONSOLE is on for the tenant (off by default); the operator's pages also need the permission.
+		AdminConsoleUiPlugin,
+
 		// Task views (/pages/task-views, Settings > Keyboard shortcuts, the KEY-123 chip on a task's page, the keyboard
 		// shortcuts). The nav entries, the shortcuts and the chip appear only where the API serves the task views
 		// extensions (GAUZY_TASK_VIEWS_ENABLED=true); elsewhere (the default) the routes only say they are off.
 		TaskViewsUiPlugin,
+
+		// Sales → Returns (returns, claims, exchanges, return reasons). The entry and the routes answer only where
+		// FEATURE_RETURNS is on (off by default), for a person who may see returns, claims or exchanges.
+		ReturnsUiPlugin,
+
+		// Purchasing (/pages/purchasing): purchase orders, goods receipts and vendor terms. The menu entries appear only
+		// where FEATURE_PURCHASING is on for the organization and the user may view the section; elsewhere (the default)
+		// the menu is unchanged and the route leads to the dashboard.
+		PurchasingUiPlugin,
+
+		// Settings > Tax categories, Tax rates, Tax regimes and Tax test bench. The entries and the pages show only with
+		// FEATURE_TAX on, each with the permission to view what it lists.
+		TaxUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

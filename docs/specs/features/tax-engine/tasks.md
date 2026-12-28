@@ -110,11 +110,11 @@
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T14**. Calculator (pure): `tax/calculator/` — bases (net, running total, prior tax, per unit, lump sum),
+- [x] **T14**. Calculator (pure): `tax/calculator/` — bases (net, running total, prior tax, per unit, lump sum),
   ordering and cycle check, distribution with remainder. Files: `tax/calculator/calculation-bases.ts`,
   `tax/calculator/rate-ordering.ts`, `tax/calculator/distribution.ts`. Test: unit specs and property tests (parts sum
   to the whole). Precondition: the re-derivation of `calculationBasis` the T8 note states.
-- [ ] **T15**. Calculator: prices including tax (net = entered price less rounded tax; per document, each rate's tax
+- [x] **T15**. Calculator: prices including tax (net = entered price less rounded tax; per document, each rate's tax
   the rounded sum of its lines' unrounded taxes from each line's full chain, distributed by largest remainder with the
   rates of a document distributed together so no line's taxes exceed its price, spec FR-35), rounding modes, rounded
   total, organization-currency twins. Files: `tax/calculator/prices-including-tax.ts`, `tax/calculator/rounding.ts`,
@@ -123,6 +123,10 @@
   0.01 at 19 % per document give tax 0.08 and total 0.50; a line of 110 at 10 % and one of 130 at 10 % and 20 % on net
   give 20 of 10 % tax and 20 of 20 % tax; two lines of 0.01, the first with two 100 % rates on net and the second with
   those two and a third, get line taxes of at most 0.01 each and no negative net.
+  T14 and T15 done in PR #12558: `calculateDocumentTax` in `tax/calculator/document-tax.ts` runs the parts over one
+  document, and nothing calls it yet. The calculator takes each rate's basis as an argument and reads no `tax_rate`
+  row, so the precondition of T14 now belongs to its first caller that reads a stored basis (T19). It takes one entry
+  per rate; splitting a rate's tax over its parts is T19 as well.
 - [ ] **T16**. Manual-mode adapter `tax/tax-document/manual-tax.adapter.ts` (typed percentages → tax lines). Test:
   golden-invoice spec replaying stored invoices against today's totals.
 - [ ] **T17**. Determination `tax/determination/`: regime order (document, party, rules, destination, general),
@@ -179,7 +183,7 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T30** (parallel). Scaffold `packages/plugins/tax-ui`; pages for categories, rates with parts, regimes;
+- [x] **T30** (parallel). Scaffold `packages/plugins/tax-ui`; pages for categories, rates with parts, regimes;
   menu entries gated by `FEATURE_TAX`; i18n keys in every locale. Files: `tax-ui/tax-ui.plugin.ts`,
   `tax-ui/pages/categories/tax-categories-page.component.ts`, `tax-ui/pages/rates/tax-rates-page.component.ts`,
   `tax-ui/pages/regimes/tax-regimes-page.component.ts`, `packages/ui-core/i18n/assets/i18n/en.json` (and every other
@@ -189,6 +193,8 @@
   `/tax/test-bench` once T21 lands. Files: `tax-ui/pages/test-bench/tax-test-bench-page.component.ts`,
   `tax-ui/pages/general/tax-settings-page.component.ts`. Test: rendering and form specs; the bench answers from the
   existing routes with no tax-engine table present.
+  Done: the test bench on the existing routes. Open: the `general` page (needs the `/tax-settings` route) and the
+  traces of `/tax/test-bench`.
 - [ ] **T32**. Shared components `gauzy-tax-breakdown`, `gauzy-tax-regime-picker`; embed in the invoice form
   (`apps/gauzy/src/app/pages/invoices`) behind `FEATURE_TAX_DOCUMENTS`; live refresh. Files:
   `tax-ui/components/tax-breakdown/tax-breakdown.component.ts`,

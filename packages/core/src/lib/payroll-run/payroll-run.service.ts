@@ -133,7 +133,8 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 
 		const [items, total] = await this.typeOrmRepository.findAndCount({
 			where,
-			order: { periodStart: 'DESC' },
+			// Runs that start on the same day need a second key, or a page could repeat one and miss another.
+			order: { periodStart: 'DESC', id: 'DESC' },
 			skip,
 			take
 		});

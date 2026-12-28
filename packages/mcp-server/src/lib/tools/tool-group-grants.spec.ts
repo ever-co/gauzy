@@ -360,7 +360,7 @@ describe('the grant of the subscriptions group', () => {
 		);
 	});
 
-	it.each(['tax', 'purchasing', 'timesheets', 'pricing', 'promotions'])(
+	it.each(['tax', 'purchasing', 'timesheets', 'payroll', 'pricing', 'promotions'])(
 		'leaves the general scopes of the %s group as they were',
 		(key) => {
 			const group = optInGroup(key);
