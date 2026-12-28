@@ -365,11 +365,11 @@ export class PaymentResolver {
 	 * Sends a receipt for one movement.
 	 *
 	 * The same service method the REST route calls, with the same two objects: the delivered method
-	 * reads the recipient, the document number and the issuing organization off the invoice and the
-	 * amount and its currency off the payment, and the inputs this field takes carry exactly those
-	 * members. The language and the origin are read off the request's own headers, as the route's
-	 * decorators read them, so the message including the link it carries is built from the same request
-	 * facts over either protocol.
+	 * finds the stored payment by the document number, the issuing organization, the amount and its
+	 * currency, and the message states what is stored, to the client the document was made to. The
+	 * language and the origin are read off the request's own headers, as the route's decorators read
+	 * them, so the message including the link it carries is built from the same request facts over
+	 * either protocol.
 	 *
 	 * The answer is the method's own boolean rather than a constant: the delivered dispatch answers
 	 * `true` once the message was handed to the mailer and `false` when it refused, reporting the
