@@ -190,13 +190,13 @@ describe('The guards of the console', () => {
 			});
 		});
 
-		it('go by the organization of this browser, not by one the person chose in another', async () => {
+		// The one stored with the person is `organization-1`, which may come from another browser.
+		it.each([
+			['organization-1', '/pages/settings'],
+			['organization-2', url]
+		])('go by %s when this browser works in it', async (organizationId, led) => {
 			const own = me({ ...ON, organizationId: 'organization-2' }, { ...OFF, organizationId: 'organization-1' });
-			await expect(open(url, { ...own, organizationId: 'organization-2' })).resolves.toMatchObject({ led: url });
-			TestBed.resetTestingModule();
-			await expect(open(url, { ...own, organizationId: 'organization-1' })).resolves.toMatchObject({
-				led: '/pages/settings'
-			});
+			await expect(open(url, { ...own, organizationId })).resolves.toMatchObject({ led });
 		});
 
 		it('go by the organization the person changes to while they are read', async () => {
