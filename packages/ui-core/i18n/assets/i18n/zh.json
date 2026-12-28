@@ -5653,6 +5653,11 @@
 		"REPEAT_PASSWORD": "重复密码",
 		"ERROR": "错误",
 		"SAVE": "保存",
+		"CURRENT_PASSWORD": {
+			"LABEL": "当前密码",
+			"REQUIRED": "请输入当前密码以保存此更改。如果您忘记了密码或从未获得过密码，请退出登录，然后在登录页面选择“{{ forgotPassword }}”。",
+			"INVALID": "这不是您的当前密码：请重试，或退出登录后在登录页面选择“{{ forgotPassword }}”。"
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email 是必填的！",
 			"PASSWORDS_DO_NOT_MATCH": "密码不匹配！"

@@ -5650,6 +5650,11 @@
 		"REPEAT_PASSWORD": "Repeat Password",
 		"ERROR": "Error",
 		"SAVE": "Save",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Current password",
+			"REQUIRED": "Enter your current password to save this change. If you forgot it or were never given one, sign out and choose \"{{ forgotPassword }}\" on the sign-in page.",
+			"INVALID": "That is not your current password: try again, or sign out and choose \"{{ forgotPassword }}\" on the sign-in page."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email is required!",
 			"PASSWORDS_DO_NOT_MATCH": "Password Do Not Match!"

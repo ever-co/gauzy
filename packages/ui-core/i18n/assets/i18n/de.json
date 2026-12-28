@@ -5117,6 +5117,11 @@
 		"REPEAT_PASSWORD": "Passwort wiederholen",
 		"ERROR": "Fehler",
 		"SAVE": "Speichern",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Aktuelles Passwort",
+			"REQUIRED": "Geben Sie Ihr aktuelles Passwort ein, um diese Änderung zu speichern. Wenn Sie es vergessen oder nie eines erhalten haben, melden Sie sich ab und wählen Sie auf der Anmeldeseite „{{ forgotPassword }}“.",
+			"INVALID": "Das ist nicht Ihr aktuelles Passwort: Versuchen Sie es erneut oder melden Sie sich ab und wählen Sie auf der Anmeldeseite „{{ forgotPassword }}“."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "E-Mail ist erforderlich!",
 			"PASSWORDS_DO_NOT_MATCH": "Passwort stimmen nicht überein!"

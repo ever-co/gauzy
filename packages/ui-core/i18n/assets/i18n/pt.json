@@ -5650,6 +5650,11 @@
 		"REPEAT_PASSWORD": "Repita a senha",
 		"ERROR": "Erro",
 		"SAVE": "Salvar",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Senha atual",
+			"REQUIRED": "Digite sua senha atual para salvar esta alteração. Se você a esqueceu ou nunca recebeu uma, saia e escolha \"{{ forgotPassword }}\" na página de entrada.",
+			"INVALID": "Esta não é a sua senha atual: tente novamente, ou saia e escolha \"{{ forgotPassword }}\" na página de entrada."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "O e-mail é obrigatório!",
 			"PASSWORDS_DO_NOT_MATCH": "As senhas não correspondem!"

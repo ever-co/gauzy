@@ -5121,6 +5121,11 @@
 		"REPEAT_PASSWORD": "Ripeti password",
 		"ERROR": "Errore",
 		"SAVE": "Salva",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Password attuale",
+			"REQUIRED": "Inserisci la password attuale per salvare questa modifica. Se l’hai dimenticata o non ne hai mai ricevuta una, esci e scegli \"{{ forgotPassword }}\" nella pagina di accesso.",
+			"INVALID": "Questa non è la tua password attuale: riprova, oppure esci e scegli \"{{ forgotPassword }}\" nella pagina di accesso."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "L'email è obbligatoria!",
 			"PASSWORDS_DO_NOT_MATCH": "Le password non corrispondono!"

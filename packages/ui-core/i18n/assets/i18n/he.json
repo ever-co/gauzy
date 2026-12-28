@@ -5140,6 +5140,11 @@
 		"REPEAT_PASSWORD": "Repeat Password",
 		"ERROR": "Error",
 		"SAVE": "לשמור",
+		"CURRENT_PASSWORD": {
+			"LABEL": "סיסמה נוכחית",
+			"REQUIRED": "הזינו את הסיסמה הנוכחית כדי לשמור את השינוי. אם שכחתם אותה או שמעולם לא קיבלתם סיסמה, התנתקו ובחרו \"{{ forgotPassword }}\" בדף הכניסה.",
+			"INVALID": "זו אינה הסיסמה הנוכחית שלכם: נסו שוב, או התנתקו ובחרו \"{{ forgotPassword }}\" בדף הכניסה."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email is required!",
 			"PASSWORDS_DO_NOT_MATCH": "Password Do Not Match!"
