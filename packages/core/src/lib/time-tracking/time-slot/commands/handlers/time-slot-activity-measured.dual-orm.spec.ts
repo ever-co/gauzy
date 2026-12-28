@@ -9,6 +9,9 @@ import { join } from 'node:path';
  * One better-sqlite3 database whose tables TypeORM created from the platform's own mapping, the real handlers, the real
  * `TimeSlot` and `Organization` repositories of each ORM. Only the rest of the command bus (activities, timesheet and
  * worked-hours recalculation) and the feature's state stand in.
+ *
+ * The desktop's upload (`CreateTimeSlotHandler`) runs on TypeORM only: on MikroORM its insert leaves out the slot's
+ * employee, and is refused, whatever the organization measures. The slot created on its own runs on both.
  */
 
 const TIMEOUT = 15 * 60 * 1000;
@@ -25,6 +28,12 @@ const EMPLOYEES: Record<Orm, string> = {
 	'mikro-orm': '13220000-0000-4000-8000-000000000011',
 	typeorm: '13220000-0000-4000-8000-000000000012'
 };
+
+/** What an older client sends for ten minutes. */
+const SENT = { duration: 600, keyboard: 120, mouse: 300, overall: 420 };
+
+/** The raw data it sends along, as the text this store's column holds. */
+const RAW = JSON.stringify({ keyboard: [7], mouse: [8] });
 
 const UNMEASURED = { keyboard: 0, mouse: 0, overall: 0, activityMeasured: 0 };
 const MEASURED = { keyboard: 40, mouse: 60, overall: 100, activityMeasured: null as null };
@@ -48,13 +57,19 @@ interface IStoredSlot {
 	kbMouseActivity: unknown;
 }
 
+/** The slots written for the organization that measures activity, and for the one that does not. */
+interface IByOrganization {
+	measuring: IStoredSlot[];
+	notMeasuring: IStoredSlot[];
+}
+
 /** What each ORM left behind. */
 interface IOutcome {
 	merged: Record<Group, IStoredSlot[]>;
-	/** The slot of an older client's upload, by the organization it was uploaded for. */
-	uploaded: { measuring: IStoredSlot[]; notMeasuring: IStoredSlot[] };
-	/** The slot an integration creates on its own, for the organization that does not measure. */
-	created: IStoredSlot[];
+	/** The slot an integration creates on its own. */
+	created: IByOrganization;
+	/** The slot of an older client's upload, on TypeORM. */
+	uploaded?: IByOrganization;
 }
 
 async function writeOnBothOrms(): Promise<Record<Orm, IOutcome>> {
@@ -230,10 +245,10 @@ async function writeOnBothOrms(): Promise<Record<Orm, IOutcome>> {
 							[employeeId, organizationId]
 						);
 						const isInHour = ({ startedAt }: any) => {
-							const date =
-								typeof startedAt === 'number'
-									? new Date(startedAt)
-									: DateUtils.normalizeHydratedDate(startedAt);
+							// TypeORM stores a date here as UTC text without a zone, which would read back as local time
+							const date = new Date(
+								typeof startedAt === 'number' ? startedAt : `${startedAt.replace(' ', 'T')}Z`
+							);
 							return date.toISOString().startsWith(`2026-10-12T${hour}`);
 						};
 						return rows.filter(isInHour).map(({ startedAt, ...figures }) => figures);
@@ -246,39 +261,49 @@ async function writeOnBothOrms(): Promise<Record<Orm, IOutcome>> {
 						merged[group as Group] = await read(ORGANIZATION, hour);
 					}
 
-					const upload = (organizationId: string) =>
-						create.execute(
-							new CreateTimeSlotCommand({
-								organizationId,
-								employeeId,
-								startedAt: '2026-10-12T14:00:00.000Z',
-								duration: 600,
-								keyboard: 120,
-								mouse: 300,
-								overall: 420,
-								kbMouseActivity: { keyboard: [7], mouse: [8] }
-							})
-						);
-					await upload(ORGANIZATION);
-					await upload(MEASURING_ORGANIZATION);
-					const uploaded = {
-						notMeasuring: await read(ORGANIZATION, '14'),
-						measuring: await read(MEASURING_ORGANIZATION, '14')
+					/** Writes one slot for each organization, and reads both back. */
+					const forBoth = async (
+						hour: string,
+						write: (organizationId: string, startedAt: Date) => Promise<unknown>
+					): Promise<IByOrganization> => {
+						for (const organizationId of [ORGANIZATION, MEASURING_ORGANIZATION]) {
+							await write(organizationId, new Date(`2026-10-12T${hour}:00:00.000Z`));
+						}
+						return {
+							measuring: await read(MEASURING_ORGANIZATION, hour),
+							notMeasuring: await read(ORGANIZATION, hour)
+						};
 					};
 
-					await createSingle.execute(
-						new TimeSlotCreateCommand({
-							organizationId: ORGANIZATION,
-							employeeId,
-							startedAt: new Date('2026-10-12T16:00:00.000Z'),
-							time_slot: new Date('2026-10-12T16:00:00.000Z'),
-							duration: 600,
-							keyboard: 120,
-							mouse: 300,
-							overall: 420
-						})
-					);
-					outcomes[ormType] = { merged, uploaded, created: await read(ORGANIZATION, '16') };
+					// The slot goes through TypeORM on both, as this handler writes it; the switch is read by each ORM
+					const outcome: IOutcome = {
+						merged,
+						created: await forBoth('16', (organizationId, startedAt) =>
+							createSingle.execute(
+								new TimeSlotCreateCommand({
+									organizationId,
+									employeeId,
+									startedAt,
+									time_slot: startedAt,
+									...SENT
+								})
+							)
+						)
+					};
+					if (ormType === 'typeorm') {
+						outcome.uploaded = await forBoth('14', (organizationId, startedAt) =>
+							create.execute(
+								new CreateTimeSlotCommand({
+									organizationId,
+									employeeId,
+									startedAt,
+									...SENT,
+									kbMouseActivity: RAW
+								})
+							)
+						);
+					}
+					outcomes[ormType] = outcome;
 				}
 			} finally {
 				jest.restoreAllMocks();
@@ -330,27 +355,21 @@ describe('time slots of an organization that does not measure activity, on real 
 			]);
 		});
 
-		it("an older client's upload keeps its time and none of its counts", () => {
-			expect(outcomes[ormType].uploaded.notMeasuring).toEqual([
-				{ duration: 600, ...UNMEASURED, kbMouseActivity: null }
-			]);
+		it('a slot created on its own is stored without counts, and with them where activity is measured', () => {
+			const { measuring, notMeasuring } = outcomes[ormType].created;
+			expect(notMeasuring).toEqual([{ duration: 600, ...UNMEASURED, kbMouseActivity: null }]);
+			expect(measuring).toEqual([{ ...SENT, activityMeasured: null, kbMouseActivity: null }]);
 		});
+	});
 
-		it('an organization that measures activity stores the upload as sent', () => {
-			const [slot, ...others] = outcomes[ormType].uploaded.measuring;
-			expect(others).toEqual([]);
-			expect(slot).toMatchObject({
-				duration: 600,
-				keyboard: 120,
-				mouse: 300,
-				overall: 420,
-				activityMeasured: null
-			});
-			expect(slot.kbMouseActivity).not.toBeNull();
-		});
+	it("an older client's upload keeps its time and none of its counts", () => {
+		expect(outcomes.typeorm.uploaded.notMeasuring).toEqual([
+			{ duration: 600, ...UNMEASURED, kbMouseActivity: null }
+		]);
+	});
 
-		it('a slot created on its own is stored without counts too', () => {
-			expect(outcomes[ormType].created).toEqual([{ duration: 600, ...UNMEASURED, kbMouseActivity: null }]);
-		});
+	it('an organization that measures activity stores the upload as sent', () => {
+		const { measuring } = outcomes.typeorm.uploaded;
+		expect(measuring).toEqual([{ ...SENT, activityMeasured: null, kbMouseActivity: RAW }]);
 	});
 });

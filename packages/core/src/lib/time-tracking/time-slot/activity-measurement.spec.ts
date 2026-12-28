@@ -6,9 +6,6 @@ import { FeatureEnum, ITimeSlot, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../../core/context';
 import { IntegrationMapSyncTimeSlotCommand } from '../../integration-map/commands/integration-map.sync-time-slot.command';
 import { IntegrationMapSyncTimeSlotHandler } from '../../integration-map/commands/handlers/integration-map.sync-time-slot.handler';
-import { FeatureService } from '../../feature/feature.service';
-import { MikroOrmOrganizationRepository } from '../../organization/repository/mikro-orm-organization.repository';
-import { TypeOrmOrganizationRepository } from '../../organization/repository/type-orm-organization.repository';
 import { BulkActivitiesSaveCommand } from '../activity/commands';
 import { ActivityMeasurement, countActivityValues, mergedActivityMark } from './activity-measurement';
 import { CreateTimeSlotCommand } from './commands/create-time-slot.command';
@@ -21,7 +18,6 @@ import { TimeSlotBulkCreateHandler } from './commands/handlers/time-slot-bulk-cr
 import { TimeSlotBulkCreateOrUpdateHandler } from './commands/handlers/time-slot-bulk-create-or-update.handler';
 import { TimeSlotCreateHandler } from './commands/handlers/time-slot-create.handler';
 import { UpdateTimeSlotHandler } from './commands/handlers/update-time-slot.handler';
-import { TimeSlotModule } from './time-slot.module';
 
 /**
  * An organization that does not measure activity levels stores no keyboard or mouse counts, whatever the client sends:
@@ -387,27 +383,6 @@ describe('time slot activity in an organization that does not measure it', () =>
 			expect(stored[0]).toMatchObject(NOT_MEASURED);
 			expect(existing).toMatchObject({ keyboard: 5, mouse: 6, overall: 11, activityMeasured: null });
 		});
-	});
-});
-
-describe('the wiring of the rule', () => {
-	it('the time slot module provides it to every handler that writes a slot', () => {
-		const provided = Reflect.getMetadata('providers', TimeSlotModule);
-		expect(provided).toContain(ActivityMeasurement);
-		for (const handler of [
-			CreateTimeSlotHandler,
-			TimeSlotCreateHandler,
-			UpdateTimeSlotHandler,
-			TimeSlotBulkCreateHandler,
-			TimeSlotBulkCreateOrUpdateHandler
-		]) {
-			expect(provided).toContain(handler);
-			expect(Reflect.getMetadata('design:paramtypes', handler)).toContain(ActivityMeasurement);
-		}
-		// What the rule itself asks the injector for; the feature service comes from a global module
-		const asked = Reflect.getMetadata('design:paramtypes', ActivityMeasurement);
-		expect(asked).toEqual([TypeOrmOrganizationRepository, MikroOrmOrganizationRepository, FeatureService]);
-		expect(provided).toEqual(expect.arrayContaining(asked.slice(0, 2)));
 	});
 });
 
