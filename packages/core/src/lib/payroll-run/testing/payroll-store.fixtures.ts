@@ -24,6 +24,8 @@ const PayrollRunSchema = new EntitySchema<PayrollRun>({
 		tenantId: { type: 'varchar' },
 		organizationId: { type: 'varchar' },
 		status: { type: 'varchar' },
+		frequency: { type: 'varchar', nullable: true },
+		periodStart: { type: 'date', nullable: true },
 		currency: { type: 'varchar', length: 3, default: 'USD' },
 		totalGross: { type: 'numeric', default: 0 },
 		totalDeductions: { type: 'numeric', default: 0 },
