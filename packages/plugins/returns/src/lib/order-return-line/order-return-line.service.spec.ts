@@ -1000,6 +1000,27 @@ describe('OrderReturnLineService — recording what arrived (doc 10 §11.2, §11
 		expect(fixture.line('line-1')).toMatchObject({ receivedQuantity: '0', damagedQuantity: '0' });
 	});
 
+	it('measures a line stated twice in one delivery as one receipt', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
+
+		await expect(
+			fixture.service.planReceipt('return-1', [
+				{ lineId: 'line-1', receivedQuantity: '5' },
+				{ lineId: 'line-1', receivedQuantity: '5' }
+			])
+		).rejects.toThrow(/was requested for 5\.000000 but 10\.000000 was received/);
+
+		const plan = await fixture.service.planReceipt('return-1', [
+			{ lineId: 'line-1', receivedQuantity: '3' },
+			{ lineId: 'line-1', receivedQuantity: '1', damagedQuantity: '1', restock: false }
+		]);
+
+		expect(plan.map((entry) => entry.receipt)).toEqual([
+			{ receivedQuantity: '4.000000', damagedQuantity: '1.000000', restock: false }
+		]);
+		expect(plan[0].previous).toEqual({ receivedQuantity: '0', damagedQuantity: '0', restock: true });
+	});
+
 	it('refuses a receipt naming a line that does not belong to the return', async () => {
 		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
 

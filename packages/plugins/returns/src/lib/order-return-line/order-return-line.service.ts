@@ -427,9 +427,13 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 				throw new BadRequestException(`Return line ${input.lineId} was received with a negative quantity.`);
 			}
 
+			// A line stated twice in one delivery is one plan entry: the second statement adds to the first.
+			const planned = plan.find((entry) => entry.line === line);
+			const before = planned?.receipt ?? line;
+
 			// What the line holds once this delivery is added, measured against what was asked for:
 			// damaged units count exactly like sound ones, because an item that arrived broken arrived.
-			const held = sumQuantities([line.receivedQuantity, line.damagedQuantity, delivered]);
+			const held = sumQuantities([before.receivedQuantity, before.damagedQuantity, delivered]);
 
 			if (toQuantityUnits(held) > toQuantityUnits(line.quantity)) {
 				throw new BadRequestException(
@@ -437,13 +441,20 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 				);
 			}
 
+			const receipt = {
+				receivedQuantity: sumQuantities([before.receivedQuantity, arrived]),
+				damagedQuantity: sumQuantities([before.damagedQuantity, broken]),
+				restock: input.restock ?? before.restock
+			};
+
+			if (planned) {
+				planned.receipt = receipt;
+				continue;
+			}
+
 			plan.push({
 				line,
-				receipt: {
-					receivedQuantity: sumQuantities([line.receivedQuantity, arrived]),
-					damagedQuantity: sumQuantities([line.damagedQuantity, broken]),
-					restock: input.restock ?? line.restock
-				},
+				receipt,
 				previous: {
 					receivedQuantity: line.receivedQuantity,
 					damagedQuantity: line.damagedQuantity,
