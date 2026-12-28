@@ -37,6 +37,7 @@ const ROOT =
 	process.argv[2] && !process.argv[2].startsWith('--') ? resolve(process.argv[2]) : resolve(HERE, '..', '..');
 const APPS = ['api', 'worker'];
 
+// cspell:ignore ONBUILD STOPSIGNAL
 /** Every instruction a Dockerfile may hold. */
 const DOCKER_INSTRUCTIONS = new Set(
 	(
