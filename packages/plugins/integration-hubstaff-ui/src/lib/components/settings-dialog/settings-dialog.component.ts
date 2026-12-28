@@ -117,9 +117,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
 		}
 		const { syncMode, updateMarginHours, fullRunEveryDays } = this.optionsForm.getRawValue();
 		const result: ISettingsDialogResult = {
-			syncOptions: this.readsChanges
-				? { syncMode, updateMarginHours: Number(updateMarginHours), fullRunEveryDays: Number(fullRunEveryDays) }
-				: { syncMode }
+			syncOptions: this.readsChanges ? { syncMode, updateMarginHours, fullRunEveryDays } : { syncMode }
 		};
 		this.closeDialog(result);
 	}
