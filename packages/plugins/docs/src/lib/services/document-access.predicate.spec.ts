@@ -113,6 +113,24 @@ describe('document access predicate — visibility + share composition (spec 08 
 			expect(hasShareAtLeast(commentShare, subject(), DocumentShareAccessEnum.EDIT)).toBe(false);
 		});
 
+		it.each([DocumentShareAccessEnum.UPLOAD, DocumentShareAccessEnum.MANAGE])(
+			'grants nothing for %s, a level of the drive no route here can give',
+			(access) => {
+				const reader = subject({ hasUpdatePermission: true });
+				const alone = doc({ shares: [{ employeeId: EMPLOYEE, access }] });
+				const besideView = doc({
+					shares: [
+						{ employeeId: EMPLOYEE, access: DocumentShareAccessEnum.VIEW },
+						{ employeeId: EMPLOYEE, access }
+					]
+				});
+
+				expect(isDocumentReadable(alone, reader)).toBe(false);
+				expect(isDocumentWritable(alone, reader)).toBe(false);
+				expect(effectiveShareAccess(besideView, reader)).toBe(DocumentShareAccessEnum.VIEW);
+			}
+		);
+
 		it('has NO effect on ORGANIZATION documents (v1 rule)', () => {
 			const shared = doc({
 				visibility: DocumentVisibilityEnum.ORGANIZATION,

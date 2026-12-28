@@ -4,6 +4,7 @@ export interface ISharedEntity extends IBasePerEntityType {
     readonly token: string;
     shareRules: IShareRule | string; // Essentially stores entity fields and relations that are shared
     sharedOptions?: JsonData; // Stores additional options for the shared entity
+    expiresAt?: Date | null; // The share stops resolving at this time; none = it has no end date
 }
 
 export interface IShareRule {

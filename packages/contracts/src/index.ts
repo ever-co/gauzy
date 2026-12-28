@@ -68,6 +68,7 @@ export * from './lib/deal.model';
 export * from './lib/desktop-timer.model';
 export * from './lib/document.model';
 export * from './lib/document-comment-anchor.model';
+export * from './lib/document-drive.model';
 export * from './lib/email-reset.model';
 export * from './lib/email-template.model';
 export * from './lib/email.model';

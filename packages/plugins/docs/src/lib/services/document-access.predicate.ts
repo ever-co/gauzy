@@ -51,11 +51,16 @@ export interface IDocumentAccessSubject {
 	hasUpdatePermission?: boolean;
 }
 
-/** Rank of the share access levels — `EDIT` implies `COMMENT` implies `VIEW`. */
+/**
+ * Rank of the share access levels — `EDIT` implies `COMMENT` implies `VIEW`. The two levels of the drive rank below
+ * all of them: the share routes refuse both, so no share carries one, and one that did would not reach any minimum.
+ */
 const SHARE_ACCESS_RANK: Record<DocumentShareAccessEnum, number> = {
 	[DocumentShareAccessEnum.VIEW]: 1,
 	[DocumentShareAccessEnum.COMMENT]: 2,
-	[DocumentShareAccessEnum.EDIT]: 3
+	[DocumentShareAccessEnum.EDIT]: 3,
+	[DocumentShareAccessEnum.UPLOAD]: 0,
+	[DocumentShareAccessEnum.MANAGE]: 0
 };
 
 /**

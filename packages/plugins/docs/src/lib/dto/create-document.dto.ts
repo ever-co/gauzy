@@ -3,6 +3,7 @@ import {
 	IsArray,
 	IsBoolean,
 	IsEnum,
+	IsIn,
 	IsInt,
 	IsNotEmpty,
 	IsOptional,
@@ -13,6 +14,7 @@ import {
 	ValidateIf
 } from 'class-validator';
 import {
+	DOCUMENT_HUB_KINDS,
 	DocumentKindEnum,
 	DocumentVisibilityEnum,
 	ID,
@@ -28,8 +30,8 @@ import { IsTagReferenceArray } from './document-tag-reference';
  * (`kind: FILE` is rejected by the handler: files enter through the upload endpoint).
  */
 export class CreateDocumentDTO extends TenantOrganizationBaseDTO implements IDocumentCreateInput {
-	@ApiProperty({ type: () => String, enum: DocumentKindEnum })
-	@IsEnum(DocumentKindEnum)
+	@ApiProperty({ type: () => String, enum: [...DOCUMENT_HUB_KINDS] })
+	@IsIn(DOCUMENT_HUB_KINDS)
 	readonly kind: DocumentKindEnum;
 
 	@ApiProperty({ type: () => String })
