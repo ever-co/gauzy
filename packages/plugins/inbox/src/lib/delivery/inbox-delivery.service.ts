@@ -474,7 +474,8 @@ export class InboxDeliveryService {
 	 */
 	async sendPushes(now: Date, batch: number): Promise<{ sent: number; skipped: number; failed: number; read: number }> {
 		const outcome = { sent: 0, skipped: 0, failed: 0, read: 0 };
-		if (!this.pusher || !this.subscriptions || !this.channels().includes(InboxDeliveryChannelEnum.PUSH)) return outcome;
+		const { pusher, subscriptions } = this;
+		if (!pusher || !subscriptions || !this.channels().includes(InboxDeliveryChannelEnum.PUSH)) return outcome;
 		const rows = await this.pick(InboxDeliveryChannelEnum.PUSH, (only) => this.due(InboxDeliveryChannelEnum.PUSH, InboxDeliveryModeEnum.IMMEDIATE, now, batch, only));
 		if (!rows.length) return outcome;
 		const items = await this.itemsOf(rows.map((row) => row.inboxItemId));
@@ -496,7 +497,7 @@ export class InboxDeliveryService {
 				outcome.skipped += 1;
 				return;
 			}
-			const devices = await this.subscriptions.devicesOf(row.tenantId as ID, row.userId);
+			const devices = await subscriptions.devicesOf(row.tenantId as ID, row.userId);
 			if (!devices.length) {
 				await this.giveUp([row], INBOX_PUSH_NO_SUBSCRIPTION, now);
 				outcome.failed += 1;
@@ -508,21 +509,21 @@ export class InboxDeliveryService {
 			let lastError: unknown = null;
 			for (const device of devices) {
 				try {
-					await this.pusher.send(device, payload);
+					await pusher.send(device, payload);
 					delivered += 1;
-					await this.subscriptions.markUsed(device.id as ID, now);
+					await subscriptions.markUsed(device.id as ID, now);
 				} catch (error) {
 					if (error instanceof InboxPushGoneError) {
-						await this.subscriptions.gone(device.id as ID);
+						await subscriptions.gone(device.id as ID);
 						continue;
 					}
 					if (error instanceof InboxPushRefusedError) {
 						this.logger.warn(`Inbox delivery: device ${device.id} of user ${row.userId} removed, its endpoint is refused (${error.message})`);
-						await this.subscriptions.gone(device.id as ID);
+						await subscriptions.gone(device.id as ID);
 						continue;
 					}
 					lastError = error;
-					await this.subscriptions.recordFailure(device);
+					await subscriptions.recordFailure(device);
 				}
 			}
 			if (delivered) {
