@@ -1,9 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
-import { ChatMemberRoleEnum, ID, PermissionsEnum } from '@gauzy/contracts';
+import { ChatActionEnum, ChatMemberRoleEnum, IChatRights, ID, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import { ChatConversation } from '../entities/chat-conversation.entity';
 import { ChatMember } from '../entities/chat-member.entity';
+import { CHAT_DEFAULT_POLICY, ChatPersonKind, ChatRole, decide } from './chat-rules.service';
 
 /** Who is calling, read from the credential and never from a body. */
 export interface IChatCaller {
@@ -22,6 +23,9 @@ export interface IChatCaller {
  * - A conversation the caller is not a member of reads as **not found** (never "forbidden": a non-member learns
  *   nothing about a private conversation's existence), except for `CHAT_MANAGE` holders on channels.
  * - A conversation is managed by its managers (the creator is one) and by `CHAT_MANAGE` holders.
+ *
+ * Who may do what is decided by the rules of `chat-rules.service.ts`; this service says who the caller is to them, and
+ * answers a refusal the way every chat route does.
  */
 @Injectable()
 export class ChatAccessService {
@@ -94,7 +98,7 @@ export class ChatAccessService {
 	async requireMember(conversationId: ID, caller: IChatCaller): Promise<{ conversation: ChatConversation; member: ChatMember | null }> {
 		const conversation = await this.conversation(caller.tenantId, conversationId, caller.organizationId);
 		const member = await this.membership(conversationId, caller);
-		if (!member && !(caller.canManage && conversation.kind === 'channel')) {
+		if (!this.allows(ChatActionEnum.READ, caller, conversation, member)) {
 			throw new NotFoundException('The requested record was not found');
 		}
 		return { conversation, member };
@@ -103,11 +107,37 @@ export class ChatAccessService {
 	/** The conversation when the caller may manage it (manager, creator or `CHAT_MANAGE`), else forbidden / not found. */
 	async requireManager(conversationId: ID, caller: IChatCaller): Promise<{ conversation: ChatConversation; member: ChatMember | null }> {
 		const { conversation, member } = await this.requireMember(conversationId, caller);
-		const isCreator = !!caller.employeeId && String(conversation.createdByEmployeeId ?? '') === String(caller.employeeId);
-		if (!caller.canManage && !isCreator && member?.role !== ChatMemberRoleEnum.MANAGER) {
+		if (!this.allows(ChatActionEnum.UPDATE, caller, conversation, member)) {
 			throw new ForbiddenException('Only a manager of this conversation can do that.');
 		}
 		return { conversation, member };
+	}
+
+	/**
+	 * What the caller may do in a conversation as it is now, or not found when they may not read it.
+	 *
+	 * An action is listed when the rules allow it and the caller could call its route: every write needs `CHAT_SEND`,
+	 * and a reaction is an employee's. Exporting is never listed: no route exports messages.
+	 */
+	async rights(conversationId: ID, caller: IChatCaller): Promise<IChatRights> {
+		const { conversation, member } = await this.requireMember(conversationId, caller);
+		const canSend = RequestContext.hasPermission(PermissionsEnum.CHAT_SEND);
+		const canCall = (action: ChatActionEnum): boolean => {
+			switch (action) {
+				case ChatActionEnum.READ:
+					return true;
+				case ChatActionEnum.REACT:
+					return canSend && !!caller.employeeId;
+				case ChatActionEnum.EXPORT:
+					return false;
+				default:
+					return canSend;
+			}
+		};
+		const actions = Object.values(ChatActionEnum).filter(
+			(action) => canCall(action) && this.allows(action, caller, conversation, member)
+		);
+		return { conversationId: conversation.id as ID, actions };
 	}
 
 	/** The active members of a conversation. */
@@ -116,5 +146,18 @@ export class ChatAccessService {
 			where: { conversationId, tenantId, leftAt: IsNull() },
 			order: { joinedAt: 'ASC' }
 		});
+	}
+
+	/** What the rules answer for the caller. */
+	private allows(action: ChatActionEnum, caller: IChatCaller, conversation: ChatConversation, member: ChatMember | null): boolean {
+		const personKind = caller.canManage ? ChatPersonKind.ADMINISTRATOR : ChatPersonKind.EMPLOYEE;
+		return decide(personKind, this.roleOf(caller, conversation, member), conversation, CHAT_DEFAULT_POLICY, action);
+	}
+
+	/** Where the caller stands in a conversation: its creator manages it while they are in it. */
+	private roleOf(caller: IChatCaller, conversation: ChatConversation, member: ChatMember | null): ChatRole {
+		if (!member) return ChatRole.NONE;
+		const isCreator = !!caller.employeeId && String(conversation.createdByEmployeeId ?? '') === String(caller.employeeId);
+		return isCreator || member.role === ChatMemberRoleEnum.MANAGER ? ChatRole.MANAGER : ChatRole.MEMBER;
 	}
 }
