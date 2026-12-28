@@ -961,10 +961,8 @@ export class WebSocketTransport {
 			const url = new URL(request.url || '/', baseUrl);
 			return url.searchParams.get('sessionId') || null;
 		} catch (error) {
-			logger.warn(
-				`Failed to parse WebSocket URL for session extraction (host: ${host}, url: ${request.url}):`,
-				error
-			);
+			// Neither the address nor the error, which repeats it: it may hold a session id.
+			logger.warn(`Failed to parse WebSocket URL for session extraction (host: ${host})`);
 			return null;
 		}
 	}
