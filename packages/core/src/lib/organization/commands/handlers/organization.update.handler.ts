@@ -31,7 +31,11 @@ import {
 	omitScreenshotCaptureAcknowledgementFields,
 	resolveScreenshotCaptureAcknowledgement
 } from '../../screenshot-capture-acknowledgement';
-import { TrackingSettingsChangeRecorder, trackingSettingsChange } from '../../tracking-settings-change';
+import {
+	TrackingSettingsChangeRecorder,
+	trackingSettingsChange,
+	withoutUnchangedTrackingSettings
+} from '../../tracking-settings-change';
 import { OrganizationUpdateCommand } from '../organization.update.command';
 
 @CommandHandler(OrganizationUpdateCommand)
@@ -178,7 +182,10 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 		const trackingChange = trackingSettingsChange(organization, updateData);
 
 		// Creates a new organization or updates an existing one based on the provided data.
-		await this.organizationService.create({ ...updateData, id });
+		await this.organizationService.create({
+			...withoutUnchangedTrackingSettings(organization, updateData),
+			id
+		});
 
 		if (screenshotCaptureAcknowledgement) {
 			await logScreenshotCaptureAcknowledgement(

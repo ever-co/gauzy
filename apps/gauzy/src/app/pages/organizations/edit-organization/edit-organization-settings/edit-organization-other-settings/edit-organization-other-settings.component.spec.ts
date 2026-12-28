@@ -124,6 +124,8 @@ describe('EditOrganizationOtherSettingsComponent — the time tracking controls'
 		expect((help as unknown as { nbTooltip: string }).nbTooltip).toBe(
 			`ORGANIZATIONS_PAGE.EDIT.SETTINGS.${key}_INFO`
 		);
+		// The button is an icon alone: its name is the help text
+		expect(help?.getAttribute('aria-label')).toBe(`ORGANIZATIONS_PAGE.EDIT.SETTINGS.${key}_INFO`);
 	});
 
 	it('shows the values the organization stores', async () => {

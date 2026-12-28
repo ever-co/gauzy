@@ -14,7 +14,8 @@ import {
 	ORGANIZATION_TRACKING_SETTINGS_CHANGED,
 	trackingSettingsChange,
 	trackingSettingsChangedInput,
-	TrackingSettingsChangeRecorder
+	TrackingSettingsChangeRecorder,
+	withoutUnchangedTrackingSettings
 } from './tracking-settings-change';
 
 const TENANT = '6b1e0f2a-0000-4000-8000-00000000b001';
@@ -52,6 +53,26 @@ describe('trackingSettingsChange', () => {
 		['a number cleared', { screenshotFrequency: '10' }, { screenshotFrequency: null }]
 	])('reads %s as changed', (_case, stored, written) => {
 		expect(trackingSettingsChange(stored as never, written as never)).toEqual({ before: stored, after: written });
+	});
+});
+
+describe('withoutUnchangedTrackingSettings', () => {
+	it('leaves out the settings sent back as stored, and nothing else', () => {
+		const stored = { allowWebTimer: true, requireTask: false, screenshotFrequency: '10', randomScreenshot: null };
+		const written = {
+			name: 'Acme Studio',
+			allowWebTimer: true,
+			requireTask: true,
+			screenshotFrequency: 10,
+			// Never stored: written, so that it reads as off from now on
+			randomScreenshot: false
+		};
+
+		expect(withoutUnchangedTrackingSettings(stored as never, written)).toEqual({
+			name: 'Acme Studio',
+			requireTask: true,
+			randomScreenshot: false
+		});
 	});
 });
 

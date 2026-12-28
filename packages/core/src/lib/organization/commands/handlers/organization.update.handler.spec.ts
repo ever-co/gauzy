@@ -778,6 +778,24 @@ describe('OrganizationUpdateHandler — a change of the tracking settings', () =
 		expect(outbox.append).not.toHaveBeenCalled();
 	});
 
+	it('does not put a setting back that a save at the same time changed', async () => {
+		// Each save reads its own copy of the row, and both read it before either writes
+		organizationService.findOneByIdString.mockImplementation(async () => ({ ...stored }));
+
+		await Promise.all([
+			update({ allowWebTimer: false, requireProject: false }),
+			update({ allowWebTimer: true, requireProject: true })
+		]);
+
+		expect(organizationService.create).toHaveBeenCalledTimes(2);
+		expect(stored).toMatchObject({ allowWebTimer: false, requireProject: true });
+		expect(activityLogService.create).toHaveBeenCalledTimes(1);
+		expect(outbox.append.mock.calls.flatMap(([, { data }]) => data.changedFields).sort()).toEqual([
+			'allowWebTimer',
+			'requireProject'
+		]);
+	});
+
 	it('writes no event with the time tracking controls off for the organization', async () => {
 		featureService.isFeatureEnabledIn.mockResolvedValue(false);
 

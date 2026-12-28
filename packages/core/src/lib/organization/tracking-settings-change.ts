@@ -100,6 +100,27 @@ export function trackingSettingsChange(stored: ITrackingSettings, written: ITrac
 }
 
 /**
+ * What a save writes, without the tracking settings it sends back as they are stored. The settings page sends every
+ * setting with each save, so one that raced a save changing a setting would otherwise put the old value back, with no
+ * record of it. A setting that was never stored is still written.
+ *
+ * @param stored The organization as stored.
+ * @param written What the save was asked to write.
+ */
+export function withoutUnchangedTrackingSettings<T extends ITrackingSettings>(
+	stored: ITrackingSettings,
+	written: T
+): T {
+	const kept = { ...written };
+	for (const setting of TRACKING_SETTINGS) {
+		if ((stored[setting] ?? null) !== null && isSameValue(stored[setting], written[setting])) {
+			delete kept[setting];
+		}
+	}
+	return kept;
+}
+
+/**
  * The outbox row of one save that changed tracking settings. It carries the names of the settings and never their
  * values: whoever receives it reads the organization again.
  *
