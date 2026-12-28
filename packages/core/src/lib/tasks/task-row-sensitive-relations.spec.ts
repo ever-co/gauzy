@@ -1,6 +1,6 @@
 import '../core/entities/internal';
 
-import { CallHandler, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { CallHandler, ExecutionContext, ForbiddenException, Type } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { of } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
@@ -14,7 +14,7 @@ import { TaskStatusController } from './statuses/status.controller';
 import { TaskVersionController } from './versions/version.controller';
 import { TaskViewController } from './views/view.controller';
 
-const CONTROLLERS: Array<[string, Function]> = [
+const CONTROLLERS: Array<[string, Type<unknown>]> = [
 	IssueTypeController,
 	TaskPriorityController,
 	TaskRelatedIssueTypeController,
@@ -25,7 +25,7 @@ const CONTROLLERS: Array<[string, Function]> = [
 ].map((controller) => [controller.name, controller]);
 
 /** The interceptors the controller declares, run over one read that asks for `relations`. */
-function read(controller: Function, relations?: unknown) {
+function read(controller: Type<unknown>, relations?: unknown) {
 	const interceptors: unknown[] = Reflect.getMetadata('__interceptors__', controller) ?? [];
 	const context = {
 		getHandler: () => controller.prototype.findById,
