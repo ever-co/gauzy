@@ -1,4 +1,4 @@
-import { Money } from '@gauzy/core';
+import { Money, pow10 } from '@gauzy/core';
 import {
 	FRACTION_ONE,
 	FRACTION_ZERO,
@@ -86,13 +86,15 @@ export function roundTogether(shares: readonly IExactFraction[], room?: readonly
  * Rounds every share on its own and puts what the parts miss of the whole on the last share that is not zero.
  *
  * Many tiny shares that all round up can add up to more than the last part holds. That part then becomes zero and the
- * rest goes on to the part before it, so no part ends with the opposite sign of its share.
+ * rest goes on to the part before it, so no part ends with the opposite sign of its share. A part that has a limit is
+ * filled up to it in the same way.
  *
  * @param whole The rounded sum of the shares.
  * @param shares The exact shares, in the same units.
+ * @param limits How large each part may become, without its sign; no limit when omitted. No share is above its limit.
  * @returns One part per share, in whole units. They sum to the whole.
  */
-export function roundApart(whole: bigint, shares: readonly IExactFraction[]): bigint[] {
+export function roundApart(whole: bigint, shares: readonly IExactFraction[], limits?: readonly bigint[]): bigint[] {
 	const parts = shares.map(roundToUnits);
 	let missing = whole - sumUnits(parts);
 
@@ -102,8 +104,9 @@ export function roundApart(whole: bigint, shares: readonly IExactFraction[]): bi
 			continue;
 		}
 
-		const fits = signOf(missing) === sign || magnitude(missing) <= magnitude(parts[index]);
-		const taken = fits ? missing : -parts[index];
+		const size = magnitude(parts[index]);
+		const room = signOf(missing) === sign ? limits && limits[index] - size : size;
+		const taken = room === undefined || magnitude(missing) <= room ? missing : BigInt(signOf(missing)) * room;
 		parts[index] += taken;
 		missing -= taken;
 	}
@@ -124,6 +127,11 @@ export function roundApart(whole: bigint, shares: readonly IExactFraction[]): bi
  * @returns One part per line, in units.
  */
 export function distributeLumpSum(lumpSum: bigint, weights: readonly IExactFraction[]): bigint[] {
+	return roundApart(lumpSum, sharesByWeight(lumpSum, weights));
+}
+
+/** The exact share of each weight in a whole, by the rules {@link distributeLumpSum} states. */
+function sharesByWeight(whole: bigint, weights: readonly IExactFraction[]): IExactFraction[] {
 	const sign = weights.some((weight) => weight.numerator > 0n) ? 1n : -1n;
 	const weighing = weights.map((weight) =>
 		weight.numerator * sign > 0n
@@ -136,18 +144,19 @@ export function distributeLumpSum(lumpSum: bigint, weights: readonly IExactFract
 			? weights.map(() => divideFractions(FRACTION_ONE, toFraction(BigInt(weights.length))))
 			: weighing.map((weight) => divideFractions(weight, total));
 
-	return roundApart(
-		lumpSum,
-		shares.map((share) => multiplyFractions(toFraction(lumpSum), share))
-	);
+	return shares.map((share) => multiplyFractions(toFraction(whole), share));
 }
 
 /**
  * What the lines of a document are taxed on once the document's own discount is taken off them.
  *
- * The discount is split in proportion to the nets, with the money layer's allocation, so the taxed amounts sum to the
- * nets less the discount. A line below zero takes no part of it unless every line is. An organization whose discounts
- * come after tax is taxed on the full nets, and the discount is taken off the total elsewhere.
+ * The discount is split in proportion to the nets and the last line takes the remainder, as a document's totals split
+ * it, so a line is taxed on the net the document shows. A remainder larger than the last line's net goes on to the line
+ * before it: no line is discounted below zero while the discount is no larger than the nets. A line below zero takes no
+ * part of it unless every line is. An organization whose discounts come after tax is taxed on the full nets, and the
+ * discount is taken off the total elsewhere.
+ *
+ * A document that already holds each line's share of its discount is taxed on its nets less those shares instead.
  *
  * @param nets The net of each line after the line's own discounts.
  * @param documentDiscount The discount on the document as a whole; below zero on a credit, whose nets are too.
@@ -159,11 +168,15 @@ export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, 
 		return [...nets];
 	}
 
-	const charges = nets.some((net) => net.isPositive());
-	const weights = nets.map((net) =>
-		charges && net.isNegative() ? Money.zero(net.currency, net.decimals) : net.abs()
-	);
-	const shares = documentDiscount.allocateBy(weights);
+	const { currency, decimals } = documentDiscount;
+	const inUnits = (money: Money) =>
+		roundToUnits(multiplyFractions(toFraction(money.amount), toFraction(pow10(decimals))));
+	const discount = inUnits(documentDiscount);
+	const weights = nets.map(inUnits);
+	const shares = sharesByWeight(discount, weights.map(toFraction));
+	const limits = weights.map((weight, index) => (shares[index].numerator === 0n ? 0n : magnitude(weight)));
+	const fits = magnitude(discount) <= sumUnits(limits);
+	const parts = roundApart(discount, shares, fits ? limits : undefined);
 
-	return nets.map((net, index) => net.subtract(shares[index]));
+	return nets.map((net, index) => net.subtract(Money.fromMinorUnits(parts[index], currency, decimals)));
 }

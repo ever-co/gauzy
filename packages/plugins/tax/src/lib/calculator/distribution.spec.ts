@@ -101,6 +101,11 @@ describe('rounding shares apart', () => {
 	it('puts what is missing on the last share that is not zero', () => {
 		expect(roundApart(10n, exact('3.3', '3.3', '3.4', '0'))).toEqual([3n, 3n, 4n, 0n]);
 	});
+
+	it('fills a part up to its limit, and hands the rest to the part before it', () => {
+		expect(roundApart(4n, exact('1.3', '1.3', '1'), [2n, 2n, 1n])).toEqual([1n, 2n, 1n]);
+		expect(roundApart(-4n, exact('-1.3', '-1.3', '-1'), [2n, 2n, 1n])).toEqual([-1n, -2n, -1n]);
+	});
 });
 
 describe('the amounts lines are taxed on after a document discount', () => {
@@ -110,7 +115,28 @@ describe('the amounts lines are taxed on after a document discount', () => {
 
 	it('takes each line’s share of the discount off its net', () => {
 		expect(taxed(euros('100', '50', '50'), '10', false)).toEqual(['95', '47.5', '47.5']);
-		expect(taxed(euros('10', '10', '10'), '10', false)).toEqual(['6.66', '6.67', '6.67']);
+	});
+
+	it('puts the remainder on the last line, as the totals of a document do', () => {
+		expect(taxed(euros('10', '10', '10'), '10', false)).toEqual(['6.67', '6.67', '6.66']);
+		expect(taxed(euros('10', '10', '10', '0'), '10', false)).toEqual(['6.67', '6.67', '6.66', '0']);
+	});
+
+	it('discounts no line below zero while the discount is no larger than the nets', () => {
+		// Ten shares of 0.4 cents round to nothing: the last line holds one cent of the four, the others take the rest.
+		const cents = euros(...Array.from({ length: 10 }, () => '0.01'));
+
+		expect(taxed(cents, '0.04', false)).toEqual([...Array(6).fill('0.01'), ...Array(4).fill('0')]);
+		expect(taxed(cents, '0.1', false)).toEqual(Array(10).fill('0'));
+	});
+
+	it('takes the whole of a discount that is larger than the nets', () => {
+		expect(taxed(euros('10', '20'), '33', false)).toEqual(['-1', '-2']);
+		expect(taxed(euros('0', '0'), '3', false)).toEqual(['-1.5', '-1.5']);
+	});
+
+	it('refuses a discount in another currency', () => {
+		expect(() => taxableAmounts(euros('10'), Money.of('1', 'USD'), false)).toThrow(/^MONEY_CURRENCY_MISMATCH/);
 	});
 
 	it('keeps the full nets when discounts come after tax', () => {

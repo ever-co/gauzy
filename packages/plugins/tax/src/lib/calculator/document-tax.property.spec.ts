@@ -1,5 +1,5 @@
 import { TaxCalculationBasisEnum } from '@gauzy/contracts';
-import { formatDecimalUnits, parseDecimalString } from '@gauzy/core';
+import { Money, formatDecimalUnits, parseDecimalString } from '@gauzy/core';
 import {
 	ICalculatedDocumentTax,
 	ICalculatedTax,
@@ -9,6 +9,7 @@ import {
 	TaxRoundingLevel
 } from './calculator.types';
 import { organizationCurrencyTwins } from './currency-twins';
+import { taxableAmounts } from './distribution';
 import { calculateDocumentTax } from './document-tax';
 
 /**
@@ -312,6 +313,22 @@ describe('taxes added to prices, over generated documents', () => {
 			expect(sum(parts)).toBe(toUnits(lumpSum));
 			expect(parts.every((part) => part >= 0n)).toBe(true);
 			expectSums(result, toUnits);
+		});
+	});
+});
+
+describe('a document discount, over generated documents', () => {
+	it('is taken off the lines to the last unit, and leaves none of them below zero', () => {
+		eachDocument(false, ({ currency, lines }, { decimals }, toUnits, random) => {
+			const nets = lines.map((line) => Money.of(line.amount, currency));
+			const total = sum(lines.map((line) => toUnits(line.amount)));
+			// Often a discount of a few units, where the lines' shares round to nothing and all of it is remainder.
+			const discount = (random(2) ? BigInt(random(20)) : (total * BigInt(random(101))) / 100n) % (total + 1n);
+			const taxed = taxableAmounts(nets, Money.fromMinorUnits(discount, currency, decimals), false);
+			const amounts = taxed.map((amount) => amount.toMinorUnits());
+
+			expect(sum(amounts)).toBe(total - discount);
+			expect(amounts.filter((amount, index) => amount < 0n || amount > nets[index].toMinorUnits())).toEqual([]);
 		});
 	});
 });
