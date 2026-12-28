@@ -9025,7 +9025,7 @@
 			"NO_ANSWER": "No llegó ninguna respuesta. Inténtelo de nuevo",
 			"NO_REGIME": "No se aplica ningún régimen, solo se usan los tipos generales",
 			"CALCULATION": "Cálculo",
-			"CALCULATION_NOTE": "Usa los tipos del régimen de arriba, si lo hay, y los tipos generales",
+			"CALCULATION_NOTE": "Elige entre los tipos del régimen de arriba, si lo hay, y los tipos generales",
 			"NET": "Neto",
 			"TAX": "Impuesto",
 			"GROSS": "Total",

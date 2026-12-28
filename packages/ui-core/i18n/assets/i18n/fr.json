@@ -9020,7 +9020,7 @@
 			"NO_ANSWER": "Aucune réponse reçue. Réessayez",
 			"NO_REGIME": "Aucun régime ne s’applique, seuls les taux généraux sont utilisés",
 			"CALCULATION": "Calcul",
-			"CALCULATION_NOTE": "Utilise les taux du régime ci-dessus, s’il y en a un, et les taux généraux",
+			"CALCULATION_NOTE": "Choisit parmi les taux du régime ci-dessus, s’il y en a un, et les taux généraux",
 			"NET": "Hors taxe",
 			"TAX": "Taxe",
 			"GROSS": "Total",

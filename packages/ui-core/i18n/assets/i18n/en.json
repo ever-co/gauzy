@@ -10252,7 +10252,7 @@
 			"NO_ANSWER": "No answer came back. Try again",
 			"NO_REGIME": "No regime applies, so only the general rates are used",
 			"CALCULATION": "Calculation",
-			"CALCULATION_NOTE": "Uses the rates of the regime above, if any, and the general rates",
+			"CALCULATION_NOTE": "Chooses from the rates of the regime above, if any, and the general rates",
 			"NET": "Net",
 			"TAX": "Tax",
 			"GROSS": "Total",

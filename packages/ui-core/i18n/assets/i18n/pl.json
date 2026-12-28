@@ -9022,7 +9022,7 @@
 			"NO_ANSWER": "Nie otrzymano odpowiedzi. Spróbuj ponownie",
 			"NO_REGIME": "Żaden reżim nie obowiązuje, więc używane są tylko stawki ogólne",
 			"CALCULATION": "Obliczenie",
-			"CALCULATION_NOTE": "Używa stawek powyższego reżimu, jeśli obowiązuje, oraz stawek ogólnych",
+			"CALCULATION_NOTE": "Wybiera spośród stawek powyższego reżimu, jeśli obowiązuje, oraz stawek ogólnych",
 			"NET": "Netto",
 			"TAX": "Podatek",
 			"GROSS": "Razem",

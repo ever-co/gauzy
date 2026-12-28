@@ -9023,7 +9023,7 @@
 			"NO_ANSWER": "Nessuna risposta ricevuta. Riprova",
 			"NO_REGIME": "Nessun regime si applica, quindi si usano solo le aliquote generali",
 			"CALCULATION": "Calcolo",
-			"CALCULATION_NOTE": "Usa le aliquote del regime qui sopra, se presente, e quelle generali",
+			"CALCULATION_NOTE": "Sceglie tra le aliquote del regime qui sopra, se presente, e quelle generali",
 			"NET": "Netto",
 			"TAX": "Imposta",
 			"GROSS": "Totale",

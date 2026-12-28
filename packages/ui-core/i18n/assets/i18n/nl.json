@@ -9023,7 +9023,7 @@
 			"NO_ANSWER": "Er kwam geen antwoord. Probeer het opnieuw",
 			"NO_REGIME": "Er geldt geen regime, dus alleen de algemene tarieven worden gebruikt",
 			"CALCULATION": "Berekening",
-			"CALCULATION_NOTE": "Gebruikt de tarieven van het regime hierboven, als dat er is, en de algemene tarieven",
+			"CALCULATION_NOTE": "Kiest uit de tarieven van het regime hierboven, als dat er is, en de algemene tarieven",
 			"NET": "Netto",
 			"TAX": "Belasting",
 			"GROSS": "Totaal",

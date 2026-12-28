@@ -10228,7 +10228,7 @@
 			"NO_ANSWER": "没有收到结果。请重试",
 			"NO_REGIME": "没有适用的税制，因此只使用通用税率",
 			"CALCULATION": "计算结果",
-			"CALCULATION_NOTE": "使用上方税制的税率（如有）以及通用税率",
+			"CALCULATION_NOTE": "从上方税制的税率（如有）以及通用税率中选择",
 			"NET": "税前金额",
 			"TAX": "税款",
 			"GROSS": "合计",

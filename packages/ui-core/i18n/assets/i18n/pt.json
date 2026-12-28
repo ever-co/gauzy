@@ -10232,7 +10232,7 @@
 			"NO_ANSWER": "Nenhuma resposta foi recebida. Tente novamente",
 			"NO_REGIME": "Nenhum regime se aplica, então somente as alíquotas gerais são usadas",
 			"CALCULATION": "Cálculo",
-			"CALCULATION_NOTE": "Usa as alíquotas do regime acima, se houver, e as alíquotas gerais",
+			"CALCULATION_NOTE": "Escolhe entre as alíquotas do regime acima, se houver, e as alíquotas gerais",
 			"NET": "Líquido",
 			"TAX": "Imposto",
 			"GROSS": "Total",

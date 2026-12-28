@@ -9019,7 +9019,7 @@
 			"NO_ANSWER": "Es kam keine Antwort. Versuchen Sie es erneut",
 			"NO_REGIME": "Keine Regelung greift, es gelten nur die allgemeinen Sätze",
 			"CALCULATION": "Berechnung",
-			"CALCULATION_NOTE": "Verwendet die Sätze der Regelung oben, falls eine greift, und die allgemeinen Sätze",
+			"CALCULATION_NOTE": "Wählt aus den Sätzen der Regelung oben, falls eine greift, und den allgemeinen Sätzen",
 			"NET": "Netto",
 			"TAX": "Steuer",
 			"GROSS": "Gesamt",
