@@ -10,6 +10,8 @@ export const CALLER_REFUSED_COLUMNS: Readonly<Record<string, readonly string[]>>
 	Invite: ['token', 'code'],
 	EmailReset: ['code', 'token', 'expiredAt'],
 	PasswordReset: ['token'],
+	// The text of a sent email holds the invitation link that an answer leaves out for whoever may not issue it
+	EmailHistory: ['content'],
 	TenantApiKey: ['apiKey', 'apiSecret'],
 	UserApiToken: ['tokenHash'],
 	Token: ['tokenHash'],
