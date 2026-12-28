@@ -83,6 +83,11 @@ export class PluginSourceService extends RegistryTenantAwareCrudService<PluginSo
 			throw new NotFoundException(`Source with ID ${data.id} not found for version ${versionId}`);
 		}
 
+		const isUploaded = data.type === PluginSourceType.GAUZY;
+		if (isUploaded && !data.fileKey && found.record?.type !== PluginSourceType.GAUZY) {
+			throw new BadRequestException(`Upload the plugin file to make source ${data.id} an uploaded one`);
+		}
+
 		const source: Partial<IPluginSource> = {
 			type: data.type,
 			architecture: data.architecture,
@@ -98,7 +103,7 @@ export class PluginSourceService extends RegistryTenantAwareCrudService<PluginSo
 				scope: data.scope,
 				private: data.private
 			}),
-			...(data.type === PluginSourceType.GAUZY && sourceRowChanges(data))
+			...(isUploaded && sourceRowChanges(data))
 		};
 
 		await this.update(data.id, source);

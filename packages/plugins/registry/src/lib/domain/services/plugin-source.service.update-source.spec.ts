@@ -12,6 +12,7 @@ jest.mock('../../domain', () => ({ PluginSourceService: class {}, PluginVersionS
 jest.mock('../../shared', () => ({}));
 
 import { PluginSourceType } from '@gauzy/contracts';
+import { BadRequestException } from '@nestjs/common';
 import { UpdatePluginVersionCommandHandler } from '../../application/plugin-version/commands/handlers/update-plugin-version-command.handler';
 import { PluginSourceService } from './plugin-source.service';
 
@@ -59,6 +60,21 @@ describe('changing an uploaded plugin source', () => {
 		expect(Object.keys((store.update.mock.calls as unknown[][])[0][1] as object).sort()).toEqual(
 			Object.keys(written).sort()
 		);
+	});
+
+	it('makes a source an uploaded one only with the file that was uploaded for it', async () => {
+		const store = {
+			...sourceStore(),
+			findOneOrFailByWhereOptions: jest.fn(async () => ({ success: true, record: { type: PluginSourceType.CDN } }))
+		};
+		const service = Object.assign(Object.create(PluginSourceService.prototype), store) as PluginSourceService;
+		const withoutFile = { id: SOURCE, type: PluginSourceType.GAUZY };
+
+		await expect(service.updateSource(withoutFile, VERSION)).rejects.toBeInstanceOf(BadRequestException);
+		expect(store.update).not.toHaveBeenCalled();
+
+		await service.updateSource({ ...withoutFile, fileKey: 'plugin-2.0.0.zip' }, VERSION);
+		expect(store.update).toHaveBeenCalledTimes(1);
 	});
 
 	it('does the same from the version route', async () => {
