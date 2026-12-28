@@ -5174,6 +5174,61 @@
 			"CONFIRM": "Eliminar invitación"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numeración",
+			"TITLE": "Numeración",
+			"SUBTITLE": "Todas las series de numeración de la organización, con el número que recibirá el próximo documento",
+			"KEY_FILTER": "La clave empieza por",
+			"COLUMNS": {
+				"SERIES": "Serie",
+				"NEXT_NUMBER": "Próximo número",
+				"PREFIX": "Prefijo",
+				"DIGITS": "Dígitos",
+				"NEXT_VALUE": "Próximo valor",
+				"STEP": "Incremento",
+				"RESTARTS": "Reinicio",
+				"ACTIONS": "Acciones"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nunca",
+				"YEARLY": "Cada año",
+				"MONTHLY": "Cada mes",
+				"DAILY": "Cada día"
+			},
+			"RESTART_DUE": "Toca con el próximo documento",
+			"NEVER_RESTARTS": "Esta serie nunca se reinicia",
+			"INACTIVE": "Desactivada",
+			"CHANNEL": "Canal de venta: {{ name }}",
+			"CHANNEL_UNNAMED": "Para un solo canal de venta",
+			"ADVANCE": "Adelantar",
+			"RESTART": "Reiniciar",
+			"EDIT_TITLE": "Editar {{ key }}",
+			"ADVANCE_TITLE": "Adelantar {{ key }}",
+			"RESTART_TITLE": "Reiniciar {{ key }}",
+			"DIGITS_HINT": "Los valores más cortos se completan con ceros, {{ max }} dígitos como máximo",
+			"STEP_HINT": "Cuánto avanza el contador con cada documento",
+			"RESTARTS_HINT": "El contador vuelve a empezar en 1 en cada nuevo período (UTC)",
+			"DESCRIPTION": "Descripción",
+			"ACTIVE": "Numera documentos nuevos",
+			"ACTIVE_HINT": "Mientras esté desactivada, se rechazan los documentos que necesitan un número de esta serie",
+			"ADVANCE_HINT": "Los números intermedios se omiten. Un contador no puede retroceder.",
+			"RESTART_HINT": "El contador vuelve a empezar en 1, como máximo una vez en cada período. Si el prefijo no cambia, los números nuevos repiten los anteriores.",
+			"NEXT_NOW": "Próximo número ahora",
+			"COUNTER_NOW": "Contador ahora",
+			"NEXT_AFTERWARDS": "Próximo número después",
+			"THEN": "luego",
+			"OFF_AFTERWARDS": "No se asigna mientras la serie esté desactivada",
+			"SAVED": "{{ key }} guardada",
+			"SAVE_FAILED": "No se pudo guardar el cambio. Inténtelo de nuevo.",
+			"OFF": "Los documentos comerciales están desactivados para esta organización. Un administrador puede activarlos en Configuraciones, Características.",
+			"FORBIDDEN": "No tiene acceso a las series de numeración de esta organización",
+			"LOAD_FAILED": "No se pudieron cargar las series de numeración",
+			"NO_MATCH": "Ninguna clave de serie empieza por «{{ text }}»",
+			"EMPTY_TITLE": "Aún no hay series de numeración",
+			"EMPTY_HINT": "Una serie aparece aquí cuando una función numera sus documentos, como pedidos o devoluciones"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Remitente",
 		"BROWSE": "Buscar",
