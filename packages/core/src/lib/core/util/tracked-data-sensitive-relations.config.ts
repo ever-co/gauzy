@@ -143,6 +143,9 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
  *
  * Their time off, their requests, their settings, their favorites and the comments assigned to them are theirs: the
  * routes that read those keep a member to their own, unless they may act for other employees.
+ *
+ * A person reads the accounts they sign in with from their own record (`GET /user/me?relations[0]=socialAccounts`). Those
+ * of a user reached from another row are read with the grant the user list asks for.
  */
 export const REACHED_ROW_SENSITIVE_RELATIONS: Readonly<Record<string, SensitiveRelationConfig>> = {
 	Employee: {
@@ -153,6 +156,9 @@ export const REACHED_ROW_SENSITIVE_RELATIONS: Readonly<Record<string, SensitiveR
 		settings: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		favorites: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		assignedComments: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+	},
+	User: {
+		socialAccounts: PermissionsEnum.ORG_USERS_VIEW
 	}
 };
 

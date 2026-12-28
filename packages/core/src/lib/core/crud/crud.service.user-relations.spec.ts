@@ -5,7 +5,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { DataSource, Table } from 'typeorm';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { coreEntities } from '../entities';
-import { User } from '../entities/internal';
+import { User, UserOrganization } from '../entities/internal';
 import { RequestContext } from '../context';
 import { serializeAnswer } from '../interceptors/transform.interceptor';
 import { TenantAwareCrudService } from './tenant-aware-crud.service';
@@ -16,13 +16,17 @@ const USER = '3e000000-0000-4000-8000-0000000000c1';
 const INVITE = '3e000000-0000-4000-8000-0000000000d1';
 const OWN_TAG = '3e000000-0000-4000-8000-0000000000e1';
 const SHARED_TAG = '3e000000-0000-4000-8000-0000000000e2';
+const MEMBERSHIP = '3e000000-0000-4000-8000-0000000000f1';
+const SOCIAL_ACCOUNT = '3e000000-0000-4000-8000-0000000000f2';
 
 class UsersOfTheTenant extends TenantAwareCrudService<User> {}
+class MembershipsOfTheTenant extends TenantAwareCrudService<UserOrganization> {}
 
 /** What a list of users answers of the records behind them. Over the real entities, on SQLite. */
 describe('the records behind a listed user', () => {
 	let dataSource: DataSource;
 	let users: UsersOfTheTenant;
+	let memberships: MembershipsOfTheTenant;
 	let granted: PermissionsEnum[];
 
 	beforeAll(async () => {
@@ -38,7 +42,19 @@ describe('the records behind a listed user', () => {
 		await dataSource.query('PRAGMA foreign_keys = OFF');
 		const { driver } = dataSource;
 		const queryRunner = dataSource.createQueryRunner();
-		for (const name of ['Tenant', 'User', 'ImageAsset', 'Invite', 'Tag', 'TagType', 'Payment', 'Invoice']) {
+		const tables = [
+			'Tenant',
+			'User',
+			'UserOrganization',
+			'SocialAccount',
+			'ImageAsset',
+			'Invite',
+			'Tag',
+			'TagType',
+			'Payment',
+			'Invoice'
+		];
+		for (const name of tables) {
 			await queryRunner.createTable(Table.create(dataSource.getMetadata(name), driver));
 		}
 		const tagRelations = dataSource.getMetadata('Tag').relations;
@@ -63,7 +79,18 @@ describe('the records behind a listed user', () => {
 			await dataSource.createQueryBuilder().relation('User', 'tags').of(USER).add(id);
 		}
 
+		await dataSource.getRepository('UserOrganization').insert({ id: MEMBERSHIP, tenantId: TENANT, userId: USER });
+		await dataSource.getRepository('SocialAccount').insert({
+			id: SOCIAL_ACCOUNT,
+			tenantId: TENANT,
+			userId: USER,
+			provider: 'github',
+			providerAccountId: 'account-of-marie',
+			email: 'marie@example.com'
+		});
+
 		users = new UsersOfTheTenant(dataSource.getRepository(User), {} as never);
+		memberships = new MembershipsOfTheTenant(dataSource.getRepository(UserOrganization), {} as never);
 	}, TIMEOUT);
 
 	afterAll(async () => {
@@ -106,6 +133,36 @@ describe('the records behind a listed user', () => {
 			expect(invites[0]).toMatchObject({ id: INVITE, email: 'marie@example.com', status: 'INVITED' });
 			expect(invites[0]).not.toHaveProperty('token');
 			expect(invites[0]).not.toHaveProperty('code');
+		});
+	});
+
+	describe('the accounts they sign in with', () => {
+		const accountOf = (user: { socialAccounts: object[] }) => user.socialAccounts[0];
+
+		it('are answered where the read starts at the user, as for their own record', async () => {
+			const user = await answerOf(['socialAccounts']);
+
+			expect(accountOf(user)).toMatchObject({ id: SOCIAL_ACCOUNT, providerAccountId: 'account-of-marie' });
+		});
+
+		it('are refused where another row leads to the user', async () => {
+			const read = memberships.findAll({ relations: ['user', 'user.socialAccounts'] } as never);
+
+			await expect(read).rejects.toThrow(ForbiddenException);
+		});
+
+		it('are answered there with the grant of the user list', async () => {
+			granted = [PermissionsEnum.ORG_USERS_VIEW];
+
+			const { items } = await memberships.findAll({ relations: ['user', 'user.socialAccounts'] } as never);
+
+			expect(accountOf(items[0].user as never)).toMatchObject({ id: SOCIAL_ACCOUNT });
+		});
+
+		it('do not keep the user of another row from being read', async () => {
+			const { items } = await memberships.findAll({ relations: ['user'] } as never);
+
+			expect(items[0].user).toMatchObject({ id: USER });
 		});
 	});
 
