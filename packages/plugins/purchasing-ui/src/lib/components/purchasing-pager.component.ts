@@ -45,6 +45,7 @@ import { PURCHASING_PAGE_SIZE } from '../purchasing-ui.constants';
 			align-items: center;
 			justify-content: flex-end;
 			gap: 0.25rem;
+			margin-top: 0.5rem;
 		}
 		.range {
 			margin-inline-end: 0.5rem;

@@ -55,6 +55,12 @@ describe('ReceiveDialogComponent', () => {
 		expect(ref.close).toHaveBeenCalledWith('done');
 	});
 
+	it('starts in the quantity of the first line', () => {
+		const { find } = open();
+		TestBed.tick();
+		expect(document.activeElement).toBe(find('quantity-a'));
+	});
+
 	it('sends the typed quantities without rounding them, and the batch and expiry of the line', () => {
 		const { api, type, click } = open();
 		type('quantity-a', '0,100001');

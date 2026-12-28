@@ -29,6 +29,12 @@ describe('PurchasingActionDialogComponent', () => {
 		expect(ref.close).toHaveBeenCalledWith('done');
 	});
 
+	it('starts in the field the user may fill in', () => {
+		const { find } = open(() => of({}), { field: { label: 'REASON' } });
+		TestBed.tick();
+		expect(document.activeElement).toBe(find('action-text'));
+	});
+
 	it('asks for no text where the step takes none', () => {
 		const run = jest.fn(() => of({}));
 		const { find, click } = open(run);

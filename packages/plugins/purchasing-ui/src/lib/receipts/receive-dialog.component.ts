@@ -15,6 +15,7 @@ import {
 import { PurchaseOrder, ReceiptLineInput, ReceivePurchaseOrderInput } from '../purchasing-ui.types';
 import { PurchasingApiService } from '../services/purchasing-api.service';
 import { PurchasingScope } from '../services/purchasing-context.service';
+import { focusFirstField } from '../components/focus-first-field';
 import { PurchasingActionResult } from '../components/purchasing-action-dialog.component';
 import { PurchasingErrorComponent } from '../components/purchasing-error.component';
 
@@ -71,6 +72,10 @@ export class ReceiveDialogComponent implements OnInit {
 
 	/** The last body sent and its key: the same delivery sent again is written once, a corrected one is a new one. */
 	private attempt?: { body: string; key: string };
+
+	constructor() {
+		focusFirstField();
+	}
 
 	ngOnInit(): void {
 		this.rows.set(

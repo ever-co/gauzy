@@ -4,6 +4,7 @@ import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule } from '@nebul
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { PurchasingError, purchasingError } from '../purchasing-ui.helpers';
+import { focusFirstField } from './focus-first-field';
 import { PurchasingErrorComponent } from './purchasing-error.component';
 
 /** What a step asks before it is taken (translation keys), and the request it makes. */
@@ -86,6 +87,10 @@ export class PurchasingActionDialogComponent {
 	readonly text = signal('');
 	readonly busy = signal(false);
 	readonly error = signal<PurchasingError | null>(null);
+
+	constructor() {
+		focusFirstField();
+	}
 
 	confirm(): void {
 		if (this.busy()) {

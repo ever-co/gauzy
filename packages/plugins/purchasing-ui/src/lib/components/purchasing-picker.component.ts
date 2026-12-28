@@ -40,6 +40,10 @@ const LEAVE_DELAY_MS = 200;
 		:host {
 			display: block;
 		}
+		/* The app draws the edge of a field as a shadow, so a field that is wrong says so there. */
+		input[aria-invalid='true'] {
+			box-shadow: inset 0 0 0 1px var(--color-danger-default);
+		}
 	`
 })
 export class PurchasingPickerComponent {
