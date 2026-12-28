@@ -102,7 +102,8 @@ describe('The columns the CRM keeps on existing records', () => {
 	/** A stored contact with contact details, as an installation has them from before the keys. */
 	const storedContact = async (row: Row = {}): Promise<{ id: string; contactId: string }> => {
 		const [id, contactId] = [randomUUID(), randomUUID()];
-		await insert('contact', { id: contactId, ...scope });
+		const { tenantId = TENANT, organizationId = ORG } = row;
+		await insert('contact', { id: contactId, tenantId, organizationId });
 		await insert('organization_contact', { id, name: 'The Mill', contactId, ...scope, ...row });
 		return { id, contactId };
 	};
@@ -401,23 +402,53 @@ describe('The columns the CRM keeps on existing records', () => {
 			expect(await changedAt()).not.toBe(stamp);
 		});
 
-		it('forget the website when the contact details are deleted, and not when the delete is refused', async () => {
+		it('forget the website when the contact details are deleted', async () => {
 			const stamp = '2026-01-05 10:00:00.000';
-			const stored = { websiteDomain: 'mill.example', phoneKey: '555', updatedAt: stamp };
-			const { id, contactId } = await storedContact(stored);
-			const foreign = await storedContact({ ...stored, tenantId: OTHER_TENANT, organizationId: OTHER_ORG });
+			const { id, contactId } = await storedContact({
+				websiteDomain: 'mill.example',
+				phoneKey: '555',
+				updatedAt: stamp
+			});
 
 			await details(ormType).delete(contactId);
-			await details(ormType).delete(foreign.contactId);
 
 			expect(await keysOf(id)).toMatchObject({ websiteDomain: null, phoneKey: '555' });
-			expect((await keysOf(foreign.id)).websiteDomain).toBe('mill.example');
 			const [row] = await dataSource.query(
 				`SELECT "contactId", "updatedAt" FROM "organization_contact" WHERE "id" = ?`,
 				[id]
 			);
 			expect(row.contactId).toBeNull();
 			expect(row.updatedAt).not.toBe(stamp);
+		});
+
+		it('keep the website when the delete removes nothing', async () => {
+			const own = await storedContact({ websiteDomain: 'mill.example' });
+			const foreign = await storedContact({
+				websiteDomain: 'mill.example',
+				tenantId: OTHER_TENANT,
+				organizationId: OTHER_ORG
+			});
+
+			expect(await details(ormType).delete(foreign.contactId)).toMatchObject({ affected: 0 });
+			// Such as details in an organization the caller is confined out of: the base deletes no row.
+			const base = Object.getPrototypeOf(loaded.Contact.Service.prototype);
+			jest.spyOn(base, 'delete').mockResolvedValueOnce({ affected: 0 });
+			await details(ormType).delete(own.contactId);
+
+			const kept = await dataSource.query(`SELECT "id" FROM "contact" WHERE "id" = ?`, [foreign.contactId]);
+			expect(kept).toHaveLength(1);
+			expect((await keysOf(foreign.id)).websiteDomain).toBe('mill.example');
+			expect((await keysOf(own.id)).websiteDomain).toBe('mill.example');
+		});
+
+		it('follow the website of a soft-deleted contact too, since it can be recovered', async () => {
+			const { id, contactId } = await storedContact({ deletedAt: '2026-01-05 10:00:00.000' });
+
+			await details(ormType).update(contactId, { website: 'mill.example' });
+			expect((await keysOf(id)).websiteDomain).toBe('mill.example');
+
+			await details(ormType).delete(contactId);
+			expect((await keysOf(id)).websiteDomain).toBeNull();
 		});
 
 		it('forget the website while the contact details are soft-deleted', async () => {

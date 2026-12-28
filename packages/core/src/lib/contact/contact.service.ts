@@ -162,7 +162,8 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 	}
 
 	/**
-	 * The organization contact these details belong to, if they belong to one.
+	 * The organization contact these details belong to, if they belong to one. A soft-deleted one counts: it can be
+	 * recovered, and nothing works its domain out again then.
 	 *
 	 * @param contactId The id of the details.
 	 */
@@ -175,12 +176,14 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 			return await this.mikroOrmRepository
 				.getEntityManager()
 				.findOne(OrganizationContact, { contact: contactId, tenant: tenantId } as never, {
-					disableIdentityMap: true
+					disableIdentityMap: true,
+					filters: false
 				});
 		}
 		return await this.typeOrmRepository.manager.findOne(OrganizationContact, {
 			select: { id: true, websiteDomain: true },
-			where: { contactId, tenantId }
+			where: { contactId, tenantId },
+			withDeleted: true
 		});
 	}
 
@@ -206,7 +209,9 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 					...(clears ? { websiteDomain: { $ne: null } } : {})
 				} as never,
 				// `nativeUpdate` runs no `onUpdate` hook, so the change time TypeORM maintains is stated.
-				{ websiteDomain, updatedAt: new Date() } as never
+				{ websiteDomain, updatedAt: new Date() } as never,
+				// A native update leaves soft-deleted rows out otherwise, which TypeORM's does not
+				{ filters: false }
 			);
 			return;
 		}
