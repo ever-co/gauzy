@@ -74,7 +74,9 @@ describe('isHiddenColumn', () => {
 		['User', 'refreshToken'],
 		['OrganizationProject', 'billRateValue'],
 		['OrganizationProjectEmployee', 'billRateValue'],
-		['TimeLog', 'billRateValue'],
+		['TimeLog', 'payRateValue'],
+		['TimeLog', 'projectBillRateValue'],
+		['TimeLog', 'projectMemberBillRateValue'],
 		['Employee', 'payRateValue'],
 		['TenantSetting', 'value'],
 		['Invoice', 'token'],
@@ -93,6 +95,7 @@ describe('isHiddenColumn', () => {
 		['OrganizationProject', 'name'],
 		['Invoice', 'invoiceNumber'],
 		['Employee', 'billRateValue'],
+		['TimeLog', 'billRateValue'],
 		['ImageAsset', 'url']
 	])('keeps %s.%s', (name, property) => {
 		const entity = coreEntities.find((it: any) => it.name === name);
