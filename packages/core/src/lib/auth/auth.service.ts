@@ -84,6 +84,7 @@ import { UserService } from '../user/user.service';
 import { RequestContext } from './../core/context';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
 import { IAuthenticatedUser } from './../core/context/types';
+import { assertGraphNotForeign } from './../core/crud/nested-graph-ownership.helper';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { OrganizationTeam, Tenant, User } from './../core/entities/internal';
 import { Employee } from '../employee/employee.entity';
@@ -3209,6 +3210,7 @@ export class AuthService extends SocialAuthService {
 		// stale value, which a second, unconditional write here would undo when another request switched the
 		// user's organization in the meantime.
 		const organizationToStore = requested || !storedOrganizationId ? organizationId : undefined;
+		const teamToStore = await this.teamOfTenant(lastTeamId, user.tenantId);
 
 		// Generate access and refresh tokens concurrently
 		const [accessToken, refreshToken] = await Promise.all([
@@ -3223,7 +3225,7 @@ export class AuthService extends SocialAuthService {
 
 			// Persist the resolved organization/team preference so the DB stays
 			// in sync with whatever value was embedded in the tokens above.
-			this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, lastTeamId)
+			this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, teamToStore)
 		]);
 
 		const twoFactorSetupRequired = await this.isTwoFactorSetupRequired(user, organizationId);
@@ -3237,6 +3239,26 @@ export class AuthService extends SocialAuthService {
 			refresh_token: refreshToken,
 			...(twoFactorSetupRequired && { twoFactorSetupRequired })
 		};
+	}
+
+	/**
+	 * The team a sign-in asks to open next, when the user's tenant may link it. A team of another tenant is left out and
+	 * the sign-in goes on, as it does for an organization the user is not a member of.
+	 *
+	 * @param teamId The team the sign-in names.
+	 * @param tenantId The user's tenant.
+	 */
+	private async teamOfTenant(teamId: ID | undefined, tenantId: ID | null): Promise<ID | undefined> {
+		if (!teamId || !tenantId) {
+			return undefined;
+		}
+		const { manager, metadata } = this.typeOrmUserRepository;
+		try {
+			await assertGraphNotForeign(manager, metadata, [{ lastTeamId: teamId }], tenantId);
+			return teamId;
+		} catch {
+			return undefined;
+		}
 	}
 
 	/**
