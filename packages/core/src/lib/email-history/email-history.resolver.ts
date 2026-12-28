@@ -169,7 +169,9 @@ export class EmailHistoryResolver {
 
 		await this.emailHistoryService.update(id, values);
 
-		return await this.emailHistoryService.findOneByIdString(id);
+		const updated = await this.emailHistoryService.findOneByIdString(id);
+		const [email] = await this.emailHistoryService.withinCallerView([updated]);
+		return email;
 	}
 
 	/**
