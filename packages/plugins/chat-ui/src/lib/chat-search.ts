@@ -35,6 +35,13 @@ function fold(text: string): string {
 	return folded;
 }
 
+/** A query without the spaces around it, cut to a length: a character of two code units (an emoji) stays whole or goes. */
+export function clipQuery(text: string, length: number): string {
+	const query = text.trim();
+	if (query.length <= length) return query;
+	return query.slice(0, LOW_SURROGATE.test(query[length]) ? length - 1 : length);
+}
+
 /**
  * The words of a query, each once, the longest first; the signs the platform's search leaves out of a query are left
  * out here too (`"report"` and `-report` look for `report`).

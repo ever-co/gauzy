@@ -25,7 +25,7 @@ import {
 	IChatMessageWithRelations,
 	IChatSearchResult
 } from '@gauzy/contracts';
-import { SearchSnippet, searchSnippet, searchTerms } from '../../chat-search';
+import { clipQuery, SearchSnippet, searchSnippet, searchTerms } from '../../chat-search';
 import {
 	CHAT_LINK,
 	CHAT_SEARCH_IN_PARAM,
@@ -742,7 +742,7 @@ export class SearchPageComponent {
 		this.route.queryParamMap
 			.pipe(
 				map((params) => ({
-					query: (params.get(CHAT_SEARCH_QUERY_PARAM) ?? '').trim().slice(0, CHAT_SEARCH_MAX_QUERY),
+					query: clipQuery(params.get(CHAT_SEARCH_QUERY_PARAM) ?? '', CHAT_SEARCH_MAX_QUERY),
 					conversationId: params.get(CHAT_SEARCH_IN_PARAM) || null
 				})),
 				distinctUntilChanged((a, b) => a.query === b.query && a.conversationId === b.conversationId),
