@@ -21,6 +21,8 @@ import {
 	PermissionsEnum
 } from '@gauzy/contracts';
 import {
+	andWithinOrganizationBoundary,
+	currentOrganizationBoundary,
 	LIKE_OPERATOR,
 	MultiORMEnum,
 	parseFindOptionsRelations,
@@ -103,7 +105,8 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 			case MultiORMEnum.MikroORM: {
 				// MikroORM: Use Knex for left join on employees relation
 				const knex = (this.mikroOrmRepository as any).getKnex();
-				const qb = jobPresetListQuery(knex, { tenantId, organizationId, search, employeeId });
+				const boundary = currentOrganizationBoundary();
+				const qb = jobPresetListQuery(knex, { tenantId, organizationId, search, employeeId, boundary });
 
 				const rawItems = await qb;
 				return rawItems.map((row: any) => this.mikroOrmRepository.map(row));
@@ -130,6 +133,7 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 				query.where((qb: SelectQueryBuilder<JobPreset>) => {
 					// Filter by tenant ID
 					qb.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), { tenantId });
+					andWithinOrganizationBoundary(qb, qb.alias);
 
 					// Filter by organization ID if provided
 					if (isNotEmpty(organizationId)) {
