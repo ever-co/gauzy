@@ -35,7 +35,7 @@ describe('SeriesDialogComponent', () => {
 	}
 
 	/** The answer to the read a dialog makes as it opens, and again after a refusal. */
-	function answerRead(stored: ISequence): void {
+	function answerRead(stored: ISequence = series): void {
 		TestBed.inject(HttpTestingController).expectOne({ method: 'GET', url: '/api/sequences/order' }).flush(stored);
 		fixture.detectChanges();
 	}
@@ -66,18 +66,47 @@ describe('SeriesDialogComponent', () => {
 		open('edit');
 		dialog.configuration.controls.prefix.setValue('A-');
 		dialog.configuration.controls.prefix.markAsDirty();
-		expect(dialog.canSubmit()).toBe(true);
 		answerRead({ ...series, prefix: 'A-' });
 		expect(dialog.canSubmit()).toBe(false);
 	});
 
-	it('never lets an older read overwrite a newer one', () => {
+	it('saves nothing until the series has been read, so that nobody agrees to an old number', () => {
 		open('restart', { ...series, resetPolicy: SequenceResetPolicy.YEARLY });
-		const http = TestBed.inject(HttpTestingController);
-		const older = http.expectOne({ method: 'GET', url: '/api/sequences/order' });
 		dialog.submit();
-		http.expectOne('/api/sequences/order/reset').flush({ message: 'not due' }, { status: 400, statusText: 'No' });
-		expect(older.cancelled).toBe(true);
+		const http = TestBed.inject(HttpTestingController);
+		http.expectNone('/api/sequences/order/reset');
+		expect(find('submit')).toHaveProperty('disabled', true);
+
+		answerRead();
+		expect(find('submit')).toHaveProperty('disabled', false);
+	});
+
+	it('can still save when the series could not be read again', () => {
+		open('restart', { ...series, resetPolicy: SequenceResetPolicy.YEARLY });
+		TestBed.inject(HttpTestingController)
+			.expectOne({ method: 'GET', url: '/api/sequences/order' })
+			.flush(null, { status: 500, statusText: 'Failed' });
+		expect(dialog.now()).toBe('SO-000057');
+		expect(dialog.canSubmit()).toBe(true);
+	});
+
+	it('takes no input while it saves, and takes it again after a refusal', () => {
+		open('edit');
+		answerRead();
+		const prefix = fixture.nativeElement.querySelector('#series-prefix') as HTMLInputElement;
+		prefix.value = 'A-';
+		prefix.dispatchEvent(new Event('input'));
+		dialog.submit();
+		expect(prefix.disabled).toBe(true);
+
+		TestBed.inject(HttpTestingController)
+			.expectOne({ method: 'PUT', url: '/api/sequences/order' })
+			.flush({ message: 'refused' }, { status: 400, statusText: 'Bad Request' });
+		answerRead();
+		expect(prefix.disabled).toBe(false);
+		expect(prefix.value).toBe('A-');
+		expect(dialog.afterwards()?.next).toBe('A-000057');
+		expect(dialog.canSubmit()).toBe(true);
 	});
 
 	it('warns that a new restart setting takes the counter back to 1 at once', () => {
@@ -103,6 +132,7 @@ describe('SeriesDialogComponent', () => {
 
 	it.each([null, -1, 1.5, 65])('announces no number and saves nothing with %p digits', (digits) => {
 		open('edit');
+		answerRead();
 		dialog.configuration.controls.padding.setValue(digits as number);
 		expect(dialog.afterwards()).toBeNull();
 		expect(dialog.canSubmit()).toBe(false);
@@ -110,6 +140,7 @@ describe('SeriesDialogComponent', () => {
 
 	it.each([null, 0, 2.5, 2_147_483_648])('does not move the counter to %p', (value) => {
 		open('advance');
+		answerRead();
 		dialog.counter.setValue(value);
 		expect(dialog.afterwards()).toBeNull();
 		expect(dialog.canSubmit()).toBe(false);
@@ -117,6 +148,7 @@ describe('SeriesDialogComponent', () => {
 
 	it('leaves it to the API whether a value is ahead of the counter', () => {
 		open('advance');
+		answerRead();
 		dialog.counter.setValue(3);
 		expect(dialog.canSubmit()).toBe(true);
 	});
@@ -124,10 +156,11 @@ describe('SeriesDialogComponent', () => {
 	it('sends a request once, and says so when the API fails without a reason', () => {
 		open('restart', { ...series, resetPolicy: SequenceResetPolicy.YEARLY });
 		const http = TestBed.inject(HttpTestingController);
+		answerRead();
 		dialog.submit();
 		dialog.submit();
 		http.expectOne('/api/sequences/order/reset').flush(null, { status: 502, statusText: 'Bad Gateway' });
-		fixture.detectChanges();
+		answerRead();
 		expect(find('refusal')?.textContent).toBe('BUSINESS_DOCUMENTS.NUMBERING.SAVE_FAILED');
 		expect(dialog.canSubmit()).toBe(true);
 		expect(close).not.toHaveBeenCalled();

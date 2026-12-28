@@ -12,8 +12,8 @@ import {
 	NbToggleModule
 } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EMPTY, Observable, Subscription } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { EMPTY, Observable } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
 import { type ISequence, SequenceResetPolicy } from '@gauzy/contracts';
 import {
 	changesOf,
@@ -51,7 +51,7 @@ const SUBMIT_KEYS: Readonly<Record<SeriesAction, string>> = {
  * the number the next document gets now and the one it gets afterwards, before it is saved.
  *
  * The series is read again as the dialog opens: the list it comes from may be old, and the counter moves with every
- * document.
+ * document. Nothing can be saved until that read has ended, so that nobody agrees to a number that is out of date.
  *
  * What may be done is the API's decision: it refuses, for example, a move that is not ahead of the counter, a restart
  * that is not due and a move of a series that must stay without gaps. Its reason is shown here, what was typed stays,
@@ -120,6 +120,8 @@ export class SeriesDialogComponent implements OnInit {
 	readonly form = new FormGroup({ configuration: this.configuration, counter: this.counter });
 
 	readonly saving = signal(false);
+	/** Whether the series is being read, so the numbers shown may still change. */
+	readonly reading = signal(true);
 	readonly refusal = signal<string | null>(null);
 
 	/** The series as last read, and when: a restart that fell due in between changes its next number. */
@@ -127,8 +129,6 @@ export class SeriesDialogComponent implements OnInit {
 	/** What the form changes and the value it moves the counter to; `null` while the form is not valid. */
 	private readonly changes = signal<SeriesChanges | null>(null);
 	private readonly target = signal<number | null>(null);
-	/** The read of the series under way: a later one replaces it, so that an older answer never arrives last. */
-	private reading?: Subscription;
 
 	/** What the next document gets if nothing is saved; for a restart, where the counter stands. */
 	readonly now = computed(() => {
@@ -151,7 +151,7 @@ export class SeriesDialogComponent implements OnInit {
 	});
 
 	readonly canSubmit = computed(() => {
-		if (this.saving()) return false;
+		if (this.saving() || this.reading()) return false;
 		if (this.action === 'advance') return this.target() !== null;
 		if (this.action === 'restart') return true;
 		return Object.keys(this.changes() ?? {}).length > 0;
@@ -173,20 +173,22 @@ export class SeriesDialogComponent implements OnInit {
 
 	submit(): void {
 		if (!this.canSubmit()) return;
+		const request = this.request();
 		this.saving.set(true);
 		this.refusal.set(null);
-		this.request()
-			.pipe(takeUntilDestroyed(this.destroyRef))
-			.subscribe({
-				next: (saved) => this.ref.close(saved),
-				error: (error) => {
-					this.saving.set(false);
-					this.refusal.set(
-						refusalOf(error) ?? this.translate.instant('BUSINESS_DOCUMENTS.NUMBERING.SAVE_FAILED')
-					);
-					this.readAgain();
-				}
-			});
+		// What is typed from here on would be lost when the dialog closes.
+		this.form.disable({ emitEvent: false });
+		request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+			next: (saved) => this.ref.close(saved),
+			error: (error) => {
+				this.saving.set(false);
+				this.form.enable({ emitEvent: false });
+				this.refusal.set(
+					refusalOf(error) ?? this.translate.instant('BUSINESS_DOCUMENTS.NUMBERING.SAVE_FAILED')
+				);
+				this.readAgain();
+			}
+		});
 	}
 
 	cancel(): void {
@@ -230,12 +232,13 @@ export class SeriesDialogComponent implements OnInit {
 	}
 
 	private readAgain(): void {
-		this.reading?.unsubscribe();
-		this.reading = this.api
+		this.reading.set(true);
+		this.api
 			.find(this.series.id!)
 			.pipe(
 				// Without an answer the numbers stay as they were read before, and the API still decides.
 				catchError(() => EMPTY),
+				finalize(() => this.reading.set(false)),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe((series) => this.take(series));
