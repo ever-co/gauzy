@@ -108,7 +108,6 @@ describe('DealCommentAccessPolicy: who may read and write the comments of a deal
 			{ id: DEAL_ID, organizationId: 'org-1' }
 		]);
 		expect(deals.find).toHaveBeenCalledTimes(1);
-		expect(deals.find.mock.calls[0][0]).toMatchObject({ select: { id: true, organizationId: true } });
 
 		await expect(policy.findAccessibleParents([])).resolves.toEqual([]);
 		expect(deals.find).toHaveBeenCalledTimes(1);

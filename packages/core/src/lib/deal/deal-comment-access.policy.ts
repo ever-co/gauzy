@@ -38,10 +38,8 @@ export class DealCommentAccessPolicy implements ICommentParentAccessPolicy {
 		if (!entityIds.length) {
 			return [];
 		}
-		const deals = await this.dealService.find({
-			select: { id: true, organizationId: true },
-			where: { id: In(entityIds) }
-		});
+		// Whole rows: MikroORM leaves `organizationId` empty in a read that selects it by name.
+		const deals = await this.dealService.find({ where: { id: In(entityIds) } });
 		return deals.map((deal) => ({ id: deal.id, organizationId: deal.organizationId ?? null }));
 	}
 }
