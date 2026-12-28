@@ -143,7 +143,7 @@
 		"IDLE_TITLE": "Find a message",
 		"IDLE": "Search looks through the messages of every conversation you are in, threads and file names included.",
 		"EMPTY_TITLE": "No messages match “{{query}}”",
-		"EMPTY": "Check the spelling, or try fewer words.",
+		"EMPTY": "Check the spelling, or try other words.",
 		"EVERYWHERE": "Search all conversations",
 		"ERROR": "Messages could not be searched.",
 		"MESSAGES": "Messages",

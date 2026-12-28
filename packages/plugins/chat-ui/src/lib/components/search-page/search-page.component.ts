@@ -67,7 +67,7 @@ interface SearchHit {
 }
 
 /**
- * `/pages/chat/search`: the messages of my conversations that hold the words of `?q=`, best match first, a page at a
+ * `/pages/chat/search`: the messages of my conversations that hold any word of `?q=`, best match first, a page at a
  * time; `?in=<conversationId>` looks in one conversation. The URL is the whole state: typing (after a short pause, at
  * once on Enter) and picking a conversation write it, and the page searches whenever it changes, so a search can be
  * linked, reloaded and come back to. A hit is a link to the message's place: its conversation around it, and its
