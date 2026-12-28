@@ -1,6 +1,6 @@
 import { nameKeyOf, phoneKeyOf, websiteDomainOf } from './organization-contact-keys';
 
-// cspell:ignore Ruíz Ruiz Müller Muller Björn Bjorn Sàrl étoile ромашка Čapek Capek straße strasse
+// cspell:ignore Ruíz Ruiz Müller Söhne ромашка Karel Čapek Capek
 
 describe('phoneKeyOf', () => {
 	it.each([

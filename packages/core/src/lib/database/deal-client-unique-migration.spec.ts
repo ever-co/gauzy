@@ -194,7 +194,9 @@ describe('DropDealClientUniqueConstraint on SQLite', () => {
 			['d-2', null, 'OPEN', 'sales', 60],
 			['d-3', ACME, 'OPEN', null, null]
 		]);
-		expect(await indexNames()).toEqual(expect.arrayContaining([INDEX, 'IDX_deal_org_pipeline', 'UQ_deal_org_reference']));
+		expect(await indexNames()).toEqual(
+			expect.arrayContaining([INDEX, 'IDX_deal_org_pipeline', 'UQ_deal_org_reference'])
+		);
 	});
 
 	it('converts a unique key of another name, and does nothing on a second run', async () => {

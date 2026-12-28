@@ -16,6 +16,7 @@ import { MerchantController } from '../merchant/merchant.controller';
 import { OrganizationContactController } from '../organization-contact/organization-contact.controller';
 import { PipelineController } from '../pipeline/pipeline.controller';
 import { WarehouseController } from '../warehouse/warehouse.controller';
+import { OrganizationBelongsToUserConstraint } from './validators/constraints/organization-belongs-to-user.constraint';
 import {
 	CONTACT_CRM_FIELDS,
 	DEAL_CRM_FIELDS,
@@ -59,6 +60,7 @@ const party = { name: 'The Mill', primaryPhone: '555', organizationId: ORG };
 const pipeline = { name: 'Sales', organizationId: ORG };
 const stage = { id: STAGE, name: 'New', index: 1 };
 const store = { name: 'Main', code: 'M1', email: 'main@acme.example', organizationId: ORG };
+const shop = { ...store, currency: 'EUR' };
 const profile = { organizationId: ORG, user: { firstName: 'Ada', email: 'ada@acme.example' }, password: 'a password' };
 
 describe('the columns of the CRM', () => {
@@ -79,6 +81,12 @@ describe('the columns of the CRM', () => {
 });
 
 describe('the routes that existed before the CRM', () => {
+	// Whether the caller may reach the organization is read from the database, and is not in question here.
+	beforeAll(() => {
+		jest.spyOn(OrganizationBelongsToUserConstraint.prototype, 'validate').mockResolvedValue(true);
+	});
+	afterAll(() => jest.restoreAllMocks());
+
 	/** `[route, what was sent, what reaches the service]` */
 	const forwarded: Array<[string, () => Promise<unknown>, unknown]> = [
 		[
@@ -155,7 +163,7 @@ describe('the routes that existed before the CRM', () => {
 			async () => {
 				const service = { create: jest.fn(), update: jest.fn() };
 				const controller = new MerchantController(service as never);
-				const body = await piped(MerchantController, route, { ...store, contact: CONTACT_WITH_CRM });
+				const body = await piped(MerchantController, route, { ...shop, contact: CONTACT_WITH_CRM });
 				if (route === 'create') {
 					await controller.create(body as never);
 					return service.create.mock.calls[0][0];
@@ -163,7 +171,7 @@ describe('the routes that existed before the CRM', () => {
 				await controller.update(ID, body as never);
 				return service.update.mock.calls[0][1];
 			},
-			{ ...store, contact: contactDetails }
+			{ ...shop, contact: contactDetails }
 		]),
 		...(['create', 'update'] as const).map((route): [string, () => Promise<unknown>, unknown] => [
 			`${route} of a warehouse with its address`,

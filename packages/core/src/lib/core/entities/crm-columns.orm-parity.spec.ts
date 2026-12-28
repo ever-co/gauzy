@@ -139,6 +139,8 @@ describe('The columns the CRM keeps on existing records', () => {
 					Migration: require('../../database/migrations/1791000051100-AddCrmColumnsToContactsAndDeals')
 						.AddCrmColumnsToContactsAndDeals1791000051100,
 					DealCommentAccessPolicy: require('../../deal/deal-comment-access.policy').DealCommentAccessPolicy,
+					PublicOrganizationService: require('../../public-share/organization/public-organization.service')
+						.PublicOrganizationService,
 					Contact: {
 						entity: Contact,
 						Service: require('../../contact/contact.service').ContactService,
@@ -210,7 +212,7 @@ describe('The columns the CRM keeps on existing records', () => {
 
 	afterAll(async () => {
 		await orm?.close(true);
-		await dataSource?.destroy();
+		if (dataSource?.isInitialized) await dataSource.destroy();
 		fs.rmSync(file, { force: true });
 	});
 
@@ -384,6 +386,29 @@ describe('The columns the CRM keeps on existing records', () => {
 			await details(ormType).update(contactId, { website: null });
 			expect((await keysOf(id)).websiteDomain).toBeNull();
 		});
+	});
+
+	// This service picks its ORM when it is loaded, here MikroORM; `public-organization.service.spec.ts` has the other.
+	it('are not in the public list of an organization’s clients', async () => {
+		const { id } = await storedContact({ leadScore: 90, ownerUserId: USER, nameKey: 'the mill' });
+		const { entity, MikroOrmRepository } = loaded.OrganizationContact;
+		const service = new loaded.PublicOrganizationService(
+			undefined,
+			undefined,
+			undefined,
+			new MikroOrmRepository(orm.em.fork(), entity),
+			undefined,
+			undefined
+		);
+
+		const { items, total } = await service.findPublicClientsByOrganization({ id });
+
+		expect(total).toBe(1);
+		const served = JSON.parse(JSON.stringify(items[0]));
+		expect(served).toMatchObject({ id, name: 'The Mill' });
+		expect(served).not.toHaveProperty('leadScore');
+		expect(served).not.toHaveProperty('ownerUserId');
+		expect(served).not.toHaveProperty('nameKey');
 	});
 
 	it.each(ORMS)('opens the comments of a deal of the caller’s tenant, and of no other, on %s', async (ormType) => {

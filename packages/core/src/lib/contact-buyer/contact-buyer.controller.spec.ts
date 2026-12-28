@@ -74,6 +74,7 @@ import { PIPES_METADATA } from '@nestjs/common/constants';
 import { CONTACT_BUYER_BUYING_ROLES, ContactBuyerRole, PermissionsEnum } from '@gauzy/contracts';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { PermissionGuard, TenantPermissionGuard } from '../shared/guards';
+import { OrganizationBelongsToUserConstraint } from '../shared/validators/constraints/organization-belongs-to-user.constraint';
 import { ContactBuyerController } from './contact-buyer.controller';
 import { CreateContactBuyerDTO } from './dto';
 
@@ -186,6 +187,8 @@ describe('ContactBuyerController — the routes (API specification §7.7)', () =
 	});
 
 	it('takes the roles of a buyer, and refuses the role of a person who only works at the company', async () => {
+		// Whether the caller may reach the organization is read from the database, and is not in question here.
+		jest.spyOn(OrganizationBelongsToUserConstraint.prototype, 'validate').mockResolvedValue(true);
 		const [pipe] = Reflect.getMetadata(PIPES_METADATA, ContactBuyerController.prototype.create) as PipeTransform[];
 		const attach = (role: ContactBuyerRole) =>
 			pipe.transform(

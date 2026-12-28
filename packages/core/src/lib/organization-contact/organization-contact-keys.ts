@@ -15,6 +15,7 @@ const NAME_KEY_LENGTH = 255;
  * last word of a business name or of a person's name (`spa`, `me`, `an`) are left out: dropping them would make two
  * different names equal.
  */
+// cspell:ignore pllc kgaa sasu sarl sàrl eurl srls ltda nyrt еоод
 const LEGAL_FORMS: ReadonlySet<string> = new Set([
 	...['inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'llc', 'llp', 'lp', 'pllc'],
 	...['ltd', 'limited', 'plc', 'pty', 'pte', 'pvt', 'private'],
@@ -51,7 +52,7 @@ export function websiteDomainOf(website: string | null | undefined): string | nu
 
 /**
  * The words of a name in lower case, without punctuation, accents and the legal form a company name ends or begins
- * with: "Ruíz Logistics, S.L." and "RUIZ LOGISTICS" have the same key.
+ * with: "Café Sofia, S.L." and "CAFE SOFIA" have the same key.
  *
  * The legal form goes before the accents do, so that a surname such as "Sá" is not taken for one. A name that is
  * nothing but legal forms keeps its words.
