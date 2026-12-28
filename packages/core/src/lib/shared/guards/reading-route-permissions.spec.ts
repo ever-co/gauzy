@@ -142,7 +142,14 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'TaskViewController.findAll',
 	'TaskViewController.findById',
 	'TaskViewController.getCount',
-	'TaskViewController.pagination'
+	'TaskViewController.pagination',
+	// PollController: a poll is read by whoever may read the record that hosts it. The host type's registered policy decides,
+	// and a type without one answers 404 (poll.service.ts hostOrFail)
+	'PollController.findByHost',
+	'PollController.findOne',
+	// ProfileActivityController: the caller's own numbers, or those of someone whose profile the caller may see, else 403
+	// (statistic.service.ts assertProfileActivityAccess)
+	'ProfileActivityController.getProfileActivity'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -306,9 +313,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	// ── the rest of core ──
 	'BroadcastController.getCount',
 	'BroadcastController.pagination',
-	'PollController.findByHost',
-	'PollController.findOne',
-	'ProfileActivityController.getProfileActivity',
 	// ── plugins ──
 	// SettingsHubController (admin-console plugin)
 	'SettingsHubController.find',
