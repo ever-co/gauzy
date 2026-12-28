@@ -4366,7 +4366,7 @@
 			"PENDING": "Waiting",
 			"RUNNING": "Running",
 			"COMPLETED": "Finished",
-			"FAILED": "Stopped",
+			"FAILED": "Failed",
 			"COMPENSATING": "Being undone",
 			"COMPENSATED": "Undone",
 			"CANCELED": "Canceled"
@@ -4430,8 +4430,8 @@
 			"DESCRIPTION": "Description",
 			"SELLS": "Product",
 			"BILLS": "Bills",
-			"INTERVAL": "Periods in one bill",
-			"PERIODS_LIMIT": "Ends after",
+			"INTERVAL": "Periods per bill",
+			"PERIODS_LIMIT": "Number of periods",
 			"TRIAL_DAYS": "Trial days",
 			"CURRENCY": "Currency",
 			"SETUP_FEE": "Setup fee",
@@ -4442,7 +4442,7 @@
 			"DECISION": "What happens",
 			"STARTED_ON": "Started",
 			"BILLED": "Billed",
-			"LEFT_OUT": "Left as they were",
+			"LEFT_OUT": "Skipped",
 			"FAILED": "Failed"
 		},
 		"DETAIL": {
@@ -4464,7 +4464,7 @@
 			"ACTIVATE": {
 				"BUTTON": "Activate",
 				"TITLE": "Activate the subscription",
-				"MESSAGE": "Its first billing period begins now, or after the trial. The next billing run bills it.",
+				"MESSAGE": "It starts now. A billing run bills it when it is due.",
 				"DONE": "The subscription is active."
 			},
 			"PAUSE": {
@@ -4581,12 +4581,12 @@
 			"OFF": "Recurring billing is switched off here, or you may not bill."
 		},
 		"DECISION": {
-			"BILL": "Billed",
-			"CANCEL": "Canceled",
-			"EXPIRE": "Expired",
+			"BILL": "Will be billed",
+			"CANCEL": "Will be canceled",
+			"EXPIRE": "Will expire",
 			"HOLD": "Waits",
 			"SKIP": "Skipped",
-			"REFUSE": "Not taken",
+			"REFUSE": "Cannot be billed",
 			"FAIL": "Would fail"
 		},
 		"REASONS": {
@@ -4619,7 +4619,7 @@
 			"FAILED": "This could not be loaded."
 		},
 		"ERRORS": {
-			"CHANGED_MEANWHILE": "Somebody changed this meanwhile. The page now shows how it is; look again before you go on.",
+			"CHANGED_MEANWHILE": "Somebody changed this in the meantime. Look at it again before you go on.",
 			"IN_PROGRESS": "This is being worked on right now. Try again in a moment.",
 			"RUN_IN_PROGRESS": "Another billing run is still under way. Start this one when it has finished.",
 			"OTHER_CURRENCY": "The plan has another currency than the subscription.",

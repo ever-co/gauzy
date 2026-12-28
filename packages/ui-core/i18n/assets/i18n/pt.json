@@ -5024,6 +5024,317 @@
 			"ERR_UPDATE_RECORD": "Não foi possível atualizar o registro de folga"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Assinaturas",
+		"LOADING": "Carregando",
+		"LIST": {
+			"EMPTY": "Nenhuma assinatura ainda. Uma assinatura aparece aqui assim que um cliente recebe um plano.",
+			"UNNAMED": "Assinatura {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Qualquer situação",
+			"ANY_PLAN": "Qualquer plano",
+			"ANY_CUSTOMER": "Qualquer cliente",
+			"NO_MATCH": "Nada corresponde a este filtro"
+		},
+		"PAGER": {
+			"LABEL": "Páginas",
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Não iniciada",
+			"ACTIVE": "Ativa",
+			"PAUSED": "Pausada",
+			"FAILED": "Falha no pagamento",
+			"CANCELED": "Cancelada",
+			"EXPIRED": "Expirada"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Pago",
+			"INVOICED": "Faturado",
+			"PENDING": "Ainda não cobrado",
+			"FAILED": "Falhou",
+			"WAIVED": "Dispensado",
+			"REFUNDED": "Reembolsado"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Aguardando",
+			"RUNNING": "Em andamento",
+			"COMPLETED": "Concluída",
+			"FAILED": "Falhou",
+			"COMPENSATING": "Sendo desfeita",
+			"COMPENSATED": "Desfeita",
+			"CANCELED": "Cancelada"
+		},
+		"PERIOD": {
+			"DAILY": "Dia",
+			"WEEKLY": "Semana",
+			"MONTHLY": "Mês",
+			"QUARTERLY": "Trimestre",
+			"YEARLY": "Ano"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Todo dia",
+				"MANY": "A cada {{ count }} dias"
+			},
+			"WEEKLY": {
+				"ONE": "Toda semana",
+				"MANY": "A cada {{ count }} semanas"
+			},
+			"MONTHLY": {
+				"ONE": "Todo mês",
+				"MANY": "A cada {{ count }} meses"
+			},
+			"QUARTERLY": {
+				"ONE": "Todo trimestre",
+				"MANY": "A cada {{ count }} trimestres"
+			},
+			"YEARLY": {
+				"ONE": "Todo ano",
+				"MANY": "A cada {{ count }} anos"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Termina em {{ date }}",
+			"RESUMES_ON": "É retomada em {{ date }}",
+			"TRIAL_UNTIL": "Em teste até {{ date }}",
+			"MOVES_TO": "Muda para {{ plan }} em {{ date }}",
+			"RETRY_ON": "Próxima tentativa em {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Cliente",
+			"PLAN": "Plano",
+			"STATE": "Situação",
+			"QUANTITY": "Quantidade",
+			"NEXT_BILL": "Próxima cobrança",
+			"PERIODS_BILLED": "Períodos cobrados",
+			"CREATED_ON": "Criada em",
+			"CANCELED_ON": "Cancelada em",
+			"CURRENT_PERIOD": "Período atual",
+			"ITEM": "Item",
+			"UNIT_PRICE": "Preço unitário",
+			"PERIOD": "Período de cobrança",
+			"AMOUNT": "Valor",
+			"DUE_ON": "Vence em",
+			"PAID_ON": "Pago em",
+			"ATTEMPTS": "Tentativas",
+			"ACTIONS": "Ações",
+			"NAME": "Nome",
+			"CODE": "Código",
+			"DESCRIPTION": "Descrição",
+			"SELLS": "Produto",
+			"BILLS": "Cobrança",
+			"INTERVAL": "Períodos por cobrança",
+			"PERIODS_LIMIT": "Número de períodos",
+			"TRIAL_DAYS": "Dias de teste",
+			"CURRENCY": "Moeda",
+			"SETUP_FEE": "Taxa de adesão",
+			"DISCOUNT": "Desconto",
+			"DISCOUNT_PERCENT": "Desconto (%)",
+			"OFFERED": "Oferecido",
+			"DUE_BY": "Vence até",
+			"DECISION": "O que acontece",
+			"STARTED_ON": "Início",
+			"BILLED": "Cobradas",
+			"LEFT_OUT": "Ignoradas",
+			"FAILED": "Falharam"
+		},
+		"DETAIL": {
+			"ALL": "Todas as assinaturas",
+			"LINES": "Linhas",
+			"LINE": "Linha {{ number }}",
+			"NO_LINES": "Nenhuma linha, portanto não há nada a cobrar.",
+			"HISTORY": "Histórico de cobrança",
+			"NO_HISTORY": "Nada foi cobrado ainda.",
+			"ONLY_MONTH": "Somente {{ month }}",
+			"ALL_MONTHS": "Mostrar todos os meses"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Cobranças dos últimos 36 meses",
+			"LEGEND": "O que os quadrados significam",
+			"NOTHING": "sem cobrança"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Ativar",
+				"TITLE": "Ativar a assinatura",
+				"MESSAGE": "Ela começa agora. Uma rodada de cobrança a cobra no vencimento.",
+				"DONE": "A assinatura está ativa."
+			},
+			"PAUSE": {
+				"BUTTON": "Pausar",
+				"TITLE": "Pausar a assinatura",
+				"MESSAGE": "Nada é cobrado enquanto ela está pausada.",
+				"DAY": "Retomar em (opcional)",
+				"DONE": "A assinatura está pausada."
+			},
+			"RESUME": {
+				"BUTTON": "Retomar",
+				"TITLE": "Retomar a assinatura",
+				"MESSAGE": "Ela volta a ser cobrada a partir de agora.",
+				"DONE": "A assinatura está ativa novamente."
+			},
+			"CANCEL": {
+				"BUTTON": "Cancelar",
+				"CONFIRM": "Cancelar a assinatura",
+				"TITLE": "Cancelar a assinatura",
+				"MESSAGE": "O cliente não é cobrado depois que ela termina.",
+				"WHEN": "Quando ela termina",
+				"AT_PERIOD_END": "Quando o período atual acabar ({{ date }})",
+				"NOW": "Agora",
+				"DONE": "O cancelamento foi salvo."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Desfazer o cancelamento",
+				"TITLE": "Desfazer o cancelamento",
+				"MESSAGE": "A assinatura continua depois de {{ date }} e é cobrada como antes.",
+				"DONE": "O cancelamento foi desfeito."
+			},
+			"EXPIRE": {
+				"BUTTON": "Encerrar",
+				"TITLE": "Encerrar a assinatura",
+				"MESSAGE": "Ela termina agora e não pode ser iniciada de novo.",
+				"DONE": "A assinatura foi encerrada."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Mudar de plano",
+				"TITLE": "Mudar de plano",
+				"PLAN": "Novo plano",
+				"PLAN_REQUIRED": "Escolha um plano",
+				"NONE": "Não há outro plano em {{ currency }} para o qual mudar.",
+				"WHEN": "Quando o plano muda",
+				"IMMEDIATE": "Agora, acertando o restante deste período",
+				"NEXT_PERIOD": "Quando o próximo período começar",
+				"CHARGED": "O plano foi alterado. {{ amount }} são cobrados pelo restante deste período.",
+				"DEFERRED": "O plano foi alterado. {{ amount }} são descontados da próxima cobrança.",
+				"WAIVED": "O plano foi alterado. Nada é cobrado pelo restante deste período.",
+				"SCHEDULED": "O plano muda em {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Marcar como pago",
+				"TITLE": "Marcar o período como pago",
+				"MESSAGE": "Registra que {{ amount }} chegaram por {{ period }}. Nenhum dinheiro é retirado do cliente.",
+				"DAY": "Pago em",
+				"DONE": "O período está marcado como pago."
+			},
+			"WAIVE": {
+				"BUTTON": "Dispensar",
+				"TITLE": "Dispensar a cobrança",
+				"MESSAGE": "O cliente não precisa pagar {{ amount }} por {{ period }}.",
+				"DONE": "A cobrança foi dispensada."
+			},
+			"REFUND": {
+				"BUTTON": "Marcar como reembolsado",
+				"TITLE": "Marcar o período como reembolsado",
+				"MESSAGE": "Registra que {{ amount }} por {{ period }} foram devolvidos. O dinheiro em si não é enviado daqui.",
+				"DONE": "O período está marcado como reembolsado."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Planos",
+			"ALL": "Todos os planos",
+			"NEW": "Novo plano",
+			"EDIT": "Editar plano",
+			"EMPTY": "Nenhum plano ainda. Os clientes assinam um plano, então comece criando um.",
+			"ANY": "Todos os planos",
+			"OFFERED": "Oferecidos",
+			"NOT_OFFERED": "Não oferecidos",
+			"CODE_HINT": "Um nome curto seu, por exemplo para relatórios. Ele não pode mudar enquanto houver clientes no plano.",
+			"SELLS_HINT": "O produto ou a variante que o cliente paga. Deixe vazio para um plano que não vende nenhum produto.",
+			"SELLS_HIDDEN": "Você precisa de permissão para ver o inventário para escolher um produto.",
+			"TIMING": "Cobrança",
+			"PERIODS_LIMIT_HINT": "Quantos períodos são cobrados ao todo. Deixe vazio para um plano sem fim.",
+			"PRICE": "Preço",
+			"SETUP_FEE_HINT": "Cobrada uma vez, com a primeira cobrança.",
+			"DISCOUNT_HINT": "Descontado de cada cobrança.",
+			"OFFER": "Oferecer este plano aos clientes"
+		},
+		"RUNS": {
+			"TITLE": "Rodadas de cobrança",
+			"NEW": "Nova rodada de cobrança",
+			"HINT": "Uma rodada cobra todas as assinaturas vencidas. Veja primeiro o que ela faria e depois inicie.",
+			"PREVIEW": "Prévia",
+			"PREVIEW_OF": "Vencidas até {{ date }}",
+			"SUMMARY": "A cobrar ou encerrar: {{ count }}. Total: {{ totals }}.",
+			"NOTHING_TO_DO": "Nada aqui pode ser cobrado agora.",
+			"NOTHING_DUE": "Nenhuma assinatura está vencida.",
+			"MORE": "Somente as primeiras {{ count }} são mostradas. Inicie outra rodada para as demais.",
+			"START": {
+				"BUTTON": "Iniciar a rodada",
+				"TITLE": "Iniciar a rodada de cobrança",
+				"MESSAGE": "Assinaturas a cobrar ou encerrar: {{ count }}. Total: {{ totals }}."
+			},
+			"STARTED": "A rodada começou. É a primeira da lista abaixo.",
+			"STARTED_UNSEEN": "A rodada começou. As assinaturas mostram o que foi cobrado.",
+			"HISTORY": "Rodadas anteriores",
+			"HISTORY_HIDDEN": "Você precisa de permissão para ver as operações para consultar as rodadas anteriores e o andamento de cada uma.",
+			"NONE": "Nenhuma rodada de cobrança ainda.",
+			"PROGRESS": "{{ done }} de {{ total }}",
+			"SHOW_FAILURES": "Mostrar falhas",
+			"HIDE_FAILURES": "Ocultar falhas",
+			"OFF": "A cobrança recorrente está desativada aqui, ou você não pode cobrar."
+		},
+		"DECISION": {
+			"BILL": "Será cobrada",
+			"CANCEL": "Será cancelada",
+			"EXPIRE": "Vai expirar",
+			"HOLD": "Aguarda",
+			"SKIP": "Ignorada",
+			"REFUSE": "Não pode ser cobrada",
+			"FAIL": "Falharia"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Todos os períodos do plano foram cobrados",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Cancelada para o fim do período",
+			"SUBSCRIPTION_ENDED": "A assinatura terminou",
+			"SUBSCRIPTION_INVOICE_OPEN": "Uma fatura anterior ainda está em aberto",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "A assinatura não tem linhas a cobrar",
+			"SUBSCRIPTION_NOT_DUE": "Ainda não venceu",
+			"SUBSCRIPTION_NOT_FOUND": "A assinatura não existe mais",
+			"SUBSCRIPTION_NOT_STARTED": "A assinatura não começou",
+			"SUBSCRIPTION_PAUSED": "A assinatura está pausada",
+			"SUBSCRIPTION_PERIOD_SETTLED": "O período já está quitado",
+			"SUBSCRIPTION_RETRY_PENDING": "A próxima tentativa está prevista para mais tarde"
+		},
+		"DIALOG": {
+			"BACK": "Voltar",
+			"WORKING": "Salvando",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (opcional)",
+			"REASON_REQUIRED": "Informe um motivo",
+			"NOTE": "Observação (opcional)",
+			"DAY_TOO_EARLY": "Escolha um dia posterior",
+			"DAY_TOO_LATE": "O dia não pode estar no futuro"
+		},
+		"NOTICE": {
+			"OFF": "As assinaturas estão desativadas aqui.",
+			"PERMISSION": "Você não tem permissão para ver isto.",
+			"NOT_FOUND": "Isto não existe aqui, ou foi removido.",
+			"FAILED": "Não foi possível carregar."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Alguém alterou isto nesse meio-tempo. Veja de novo antes de continuar.",
+			"IN_PROGRESS": "Isto está sendo processado agora. Tente de novo em instantes.",
+			"RUN_IN_PROGRESS": "Outra rodada de cobrança ainda está em andamento. Inicie esta quando ela terminar.",
+			"OTHER_CURRENCY": "O plano tem uma moeda diferente da assinatura.",
+			"CODE_IN_USE": "O código não pode mudar enquanto houver clientes no plano.",
+			"CODE_TAKEN": "Outro plano já tem este código.",
+			"CURRENCY_IN_USE": "A moeda não pode mudar enquanto houver clientes no plano.",
+			"HAS_SUBSCRIBERS": "Ainda há clientes neste plano. Mude ou cancele as assinaturas deles antes de parar de oferecê-lo.",
+			"PLAN_NOT_OFFERED": "Este plano não é mais oferecido.",
+			"NO_ANSWER": "Não houve resposta, então pode ter sido salvo. Veja a página antes de tentar de novo.",
+			"NOT_SAVED": "Isto não foi salvo.",
+			"NAME": "Informe um nome",
+			"CODE": "Informe um código",
+			"CURRENCY": "Escolha uma moeda",
+			"QUANTITY": "Informe uma quantidade maior que zero",
+			"WHOLE": "Informe um número inteiro",
+			"WHOLE_FROM_ONE": "Informe um número inteiro a partir de 1",
+			"AMOUNT": "Informe um valor com no máximo {{ decimals }} casas decimais",
+			"PERCENT": "Informe uma porcentagem de 0 a 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Adicionar tags",

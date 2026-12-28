@@ -5027,6 +5027,317 @@
 			"ERR_UPDATE_RECORD": "无法更新休假记录"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "订阅",
+		"LOADING": "正在加载",
+		"LIST": {
+			"EMPTY": "还没有订阅。客户获得套餐后，订阅会显示在这里。",
+			"UNNAMED": "订阅 {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "任意状态",
+			"ANY_PLAN": "任意套餐",
+			"ANY_CUSTOMER": "任意客户",
+			"NO_MATCH": "没有符合此筛选条件的内容"
+		},
+		"PAGER": {
+			"LABEL": "页面",
+			"RANGE": "第 {{ from }}–{{ to }} 条，共 {{ total }} 条"
+		},
+		"STATUS": {
+			"PENDING": "未开始",
+			"ACTIVE": "有效",
+			"PAUSED": "已暂停",
+			"FAILED": "付款失败",
+			"CANCELED": "已取消",
+			"EXPIRED": "已到期"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "已付",
+			"INVOICED": "已开票",
+			"PENDING": "尚未计费",
+			"FAILED": "失败",
+			"WAIVED": "已豁免",
+			"REFUNDED": "已退款"
+		},
+		"RUN_STATUS": {
+			"PENDING": "等待中",
+			"RUNNING": "运行中",
+			"COMPLETED": "已完成",
+			"FAILED": "失败",
+			"COMPENSATING": "正在撤销",
+			"COMPENSATED": "已撤销",
+			"CANCELED": "已取消"
+		},
+		"PERIOD": {
+			"DAILY": "天",
+			"WEEKLY": "周",
+			"MONTHLY": "月",
+			"QUARTERLY": "季度",
+			"YEARLY": "年"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "每天",
+				"MANY": "每 {{ count }} 天"
+			},
+			"WEEKLY": {
+				"ONE": "每周",
+				"MANY": "每 {{ count }} 周"
+			},
+			"MONTHLY": {
+				"ONE": "每月",
+				"MANY": "每 {{ count }} 个月"
+			},
+			"QUARTERLY": {
+				"ONE": "每季度",
+				"MANY": "每 {{ count }} 个季度"
+			},
+			"YEARLY": {
+				"ONE": "每年",
+				"MANY": "每 {{ count }} 年"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "{{ date }} 结束",
+			"RESUMES_ON": "{{ date }} 恢复",
+			"TRIAL_UNTIL": "试用至 {{ date }}",
+			"MOVES_TO": "{{ date }} 转为 {{ plan }}",
+			"RETRY_ON": "下次尝试：{{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "客户",
+			"PLAN": "套餐",
+			"STATE": "状态",
+			"QUANTITY": "数量",
+			"NEXT_BILL": "下次账单",
+			"PERIODS_BILLED": "已计费周期",
+			"CREATED_ON": "创建日期",
+			"CANCELED_ON": "取消日期",
+			"CURRENT_PERIOD": "当前周期",
+			"ITEM": "项目",
+			"UNIT_PRICE": "单价",
+			"PERIOD": "计费周期",
+			"AMOUNT": "金额",
+			"DUE_ON": "到期日",
+			"PAID_ON": "付款日期",
+			"ATTEMPTS": "尝试次数",
+			"ACTIONS": "操作",
+			"NAME": "名称",
+			"CODE": "代码",
+			"DESCRIPTION": "说明",
+			"SELLS": "产品",
+			"BILLS": "计费",
+			"INTERVAL": "每张账单的周期数",
+			"PERIODS_LIMIT": "周期总数",
+			"TRIAL_DAYS": "试用天数",
+			"CURRENCY": "货币",
+			"SETUP_FEE": "开通费",
+			"DISCOUNT": "折扣",
+			"DISCOUNT_PERCENT": "折扣 (%)",
+			"OFFERED": "对外提供",
+			"DUE_BY": "到期截止日",
+			"DECISION": "将会怎样",
+			"STARTED_ON": "开始时间",
+			"BILLED": "已计费",
+			"LEFT_OUT": "已跳过",
+			"FAILED": "失败"
+		},
+		"DETAIL": {
+			"ALL": "所有订阅",
+			"LINES": "明细",
+			"LINE": "明细 {{ number }}",
+			"NO_LINES": "没有明细，因此没有可计费的内容。",
+			"HISTORY": "计费历史",
+			"NO_HISTORY": "尚未有任何计费。",
+			"ONLY_MONTH": "仅 {{ month }}",
+			"ALL_MONTHS": "显示所有月份"
+		},
+		"HEAT_MAP": {
+			"TITLE": "最近 36 个月的账单",
+			"LEGEND": "方块的含义",
+			"NOTHING": "没有账单"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "激活",
+				"TITLE": "激活订阅",
+				"MESSAGE": "立即开始。到期时由计费运行进行计费。",
+				"DONE": "订阅已激活。"
+			},
+			"PAUSE": {
+				"BUTTON": "暂停",
+				"TITLE": "暂停订阅",
+				"MESSAGE": "暂停期间不计费。",
+				"DAY": "恢复日期（可选）",
+				"DONE": "订阅已暂停。"
+			},
+			"RESUME": {
+				"BUTTON": "恢复",
+				"TITLE": "恢复订阅",
+				"MESSAGE": "从现在起重新计费。",
+				"DONE": "订阅已恢复。"
+			},
+			"CANCEL": {
+				"BUTTON": "取消",
+				"CONFIRM": "取消订阅",
+				"TITLE": "取消订阅",
+				"MESSAGE": "订阅结束后不再向客户计费。",
+				"WHEN": "何时结束",
+				"AT_PERIOD_END": "当前周期结束时（{{ date }}）",
+				"NOW": "现在",
+				"DONE": "取消已保存。"
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "撤销取消",
+				"TITLE": "撤销取消",
+				"MESSAGE": "订阅在 {{ date }} 之后继续，并照常计费。",
+				"DONE": "取消已撤销。"
+			},
+			"EXPIRE": {
+				"BUTTON": "终止",
+				"TITLE": "终止订阅",
+				"MESSAGE": "立即结束，且无法重新开始。",
+				"DONE": "订阅已终止。"
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "更改套餐",
+				"TITLE": "更改套餐",
+				"PLAN": "新套餐",
+				"PLAN_REQUIRED": "请选择套餐",
+				"NONE": "没有其他以 {{ currency }} 计价的套餐可更改。",
+				"WHEN": "何时更改套餐",
+				"IMMEDIATE": "现在，并结清本周期剩余部分",
+				"NEXT_PERIOD": "下个周期开始时",
+				"CHARGED": "套餐已更改。本周期剩余部分收取 {{ amount }}。",
+				"DEFERRED": "套餐已更改。下次账单将扣减 {{ amount }}。",
+				"WAIVED": "套餐已更改。本周期剩余部分不收费。",
+				"SCHEDULED": "套餐将于 {{ date }} 更改。"
+			},
+			"PAY": {
+				"BUTTON": "标记为已付",
+				"TITLE": "将此周期标记为已付",
+				"MESSAGE": "记录 {{ period }} 的 {{ amount }} 已收到。不会向客户扣款。",
+				"DAY": "付款日期",
+				"DONE": "此周期已标记为已付。"
+			},
+			"WAIVE": {
+				"BUTTON": "豁免",
+				"TITLE": "豁免账单",
+				"MESSAGE": "客户无需支付 {{ period }} 的 {{ amount }}。",
+				"DONE": "账单已豁免。"
+			},
+			"REFUND": {
+				"BUTTON": "标记为已退款",
+				"TITLE": "将此周期标记为已退款",
+				"MESSAGE": "记录 {{ period }} 的 {{ amount }} 已退还。款项本身不会从这里汇出。",
+				"DONE": "此周期已标记为已退款。"
+			}
+		},
+		"PLANS": {
+			"TITLE": "套餐",
+			"ALL": "所有套餐",
+			"NEW": "新建套餐",
+			"EDIT": "编辑套餐",
+			"EMPTY": "还没有套餐。客户订阅的是套餐，请先创建一个。",
+			"ANY": "所有套餐",
+			"OFFERED": "对外提供",
+			"NOT_OFFERED": "不对外提供",
+			"CODE_HINT": "您自定的简称，例如用于报表。有客户使用此套餐时不能更改。",
+			"SELLS_HINT": "客户付费购买的产品或变体。如果套餐不销售产品，请留空。",
+			"SELLS_HIDDEN": "您需要查看库存的权限才能选择产品。",
+			"TIMING": "计费",
+			"PERIODS_LIMIT_HINT": "总共计费多少个周期。如果套餐没有期限，请留空。",
+			"PRICE": "价格",
+			"SETUP_FEE_HINT": "只收取一次，计入第一张账单。",
+			"DISCOUNT_HINT": "从每张账单中扣减。",
+			"OFFER": "向客户提供此套餐"
+		},
+		"RUNS": {
+			"TITLE": "计费运行",
+			"NEW": "新建计费运行",
+			"HINT": "一次运行会对所有到期的订阅计费。请先查看它会做什么，然后再开始。",
+			"PREVIEW": "预览",
+			"PREVIEW_OF": "截至 {{ date }} 到期",
+			"SUMMARY": "待计费或结束：{{ count }}。合计：{{ totals }}。",
+			"NOTHING_TO_DO": "目前没有可计费的内容。",
+			"NOTHING_DUE": "没有到期的订阅。",
+			"MORE": "仅显示前 {{ count }} 个。其余的请再运行一次。",
+			"START": {
+				"BUTTON": "开始运行",
+				"TITLE": "开始计费运行",
+				"MESSAGE": "待计费或结束的订阅：{{ count }}。合计：{{ totals }}。"
+			},
+			"STARTED": "运行已开始。它是下方列表中的第一项。",
+			"STARTED_UNSEEN": "运行已开始。各订阅中会显示计费结果。",
+			"HISTORY": "以往运行",
+			"HISTORY_HIDDEN": "您需要查看操作的权限，才能看到以往运行和运行进度。",
+			"NONE": "还没有计费运行。",
+			"PROGRESS": "{{ done }} / {{ total }}",
+			"SHOW_FAILURES": "显示失败",
+			"HIDE_FAILURES": "隐藏失败",
+			"OFF": "此处已关闭定期计费，或者您无权计费。"
+		},
+		"DECISION": {
+			"BILL": "将计费",
+			"CANCEL": "将取消",
+			"EXPIRE": "将到期",
+			"HOLD": "等待",
+			"SKIP": "跳过",
+			"REFUSE": "无法计费",
+			"FAIL": "会失败"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "套餐的所有周期均已计费",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "已定于周期结束时取消",
+			"SUBSCRIPTION_ENDED": "订阅已结束",
+			"SUBSCRIPTION_INVOICE_OPEN": "之前的发票仍未结清",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "订阅没有可计费的明细",
+			"SUBSCRIPTION_NOT_DUE": "尚未到期",
+			"SUBSCRIPTION_NOT_FOUND": "订阅已不存在",
+			"SUBSCRIPTION_NOT_STARTED": "订阅尚未开始",
+			"SUBSCRIPTION_PAUSED": "订阅已暂停",
+			"SUBSCRIPTION_PERIOD_SETTLED": "此周期已结清",
+			"SUBSCRIPTION_RETRY_PENDING": "下次尝试安排在稍后"
+		},
+		"DIALOG": {
+			"BACK": "返回",
+			"WORKING": "正在保存",
+			"REASON": "原因",
+			"REASON_OPTIONAL": "原因（可选）",
+			"REASON_REQUIRED": "请输入原因",
+			"NOTE": "备注（可选）",
+			"DAY_TOO_EARLY": "请选择更晚的日期",
+			"DAY_TOO_LATE": "日期不能在将来"
+		},
+		"NOTICE": {
+			"OFF": "此处已关闭订阅。",
+			"PERMISSION": "您没有查看权限。",
+			"NOT_FOUND": "此内容在这里不存在，或已被移除。",
+			"FAILED": "无法加载。"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "在此期间有人更改了内容。请重新查看后再继续。",
+			"IN_PROGRESS": "此内容正在处理中。请稍后重试。",
+			"RUN_IN_PROGRESS": "另一次计费运行仍在进行。请在其完成后再开始这一次。",
+			"OTHER_CURRENCY": "套餐的货币与订阅的货币不同。",
+			"CODE_IN_USE": "有客户使用此套餐时不能更改代码。",
+			"CODE_TAKEN": "另一个套餐已使用此代码。",
+			"CURRENCY_IN_USE": "有客户使用此套餐时不能更改货币。",
+			"HAS_SUBSCRIBERS": "仍有客户使用此套餐。请先更改或取消他们的订阅，再停止提供。",
+			"PLAN_NOT_OFFERED": "此套餐已不再提供。",
+			"NO_ANSWER": "没有收到响应，因此可能已保存。请先查看页面再重试。",
+			"NOT_SAVED": "未保存。",
+			"NAME": "请输入名称",
+			"CODE": "请输入代码",
+			"CURRENCY": "请选择货币",
+			"QUANTITY": "请输入大于零的数量",
+			"WHOLE": "请输入整数",
+			"WHOLE_FROM_ONE": "请输入不小于 1 的整数",
+			"AMOUNT": "请输入最多 {{ decimals }} 位小数的金额",
+			"PERCENT": "请输入 0 到 100 之间的百分比"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "标签",
 		"ADD_TAGS": "添加标签",
