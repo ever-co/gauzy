@@ -16,7 +16,7 @@ import { combineLatest, firstValueFrom } from 'rxjs';
 import { filter, tap } from 'rxjs/operators';
 import { ImageAssetService, Store, ToastrService } from '@gauzy/ui-core/core';
 import { EmployeeStore, ErrorHandlingService } from '@gauzy/ui-core/core';
-import { ConfirmComponent } from '@gauzy/ui-core/shared';
+import { ConfirmComponent, CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 import { AvatarCropDialogComponent } from './avatar-crop-dialog/avatar-crop-dialog.component';
 import { AvatarMakerDialogComponent } from './avatar-maker/avatar-maker-dialog.component';
 
@@ -142,10 +142,14 @@ export class EditEmployeeMainComponent implements OnInit, OnDestroy {
 		private readonly _imageAssetService: ImageAssetService,
 		private readonly _dialogService: NbDialogService,
 		private readonly _toastrService: ToastrService,
-		private readonly _translateService: TranslateService
+		private readonly _translateService: TranslateService,
+		/** Provided by the page around the tab, which sends the save. */
+		readonly currentPassword: CurrentPasswordPrompt
 	) {}
 
 	ngOnInit() {
+		// A save answered after the tab was left may have asked: the form starts from the stored values.
+		this.currentPassword.close();
 		const storeOrganization$ = this._store.selectedOrganization$;
 		const storeEmployee$ = this._employeeStore.selectedEmployee$;
 		combineLatest([storeOrganization$, storeEmployee$])
@@ -155,6 +159,8 @@ export class EditEmployeeMainComponent implements OnInit, OnDestroy {
 					this.organization = organization;
 					this.selectedEmployee = employee;
 				}),
+				// A save waiting for the current password: what the person typed stays.
+				filter(() => !this.currentPassword.isOpen),
 				tap(() => this._initializeFormValue(this.selectedEmployee)),
 				untilDestroyed(this)
 			)
@@ -385,5 +391,7 @@ export class EditEmployeeMainComponent implements OnInit, OnDestroy {
 		});
 	}
 
-	ngOnDestroy() {}
+	ngOnDestroy() {
+		this.currentPassword.close();
+	}
 }
