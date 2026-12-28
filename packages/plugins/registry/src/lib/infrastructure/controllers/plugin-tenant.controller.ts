@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { withPublicColleagues } from './colleague-rows';
 import { withSecretValueHidden } from './plugin-setting.controller';
 import { GetPluginTenantUsersResult, ManagePluginTenantUsersResult } from '../../application/plugin-tenant';
 import {
@@ -115,7 +116,8 @@ export class PluginTenantController {
 	@Permissions(PermissionsEnum.PLUGIN_VIEW)
 	@Get()
 	async findAll(@Query() query: PluginTenantQueryDTO): Promise<IPluginTenant[]> {
-		return this.queryBus.execute(new GetAllPluginTenantsQuery(query));
+		const pluginTenants: IPluginTenant[] = await this.queryBus.execute(new GetAllPluginTenantsQuery(query));
+		return withPublicColleagues(pluginTenants);
 	}
 
 	/**
@@ -161,7 +163,9 @@ export class PluginTenantController {
 		@Query('skip') skip?: number,
 		@Query('take') take?: number
 	): Promise<IPluginTenant[]> {
-		return this.queryBus.execute(new GetPluginTenantsByPluginQuery(pluginId, skip, take));
+		return withPublicColleagues(
+			await this.queryBus.execute(new GetPluginTenantsByPluginQuery(pluginId, skip, take))
+		);
 	}
 
 	/**
@@ -186,7 +190,9 @@ export class PluginTenantController {
 		@Query('skip') skip?: number,
 		@Query('take') take?: number
 	): Promise<IPagination<IPluginTenant>> {
-		return this.queryBus.execute(new GetPluginTenantsByTenantQuery(tenantId, organizationId, skip, take));
+		return withPublicColleagues(
+			await this.queryBus.execute(new GetPluginTenantsByTenantQuery(tenantId, organizationId, skip, take))
+		);
 	}
 
 	/**
@@ -245,7 +251,7 @@ export class PluginTenantController {
 		// left out here too unless the caller holds PLUGIN_CONFIGURE (`withSecretValueHidden`).
 		pluginTenant?.settings?.forEach((setting) => withSecretValueHidden(setting));
 
-		return pluginTenant;
+		return withPublicColleagues(pluginTenant);
 	}
 
 	/**

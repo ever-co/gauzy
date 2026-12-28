@@ -29,6 +29,7 @@ import {
 	UnassignUsersFromPluginCommand
 } from '../../application';
 import { AssignPluginUsersDTO, IPluginTenant, UnassignPluginUsersDTO } from '../../shared';
+import { withPublicColleagues } from './colleague-rows';
 
 /**
  * Plugin User Assignment Controller
@@ -171,7 +172,11 @@ export class UserPluginAssignmentController {
 	): Promise<IPagination<IPluginTenant>> {
 		const tenantId = RequestContext.currentTenantId();
 		const organizationId = RequestContext.currentOrganizationId();
-		return this.queryBus.execute(new GetUserPluginAssignmentsQuery(userId, tenantId, organizationId, skip, take));
+		return withPublicColleagues(
+			await this.queryBus.execute(
+				new GetUserPluginAssignmentsQuery(userId, tenantId, organizationId, skip, take)
+			)
+		);
 	}
 
 	/**
