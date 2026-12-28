@@ -10,7 +10,6 @@ import {
 	ChatVisibilityEnum,
 	IChatConversationWithState,
 	IChatMessageWithRelations,
-	IChatSearchQuery,
 	IChatSearchResult
 } from '@gauzy/contracts';
 import { CHAT_SEARCH_MAX_QUERY, CHAT_SEARCH_PAGE_SIZE, CHAT_SEARCH_TYPING_MS } from '../../chat-ui.constants';
@@ -92,7 +91,7 @@ class RootComponent {}
 describe('SearchPageComponent', () => {
 	let fixture: ComponentFixture<RootComponent>;
 	let router: Router;
-	let search: jest.Mock<Observable<IChatSearchResult>, [IChatSearchQuery]>;
+	let search: jest.Mock<Observable<IChatSearchResult>>;
 
 	beforeEach(() => {
 		conversations.set([GENERAL, BOARD, DIRECT, UNUSED_DIRECT]);
@@ -180,14 +179,14 @@ describe('SearchPageComponent', () => {
 
 	it('cuts a query of the URL that is too long, never through a character', fakeAsync(() => {
 		const emoji = String.fromCodePoint(0x1f600);
-		const asked = (letters: number): string => {
+		const expectCut = (letters: number, q: string): void => {
 			open(`/pages/chat/search?q=${encodeURIComponent('a'.repeat(letters) + emoji + 'b')}`);
-			return search.mock.calls[search.mock.calls.length - 1][0].q;
+			expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ q }));
 		};
-		expect(asked(CHAT_SEARCH_MAX_QUERY - 2)).toBe('a'.repeat(CHAT_SEARCH_MAX_QUERY - 2) + emoji);
+		expectCut(CHAT_SEARCH_MAX_QUERY - 2, 'a'.repeat(CHAT_SEARCH_MAX_QUERY - 2) + emoji);
 		// Half of the emoji would still fit.
-		expect(asked(CHAT_SEARCH_MAX_QUERY - 1)).toBe('a'.repeat(CHAT_SEARCH_MAX_QUERY - 1));
-		expect(asked(CHAT_SEARCH_MAX_QUERY)).toBe('a'.repeat(CHAT_SEARCH_MAX_QUERY));
+		expectCut(CHAT_SEARCH_MAX_QUERY - 1, 'a'.repeat(CHAT_SEARCH_MAX_QUERY - 1));
+		expectCut(CHAT_SEARCH_MAX_QUERY, 'a'.repeat(CHAT_SEARCH_MAX_QUERY));
 	}));
 
 	it('writes what is typed to the URL after a pause, and at once on Enter', fakeAsync(() => {

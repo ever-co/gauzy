@@ -95,7 +95,7 @@ describe('ConversationViewComponent, opened at a message', () => {
 				{ provide: ChatUiService, useValue: { messages, read, notifyChanged: jest.fn(), members: () => of([]) } },
 				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: catchUp, ticks: () => NEVER } },
 				{ provide: ChatFilesStore, useValue: { byDocument: signal(new Map()), ensureFor: jest.fn() } },
-				{ provide: ChatTasksService, useValue: { summaries: signal(new Map()), ensure: jest.fn() } },
+				{ provide: ChatTasksService, useValue: { summaries: signal(new Map()), ensure: jest.fn(), refreshAll: jest.fn() } },
 				{ provide: NbDialogService, useValue: {} },
 				{ provide: ChatCreateTaskFlow, useValue: {} },
 				{ provide: ChatConfirm, useValue: {} },
