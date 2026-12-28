@@ -1,7 +1,7 @@
 /**
  * `test_mcp_capabilities` tells an assistant which tools it can call. It named every tool of the registry, those of the
- * groups that are switched off too, and a call of one of them answers "not found". It now names the tools the server
- * registered.
+ * groups that are switched off too, and a call of one of them answers "not found". It now names the tools the caller can
+ * call; what it tells a request over HTTP or WebSocket is in the `tool-group-grants` specs of those transports.
  *
  * Env for mcp-server module load is set in `src/test-setup.ts`.
  */

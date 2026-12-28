@@ -175,8 +175,8 @@ export const getToolCategories = (): string[] => {
 };
 
 /**
- * The registry with only the tools `isOffered` accepts, such as the ones a server registered: a group that is switched
- * off registers none. A category left without a tool is left out.
+ * The registry with only the tools `isOffered` accepts, such as the ones a caller can call. A category left without a
+ * tool is left out.
  */
 export const getOfferedTools = (isOffered: (toolName: string) => boolean): ToolRegistry => {
 	const offered: ToolRegistry = {};
