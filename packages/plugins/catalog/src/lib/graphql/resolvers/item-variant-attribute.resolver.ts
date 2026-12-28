@@ -9,7 +9,6 @@ import {
 	Idempotent,
 	PermissionGuard,
 	Permissions,
-	ProductOptionGroup,
 	TenantPermissionGuard,
 	UseValidationPipe,
 	connectionFromOffsetPage,
