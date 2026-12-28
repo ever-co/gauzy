@@ -106,11 +106,13 @@ function mikroOrmMapping(metadata: MikroOrmEntityMetadata): IMapping {
 			columns.set(name, mapped(name, property.nullable !== true, length));
 		}
 	}
+	// MikroORM moves an index declared on one property to that property.
+	const indexes = [...metadata.indexes.map((index) => index.name), ...properties.map((property) => property.index)];
 	return {
 		entity: metadata.className,
 		table: metadata.tableName,
 		columns: [...columns.values()].sort(byName),
-		indexes: metadata.indexes.map((index) => String(index.name)).sort(),
+		indexes: indexes.filter((name) => typeof name === 'string').sort(),
 		references: references
 			.flatMap((property) => (property.fieldNames ?? []).map((name) => `${name} ${property.nullable === true}`))
 			.sort()

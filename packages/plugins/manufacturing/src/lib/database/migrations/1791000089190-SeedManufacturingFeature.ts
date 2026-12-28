@@ -50,7 +50,7 @@ export class SeedManufacturingFeature1791000089190 implements MigrationInterface
 	 * feature seed writes on a fresh installation or from the toggles administrators set later, so removing them would
 	 * take away a flag and every choice made about it.
 	 */
-	public async down(_queryRunner: QueryRunner): Promise<void> {
+	public async down(): Promise<void> {
 		return;
 	}
 
