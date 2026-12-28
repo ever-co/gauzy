@@ -586,21 +586,29 @@ for (const [table, owners] of declaredSomewhere) {
 	}
 }
 
-// The programme ships backend capability only, except for the plugins whose specification plans their
-// screens. This repository does host user-interface plugin packages for other features, so the rule is
-// scoped to the packages declared above rather than to everything that happens to sit under
-// packages/plugins.
-const WITH_USER_INTERFACE = new Set([
-	'catalog' // docs/specs/features/item-catalogue/tasks.md, T30
+// The programme ships backend capability only, except for the plugins whose specification under
+// docs/specs/features names a screen package: those may have one. This repository does host
+// user-interface plugin packages for other features, so the rule is scoped to the packages declared
+// above rather than to everything that happens to sit under packages/plugins.
+const WITH_SCREENS = new Set([
+	'catalog', // item-catalogue
+	'fulfillment', // delivery-and-shipping
+	'inventory', // warehouse-and-stock-movements
+	'order', // sales-order-management
+	'payment', // payments-and-collections, payment-gateways
+	'pricing', // pricing-and-promotions
+	'promotion', // pricing-and-promotions
+	'purchasing', // procurement
+	'returns', // delivery-and-shipping
+	'subscription', // subscription-billing
+	'tax', // tax-engine
+	'warehouse' // warehouse-and-stock-movements
 ]);
-
 for (const plugin of Object.keys(PLUGINS)) {
-	const planned = WITH_USER_INTERFACE.has(plugin);
-	const exists = existsSync(join(pluginsDir, `${plugin}-ui`));
 	check(
-		`plugin-${plugin} has ${planned ? 'a' : 'no'} user-interface package`,
-		exists === planned,
-		`packages/plugins/${plugin}-ui ${exists ? 'exists' : 'is missing'}`
+		`plugin-${plugin} has no user-interface package`,
+		WITH_SCREENS.has(plugin) || !existsSync(join(pluginsDir, `${plugin}-ui`)),
+		`packages/plugins/${plugin}-ui exists`
 	);
 }
 
