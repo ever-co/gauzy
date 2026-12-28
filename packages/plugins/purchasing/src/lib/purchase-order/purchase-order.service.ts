@@ -267,12 +267,27 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			organizationId: purchaseOrder.organizationId
 		};
 		const supplied = entity.lines;
+		const replacesLines = Array.isArray(supplied) && supplied.length > 0;
+		let expectedVersion = (entity as { version?: number }).version;
 		let lines = await this.lineService.findForOrder(id);
 
-		if (Array.isArray(supplied) && supplied.length) {
-			const written = await this.lineService.replaceLines(id, supplied as IPurchaseOrderLineInput[], context);
+		if (replacesLines) {
+			// The lines are committed before the header is. The approval goes first, so a request that stops between
+			// the two cannot leave new lines standing under the approval of the old ones.
+			if (purchaseOrder.approvedAt) {
+				purchaseOrder.version = await this.commitTransition(
+					purchaseOrder,
+					this.withdrawnApproval(purchaseOrder),
+					expectedVersion
+				);
+				expectedVersion = purchaseOrder.version;
+			}
 
-			lines = await this.lineService.writeLineTotals(written, currency);
+			lines = await this.restatedOnFailure(purchaseOrder, async () => {
+				const written = await this.lineService.replaceLines(id, supplied as IPurchaseOrderLineInput[], context);
+
+				return await this.lineService.writeLineTotals(written, currency);
+			});
 
 			if (entity.expectedAt === undefined) {
 				changes.expectedAt = this.earliestExpectedAt(lines);
@@ -285,13 +300,37 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			entity.shippingTotal !== undefined ? entity.shippingTotal : purchaseOrder.shippingTotal
 		);
 
-		await this.commitTransition(
-			purchaseOrder,
-			{ ...changes, ...totals, ...this.withdrawnApproval(purchaseOrder) },
-			(entity as { version?: number }).version
-		);
+		const amendment = { ...changes, ...totals, ...this.withdrawnApproval(purchaseOrder) };
+		const commit = () => this.commitTransition(purchaseOrder, amendment, expectedVersion);
+
+		if (replacesLines) {
+			await this.restatedOnFailure(purchaseOrder, commit);
+		} else {
+			await commit();
+		}
 
 		return await this.findOneDetailed(id);
+	}
+
+	/**
+	 * Runs one write of an amendment that replaces the lines, and restates the order when it fails.
+	 *
+	 * The lines that were already replaced stay replaced, so the totals are rewritten from the lines that stand, and
+	 * an approval given meanwhile is withdrawn with them: a decision has to be asked for on what the order now says.
+	 *
+	 * @param purchaseOrder The draft being amended.
+	 * @param write The write.
+	 * @returns What the write answered.
+	 */
+	private async restatedOnFailure<T>(purchaseOrder: PurchaseOrder, write: () => Promise<T>): Promise<T> {
+		try {
+			return await write();
+		} catch (error) {
+			await this.lineService.rewriteLineTotals(purchaseOrder.id, purchaseOrder.currency);
+			await this.recomputeTotalsFor(purchaseOrder.id);
+
+			throw error;
+		}
 	}
 
 	/**
