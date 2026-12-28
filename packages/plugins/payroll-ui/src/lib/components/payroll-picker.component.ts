@@ -19,12 +19,8 @@ const LEAVE_DELAY_MS = 200;
 			type="text"
 			autocomplete="off"
 			[id]="inputId()"
-			[fieldSize]="size()"
 			[status]="invalid() ? 'danger' : 'basic'"
-			[attr.aria-label]="label() || null"
 			[attr.aria-invalid]="invalid()"
-			[placeholder]="placeholder()"
-			[disabled]="disabled()"
 			[value]="shown()"
 			[nbAutocomplete]="list"
 			(input)="typed.set($any($event.target).value)"
@@ -50,10 +46,6 @@ export class PayrollPickerComponent {
 	readonly choices = input<PayrollChoice[]>([]);
 	readonly value = input<string | null | undefined>(null);
 	readonly inputId = input<string>('');
-	readonly label = input<string>('');
-	readonly placeholder = input<string>('');
-	readonly size = input<'small' | 'medium'>('medium');
-	readonly disabled = input(false);
 	readonly invalid = input(false);
 	/** What to show for a value the list does not hold (yet). */
 	readonly fallback = input<string>('');

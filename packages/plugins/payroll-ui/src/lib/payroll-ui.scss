@@ -27,9 +27,10 @@
   line-height: 1.5rem;
 }
 
-// The app colors an icon inside a link as text; on a link that is a button it takes the button's color.
+// The app colors every icon inside a link as text, with `!important`; on a link that is a button it takes the color
+// of the button.
 .head a nb-icon {
-  color: inherit;
+  color: inherit !important;
 }
 
 .head-title {

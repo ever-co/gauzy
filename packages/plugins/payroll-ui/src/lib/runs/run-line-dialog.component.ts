@@ -117,17 +117,22 @@ export class RunLineDialogComponent implements OnInit {
 
 	readonly problems = computed(() => {
 		const { employeeId, quantity, unitPrice, amount } = this.form();
-		const optional = (text: string, digits: number, problem: string) =>
-			text.trim() && parseAmount(text, digits) === null ? problem : null;
+		const number = (text: string, digits: number, problem: string, isNeeded: boolean) => {
+			if (!text.trim()) {
+				return isNeeded ? 'PAYROLL.VALIDATION.REQUIRED' : null;
+			}
+			return parseAmount(text, digits) === null ? problem : null;
+		};
+		// The API keeps the quantity and the unit price of a line that a change leaves out: once given, they can be
+		// corrected but not taken away, and an emptied field must not look saved.
+		const line = this.context.line;
 		// The person of an old line may be gone; its other members can still be corrected.
-		const needsEmployee = !this.context.line || !!this.context.line.employeeId;
+		const needsEmployee = !line || !!line.employeeId;
 		return {
 			employeeId: employeeId || !needsEmployee ? null : 'PAYROLL.VALIDATION.REQUIRED',
-			quantity: optional(quantity, QUANTITY_DIGITS, 'PAYROLL.VALIDATION.QUANTITY'),
-			unitPrice: optional(unitPrice, AMOUNT_DIGITS, 'PAYROLL.VALIDATION.AMOUNT'),
-			amount: amount.trim()
-				? optional(amount, AMOUNT_DIGITS, 'PAYROLL.VALIDATION.AMOUNT')
-				: 'PAYROLL.VALIDATION.REQUIRED'
+			quantity: number(quantity, QUANTITY_DIGITS, 'PAYROLL.VALIDATION.QUANTITY', !!typedAmount(line?.quantity)),
+			unitPrice: number(unitPrice, AMOUNT_DIGITS, 'PAYROLL.VALIDATION.AMOUNT', !!typedAmount(line?.unitPrice)),
+			amount: number(amount, AMOUNT_DIGITS, 'PAYROLL.VALIDATION.AMOUNT', true)
 		};
 	});
 

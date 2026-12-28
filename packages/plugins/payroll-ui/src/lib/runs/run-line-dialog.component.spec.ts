@@ -114,6 +114,22 @@ describe('RunLineDialogComponent', () => {
 		});
 	});
 
+	it('does not pass an emptied quantity or rate for saved: the API keeps the old one', () => {
+		const line = payrollLine('salary', { quantity: 160, unitPrice: 0, amount: 3200 });
+		const { dialog, type, text, save } = open({ line });
+		type('line-quantity', '');
+		type('line-unitPrice', ' ');
+		dialog.submit(false);
+		type('line-amount', '3100');
+		expect(text('quantity-error')).toBe('PAYROLL.VALIDATION.REQUIRED');
+		expect(text('unitPrice-error')).toBe('PAYROLL.VALIDATION.REQUIRED');
+		expect(save).not.toHaveBeenCalled();
+		type('line-quantity', '155');
+		type('line-unitPrice', '20');
+		dialog.submit(false);
+		expect(save).toHaveBeenCalledWith(expect.objectContaining({ quantity: 155, unitPrice: 20, amount: 3100 }));
+	});
+
 	it('stays open with the reason when the API refuses', () => {
 		const save = jest.fn(() => throwError(() => refusal(400, 'is an agent and cannot be paid')));
 		const { fixture, dialog, type, click, text, ref } = open({ save });
