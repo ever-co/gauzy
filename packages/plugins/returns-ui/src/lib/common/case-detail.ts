@@ -48,13 +48,15 @@ export function caseDetail<T extends ICase>(ask: (id: ID) => Observable<T>, onRe
 	/** Goods sent out in place of others are not on the order: they are looked up by their variant. */
 	const readVariants = (record: T): void => {
 		const unnamed = (record.lines ?? []).filter((line) => line.variantId && !itemOnOrder(line));
-		if (unnamed.length) variantRead.start(lookup.variants(unnamed.map((line) => line.variantId as ID)));
+		const variants = unnamed.map((line) => line.variantId as ID);
+		if (variants.every((variant) => variantRead.answer()?.has(variant))) return;
+		variantRead.start(lookup.variants(variants));
 	};
 	const load = (): void => {
 		read.start(ask(id() as ID), (record) => {
 			last = record;
-			if (orderRead.answer()?.id === record.orderId) return;
-			orderRead.start(lookup.order(record.orderId), () => readVariants(record));
+			if (orderRead.answer()?.id === record.orderId) readVariants(record);
+			else orderRead.start(lookup.order(record.orderId), () => readVariants(record));
 		});
 	};
 

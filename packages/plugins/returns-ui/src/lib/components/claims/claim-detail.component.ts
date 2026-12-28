@@ -17,7 +17,7 @@ import { CLAIMS_LINK, RETURNS_LINK } from '../../returns-ui.constants';
 import { ReturnsAccessService } from '../../services/returns-access.service';
 import { ReturnsApiService } from '../../services/returns-api.service';
 import { ReturnsFormatService } from '../../services/returns-format.service';
-import { askReturns } from '../shared/returns-action-dialog.component';
+import { askReturns, ICurrentWords } from '../shared/returns-action-dialog.component';
 import { ReturnsNoticeComponent } from '../shared/returns-notice.component';
 import { ReturnsStatusComponent } from '../shared/returns-status.component';
 
@@ -56,33 +56,43 @@ export class ClaimDetailComponent {
 				...this.question('APPROVE', 'APPROVE_REFUND'),
 				amount: { labelKey: 'RETURNS.DIALOG.AMOUNT', currency, value: this.plainAmount(refundAmount) },
 				text: NOTE_OPTIONAL,
+				current: () => ({ replaces: this.page.seen().note }),
 				submit: ({ amount, text }) => this.api.approveClaim(id, { refundAmount: amount, note: text })
 			});
 		} else if (action === 'approve') {
 			askReturns(this.dialogs, {
 				...this.question('APPROVE', 'APPROVE_REPLACE'),
 				text: NOTE_OPTIONAL,
+				current: () => ({ replaces: this.page.seen().note }),
 				submit: ({ text }) => this.api.approveClaim(id, { note: text })
 			});
 		} else if (action === 'reject') {
 			askReturns(this.dialogs, {
 				...this.question('REJECT'),
 				text: REASON_REQUIRED,
+				current: () => this.ending(this.page.seen().reason),
 				submit: ({ text }) => this.api.rejectClaim(id, text)
 			});
 		} else if (action === 'cancel') {
 			askReturns(this.dialogs, {
 				...this.question('CANCEL'),
 				text: REASON_OPTIONAL,
+				current: () => this.ending(this.page.seen().reason),
 				submit: ({ text }) => this.api.cancelClaim(id, text)
 			});
 		} else {
 			askReturns(this.dialogs, {
 				...this.question('CLOSE'),
 				text: NOTE_OPTIONAL,
+				current: () => this.ending(this.page.seen().note),
 				submit: ({ text }) => this.api.closeClaim(id, text)
 			});
 		}
+	}
+
+	/** Ends a claim whose refund was never confirmed only with a warning: the money may be with the customer already. */
+	private ending(replaces: string | null | undefined): ICurrentWords {
+		return { replaces, ...(this.refundUnfinished() ? { messageKey: 'RETURNS.CLAIMS.CHECK_REFUND' } : {}) };
 	}
 
 	/** The amount asked for as somebody would type it: without the zeros the API keeps after it. */

@@ -10200,6 +10200,7 @@
 			"REASON": "原因",
 			"REASON_OPTIONAL": "原因（可选）",
 			"REASON_REQUIRED": "请输入原因",
+			"REPLACES": "这将替换现有记录：{{ text }}",
 			"BACK": "返回",
 			"WORKING": "正在保存…"
 		},
@@ -10209,10 +10210,13 @@
 			"GOODS": "如何处理",
 			"TOO_MANY": "最多可收 {{ quantity }}",
 			"NOT_A_QUANTITY": "请输入数量，例如 2",
+			"THOUSANDS": "请输入数量，不要使用千位分隔符",
 			"MIXED_HINT": "如果某商品只有一部分损坏，请先收完好的，再分第二步收损坏的。",
 			"CHOOSE_LOCATION": "选择地点",
 			"LOCATION_REQUIRED": "请选择商品到货的地点",
 			"NO_LOCATION": "该退货没有指定地点，也没有可供您选择的地点。请询问管理库存的同事。",
+			"OWN_LOCATION": "该商品有自己的地点：{{ location }}",
+			"OWN_LOCATION_UNNAMED": "该商品有自己的地点",
 			"NOTHING_ARRIVED": "请至少输入一件到货的商品",
 			"ALL_RECEIVED": "没有尚待到货的商品。",
 			"OUTCOME": {
@@ -10234,6 +10238,7 @@
 			"REPLACEMENT": "作为替换发出",
 			"REFUND_UNFINISHED": "退款已开始但未确认。完成退款不会重复付款。",
 			"FINISH_REFUND": "完成退款",
+			"CHECK_REFUND": "此索赔的退款已开始但未确认。请先核对款项是否已退回，再继续操作。此操作无法撤销。",
 			"TYPE": {
 				"REFUND": "退款",
 				"REPLACE": "更换"
@@ -10337,6 +10342,7 @@
 			"SHIPPING_UNAVAILABLE": "此处未设置配送，因此没有创建运单。",
 			"STOCK_UNAVAILABLE": "此处未设置库存，因此商品没有收货。",
 			"NOT_SAVED": "更改未完成。",
+			"UNCERTAIN": "出现错误，更改可能已完成，也可能没有。请返回核对后再重试。",
 			"NO_ANSWER": "没有收到答复，更改可能已完成，也可能没有。请先核对再重试。"
 		}
 	}

@@ -8995,6 +8995,7 @@
 			"REASON": "Reden",
 			"REASON_OPTIONAL": "Reden (optioneel)",
 			"REASON_REQUIRED": "Voer een reden in",
+			"REPLACES": "Dit vervangt wat er nu staat: {{ text }}",
 			"BACK": "Terug",
 			"WORKING": "Opslaan…"
 		},
@@ -9004,10 +9005,13 @@
 			"GOODS": "Wat ermee gebeurt",
 			"TOO_MANY": "Er kunnen hoogstens {{ quantity }} worden ontvangen",
 			"NOT_A_QUANTITY": "Voer een aantal in, bijvoorbeeld 2",
+			"THOUSANDS": "Voer het aantal in zonder scheidingstekens voor duizendtallen",
 			"MIXED_HINT": "Is maar een deel van een artikel beschadigd, ontvang dan eerst de hele en in een tweede stap de beschadigde.",
 			"CHOOSE_LOCATION": "Kies een locatie",
 			"LOCATION_REQUIRED": "Kies waar de goederen zijn aangekomen",
 			"NO_LOCATION": "De retour noemt geen locatie en er is er geen die u kunt kiezen. Vraag het aan iemand die de voorraad beheert.",
+			"OWN_LOCATION": "Gaat naar de eigen locatie: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Gaat naar een eigen locatie",
 			"NOTHING_ARRIVED": "Voer minstens één aangekomen artikel in",
 			"ALL_RECEIVED": "Er wordt niets meer verwacht.",
 			"OUTCOME": {
@@ -9029,6 +9033,7 @@
 			"REPLACEMENT": "Als vervanging verstuurd",
 			"REFUND_UNFINISHED": "De terugbetaling is gestart maar niet bevestigd. Afronden betaalt niet dubbel.",
 			"FINISH_REFUND": "Terugbetaling afronden",
+			"CHECK_REFUND": "Voor deze klacht is een terugbetaling gestart maar niet bevestigd. Controleer of het geld is terugbetaald voordat u verdergaat. Dit kan niet ongedaan worden gemaakt.",
 			"TYPE": {
 				"REFUND": "Geld terug",
 				"REPLACE": "Vervanging"
@@ -9132,6 +9137,7 @@
 			"SHIPPING_UNAVAILABLE": "Verzending is hier niet ingesteld, dus er is geen zending gemaakt.",
 			"STOCK_UNAVAILABLE": "De voorraad is hier niet ingesteld, dus de goederen zijn niet ontvangen.",
 			"NOT_SAVED": "De wijziging is niet doorgevoerd.",
+			"UNCERTAIN": "Er ging iets mis, dus de wijziging is misschien wel, misschien niet doorgevoerd. Ga terug en controleer het voordat u het opnieuw probeert.",
 			"NO_ANSWER": "Er kwam geen antwoord, dus de wijziging is misschien wel, misschien niet doorgevoerd. Controleer het voordat u het opnieuw probeert."
 		}
 	}

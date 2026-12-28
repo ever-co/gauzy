@@ -13,7 +13,10 @@ export interface IReceiptEntry {
 }
 
 /** Why a line cannot be received as entered. */
-export type ReceiptProblem = 'not-a-quantity' | 'too-many';
+export type ReceiptProblem = 'not-a-quantity' | 'thousands' | 'too-many';
+
+/** `1,000` or `1.000`: a thousand to one person, and one to another. */
+const THOUSANDS = /^[1-9]\d{0,2}[.,]\d{3}$/;
 
 /** What of the line has not come back yet; damaged goods count as back. */
 export function outstandingOf(line: IOrderReturnLine): number {
@@ -29,7 +32,10 @@ export function firstEntry(line: IOrderReturnLine): IReceiptEntry {
 export function receiptProblem(line: IOrderReturnLine, entry: IReceiptEntry): ReceiptProblem | null {
 	const quantity = typedQuantity(entry.quantity);
 	if (quantity === null) return 'not-a-quantity';
-	return quantityUnits(quantity) > quantityUnits(outstandingOf(line)) ? 'too-many' : null;
+	const outstanding = outstandingOf(line);
+	// Where a thousand may have arrived, it is not received as one.
+	if (outstanding >= 1_000 && THOUSANDS.test(entry.quantity.trim())) return 'thousands';
+	return quantityUnits(quantity) > quantityUnits(outstanding) ? 'too-many' : null;
 }
 
 /**

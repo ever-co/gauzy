@@ -43,6 +43,18 @@ describe('A receipt', () => {
 		expect(['two', '-1', '1e3'].map(problemOf)).toEqual(['not-a-quantity', 'not-a-quantity', 'not-a-quantity']);
 		expect(problemOf('4')).toBe('too-many');
 	});
+
+	it('does not receive a thousand as one', () => {
+		const problemOf = (quantity: string, expected: string) =>
+			receiptProblem(returnLine({ quantity: expected }), { quantity, outcome: 'STOCK' });
+		expect(problemOf('1,000', '1500.000000')).toBe('thousands');
+		expect(problemOf('1.000', '1000.000000')).toBe('thousands');
+		expect(problemOf('1000', '1500.000000')).toBeNull();
+		// Where no thousand is expected, three decimals are decimals, also the ones the dialog opens with.
+		expect(problemOf('1.125', '2.500000')).toBeNull();
+		const weighed = returnLine({ quantity: '1000.125000' });
+		expect(receiptProblem(weighed, firstEntry(weighed))).toBeNull();
+	});
 });
 
 describe('A typed number', () => {

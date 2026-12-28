@@ -8995,6 +8995,7 @@
 			"REASON": "Motivo",
 			"REASON_OPTIONAL": "Motivo (facoltativo)",
 			"REASON_REQUIRED": "Inserisci un motivo",
+			"REPLACES": "Sostituisce il testo registrato: {{ text }}",
 			"BACK": "Indietro",
 			"WORKING": "Salvataggio…"
 		},
@@ -9004,10 +9005,13 @@
 			"GOODS": "Che cosa farne",
 			"TOO_MANY": "Si possono ricevere al massimo {{ quantity }}",
 			"NOT_A_QUANTITY": "Inserisci una quantità, ad esempio 2",
+			"THOUSANDS": "Inserisci la quantità senza separatori delle migliaia",
 			"MIXED_HINT": "Se solo una parte di un articolo è arrivata danneggiata, ricevi prima quella integra e poi quella danneggiata in un secondo passaggio.",
 			"CHOOSE_LOCATION": "Scegli una sede",
 			"LOCATION_REQUIRED": "Scegli dove è arrivata la merce",
 			"NO_LOCATION": "Il reso non indica una sede e non ce n’è nessuna che tu possa scegliere. Chiedi a chi gestisce l’inventario.",
+			"OWN_LOCATION": "Va nella propria sede: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Va in una sede propria",
 			"NOTHING_ARRIVED": "Inserisci almeno un articolo arrivato",
 			"ALL_RECEIVED": "Non è atteso altro.",
 			"OUTCOME": {
@@ -9029,6 +9033,7 @@
 			"REPLACEMENT": "Inviato in sostituzione",
 			"REFUND_UNFINISHED": "Il rimborso è stato avviato ma non confermato. Completarlo non paga due volte.",
 			"FINISH_REFUND": "Completa il rimborso",
+			"CHECK_REFUND": "Per questo reclamo è stato avviato un rimborso, ma non è stato confermato. Controlla se il denaro è stato restituito prima di continuare. L’operazione non si può annullare.",
 			"TYPE": {
 				"REFUND": "Rimborso",
 				"REPLACE": "Sostituzione"
@@ -9132,6 +9137,7 @@
 			"SHIPPING_UNAVAILABLE": "La spedizione non è configurata qui, quindi non è stata creata alcuna spedizione.",
 			"STOCK_UNAVAILABLE": "L’inventario non è configurato qui, quindi la merce non è stata ricevuta.",
 			"NOT_SAVED": "La modifica non è stata effettuata.",
+			"UNCERTAIN": "Qualcosa è andato storto, quindi la modifica potrebbe essere stata effettuata oppure no. Torna indietro e controlla prima di riprovare.",
 			"NO_ANSWER": "Non c’è stata risposta, quindi la modifica potrebbe essere stata effettuata oppure no. Controlla prima di riprovare."
 		}
 	}

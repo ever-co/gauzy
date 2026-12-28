@@ -10224,6 +10224,7 @@
 			"REASON": "Reason",
 			"REASON_OPTIONAL": "Reason (optional)",
 			"REASON_REQUIRED": "Enter a reason",
+			"REPLACES": "This replaces what is on record: {{ text }}",
 			"BACK": "Go back",
 			"WORKING": "Saving…"
 		},
@@ -10233,10 +10234,13 @@
 			"GOODS": "What happens to it",
 			"TOO_MANY": "At most {{ quantity }} can be received",
 			"NOT_A_QUANTITY": "Enter a quantity, such as 2",
+			"THOUSANDS": "Enter the quantity without thousands separators",
 			"MIXED_HINT": "If only some of an item arrived damaged, receive the sound ones first and the damaged ones in a second step.",
 			"CHOOSE_LOCATION": "Choose a location",
 			"LOCATION_REQUIRED": "Choose where the goods arrived",
 			"NO_LOCATION": "The return names no location, and there is none for you to choose. Ask a colleague who manages the inventory.",
+			"OWN_LOCATION": "Goes to its own location: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Goes to a location of its own",
 			"NOTHING_ARRIVED": "Enter at least one item that arrived",
 			"ALL_RECEIVED": "Nothing more is expected.",
 			"OUTCOME": {
@@ -10258,6 +10262,7 @@
 			"REPLACEMENT": "Sent as a replacement",
 			"REFUND_UNFINISHED": "The refund was started but not confirmed. Finishing it does not pay twice.",
 			"FINISH_REFUND": "Finish refund",
+			"CHECK_REFUND": "A refund was started for this claim but not confirmed. Check whether the money went back before you go on. This cannot be undone.",
 			"TYPE": {
 				"REFUND": "Money back",
 				"REPLACE": "Replacement"
@@ -10361,6 +10366,7 @@
 			"SHIPPING_UNAVAILABLE": "Shipping is not set up here, so no shipment was created.",
 			"STOCK_UNAVAILABLE": "The inventory is not set up here, so the goods were not received.",
 			"NOT_SAVED": "The change was not made.",
+			"UNCERTAIN": "Something went wrong, so the change may or may not have been made. Go back and check before you try again.",
 			"NO_ANSWER": "There was no answer, so the change may or may not have been made. Check before you try again."
 		}
 	}

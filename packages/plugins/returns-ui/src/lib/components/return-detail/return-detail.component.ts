@@ -16,6 +16,7 @@ import { quantityUnits, sumQuantities } from '../../common/decimal';
 import { reasonLabels, reasonsOf } from '../../common/reason-labels';
 import { outstandingOf } from '../../common/receipt';
 import { RetryKey } from '../../common/retry-key';
+import { isUncertain } from '../../common/returns-refusal';
 import { IOrderReturn, IOrderReturnLine, IReturnShipment } from '../../models/returns.model';
 import { CLAIMS_LINK, EXCHANGES_LINK, RETURNS_LINK } from '../../returns-ui.constants';
 import { ReturnsAccessService } from '../../services/returns-access.service';
@@ -106,6 +107,7 @@ export class ReturnDetailComponent {
 		askReturns(this.dialogs, {
 			...this.question('APPROVE'),
 			text: NOTE_OPTIONAL,
+			current: () => ({ replaces: this.page.seen().note }),
 			submit: ({ text }) => this.api.approveReturn(this.page.seen(), text)
 		});
 	}
@@ -114,6 +116,7 @@ export class ReturnDetailComponent {
 		askReturns(this.dialogs, {
 			...this.question('REJECT'),
 			text: REASON_REQUIRED,
+			current: () => ({ replaces: this.page.seen().reason }),
 			submit: ({ text }) => this.api.rejectReturn(this.page.seen(), text)
 		});
 	}
@@ -122,25 +125,36 @@ export class ReturnDetailComponent {
 		askReturns(this.dialogs, {
 			...this.question('CANCEL'),
 			text: REASON_OPTIONAL,
+			current: () => ({ replaces: this.page.seen().reason }),
 			submit: ({ text }) => this.api.cancelReturn(this.page.seen(), text)
 		});
 	}
 
 	/** Closing a return that is not complete says what is given up on. */
 	private close(): void {
-		const missing = sumQuantities((this.page.seen().lines ?? []).map(outstandingOf));
 		askReturns(this.dialogs, {
-			...this.question('CLOSE', { missing: this.format.quantity(missing) }),
-			...(missing > 0 ? { messageKey: 'RETURNS.DETAIL.CLOSE.MESSAGE_SHORT' } : {}),
+			...this.question('CLOSE'),
+			current: () => {
+				const missing = sumQuantities((this.page.seen().lines ?? []).map(outstandingOf));
+				return missing > 0
+					? {
+							messageKey: 'RETURNS.DETAIL.CLOSE.MESSAGE_SHORT',
+							params: { missing: this.format.quantity(missing) }
+						}
+					: {};
+			},
 			submit: () => this.api.closeReturn(this.page.seen())
 		});
 	}
 
 	private refund(): void {
-		const { currency, refundAmount } = this.page.seen();
+		const { currency } = this.page.seen();
 		const key = new RetryKey();
 		askReturns(this.dialogs, {
-			...this.question('REFUND', { recorded: this.format.money(refundAmount ?? 0, currency) }),
+			...this.question('REFUND'),
+			current: () => ({
+				params: { recorded: this.format.money(this.page.seen().refundAmount ?? 0, currency) }
+			}),
 			amount: { labelKey: 'RETURNS.DIALOG.AMOUNT', currency },
 			text: NOTE_OPTIONAL,
 			submit: ({ amount, text }) => {
@@ -158,7 +172,7 @@ export class ReturnDetailComponent {
 		const key = new RetryKey();
 		this.dialogs.open(ReceiveDialogComponent, {
 			context: {
-				record: this.page.read.answer,
+				record: computed(() => this.page.seen()),
 				item: this.page.item,
 				submit: (body) => this.api.receiveReturn(this.page.seen(), body, key.for(body)),
 				done: () => this.page.finish('RETURNS.DETAIL.RECEIVE.DONE'),
@@ -171,26 +185,38 @@ export class ReturnDetailComponent {
 		});
 	}
 
+	/**
+	 * The route takes no `Idempotency-Key`. Where nobody knows if the shipment was made, the next attempt names the
+	 * version of the last one. The API refuses it before anything is made, once the first one changed the return.
+	 */
 	private ship(): void {
+		let sent = this.page.seen();
+		let isUnknown = false;
 		this.dialogs.open(ShippingDialogComponent, {
 			context: {
 				record: this.page.seen(),
-				submit: (body) => this.api.shipReturn(this.page.seen(), body),
+				submit: (body) => {
+					if (!isUnknown) sent = this.page.seen();
+					return this.api.shipReturn(sent, body);
+				},
 				done: (shipment) => {
 					this.shipment.set(shipment);
 					this.page.finish('RETURNS.DETAIL.SHIPPING.DONE');
 				},
-				refused: () => this.page.load()
+				refused: (error) => {
+					isUnknown = isUncertain(error);
+					this.page.load();
+				}
 			},
 			closeOnBackdropClick: false
 		});
 	}
 
 	/** The words of a change, and what the page does once it is made or refused. */
-	private question(change: ChangeName, params: Record<string, unknown> = {}) {
+	private question(change: ChangeName) {
 		const messages = `RETURNS.DETAIL.${change}`;
 		return {
-			...questionWords(change, messages, { number: this.page.seen().number, ...params }),
+			...questionWords(change, messages, { number: this.page.seen().number }),
 			done: () => this.page.finish(`${messages}.DONE`),
 			refused: () => this.page.load()
 		};

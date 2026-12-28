@@ -1,5 +1,5 @@
 import { PermissionsEnum } from '@gauzy/contracts';
-import { CLAIMS_PATH, EXCHANGES_PATH, RETURN_REASONS_PATH } from './returns-ui.constants';
+import { CLAIMS_PATH, EXCHANGES_PATH, RETURN_REASONS_PATH, RETURNS_LINK } from './returns-ui.constants';
 
 /** A page of the returns desk: its path under the desk's link, its name, and the permission that opens it. */
 export interface IReturnsSection {
@@ -25,3 +25,9 @@ export const RETURNS_SECTIONS: readonly IReturnsSection[] = [
 		permission: PermissionsEnum.RETURNS_VIEW
 	}
 ];
+
+/** The page of the desk that an address is on. A return's own page is under none of the others: it belongs to the list. */
+export function sectionAt(url: string): IReturnsSection['key'] {
+	const [first] = url.split(/[?#]/)[0].slice(RETURNS_LINK.length).split('/').filter(Boolean);
+	return RETURNS_SECTIONS.find((section) => section.path && section.path === first)?.key ?? 'returns';
+}

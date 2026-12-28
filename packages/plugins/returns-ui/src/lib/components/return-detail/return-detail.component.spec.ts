@@ -95,6 +95,26 @@ describe('ReturnDetailComponent', () => {
 		expect(page.actions()).toEqual(['receive', 'shipping', 'reject', 'cancel']);
 	});
 
+	it('says which text on record the entered one takes the place of', () => {
+		const { page } = setup({ status: 'REQUESTED', note: 'Call before noon', reason: 'Too small for me' });
+		const replaced = (action: string) => {
+			page.click(`action-${action}`);
+			const dialog = openDialog();
+			const text = textOf(dialog.find('replaces'));
+			dialog.click('cancel');
+			return text;
+		};
+		expect(replaced('approve')).toBe('This replaces what is on record: Call before noon');
+		expect(replaced('reject')).toBe('This replaces what is on record: Too small for me');
+		expect(replaced('cancel')).toBe('This replaces what is on record: Too small for me');
+	});
+
+	it('speaks of no other text where there is none on record', () => {
+		const { page } = setup({ status: 'REQUESTED' });
+		page.click('action-approve');
+		expect(openDialog().find('replaces')).toBeNull();
+	});
+
 	it('rejects only with a reason', () => {
 		const { page, api } = setup({ status: 'REQUESTED' });
 		page.click('action-reject');
@@ -130,6 +150,21 @@ describe('ReturnDetailComponent', () => {
 		expect(dialog.text()).toContain('Not everything came back (missing: 2).');
 		dialog.click('confirm');
 		expect(api.closeReturn).toHaveBeenCalledTimes(1);
+	});
+
+	it('says so with the goods that came back while the question was open', () => {
+		const conflict = throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT'));
+		const lines = [returnLine({ receivedQuantity: '1.000000' })];
+		const { page, api } = setup({ status: 'PARTIALLY_RECEIVED', lines }, ALL, {
+			closeReturn: jest.fn(() => conflict)
+		});
+		page.click('action-close');
+		const dialog = openDialog();
+		api.return.mockReturnValue(
+			of(orderReturn({ status: 'RECEIVED', version: 5, lines: [returnLine({ receivedQuantity: '3.000000' })] }))
+		);
+		dialog.click('confirm');
+		expect(textOf(dialog.find('message'))).toBe('Everything came back. A refund is still possible after closing.');
 	});
 
 	describe('receiving', () => {
@@ -188,6 +223,46 @@ describe('ReturnDetailComponent', () => {
 			dialog.click('confirm');
 			expect(textOf(dialog.find('nothing-arrived'))).toBe('Enter at least one item that arrived');
 			expect(api.receiveReturn).not.toHaveBeenCalled();
+		});
+
+		it('says where the goods of a line go that names a place of its own', () => {
+			const places = [
+				{ id: 'warehouse-1', name: 'Main warehouse' },
+				{ id: 'warehouse-2', name: 'Repair shop' }
+			];
+			const own = [
+				returnLine({ warehouseId: 'warehouse-1' }),
+				returnLine({ id: 'line-2', warehouseId: 'warehouse-2' }),
+				returnLine({ id: 'line-3', warehouseId: 'warehouse-3' })
+			];
+			const { page } = setup({ lines: own }, ALL, {}, { warehouses: () => of(places) });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			const place = (line: string) => textOf(dialog.find('own-place', `receive-${line}`));
+			expect(place('line-1')).toBe('');
+			expect(place('line-2')).toBe('Goes to its own location: Repair shop');
+			expect(place('line-3')).toBe('Goes to a location of its own');
+			dialog.choose('warehouse', 'Repair shop');
+			expect(place('line-1')).toBe('Goes to its own location: Main warehouse');
+			expect(place('line-2')).toBe('');
+		});
+
+		it('says which note on the return the entered one takes the place of', () => {
+			const { page } = setup({ note: 'Call before noon' });
+			page.click('action-receive');
+			expect(textOf(openDialog('receive-dialog').find('replaces'))).toBe(
+				'This replaces what is on record: Call before noon'
+			);
+		});
+
+		it('does not say that everything came back when the return can no longer be read', () => {
+			const { page, api } = setup({}, ALL, { receiveReturn: jest.fn(() => throwError(() => apiError(403))) });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			api.return.mockReturnValue(throwError(() => apiError(403)) as never);
+			dialog.click('confirm');
+			expect(dialog.find('all-received')).toBeNull();
+			expect(textOf(dialog.find('problem'))).toContain('The change was not made.');
 		});
 
 		it('asks where the goods arrived when the return does not say', () => {
@@ -295,6 +370,34 @@ describe('ReturnDetailComponent', () => {
 			expect(keys[2]).not.toBe(keys[1]);
 			expect(textOf(dialog.find('problem'))).toBe('The change was not made. Too much.');
 		});
+
+		it('does not call a refund undone when the API failed on the way, nor pays it a second time', () => {
+			const refundReturn = jest.fn<unknown, [object, object, string]>(() => throwError(() => apiError(500)));
+			const { page, api } = setup(received, ALL, { refundReturn });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '5');
+			// The money went back before the API failed.
+			api.return.mockReturnValue(of(orderReturn({ ...received, refundAmount: '15.000000', version: 5 })));
+			dialog.click('confirm');
+			expect(textOf(dialog.find('problem'))).toContain('may or may not have been made');
+			dialog.click('confirm');
+			const [first, second] = refundReturn.mock.calls;
+			expect(second[0]).toMatchObject({ version: 5 });
+			expect(second[2]).toBe(first[2]);
+		});
+
+		it('names the refund on the return as it is now, when somebody else gave one meanwhile', () => {
+			const conflict = throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT'));
+			const { page, api } = setup(received, ALL, { refundReturn: jest.fn(() => conflict) });
+			page.click('action-refund');
+			const dialog = openDialog();
+			expect(textOf(dialog.find('message'))).toContain('now $10.00');
+			dialog.type('amount', '5');
+			api.return.mockReturnValue(of(orderReturn({ ...received, refundAmount: '15.000000', version: 5 })));
+			dialog.click('confirm');
+			expect(textOf(dialog.find('message'))).toContain('now $15.00');
+		});
 	});
 
 	it('creates the shipment back and hands over its label', () => {
@@ -312,6 +415,23 @@ describe('ReturnDetailComponent', () => {
 		});
 		expect(page.text('outcome')).toContain('Tracking number: 1Z999.');
 		expect(page.find('label')?.getAttribute('href')).toBe(made.labelUrl);
+	});
+
+	it('does not create a second shipment when nobody knows whether the first one was made', () => {
+		const shipReturn = jest.fn<unknown, [object, object]>(() => throwError(noAnswer));
+		const { page, api } = setup({}, ALL, { shipReturn });
+		page.click('action-shipping');
+		const dialog = openDialog('shipping-dialog');
+		// The shipment was made, which changed the return.
+		api.return.mockReturnValue(of(orderReturn({ version: 5 })));
+		dialog.click('confirm');
+		expect(textOf(dialog.find('problem'))).toContain('may or may not have been made');
+		shipReturn.mockReturnValue(throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT')));
+		dialog.click('confirm');
+		dialog.click('confirm');
+		const versions = shipReturn.mock.calls.map(([seen]) => (seen as { version: number }).version);
+		// The API refuses the version from before the shipment; only a person who was told so goes on from there.
+		expect(versions).toEqual([4, 4, 5]);
 	});
 
 	it('offers no link for a label that is not on the web', () => {

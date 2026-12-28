@@ -20,7 +20,8 @@ import {
 	IReceiptEntry,
 	outstandingOf,
 	receiptOf,
-	receiptProblem
+	receiptProblem,
+	ReceiptProblem
 } from '../../common/receipt';
 import {
 	INamedOption,
@@ -35,6 +36,12 @@ import { ReturnsFormatService } from '../../services/returns-format.service';
 import { ReturnsLookupService } from '../../services/returns-lookup.service';
 import { ReturnsInactiveDirective } from '../shared/returns-inactive.directive';
 import { ReturnsProblemComponent } from '../shared/returns-problem.component';
+
+const PROBLEM_KEYS: Readonly<Record<ReceiptProblem, string>> = {
+	'not-a-quantity': 'RETURNS.RECEIVE.NOT_A_QUANTITY',
+	thousands: 'RETURNS.RECEIVE.THOUSANDS',
+	'too-many': 'RETURNS.RECEIVE.TOO_MANY'
+};
 
 /**
  * Receives goods of a return: per line how many arrived, and whether they go back to stock, are written off or came
@@ -127,8 +134,16 @@ export class ReceiveDialogComponent implements OnInit {
 	/** Said while typing: more than expected is mostly a slip of the keyboard. */
 	protected lineProblemKey(line: IOrderReturnLine): string | null {
 		const problem = receiptProblem(line, this.entry(line));
-		if (!problem) return null;
-		return problem === 'too-many' ? 'RETURNS.RECEIVE.TOO_MANY' : 'RETURNS.RECEIVE.NOT_A_QUANTITY';
+		return problem && PROBLEM_KEYS[problem];
+	}
+
+	/** Where a line goes that names a place of its own: the API takes that one before the place of the others. */
+	protected ownPlace(line: IOrderReturnLine): { key: string; location?: string } | null {
+		if (!line.warehouseId || line.warehouseId === this.warehouseId()) return null;
+		const known = this.warehouses()?.find((warehouse) => warehouse.id === line.warehouseId);
+		return known
+			? { key: 'RETURNS.RECEIVE.OWN_LOCATION', location: known.name }
+			: { key: 'RETURNS.RECEIVE.OWN_LOCATION_UNNAMED' };
 	}
 
 	protected confirm(): void {

@@ -8991,6 +8991,7 @@
 			"REASON": "Grund",
 			"REASON_OPTIONAL": "Grund (optional)",
 			"REASON_REQUIRED": "Geben Sie einen Grund ein",
+			"REPLACES": "Das ersetzt den bisherigen Eintrag: {{ text }}",
 			"BACK": "Zurück",
 			"WORKING": "Wird gespeichert…"
 		},
@@ -9000,10 +9001,13 @@
 			"GOODS": "Was geschieht damit",
 			"TOO_MANY": "Höchstens {{ quantity }} können angenommen werden",
 			"NOT_A_QUANTITY": "Geben Sie eine Menge ein, zum Beispiel 2",
+			"THOUSANDS": "Geben Sie die Menge ohne Tausendertrennzeichen ein",
 			"MIXED_HINT": "Ist nur ein Teil eines Artikels beschädigt, nehmen Sie zuerst die unversehrten an und die beschädigten in einem zweiten Schritt.",
 			"CHOOSE_LOCATION": "Standort wählen",
 			"LOCATION_REQUIRED": "Wählen Sie, wo die Ware angekommen ist",
 			"NO_LOCATION": "Die Retoure nennt keinen Standort, und es steht Ihnen keiner zur Auswahl. Fragen Sie jemanden, der das Inventar verwaltet.",
+			"OWN_LOCATION": "Geht an den eigenen Standort: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Geht an einen eigenen Standort",
 			"NOTHING_ARRIVED": "Geben Sie mindestens einen angekommenen Artikel ein",
 			"ALL_RECEIVED": "Es wird nichts mehr erwartet.",
 			"OUTCOME": {
@@ -9025,6 +9029,7 @@
 			"REPLACEMENT": "Als Ersatz verschickt",
 			"REFUND_UNFINISHED": "Die Erstattung wurde begonnen, aber nicht bestätigt. Beim Abschließen wird nicht doppelt gezahlt.",
 			"FINISH_REFUND": "Erstattung abschließen",
+			"CHECK_REFUND": "Für diese Reklamation wurde eine Erstattung begonnen, aber nicht bestätigt. Prüfen Sie, ob das Geld zurückgezahlt wurde, bevor Sie fortfahren. Das lässt sich nicht rückgängig machen.",
 			"TYPE": {
 				"REFUND": "Geld zurück",
 				"REPLACE": "Ersatz"
@@ -9128,6 +9133,7 @@
 			"SHIPPING_UNAVAILABLE": "Der Versand ist hier nicht eingerichtet, daher wurde keine Sendung angelegt.",
 			"STOCK_UNAVAILABLE": "Das Inventar ist hier nicht eingerichtet, daher wurde die Ware nicht angenommen.",
 			"NOT_SAVED": "Die Änderung wurde nicht vorgenommen.",
+			"UNCERTAIN": "Es ist ein Fehler aufgetreten, die Änderung könnte also vorgenommen worden sein oder nicht. Gehen Sie zurück und prüfen Sie das, bevor Sie es erneut versuchen.",
 			"NO_ANSWER": "Es kam keine Antwort, die Änderung könnte also vorgenommen worden sein oder nicht. Prüfen Sie das, bevor Sie es erneut versuchen."
 		}
 	}

@@ -23,6 +23,14 @@ export interface IReturnsAnswer {
 	amount: string;
 }
 
+/** What a question says about the record as it is now. */
+export interface ICurrentWords {
+	messageKey?: string;
+	params?: Record<string, unknown>;
+	/** The text on record that the entered one takes the place of. */
+	replaces?: string | null;
+}
+
 /** What a change asks before it is made. */
 export interface IReturnsQuestion<T> {
 	titleKey: string;
@@ -35,6 +43,8 @@ export interface IReturnsQuestion<T> {
 	amount?: { labelKey: string; currency: string; value?: string };
 	/** A reason or a note. One that is required has its own words for when it is missing. */
 	text?: { labelKey: string; maxLength: number; requiredKey?: string };
+	/** The words that name something of the record: it may change on the page behind while the question is open. */
+	current?: () => ICurrentWords;
 	/** Makes the change; the dialog stays open, with what was typed, until it is made. */
 	submit: (answer: IReturnsAnswer) => Observable<T>;
 	/** The change is made. */
@@ -84,6 +94,10 @@ export class ReturnsActionDialogComponent {
 	protected readonly saving = signal(false);
 	protected readonly problem = signal<unknown>(null);
 
+	protected readonly words = computed<ICurrentWords>(() => {
+		const { messageKey, params, current } = this.asked;
+		return { messageKey, params, ...current?.() };
+	});
 	private readonly exactAmount = computed(() => typedAmount(this.amount(), this.asked.amount?.currency ?? 'USD'));
 	protected readonly amountMissing = computed(() => this.tried() && !!this.asked.amount && !this.exactAmount());
 	protected readonly textMissing = computed(

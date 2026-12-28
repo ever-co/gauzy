@@ -46,12 +46,13 @@ const CHANGE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The translation key of a refused change; one that nobody foresaw reads as "not saved". When no answer came at all,
- * the change may have been made, and the text says so.
+ * The translation key of a refused change; one that nobody foresaw reads as "not saved". When no answer came at all, or
+ * the API failed on the way, the change may have been made, and the text says so.
  */
 export function changeRefusalKey(error: unknown): string {
 	if (!isAnswered(error)) return 'RETURNS.ERRORS.NO_ANSWER';
-	return CHANGE_REFUSAL_KEYS[errorCodeOf(error) ?? ''] ?? 'RETURNS.ERRORS.NOT_SAVED';
+	const known = CHANGE_REFUSAL_KEYS[errorCodeOf(error) ?? ''];
+	return known ?? (isUncertain(error) ? 'RETURNS.ERRORS.UNCERTAIN' : 'RETURNS.ERRORS.NOT_SAVED');
 }
 
 /** The code the API refused a request with: its own field, or the start of the message (`CODE: what happened`). */
@@ -71,4 +72,12 @@ export function errorMessageOf(error: unknown): string | null {
 /** Whether the API itself answered the request, and not the network or a proxy on the way to it. */
 export function isAnswered(error: unknown): boolean {
 	return typeof errorBody(error)?.statusCode === 'number';
+}
+
+/**
+ * Whether nobody knows if the change was made. The API refuses with a status below 500, before it changes anything; a
+ * failure (500 and above) may come after the money went back.
+ */
+export function isUncertain(error: unknown): boolean {
+	return !isAnswered(error) || (errorBody(error)?.statusCode ?? 0) >= 500;
 }

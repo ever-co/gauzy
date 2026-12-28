@@ -8994,6 +8994,7 @@
 			"REASON": "Powód",
 			"REASON_OPTIONAL": "Powód (opcjonalnie)",
 			"REASON_REQUIRED": "Podaj powód",
+			"REPLACES": "To zastąpi obecny zapis: {{ text }}",
 			"BACK": "Wróć",
 			"WORKING": "Zapisywanie…"
 		},
@@ -9003,10 +9004,13 @@
 			"GOODS": "Co się z tym stanie",
 			"TOO_MANY": "Można przyjąć najwyżej {{ quantity }}",
 			"NOT_A_QUANTITY": "Podaj ilość, na przykład 2",
+			"THOUSANDS": "Podaj ilość bez separatorów tysięcy",
 			"MIXED_HINT": "Jeśli tylko część sztuk jest uszkodzona, przyjmij najpierw całe, a uszkodzone w drugim kroku.",
 			"CHOOSE_LOCATION": "Wybierz miejsce",
 			"LOCATION_REQUIRED": "Wybierz, gdzie przyszedł towar",
 			"NO_LOCATION": "Zwrot nie wskazuje miejsca i nie ma żadnego, które możesz wybrać. Zapytaj osobę, która zarządza magazynem.",
+			"OWN_LOCATION": "Trafia do własnego miejsca: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Trafia do własnego miejsca",
 			"NOTHING_ARRIVED": "Podaj co najmniej jedną pozycję, która przyszła",
 			"ALL_RECEIVED": "Nic więcej nie jest oczekiwane.",
 			"OUTCOME": {
@@ -9028,6 +9032,7 @@
 			"REPLACEMENT": "Wysłane w zamian",
 			"REFUND_UNFINISHED": "Zwrot pieniędzy rozpoczęto, ale nie potwierdzono. Dokończenie nie wypłaci ich dwa razy.",
 			"FINISH_REFUND": "Dokończ zwrot pieniędzy",
+			"CHECK_REFUND": "Dla tej reklamacji rozpoczęto zwrot pieniędzy, ale go nie potwierdzono. Sprawdź, czy pieniądze zostały zwrócone, zanim przejdziesz dalej. Tego nie można cofnąć.",
 			"TYPE": {
 				"REFUND": "Zwrot pieniędzy",
 				"REPLACE": "Wymiana na nowy"
@@ -9131,6 +9136,7 @@
 			"SHIPPING_UNAVAILABLE": "Wysyłka nie jest tutaj skonfigurowana, więc nie utworzono przesyłki.",
 			"STOCK_UNAVAILABLE": "Magazyn nie jest tutaj skonfigurowany, więc towar nie został przyjęty.",
 			"NOT_SAVED": "Zmiana nie została wprowadzona.",
+			"UNCERTAIN": "Coś poszło nie tak, więc nie wiadomo, czy zmiana została wprowadzona. Wróć i sprawdź to, zanim spróbujesz ponownie.",
 			"NO_ANSWER": "Nie było odpowiedzi, więc nie wiadomo, czy zmiana została wprowadzona. Sprawdź to, zanim spróbujesz ponownie."
 		}
 	}

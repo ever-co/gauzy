@@ -25,6 +25,8 @@ describe('A refused change', () => {
 		[apiError(403, 'REFUND_APPROVAL_REQUIRED'), 'RETURNS.ERRORS.REFUND_PERMISSION'],
 		[apiError(400, undefined, 'RETURN_SHIPPING_UNAVAILABLE: no carrier.'), 'RETURNS.ERRORS.SHIPPING_UNAVAILABLE'],
 		[apiError(400, undefined, 'Nothing to ship.'), 'RETURNS.ERRORS.NOT_SAVED'],
+		// The API failed on the way: nobody can say that nothing was changed.
+		[apiError(500), 'RETURNS.ERRORS.UNCERTAIN'],
 		[noAnswer(), 'RETURNS.ERRORS.NO_ANSWER'],
 		[new HttpErrorResponse({ status: 502, error: '<html>Bad gateway</html>' }), 'RETURNS.ERRORS.NO_ANSWER']
 	])('has a text of its own (%#)', (error, key) => {
@@ -48,6 +50,13 @@ describe('RetryKey', () => {
 		key.failed(noAnswer());
 		expect(key.for({ ...body })).toBe(first);
 		key.failed(apiError(409, 'IDEMPOTENCY_IN_PROGRESS'));
+		expect(key.for({ ...body })).toBe(first);
+	});
+
+	it('keeps the key when the API failed on the way, for the money may have gone back before it did', () => {
+		const key = new RetryKey();
+		const first = key.for(body);
+		key.failed(apiError(500));
 		expect(key.for({ ...body })).toBe(first);
 	});
 

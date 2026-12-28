@@ -86,6 +86,32 @@ describe('ExchangeDetailComponent', () => {
 		expect(page.find('return')?.querySelector('a')?.getAttribute('href')).toBe('/pages/sales/returns/return-1');
 	});
 
+	it('names goods that were put on the exchange while it was open', () => {
+		const { page, api, lookup } = setup();
+		const [first] = exchange().lines ?? [];
+		const lines = [first, { ...first, id: 'exchange-line-2', variantId: 'variant-10' }];
+		api.exchange.mockReturnValue(of(exchange({ status: 'APPROVED', lines })));
+		lookup.variants.mockReturnValue(
+			of(
+				new Map([
+					['variant-9', 'SOCK-L'],
+					['variant-10', 'SOCK-XL']
+				])
+			)
+		);
+		page.click('action-approve');
+		openDialog().click('confirm');
+		page.fixture.detectChanges();
+		expect(lookup.variants).toHaveBeenLastCalledWith(['variant-9', 'variant-10']);
+		expect(page.text('line-exchange-line-2')).toContain('SOCK-XL');
+	});
+
+	it('says that a reason takes the place of the note, which is where the API keeps it', () => {
+		const { page } = setup({ note: 'Wants them by Friday' });
+		page.click('action-reject');
+		expect(textOf(openDialog().find('replaces'))).toBe('This replaces what is on record: Wants them by Friday');
+	});
+
 	it('approves, closes and cancels', () => {
 		const { page, api } = setup();
 		page.click('action-approve');

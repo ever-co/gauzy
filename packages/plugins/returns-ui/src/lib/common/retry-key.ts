@@ -1,4 +1,4 @@
-import { errorCodeOf, isAnswered } from './returns-refusal';
+import { errorCodeOf, isUncertain } from './returns-refusal';
 
 /** A random identifier. `randomUUID` exists only on a secure page, and an installation may be opened without one. */
 function randomKey(): string {
@@ -13,8 +13,9 @@ function randomKey(): string {
  * The `Idempotency-Key` of a change that must happen once: receiving goods, or giving money back.
  *
  * When the answer is lost, the same change is sent again under the same key, and the API answers with what it already
- * did. Any other change gets a key of its own, and so does the next attempt after the API refused one: under the old
- * key it would only repeat its refusal.
+ * did. So it is when the API failed on the way: under a new key it could give the money back a second time. Any other
+ * change gets a key of its own, and so does the next attempt after the API refused one: under the old key it would only
+ * repeat its refusal.
  */
 export class RetryKey {
 	private key: string | null = null;
@@ -30,6 +31,6 @@ export class RetryKey {
 	}
 
 	failed(error: unknown): void {
-		if (isAnswered(error) && errorCodeOf(error) !== 'IDEMPOTENCY_IN_PROGRESS') this.key = null;
+		if (!isUncertain(error) && errorCodeOf(error) !== 'IDEMPOTENCY_IN_PROGRESS') this.key = null;
 	}
 }

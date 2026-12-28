@@ -10204,6 +10204,7 @@
 			"REASON": "Motivo",
 			"REASON_OPTIONAL": "Motivo (opcional)",
 			"REASON_REQUIRED": "Introduza um motivo",
+			"REPLACES": "Isto substitui o que está registado: {{ text }}",
 			"BACK": "Voltar",
 			"WORKING": "A guardar…"
 		},
@@ -10213,10 +10214,13 @@
 			"GOODS": "O que lhe acontece",
 			"TOO_MANY": "Podem ser recebidos no máximo {{ quantity }}",
 			"NOT_A_QUANTITY": "Introduza uma quantidade, por exemplo 2",
+			"THOUSANDS": "Introduza a quantidade sem separadores de milhares",
 			"MIXED_HINT": "Se só uma parte de um artigo chegou danificada, receba primeiro o que está em bom estado e o danificado num segundo passo.",
 			"CHOOSE_LOCATION": "Escolha um local",
 			"LOCATION_REQUIRED": "Escolha onde os artigos chegaram",
 			"NO_LOCATION": "A devolução não indica nenhum local e não há nenhum que possa escolher. Pergunte a quem gere o inventário.",
+			"OWN_LOCATION": "Vai para o seu próprio local: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Vai para um local próprio",
 			"NOTHING_ARRIVED": "Introduza pelo menos um artigo que tenha chegado",
 			"ALL_RECEIVED": "Não se espera mais nada.",
 			"OUTCOME": {
@@ -10238,6 +10242,7 @@
 			"REPLACEMENT": "Enviado em substituição",
 			"REFUND_UNFINISHED": "O reembolso foi iniciado, mas não confirmado. Concluí-lo não paga duas vezes.",
 			"FINISH_REFUND": "Concluir reembolso",
+			"CHECK_REFUND": "Foi iniciado um reembolso para esta reclamação, mas não foi confirmado. Verifique se o dinheiro foi devolvido antes de continuar. Isto não pode ser anulado.",
 			"TYPE": {
 				"REFUND": "Reembolso",
 				"REPLACE": "Substituição"
@@ -10341,6 +10346,7 @@
 			"SHIPPING_UNAVAILABLE": "O envio não está configurado aqui, por isso não foi criado nenhum envio.",
 			"STOCK_UNAVAILABLE": "O inventário não está configurado aqui, por isso os artigos não foram recebidos.",
 			"NOT_SAVED": "A alteração não foi feita.",
+			"UNCERTAIN": "Algo correu mal, por isso a alteração pode ter sido feita ou não. Volte atrás e verifique antes de tentar de novo.",
 			"NO_ANSWER": "Não houve resposta, por isso a alteração pode ter sido feita ou não. Verifique antes de tentar de novo."
 		}
 	}

@@ -94,6 +94,8 @@ export class ExchangeDetailComponent {
 		const messages = `RETURNS.EXCHANGES.${change}`;
 		return {
 			...questionWords(change, messages, { number: this.page.seen().number }),
+			// An exchange has no reason of its own: the API keeps one as its note.
+			current: () => ({ replaces: this.page.seen().note }),
 			done: () => this.page.finish(`${messages}.DONE`),
 			refused: () => this.page.load()
 		};

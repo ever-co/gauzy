@@ -83,10 +83,31 @@ describe('ClaimDetailComponent', () => {
 		expect(api.rejectClaim).toHaveBeenCalledWith('claim-1', 'No proof');
 	});
 
+	it('says which text on record the entered one takes the place of', () => {
+		const { page } = setup({ reason: 'Arrived broken', note: 'Photos in the email' });
+		page.click('action-reject');
+		expect(textOf(openDialog().find('replaces'))).toBe('This replaces what is on record: Arrived broken');
+		openDialog().click('cancel');
+		page.click('action-approve');
+		expect(textOf(openDialog().find('replaces'))).toBe('This replaces what is on record: Photos in the email');
+	});
+
 	it('offers to finish a refund that was never confirmed', () => {
 		const { page } = setup({ status: 'APPROVED', metadata: { refundDecisionKey: 'key-1' } });
 		expect(page.text('refund-unfinished')).toContain('does not pay twice');
 		expect(page.text('action-approve')).toBe('Finish refund');
+	});
+
+	it.each(['close', 'reject', 'cancel'])('warns to check that refund before the claim is ended: %s', (action) => {
+		const { page } = setup({ status: 'APPROVED', metadata: { refundDecisionKey: 'key-1' } });
+		page.click(`action-${action}`);
+		expect(textOf(openDialog().find('message'))).toContain('Check whether the money went back');
+	});
+
+	it('does not speak of a refund where none was started', () => {
+		const { page } = setup({ type: 'REPLACE', status: 'APPROVED' });
+		page.click('action-close');
+		expect(textOf(openDialog().find('message'))).toBe('The replacement is sent and nothing is left to do.');
 	});
 
 	it('tells the goods claimed from the ones sent in their place', () => {

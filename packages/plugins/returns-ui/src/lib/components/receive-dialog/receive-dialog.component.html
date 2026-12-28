@@ -28,6 +28,11 @@
 								<span class="sub" [id]="'returns-expected-' + line.id">{{
 									'RETURNS.RECEIVE.EXPECTED' | translate: { quantity: outstanding(line) }
 								}}</span>
+								@if (ownPlace(line); as own) {
+									<span class="sub" data-test="own-place">{{
+										own.key | translate: { location: own.location }
+									}}</span>
+								}
 							</div>
 							<div class="field quantity">
 								<label [for]="'returns-quantity-' + line.id">{{
@@ -122,9 +127,15 @@
 						rows="2"
 						data-test="note"
 						[maxlength]="noteMaxLength"
+						[attr.aria-describedby]="record()?.note ? 'returns-receive-replaces' : null"
 						[ngModel]="note()"
 						(ngModelChange)="note.set($event)"
 					></textarea>
+					@if (record()?.note; as replaced) {
+						<p id="returns-receive-replaces" class="replaces" data-test="replaces">
+							{{ 'RETURNS.DIALOG.REPLACES' | translate: { text: replaced } }}
+						</p>
+					}
 				</div>
 				@if (tried() && nothingArrived()) {
 					<p class="missing" role="alert" data-test="nothing-arrived">

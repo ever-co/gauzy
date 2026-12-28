@@ -8992,6 +8992,7 @@
 			"REASON": "Motif",
 			"REASON_OPTIONAL": "Motif (facultatif)",
 			"REASON_REQUIRED": "Saisissez un motif",
+			"REPLACES": "Ce texte remplace celui qui est enregistré : {{ text }}",
 			"BACK": "Revenir",
 			"WORKING": "Enregistrement…"
 		},
@@ -9001,10 +9002,13 @@
 			"GOODS": "Ce qu’il en advient",
 			"TOO_MANY": "{{ quantity }} au plus peuvent être réceptionnés",
 			"NOT_A_QUANTITY": "Saisissez une quantité, par exemple 2",
+			"THOUSANDS": "Saisissez la quantité sans séparateur de milliers",
 			"MIXED_HINT": "Si une partie seulement d’un article est endommagée, réceptionnez d’abord ce qui est en bon état, puis le reste dans une seconde étape.",
 			"CHOOSE_LOCATION": "Choisissez un emplacement",
 			"LOCATION_REQUIRED": "Choisissez où les articles sont arrivés",
 			"NO_LOCATION": "Le retour n’indique aucun emplacement et vous n’en avez aucun à choisir. Demandez à la personne qui gère l’inventaire.",
+			"OWN_LOCATION": "Va à son propre emplacement : {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Va à un emplacement qui lui est propre",
 			"NOTHING_ARRIVED": "Saisissez au moins un article arrivé",
 			"ALL_RECEIVED": "Plus rien n’est attendu.",
 			"OUTCOME": {
@@ -9026,6 +9030,7 @@
 			"REPLACEMENT": "Envoyé en remplacement",
 			"REFUND_UNFINISHED": "Le remboursement a été lancé mais pas confirmé. Le terminer ne paie pas deux fois.",
 			"FINISH_REFUND": "Terminer le remboursement",
+			"CHECK_REFUND": "Un remboursement a été lancé pour cette réclamation mais pas confirmé. Vérifiez si l’argent a été rendu avant de continuer. Cette action est irréversible.",
 			"TYPE": {
 				"REFUND": "Remboursement",
 				"REPLACE": "Remplacement"
@@ -9129,6 +9134,7 @@
 			"SHIPPING_UNAVAILABLE": "L’expédition n’est pas configurée ici, aucun envoi n’a donc été créé.",
 			"STOCK_UNAVAILABLE": "L’inventaire n’est pas configuré ici, les articles n’ont donc pas été réceptionnés.",
 			"NOT_SAVED": "La modification n’a pas été effectuée.",
+			"UNCERTAIN": "Une erreur s’est produite : la modification a peut-être été effectuée, ou non. Revenez en arrière et vérifiez avant de réessayer.",
 			"NO_ANSWER": "Il n’y a pas eu de réponse : la modification a peut-être été effectuée, ou non. Vérifiez avant de réessayer."
 		}
 	}

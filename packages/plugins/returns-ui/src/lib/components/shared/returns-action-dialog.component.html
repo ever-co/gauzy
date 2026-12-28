@@ -10,7 +10,7 @@
 			<h5 id="returns-action-title">{{ question.titleKey | translate: question.params }}</h5>
 		</nb-card-header>
 		<nb-card-body>
-			<p>{{ question.messageKey | translate: question.params }}</p>
+			<p data-test="message">{{ words().messageKey! | translate: words().params }}</p>
 			@if (question.amount; as asked) {
 				<div class="field">
 					<label for="returns-action-amount">{{ asked.labelKey | translate }} ({{ asked.currency }})</label>
@@ -51,13 +51,18 @@
 						name="text"
 						rows="3"
 						data-test="text"
-						aria-describedby="returns-action-text-note"
+						aria-describedby="returns-action-replaces returns-action-text-note"
 						[attr.aria-invalid]="textMissing()"
 						[attr.aria-required]="!!asked.requiredKey"
 						[maxlength]="asked.maxLength"
 						[ngModel]="text()"
 						(ngModelChange)="text.set($event)"
 					></textarea>
+					@if (words().replaces; as replaced) {
+						<p id="returns-action-replaces" class="replaces" data-test="replaces">
+							{{ 'RETURNS.DIALOG.REPLACES' | translate: { text: replaced } }}
+						</p>
+					}
 					<p id="returns-action-text-note" class="note" aria-live="polite">
 						@if (textMissing()) {
 							<span class="missing" data-test="text-missing">{{ asked.requiredKey! | translate }}</span>

@@ -48,6 +48,16 @@ p {
   color: var(--text-danger-color);
 }
 
+// The beginning of a long text is enough to know which one is replaced.
+.replaces {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-hint-color);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

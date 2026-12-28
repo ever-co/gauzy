@@ -40,10 +40,16 @@ Approving a claim for money back pays the refund, so it needs `REFUNDS_APPROVE` 
 
 - Every change of a return names the version on screen (`If-Match`). When somebody changed the return meanwhile, the
   dialog says so, keeps what was typed and shows the latest quantities.
-- Receiving and refunding carry an `Idempotency-Key`. When no answer came, trying again repeats the same request under
-  the same key, so goods and money are never counted twice.
+- Receiving and refunding carry an `Idempotency-Key`. When no answer came, or the API failed on the way (500 and
+  above), trying again repeats the same request under the same key, so goods and money are never counted twice. The
+  dialog then says that the change may or may not have been made.
+- Creating the return shipment has no such key, because its route takes none. The version is named there too, so a
+  second attempt is refused once the first one changed the return.
 - Receiving takes a quantity for each line and one of three outcomes: return to stock, write off or damaged. An item of
-  which only a part is damaged is received in two steps.
+  which only a part is damaged is received in two steps. A line that names a location of its own goes there, whatever
+  location is chosen for the others, and the dialog says so.
+- The API keeps one note and one reason per record. Where an entered text takes the place of one on record, the dialog
+  shows the one that is replaced.
 - The number of an order, its customer and the names of its items are read from the orders, for people with
   `ORDERS_VIEW`. Without it the pages work and leave those out.
 

@@ -8997,6 +8997,7 @@
 			"REASON": "Motivo",
 			"REASON_OPTIONAL": "Motivo (opcional)",
 			"REASON_REQUIRED": "Introduzca un motivo",
+			"REPLACES": "Esto sustituye a lo que consta ahora: {{ text }}",
 			"BACK": "Volver",
 			"WORKING": "Guardando…"
 		},
@@ -9006,10 +9007,13 @@
 			"GOODS": "Qué se hace con ello",
 			"TOO_MANY": "Se pueden recibir {{ quantity }} como máximo",
 			"NOT_A_QUANTITY": "Introduzca una cantidad, por ejemplo 2",
+			"THOUSANDS": "Introduzca la cantidad sin separadores de miles",
 			"MIXED_HINT": "Si solo una parte de un artículo llegó dañada, reciba primero lo que está bien y lo dañado en un segundo paso.",
 			"CHOOSE_LOCATION": "Elija una ubicación",
 			"LOCATION_REQUIRED": "Elija dónde han llegado los productos",
 			"NO_LOCATION": "La devolución no indica ninguna ubicación y no hay ninguna que pueda elegir. Pregunte a quien gestiona el inventario.",
+			"OWN_LOCATION": "Va a su propia ubicación: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Va a una ubicación propia",
 			"NOTHING_ARRIVED": "Introduzca al menos un artículo que haya llegado",
 			"ALL_RECEIVED": "Ya no se espera nada más.",
 			"OUTCOME": {
@@ -9031,6 +9035,7 @@
 			"REPLACEMENT": "Enviado como reemplazo",
 			"REFUND_UNFINISHED": "El reembolso se inició, pero no se confirmó. Terminarlo no paga dos veces.",
 			"FINISH_REFUND": "Terminar el reembolso",
+			"CHECK_REFUND": "Para esta reclamación se inició un reembolso que no se confirmó. Compruebe si el dinero se ha devuelto antes de continuar. Esto no se puede deshacer.",
 			"TYPE": {
 				"REFUND": "Reembolso",
 				"REPLACE": "Reemplazo"
@@ -9134,6 +9139,7 @@
 			"SHIPPING_UNAVAILABLE": "El envío no está configurado aquí, así que no se ha creado ningún envío.",
 			"STOCK_UNAVAILABLE": "El inventario no está configurado aquí, así que los productos no se han recibido.",
 			"NOT_SAVED": "El cambio no se ha realizado.",
+			"UNCERTAIN": "Algo ha fallado, así que puede que el cambio se haya realizado o no. Vuelva y compruébelo antes de intentarlo de nuevo.",
 			"NO_ANSWER": "No hubo respuesta, así que puede que el cambio se haya realizado o no. Compruébelo antes de intentarlo de nuevo."
 		}
 	}
