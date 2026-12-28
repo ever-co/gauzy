@@ -127,6 +127,12 @@ export class InviteAcceptOrganizationContactHandler
 			if (!organizationContact) {
 				throw new BadRequestException('Invite is not an organization contact invite');
 			}
+			// The claim reads the status only, and an invitation past its date stays INVITED until the scheduled pass
+			// marks it.
+			const isExpired = !!invite.expireDate && new Date(invite.expireDate) < new Date();
+			if (isExpired) {
+				throw new BadRequestException('Invite has expired');
+			}
 		} catch (error) {
 			await this.inviteService.releaseInvite(inviteId);
 			throw error;
