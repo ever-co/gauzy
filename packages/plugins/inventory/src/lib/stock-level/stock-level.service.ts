@@ -1294,6 +1294,7 @@ export class StockLevelService {
 			reservedAfter,
 			referenceType: input.referenceType,
 			referenceId: input.referenceId,
+			referenceLineId: input.referenceLineId,
 			reason: input.reason,
 			note: input.note,
 			occurredAt: input.occurredAt ?? new Date(),
