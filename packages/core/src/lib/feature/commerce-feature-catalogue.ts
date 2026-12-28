@@ -397,6 +397,26 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Chat administration',
+		code: 'FEATURE_CHAT_ADMINISTRATION',
+		description: 'Chat settings, people and channels, rights in conversations, guests, retention and exports.',
+		image: null,
+		link: 'pages/chat/settings',
+		status: 'info',
+		icon: 'message-square-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Ever Teams collaboration',
+		code: 'FEATURE_TEAMS_COLLABORATION_CLIENTS',
+		description: 'The collaboration screens of Ever Teams on the web, on desktops and on phones.',
+		image: null,
+		link: 'settings/features',
+		status: 'info',
+		icon: 'smartphone-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'External search engine',
 		code: 'FEATURE_EXTERNAL_SEARCH',
 		description: 'Using an external engine instead of the built-in database provider for global search.',
@@ -554,7 +574,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 48 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

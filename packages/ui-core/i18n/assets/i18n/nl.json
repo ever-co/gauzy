@@ -5735,6 +5735,8 @@
 		"ORDER_APPROVALS": "Bestelgoedkeuringen",
 		"GIFT_CARDS": "Cadeaukaarten",
 		"WEBHOOKS": "Webhooks",
+		"CHAT_ADMINISTRATION": "Chatbeheer",
+		"EVER_TEAMS_COLLABORATION": "Samenwerking in Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "Externe zoekmachine",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Leesverzoeken vanuit de zoekindex bedienen",
 		"BACKORDERS": "Nabestellingen",
@@ -5942,6 +5944,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Uitgaande webhookabonnementen en hun leveringen."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Chatinstellingen, personen en kanalen, rechten in gesprekken, gasten, bewaring en exports."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "De samenwerkingsschermen van Ever Teams op het web, op desktops en op telefoons."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Een externe zoekmachine gebruiken in plaats van de ingebouwde databaseprovider voor globaal zoeken."

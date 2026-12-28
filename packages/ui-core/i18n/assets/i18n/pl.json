@@ -5734,6 +5734,8 @@
 		"ORDER_APPROVALS": "Zatwierdzanie zamówień",
 		"GIFT_CARDS": "Karty podarunkowe",
 		"WEBHOOKS": "Webhooki",
+		"CHAT_ADMINISTRATION": "Administracja czatem",
+		"EVER_TEAMS_COLLABORATION": "Współpraca w Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "Zewnętrzna wyszukiwarka",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Odczyty z indeksu wyszukiwania",
 		"BACKORDERS": "Zamówienia oczekujące",
@@ -5941,6 +5943,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Subskrypcje wychodzących webhooków i ich dostarczenia."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Ustawienia czatu, osoby i kanały, uprawnienia w rozmowach, goście, retencja i eksporty."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "Ekrany współpracy Ever Teams w przeglądarce, na komputerach i na telefonach."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Korzystanie z zewnętrznego silnika zamiast wbudowanego dostawcy bazy danych w wyszukiwaniu globalnym."

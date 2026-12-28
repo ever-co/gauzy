@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 46 codes the programme introduces, each exactly once', () => {
+	it('is the 48 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-four module capabilities and twenty-two detail capabilities. The
+		// standing as a bare total: twenty-four module capabilities and twenty-four detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -168,11 +168,12 @@ describe('the commerce feature catalogue', () => {
 		// report builder module, all three off by default too. The forty-second to the forty-fifth are advanced
 		// access and its three areas (record rules, directories, privacy), all off. The forty-sixth is the
 		// Hubstaff sync runs module the Hubstaff plugin contributes, the twenty-fourth module capability, off by
-		// default too.
+		// default too. The forty-seventh and the forty-eighth are chat administration and the collaboration screens of
+		// Ever Teams, which the chat plugin contributes, both off.
 		expect(MODULE_FEATURES).toHaveLength(24);
-		expect(DETAIL_FEATURES).toHaveLength(22);
-		expect(COMMERCE_CATALOGUE).toHaveLength(46);
-		expect(new Set(catalogueCodes).size).toBe(46);
+		expect(DETAIL_FEATURES).toHaveLength(24);
+		expect(COMMERCE_CATALOGUE).toHaveLength(48);
+		expect(new Set(catalogueCodes).size).toBe(48);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -306,6 +307,8 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ACCESS_DIRECTORY');
 		expect(laterCodes).toContain('FEATURE_ACCESS_PRIVACY');
 		expect(laterCodes).toContain('FEATURE_HUBSTAFF_SYNC_RUNS');
+		expect(laterCodes).toContain('FEATURE_CHAT_ADMINISTRATION');
+		expect(laterCodes).toContain('FEATURE_TEAMS_COLLABORATION_CLIENTS');
 	});
 
 	it.each(SQL_DIALECTS)('leaves the rows and toggles of a code the catalogue gained later on %s', async (type) => {
