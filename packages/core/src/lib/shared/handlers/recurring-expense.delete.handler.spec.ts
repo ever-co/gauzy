@@ -64,7 +64,10 @@ describe('RecurringExpenseDeleteHandler — delete one month only', () => {
 		expect(crudService.create.mock.calls[0][0]).toMatchObject({
 			startMonth: 6,
 			startYear: 2025,
-			startDate: new Date(2025, 6, 1)
+			startDate: new Date(2025, 6, 1),
+			// The stored expense is open-ended, and so is the rest of it
+			endDay: null,
+			endDate: null
 		});
 	});
 

@@ -146,10 +146,13 @@ export abstract class RecurringExpenseDeleteHandler<
 				startMonth: nextStartDate.getMonth(),
 				startYear: nextStartDate.getFullYear(),
 				startDate: nextStartDate,
-				endDay: getLastDayOfMonth(
-					originalExpense.endYear,
-					originalExpense.endMonth
-				),
+				// An open-ended expense has no end day either
+				endDay: originalExpense.endDate
+					? getLastDayOfMonth(
+							originalExpense.endYear,
+							originalExpense.endMonth
+						)
+					: null,
 				endMonth: originalExpense.endMonth,
 				endYear: originalExpense.endYear,
 				endDate: originalExpense.endDate,
