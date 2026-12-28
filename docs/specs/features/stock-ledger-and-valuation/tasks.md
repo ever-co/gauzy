@@ -182,7 +182,9 @@
 ## Phase 4 — MCP, SDKs, integrations, docs
 
 - [ ] **T30**. MCP tools `packages/mcp-server/src/lib/tools/stock-valuation.ts` with `preview` on applying tools,
-  registered in `packages/mcp-server/src/lib/tools/register-all-tools.ts`. Test: tool specs.
+  registered in `packages/mcp-server/src/lib/tools/register-all-tools.ts`. Test: tool specs. Built so far: the counts
+  are read by `list_stock_counts` and `get_stock_count` of `packages/mcp-server/src/lib/tools/stock.ts`; the valuation
+  tools stay open.
 - [ ] **T31**. OpenAPI regenerated; SDK regeneration noted. Files: `packages/core/src/lib/bootstrap/swagger.ts`. Test: OpenAPI diff is additive.
 - [ ] **T32**. User docs (methods, recalculation, counts, closing, landed cost, postings) and the specs index row. Files: `docs/specs/README.md`. Test: docs build.
 
