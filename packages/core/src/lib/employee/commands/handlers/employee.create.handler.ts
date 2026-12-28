@@ -12,6 +12,7 @@ import {
 import { environment } from '@gauzy/config';
 import { isEmpty } from '@gauzy/utils';
 import { RequestContext } from './../../../core/context';
+import { assertNamesNoStoredRow } from './../../../core/crud/stored-row.helper';
 import { AuthService } from '../../../auth/auth.service';
 import { UserOrganizationService } from '../../../user-organization/user-organization.services';
 import { EmployeeService } from '../../employee.service';
@@ -59,7 +60,11 @@ export class EmployeeCreateHandler implements ICommandHandler<EmployeeCreateComm
 		const languageCode = command.languageCode || LanguagesEnum.ENGLISH;
 		// Issue #9873: exit/logout can only be restricted on an existing employee, with an acknowledgement.
 		assertNoAgentRestrictionOnCreate(input);
-		await this.assertNamesNoStoredEmployee((input as { id?: ID }).id);
+		await assertNamesNoStoredRow(
+			this._employeeService,
+			(input as { id?: ID }).id,
+			'An employee with this id already exists. Update it instead.'
+		);
 		const { organizationId } = input;
 
 		if (isEmpty(input.userId)) {
@@ -202,27 +207,5 @@ export class EmployeeCreateHandler implements ICommandHandler<EmployeeCreateComm
 				console.log('Error while creating employee for existing user', error);
 			}
 		}
-	}
-
-	/**
-	 * Refuses a create that names a stored employee, a removed one included: saving it would write that employee
-	 * without the rules of the update (`EmployeeUpdateHandler`). An id no employee has is kept for the new one.
-	 *
-	 * @param id The id the body states, if any.
-	 * @throws BadRequestException When an employee has this id.
-	 */
-	private async assertNamesNoStoredEmployee(id?: ID): Promise<void> {
-		if (!id) {
-			return;
-		}
-		try {
-			await this._employeeService.findOneByIdString(id, { withDeleted: true });
-		} catch (error) {
-			if (error instanceof NotFoundException) {
-				return;
-			}
-			throw error;
-		}
-		throw new BadRequestException('An employee with this id already exists. Update it instead.');
 	}
 }
