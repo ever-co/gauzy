@@ -11,9 +11,10 @@ import { version } from '../../version';
 export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> {
 	// Session Replay records the page's initial URL, fragment included, and that recording goes through neither
 	// `beforeSend` nor `beforeBreadcrumb`. An emailed link (account deletion, password reset, invitation) carries its
-	// single-use token there (`#/auth/delete-account/confirm?token=…`), so a page load that starts on such a URL
-	// gets no Replay at all (`hasUrlSecrets`: the same reading as `redactUrlSecrets`, a percent-encoded name
-	// included). The next page load records again as usual.
+	// single-use token there (`#/auth/delete-account/confirm?token=…`), and the redirect after a provider sign-in its
+	// access token (`#/sign-in/success?jwt=…`), so a page load that starts on such a URL gets no Replay at all
+	// (`hasUrlSecrets`: the same reading as `redactUrlSecrets`, a percent-encoded name included). The next page load
+	// records again as usual.
 	const loadedWithUrlSecret = typeof window !== 'undefined' && hasUrlSecrets(window.location?.href ?? '');
 
 	const replay = loadedWithUrlSecret ? null : Sentry.replayIntegration();
@@ -80,6 +81,14 @@ export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> 
 				event.request.url = redactUrlSecrets(event.request.url);
 			}
 			return event;
+		},
+		// A sampled page load, navigation or request is sent as spans, which never pass `beforeSend`, with its URL in
+		// their attributes (`url.full`). Sentry filters the query of that URL by itself, but not the fragment.
+		beforeSendSpan(span) {
+			for (const [name, value] of Object.entries(span.attributes)) {
+				span.attributes[name] = redactUrlSecrets(value);
+			}
+			return span;
 		},
 		dsn: environment.SENTRY_DSN,
 		environment: environment.production ? 'production' : 'development',
