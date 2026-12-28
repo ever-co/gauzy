@@ -22,7 +22,8 @@ import {
 	DeleteResult,
 	MoreThan,
 	MoreThanOrEqual,
-	IsNull
+	IsNull,
+	SaveOptions
 } from 'typeorm';
 import { EventBus } from '@nestjs/cqrs';
 import { JwtPayload } from 'jsonwebtoken';
@@ -46,6 +47,7 @@ import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isNotEmpty } from '@gauzy/utils';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TenantAwareCrudService } from './../core/crud';
+import { IFindOneOptions } from './../core/crud/icrud.service';
 import { RequestContext } from './../core/context';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { freshTimestamp, getUserDummyImage, MultiORMEnum, parseFindOptionsRelations } from './../core/utils';
@@ -1636,6 +1638,47 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
+	 * Refuses to remove or restore a Super Admin's account for a caller who may not edit Super Admins: the rule of
+	 * `updateProfile`, and of the removal of a membership (`UserOrganizationDeleteHandler`).
+	 *
+	 * @param userId The account. One's own is never refused here.
+	 * @throws ForbiddenException for a Super Admin's account; NotFoundException when the tenant has no such account.
+	 */
+	private async assertMayRemoveAccount(userId: ID): Promise<void> {
+		const isOwnAccount = RequestContext.currentUserId() === userId;
+		const isSuperAdmin = RequestContext.hasRole(RolesEnum.SUPER_ADMIN);
+		const mayEditSuperAdmins = isSuperAdmin || RequestContext.hasPermission(PermissionsEnum.SUPER_ADMIN_EDIT);
+		if (isOwnAccount || mayEditSuperAdmins) {
+			return;
+		}
+		// A soft-deleted account too: restoring one gives its access back.
+		const user = await this.findOneByIdString(userId, { relations: { role: true }, withDeleted: true });
+		if (user.role?.name === RolesEnum.SUPER_ADMIN) {
+			throw new ForbiddenException('Only a Super Admin can remove or restore the account of a Super Admin.');
+		}
+	}
+
+	/** Soft-deletes an account, see `assertMayRemoveAccount`. */
+	public override async softRemove(
+		id: ID,
+		options?: IFindOneOptions<User>,
+		saveOptions?: SaveOptions
+	): Promise<User> {
+		await this.assertMayRemoveAccount(id);
+		return await super.softRemove(id, options, saveOptions);
+	}
+
+	/** Restores a soft-deleted account, see `assertMayRemoveAccount`. */
+	public override async softRecover(
+		id: ID,
+		options?: IFindOneOptions<User>,
+		saveOptions?: SaveOptions
+	): Promise<User> {
+		await this.assertMayRemoveAccount(id);
+		return await super.softRecover(id, options, saveOptions);
+	}
+
+	/**
 	 * To permanently delete your account from your Gauzy app:
 	 *
 	 * @param userId
@@ -1663,6 +1706,8 @@ export class UserService extends TenantAwareCrudService<User> {
 		if (!user) {
 			throw new ForbiddenException('User not found for this ID!');
 		}
+
+		await this.assertMayRemoveAccount(userId);
 
 		// In demo environment, prevent deletion of default users
 		validateUserDeletion(user.email);
