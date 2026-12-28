@@ -21,10 +21,13 @@ export class BusinessDocumentTypeRegistry {
 	 *   engine does not know, or reuses the key of a registered type.
 	 */
 	register(registration: IBusinessDocumentTypeRegistration): void {
+		if (!registration) {
+			throw new Error('A document type cannot be registered: the registration is missing.');
+		}
 		const problems = registrationProblems(registration);
 		if (problems.length > 0) {
 			throw new Error(
-				`The document type "${String(registration?.type)}" of ${String(registration?.owner)} cannot be registered: ${problems.join('; ')}.`
+				`The document type "${String(registration.type)}" of ${String(registration.owner)} cannot be registered: ${problems.join('; ')}.`
 			);
 		}
 

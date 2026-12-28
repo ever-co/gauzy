@@ -115,6 +115,13 @@ describe('number pattern', () => {
 			expect(counterOn(pattern, firstDay)).not.toBe(counterOn(pattern, lastDay));
 		});
 
+		it('never counts two patterns on one key, whatever their fixed text holds', () => {
+			expect(counterOn('{##}-26', '2026-07-01')).toBe('INVOICE@{#}-26');
+			expect(counterOn('PO#{##}', '2026-07-01')).toBe('INVOICE@PO#');
+			// The text before one counter reads like the counter and the text after the other.
+			expect(counterOn('PO#26-{##}', '2026-07-01')).not.toBe(counterOn('PO{##}26-', '2026-07-01'));
+		});
+
 		it('keeps one counter while the resolved prefix stays the same', () => {
 			expect(counterOn('{YYYY}-{###}', '2026-01-01')).toBe(counterOn('{YYYY}-{###}', '2026-12-31'));
 			expect(counterOn('{FISCAL_YEAR}-{###}', '2026-07-01')).toBe(counterOn('{FISCAL_YEAR}-{###}', '2027-06-30'));
@@ -141,12 +148,53 @@ describe('number pattern', () => {
 		});
 
 		it('refuses a number longer than a document stores, and a key longer than a number record stores', () => {
-			const resolved = resolveNumberPattern(`${'A'.repeat(60)}{#####}`, { day: '2026-05-04' });
+			// A short code this long passes the pattern on its own, and is refused where the organization is known.
+			const resolved = resolveNumberPattern('{ORG}{#####}', {
+				day: '2026-05-04',
+				organizationCode: 'A'.repeat(60)
+			});
 
 			expect(() => formatDocumentNumber(resolved, 1)).toThrow('65 characters long; a document holds at most 64');
 			expect(() => numberCounterKey('B'.repeat(100), resolved)).toThrow(
 				'161 characters long; it holds at most 160'
 			);
+		});
+	});
+
+	describe('longest number', () => {
+		it('refuses a pattern whose shortest number is longer than a document stores', () => {
+			// 50 characters, the 4 of the year, a separator, and the padding of the counter.
+			const pattern = (padding: number) => `${'A'.repeat(50)}{YYYY}-{${'#'.repeat(padding)}}`;
+
+			expect(numberPatternProblem(pattern(9))).toBeNull();
+			expect(numberOn(pattern(9), '2026-05-04')).toHaveLength(64);
+			expect(numberPatternProblem(pattern(10))).toContain('gives numbers of at least 65 characters');
+			expect(() => resolveNumberPattern(pattern(10), { day: '2026-05-04' })).toThrow(
+				'gives numbers of at least 65 characters'
+			);
+		});
+
+		it.each([
+			['{YYYY}', '2026'],
+			['{YY}', '26'],
+			['{MM}', '05'],
+			['{DD}', '04'],
+			['{DAY_OF_YEAR}', '124'],
+			['{WEEK}', '19'],
+			['{FISCAL_START}', '2025']
+		])('counts what %s shows', (token, shown) => {
+			const fixedText = 'A'.repeat(63 - shown.length);
+
+			expect(numberOn(`${fixedText}${token}{#}`, '2026-05-04')).toBe(`${fixedText}${shown}1`);
+			expect(numberPatternProblem(`${fixedText}A${token}{#}`)).toContain('at least 65 characters');
+		});
+
+		it('counts the short code of the organization the pattern is saved for', () => {
+			const pattern = `${'A'.repeat(55)}-{ORG}-{###}`;
+
+			expect(numberPatternProblem(pattern)).toBeNull();
+			expect(organizationNumberPatternProblem(pattern, 'ACME')).toBeNull();
+			expect(organizationNumberPatternProblem(pattern, ' ACMES ')).toContain('at least 65 characters');
 		});
 	});
 

@@ -160,6 +160,29 @@ describe('BusinessDocumentTypeRegistry', () => {
 		expect(() => registry.register(order())).not.toThrow();
 	});
 
+	it.each(['acme_order2', 'acme.manual_journal'])('takes the key %s', (type) => {
+		registry.register(quotation({ type }));
+
+		expect(registry.has(type)).toBe(true);
+	});
+
+	it('takes optional parts left out as null', () => {
+		const optional = {
+			states: null,
+			sources: null,
+			returns: null,
+			changeSet: null,
+			linkStores: null,
+			totals: null,
+			effects: null,
+			recurrence: null,
+			counterpart: null,
+			background: { confirm: null }
+		};
+
+		expect(() => registry.register(quotation(optional))).not.toThrow();
+	});
+
 	it('refuses a key already registered, naming both owners, and keeps the first registration', () => {
 		const first = quotation();
 		registry.register(first);
@@ -173,8 +196,11 @@ describe('BusinessDocumentTypeRegistry', () => {
 	it.each<[reason: string, registration: IBusinessDocumentTypeRegistration]>([
 		// What every type must declare.
 		['type is missing', quotation({ type: ' ' })],
-		['type starts with a small letter', quotation({ type: 'acme.quotation' })],
-		['type starts with a small letter', quotation({ type: 'a'.repeat(65) })],
+		['type must be names of small letters', quotation({ type: 'Acme_quotation' })],
+		['type must be names of small letters', quotation({ type: 'acme-quotation' })],
+		['type must be names of small letters', quotation({ type: 'acme.' })],
+		['type must be names of small letters', quotation({ type: 'acme..quotation' })],
+		['type must be names of small letters', quotation({ type: 'a'.repeat(65) })],
 		['owner is missing', quotation({ owner: '' })],
 		['labelKey is missing', quotation({ labelKey: undefined })],
 		['route is missing', quotation({ route: undefined })],
@@ -188,10 +214,14 @@ describe('BusinessDocumentTypeRegistry', () => {
 		// Numbering.
 		['numbering is missing', quotation({ numbering: undefined })],
 		['numbering.seriesKeyBase is missing', quotation(numbering({ seriesKeyBase: '' }))],
-		['numbering.seriesKeyBase holds no "@"', quotation(numbering({ seriesKeyBase: 'ACME@2026' }))],
-		['numbering.seriesKeyBase holds no "@"', quotation(numbering({ seriesKeyBase: 'A'.repeat(97) }))],
+		['numbering.seriesKeyBase must be without "@"', quotation(numbering({ seriesKeyBase: 'ACME@2026' }))],
+		['seriesKeyBase must be without "@" and at most 93', quotation(numbering({ seriesKeyBase: 'A'.repeat(94) }))],
 		['numbering.defaultPattern cannot number a document', quotation(numbering({ defaultPattern: undefined }))],
 		['The pattern "QU-{YYYY}" has no counter', quotation(numbering({ defaultPattern: 'QU-{YYYY}' }))],
+		[
+			'gives numbers of at least 65 characters',
+			quotation(numbering({ defaultPattern: `${'A'.repeat(60)}{#####}` }))
+		],
 		['unknown numbering moment "SEND"', quotation(numbering({ numberOn: 'SEND' }))],
 		['numbering.naming is missing', quotation(numbering({ naming: undefined }))],
 		['numbering.gapFreeAllowed is neither', quotation(numbering({ gapFreeAllowed: undefined }))],
@@ -205,7 +235,7 @@ describe('BusinessDocumentTypeRegistry', () => {
 		['unknown merge policy "ALWAYS"', order(source({ merge: 'ALWAYS' }))],
 		['unknown part "TOTALS"', order(source({ copy: ['TOTALS'] }))],
 		['returns.of is missing', order({ returns: { standalone: true } })],
-		['a type of returns.of is missing', order({ returns: { of: [''], standalone: true } })],
+		['returns.of[0] is missing', order({ returns: { of: [''], standalone: true } })],
 		['returns.standalone is neither true nor false', order({ returns: { of: ['acme_order'] } })],
 		['linkStores[0].kind names the unknown link kind "OWNS"', order({ linkStores: [{ from: 'a', kind: 'OWNS' }] })],
 		// The other optional parts.
@@ -215,9 +245,30 @@ describe('BusinessDocumentTypeRegistry', () => {
 		['changeSet.fields is missing', order(changeSet({ fields: undefined }))],
 		['changeSet.lineFields is missing', order(changeSet({ lineFields: undefined }))],
 		['unknown field kind "OPEN"', order(changeSet({ fields: [{ path: 'a', labelKey: 'A', kind: 'OPEN' }] }))],
+		['changeSet.lineFields[0] is missing', order(changeSet({ lineFields: [''] }))],
+		['totals.stages is missing', order({ totals: {} })],
 		['unknown stage "SHIPPING"', order({ totals: { stages: ['SHIPPING'] } })],
 		['unknown area "PAYROLL"', order({ effects: ['PAYROLL'] })],
-		['recurrence.dateFields is missing', order({ recurrence: { dateFields: [] } })],
+		['recurrence.dateFields is missing', order({ recurrence: {} })],
+		['recurrence.dateFields is empty', order({ recurrence: { dateFields: [] } })],
+		['recurrence.dateFields[0] is missing', order({ recurrence: { dateFields: [''] } })],
+		[
+			'recurrence.periodFields[0] is not a pair of fields',
+			order({ recurrence: { dateFields: ['documentDate'], periodFields: [['from']] } })
+		],
+		// A member that holds no list, and an item that is not there, are named like any other mistake.
+		['states is not a list', order({ states: {} })],
+		['states[0].key is missing', order({ states: [null] })],
+		['sources is not a list', order({ sources: 'acme_quotation' })],
+		['sources[0].from is missing', order({ sources: [null] })],
+		['sources[0].copy is not a list', order(source({ copy: 'TERMS' }))],
+		['returns.of is not a list', order({ returns: { of: 'acme_order', standalone: true } })],
+		['linkStores is not a list', order({ linkStores: {} })],
+		['linkStores[0].from is missing', order({ linkStores: [null] })],
+		['changeSet.fields is not a list', order(changeSet({ fields: {} }))],
+		['changeSet.fields[0].path is missing', order(changeSet({ fields: [null] }))],
+		['totals.stages is not a list', order({ totals: { stages: 'LINES' } })],
+		['effects is not a list', order({ effects: 'STOCK' })],
 		['counterpart.type is missing', order({ counterpart: {} })],
 		['background.confirm is neither ALWAYS nor', order({ background: { confirm: { aboveLines: -1 } } })],
 		['background.cancel is neither ALWAYS nor', order({ background: { cancel: 'NEVER' } })],
@@ -236,6 +287,7 @@ describe('BusinessDocumentTypeRegistry', () => {
 		['adapter.link is missing', order(adapterWithout('link'))]
 	])('refuses a registration with the reason "%s"', (reason, registration) => {
 		expect(() => registry.register(registration)).toThrow(reason);
+		expect(() => registry.register(registration)).toThrow('cannot be registered: ');
 		expect(registry.list()).toEqual([]);
 	});
 
@@ -251,7 +303,7 @@ describe('BusinessDocumentTypeRegistry', () => {
 
 	it('refuses a registration that is not there', () => {
 		expect(() => registry.register(undefined as unknown as IBusinessDocumentTypeRegistration)).toThrow(
-			'the registration is missing'
+			'A document type cannot be registered: the registration is missing.'
 		);
 	});
 });

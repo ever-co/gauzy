@@ -85,6 +85,14 @@ describe('FiscalLabelService', () => {
 		});
 	});
 
+	it('refuses a day that does not exist without asking the calendar', async () => {
+		const fiscalYearOf = jest.fn(async () => ({ label: 'FY26', startOn: '2026-10-01' }));
+		const labels = await fiscalLabels({ fiscalYearOf });
+
+		await expect(labels.fiscalYearOf(ORGANIZATION, '2026-02-30')).rejects.toThrow('is not a day: 2026-02-30');
+		expect(fiscalYearOf).not.toHaveBeenCalled();
+	});
+
 	it('lets a failing calendar fail the numbering instead of guessing a label', async () => {
 		const labels = await fiscalLabels({
 			fiscalYearOf: async () => {

@@ -12,6 +12,12 @@ function yearOf(day: string): number {
 	return Number(day.slice(0, 4));
 }
 
+function assertDay(day: string): void {
+	if (!isRealDay(day)) {
+		throw new RangeError(`The day of a fiscal year is not a day: ${String(day)}.`);
+	}
+}
+
 /**
  * The day an organization's fiscal start date names, or the calendar year's start when it has none.
  *
@@ -40,9 +46,7 @@ export function fiscalYearFromStartDate(
 	fiscalStartDate: Date | string | null | undefined,
 	day: string
 ): IDocumentFiscalYear {
-	if (!isRealDay(day)) {
-		throw new RangeError(`The day of a fiscal year is not a day: ${String(day)}.`);
-	}
+	assertDay(day);
 	const startDay = fiscalStartDay(fiscalStartDate);
 	const startIn = (year: number) => addMonthsToDay(startDay, (year - yearOf(startDay)) * MONTHS_PER_YEAR);
 
@@ -71,6 +75,7 @@ export class FiscalLabelService {
 		organization: Pick<IOrganization, 'id' | 'fiscalStartDate'>,
 		day: string
 	): Promise<IDocumentFiscalYear> {
+		assertDay(day);
 		const fromCalendar = await this.calendarFiscalYear(organization, day);
 		return fromCalendar ?? fiscalYearFromStartDate(organization.fiscalStartDate, day);
 	}

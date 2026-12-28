@@ -14,7 +14,7 @@ import {
 	IBusinessDocumentTypeRegistration,
 	TotalsStage
 } from '@gauzy/contracts';
-import { NUMBER_COUNTER_KEY_SEPARATOR, numberPatternProblem } from '../numbering/pattern';
+import { NUMBER_COUNTER_KEY_SEPARATOR, SERIES_KEY_BASE_MAX_LENGTH, numberPatternProblem } from '../numbering/pattern';
 
 /**
  * What a registration must say before the engine takes it. Everything the engine reads later, in a user's request, is
@@ -24,14 +24,11 @@ import { NUMBER_COUNTER_KEY_SEPARATOR, numberPatternProblem } from '../numbering
  * this one, or not be installed at all.
  */
 
-/** The `<type>` of `document.<type>.<verb>`: a dot in it would read as another verb. */
-const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+/** The `<type>` of `document.<type>.<verb>`: one name, or names between dots (`accounting.manual_journal`). */
+const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 
 /** The width of the columns that store a type key (`business_document.type`). */
 const TYPE_KEY_MAX_LENGTH = 64;
-
-/** The width of `business_document_series.sequenceKeyBase`. */
-const SERIES_KEY_BASE_MAX_LENGTH = 96;
 
 const REQUIRED_ADAPTER_METHODS = ['snapshot', 'apply', 'perform'] as const;
 
@@ -42,9 +39,13 @@ function isStatedText(value: unknown): value is string {
 	return typeof value === 'string' && value.trim() !== '';
 }
 
+function isLeftOut(value: unknown): value is undefined | null {
+	return value === undefined || value === null;
+}
+
 /** A problem when a member is left out, or names none of an enum's values. */
 function enumProblems(member: string, noun: string, value: unknown, values: Record<string, string>): Problems {
-	if (value === undefined || value === null) {
+	if (isLeftOut(value)) {
 		return [`${member} is missing`];
 	}
 	const isKnown = Object.values(values).some((known) => known === value);
@@ -53,7 +54,7 @@ function enumProblems(member: string, noun: string, value: unknown, values: Reco
 
 /** {@link enumProblems} for a member that may be left out. */
 function optionalEnumProblems(member: string, noun: string, value: unknown, values: Record<string, string>): Problems {
-	return value === undefined ? [] : enumProblems(member, noun, value, values);
+	return isLeftOut(value) ? [] : enumProblems(member, noun, value, values);
 }
 
 function textProblems(member: string, value: unknown): Problems {
@@ -65,7 +66,28 @@ function flagProblems(member: string, value: unknown): Problems {
 }
 
 function listProblems(member: string, value: unknown): Problems {
-	return Array.isArray(value) ? [] : [`${member} is missing`];
+	if (isLeftOut(value)) {
+		return [`${member} is missing`];
+	}
+	return Array.isArray(value) ? [] : [`${member} is not a list`];
+}
+
+/** {@link listProblems} for a member that may be left out. */
+function optionalListProblems(member: string, value: unknown): Problems {
+	return isLeftOut(value) ? [] : listProblems(member, value);
+}
+
+/**
+ * The items of a member that holds a list, and none for one that holds something else: {@link listProblems} names it, so
+ * the checks of its items must not fail on it with a reason nobody can read.
+ */
+function itemsOf<T>(value: T[] | null | undefined): T[] {
+	return Array.isArray(value) ? value : [];
+}
+
+/** A problem per item of a list that is no text. */
+function textItemProblems(member: string, value: string[] | null | undefined): Problems {
+	return itemsOf(value).flatMap((item, index) => textProblems(`${member}[${index}]`, item));
 }
 
 /** The values that appear more than once. */
@@ -79,7 +101,7 @@ function typeKeyProblems(type: unknown): Problems {
 	}
 	if (!TYPE_KEY_PATTERN.test(type) || type.length > TYPE_KEY_MAX_LENGTH) {
 		return [
-			`type starts with a small letter, holds small letters, digits and underscores, and is at most ${TYPE_KEY_MAX_LENGTH} characters long`
+			`type must be names of small letters, digits and underscores, each starting with a letter, with a dot between two names, and at most ${TYPE_KEY_MAX_LENGTH} characters long`
 		];
 	}
 	return [];
@@ -102,7 +124,7 @@ function seriesKeyBaseProblems(seriesKeyBase: unknown): Problems {
 	}
 	if (seriesKeyBase.includes(NUMBER_COUNTER_KEY_SEPARATOR) || seriesKeyBase.length > SERIES_KEY_BASE_MAX_LENGTH) {
 		return [
-			`numbering.seriesKeyBase holds no "${NUMBER_COUNTER_KEY_SEPARATOR}" and is at most ${SERIES_KEY_BASE_MAX_LENGTH} characters long`
+			`numbering.seriesKeyBase must be without "${NUMBER_COUNTER_KEY_SEPARATOR}" and at most ${SERIES_KEY_BASE_MAX_LENGTH} characters long`
 		];
 	}
 	return [];
@@ -122,30 +144,37 @@ function numberingProblems({ numbering }: IBusinessDocumentTypeRegistration): Pr
 	];
 }
 
-function stateProblems({ states = [] }: IBusinessDocumentTypeRegistration): Problems {
+function stateProblems({ states }: IBusinessDocumentTypeRegistration): Problems {
+	const declared = itemsOf(states);
+	const keys = declared.map((state) => state?.key).filter(isStatedText);
 	return [
-		...states.flatMap((state, index) => [
-			...textProblems(`states[${index}].key`, state.key),
-			...textProblems(`states[${index}].labelKey`, state.labelKey),
-			...enumProblems(`states[${index}].lifecycle`, 'lifecycle state', state.lifecycle, BusinessDocumentState)
+		...optionalListProblems('states', states),
+		...declared.flatMap((state, index) => [
+			...textProblems(`states[${index}].key`, state?.key),
+			...textProblems(`states[${index}].labelKey`, state?.labelKey),
+			...enumProblems(`states[${index}].lifecycle`, 'lifecycle state', state?.lifecycle, BusinessDocumentState)
 		]),
-		...repeated(states.map((state) => state.key)).map((key) => `states has "${key}" twice`)
+		...repeated(keys).map((key) => `states has "${key}" twice`)
 	];
 }
 
-function sourceProblems({ sources = [] }: IBusinessDocumentTypeRegistration): Problems {
-	return sources.flatMap((source, index) => {
-		const at = `sources[${index}]`;
-		return [
-			...textProblems(`${at}.from`, source.from),
-			...enumProblems(`${at}.kind`, 'link kind', source.kind, DocumentLinkKind),
-			...optionalEnumProblems(`${at}.rollUp`, 'roll-up', source.rollUp, DocumentRollUp),
-			...flagProblems(`${at}.lineLevel`, source.lineLevel),
-			...optionalEnumProblems(`${at}.tolerance`, 'tolerance mode', source.tolerance, DocumentToleranceMode),
-			...optionalEnumProblems(`${at}.merge`, 'merge policy', source.merge, DocumentMergePolicy),
-			...(source.copy ?? []).flatMap((part) => enumProblems(`${at}.copy`, 'part', part, DocumentCopyPart))
-		];
-	});
+function sourceProblems({ sources }: IBusinessDocumentTypeRegistration): Problems {
+	return [
+		...optionalListProblems('sources', sources),
+		...itemsOf(sources).flatMap((source, index) => {
+			const at = `sources[${index}]`;
+			return [
+				...textProblems(`${at}.from`, source?.from),
+				...enumProblems(`${at}.kind`, 'link kind', source?.kind, DocumentLinkKind),
+				...optionalEnumProblems(`${at}.rollUp`, 'roll-up', source?.rollUp, DocumentRollUp),
+				...flagProblems(`${at}.lineLevel`, source?.lineLevel),
+				...optionalEnumProblems(`${at}.tolerance`, 'tolerance mode', source?.tolerance, DocumentToleranceMode),
+				...optionalEnumProblems(`${at}.merge`, 'merge policy', source?.merge, DocumentMergePolicy),
+				...optionalListProblems(`${at}.copy`, source?.copy),
+				...itemsOf(source?.copy).flatMap((part) => enumProblems(`${at}.copy`, 'part', part, DocumentCopyPart))
+			];
+		})
+	];
 }
 
 function returnProblems({ returns }: IBusinessDocumentTypeRegistration): Problems {
@@ -154,16 +183,19 @@ function returnProblems({ returns }: IBusinessDocumentTypeRegistration): Problem
 	}
 	return [
 		...listProblems('returns.of', returns.of),
-		...(returns.of ?? []).flatMap((type) => textProblems('a type of returns.of', type)),
+		...textItemProblems('returns.of', returns.of),
 		...flagProblems('returns.standalone', returns.standalone)
 	];
 }
 
-function linkStoreProblems({ linkStores = [] }: IBusinessDocumentTypeRegistration): Problems {
-	return linkStores.flatMap((store, index) => [
-		...textProblems(`linkStores[${index}].from`, store.from),
-		...enumProblems(`linkStores[${index}].kind`, 'link kind', store.kind, DocumentLinkKind)
-	]);
+function linkStoreProblems({ linkStores }: IBusinessDocumentTypeRegistration): Problems {
+	return [
+		...optionalListProblems('linkStores', linkStores),
+		...itemsOf(linkStores).flatMap((store, index) => [
+			...textProblems(`linkStores[${index}].from`, store?.from),
+			...enumProblems(`linkStores[${index}].kind`, 'link kind', store?.kind, DocumentLinkKind)
+		])
+	];
 }
 
 function changeSetProblems({ changeSet }: IBusinessDocumentTypeRegistration): Problems {
@@ -172,32 +204,54 @@ function changeSetProblems({ changeSet }: IBusinessDocumentTypeRegistration): Pr
 	}
 	return [
 		...listProblems('changeSet.fields', changeSet.fields),
-		...listProblems('changeSet.lineFields', changeSet.lineFields),
-		...(changeSet.fields ?? []).flatMap((field, index) => [
-			...textProblems(`changeSet.fields[${index}].path`, field.path),
-			...textProblems(`changeSet.fields[${index}].labelKey`, field.labelKey),
-			...enumProblems(`changeSet.fields[${index}].kind`, 'field kind', field.kind, ChangeSetFieldKind)
+		...itemsOf(changeSet.fields).flatMap((field, index) => [
+			...textProblems(`changeSet.fields[${index}].path`, field?.path),
+			...textProblems(`changeSet.fields[${index}].labelKey`, field?.labelKey),
+			...enumProblems(`changeSet.fields[${index}].kind`, 'field kind', field?.kind, ChangeSetFieldKind)
 		]),
+		...listProblems('changeSet.lineFields', changeSet.lineFields),
+		...textItemProblems('changeSet.lineFields', changeSet.lineFields),
 		...flagProblems('changeSet.addLines', changeSet.addLines),
 		...flagProblems('changeSet.removeLines', changeSet.removeLines),
 		...optionalEnumProblems('changeSet.store', 'store', changeSet.store, ChangeSetStore)
 	];
 }
 
-function areaProblems({ totals, effects = [] }: IBusinessDocumentTypeRegistration): Problems {
+function areaProblems({ totals, effects }: IBusinessDocumentTypeRegistration): Problems {
 	return [
-		...(totals?.stages ?? []).flatMap((stage) => enumProblems('totals.stages', 'stage', stage, TotalsStage)),
-		...effects.flatMap((area) => enumProblems('effects', 'area', area, DocumentEffectArea))
+		...(totals ? listProblems('totals.stages', totals.stages) : []),
+		...itemsOf(totals?.stages).flatMap((stage) => enumProblems('totals.stages', 'stage', stage, TotalsStage)),
+		...optionalListProblems('effects', effects),
+		...itemsOf(effects).flatMap((area) => enumProblems('effects', 'area', area, DocumentEffectArea))
+	];
+}
+
+function recurrenceProblems({ recurrence }: IBusinessDocumentTypeRegistration): Problems {
+	if (!recurrence) {
+		return [];
+	}
+	const { dateFields, periodFields } = recurrence;
+	const isPair = (fields: unknown) => Array.isArray(fields) && fields.length === 2 && fields.every(isStatedText);
+	return [
+		// A type that recurs moves at least one date.
+		...(Array.isArray(dateFields) && dateFields.length === 0
+			? ['recurrence.dateFields is empty']
+			: listProblems('recurrence.dateFields', dateFields)),
+		...textItemProblems('recurrence.dateFields', dateFields),
+		...optionalListProblems('recurrence.periodFields', periodFields),
+		...itemsOf(periodFields).flatMap((fields, index) =>
+			isPair(fields) ? [] : [`recurrence.periodFields[${index}] is not a pair of fields`]
+		)
 	];
 }
 
 function backgroundProblems({ background }: IBusinessDocumentTypeRegistration): Problems {
 	return (['confirm', 'cancel'] as const).flatMap((action) => {
 		const rule = background?.[action];
-		if (rule === undefined || rule === 'ALWAYS') {
+		if (isLeftOut(rule) || rule === 'ALWAYS') {
 			return [];
 		}
-		const isLineCount = Number.isSafeInteger(rule?.aboveLines) && rule.aboveLines >= 0;
+		const isLineCount = Number.isSafeInteger(rule.aboveLines) && rule.aboveLines >= 0;
 		return isLineCount ? [] : [`background.${action} is neither ALWAYS nor a number of lines`];
 	});
 }
@@ -208,12 +262,12 @@ function promisedAdapterMethods(
 ): [method: keyof IBusinessDocumentAdapter, promisedBy: string][] {
 	const { sources, amendable, recurrence, changeSet, linkStores } = registration;
 	const promised: [boolean, keyof IBusinessDocumentAdapter, string][] = [
-		[Boolean(sources?.some((source) => source.bulk)), 'createFrom', 'a bulk conversion'],
+		[itemsOf(sources).some((source) => source?.bulk), 'createFrom', 'a bulk conversion'],
 		[amendable, 'copy', 'an amendable type'],
 		[Boolean(recurrence), 'copy', 'a type that recurs'],
 		[Boolean(changeSet), 'applyChangeSet', 'a type with change sets'],
 		[changeSet?.store === ChangeSetStore.OWNER, 'proposeChangeSet', 'an owner that stores its change sets'],
-		[Boolean(linkStores?.length), 'link', 'an owner that stores its links']
+		[itemsOf(linkStores).length > 0, 'link', 'an owner that stores its links']
 	];
 	return promised.filter(([isPromised]) => isPromised).map(([, method, promisedBy]) => [method, promisedBy]);
 }
@@ -239,9 +293,6 @@ function adapterProblems(registration: IBusinessDocumentTypeRegistration): Probl
  * @param registration The registration, as its owner declares it.
  */
 export function registrationProblems(registration: IBusinessDocumentTypeRegistration): string[] {
-	if (!registration) {
-		return ['the registration is missing'];
-	}
 	return [
 		...typeKeyProblems(registration.type),
 		...textProblems('owner', registration.owner),
@@ -260,9 +311,7 @@ export function registrationProblems(registration: IBusinessDocumentTypeRegistra
 		...changeSetProblems(registration),
 		...areaProblems(registration),
 		...backgroundProblems(registration),
-		...(registration.recurrence && !registration.recurrence.dateFields?.length
-			? ['recurrence.dateFields is missing']
-			: []),
+		...recurrenceProblems(registration),
 		...(registration.counterpart ? textProblems('counterpart.type', registration.counterpart.type) : []),
 		...adapterProblems(registration)
 	];

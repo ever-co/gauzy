@@ -119,13 +119,15 @@
   Test: `bd/registry/business-document-type.registry.spec.ts`: invalid registrations refused with their reason.
   A registration also names the permission and the adapter method each part it declares needs (`permissions.amend` and
   `copy` for an amendable type, `createFrom` for a bulk source, `link` for a link store). A type named by a source, a
-  link store or a counterpart is not looked up, because its owner may load later or not at all.
+  link store or a counterpart is not looked up, because its owner may load later or not at all. A type key is one name
+  or names between dots (`accounting.manual_journal`). A default pattern whose shortest number is longer than
+  `business_document.number` stores is refused too.
 - [x] **T12**. Pattern engine `bd/numbering/pattern.ts` (tokens of FR-20, resolved prefix, counter padding) and fiscal
   label through `DOCUMENT_FISCAL_CALENDAR` with the organization fiscal-date fallback. Files: `bd/numbering/{pattern.ts,fiscal-label.ts}`.
   Test: `bd/numbering/pattern.spec.ts`, a table-driven spec across
   year, fiscal-year, month, week and day-of-year boundaries; `{ORG}` without a short code and a pattern without a counter refused.
-  Text after the counter joins the counter key behind a `#` (`<base>@<prefix>#<suffix>`), so `{####}/{YYYY}` starts again
-  each year too. `{WEEK}` counts from the ISO 8601 week 1 and stays inside the calendar year (`00` to `53`). Without a
+  Text after the counter joins the counter key behind a `{#}` (`<base>@<prefix>{#}<suffix>`), which no fixed text can
+  hold, so `{####}/{YYYY}` starts again each year too. `{WEEK}` counts from the ISO 8601 week 1 and stays inside the calendar year (`00` to `53`). Without a
   fiscal calendar, `{FISCAL_YEAR}` is the calendar year the fiscal year ends in. T13 loads the organization, passes its
   short code and fiscal start date, and gives the day in the organization's time zone when a series counts from the
   confirmation time.

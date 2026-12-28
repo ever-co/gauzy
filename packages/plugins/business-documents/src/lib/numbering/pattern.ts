@@ -42,6 +42,19 @@ export const NUMBER_COUNTER_KEY_MAX_LENGTH = 160;
 /** What comes between a series' key base and its resolved prefix in the key of a counter. */
 export const NUMBER_COUNTER_KEY_SEPARATOR = '@';
 
+/**
+ * What stands for the counter in the key of a pattern with text after it. Fixed text holds no brace, so no other
+ * pattern writes the same key.
+ */
+const COUNTER_MARK = '{#}';
+
+/** The longest key base of a series: every number a document can store then has a counter key that fits. */
+export const SERIES_KEY_BASE_MAX_LENGTH =
+	NUMBER_COUNTER_KEY_MAX_LENGTH -
+	NUMBER_COUNTER_KEY_SEPARATOR.length -
+	COUNTER_MARK.length -
+	(DOCUMENT_NUMBER_MAX_LENGTH - 1);
+
 /** A piece of a pattern around its counter. */
 type SurroundingPart = { kind: 'TEXT'; text: string } | { kind: 'TOKEN'; token: NumberPatternToken };
 
@@ -87,6 +100,19 @@ const TOKENS: ReadonlySet<string> = new Set(Object.values(NumberPatternToken));
 /** The tokens as a refusal lists them. */
 const TOKEN_LIST = ['{#####}', ...Object.values(NumberPatternToken).map((token) => `{${token}}`)].join(', ');
 
+/** The fewest characters each token shows; a fiscal year label and a short code have at least one. */
+const TOKEN_MIN_LENGTH: Readonly<Record<NumberPatternToken, number>> = {
+	[NumberPatternToken.YYYY]: 4,
+	[NumberPatternToken.YY]: 2,
+	[NumberPatternToken.MM]: 2,
+	[NumberPatternToken.DD]: 2,
+	[NumberPatternToken.DAY_OF_YEAR]: 3,
+	[NumberPatternToken.WEEK]: 2,
+	[NumberPatternToken.FISCAL_YEAR]: 1,
+	[NumberPatternToken.FISCAL_START]: 4,
+	[NumberPatternToken.ORG]: 1
+};
+
 const FISCAL_TOKENS: ReadonlySet<NumberPatternToken> = new Set([
 	NumberPatternToken.FISCAL_YEAR,
 	NumberPatternToken.FISCAL_START
@@ -122,11 +148,35 @@ function parse(pattern: string): ParsedNumberPattern {
 
 	const position = parts.indexOf(counters[0]);
 	const surrounding = (some: NumberPatternPart[]) => some.filter((part) => part.kind !== 'COUNTER');
-	return {
+	const parsed: ParsedNumberPattern = {
 		before: surrounding(parts.slice(0, position)),
 		padding: counters[0].padding,
 		after: surrounding(parts.slice(position + 1))
 	};
+	const problem = lengthProblem(pattern, parsed);
+	if (problem) {
+		throw new RangeError(problem);
+	}
+	return parsed;
+}
+
+/**
+ * What is wrong with a pattern whose shortest number is already longer than a document stores, or `null`.
+ *
+ * @param shortCode The organization's short code, when it is known.
+ */
+function lengthProblem(pattern: string, parsed: ParsedNumberPattern, shortCode?: string): string | null {
+	const lengthOf = (part: SurroundingPart): number => {
+		if (part.kind === 'TEXT') {
+			return part.text.length;
+		}
+		const isKnownShortCode = part.token === NumberPatternToken.ORG && shortCode !== undefined;
+		return isKnownShortCode ? shortCode.length : TOKEN_MIN_LENGTH[part.token];
+	};
+	const shortest = [...parsed.before, ...parsed.after].reduce((sum, part) => sum + lengthOf(part), parsed.padding);
+	return shortest > DOCUMENT_NUMBER_MAX_LENGTH
+		? `The pattern "${pattern}" gives numbers of at least ${shortest} characters; a document holds at most ${DOCUMENT_NUMBER_MAX_LENGTH}.`
+		: null;
 }
 
 /** The part a piece of the pattern text stands for. */
@@ -194,11 +244,12 @@ export function organizationNumberPatternProblem(
 	if (problem) {
 		return problem;
 	}
-	const showsShortCode = holdsToken(parse(pattern), new Set([NumberPatternToken.ORG]));
-	if (showsShortCode && !shortCodeOf(organizationCode)) {
-		return missingShortCode(pattern);
+	const parsed = parse(pattern);
+	if (!holdsToken(parsed, new Set([NumberPatternToken.ORG]))) {
+		return null;
 	}
-	return null;
+	const shortCode = shortCodeOf(organizationCode);
+	return shortCode ? lengthProblem(pattern, parsed, shortCode) : missingShortCode(pattern);
 }
 
 /**
@@ -297,7 +348,7 @@ export function resolveNumberPattern(pattern: string, context: INumberPatternCon
 /**
  * The key of the counter a resolved pattern counts on: `<seriesKeyBase>@<prefix>`, the core sequence row of that name.
  *
- * Text after the counter is part of the key, behind a `#` that stands for the counter, so `{####}/{YYYY}` starts again
+ * Text after the counter is part of the key, behind a `{#}` that stands for the counter, so `{####}/{YYYY}` starts again
  * each year as `{YYYY}/{####}` does.
  *
  * @param seriesKeyBase The key base of the series.
@@ -305,7 +356,7 @@ export function resolveNumberPattern(pattern: string, context: INumberPatternCon
  * @throws RangeError when the key is longer than a number record stores.
  */
 export function numberCounterKey(seriesKeyBase: string, resolved: IResolvedNumberPattern): string {
-	const afterCounter = resolved.suffix ? `#${resolved.suffix}` : '';
+	const afterCounter = resolved.suffix ? `${COUNTER_MARK}${resolved.suffix}` : '';
 	const key = `${seriesKeyBase}${NUMBER_COUNTER_KEY_SEPARATOR}${resolved.prefix}${afterCounter}`;
 	if (key.length > NUMBER_COUNTER_KEY_MAX_LENGTH) {
 		throw new RangeError(
