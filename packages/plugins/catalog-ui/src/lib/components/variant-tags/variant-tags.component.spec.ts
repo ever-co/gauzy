@@ -61,6 +61,25 @@ describe('The tags of a variant', () => {
 		expect(api.replaceVariantTags).toHaveBeenLastCalledWith('mug-red', ['heavy', 'new', 'sale']);
 	});
 
+	it('keep one that was being saved while another variant was looked at', () => {
+		const { api, page, input, pick } = open();
+		const saving = new Subject<IVariantTag[]>();
+		api.replaceVariantTags.mockReturnValueOnce(saving);
+		pick([RED, NEW]);
+		page.click('save-tags');
+		for (const id of ['mug-blue', 'mug-red']) {
+			page.fixture.componentRef.setInput('variantId', id);
+			page.settle();
+		}
+		pick([RED, SALE]);
+		saving.next([
+			{ tagId: 'red', tag: RED },
+			{ tagId: 'new', tag: NEW }
+		] as IVariantTag[]);
+		page.settle();
+		expect(input().selectedTags).toEqual([RED, NEW, SALE]);
+	});
+
 	it('keep one that somebody else put in meanwhile, and one that has no name to show', () => {
 		const { api, page, pick } = open();
 		api.variantTags.mockReturnValue(

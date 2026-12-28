@@ -3,7 +3,7 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { defer, Observable, of, Subject, switchMap, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import {
 	CollectionType,
@@ -63,7 +63,8 @@ function catalogApi(collections: ICatalogCollection[]) {
 			);
 			return of(null);
 		}),
-		collectionProducts: jest.fn(() => of(products())),
+		// Like a request, it is answered when it is sent, not when it is put together.
+		collectionProducts: jest.fn(() => defer(() => of(products()))),
 		replaceCollectionProducts: jest.fn((_id: string, ids: string[]) => {
 			sets.products = ids;
 			return of(products());
@@ -378,7 +379,7 @@ describe('The members of a collection', () => {
 		expect(names(page.find('picker-matches'))).toEqual(['Oak chair', 'Oak table']);
 	});
 
-	it('of one collection can be changed while those of another are being saved', async () => {
+	it('are taken out of the next collection once the last one is saved', async () => {
 		const { api, page, settled } = await open('?collection=winter');
 		const saving = new Subject<never>();
 		api.replaceCollectionProducts.mockReturnValueOnce(saving);
@@ -386,10 +387,33 @@ describe('The members of a collection', () => {
 		page.click('node-summer');
 		await settled();
 		page.click('remove', page.find('members-products'));
-		expect(api.replaceCollectionProducts).toHaveBeenLastCalledWith('summer', ['lamp']);
+		expect(api.replaceCollectionProducts).toHaveBeenCalledTimes(1);
 		saving.error(apiError(500, 'Winter was not saved.'));
 		page.settle();
+		expect(api.replaceCollectionProducts).toHaveBeenLastCalledWith('summer', ['lamp']);
+		expect(names(page.find('members-products'))).toEqual(['Desk lamp']);
 		expect(page.find('refused')).toBeNull();
+	});
+
+	it('stay out when another one is taken out after a look at another collection', async () => {
+		const { api, page, settled } = await open('?collection=winter');
+		const saving = new Subject<void>();
+		const write = api.replaceCollectionProducts.getMockImplementation() as (id: string, ids: string[]) => never;
+		api.replaceCollectionProducts.mockImplementationOnce(
+			(id, ids) => saving.pipe(switchMap(() => write(id, ids))) as never
+		);
+		page.click('remove', page.find('members-products'));
+		for (const node of ['node-summer', 'node-winter']) {
+			page.click(node);
+			await settled();
+		}
+		expect(names(page.find('members-products'))).toEqual(['Enamel mug', 'Desk lamp']);
+		const [, lamp] = page.find('members-products')?.querySelectorAll('li') ?? [];
+		page.click('remove', lamp);
+		saving.next();
+		page.settle();
+		expect(api.sets.products).toEqual([]);
+		expect(page.find('no-members-products')).not.toBeNull();
 	});
 
 	it('change places, and leave', async () => {

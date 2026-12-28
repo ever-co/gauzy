@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject } from 'rxjs';
+import { defer, Observable, of, Subject } from 'rxjs';
 import { CatalogChange, CatalogRead } from './catalog-request';
 import { SharedRead } from './shared-read';
 
@@ -80,6 +80,29 @@ describe('CatalogChange', () => {
 		expect(change.saving()).toBe(true);
 		next.error(failure(400, 'This one.'));
 		expect([change.saving(), change.detail()]).toEqual([false, 'This one.']);
+	});
+
+	it('is sent once the one before it has ended, also when that one was about something else', () => {
+		const change = new CatalogChange();
+		const sent: string[] = [];
+		const request = (name: string, answer: Observable<string>) =>
+			defer(() => {
+				sent.push(name);
+				return answer;
+			});
+		const [first, second] = [new Subject<string>(), new Subject<string>()];
+		change.run(request('first', first), jest.fn());
+		change.startOver();
+		change.run(request('second', second), jest.fn());
+		expect(sent).toEqual(['first']);
+		first.next('saved');
+		expect(sent).toEqual(['first', 'second']);
+		change.startOver();
+		change.run(request('third', of('saved')), jest.fn());
+		expect([sent.length, change.saving()]).toEqual([2, true]);
+		second.error(failure(500));
+		expect(sent).toEqual(['first', 'second', 'third']);
+		expect([change.saving(), change.refused()]).toEqual([false, false]);
 	});
 
 	it('is finished after its page was left, and leads nowhere then', () => {

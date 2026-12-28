@@ -41,7 +41,8 @@ API routes on, and `FEATURE_ITEM_MASTER`, which is off by default.
 
 The names of the items need `ORG_INVENTORY_VIEW`, the channels `CHANNELS_VIEW`,
 and uploading an image `MEDIA_GALLERY_ADD`. Where one is missing the panel says
-so and the rest of the page works.
+so and the rest of the page works. Without `ORG_INVENTORY_VIEW` only its variants
+say whose an item is, so the page of an item without variants stays closed then.
 
 ## What it shows
 

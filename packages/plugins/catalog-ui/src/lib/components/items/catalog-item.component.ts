@@ -56,12 +56,13 @@ export class CatalogItemComponent {
 	);
 	protected readonly item = catalogRead<ICatalogItem>();
 	protected readonly variants = catalogRead<ICatalogVariant[]>();
-	/** Its variants can be read without the permission to view the inventory, and say whose item it is. */
-	private readonly isOfOther = computed(() => {
+	/** Whose item it is, as its variants say. They can be read without the permission to view the inventory. */
+	private readonly owner = computed<'organization' | 'other' | null>(() => {
 		const organizationId = this.context.organizationId();
-		return !!this.variants
-			.answer()
-			?.some((variant) => (variant.organizationId ?? organizationId) !== organizationId);
+		const owners = (this.variants.answer() ?? []).map((variant) => variant.organizationId);
+		if (owners.some((id) => id && id !== organizationId)) return 'other';
+		// A variant that names no organization says nothing.
+		return owners.length && owners.every((id) => id) ? 'organization' : null;
 	});
 	/**
 	 * The item the panels are about. Without the permission to view the inventory it has no name here, and the panels
@@ -70,11 +71,10 @@ export class CatalogItemComponent {
 	protected readonly shownId = computed<ID | null>(() => {
 		const item = this.item.answer();
 		if (item) return item.id;
-		const isNameless = this.item.refusal() === 'permission';
-		return isNameless && this.variants.answer()?.length && !this.isOfOther() ? this.productId() : null;
+		return this.item.refusal() === 'permission' && this.owner() === 'organization' ? this.productId() : null;
 	});
 	protected readonly refusal = computed(() =>
-		this.item.refusal() === 'permission' && this.isOfOther() ? 'missing' : this.item.refusal()
+		this.item.refusal() === 'permission' && this.owner() === 'other' ? 'missing' : this.item.refusal()
 	);
 	/** The variant whose panels are open; one at a time, so a page of many variants stays readable. */
 	protected readonly openVariant = signal<ID | null>(null);

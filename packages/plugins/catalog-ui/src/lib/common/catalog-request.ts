@@ -1,5 +1,5 @@
 import { DestroyRef, inject, signal } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { concat, EMPTY, finalize, Observable, Subject, Subscription, take } from 'rxjs';
 import { CatalogRefusal, errorMessageOf, refusalOf } from './catalog-refusal';
 
 /**
@@ -75,13 +75,22 @@ export class CatalogChange {
 	private isLeft = false;
 	/** Counts what the panel was about: a change begun for something else says nothing about what is shown now. */
 	private subject = 0;
+	/** Completes when the last change has ended, however it did. */
+	private lastEnd: Observable<never> = EMPTY;
 
+	/**
+	 * Sends a change once the one before it has ended: two that read a set and write it whole would otherwise undo each
+	 * other. `source` answers once.
+	 */
 	run<T>(source: Observable<T>, done: (answer: T) => void): void {
 		if (this.saving()) return;
 		this.saving.set(true);
 		this.forget();
-		const { subject } = this;
-		source.subscribe({
+		const { lastEnd, subject } = this;
+		const end = new Subject<never>();
+		this.lastEnd = end;
+		const change = concat(lastEnd, source.pipe(take(1))).pipe(finalize(() => end.complete()));
+		change.subscribe({
 			next: (answer) => {
 				if (subject === this.subject) this.saving.set(false);
 				if (!this.isLeft) done(answer);
@@ -103,7 +112,7 @@ export class CatalogChange {
 
 	/**
 	 * The panel shows something else from now on. A change under way is still finished, and `run` still calls its
-	 * `done`, but it neither keeps the next one waiting nor puts its refusal beside what it is not about.
+	 * `done`, but the next one is taken meanwhile, and its refusal is not put beside what it is not about.
 	 */
 	startOver(): void {
 		this.subject++;

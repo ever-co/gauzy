@@ -191,8 +191,11 @@ describe('One item', () => {
 			for (const part of ['channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
 		});
 
-		it('stays closed while nothing says whose it is', () => {
-			const { page } = openNameless([]);
+		it.each([
+			['it has no variants', []],
+			['a variant names no organization', [{ id: 'red', organizationId: null, productId: 'lamp' }]]
+		])('stays closed while nothing says whose it is: %s', (_, variants) => {
+			const { page } = openNameless(variants);
 			expect(page.find('notice')?.getAttribute('data-reason')).toBe('permission');
 			for (const part of ['channels', 'picker-search', 'variants']) expect(page.find(part)).toBeNull();
 		});

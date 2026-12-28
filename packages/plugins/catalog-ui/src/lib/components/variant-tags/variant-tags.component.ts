@@ -70,6 +70,7 @@ export class VariantTagsComponent {
 	protected save(): void {
 		const variantId = this.variantId();
 		const draft = this.draft();
+		const read = this.read.answer();
 		const shown = this.saved().map(({ id }) => id as ID);
 		const picked = this.picked().map(({ id }) => id as ID);
 		const request = this.api.variantTags(variantId).pipe(
@@ -84,18 +85,20 @@ export class VariantTagsComponent {
 		this.change.run(request, (rows) => {
 			if (this.variantId() !== variantId) return;
 			const later = this.draft();
-			this.draft.set(later && later !== draft ? this.pickedOn(tagsOf(rows), picked, later) : null);
+			// What was picked since then was picked on what was sent, or on what was read when the variant was opened again.
+			const base = this.read.answer() === read ? picked : this.saved().map(({ id }) => id as ID);
+			this.draft.set(later && later !== draft ? this.pickedOn(tagsOf(rows), base, later) : null);
 			this.read.put(rows);
 		});
 	}
 
 	/** The saved tags with what was put in and taken out while they were being saved, which is not saved yet. */
-	private pickedOn(saved: ITag[], sent: ID[], later: ITag[]): ITag[] {
+	private pickedOn(saved: ITag[], base: ID[], later: ITag[]): ITag[] {
 		const isIn = (tags: ITag[], tag: ITag) => tags.some(({ id }) => id === tag.id);
-		const wasSent = ({ id }: ITag) => sent.includes(id as ID);
+		const wasThere = ({ id }: ITag) => base.includes(id as ID);
 		return [
-			...saved.filter((tag) => !wasSent(tag) || isIn(later, tag)),
-			...later.filter((tag) => !wasSent(tag) && !isIn(saved, tag))
+			...saved.filter((tag) => !wasThere(tag) || isIn(later, tag)),
+			...later.filter((tag) => !wasThere(tag) && !isIn(saved, tag))
 		];
 	}
 

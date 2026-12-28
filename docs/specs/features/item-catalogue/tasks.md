@@ -283,7 +283,7 @@
   `INV/manage-product-categories/product-categories.component.spec.ts` (unchanged with the flag off). [1]
   T31 done, except the rule preview: no route, service or data writes or reads the rules of a collection yet, so the
   page says so for a collection decided by rules and shows its settings and channels. The picture of a collection is
-  not offered either.
+  not offered either. Collections and units also ask for `COLLECTIONS_VIEW` and `UNITS_VIEW`, as their API routes do.
 - [ ] **T32**. Inventory sections for API-only variant columns (barcode, weight with unit, customs, units) and the item
   master fields of FR-5 (end of life, warranty, shelf life, commodity code, origin, material). Files:
   `CU/components/item-master-section/`, `CU/components/variant-columns-section/`. Test: their component specs (rendering;
