@@ -209,7 +209,7 @@ describe('a person who proved the address opens the invited workspace', () => {
 	});
 
 	it('signs in with the password of both accounts, then switches to the other workspace', async () => {
-		const account = { ...invited(), hash: 'hashed:one-password' };
+		const account: Row = { ...invited(), hash: 'hashed:one-password' };
 		const service = buildService([{ ...home(), hash: 'hashed:one-password' }, account]);
 		inRequest(null);
 		const { workspaces } = await service.signinWorkspacesByEmailPassword(
