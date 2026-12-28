@@ -1325,7 +1325,7 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	 * @param partialEntity The columns the caller asked to write.
 	 * @returns The same columns without the ones that would move the row out of the caller's scope.
 	 */
-	private withoutScopeChanges(partialEntity: QueryDeepPartialEntity<T>): QueryDeepPartialEntity<T> {
+	protected withoutScopeChanges(partialEntity: QueryDeepPartialEntity<T>): QueryDeepPartialEntity<T> {
 		if (!partialEntity || typeof partialEntity !== 'object' || Array.isArray(partialEntity)) {
 			return partialEntity;
 		}

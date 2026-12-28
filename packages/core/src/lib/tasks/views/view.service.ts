@@ -1,4 +1,12 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	ForbiddenException,
+	HttpException,
+	HttpStatus,
+	Injectable,
+	NotFoundException
+} from '@nestjs/common';
 import {
 	ActionTypeEnum,
 	ActorTypeEnum,
@@ -108,7 +116,10 @@ export class TaskViewService extends TenantAwareCrudService<TaskView> {
 			return updatedTaskView;
 		} catch (error) {
 			// The typed refusals of the save keep their status and body (the 409 carries the latest view to merge into).
-			if (error instanceof ConflictException || error instanceof NotFoundException || error instanceof BadRequestException) {
+			const isTypedRefusal = [ConflictException, NotFoundException, BadRequestException, ForbiddenException].some(
+				(refusal) => error instanceof refusal
+			);
+			if (isTypedRefusal) {
 				throw error;
 			}
 			// Handle errors and return an appropriate error response
@@ -179,7 +190,8 @@ export class TaskViewService extends TenantAwareCrudService<TaskView> {
 	 * there first, 409 with the latest view so the caller can merge, and nothing (the version included) changed.
 	 * Without one the write matches the row alone and the database adds one to whatever version it holds, so a
 	 * caller that did not ask for the check never gets a conflict. Only columns and relations of the view are
-	 * written; a stated version is a positive integer, whatever validated the input.
+	 * written; a stated version is a positive integer, whatever validated the input. The write goes past the shared
+	 * `update()`, so its two guards run here: a view stays in its tenant, and points only at rows of that tenant.
 	 */
 	private async saveVersioned(
 		existing: ITaskView,
@@ -196,9 +208,12 @@ export class TaskViewService extends TenantAwareCrudService<TaskView> {
 			if (value === undefined || key === 'id' || key === 'tenantId' || key === 'version') continue;
 			if (metadata.findColumnWithPropertyPath(key) || metadata.findRelationWithPropertyPath(key)) values[key] = value;
 		}
+		const patch = this.withoutScopeChanges(values as never) as Record<string, unknown>;
+		await this.assertNestedGraphNotForeign([patch as Partial<TaskView>], tenantId ?? null);
+
 		const where = { id: existing.id, ...(tenantId ? { tenantId } : {}), ...(expectedVersion !== undefined ? { version: expectedVersion } : {}) };
 		const version = expectedVersion !== undefined ? expectedVersion + 1 : () => 'version + 1';
-		const result = await this.typeOrmRepository.update(where as FindOptionsWhere<TaskView>, { ...values, version } as never);
+		const result = await this.typeOrmRepository.update(where as FindOptionsWhere<TaskView>, { ...patch, version } as never);
 		if (!result.affected) {
 			const latest = await super.findOneByIdString(existing.id as ID).catch(() => null);
 			if (expectedVersion === undefined || !latest) {
