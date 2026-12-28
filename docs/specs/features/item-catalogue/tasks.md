@@ -264,20 +264,26 @@
   `INV/edit-inventory-item/product-form.component.ts`, `INV/view-inventory-item/view-inventory-item.component.ts`.
   Test: `INV/edit-inventory-item/product-form.component.spec.ts` (the location renders contributed sections and
   nothing with the flag off). [1]
-- [ ] **T30**. Scaffold `packages/plugins/catalog-ui` (package, project, jest, i18n `en.json`), registration in
+- [x] **T30**. Scaffold `packages/plugins/catalog-ui` (package, project, jest, i18n `en.json`), registration in
   `apps/gauzy/src/plugin-ui.config.ts`, menu Inventory → Catalogue gated by both features and permissions; the
   `FEATURE_CATALOG` link in `commerce-feature-catalogue.ts` pointed at `pages/inventory`. Files:
   `packages/plugins/catalog-ui/` (`package.json`, `project.json`, `jest.config.ts`, `src/i18n/en.json`),
   `CU/catalog-ui.plugin.ts`, `CU/catalog-ui.routes.ts`, `apps/gauzy/src/plugin-ui.config.ts`,
   `packages/core/src/lib/feature/commerce-feature-catalogue.ts`. Test: `CU/catalog-ui.plugin.spec.ts` (shell renders;
   the menu entry is hidden unless both features and the permission are on). [1]
-- [ ] **T31**. Pages for existing back end: collections (tree, members, rule preview, channels), publication per
+  T30 done. The menu entry is Organization, Catalog, right after Inventory, which is an entry of its own there and has
+  no list under it. `commerce-feature-catalogue.ts` stays as it is: its link `pages/catalog/products` leads to the
+  inventory page through a redirect of the plugin.
+- [x] **T31**. Pages for existing back end: collections (tree, members, rule preview, channels), publication per
   channel, relations, variant media and tags, units; the existing categories page (`manage-product-categories`)
   gains tree moves, image, translations and order while `FEATURE_ITEM_MASTER` is on; component specs, incl. the
   categories page unchanged with the flag off. Files: `CU/components/collections/`, `CU/components/publication/`,
   `CU/components/relations/`, `CU/components/variant-media/`, `CU/components/units/`,
   `INV/manage-product-categories/product-categories.component.ts`. Test: the component specs in those folders;
   `INV/manage-product-categories/product-categories.component.spec.ts` (unchanged with the flag off). [1]
+  T31 done, except the rule preview: no route, service or data writes or reads the rules of a collection yet, so the
+  page says so for a collection decided by rules and shows its settings and channels. The picture of a collection is
+  not offered either.
 - [ ] **T32**. Inventory sections for API-only variant columns (barcode, weight with unit, customs, units) and the item
   master fields of FR-5 (end of life, warranty, shelf life, commodity code, origin, material). Files:
   `CU/components/item-master-section/`, `CU/components/variant-columns-section/`. Test: their component specs (rendering;
