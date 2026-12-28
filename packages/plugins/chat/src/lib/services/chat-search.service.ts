@@ -16,6 +16,13 @@ const CHAT_SEARCH_MAX_SKIP = 10_000;
 const SEARCH_MOMENT = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 /**
+ * The first and the last moment a range reaches. The index compares dates as text, and an offset can carry the edge of
+ * the calendar into a year that is written with a sign (`+010000-01-01`), which no longer sorts after the others.
+ */
+const FIRST_MOMENT = '0000-01-01T00:00:00.000Z';
+const LAST_MOMENT = '9999-12-31T23:59:59.999Z';
+
+/**
  * One end of the date range, as the index holds a date (ISO 8601 in UTC). A day alone is the whole day: it starts the
  * range at its first moment and ends it at its last. A time without an offset is UTC, whatever zone the server runs in.
  */
@@ -26,7 +33,9 @@ function searchMoment(name: 'from' | 'to', value: string | undefined): string | 
 	// An offset belongs to a time: a day followed by one is not a moment.
 	const at = new Date(day && (time || !offset) ? `${day}${time ?? wholeDay}${offset ?? 'Z'}` : NaN);
 	if (Number.isNaN(at.getTime())) throw new BadRequestException(`\`${name}\` must be a date, or a date and time, in ISO 8601.`);
-	return at.toISOString();
+	const moment = at.toISOString();
+	if (moment.startsWith('-')) return FIRST_MOMENT;
+	return moment.startsWith('+') ? LAST_MOMENT : moment;
 }
 
 /**

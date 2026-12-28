@@ -111,6 +111,20 @@ describe('ChatSearchService: the filters', () => {
 		expect(search).toHaveBeenCalledWith(expect.objectContaining({ filters: [mine, ...expected] }));
 	});
 
+	it('keeps the edge of the calendar in the range, whatever its offset carries it into', async () => {
+		const { service, search } = searchOver();
+		await service.search(caller, { q: 'deploy', from: '0000-01-01T00:00:00+05:00', to: '9999-12-31T23:59:59-05:00' });
+		expect(search).toHaveBeenCalledWith(
+			expect.objectContaining({
+				filters: [
+					mine,
+					{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '0000-01-01T00:00:00.000Z', entity },
+					{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '9999-12-31T23:59:59.999Z', entity }
+				]
+			})
+		);
+	});
+
 	it('names nobody for a user with no employee record: only @channel and @here mention them', async () => {
 		const { service, search } = searchOver();
 		await service.search({ ...caller, employeeId: null }, { q: 'deploy', mentionsMe: true });
