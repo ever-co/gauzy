@@ -643,7 +643,8 @@ export class ChatMessageService {
 			const existing = await repository.findOne({ where });
 			if (add && !existing) {
 				const { emoji: _emoji, ...onMessage } = where;
-				if ((await repository.count({ where: onMessage })) >= CHAT_MAX_REACTIONS_PER_PERSON) {
+				const ownReactions = await repository.count({ where: onMessage });
+				if (ownReactions >= CHAT_MAX_REACTIONS_PER_PERSON) {
 					throw new BadRequestException('Remove one of your reactions to this message first.');
 				}
 				await repository.save(
