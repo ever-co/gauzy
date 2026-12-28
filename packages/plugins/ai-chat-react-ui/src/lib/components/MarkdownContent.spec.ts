@@ -1,5 +1,5 @@
 /** Streamdown is ESM only: the stub draws the elements an answer can hold, with the components it was given. */
-jest.mock('streamdown', () => {
+const mockStreamdown = () => {
 	const { createElement } = jest.requireActual('react');
 	return {
 		Streamdown: ({ components, children }: { components: Record<string, unknown>; children: string }) => {
@@ -7,7 +7,9 @@ jest.mock('streamdown', () => {
 			return createElement(components[element.tag] ?? element.tag, element.props);
 		}
 	};
-});
+};
+// Virtual: the package has no entry point a `require` may resolve.
+jest.mock('streamdown', () => mockStreamdown(), { virtual: true });
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
