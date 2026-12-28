@@ -19,6 +19,8 @@ import {
 	ChartUtil,
 	GauzyFiltersComponent,
 	IChartData,
+	PaymentReportGridComponent,
+	ReportExportFormatEnum,
 	TimeZoneService
 } from '@gauzy/ui-core/shared';
 import { DateRangePickerBuilderService, PaymentService, Store, TimesheetFilterService } from '@gauzy/ui-core/core';
@@ -40,6 +42,7 @@ export class PaymentReportComponent extends BaseSelectorFilterComponent implemen
 	public payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
 	@ViewChild(GauzyFiltersComponent) gauzyFiltersComponent: GauzyFiltersComponent;
+	@ViewChild(PaymentReportGridComponent) reportGrid: PaymentReportGridComponent;
 
 	constructor(
 		private readonly paymentService: PaymentService,
@@ -51,6 +54,22 @@ export class PaymentReportComponent extends BaseSelectorFilterComponent implemen
 		protected readonly timeZoneService: TimeZoneService
 	) {
 		super(store, translateService, dateRangePickerBuilderService, timeZoneService);
+	}
+
+	/**
+	 * Whether the report has rows to export: the grid's latest request, for the current filters and grouping, has
+	 * answered with payments (an older request that answers late never enables it).
+	 */
+	get canExport(): boolean {
+		return !!this.reportGrid?.canExport;
+	}
+
+	/**
+	 * Downloads the payments the grid shows — for the current filters, in its current grouping — as a CSV file
+	 * named after the selected date range.
+	 */
+	exportToCsv(): void {
+		this.reportGrid?.exportReport(ReportExportFormatEnum.CSV);
 	}
 
 	ngOnInit() {
