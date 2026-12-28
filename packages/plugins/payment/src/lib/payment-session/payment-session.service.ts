@@ -1,8 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	ForbiddenException,
+	Injectable,
+	NotFoundException,
+	Optional
+} from '@nestjs/common';
 import * as chalk from 'chalk';
 import { EntityManager, IsNull } from 'typeorm';
-import { DecimalString, ID, IPagination } from '@gauzy/contracts';
-import { BaseEvent, EventBus, Money, Payment, readAffectedRows } from '@gauzy/core';
+import { DecimalString, ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
+import { BaseEvent, EventBus, Money, Payment, readAffectedRows, RequestContext } from '@gauzy/core';
 import { PaymentSession } from './payment-session.entity';
 import { TypeOrmPaymentSessionRepository } from './repository/type-orm-payment-session.repository';
 import { MikroOrmPaymentSessionRepository } from './repository/mikro-orm-payment-session.repository';
@@ -92,8 +99,11 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 	 * @throws BadRequestException when the provider is disabled, when the attempt would take the
 	 * collection past its amount, when a live attempt for the same provider is already authorised, or
 	 * when an off-session attempt asks for a client secret or for a next action.
+	 * @throws ForbiddenException when the attempt charges a saved instrument and the caller may not.
 	 */
 	async openSession(input: IPaymentSessionCreateInput): Promise<IPaymentSession> {
+		this.assertMayChargeSavedInstrument(input.paymentMethodTokenId);
+
 		const collection = await this.paymentCollectionService.findCollectionOrFail(input.collectionId);
 		const provider = await this.paymentProviderService.findProviderOrFail(input.providerId);
 
@@ -182,6 +192,11 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 		void currency;
 		void providerId;
 		void collectionId;
+
+		const isInstrumentChanged = changes.paymentMethodTokenId !== session.paymentMethodTokenId;
+		if (isInstrumentChanged) {
+			this.assertMayChargeSavedInstrument(changes.paymentMethodTokenId);
+		}
 
 		await this.update(id, { ...changes } as never);
 
@@ -683,6 +698,25 @@ export class PaymentSessionService extends PaymentScopedCrudService<PaymentSessi
 
 		if (total.greaterThan(Money.of(collectionAmount, currency))) {
 			throw new BadRequestException('PAYMENT_COLLECTION_MISMATCH');
+		}
+	}
+
+	/**
+	 * Refuses a caller who may not charge an instrument the provider holds: such an attempt moves money
+	 * with nobody present, which the permission to open a session does not cover.
+	 *
+	 * @param paymentMethodTokenId The saved instrument the attempt names, if any.
+	 * @throws ForbiddenException when the caller lacks `PAYMENT_METHOD_TOKENS_CHARGE`.
+	 */
+	private assertMayChargeSavedInstrument(paymentMethodTokenId?: ID): void {
+		if (!paymentMethodTokenId) {
+			return;
+		}
+
+		if (!RequestContext.hasPermission(PermissionsEnum.PAYMENT_METHOD_TOKENS_CHARGE)) {
+			throw new ForbiddenException(
+				'Charging a saved payment method needs the PAYMENT_METHOD_TOKENS_CHARGE permission.'
+			);
 		}
 	}
 
