@@ -83,16 +83,17 @@
   `CreateBusinessDocumentAutomationTables`. Files: `bd/entities/{business-document-recurrence.entity.ts,business-document-recurrence-run.entity.ts,business-document-bulk-item.entity.ts}`
   with their repositories, `bd/database/migrations/1791000070130-CreateBusinessDocumentAutomationTables.ts`. Test:
   `bd/database/create-business-document-automation-tables.migration.spec.ts`.
-  T5 to T8 done in PR #12274 (9bc91a746d). The entities are not registered with
-  the plugin yet: the first service that reads them (T14) adds them. A series
+  T5 to T8 done in PR #12274 (9bc91a746d). T14 registered the entities with
+  the plugin and its module, as their first service. A series
   with numbers, a link's source document and a recurring document are RESTRICT
   references written by the set's helper. JSON columns are text as the plan
   says, 64 KB on MySQL: T27 may need longtext there.
-  Before T14 registers the entities: (1) move the money and quantity columns from `ColumnNumericTransformerPipe`
+  Done before T14 registered the entities: (1) move the money and quantity columns from `ColumnNumericTransformerPipe`
   to the string-preserving `ColumnDecimalStringTransformerPipe` (#12258) with a round-trip test, since a number
   loses digits near 10^14 with six decimals (Greptile P1 and CodeRabbit on #12274); (2) add a schema drift spec
   (`createSchemaBuilder().log()`, as core's migration specs do) or state that the drift is accepted (helper-named
-  indexes and keys, no `createdByUserId` / `updatedByUserId` / `deletedByUserId` keys).
+  indexes and keys, no `createdByUserId` / `updatedByUserId` / `deletedByUserId` keys): the spec is
+  `bd/database/business-documents-schema.drift.spec.ts`, and it lists what is accepted.
 - [ ] **T9**. Default role grants through the permission contributions' `defaultFor` (no migration); existing tenants
   through the platform permission reload. Files: `bd/business-documents.permissions.ts`. Test: `bd/business-documents.permissions.spec.ts`: grants per role on a new tenant and after a reload.
 - [x] **T61**. Core: `SequenceService.allocateWithin(manager, key, options)` (lock or compare-and-swap on the caller's
@@ -137,12 +138,23 @@
   Test: `bd/numbering/numbering.service.spec.ts` unit and `bd/numbering/numbering.service.db.spec.ts` SQLite specs: a
   used number cannot be voided; an explicit duplicate refused and the counter moved past it; a type named by a field
   refuses a duplicate code; preview consumes nothing.
-- [ ] **T14**. Index service `bd/index/business-document-index.service.ts` (`track`, snapshot to index, version check)
+- [x] **T14**. Index service `bd/index/business-document-index.service.ts` (`track`, snapshot to index, version check)
   and the history writer onto core `activity_log` (entity, entity id, state and version before and after, actor type,
   reason and change set in `data`), with the history read merging `adapter.history`. Files:
   `bd/index/business-document-index.service.ts`, `bd/history/{document-history.writer.ts,document-history.reader.ts}`. Test:
   `bd/index/business-document-index.service.spec.ts`: draft tracking, stale
   version `409`; `bd/history/document-history.writer.spec.ts`: one activity-log row per action with the actor type, order history merged.
+  The caller passes the manager of its transaction, of either ORM. The owner decides the number, status, version,
+  party, dates, amounts and lines of its entry; the state, the hold, the progress and the amendment chain are the
+  engine's, and tracking a document again leaves them as they are. The same version may be tracked again (a draft saved
+  twice); an older one answers `409` with `DOCUMENT_VERSION_STALE`. A new entry starts in the state its type declares
+  for the owner's status, a draft when it declares none. A line keeps its id as long as the owner reports it, so links
+  and roll-ups stay with it. `getForAction` hands an action the entry of the version it names, held until the
+  transaction ends. In `activity_log` the entity is the type key and the entity id the owner's document id.
+  The specs open one SQLite database of the whole platform with both ORMs (`bd/testing/engine-database.ts`), so they
+  compile without `strictNullChecks`, as the platform's entities do.
+  Left for later tasks: `trackSnapshot` stores no links (T18), a number that is already taken answers the platform's
+  general `409` (T13 gives it its code), and what a tenant export carries of these tables is decided with T37.
 - [ ] **T15**. Lifecycle service `bd/lifecycle/lifecycle.service.ts`: confirm order of plan §4.1, cancel, hold,
   release, delete rules, `DOCUMENT_CHECKS` slot, outbox append with partition `document:<rootId>`, adapter `apply`
   (FR-9 to FR-18, FR-107). Files: `bd/lifecycle/{lifecycle.service.ts,document-checks.ts,document-action-refused.exception.ts}`,
