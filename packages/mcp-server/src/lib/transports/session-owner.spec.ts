@@ -101,4 +101,13 @@ describe('The session of an MCP client that signs in with OAuth', () => {
 		await listTools(await newSession(), 'anna.1');
 		expect(await listTools(await newSession(), 'ben.1')).toBe(200);
 	});
+
+	it('is counted in the statistics for a signed-in caller or one on this machine only', async () => {
+		const statsFor = async (headers: Record<string, string>) =>
+			(await fetch(`${address}/sse/sessions/stats`, { headers })).status;
+		const fromElsewhere = { 'X-Forwarded-For': '203.0.113.7' };
+		expect(await statsFor(fromElsewhere)).toBe(401);
+		expect(await statsFor({ ...fromElsewhere, Authorization: 'Bearer anna.1' })).toBe(200);
+		expect(await statsFor({})).toBe(200);
+	});
 });

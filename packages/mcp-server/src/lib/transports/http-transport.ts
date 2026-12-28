@@ -461,7 +461,7 @@ export class HttpTransport {
 
 		// Session management endpoints
 		if (this.transportConfig.session.enabled) {
-			this.setupSessionRoutes();
+			this.setupSessionRoutes(protection);
 		}
 	}
 
@@ -481,7 +481,7 @@ export class HttpTransport {
 		next();
 	};
 
-	private setupSessionRoutes() {
+	private setupSessionRoutes(protection: express.RequestHandler[]) {
 		// Rate limiting for session endpoints
 		const DEFAULT_SESSION_RATE_LIMIT = 50;
 		const maxRequests = Math.max(
@@ -724,7 +724,7 @@ export class HttpTransport {
 		);
 
 		// Session stats endpoint
-		this.app.get('/sse/sessions/stats', sessionRateLimit, (req, res) => {
+		this.app.get('/sse/sessions/stats', sessionRateLimit, ...protection, (req, res) => {
 			try {
 				const stats = sessionManager.getStats();
 				const metrics = sessionManager.getMetrics();
