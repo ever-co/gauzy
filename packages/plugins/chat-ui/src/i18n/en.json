@@ -53,11 +53,15 @@
 			"COUNTS_OFF": "The chat icons show no numbers",
 			"TEST_SOUND": "Play a test sound"
 		},
-		"UNREAD_IN": "{{count}} unread"
+		"UNREAD_IN": "{{count}} unread",
+		"SEARCH": "Search messages",
+		"SEARCH_FOR": "Search messages for “{{query}}”",
+		"NOTIFY_FOR": "Notifications for {{name}}"
 	},
 	"VIEW": {
 		"PICK": "Pick a conversation on the left, or start one.",
 		"NOT_FOUND": "This conversation does not exist, or you are not in it.",
+		"MESSAGE_NOT_FOUND": "That message is not in this conversation any more.",
 		"EMPTY": "No messages yet. Say hello.",
 		"LOAD_OLDER": "Load older messages",
 		"ARCHIVED": "This conversation is archived: it can be read, not written to.",
@@ -128,6 +132,25 @@
 		"VIEW_LABEL": "View thread in {{name}}",
 		"VIEW_LABEL_PREVIEW": "View thread in {{name}}: {{preview}}",
 		"LAST_REPLY": "Last reply {{time}}"
+	},
+	"SEARCH": {
+		"TITLE": "Search messages",
+		"PLACEHOLDER": "Words from a message or a file name",
+		"CLEAR": "Clear the search",
+		"IN": "Where to search",
+		"IN_ALL": "All conversations",
+		"IN_THREAD": "In a thread",
+		"IDLE_TITLE": "Find a message",
+		"IDLE": "Search looks through the messages of every conversation you are in, threads and file names included.",
+		"EMPTY_TITLE": "No messages match “{{query}}”",
+		"EMPTY": "Check the spelling, or try fewer words.",
+		"EVERYWHERE": "Search all conversations",
+		"ERROR": "The search did not work.",
+		"MESSAGES": "Messages",
+		"COUNT": "{{count}} results",
+		"COUNT_ONE": "1 result",
+		"MORE": "Show more results",
+		"MORE_ERROR": "More results could not be loaded."
 	},
 	"TYPING": {
 		"ONE": "{{name}} is typing…",
