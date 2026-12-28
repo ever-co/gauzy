@@ -41,6 +41,17 @@ type Body = Record<string, unknown>;
 const isObject = (value: unknown): value is Body => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined);
 
+/** `Name <a@b>` or `"Name" <a@b>`, or null for any other text. Read from its end: a sender chooses the name's length. */
+function namedAddress(value: string): { name: string; address: string } | null {
+	const entry = value.trim();
+	const open = entry.lastIndexOf('<');
+	if (open < 0 || !entry.endsWith('>')) return null;
+	const inner = entry.slice(open + 1, -1);
+	const name = entry.slice(0, open).trim().replace(/^"/, '').replace(/"$/, '').trim();
+	if (!inner || inner.includes('>') || /["<]/.test(name)) return null;
+	return { name, address: inner.trim() };
+}
+
 /** An address given as `"a@b"`, `"Name <a@b>"` or `{ address, name }`. */
 function address(value: unknown): IInboundEmailAddress | undefined {
 	if (isObject(value)) {
@@ -51,10 +62,9 @@ function address(value: unknown): IInboundEmailAddress | undefined {
 	}
 	const raw = text(value);
 	if (!raw) return undefined;
-	const match = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/.exec(raw);
-	if (match) {
-		const name = (match[1] as string).trim();
-		return name ? { address: (match[2] as string).trim(), name } : { address: (match[2] as string).trim() };
+	const named = namedAddress(raw);
+	if (named) {
+		return named.name ? { address: named.address, name: named.name } : { address: named.address };
 	}
 	return { address: raw.trim() };
 }
