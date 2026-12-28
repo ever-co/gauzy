@@ -1,7 +1,18 @@
-// The core barrel boots the whole application graph; the plugin reaches only its migration helpers.
-jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
+// The core barrel boots the whole application graph; these are the parts of it the plugin reaches. No row is written
+// here, so the platform's own entities are plain classes.
+jest.mock('@gauzy/core', () => ({
+	...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
+	...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity'),
+	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-decimal-string-transformer.pipe'),
+	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'),
+	ActivityLog: class {},
+	MikroOrmBaseEntityRepository: class {},
+	RequestContext: class {},
+	TenantOrganizationBaseEntity: class {}
+}));
 
 import 'reflect-metadata';
+import type { Provider } from '@nestjs/common';
 import { GLOBAL_MODULE_METADATA, GUARDS_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { FEATURE_METADATA } from '@gauzy/constants';
@@ -12,10 +23,15 @@ import {
 	getSettingsFromPlugins,
 	getSubscribersFromPlugins
 } from '@gauzy/plugin';
+import { getMetadataArgsStorage } from 'typeorm';
 import { BusinessDocumentsModule } from './business-documents.module';
 import { BusinessDocumentsPlugin } from './business-documents.plugin';
 import { BusinessDocumentsFeatures } from './business-documents.features';
 import { BUSINESS_DOCUMENTS_SETTING_DEFAULTS, BusinessDocumentsSetting } from './business-documents.settings';
+import { BUSINESS_DOCUMENTS_ENTITIES } from './entities';
+import { DocumentHistoryReader } from './history/document-history.reader';
+import { DocumentHistoryWriter } from './history/document-history.writer';
+import { BusinessDocumentIndexService } from './index/business-document-index.service';
 import { FiscalLabelService } from './numbering/fiscal-label';
 import { BusinessDocumentTypeRegistry } from './registry/business-document-type.registry';
 
@@ -87,23 +103,49 @@ describe('BusinessDocumentsPlugin', () => {
 		}
 	});
 
-	it("leaves the owners' numbering and statuses alone: no table, no subscriber, nothing global, only the registry shared", () => {
-		expect(getEntitiesFromPlugins([BusinessDocumentsPlugin])).toEqual([]);
+	it('gives both ORMs its twelve tables, and no other', () => {
+		const entities = getEntitiesFromPlugins([BusinessDocumentsPlugin]);
+
+		expect(entities).toEqual([...BUSINESS_DOCUMENTS_ENTITIES]);
+		const tables = getMetadataArgsStorage().tables.filter(({ target }) => entities.includes(target as never));
+		expect(tables.map((table) => table.name).sort()).toEqual([
+			'business_document',
+			'business_document_bulk_item',
+			'business_document_change_set',
+			'business_document_line',
+			'business_document_line_rollup',
+			'business_document_link',
+			'business_document_number',
+			'business_document_recurrence',
+			'business_document_recurrence_run',
+			'business_document_series',
+			'business_document_tolerance',
+			'business_document_totals'
+		]);
+	});
+
+	it("leaves the owners' numbering and statuses alone: no subscriber, nothing global, only the registry shared", () => {
 		expect(getSubscribersFromPlugins([BusinessDocumentsPlugin])).toEqual([]);
 		expect(Reflect.getMetadata(GLOBAL_MODULE_METADATA, BusinessDocumentsModule)).toBeUndefined();
 		expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, BusinessDocumentsModule)).toEqual([
 			BusinessDocumentTypeRegistry,
-			FiscalLabelService
+			FiscalLabelService,
+			BusinessDocumentIndexService,
+			DocumentHistoryWriter,
+			DocumentHistoryReader
 		]);
 		expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, BusinessDocumentsModule)).toEqual([
 			BusinessDocumentTypeRegistry
 		]);
 	});
 
-	it('gives another module its registry, with no document type and no fiscal calendar bound', async () => {
-		const application = await Test.createTestingModule({ imports: [BusinessDocumentsModule] }).compile();
+	it('starts with no document type and no fiscal calendar bound', async () => {
+		// The module's own providers, without the repositories that need an open database.
+		const providers: Provider[] = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, BusinessDocumentsModule);
+		const application = await Test.createTestingModule({ providers }).compile();
 
 		expect(application.get(BusinessDocumentTypeRegistry).list()).toEqual([]);
+		expect(application.get(DocumentHistoryReader)).toBeInstanceOf(DocumentHistoryReader);
 		await application.close();
 	});
 });
