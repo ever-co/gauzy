@@ -17,4 +17,5 @@
 	[hasError]="error$ | async"
 	[typeahead]="search$"
 	(scrollToEnd)="onShowMore()"
+	(opened)="refreshInBackground()"
 ></gauzy-select>

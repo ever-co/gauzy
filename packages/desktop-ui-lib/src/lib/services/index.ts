@@ -8,6 +8,7 @@ export * from './error-server.service';
 export * from './gauzy-storage.service';
 export * from './image-cache.service';
 export * from './language-cache.service';
+export * from './list-refresh.service';
 export * from './native-notification.service';
 export * from './notification.service';
 export * from './organizations-cache.service';

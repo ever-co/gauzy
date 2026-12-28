@@ -21,6 +21,7 @@
 		nbTooltipStatus="warning"
 		[typeahead]="typeahead"
 		(search)="onSearch($event)"
+		(open)="opened.emit()"
 		(close)="onClose()"
 		[typeToSearchText]="typeToSearchText | translate"
 		(scrollToEnd)="onScrollToEnd()"

@@ -2,8 +2,13 @@ import { Injectable } from '@angular/core';
 import { ITask, ITasksStatistics, TaskStatusEnum } from '@gauzy/contracts';
 import { TranslateService } from '@ngx-translate/core';
 import * as moment from 'moment';
-import { TimeTrackerService } from '../../../../time-tracker/time-tracker.service';
-import { SelectorService } from '../../../+state/selector.service';
+import { IListReadOptions, TimeTrackerService } from '../../../../time-tracker/time-tracker.service';
+import {
+	ISelectorEntries,
+	ISelectorLoadOptions,
+	ISelectorPage,
+	RefreshingSelectorService
+} from '../../../+state/refreshing-selector.service';
 import { Store, ToastrNotificationService } from '../../../../services';
 import { ProjectSelectorQuery } from '../../project-selector/+state/project-selector.query';
 import { TeamSelectorQuery } from '../../team-selector/+state/team-selector.query';
@@ -13,7 +18,7 @@ import { TaskSelectorStore } from './task-selector.store';
 @Injectable({
 	providedIn: 'root'
 })
-export class TaskSelectorService extends SelectorService<ITask> {
+export class TaskSelectorService extends RefreshingSelectorService<ITask> {
 	constructor(
 		public readonly taskSelectorStore: TaskSelectorStore,
 		public readonly taskSelectorQuery: TaskSelectorQuery,
@@ -79,39 +84,13 @@ export class TaskSelectorService extends SelectorService<ITask> {
 				return;
 			}
 
-			const { searchTerm } = options || {};
-			const {
-				organizationId,
-				tenantId,
-				user: {
-					employee: { id: employeeId }
-				}
-			} = this.store;
-			const request = {
-				organizationId,
-				tenantId,
-				searchTerm,
-				projectId: this.projectSelectorQuery.selectedId,
-				organizationTeamId: this.teamSelectorQuery.selectedId,
-				take: this.taskSelectorQuery.limit,
-				skip: this.taskSelectorQuery.page,
-				employeeId,
-				...options
-			};
-			const { total, items: tasks } = await this.timeTrackerService.getPaginatedTasks(request);
-			if (!isCurrent()) {
+			const { page: skip, limit: take } = this.taskSelectorQuery;
+			const tasks = await this.read(this.startLoad(options), { skip, take }, isCurrent);
+			if (!tasks) {
 				return; // for a list emptied since, or another organization
 			}
-			if (tasks.length) {
-				const statistics = await this.timeTrackerService.getTasksStatistics({
-					...request,
-					taskIds: tasks.map((task) => task.id)
-				});
-				if (!isCurrent()) {
-					return;
-				}
-				const data = this.merge(tasks, statistics);
-				this.taskSelectorStore.updateInfiniteList({ data, total });
+			if (tasks.data.length) {
+				this.taskSelectorStore.updateInfiniteList(tasks);
 			} else {
 				this.taskSelectorStore.update({ data: [], total: 0 });
 			}
@@ -125,6 +104,62 @@ export class TaskSelectorService extends SelectorService<ITask> {
 		} finally {
 			this.taskSelectorStore.setLoading(false);
 		}
+	}
+
+	protected get isOffline(): boolean {
+		return this.store.isOffline;
+	}
+
+	protected requestFor(options: ISelectorLoadOptions) {
+		const {
+			organizationId,
+			tenantId,
+			user: {
+				employee: { id: employeeId }
+			}
+		} = this.store;
+		return {
+			organizationId,
+			tenantId,
+			employeeId,
+			searchTerm: options.searchTerm,
+			projectId: this.projectSelectorQuery.selectedId,
+			organizationTeamId: this.teamSelectorQuery.selectedId,
+			...options
+		};
+	}
+
+	/** Reads tasks with the time tracked on them. Page by page, tasks with time come first, as `merge` puts them. */
+	protected async read(
+		options: ISelectorLoadOptions,
+		page: ISelectorPage,
+		isCurrent: () => boolean,
+		readOptions?: IListReadOptions
+	): Promise<ISelectorEntries<ITask> | null> {
+		const request = { ...this.requestFor(options), ...page };
+		const { items: tasks, total } = await this.timeTrackerService.getPaginatedTasks(request, readOptions);
+		if (!isCurrent()) {
+			return null;
+		}
+		if (!tasks.length) {
+			return { data: [], total: 0 };
+		}
+		const statistics = await this.timeTrackerService.getTasksStatistics(
+			{ ...request, taskIds: tasks.map((task) => task.id) },
+			readOptions
+		);
+		if (!isCurrent()) {
+			return null;
+		}
+		const { limit } = this.taskSelectorQuery;
+		const data: ITask[] = [];
+		for (let first = 0; first < tasks.length; first += limit) {
+			const ofPage = tasks.slice(first, first + limit);
+			const ids = new Set(ofPage.map((task) => task.id));
+			const ofPageStatistics = (statistics ?? []).filter((statistic) => ids.has(statistic?.id));
+			data.push(...this.merge(ofPage, ofPageStatistics));
+		}
+		return { data, total };
 	}
 
 	public merge(tasks: ITask[], statistics: ITasksStatistics[]): (ITask & ITasksStatistics)[] {

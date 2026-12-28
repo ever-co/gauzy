@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, forwardRef, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, forwardRef, inject, OnInit, OnDestroy } from '@angular/core';
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ITask } from '@gauzy/contracts';
 import { combineLatest, map, Observable } from 'rxjs';
+import { ListRefreshService } from '../../../services/list-refresh.service';
 import { TimeTrackerQuery } from '../../../time-tracker/+state/time-tracker.query';
 import { AbstractSelectorComponent } from '../../components/abstract/selector.abstract';
 import { SelectorElectronService } from '../../services/selector-electron.service';
@@ -26,6 +27,8 @@ import { AsyncPipe } from '@angular/common';
     imports: [SelectComponent, AsyncPipe]
 })
 export class TaskSelectorComponent extends AbstractSelectorComponent<ITask> implements OnInit, OnDestroy {
+	private readonly listRefreshService = inject(ListRefreshService);
+
 	constructor(
 		private readonly selectorElectronService: SelectorElectronService,
 		public readonly taskSelectorStore: TaskSelectorStore,
@@ -41,10 +44,18 @@ export class TaskSelectorComponent extends AbstractSelectorComponent<ITask> impl
 		this.subscriptions.add(sub);
 
 		this.handleSearch(this.taskSelectorService);
+
+		this.subscriptions.add(this.listRefreshService.focused$.subscribe(() => this.refreshInBackground()));
 	}
 
 	public override ngOnDestroy(): void {
 		super.ngOnDestroy();
+		this.taskSelectorService.endNarrowing();
+	}
+
+	/** The list opened, or the window gained focus: it shows what was last read, and is read again quietly. */
+	public refreshInBackground(): void {
+		this.taskSelectorService.refreshInBackground();
 	}
 
 	public clear(): void {
