@@ -6,8 +6,9 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common';
-import { DeleteResult, FindOptionsRelations, FindOptionsWhere, SelectQueryBuilder, UpdateResult } from 'typeorm';
+import { DeleteResult, FindOptionsRelations, FindOptionsWhere, In, SelectQueryBuilder, UpdateResult } from 'typeorm';
 import { isUUID } from 'class-validator';
+import { chunk, memoize, uniq } from 'lodash';
 import * as moment from 'moment';
 import {
 	ID,
@@ -31,9 +32,16 @@ import { TaskService } from '../task.service';
 import { DailyPlan } from './daily-plan.entity';
 import { storedDayStart, storedPlanDay } from './daily-plan-stored-day';
 import { dayIfTodaySomewhere } from './daily-plan-caller-day';
+import { holdersOfDailyPlans } from './loaded-daily-plans';
 import { MikroOrmDailyPlanRepository } from './repository/mikro-orm-daily-plan.repository';
 import { TypeOrmDailyPlanRepository } from './repository/type-orm-daily-plan.repository';
 import { assertCallerColumnsAllowed } from '../../core/util/caller-restricted-columns.helper';
+
+/** How many plans are looked up at once: each id takes a parameter of the query, and SQLite bounds those. */
+const PLANS_PER_LOOKUP = 500;
+
+/** What tells who may read a plan. */
+type PlanOwnership = Pick<DailyPlan, 'id' | 'employeeId' | 'organizationTeamId' | 'organizationId'>;
 
 const hasTask = (plan: IDailyPlan, taskId: ID): boolean => plan.tasks.some((task) => task.id === taskId);
 
@@ -510,6 +518,106 @@ export class DailyPlanService extends TenantAwareCrudService<DailyPlan> {
 		}
 
 		return requestedTeamId;
+	}
+
+	/**
+	 * The answer of another route, with the daily plans loaded beside its records (an employee's, a team's, a task's)
+	 * left out where the caller may not read them. The rule is the one of the plan routes (see
+	 * {@link resolveReadableTeam}): their own plans, those of a team they belong to, and every plan for a caller who
+	 * may act for any employee or who views the whole organization without being an employee. A plan of no team is also
+	 * answered to a manager of its employee.
+	 *
+	 * @param answer - The answer of a route, whose lists of plans are changed in place.
+	 * @returns `answer`.
+	 */
+	async withReadableLoadedPlans<T>(answer: T): Promise<T> {
+		const holders = holdersOfDailyPlans(answer);
+		if (holders.length === 0 || this.readsEveryPlan()) {
+			return answer;
+		}
+
+		const loadedIds = holders.flatMap(({ dailyPlans }) => dailyPlans.map((plan) => plan?.id)).filter(Boolean);
+		const readableIds = await this.keepReadablePlanIds(uniq(loadedIds));
+		for (const holder of holders) {
+			// A plan read without its id cannot be told from another's: it is left out too
+			holder.dailyPlans = holder.dailyPlans.filter((plan) => readableIds.has(plan?.id));
+		}
+		return answer;
+	}
+
+	/** Whether the caller holds a grant the plan routes ask for. */
+	private mayUsePlanRoutes(): boolean {
+		return RequestContext.hasAnyPermission([PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.DAILY_PLAN_READ]);
+	}
+
+	/** Whether the plan routes answer the caller the plans of any employee. */
+	private readsEveryPlan(): boolean {
+		if (!this.mayUsePlanRoutes()) {
+			return false;
+		}
+		if (RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {
+			return true;
+		}
+		const hasEmployee = !!RequestContext.currentUser()?.employeeId;
+		return !hasEmployee && RequestContext.hasPermission(PermissionsEnum.ALL_ORG_VIEW);
+	}
+
+	/**
+	 * Keeps the plans a caller who does not read them all may read.
+	 *
+	 * Who a plan belongs to is read here rather than off the loaded rows: those carry only the columns the request
+	 * selected, and MikroORM leaves the id columns of a relation unset. TypeORM reads it under either ORM.
+	 */
+	private async keepReadablePlanIds(planIds: ID[]): Promise<Set<ID>> {
+		const readableIds = new Set<ID>();
+		const tenantId = RequestContext.currentTenantId();
+		const employeeId = RequestContext.currentUser()?.employeeId;
+		if (!tenantId || !employeeId) {
+			return readableIds;
+		}
+
+		const isReadable = this.planReadCheck(employeeId);
+		for (const ids of chunk(planIds, PLANS_PER_LOOKUP)) {
+			const plans: PlanOwnership[] = await this.typeOrmDailyPlanRepository.find({
+				select: { id: true, employeeId: true, organizationTeamId: true, organizationId: true },
+				where: { id: In(ids), tenantId },
+				withDeleted: true
+			});
+			for (const plan of plans) {
+				if (await isReadable(plan)) {
+					readableIds.add(plan.id);
+				}
+			}
+		}
+		return readableIds;
+	}
+
+	/**
+	 * Tells whether an employee may read a plan, looking up each team and each employee once.
+	 *
+	 * @param employeeId - The caller's employee.
+	 */
+	private planReadCheck(employeeId: ID): (plan: PlanOwnership) => Promise<boolean> {
+		const mayUsePlanRoutes = this.mayUsePlanRoutes();
+		const belongsToTeam = memoize((teamId: ID) => this._managedEmployeeService.isMemberOfTeam(employeeId, teamId));
+		const managesEmployeeOf = memoize(
+			(plan: PlanOwnership) =>
+				this._managedEmployeeService.canManageEmployee(plan.employeeId, undefined, plan.organizationId),
+			(plan: PlanOwnership) => `${plan.employeeId}:${plan.organizationId}`
+		);
+
+		return async (plan) => {
+			if (plan.employeeId === employeeId) {
+				return true;
+			}
+			if (!mayUsePlanRoutes) {
+				return false;
+			}
+			if (plan.organizationTeamId) {
+				return await belongsToTeam(plan.organizationTeamId);
+			}
+			return await managesEmployeeOf(plan);
+		};
 	}
 
 	/**
