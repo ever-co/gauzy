@@ -97,15 +97,16 @@ export class ReportService extends CrudService<Report> {
 	 * @returns A promise that resolves to an object containing paginated report items and total count.
 	 */
 	public async findAllReports(filter?: any): Promise<IPagination<Report>> {
-		// Builds its own query, so the check in the CRUD read methods never runs: assert the
-		// sensitive-relation table on the client-supplied relations before anything is loaded.
-		this.assertRelationsPermitted(filter);
+		const relations = relationsInsideCatalogue(filter?.relations, REPORT_CATALOGUE_RELATIONS);
+
+		// Builds its own query, so the check in the CRUD read methods never runs. It is made on the relations that
+		// are loaded: one the catalogue does not serve is dropped, and a client that names it still gets its reports.
+		this.assertRelationsPermitted({ ...filter, relations });
 
 		console.time(`ReportService.findAll took seconds`);
 		// Extract organizationId and tenantId from filter
 		const { organizationId } = filter;
 		const tenantId = RequestContext.currentTenantId() || filter.tenantId;
-		const relations = relationsInsideCatalogue(filter.relations, REPORT_CATALOGUE_RELATIONS);
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {

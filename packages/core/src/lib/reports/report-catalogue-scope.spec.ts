@@ -4,6 +4,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { FindOptionsRelations } from 'typeorm';
 import { RequestContext } from '../core/context';
 import { CrudService } from '../core/crud';
+import { relationGraphOf } from '../core/testing/relation-graph';
 import { MultiORMEnum } from '../core/utils';
 import { Report } from './report.entity';
 import { ReportCategoryService } from './report-category.service';
@@ -48,7 +49,7 @@ function asObject(path: string): Record<string, unknown> {
 	return { [head]: nested };
 }
 
-function typeOrmReports() {
+function typeOrmReports(repository: Record<string, unknown> = {}) {
 	const loaded: Array<FindOptionsRelations<Report> | undefined> = [];
 	const qb: Record<string, jest.Mock> = {};
 	qb.setFindOptions = jest.fn((options: { relations?: FindOptionsRelations<Report> }) => {
@@ -57,7 +58,7 @@ function typeOrmReports() {
 	});
 	qb.leftJoinAndSelect = jest.fn(() => qb);
 	qb.getManyAndCount = jest.fn(async () => [[{ id: 'time-activity', reportOrganizations: [OWN_SWITCH] }], 1]);
-	const service = new ReportService({ createQueryBuilder: () => qb } as never, {} as never, {} as never);
+	const service = new ReportService({ createQueryBuilder: () => qb, ...repository } as never, {} as never, {} as never);
 	return { service, loaded };
 }
 
@@ -92,6 +93,20 @@ describe('the report catalogue belongs to no tenant, so a read never leaves it',
 	});
 
 	afterEach(() => jest.restoreAllMocks());
+
+	it.each(WAYS_OUT_OF_A_REPORT)(
+		'answers the reports, and not a refusal, to a request that names %s',
+		async (relation: string) => {
+			// The entity as the check on requested relations sees it, inside a request
+			jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({} as never);
+			const { service, loaded } = typeOrmReports({ metadata: relationGraphOf(Report) });
+
+			const answer = await service.findAllReports({ organizationId: ORGANIZATION, relations: [relation] });
+
+			expect(answer.items).toEqual([expect.objectContaining({ id: 'time-activity' })]);
+			expect(JSON.stringify(loaded)).not.toMatch(/reportOrganizations|ByUser/);
+		}
+	);
 
 	describe('reports', () => {
 		it.each(WAYS_OUT_OF_A_REPORT)('loads nothing through `%s`', async (path) => {
