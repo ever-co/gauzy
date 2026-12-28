@@ -126,8 +126,9 @@ The UI has no switch of its own. It follows the API:
 - **A message's permalink** (`/pages/chat/<conversationId>/m/<messageId>`;
   `?message=<messageId>` still works): the conversation opens around the
   message, highlighted. A reply that is only in its thread opens the thread
-  too, scrolled to the reply; a message that is gone says so and opens the
-  newest page.
+  too, scrolled to the reply. A message that is not in the conversation, or a
+  deleted reply, says so and opens the newest page; another deleted message
+  shows as deleted in its place.
 - **A thread** (right, `?thread=<rootMessageId>`): the root, the replies
   (a page at a time, newer ones live), follow / unfollow, and a composer
   with "also send to the conversation"; showing the replies marks the thread read.

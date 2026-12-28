@@ -25,7 +25,7 @@ import {
 	IChatMessageWithRelations,
 	IChatSearchResult
 } from '@gauzy/contracts';
-import { SearchSnippet, searchSnippet } from '../../chat-search';
+import { SearchSnippet, searchSnippet, searchTerms } from '../../chat-search';
 import {
 	CHAT_LINK,
 	CHAT_SEARCH_IN_PARAM,
@@ -806,10 +806,12 @@ export class SearchPageComponent {
 		this.loadingMore.set(false);
 		this.moreFailed.set(false);
 		const { query, conversationId } = this.asked();
-		if (!query) {
+		// Nothing typed, or only signs the platform leaves out of a query (a lone quote, an @): it is not asked then, as it
+		// would answer every message there is.
+		if (!searchTerms(query).length) {
 			this.searching.set(false);
-			this.show('', { messages: [], total: 0, hasMore: false });
-			this.state.set('idle');
+			this.show(query, { messages: [], total: 0, hasMore: false });
+			this.state.set(query ? 'ready' : 'idle');
 			return;
 		}
 		// The hits of the search before stay until the next ones are here: the list does not blink at every key.

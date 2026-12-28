@@ -367,6 +367,8 @@ export class ThreadPaneComponent {
 	private visit = 0;
 	/** The last reply a thread read was sent for, so the same read is not sent twice. */
 	private lastMarkedId: string | null = null;
+	/** The next step of the way to a linked reply, taken once the page of replies being read is in. */
+	private revealNext: (() => void) | null = null;
 
 	constructor() {
 		effect(() => {
@@ -378,6 +380,7 @@ export class ThreadPaneComponent {
 				this.loadingMore.set(false);
 				this.sending.set(false);
 				this.lastMarkedId = null;
+				this.revealNext = null;
 				this.reload();
 			});
 		});
@@ -444,18 +447,20 @@ export class ThreadPaneComponent {
 				{ injector: this.injector }
 			);
 		} else if (this.hasAfter() && pages > 0) {
-			this.loadMore({ limit: REVEAL_PAGE_SIZE, then: () => this.reveal(replyId, pages - 1) });
+			// A page may be on its way already (asked for by hand, or for the reply linked to before): this goes on after it.
+			this.revealNext = () => this.reveal(replyId, pages - 1);
+			this.loadMore(REVEAL_PAGE_SIZE);
 		}
 	}
 
 	/** The next page of replies after the last loaded one. */
-	protected loadMore(options: { limit?: number; then?: () => void } = {}): void {
+	protected loadMore(limit?: number): void {
 		const id = this.rootMessageId();
 		const last = this.replies()[this.replies().length - 1];
 		if (!last || this.loadingMore()) return;
 		this.loadingMore.set(true);
 		this.api
-			.thread(id, { after: last.id, ...(options.limit ? { limit: options.limit } : {}) })
+			.thread(id, { after: last.id, ...(limit ? { limit } : {}) })
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
@@ -464,10 +469,14 @@ export class ThreadPaneComponent {
 					this.hasAfter.set(page.hasAfter);
 					this.loadingMore.set(false);
 					this.markRead();
-					options.then?.();
+					const next = this.revealNext;
+					this.revealNext = null;
+					next?.();
 				},
 				error: () => {
-					if (this.isCurrent(id)) this.loadingMore.set(false);
+					if (!this.isCurrent(id)) return;
+					this.loadingMore.set(false);
+					this.revealNext = null;
 				}
 			});
 	}

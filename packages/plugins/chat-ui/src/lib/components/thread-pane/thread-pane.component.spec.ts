@@ -9,7 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { NbCheckboxModule, NbIconModule, NbSpinnerModule, NbThemeModule, NbTooltipModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { IChatMessagesQuery, IChatMessageWithRelations } from '@gauzy/contracts';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { ChatConfirm } from '../../dialogs/chat-confirm-dialog.component';
@@ -154,6 +154,19 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		await show('r4');
 		expect(scrolledTo).toEqual(['r1', 'r4']);
 		expect(rows('[data-highlighted="true"]')).toEqual(['r4']);
+	});
+
+	it('goes on to the linked reply after a page of replies that is already being read', async () => {
+		await show(null);
+		const more = new Subject<unknown>();
+		thread.mockReturnValueOnce(more);
+		(fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="load-more-replies"]')?.click();
+		await show('r5');
+		expect(scrolledTo).toEqual([]);
+		more.next({ root: ROOT, messages: REPLIES.slice(2, 4), hasBefore: true, hasAfter: true });
+		await show('r5');
+		expect(rows('[data-highlighted="true"]')).toEqual(['r5']);
+		expect(scrolledTo).toEqual(['r5']);
 	});
 
 	it('stops at the end of the thread for a reply that is not in it', async () => {

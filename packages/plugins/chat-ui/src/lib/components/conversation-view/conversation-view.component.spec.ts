@@ -197,6 +197,34 @@ describe('ConversationViewComponent, opened at a message', () => {
 		expect(anchors).toEqual([]);
 	});
 
+	it('says that a deleted reply is gone instead of opening its thread, which leaves it out', async () => {
+		messages.mockReturnValueOnce(of(pageOf(at('m1'), at('m9', { threadRootId: 'm2', alsoInConversation: false, deletedAt: new Date() }))));
+		await show('m9');
+		expect(toastr.warning).toHaveBeenCalledWith('CHAT.VIEW.MESSAGE_NOT_FOUND');
+		expect(messages).toHaveBeenLastCalledWith('c1', {});
+		expect(highlighted()).toEqual([]);
+		expect(anchors).toEqual([]);
+	});
+
+	it('drops the older messages asked for before the list was read around another link', async () => {
+		const older = new Subject<IChatMessagePage>();
+		messages.mockReturnValueOnce(of({ ...pageOf(at('m3')), hasBefore: true })).mockReturnValueOnce(older);
+		await show(null);
+		(fixture.nativeElement as HTMLElement).querySelector('[data-test="messages"]')?.dispatchEvent(new Event('scroll'));
+		expect(messages).toHaveBeenLastCalledWith('c1', { before: 'm3' });
+
+		messages.mockReturnValueOnce(of({ ...pageOf(at('m8')), hasBefore: true }));
+		await show('m8');
+		older.next({ ...pageOf(at('m1'), at('m2')), hasBefore: false });
+		fixture.detectChanges();
+		// Between m2 and m8 there may be messages nobody read: they do not stand side by side.
+		const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-message-id]');
+		expect(Array.from(rows).map((row) => row.getAttribute('data-message-id'))).toEqual(['m8']);
+		// The ones before m8 can still be asked for.
+		(fixture.nativeElement as HTMLElement).querySelector('[data-test="messages"]')?.dispatchEvent(new Event('scroll'));
+		expect(messages).toHaveBeenLastCalledWith('c1', { before: 'm8' });
+	});
+
 	it('offers to try again when the page fails for another reason', async () => {
 		messages.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 		await show('m2');

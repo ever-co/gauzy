@@ -1040,7 +1040,7 @@ export class ConversationViewComponent {
 	private loadedId: string | null = null;
 	/** The linked message the list was read for last. */
 	private askedHighlight: string | null = null;
-	/** Counts the reads of the list: only the latest one's answer is applied. */
+	/** Counts the reads of the list from scratch: only the latest one's answer, and older pages of its list, are applied. */
 	private loadRun = 0;
 	/** Counts the visits of this view (every conversation switch): a send belongs to the visit it was made in. */
 	private visit = 0;
@@ -1122,7 +1122,8 @@ export class ConversationViewComponent {
 	/**
 	 * Reads the list from scratch: the newest page, or the one around a linked message. A reply that was not sent to the
 	 * conversation too has no place in its list: the list opens at the thread's root, and `anchored` tells the page the
-	 * thread to show. A link to a message that is not in the conversation (any more) says so and opens the newest page.
+	 * thread to show. A link to a message that is not in the conversation, or to a deleted reply (its thread leaves it
+	 * out), says so and opens the newest page.
 	 */
 	private load(highlight: string | null): void {
 		const id = String(this.conversation().id);
@@ -1132,6 +1133,8 @@ export class ConversationViewComponent {
 		this.error.set(false);
 		this.messages.set([]);
 		this.hasAfter.set(false);
+		this.loadingOlder.set(false);
+		this.newBelow.set(false);
 		this.unreadMarker.set(null);
 		this.highlighted.set(null);
 		const stateWhenOpened = this.state();
@@ -1145,6 +1148,7 @@ export class ConversationViewComponent {
 					if (linked) {
 						const threadRootId = linked.threadRootId ? String(linked.threadRootId) : null;
 						const threadOnly = !!threadRootId && !linked.alsoInConversation;
+						if (threadOnly && linked.deletedAt) return this.openWithoutLink();
 						this.anchored.emit({ messageId: String(linked.id), threadRootId, threadOnly });
 						if (threadOnly) return this.load(threadRootId);
 					}
@@ -1164,25 +1168,29 @@ export class ConversationViewComponent {
 				error: (error: HttpErrorResponse) => {
 					if (!this.isCurrent(id) || run !== this.loadRun) return;
 					// Not a message of this conversation (404), or no message's id at all (400).
-					if (highlight && (error?.status === 404 || error?.status === 400)) {
-						this.toastr.warning('CHAT.VIEW.MESSAGE_NOT_FOUND');
-						return this.load(null);
-					}
+					if (highlight && (error?.status === 404 || error?.status === 400)) return this.openWithoutLink();
 					this.loading.set(false);
 					this.error.set(true);
 				}
 			});
 	}
 
+	/** The linked message is not there: says so, and opens the newest page. */
+	private openWithoutLink(): void {
+		this.toastr.warning('CHAT.VIEW.MESSAGE_NOT_FOUND');
+		this.load(null);
+	}
+
 	/** Leaves a view around an old message for the newest page. */
 	protected jumpToLatest(): void {
 		const id = String(this.conversation().id);
+		const run = this.loadRun;
 		this.api
 			.messages(id, {})
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
-					if (!this.isCurrent(id)) return;
+					if (!this.isCurrent(id) || run !== this.loadRun) return;
 					this.messages.set(mergeMessages([], page.messages));
 					this.hasBefore.set(page.hasBefore);
 					this.hasAfter.set(false);
@@ -1196,6 +1204,7 @@ export class ConversationViewComponent {
 		const first = this.messages()[0];
 		if (!first || this.loadingOlder()) return;
 		const id = String(this.conversation().id);
+		const run = this.loadRun;
 		const element = this.scroller()?.nativeElement;
 		const heightBefore = element?.scrollHeight ?? 0;
 		this.loadingOlder.set(true);
@@ -1204,7 +1213,7 @@ export class ConversationViewComponent {
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
-					if (!this.isCurrent(id)) return;
+					if (!this.isCurrent(id) || run !== this.loadRun) return;
 					this.messages.set(mergeMessages(this.messages(), page.messages));
 					this.hasBefore.set(page.hasBefore);
 					this.loadingOlder.set(false);
@@ -1213,7 +1222,7 @@ export class ConversationViewComponent {
 					});
 				},
 				error: () => {
-					if (this.isCurrent(id)) this.loadingOlder.set(false);
+					if (this.isCurrent(id) && run === this.loadRun) this.loadingOlder.set(false);
 				}
 			});
 	}

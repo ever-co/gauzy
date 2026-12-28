@@ -144,6 +144,22 @@ describe('SearchPageComponent', () => {
 		expect(search).not.toHaveBeenCalled();
 	}));
 
+	it('asks nothing for signs the search leaves out: they would match every message', fakeAsync(() => {
+		search.mockReturnValue(of(page([message('m1')])));
+		open('/pages/chat/search?q=%22');
+		expect(search).not.toHaveBeenCalled();
+		expect(find('search-empty')).not.toBeNull();
+
+		// The hits of the words before go too.
+		open('/pages/chat/search?q=invoice');
+		expect(hits()).toHaveLength(1);
+		type('@');
+		settle(CHAT_SEARCH_TYPING_MS);
+		expect(router.url).toBe('/pages/chat/search?q=@');
+		expect(search).toHaveBeenCalledTimes(1);
+		expect(hits()).toHaveLength(0);
+	}));
+
 	it('searches for the query of the URL, in the one conversation the URL names', fakeAsync(() => {
 		open('/pages/chat/search?q=invoice&in=board');
 		expect(box().value).toBe('invoice');
