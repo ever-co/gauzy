@@ -24,17 +24,15 @@ import {
 	ReminderStatusEnum
 } from '@gauzy/contracts';
 import { TaskAutomationOrganizationDTO } from '../../dto/task-automation.dto';
+import { TIME_WITH_ZONE } from '../reminder.constants';
 
 const MAX_PAGE_SIZE = 100;
 
-/** A date, a time and its zone: `Z`, or an offset such as `+02:00`. */
-const STATES_ITS_ZONE = /^[\d-]{10}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})$/i;
-
-/** A date and time with its zone: one without would be read in the server's, and the reminder come hours off. */
+/** A date and time with its zone. */
 function IsMomentInTime(): PropertyDecorator {
 	return applyDecorators(
 		IsISO8601({ strict: true }),
-		Matches(STATES_ITS_ZONE, { message: '$property states its time zone, for example 2027-01-04T09:00:00+02:00.' })
+		Matches(TIME_WITH_ZONE, { message: '$property states its time zone, for example 2027-01-04T09:00:00+02:00.' })
 	);
 }
 

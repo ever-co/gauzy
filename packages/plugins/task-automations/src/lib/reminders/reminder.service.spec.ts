@@ -254,6 +254,12 @@ describe('reminders', () => {
 			});
 		});
 
+		it('reads a time in text in the zone it states', async () => {
+			const set = await service.schedule(ask({ remindAt: '2031-01-04T09:00:00+02:00' }));
+
+			expect(set.remindAt).toEqual(new Date('2031-01-04T07:00:00.000Z'));
+		});
+
 		it('marks the reminder of a flow run', async () => {
 			const runId = randomUUID();
 
@@ -267,6 +273,8 @@ describe('reminders', () => {
 				ask({ recipient: { userId: stranger.userId } }),
 				ask({ recipient: {} }),
 				ask({ remindAt: 'tomorrow' }),
+				ask({ remindAt: '2031-01-04T09:00:00' }),
+				ask({ remindAt: new Date(Number.NaN) }),
 				ask({ sourceKey: 'k'.repeat(161) }),
 				ask({ sourceKey: ' ' }),
 				ask({ sourceKey: ' contract:1:renewal' }),

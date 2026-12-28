@@ -7,6 +7,9 @@ export const REMINDER_PACKAGE = '@gauzy/plugin-task-automations';
 /** The category of a person's own reminder, and of one whose own category no loaded package declares. */
 export const REMINDER_CATEGORY = 'reminder';
 
+/** A time in text states its zone, `Z` or an offset such as `+02:00`: one without would be read in the server's. */
+export const TIME_WITH_ZONE = /^[\d-]{10}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})$/i;
+
 /** What the notice of a reminder about no record names as its record: the reminder itself. */
 export const REMINDER_RECORD_TYPE = 'Reminder';
 

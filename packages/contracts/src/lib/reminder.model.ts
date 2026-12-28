@@ -64,7 +64,7 @@ export interface IReminderRecipient {
 export interface IReminderScheduleInput {
 	recipient: IReminderRecipient;
 	record?: IRecordRef | null;
-	/** A time that has passed is allowed: the notice then goes out within a minute. */
+	/** A time that has passed is allowed: the notice then goes out within a minute. A text states its time zone. */
 	remindAt: Date | string;
 	title: string;
 	note?: string | null;

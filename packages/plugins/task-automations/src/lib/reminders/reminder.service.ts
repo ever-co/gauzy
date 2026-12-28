@@ -26,7 +26,7 @@ import { isUniqueViolation, RequestContext } from '@gauzy/core';
 import { IReminderPerson, IReminderScope, ReminderPeople } from './reminder-people';
 import { ReminderRecords } from './reminder-records';
 import { ReminderPatch, updateReminders } from './reminder-update';
-import { REMINDER_CATEGORY } from './reminder.constants';
+import { REMINDER_CATEGORY, TIME_WITH_ZONE } from './reminder.constants';
 import { Reminder } from './reminder.entity';
 
 /** The person a route acts for. */
@@ -43,12 +43,13 @@ const DEFAULT_PAGE_SIZE = 50;
  * A time in whole seconds: MySQL keeps no fraction of one in a `datetime` it compares, and reminders are compared by
  * their times.
  *
- * @throws BadRequestException for a value that is no time.
+ * @throws BadRequestException for a value that is no time, or a text that does not state its time zone.
  */
 export function wholeSecondsOf(value: Date | string): Date {
+	const isUnclear = typeof value === 'string' && !TIME_WITH_ZONE.test(value);
 	const time = new Date(value).getTime();
-	if (Number.isNaN(time)) {
-		throw new BadRequestException('The time of a reminder is not a date and time.');
+	if (isUnclear || Number.isNaN(time)) {
+		throw new BadRequestException('The time of a reminder is a date and time with its time zone.');
 	}
 	return new Date(Math.floor(time / 1000) * 1000);
 }
