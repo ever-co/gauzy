@@ -987,6 +987,19 @@ describe('OrderReturnLineService — recording what arrived (doc 10 §11.2, §11
 		).rejects.toThrow(/received with no quantity at all/);
 	});
 
+	it.each([
+		{ receivedQuantity: '1000', damagedQuantity: '-998' },
+		{ receivedQuantity: '-998', damagedQuantity: '1000' }
+	])('refuses a receipt whose sum fits the request but whose parts are %o', async (quantities) => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
+
+		await expect(
+			fixture.service.recordReceipt('return-1', [{ lineId: 'line-1', ...quantities }])
+		).rejects.toThrow(/received with a negative quantity/);
+
+		expect(fixture.line('line-1')).toMatchObject({ receivedQuantity: '0', damagedQuantity: '0' });
+	});
+
 	it('refuses a receipt naming a line that does not belong to the return', async () => {
 		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
 

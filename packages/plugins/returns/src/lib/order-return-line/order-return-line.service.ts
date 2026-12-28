@@ -422,6 +422,11 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 				throw new BadRequestException(`Return line ${input.lineId} was received with no quantity at all.`);
 			}
 
+			// Each part is checked as well as their sum: the sound units go back on the shelf by themselves.
+			if (toQuantityUnits(arrived) < 0n || toQuantityUnits(broken) < 0n) {
+				throw new BadRequestException(`Return line ${input.lineId} was received with a negative quantity.`);
+			}
+
 			// What the line holds once this delivery is added, measured against what was asked for:
 			// damaged units count exactly like sound ones, because an item that arrived broken arrived.
 			const held = sumQuantities([line.receivedQuantity, line.damagedQuantity, delivered]);
