@@ -1,3 +1,9 @@
+/** This project's Jest setup compiles without `esModuleInterop`: the default import of `bcryptjs` would be undefined. */
+jest.mock('bcryptjs', () => ({
+	__esModule: true,
+	default: { hash: async () => 'a-stand-in-hash' }
+}));
+
 import { OAuth2ClientManager } from './oauth-client-manager';
 
 /**
