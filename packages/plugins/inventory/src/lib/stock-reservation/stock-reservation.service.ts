@@ -435,6 +435,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 * nothing means every active hold of that document — which is what the operator-facing route asks
 	 * for, and what it could never get while it was passing the document id as the kind.
 	 *
+	 * One statement, predicated on the hold still being active: a hold released or consumed by another call
+	 * stays closed and is not counted, exactly as if it had been closed before this call.
+	 *
 	 * @param referenceType kind of the owning document, when the caller narrows it to one.
 	 * @param referenceId id of the owning document.
 	 * @param expiresAt the new expiry.
@@ -445,19 +448,16 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		referenceId: ID,
 		expiresAt: Date
 	): Promise<number> {
-		const active = await this.typeOrmStockReservationRepository.find({
-			where: {
+		const extended = await this.typeOrmStockReservationRepository.update(
+			{
 				...(referenceType ? { referenceType } : {}),
 				referenceId,
 				status: StockReservationStatus.ACTIVE,
 				...requestScope()
-			} as any
-		});
-		for (const reservation of active) {
-			reservation.expiresAt = expiresAt;
-		}
-		await this.typeOrmStockReservationRepository.save(active);
-		return active.length;
+			} as any,
+			{ expiresAt }
+		);
+		return extended.affected ?? 0;
 	}
 
 	/**
@@ -466,6 +466,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * The read is narrowed to the tenant and organization the request runs in, for the same reason
 	 * `extend`'s is: a hold of another tenant or organization is not a hold this caller may re-point.
+	 *
+	 * Each write is predicated on the hold still being active and still belonging to `from`, so a hold closed or
+	 * re-pointed by another call since the read stays as that call left it and is not counted.
 	 *
 	 * @param from the document the holds belong to today.
 	 * @param to the document they will belong to.
@@ -485,15 +488,28 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 				...requestScope()
 			} as any
 		});
-		for (const reservation of active) {
-			reservation.referenceType = to.referenceType;
-			reservation.referenceId = to.referenceId;
-			if (reservation.lineId && lineMap[reservation.lineId]) {
-				reservation.lineId = lineMap[reservation.lineId];
+		return await this.typeOrmStockReservationRepository.manager.transaction(async (manager) => {
+			let moved = 0;
+			for (const reservation of active) {
+				const lineId = reservation.lineId ? lineMap[reservation.lineId] : undefined;
+				const written = await manager.update(
+					StockReservation,
+					{
+						id: reservation.id,
+						status: StockReservationStatus.ACTIVE,
+						referenceType: from.referenceType,
+						referenceId: from.referenceId
+					},
+					{
+						referenceType: to.referenceType,
+						referenceId: to.referenceId,
+						...(lineId ? { lineId } : {})
+					}
+				);
+				moved += written.affected ?? 0;
 			}
-		}
-		await this.typeOrmStockReservationRepository.save(active);
-		return active.length;
+			return moved;
+		});
 	}
 
 	/**

@@ -506,13 +506,13 @@ function datastore(tables: Record<string, Row[]>, options: { contention?: IConte
 			rows(entity).filter((row) => matches(row, options.where)).length,
 		update: async (entity: unknown, criteria: unknown, patch: Row) => {
 			const where = typeof criteria === 'object' ? criteria : { id: criteria };
-			const row = rows(entity).find((candidate) => matches(candidate, where));
+			const matching = rows(entity).filter((candidate) => matches(candidate, where));
 
-			if (row) {
+			for (const row of matching) {
 				Object.assign(row, patch);
 			}
 
-			return { affected: row ? 1 : 0 };
+			return { affected: matching.length };
 		},
 		delete: async (entity: unknown, criteria: unknown) => {
 			const ids = Array.isArray(criteria) ? criteria : [criteria];
@@ -607,6 +607,35 @@ function datastore(tables: Record<string, Row[]>, options: { contention?: IConte
 		level: () => tables.warehouse_product_variant[0],
 		ledger: () => tables.stock_movement,
 		reservations: () => tables.stock_reservation
+	};
+}
+
+/**
+ * Lets another call release one hold after this one read it and before its first write lands.
+ *
+ * @param store The fixture's datastore.
+ * @param id The hold the other call releases.
+ */
+function releaseBeforeNextWrite(store: Row, id: string): void {
+	const { manager, reservationRepository } = store;
+	const { save, update } = manager;
+	const { find } = reservationRepository;
+	const release = () => {
+		const row = store.reservations().find((candidate: Row) => candidate.id === id);
+
+		Object.assign(row, { status: StockReservationStatus.RELEASED, releasedAt: AT });
+	};
+
+	reservationRepository.find = async (options: Row) => (await find(options)).map((row: Row) => ({ ...row }));
+	manager.save = async (...args: unknown[]) => {
+		release();
+
+		return save(...args);
+	};
+	manager.update = async (...args: unknown[]) => {
+		release();
+
+		return update(...args);
 	};
 }
 
@@ -1397,6 +1426,40 @@ describe('StockReservationService — releasing, expiring and re-pointing (INV-0
 			[CART, StockReservationStatus.RELEASED],
 			[ORDER, StockReservationStatus.ACTIVE]
 		]);
+	});
+
+	it('leaves a hold closed by another call closed when the holds are re-pointed', async () => {
+		const fixture = reservationFixture({ quantity: 10 });
+		const released = await fixture.service.reserve(hold({ quantity: 1, lineId: 'cart-line-1' }) as never);
+		await fixture.service.reserve(hold({ quantity: 2, lineId: 'cart-line-2' }) as never);
+		releaseBeforeNextWrite(fixture.store, released.id);
+
+		const moved = await fixture.service.reassign(
+			{ referenceType: StockReservationReferenceType.CART, referenceId: CART },
+			{ referenceType: StockReservationReferenceType.ORDER, referenceId: ORDER }
+		);
+
+		expect(moved).toBe(1);
+		expect(fixture.store.reservations().map((row) => [row.referenceId, row.status])).toEqual([
+			[CART, StockReservationStatus.RELEASED],
+			[ORDER, StockReservationStatus.ACTIVE]
+		]);
+	});
+
+	it('leaves a hold closed by another call closed when the expiry is pushed', async () => {
+		const fixture = reservationFixture({ quantity: 10 });
+		const released = await fixture.service.reserve(hold({ quantity: 1 }) as never);
+		await fixture.service.reserve(hold({ quantity: 2 }) as never);
+		const expiry = new Date(AT.getTime() + 60 * MINUTE);
+		releaseBeforeNextWrite(fixture.store, released.id);
+
+		const extended = await fixture.service.extend(StockReservationReferenceType.CART, CART, expiry);
+
+		expect(extended).toBe(1);
+		const [closed, active] = fixture.store.reservations();
+		expect(closed.status).toBe(StockReservationStatus.RELEASED);
+		expect(closed.expiresAt).not.toEqual(expiry);
+		expect(active).toMatchObject({ status: StockReservationStatus.ACTIVE, expiresAt: expiry });
 	});
 
 	it('pushes the expiry of the active holds of one document only', async () => {
