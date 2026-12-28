@@ -36,11 +36,12 @@ const STALE = { status: 409, code: 'DOCUMENT_VERSION_STALE' };
 
 describe('BusinessDocumentIndexService', () => {
 	const orders = new AcmeOrders();
+	const registration = orders.registration();
 	let database: IEngineDatabase;
 
 	beforeAll(async () => {
 		database = await openEngineDatabase();
-		database.registry.register(orders.registration());
+		database.registry.register(registration);
 	}, DATABASE_TIMEOUT);
 
 	afterAll(() => database?.close());
@@ -208,8 +209,7 @@ describe('BusinessDocumentIndexService', () => {
 			const ref = newOrder();
 			const older = orders.save(ref, { version: 1 });
 			await track(ref);
-			const { adapter } = database.registry.get(ACME_ORDER)!;
-			const readOrder = jest.spyOn(adapter, 'snapshot').mockImplementation(async (manager) => {
+			const readOrder = jest.spyOn(registration.adapter, 'snapshot').mockImplementation(async (manager) => {
 				await database.index.trackSnapshot(manager as never, { ...older, version: 3 });
 				return { ...older, version: 2 };
 			});
@@ -391,7 +391,7 @@ describe('BusinessDocumentIndexService', () => {
 			['mysql', { mode: 'pessimistic_write' }],
 			['better-sqlite3', undefined]
 		])('is asked for with its row lock by TypeORM on %s', async (type, lock) => {
-			const findOne = jest.fn(async (_entity: unknown, _options: { lock?: object }) => null);
+			const findOne = jest.fn().mockResolvedValue(null);
 			const manager = { dataSource: { options: { type } }, findOne };
 
 			await refusalOf(database.index.getForAction(manager as never, newOrder(), 1));
