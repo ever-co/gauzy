@@ -317,6 +317,33 @@ describe('the stock tools', () => {
 		});
 	});
 
+	describe('the figures of a count', () => {
+		const header = { id: COUNT, number: 'CNT-0003', countedLineCount: 1 };
+		const figures = { varianceUnits: 2, varianceValue: 0 };
+
+		it.each([
+			['a blind count being counted', { status: 'COUNTING', blindCount: true }, {}],
+			['a blind count in review', { status: 'REVIEW', blindCount: true }, {}],
+			['a closed blind count', { status: 'CLOSED', blindCount: true }, { varianceUnits: 2 }],
+			['a canceled blind count', { status: 'CANCELED', blindCount: true }, { varianceUnits: 2 }],
+			['an open count', { status: 'COUNTING', blindCount: false }, { varianceUnits: 2 }]
+		])('of %s are the ones that do not mislead', async (_what, state, shown) => {
+			const count = { ...header, ...state, ...figures };
+			apiAnswers({
+				'/api/stock-counts': { items: [count], total: 1 },
+				[`/api/stock-counts/${COUNT}`]: count,
+				[`/api/stock-counts/${COUNT}/lines`]: []
+			});
+
+			const listed = parsed(await call('list_stock_counts', {}));
+			const read = parsed(await call('get_stock_count', { countId: COUNT }));
+
+			expect(listed.items).toEqual([{ ...header, ...state, ...shown }]);
+			expect(listed.total).toBe(1);
+			expect(read.count).toEqual({ ...header, ...state, ...shown });
+		});
+	});
+
 	describe('get_stock_transfer', () => {
 		const transfer = { id: TRANSFER, number: 'TR-0042', status: 'IN_TRANSIT' };
 

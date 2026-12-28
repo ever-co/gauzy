@@ -143,8 +143,8 @@ interface CountArgs extends PageArgs {
 	countId: string;
 }
 
-interface ListPage {
-	items?: unknown[];
+interface ListPage<T = unknown> {
+	items?: T[];
 	total?: number;
 }
 
@@ -153,6 +153,14 @@ interface StockLevel {
 	quantity: number;
 	availableQuantity: number;
 	isUnlimited?: boolean;
+}
+
+/** A physical count as its routes answer it, as far as the tools read it. */
+interface StockCount {
+	status?: string;
+	blindCount?: boolean;
+	varianceUnits?: number;
+	varianceValue?: number;
 }
 
 /** The rows of a route that answers a list and no count beside it. */
@@ -167,20 +175,20 @@ function rowsOf<T>(answer: unknown): T[] {
  * One page of a stock list route. Unlike the `BaseQueryDTO` lists, these routes read each filter as a query parameter
  * of its own rather than inside `where`, and `skip` as the number of the page rather than a count of rows.
  */
-async function readPage(path: string, filters: Record<string, unknown>, page: number, limit: number) {
+async function readPage<T>(path: string, filters: Record<string, unknown>, page: number, limit: number) {
 	const params = { ...filters, take: limit, skip: page };
-	const answer = await apiClient.get<ListPage>(path, { params });
+	const answer = await apiClient.get<ListPage<T>>(path, { params });
 	return pageAnswerOf(answer, page, limit);
 }
 
 /** One page of a stock list route, of the organization the caller is signed in to. */
-function readOrganizationPage(
+function readOrganizationPage<T>(
 	path: string,
 	filters: Record<string, unknown>,
 	{ page = 1, limit = DEFAULT_PAGE_SIZE }: PageArgs
 ) {
 	const { organizationId, tenantId } = validateOrganizationContext();
-	return readPage(path, { organizationId, tenantId, ...filters }, page, limit);
+	return readPage<T>(path, { organizationId, tenantId, ...filters }, page, limit);
 }
 
 /** The page after this one, for a route that counts nothing: a full page may be followed by another. */
@@ -253,9 +261,25 @@ function listAlerts(args: AlertListArgs) {
 	return readOrganizationPage(ALERTS_PATH, { warehouseId, variantId }, args);
 }
 
-function listCounts(args: CountListArgs) {
+/**
+ * A count without the figures that would mislead. The API stores `varianceValue` and never computes it, so its 0 would
+ * read as a count that lost nothing. The total variance of a blind count tells the person counting what the system
+ * expects, as the line variances its lines route withholds would, so it is left out until the count has ended.
+ */
+function countAnswerOf(count: StockCount): StockCount {
+	const answer = { ...count };
+	delete answer.varianceValue;
+	const hasEnded = count.status === 'CLOSED' || count.status === 'CANCELED';
+	if (count.blindCount && !hasEnded) {
+		delete answer.varianceUnits;
+	}
+	return answer;
+}
+
+async function listCounts(args: CountListArgs) {
 	const { status, mode, warehouseId, number } = args;
-	return readOrganizationPage(COUNTS_PATH, { status, mode, warehouseId, number }, args);
+	const counts = await readOrganizationPage<StockCount>(COUNTS_PATH, { status, mode, warehouseId, number }, args);
+	return { ...counts, items: counts.items.map(countAnswerOf) };
 }
 
 function byId(left: { id: string }, right: { id: string }): number {
@@ -270,11 +294,11 @@ function byId(left: { id: string }, right: { id: string }): number {
  * the variance out of a blind count. It answers every line, in no stated order, so the tool orders and pages them.
  */
 async function readCount({ countId, page = 1, limit = LARGEST_PAGE }: CountArgs) {
-	const count = await apiClient.get(`${COUNTS_PATH}/${countId}`);
+	const count = await apiClient.get<StockCount>(`${COUNTS_PATH}/${countId}`);
 	const answer = await apiClient.get<unknown>(`${COUNTS_PATH}/${countId}/lines`);
 	const everyLine = rowsOf<{ id: string }>(answer).sort(byId);
 	const lines = pageAnswerOf(pageOf(everyLine, page, limit), page, limit);
-	return { count, lines };
+	return { count: countAnswerOf(count), lines };
 }
 
 /** The page inputs of a list tool, `rows` naming what a page holds. */
@@ -449,8 +473,8 @@ function registerAlertListTool(server: McpServer): void {
 		description:
 			'The low-stock alert rules of the organization: the variant each watches, the location (none: the sum of all ' +
 			'locations), the availability at or below which it fires, whom it notifies and when it last fired, a page at ' +
-			'a time. A rule does not say what is in stock now: get_stock_availability does. Reads GET /stock-alerts under ' +
-			'STOCK_VIEW, where FEATURE_INVENTORY is on.',
+			'a time. A rule with isActive: false is switched off and never fires. A rule does not say what is in stock ' +
+			'now: get_stock_availability does. Reads GET /stock-alerts under STOCK_VIEW, where FEATURE_INVENTORY is on.',
 		schema: {
 			warehouseId: idFilter('Only the rules of this location (warehouse)'),
 			variantId: idFilter('Only the rules of this product variant'),
@@ -466,8 +490,9 @@ function registerCountListTool(server: McpServer): void {
 		name: 'list_stock_counts',
 		description:
 			'The physical stock counts of the organization: the location, status, mode, dates, lines counted and total ' +
-			'variance of each, filtered by status, mode, location or number, a page at a time, without their lines ' +
-			'(get_stock_count answers those). Reads GET /stock-counts under STOCK_VIEW, where FEATURE_INVENTORY is on.',
+			'variance in units of each (left out of a blind count until it is closed or canceled), filtered by status, ' +
+			'mode, location or number, a page at a time, without their lines (get_stock_count answers those). Reads ' +
+			'GET /stock-counts under STOCK_VIEW, where FEATURE_INVENTORY is on.',
 		schema: {
 			status: z.enum(STOCK_COUNT_STATUSES).optional().describe('One status, for example COUNTING'),
 			mode: z.enum(STOCK_COUNT_MODES).optional().describe('One mode, for example CYCLE'),
@@ -486,9 +511,9 @@ function registerCountTool(server: McpServer): void {
 		description:
 			'One physical stock count with its lines: per line the variant with the quantity expected, counted and ' +
 			'recounted, the variance and the status. A blind count (blindCount: true) leaves the expected quantity and the ' +
-			'variance out of its lines: do not look them up for the person counting. The lines come a page at a time; a ' +
-			'DRAFT count has none yet. Reads GET /stock-counts/:id and GET /stock-counts/:id/lines under STOCK_VIEW, where ' +
-			'FEATURE_INVENTORY is on.',
+			'variance out of its lines, and its total variance until it is closed or canceled: do not look them up for the ' +
+			'person counting. The lines come a page at a time; a DRAFT count has none yet. Reads GET /stock-counts/:id and ' +
+			'GET /stock-counts/:id/lines under STOCK_VIEW, where FEATURE_INVENTORY is on.',
 		schema: {
 			countId: z.string().uuid().describe('The count, for example an id list_stock_counts answers'),
 			...pageInputs('Lines', LARGEST_PAGE)

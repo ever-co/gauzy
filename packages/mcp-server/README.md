@@ -420,7 +420,8 @@ location to stay in one organization. The other lists answer the organization th
 `find_item_locations` leaves out the locations that have no units of the variant left, and says how many there are.
 `list_stock_alerts` answers the alert rules, with when each last fired, not what is low right now.
 `get_stock_count` reads the lines from the count's own route, which leaves the expected quantity and the variance out of
-a blind count. Creating, confirming and canceling stock documents are not offered by these tools yet.
+a blind count. Both count tools also leave out the total variance (`varianceUnits`) of a blind count until it is closed or
+canceled, and always `varianceValue`, which the API does not compute yet. Creating, confirming and canceling stock documents are not offered by these tools yet.
 
 #### Subscriptions tool group (6 tools, off by default)
 
