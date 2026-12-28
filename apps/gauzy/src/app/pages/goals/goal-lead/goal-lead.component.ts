@@ -19,7 +19,7 @@ import { TimeZoneService } from '@gauzy/ui-core/shared';
 import { PersonCardKeyboard, personCardId } from '../../dashboard/team/person-card-keyboard';
 import { TeamPersonCardComponent } from '../../dashboard/team/team-person-card/team-person-card.component';
 import { ITeamPerson } from '../../dashboard/team/team-dashboard.utils';
-import { goalLeadPerson, IGoalLeadReads } from './goal-lead-person';
+import { goalLeadPerson, IGoalLeadReads, managesInTeams } from './goal-lead-person';
 
 /** How long a lead's day stays as read before another hover reads it again, in milliseconds. */
 const FRESH_FOR = 60_000;
@@ -142,10 +142,15 @@ export class GoalLeadComponent implements OnChanges, OnDestroy {
 		}
 		const asked = (this.asked = { key, at: Date.now() });
 		// Either can fail, or be refused, on its own: the card then leaves that part out.
-		const [logs, teams] = await Promise.all([
-			this.readLogs(lead.id, organizationId, tenantId, timeZone, day).catch((): ITimeLog[] | null => null),
-			this.readTeams(organizationId, tenantId).catch((): IOrganizationTeam[] => [])
-		]);
+		const readingTeams = this.readTeams(organizationId, tenantId).catch((): IOrganizationTeam[] => []);
+		const readLogs = () =>
+			this.readLogs(lead.id, organizationId, tenantId, timeZone, day).catch((): ITimeLog[] | null => null);
+		// A caller who may not read the lead's time is answered their own logs instead: that would show the lead as
+		// not having worked at all, so the day is left out. Whether they manage the lead takes the teams to tell.
+		const readingLogs = this.mayReadTimeOf(lead.id)
+			? readLogs()
+			: readingTeams.then((teams) => (managesInTeams(teams, this.ownEmployeeId, lead.id) ? readLogs() : null));
+		const [logs, teams] = await Promise.all([readingLogs, readingTeams]);
 		// Another lead, or a newer read, has taken over.
 		if (this.asked !== asked) {
 			return;
@@ -162,6 +167,20 @@ export class GoalLeadComponent implements OnChanges, OnDestroy {
 		} else if (opens) {
 			this.popover?.show();
 		}
+	}
+
+	/** The signed-in user's own employee, if they have one. */
+	private get ownEmployeeId(): ID | undefined {
+		return this.store.user?.employee?.id ?? this.store.user?.employeeId;
+	}
+
+	private isSelf(leadId: ID): boolean {
+		return !!this.ownEmployeeId && this.ownEmployeeId === leadId;
+	}
+
+	/** Whether the lead's time may be read whatever their teams: it is one's own, or one may read everyone's. */
+	private mayReadTimeOf(leadId: ID): boolean {
+		return this.isSelf(leadId) || this.store.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
 	}
 
 	private readLogs(
@@ -198,8 +217,7 @@ export class GoalLeadComponent implements OnChanges, OnDestroy {
 			return;
 		}
 		// The Teams dashboard's rules: the card for those who may see every employee, and for oneself.
-		const ownEmployeeId = this.store.user?.employee?.id ?? this.store.user?.employeeId;
-		const isSelf = !!ownEmployeeId && ownEmployeeId === this.lead.id;
+		const isSelf = this.isSelf(this.lead.id);
 		const canViewProfile = this.store.hasPermission(PermissionsEnum.ORG_EMPLOYEES_VIEW);
 		this.person = goalLeadPerson(
 			this.lead,

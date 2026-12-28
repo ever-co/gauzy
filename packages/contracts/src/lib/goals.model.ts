@@ -34,6 +34,7 @@ export interface IKeyResult extends IBasePerTenantAndOrganizationEntityModel {
 	update: number;
 	progress: number;
 	owner: IEmployee;
+	ownerId?: ID;
 	lead?: IEmployee;
 	deadline: string;
 	hardDeadline?: Date;
