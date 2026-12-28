@@ -67,10 +67,16 @@ export class RevokePluginSubscriptionUsersCommandHandler
 				revokeDto.userIds
 			);
 
+			// Only the users who were assigned give a seat of the quota back
+			const revokedUserIds = revokedSubscriptions.map(({ subscriberId }) => subscriberId);
+			if (revokedUserIds.length === 0) {
+				return { message: 'The user(s) are not assigned to the plugin', revokedUsers: 0 };
+			}
+
 			// Revoke users from the plugin using the PluginTenant ID
 			const revocations: UserAssignmentRecord[] = await this.userAssignmentService.unassignUsersFromPlugin(
 				pluginTenant.id,
-				revokeDto.userIds,
+				revokedUserIds,
 				revokeDto.revocationReason
 			);
 

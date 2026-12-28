@@ -1,7 +1,7 @@
 import { ID, PluginScope, PluginSubscriptionStatus, IPagination } from '@gauzy/contracts';
 import { parseFindOptionsRelations } from '@gauzy/core';
 import { Injectable, Logger } from '@nestjs/common';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 import { IPluginSubscription } from '../../shared';
 import { PluginSubscription } from '../entities';
 import { MikroOrmPluginSubscriptionRepository, TypeOrmPluginSubscriptionRepository } from '../repositories';
@@ -96,6 +96,7 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 					scope: PluginScope.USER,
 					startDate: new Date(),
 					endDate: parent.endDate,
+					trialEndDate: parent.trialEndDate,
 					autoRenew: false,
 					metadata: {
 						createdFrom: 'assignment',
@@ -125,7 +126,8 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			const {record: childSubscription, success} = await this.findOneOrFailByWhereOptions({
 				parentId: parentSubscriptionId,
 				subscriberId: userId,
-				status: In([PluginSubscriptionStatus.ACTIVE, PluginSubscriptionStatus.PENDING])
+				// Any status: a child on trial kept its access, as only active and pending ones were looked for
+				status: Not(PluginSubscriptionStatus.CANCELLED)
 			});
 
 			if (success) {
