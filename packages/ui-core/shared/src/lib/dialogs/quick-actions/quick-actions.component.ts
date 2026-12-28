@@ -347,7 +347,8 @@ export class QuickActionsComponent extends TranslationBaseComponent implements O
 	}
 
 	private setShortcut(id: string, shortcut: string): void {
-		this.setDraftOverrides(withQuickActionShortcut(this.draftOverrides, id, shortcut));
+		// -- a shortcut chosen for a timer action stays saved while the web timer is off, whoever uses its key meanwhile
+		this.setDraftOverrides(withQuickActionShortcut(this.draftOverrides, id, shortcut, this.definitions));
 		this.setError(id, null);
 	}
 

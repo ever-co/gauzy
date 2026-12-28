@@ -193,6 +193,21 @@ describe('quick-actions-preferences.util', () => {
 			expect(shortcuts['createTask']).toBe('y');
 			expect(shortcuts['createInvoice']).toBe('i');
 		});
+
+		it('keeps a clashing choice of an action the page does not offer, for when it does again', () => {
+			const before = { createInvoice: 'y', startTimer: 'y', stopTimer: 'y' };
+			const withoutTimer = getQuickActionDefinitions(false);
+			const overrides = withQuickActionShortcut(before, 'createTask', 'y', withoutTimer);
+			expect(overrides).toEqual({ startTimer: 'y', stopTimer: 'y', createTask: 'y' });
+
+			// -- the timer is back: the key is still the other action's, and the timer gets it once it is free
+			const back = resolveQuickActionShortcuts({ shortcuts: overrides });
+			expect([back['createTask'], back['startTimer']]).toEqual(['y', 's']);
+			const freed = resolveQuickActionShortcuts({
+				shortcuts: withQuickActionShortcut(overrides, 'createTask', 'shift+y')
+			});
+			expect([freed['createTask'], freed['startTimer']]).toEqual(['shift+y', 'y']);
+		});
 	});
 
 	describe('getAvailableQuickActionIds', () => {

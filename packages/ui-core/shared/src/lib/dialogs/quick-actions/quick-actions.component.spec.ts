@@ -180,6 +180,19 @@ describe('QuickActionsComponent', () => {
 			// -- the timer action's own choice is kept for when the web timer is back
 			expect(preferencesService.save).toHaveBeenCalledWith({ shortcuts: { createTask: 's', stopTimer: 'y' } });
 		});
+
+		it('keeps the shortcut chosen for a timer action when another action takes that very key', async () => {
+			preferences$.next({ shortcuts: { startTimer: 'y', viewTasks: 'u' } });
+			startEditing();
+			record('Create Task', 'y');
+			expect(component.shortcutErrors['createTask']).toBeUndefined();
+			expect(component.draftShortcuts['createTask']).toBe('y');
+
+			await clickSave();
+			expect(preferencesService.save).toHaveBeenCalledWith({
+				shortcuts: { createTask: 'y', viewTasks: 'u', startTimer: 'y' }
+			});
+		});
 	});
 
 	it('shows the shortcuts the header binds: a saved key of an action the user cannot run takes nothing', async () => {
