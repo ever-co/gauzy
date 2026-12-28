@@ -32,10 +32,9 @@ const seed = (queryRunner: QueryRunner) => new SeedProjectCostingFeature17910000
 
 describe('SeedProjectCostingFeature1791000094190', () => {
 	it('writes the row the core feature catalogue holds for project costing, off by default', () => {
-		const { defaultEnabled, ...row } = COMMERCE_CATALOGUE.find((feature) => feature.code === CODE)!;
+		const entry = COMMERCE_CATALOGUE.find((feature) => feature.code === CODE);
 
-		expect(row).toEqual(PROJECT_COSTING_FEATURE_ROW);
-		expect(defaultEnabled).toBe(false);
+		expect(entry).toEqual({ ...PROJECT_COSTING_FEATURE_ROW, defaultEnabled: false });
 	});
 
 	describe('on SQLite', () => {
