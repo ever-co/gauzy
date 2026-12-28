@@ -267,6 +267,8 @@ input UpdateUserInput {
 	preferredLanguage: String
 	"The new password, in clear text. Hashed by the service before it is stored."
 	hash: String
+	"The caller's password, to change their own password or address."
+	currentPassword: String
 	defaultOrganizationId: ID
 	defaultTeamId: ID
 	lastOrganizationId: ID

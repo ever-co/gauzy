@@ -18595,6 +18595,9 @@ input RequestEmailResetInput {
   The address the account is to be changed to. The code is mailed to this address.
   """
   email: String!
+
+  """The caller's current password, checked when it is sent."""
+  currentPassword: String
 }
 
 """
@@ -45691,6 +45694,9 @@ input UpdateUserInput {
   The new password, in clear text. Hashed by the service before it is stored.
   """
   hash: String
+
+  """The caller's password, to change their own password or address."""
+  currentPassword: String
   defaultOrganizationId: ID
   defaultTeamId: ID
   lastOrganizationId: ID
