@@ -14,6 +14,8 @@ const TIMEOUT = 5 * 60 * 1000;
 const TENANT = '3e000000-0000-4000-8000-0000000000a1';
 const USER = '3e000000-0000-4000-8000-0000000000c1';
 const INVITE = '3e000000-0000-4000-8000-0000000000d1';
+const OWN_TAG = '3e000000-0000-4000-8000-0000000000e1';
+const SHARED_TAG = '3e000000-0000-4000-8000-0000000000e2';
 
 class UsersOfTheTenant extends TenantAwareCrudService<User> {}
 
@@ -36,8 +38,13 @@ describe('the records behind a listed user', () => {
 		await dataSource.query('PRAGMA foreign_keys = OFF');
 		const { driver } = dataSource;
 		const queryRunner = dataSource.createQueryRunner();
-		for (const name of ['Tenant', 'User', 'ImageAsset', 'Invite']) {
+		for (const name of ['Tenant', 'User', 'ImageAsset', 'Invite', 'Tag', 'TagType', 'Payment', 'Invoice']) {
 			await queryRunner.createTable(Table.create(dataSource.getMetadata(name), driver));
+		}
+		const tagRelations = dataSource.getMetadata('Tag').relations;
+		for (const name of ['users', 'payments', 'invoices']) {
+			const relation = tagRelations.find(({ propertyName }) => propertyName === name);
+			await queryRunner.createTable(Table.create(relation.junctionEntityMetadata, driver));
 		}
 
 		await dataSource.getRepository('Tenant').insert({ id: TENANT, name: 'Own' });
@@ -51,6 +58,10 @@ describe('the records behind a listed user', () => {
 			code: 'CODE42',
 			userId: USER
 		});
+		for (const [id, tenantId] of [[OWN_TAG, TENANT], [SHARED_TAG, null]]) {
+			await dataSource.getRepository('Tag').insert({ id, tenantId, name: id, color: '#000000' });
+			await dataSource.createQueryBuilder().relation('User', 'tags').of(USER).add(id);
+		}
 
 		users = new UsersOfTheTenant(dataSource.getRepository(User), {} as never);
 	}, TIMEOUT);
@@ -97,5 +108,19 @@ describe('the records behind a listed user', () => {
 			expect(invites[0]).not.toHaveProperty('code');
 		});
 	});
+
+	describe('the tags', () => {
+		it('are answered, the own one and the shared one', async () => {
+			const { tags } = await answerOf(['tags']);
+
+			expect(tags.map(({ id }) => id).sort()).toEqual([OWN_TAG, SHARED_TAG]);
+		});
+
+		// Both tags are on the user, so one refusal covers the own one and the shared one
+		it.each(['payments', 'invoices'])('do not lead to their %s, whatever the grants', async (list) => {
+			granted = [PermissionsEnum.ORG_PAYMENT_VIEW, PermissionsEnum.INVOICES_VIEW];
+
+			await expect(answerOf([`tags.${list}`])).rejects.toThrow(ForbiddenException);
+		});
 	});
 });
