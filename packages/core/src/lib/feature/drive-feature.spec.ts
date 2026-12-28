@@ -7,6 +7,9 @@ jest.mock('uuid', () => {
 	return { v4: () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}` };
 });
 
+/** The configuration reads a `.env` file as it loads: a developer's own file must not bring the flag back. */
+jest.mock('dotenv', () => ({ config: jest.fn(() => ({ parsed: {} })) }));
+
 /**
  * The defaults under test are the code's own: a flag set where the tests run must not change them. It is unset before
  * anything below loads the configuration, and given back after the file.
@@ -43,10 +46,16 @@ const PRODUCTION_SECRETS = Object.fromEntries(
 	)
 );
 
-/** Loads something afresh in a deployment that sets `FEATURE_DRIVE` to the value, or leaves it out. */
+/**
+ * Loads something afresh in a deployment that sets `FEATURE_DRIVE` to the value, or leaves it out. The value is given
+ * either way: the Nest configuration module reads `.env` on its own, and by now it may have set the flag from there.
+ */
 function inDeployment<T>(value: string | undefined, load: () => T): T {
-	const flag = value === undefined ? {} : { FEATURE_DRIVE: value };
-	const environment = jest.replaceProperty(process, 'env', { ...process.env, ...PRODUCTION_SECRETS, ...flag });
+	const environment = jest.replaceProperty(process, 'env', {
+		...process.env,
+		...PRODUCTION_SECRETS,
+		FEATURE_DRIVE: value
+	});
 	try {
 		let loaded: T;
 		jest.isolateModules(() => {
