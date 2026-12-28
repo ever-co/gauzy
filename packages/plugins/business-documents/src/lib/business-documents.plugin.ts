@@ -4,6 +4,7 @@ import { BusinessDocumentsModule } from './business-documents.module';
 import { BUSINESS_DOCUMENTS_FEATURES } from './business-documents.features';
 import { BUSINESS_DOCUMENTS_PERMISSIONS } from './business-documents.permissions';
 import { BUSINESS_DOCUMENTS_SETTINGS } from './business-documents.settings';
+import { BUSINESS_DOCUMENTS_ENTITIES } from './entities';
 
 /**
  * Business documents: one numbering, lifecycle, link and history engine for every document type a
@@ -15,6 +16,7 @@ import { BUSINESS_DOCUMENTS_SETTINGS } from './business-documents.settings';
  */
 @Plugin({
 	imports: [BusinessDocumentsModule],
+	entities: [...BUSINESS_DOCUMENTS_ENTITIES],
 	migrations: [...BUSINESS_DOCUMENTS_MIGRATIONS],
 	permissions: [...BUSINESS_DOCUMENTS_PERMISSIONS],
 	features: [...BUSINESS_DOCUMENTS_FEATURES],
