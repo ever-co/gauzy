@@ -4734,14 +4734,14 @@
 			"HINT": "Un proceso cobra todas las suscripciones con un cobro pendiente. Mire primero qué haría y luego inícielo.",
 			"PREVIEW": "Vista previa",
 			"PREVIEW_OF": "Cobros pendientes hasta el {{ date }}",
-			"SUMMARY": "Por cobrar o terminar: {{ count }}. Total: {{ totals }}.",
+			"SUMMARY": "Suscripciones en el proceso: {{ count }}. Fallarían: {{ failures }}. Total: {{ totals }}.",
+			"RESUMES": "Su pausa termina con el proceso",
 			"NOTHING_TO_DO": "Aquí no se puede cobrar nada por ahora.",
 			"NOTHING_DUE": "No hay suscripciones con un cobro pendiente.",
 			"MORE": "Solo se muestran las primeras {{ count }}. Inicie otro proceso para las demás.",
 			"START": {
 				"BUTTON": "Iniciar el proceso",
-				"TITLE": "Iniciar el proceso de cobro",
-				"MESSAGE": "Suscripciones por cobrar o terminar: {{ count }}. Total: {{ totals }}."
+				"TITLE": "Iniciar el proceso de cobro"
 			},
 			"STARTED": "El proceso ha empezado. Es el primero de la lista de abajo.",
 			"STARTED_UNSEEN": "El proceso ha empezado. Las suscripciones muestran lo que cobró.",

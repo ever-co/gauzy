@@ -76,7 +76,7 @@
 					{{ format.money(bill.amount, bill.currency) }}
 					<span class="sub">{{ format.day(bill.nextBillingAt ?? record.nextBillingAt) }}</span>
 				} @else {
-					{{ format.day(record.nextBillingAt) }}
+					{{ format.day(nextBillOn(record)) }}
 				}
 			</dd>
 		</div>

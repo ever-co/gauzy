@@ -92,12 +92,19 @@ export class SubscriptionRunHistoryComponent {
 		this.opened.update((opened) => (opened === id ? null : id));
 	}
 
-	/** An organization has one run at a time; while it is under way, the list is read again and again. */
+	/**
+	 * An organization has one run at a time; while it is under way, the list is read again and again. An answer that does
+	 * not come is asked for once more; one that is still on its way is waited for.
+	 */
 	private follow(runs: IRunOperation[]): void {
 		this.wait?.unsubscribe();
 		const run = runs.find(isRunLive);
 		if (!run) return;
 		this.live.start(this.api.run(run.id as ID));
-		this.wait = timer(RUN_POLL_MS).subscribe(() => this.list.load());
+		this.wait = timer(RUN_POLL_MS, RUN_POLL_MS).subscribe(() => {
+			const { loading, refusal } = this.list.read;
+			if (refusal() && refusal() !== 'failed') this.wait?.unsubscribe();
+			else if (!loading()) this.list.load();
+		});
 	}
 }

@@ -32,21 +32,25 @@ export function pagedList<T>(
 ): IPagedList<T> {
 	const access = inject(SubscriptionAccessService);
 	const read = pageRead<IPagination<T>>();
+	/** Where the rows on screen begin; it moves with them, so a page that cannot be read leaves both as they are. */
 	const offset = signal(0);
+	/** Where the page begins that was asked for last. */
+	let asked = 0;
 	const lastOffset = computed(() => {
 		const total = read.answer()?.total ?? 0;
 		return Math.max(0, Math.ceil(total / PAGE_SIZE) - 1) * PAGE_SIZE;
 	});
 
 	const load = (): void => {
-		read.start(ask({ skip: offset(), take: PAGE_SIZE }), (page) => {
+		read.start(ask({ skip: asked, take: PAGE_SIZE }), (page) => {
+			offset.set(asked);
 			// The last page may have emptied since it was counted.
-			if (!page.items.length && offset() > lastOffset()) goTo(lastOffset());
+			if (!page.items.length && asked > lastOffset()) goTo(lastOffset());
 			else hooks.onAnswer?.(page.items);
 		});
 	};
 	const goTo = (next: number): void => {
-		offset.set(next);
+		asked = next;
 		load();
 	};
 

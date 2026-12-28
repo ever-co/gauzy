@@ -4561,14 +4561,14 @@
 			"HINT": "A run bills every subscription that is due. Look at what it would do first, then start it.",
 			"PREVIEW": "Preview",
 			"PREVIEW_OF": "Due by {{ date }}",
-			"SUMMARY": "To bill or end: {{ count }}. Total: {{ totals }}.",
+			"SUMMARY": "Subscriptions in the run: {{ count }}. Would fail: {{ failures }}. Total: {{ totals }}.",
+			"RESUMES": "Its pause ends with the run",
 			"NOTHING_TO_DO": "Nothing here can be billed now.",
 			"NOTHING_DUE": "No subscription is due.",
 			"MORE": "Only the first {{ count }} are shown. Run it again for the rest.",
 			"START": {
 				"BUTTON": "Start the run",
-				"TITLE": "Start the billing run",
-				"MESSAGE": "Subscriptions to bill or end: {{ count }}. Total: {{ totals }}."
+				"TITLE": "Start the billing run"
 			},
 			"STARTED": "The run has started. It is the first one in the list below.",
 			"STARTED_UNSEEN": "The run has started. The subscriptions show what it billed.",

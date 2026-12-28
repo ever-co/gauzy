@@ -90,9 +90,11 @@ export class SubscriptionPickerComponent {
 		inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
 	}
 
+	/** An emptied field clears the choice at once: what is pressed next must not still work with the old one. */
 	type(text: string): void {
 		this.typed.set(text);
 		this.letters.emit(text);
+		if (!text.trim() && this.value()) this.valueChange.emit(null);
 	}
 
 	pick(choice: IChoice | null): void {
@@ -101,12 +103,9 @@ export class SubscriptionPickerComponent {
 		if (choice && choice.value !== this.value()) this.valueChange.emit(choice.value);
 	}
 
-	/** An emptied field clears the choice; text that was not turned into a choice is put back. */
+	/** Text that was not turned into a choice gives way to what is chosen. */
 	leave(): void {
 		clearTimeout(this.leaving);
-		this.leaving = setTimeout(() => {
-			if (this.typed() !== null && !this.typed()?.trim() && this.value()) this.valueChange.emit(null);
-			this.typed.set(null);
-		}, LEAVE_DELAY_MS);
+		this.leaving = setTimeout(() => this.typed.set(null), LEAVE_DELAY_MS);
 	}
 }

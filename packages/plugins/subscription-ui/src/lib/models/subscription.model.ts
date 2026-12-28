@@ -142,6 +142,8 @@ export interface IRunLine {
 	decision: RunDecision;
 	reason?: string;
 	message?: string;
+	/** The run first ends the pause of this subscription, which has run out. */
+	resumes?: boolean;
 	planId?: ID | null;
 	amount?: DecimalText;
 	currency?: string;

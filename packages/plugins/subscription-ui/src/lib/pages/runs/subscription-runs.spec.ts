@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { OperationStatus, PermissionsEnum } from '@gauzy/contracts';
 import { IRunLine, IRunOperation, IRunRequest } from '../../models/subscription.model';
 import {
@@ -80,9 +80,9 @@ describe('SubscriptionRunsPageComponent', () => {
 		expect(find('start')).toBeNull();
 		preview();
 		expect(api.previewRun).toHaveBeenCalledWith({ asOf: undefined, planId: undefined, limit: 200 });
-		expect(text('summary')).toBe('To bill or end: 2. Total: €29.50.');
+		expect(text('summary')).toBe('Subscriptions in the run: 2. Would fail: 0. Total: €29.50.');
 		click('start');
-		expect(dialog.text()).toContain('Subscriptions to bill or end: 2. Total: €29.50.');
+		expect(dialog.text()).toContain('Subscriptions in the run: 2. Would fail: 0. Total: €29.50.');
 		expect(api.startRun).not.toHaveBeenCalled();
 		dialog.click('confirm');
 		expect(api.calls).toEqual(['preview', 'start']);
@@ -164,6 +164,28 @@ describe('SubscriptionRunsPageComponent', () => {
 		);
 		preview();
 		expect(text('more')).toBe('Only the first 200 are shown. Run it again for the rest.');
+	});
+
+	it('also runs what would fail or only ends a pause, for a run records the one and does the other', () => {
+		const api = apiMock();
+		const lines = [
+			runLine({ decision: 'FAIL', reason: 'SUBSCRIPTION_ITEMS_REQUIRED' }),
+			runLine({
+				subscriptionId: 'subscription-2',
+				decision: 'SKIP',
+				reason: 'SUBSCRIPTION_NOT_DUE',
+				resumes: true
+			}),
+			runLine({ subscriptionId: 'subscription-3', decision: 'SKIP', reason: 'SUBSCRIPTION_NOT_DUE' })
+		];
+		api.previewRun.mockReturnValue(of(runPreview({ lines, totals: [] })));
+		const { click, dialog, preview, rows, text } = open([BILL], api);
+		preview();
+		expect(text('summary')).toBe('Subscriptions in the run: 2. Would fail: 1. Total: –.');
+		expect(rows('lines').map((row) => row.includes('Its pause ends with the run'))).toEqual([false, true, false]);
+		click('start');
+		dialog.click('confirm');
+		expect(api.startRun.mock.calls[0][0].subscriptionIds).toEqual(['subscription-1', 'subscription-2']);
 	});
 
 	it('offers no start when there is nothing to bill', () => {
@@ -293,6 +315,36 @@ describe('SubscriptionRunHistoryComponent', () => {
 		expect(find('progress')).toBeNull();
 		wait(30000);
 		expect(api.runs).toHaveBeenCalledTimes(3);
+	});
+
+	it('goes on following a run after an answer that did not come, and stops when it is refused', () => {
+		const answers = [
+			of(pageOf(running)),
+			throwError(() => noAnswer()),
+			throwError(() => apiError(503)),
+			of(pageOf(running)),
+			throwError(() => apiError(403))
+		];
+		const api = { runs: jest.fn(() => answers.shift() ?? of(pageOf(finished))), run: jest.fn(() => of(running)) };
+		const { el, settle, text } = open(api);
+		jest.advanceTimersByTime(6000);
+		settle();
+		expect(api.runs).toHaveBeenCalledTimes(3);
+		expect(text('progress')).toBe('1 of 4');
+		jest.advanceTimersByTime(3000);
+		settle();
+		expect(el.textContent).not.toContain('This could not be loaded.');
+		jest.advanceTimersByTime(30000);
+		expect(api.runs).toHaveBeenCalledTimes(5);
+	});
+
+	it('waits for a slow answer instead of asking again over it', () => {
+		const slow = new Subject<never>();
+		const answers = [of(pageOf(running)), slow];
+		const api = { runs: jest.fn(() => answers.shift() ?? of(pageOf(finished))), run: jest.fn(() => of(running)) };
+		open(api);
+		jest.advanceTimersByTime(30000);
+		expect(api.runs).toHaveBeenCalledTimes(2);
 	});
 
 	it('asks nothing more once the page is left', () => {

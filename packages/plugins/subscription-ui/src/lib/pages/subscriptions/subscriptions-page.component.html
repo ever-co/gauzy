@@ -84,7 +84,7 @@
 								}
 							</td>
 							<td class="num">{{ format.quantity(record.quantity) }}</td>
-							<td class="nowrap">{{ format.day(record.nextBillingAt) }}</td>
+							<td class="nowrap">{{ format.day(nextBillOf(record)) }}</td>
 							<td class="num">{{ format.quantity(record.billingCycleCount) }}</td>
 							<td class="nowrap">{{ format.day(record.createdAt) }}</td>
 						</tr>

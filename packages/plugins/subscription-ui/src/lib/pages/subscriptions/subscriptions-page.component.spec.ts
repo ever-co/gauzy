@@ -45,6 +45,31 @@ describe('SubscriptionsPageComponent', () => {
 		expect(second).toContain('Paused');
 	});
 
+	it('names no next bill for a subscription that ends first', () => {
+		const ending = subscription({ metadata: { cancelAtPeriodEnd: true }, currentPeriodStart: null });
+		const { rows } = open({ ...apiMock(), subscriptions: () => of(pageOf(ending)) });
+		expect(rows('subscriptions')[0]).toContain('Ends on Jan 1, 2027 2 – 3');
+	});
+
+	it('keeps the rows and their count together when the next page cannot be read', () => {
+		const api = apiMock();
+		api.subscriptions.mockReturnValue(of({ items: rows, total: 60 }));
+		const { click, el } = open(api);
+		const asked = () => api.subscriptions.mock.calls.at(-1)?.[0].skip;
+		api.subscriptions.mockReturnValue(throwError(() => noAnswer()));
+		click('next');
+		expect(asked()).toBe(20);
+		expect(el.textContent).toContain('This could not be loaded.');
+		expect(el.textContent).toContain('1–20 of 60');
+		// Asks for the second page again, not for the third.
+		click('next');
+		expect(asked()).toBe(20);
+		api.subscriptions.mockReturnValue(of({ items: rows, total: 60 }));
+		click('retry');
+		expect(asked()).toBe(20);
+		expect(el.textContent).toContain('21–40 of 60');
+	});
+
 	it('leads to the subscription', () => {
 		const { find } = open();
 		expect(find('subscription-subscription-1')?.querySelector('a')?.getAttribute('href')).toBe(

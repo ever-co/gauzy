@@ -140,11 +140,15 @@ describe('SubscriptionPickerComponent', () => {
 		expect(field.value).toBe('Pro');
 	});
 
-	it('takes an emptied field as no choice', () => {
-		const { leave, picks, type } = open('plan-1');
+	it('takes an emptied field as no choice at once, for a button may be pressed right after', () => {
+		const { field, fixture, leave, picks, settle, type } = open('plan-1');
 		type('');
+		expect(picks).toEqual([null]);
+		fixture.componentRef.setInput('value', null);
+		settle();
 		leave();
 		expect(picks).toEqual([null]);
+		expect(field.value).toBe('');
 	});
 });
 

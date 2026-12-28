@@ -4731,14 +4731,14 @@
 			"HINT": "Przebieg rozlicza każdą subskrypcję, której termin nadszedł. Najpierw sprawdź, co zrobi, a potem go uruchom.",
 			"PREVIEW": "Podgląd",
 			"PREVIEW_OF": "Należne do {{ date }}",
-			"SUMMARY": "Do rozliczenia lub zakończenia: {{ count }}. Razem: {{ totals }}.",
+			"SUMMARY": "Subskrypcje w przebiegu: {{ count }}. Nie powiodłyby się: {{ failures }}. Razem: {{ totals }}.",
+			"RESUMES": "Wstrzymanie kończy się wraz z przebiegiem",
 			"NOTHING_TO_DO": "Teraz nie można tu nic rozliczyć.",
 			"NOTHING_DUE": "Żadna subskrypcja nie wymaga rozliczenia.",
 			"MORE": "Pokazano tylko pierwsze {{ count }}. Aby rozliczyć resztę, uruchom kolejny przebieg.",
 			"START": {
 				"BUTTON": "Uruchom przebieg",
-				"TITLE": "Uruchom przebieg rozliczeń",
-				"MESSAGE": "Subskrypcje do rozliczenia lub zakończenia: {{ count }}. Razem: {{ totals }}."
+				"TITLE": "Uruchom przebieg rozliczeń"
 			},
 			"STARTED": "Przebieg został uruchomiony. Jest pierwszy na liście poniżej.",
 			"STARTED_UNSEEN": "Przebieg został uruchomiony. W subskrypcjach widać, co rozliczył.",

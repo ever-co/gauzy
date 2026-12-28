@@ -16,7 +16,7 @@ import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import { dayOf, endOfDay } from '../../common/day';
 import { pageRead } from '../../common/page-read';
 import { RetryKey } from '../../common/retry-key';
-import { dueCount, reasonKey, runOf, subscriptionsToRun } from '../../common/run-lines';
+import { dueCount, failureCount, reasonKey, runOf, subscriptionsToRun } from '../../common/run-lines';
 import { askBefore } from '../../components/shared/subscription-action-dialog.component';
 import { SubscriptionInactiveDirective } from '../../components/shared/subscription-inactive.directive';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
@@ -78,7 +78,7 @@ export class SubscriptionRunsPageComponent {
 	);
 
 	protected readonly preview = pageRead<IRunPreview>();
-	/** How many subscriptions a run of the preview would bill or end. */
+	/** How many subscriptions a run of the preview would change. */
 	protected readonly count = computed(() => {
 		const preview = this.preview.answer();
 		return preview ? subscriptionsToRun(preview).length : 0;
@@ -148,9 +148,13 @@ export class SubscriptionRunsPageComponent {
 		return this.planRead.answer()?.get(line.planId ?? '')?.name ?? '–';
 	}
 
-	/** What the preview comes to, one amount for each currency. */
-	protected totals(preview: IRunPreview): string {
-		return preview.totals.map((total) => this.format.money(total.amount, total.currency)).join(', ') || '–';
+	/** What a run of the preview comes to: how many subscriptions, how many charges fail, and one amount per currency. */
+	protected figures(preview: IRunPreview): { count: string; failures: string; totals: string } {
+		return {
+			count: this.format.quantity(this.count()),
+			failures: this.format.quantity(failureCount(preview)),
+			totals: preview.totals.map((total) => this.format.money(total.amount, total.currency)).join(', ') || '–'
+		};
 	}
 
 	/** Asks once more, and starts the run the preview showed. */
@@ -160,9 +164,9 @@ export class SubscriptionRunsPageComponent {
 		const run = runOf(preview);
 		askBefore(this.dialogs, {
 			titleKey: 'SUBSCRIPTIONS.RUNS.START.TITLE',
-			messageKey: 'SUBSCRIPTIONS.RUNS.START.MESSAGE',
+			messageKey: 'SUBSCRIPTIONS.RUNS.SUMMARY',
 			confirmKey: 'SUBSCRIPTIONS.RUNS.START.BUTTON',
-			params: { count: this.format.quantity(this.count()), totals: this.totals(preview) },
+			params: this.figures(preview),
 			submit: () => this.api.startRun(run, this.key.for(run)),
 			done: () => {
 				this.key.done();

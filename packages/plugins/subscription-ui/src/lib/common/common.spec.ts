@@ -1,4 +1,5 @@
 import { OperationStatus } from '@gauzy/contracts';
+import { ISubscription } from '../models/subscription.model';
 import {
 	apiError,
 	billingRun,
@@ -16,7 +17,7 @@ import { RetryKey } from './retry-key';
 import { reasonKey, runOf } from './run-lines';
 import { runErrorOf, runProgressOf, runResultOf } from './run-progress';
 import { cycleActions, subscriptionActions } from './subscription-actions';
-import { stateNote } from './subscription-status';
+import { nextBillOf, stateNote } from './subscription-status';
 
 jest.mock('@gauzy/ui-core/core', () => ({ Store: class Store {} }));
 
@@ -51,6 +52,12 @@ describe('Typed numbers', () => {
 		expect(typeable('2.500000')).toBe('2.5');
 		expect(typeable('30.000000')).toBe('30');
 		expect(typeable(null)).toBe('');
+	});
+
+	it('are read right when a database hands over even the smallest ones as numbers', () => {
+		expect(typeable(0.000001)).toBe('0.000001');
+		expect(typedPercent(percentOf(0.000001))).toBe('0.000001');
+		expect(typeable(30)).toBe('30');
 	});
 });
 
@@ -182,6 +189,26 @@ describe('The months of the billing history', () => {
 	});
 });
 
+describe('The next bill', () => {
+	const day = '2027-01-01T12:00:00.000Z';
+	const ending = { metadata: { cancelAtPeriodEnd: true } };
+
+	it.each([
+		['of an active subscription is on its day', {}, day],
+		['comes when a trial is over', { status: 'PENDING', metadata: { trialEndsAt: day } }, day],
+		[
+			'still comes when the subscription ends after it',
+			{ ...ending, currentPeriodEnd: '2027-02-01T12:00:00.000Z' },
+			day
+		],
+		['does not come when the subscription ends first', ending, null],
+		['does not come while the subscription is paused', { status: 'PAUSED' }, null],
+		['does not come before the subscription is activated', { status: 'PENDING' }, null]
+	] as [string, Partial<ISubscription>, string | null][])('%s', (_, overrides, expected) => {
+		expect(nextBillOf(subscription(overrides))).toBe(expected);
+	});
+});
+
 describe('Billing runs', () => {
 	it('do what the preview showed: its subscriptions, at its moment', () => {
 		const preview = runPreview({
@@ -191,10 +218,16 @@ describe('Billing runs', () => {
 				runLine({ subscriptionId: 'expire', decision: 'EXPIRE' }),
 				runLine({ subscriptionId: 'refuse', decision: 'REFUSE' }),
 				runLine({ subscriptionId: 'cancel', decision: 'CANCEL' }),
-				runLine({ subscriptionId: 'fail', decision: 'FAIL' })
+				runLine({ subscriptionId: 'fail', decision: 'FAIL' }),
+				runLine({ subscriptionId: 'skip', decision: 'SKIP' }),
+				runLine({ subscriptionId: 'resume', decision: 'SKIP', resumes: true })
 			]
 		});
-		expect(runOf(preview)).toEqual({ asOf: preview.asOf, subscriptionIds: ['bill', 'expire', 'cancel'] });
+		// A run records a charge that fails, for the next attempt to follow, and ends a pause that has run out.
+		expect(runOf(preview)).toEqual({
+			asOf: preview.asOf,
+			subscriptionIds: ['bill', 'expire', 'cancel', 'fail', 'resume']
+		});
 	});
 
 	it('have words for the reasons they know, and leave the others to the API', () => {

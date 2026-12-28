@@ -16,7 +16,7 @@ import {
 	SubscriptionAction,
 	subscriptionActions
 } from '../../common/subscription-actions';
-import { stateNote } from '../../common/subscription-status';
+import { nextBillOf, stateNote } from '../../common/subscription-status';
 import { BillingHeatMapComponent } from '../../components/billing-heat-map/billing-heat-map.component';
 import { askBefore, IAnswer } from '../../components/shared/subscription-action-dialog.component';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
@@ -126,6 +126,12 @@ export class SubscriptionDetailComponent {
 			this.planRead.start(this.lookup.plans([record.planId, record.metadata?.scheduledPlanChange?.planId]));
 			this.variantRead.start(this.lookup.variants((record.items ?? []).map((item) => item.variantId)));
 		});
+	}
+
+	/** The day of the next bill where the API did not say; it may also have said that none comes. */
+	protected nextBillOn(record: ISubscription): string | null {
+		const { loading, refusal } = this.upcomingRead;
+		return loading() || refusal() ? nextBillOf(record) : null;
 	}
 
 	protected customer(record: ISubscription): string | null {

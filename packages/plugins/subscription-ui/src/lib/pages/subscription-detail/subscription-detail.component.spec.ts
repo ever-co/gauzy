@@ -71,6 +71,20 @@ describe('SubscriptionDetailComponent', () => {
 			expect(text('billed')).toBe('3');
 		});
 
+		it.each([
+			['none when the API says that none comes', {}, of(null), '–'],
+			['its day while the API cannot say more', {}, throwError(() => apiError(500)), 'Jan 1, 2027'],
+			[
+				'none when the API cannot say more and the subscription ends first',
+				{ metadata: { cancelAtPeriodEnd: true } },
+				throwError(() => apiError(500)),
+				'–'
+			]
+		])('as the next bill %s', (_, overrides, upcoming, shown) => {
+			const api = { ...apiMock(subscription(overrides)), upcoming: () => upcoming };
+			expect(open(overrides, [], { api }).text('upcoming')).toBe(shown);
+		});
+
 		it('a plan change that waits', () => {
 			const metadata = { scheduledPlanChange: { planId: 'plan-2', effectiveAt: '2027-01-01T12:00:00.000Z' } };
 			expect(open({ metadata }).text('scheduled')).toBe('Moves to Pro on Jan 1, 2027');

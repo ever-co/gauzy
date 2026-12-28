@@ -5256,14 +5256,14 @@
 			"HINT": "Uma rodada cobra todas as assinaturas com cobrança pendente. Veja primeiro o que ela faria e depois inicie.",
 			"PREVIEW": "Prévia",
 			"PREVIEW_OF": "Cobranças pendentes até {{ date }}",
-			"SUMMARY": "A cobrar ou encerrar: {{ count }}. Total: {{ totals }}.",
+			"SUMMARY": "Assinaturas na rodada: {{ count }}. Falhariam: {{ failures }}. Total: {{ totals }}.",
+			"RESUMES": "A pausa termina com a rodada",
 			"NOTHING_TO_DO": "Nada aqui pode ser cobrado agora.",
 			"NOTHING_DUE": "Nenhuma assinatura tem cobrança pendente.",
 			"MORE": "Somente as primeiras {{ count }} são mostradas. Inicie outra rodada para as demais.",
 			"START": {
 				"BUTTON": "Iniciar a rodada",
-				"TITLE": "Iniciar a rodada de cobrança",
-				"MESSAGE": "Assinaturas a cobrar ou encerrar: {{ count }}. Total: {{ totals }}."
+				"TITLE": "Iniciar a rodada de cobrança"
 			},
 			"STARTED": "A rodada começou. É a primeira da lista abaixo.",
 			"STARTED_UNSEEN": "A rodada começou. As assinaturas mostram o que foi cobrado.",

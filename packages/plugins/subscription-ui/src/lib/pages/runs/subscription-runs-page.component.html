@@ -79,7 +79,7 @@
 					<p data-test="summary">
 						{{
 							(count() ? 'SUBSCRIPTIONS.RUNS.SUMMARY' : 'SUBSCRIPTIONS.RUNS.NOTHING_TO_DO')
-								| translate: { count: format.quantity(count()), totals: totals(result) }
+								| translate: figures(result)
 						}}
 						@if (isFull()) {
 							<span class="sub" data-test="more">{{
@@ -124,6 +124,9 @@
 									<td class="words">{{ planOf(line) }}</td>
 									<td class="words">
 										{{ 'SUBSCRIPTIONS.DECISION.' + line.decision | translate }}
+										@if (line.resumes) {
+											<span class="sub">{{ 'SUBSCRIPTIONS.RUNS.RESUMES' | translate }}</span>
+										}
 										@if (reasonKey(line.reason); as key) {
 											<span class="sub">{{ key | translate }}</span>
 										} @else if (line.message) {

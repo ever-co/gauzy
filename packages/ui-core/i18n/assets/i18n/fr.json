@@ -4733,14 +4733,14 @@
 			"HINT": "Une session traite tous les abonnements à facturer. Regardez d’abord ce qu’elle ferait, puis lancez-la.",
 			"PREVIEW": "Aperçu",
 			"PREVIEW_OF": "À facturer au {{ date }}",
-			"SUMMARY": "À facturer ou à terminer : {{ count }}. Total : {{ totals }}.",
+			"SUMMARY": "Abonnements dans la session : {{ count }}. Échoueraient : {{ failures }}. Total : {{ totals }}.",
+			"RESUMES": "Sa suspension prend fin avec la session",
 			"NOTHING_TO_DO": "Rien ici ne peut être facturé pour le moment.",
 			"NOTHING_DUE": "Aucun abonnement n’est à facturer.",
 			"MORE": "Seuls les {{ count }} premiers sont affichés. Lancez une autre session pour les suivants.",
 			"START": {
 				"BUTTON": "Lancer la session",
-				"TITLE": "Lancer la session de facturation",
-				"MESSAGE": "Abonnements à facturer ou à terminer : {{ count }}. Total : {{ totals }}."
+				"TITLE": "Lancer la session de facturation"
 			},
 			"STARTED": "La session est lancée. C’est la première de la liste ci-dessous.",
 			"STARTED_UNSEEN": "La session est lancée. Les abonnements montrent ce qu’elle a facturé.",

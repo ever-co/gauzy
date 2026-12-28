@@ -4732,14 +4732,14 @@
 			"HINT": "Un ciclo addebita tutti gli abbonamenti da fatturare. Guarda prima che cosa farebbe, poi avvialo.",
 			"PREVIEW": "Anteprima",
 			"PREVIEW_OF": "Da fatturare entro il {{ date }}",
-			"SUMMARY": "Da addebitare o terminare: {{ count }}. Totale: {{ totals }}.",
+			"SUMMARY": "Abbonamenti nel ciclo: {{ count }}. Non riuscirebbero: {{ failures }}. Totale: {{ totals }}.",
+			"RESUMES": "La sospensione termina con il ciclo",
 			"NOTHING_TO_DO": "Qui al momento non si può addebitare nulla.",
 			"NOTHING_DUE": "Nessun abbonamento è da fatturare.",
 			"MORE": "Sono mostrati solo i primi {{ count }}. Avvia un altro ciclo per gli altri.",
 			"START": {
 				"BUTTON": "Avvia il ciclo",
-				"TITLE": "Avvia il ciclo di fatturazione",
-				"MESSAGE": "Abbonamenti da addebitare o terminare: {{ count }}. Totale: {{ totals }}."
+				"TITLE": "Avvia il ciclo di fatturazione"
 			},
 			"STARTED": "Il ciclo è partito. È il primo dell’elenco qui sotto.",
 			"STARTED_UNSEEN": "Il ciclo è partito. Gli abbonamenti mostrano che cosa ha addebitato.",

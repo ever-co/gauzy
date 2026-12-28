@@ -4732,14 +4732,14 @@
 			"HINT": "Een ronde brengt elk abonnement in rekening dat aan de beurt is. Bekijk eerst wat de ronde zou doen en start die daarna.",
 			"PREVIEW": "Voorbeeld",
 			"PREVIEW_OF": "Aan de beurt op of vóór {{ date }}",
-			"SUMMARY": "In rekening te brengen of te beëindigen: {{ count }}. Totaal: {{ totals }}.",
+			"SUMMARY": "Abonnementen in de ronde: {{ count }}. Zouden mislukken: {{ failures }}. Totaal: {{ totals }}.",
+			"RESUMES": "De pauze eindigt met de ronde",
 			"NOTHING_TO_DO": "Hier kan nu niets in rekening worden gebracht.",
 			"NOTHING_DUE": "Er is geen abonnement aan de beurt.",
 			"MORE": "Alleen de eerste {{ count }} worden getoond. Start voor de rest nog een ronde.",
 			"START": {
 				"BUTTON": "Ronde starten",
-				"TITLE": "Factureringsronde starten",
-				"MESSAGE": "Abonnementen om in rekening te brengen of te beëindigen: {{ count }}. Totaal: {{ totals }}."
+				"TITLE": "Factureringsronde starten"
 			},
 			"STARTED": "De ronde is gestart. Het is de eerste in de lijst hieronder.",
 			"STARTED_UNSEEN": "De ronde is gestart. Bij de abonnementen ziet u wat er in rekening is gebracht.",

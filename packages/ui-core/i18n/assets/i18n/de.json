@@ -4728,14 +4728,14 @@
 			"HINT": "Ein Lauf rechnet jedes fällige Abonnement ab. Sehen Sie zuerst nach, was er tun würde, und starten Sie ihn dann.",
 			"PREVIEW": "Vorschau",
 			"PREVIEW_OF": "Fällig bis {{ date }}",
-			"SUMMARY": "Abzurechnen oder zu beenden: {{ count }}. Summe: {{ totals }}.",
+			"SUMMARY": "Abonnements im Lauf: {{ count }}. Würden fehlschlagen: {{ failures }}. Summe: {{ totals }}.",
+			"RESUMES": "Die Pause endet mit dem Lauf",
 			"NOTHING_TO_DO": "Hier kann im Moment nichts abgerechnet werden.",
 			"NOTHING_DUE": "Kein Abonnement ist fällig.",
 			"MORE": "Nur die ersten {{ count }} werden angezeigt. Starten Sie für die übrigen einen weiteren Lauf.",
 			"START": {
 				"BUTTON": "Lauf starten",
-				"TITLE": "Abrechnungslauf starten",
-				"MESSAGE": "Abzurechnende oder zu beendende Abonnements: {{ count }}. Summe: {{ totals }}."
+				"TITLE": "Abrechnungslauf starten"
 			},
 			"STARTED": "Der Lauf ist gestartet. Er steht in der Liste unten an erster Stelle.",
 			"STARTED_UNSEEN": "Der Lauf ist gestartet. An den Abonnements sehen Sie, was er abgerechnet hat.",

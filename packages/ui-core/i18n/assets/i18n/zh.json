@@ -5259,14 +5259,14 @@
 			"HINT": "一次运行会对所有到期的订阅计费。请先查看它会做什么，然后再开始。",
 			"PREVIEW": "预览",
 			"PREVIEW_OF": "截至 {{ date }} 到期",
-			"SUMMARY": "待计费或结束：{{ count }}。合计：{{ totals }}。",
+			"SUMMARY": "本次运行的订阅：{{ count }}。会失败：{{ failures }}。合计：{{ totals }}。",
+			"RESUMES": "本次运行会结束其暂停",
 			"NOTHING_TO_DO": "目前没有可计费的内容。",
 			"NOTHING_DUE": "没有到期的订阅。",
 			"MORE": "仅显示前 {{ count }} 个。其余的请再运行一次。",
 			"START": {
 				"BUTTON": "开始运行",
-				"TITLE": "开始计费运行",
-				"MESSAGE": "待计费或结束的订阅：{{ count }}。合计：{{ totals }}。"
+				"TITLE": "开始计费运行"
 			},
 			"STARTED": "运行已开始。它是下方列表中的第一项。",
 			"STARTED_UNSEEN": "运行已开始。各订阅中会显示计费结果。",

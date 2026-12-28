@@ -51,6 +51,20 @@ export function statusTone(kind: StatusKind, status: string): StatusTone {
 	return (TONES[kind] as Record<string, StatusTone>)[status] ?? 'quiet';
 }
 
+/**
+ * The day of the next bill as far as the subscription itself tells it. The API keeps a day also for one that is paused,
+ * waits to be activated or ends before it: a run then does something else on that day, or nothing.
+ */
+export function nextBillOf(
+	subscription: Pick<ISubscription, 'status' | 'metadata' | 'currentPeriodEnd' | 'nextBillingAt'>
+): string | null {
+	const { status, metadata, currentPeriodEnd, nextBillingAt } = subscription;
+	if (!nextBillingAt) return null;
+	if (status !== 'ACTIVE' && !(status === 'PENDING' && metadata?.trialEndsAt)) return null;
+	const end = new Date(currentPeriodEnd ?? nextBillingAt).getTime();
+	return endsWithPeriod(subscription) && end <= new Date(nextBillingAt).getTime() ? null : nextBillingAt;
+}
+
 /** The date that says more about a state than its word: when it ends, when a pause or a trial is over. */
 export function stateNote(
 	subscription: Pick<ISubscription, 'status' | 'metadata' | 'currentPeriodEnd' | 'pausedUntil'>,

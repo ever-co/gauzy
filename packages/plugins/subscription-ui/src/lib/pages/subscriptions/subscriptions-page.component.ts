@@ -7,7 +7,7 @@ import { debounceTime, Subject, switchMap } from 'rxjs';
 import { ID, IPagination } from '@gauzy/contracts';
 import { pageRead } from '../../common/page-read';
 import { pagedList } from '../../common/paged-list';
-import { stateNote } from '../../common/subscription-status';
+import { nextBillOf, stateNote } from '../../common/subscription-status';
 import { SubscriptionNoticeComponent } from '../../components/shared/subscription-notice.component';
 import { SubscriptionPagerComponent } from '../../components/shared/subscription-pager.component';
 import { SubscriptionPickerComponent } from '../../components/shared/subscription-picker.component';
@@ -46,6 +46,7 @@ export class SubscriptionsPageComponent {
 	protected readonly home = SUBSCRIPTIONS_LINK;
 	protected readonly statuses = SUBSCRIPTION_STATUSES;
 	protected readonly noteOf = stateNote;
+	protected readonly nextBillOf = nextBillOf;
 
 	protected readonly status = signal('');
 	protected readonly planId = signal<ID | null>(null);
