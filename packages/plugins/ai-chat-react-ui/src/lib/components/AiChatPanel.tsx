@@ -46,6 +46,7 @@ import { useChatTooltips } from '../use-chat-tooltips';
 import { chatTheme } from '../chat-theme';
 import { chatMarkdownCss } from '../chat-markdown-css';
 import { acquireAiChatSession, chatSessionScope, newConversationId, releaseChangedSession } from './ai-chat-session';
+import { activeChatHeaders, ChatSessionChanged } from './chat-request';
 
 /**
  * What the docs upload endpoint answers with (the slice this panel reads).
@@ -146,7 +147,7 @@ function ScopedAiChatPanel({ store, scope }: { store: Store; scope: string }) {
 
 	const authHeaders = useCallback((): Record<string, string> => {
 		// A deferred callback from a discarded panel must never pick up the next session's headers.
-		if (chatSessionScope(store) !== scope) throw new DOMException('Chat session changed', 'AbortError');
+		if (chatSessionScope(store) !== scope) throw new ChatSessionChanged();
 		return {
 			Authorization: `Bearer ${store.token}`,
 			...(store.tenantId ? { 'Tenant-Id': store.tenantId } : {}),
@@ -819,9 +820,11 @@ function ScopedAiChatPanel({ store, scope }: { store: Store; scope: string }) {
 	const conversationsUrl = `${environment.API_BASE_URL}/api/ai-chat/conversations`;
 
 	const openHistory = useCallback(() => {
+		const headers = activeChatHeaders(authHeaders);
+		if (!headers) return;
 		setShowHistory(true);
 		setHistoryLoading(true);
-		fetch(conversationsUrl, { headers: authHeaders() })
+		fetch(conversationsUrl, { headers })
 			.then((response) => (response.ok ? response.json() : []))
 			.then((items) => setHistory(Array.isArray(items) ? items : (items?.items ?? [])))
 			.catch(() => setHistory([]))
@@ -832,7 +835,9 @@ function ScopedAiChatPanel({ store, scope }: { store: Store; scope: string }) {
 
 	const handleSelectConversation = useCallback(
 		(id: string) => {
-			fetch(`${conversationsUrl}/${id}`, { headers: authHeaders() })
+			const headers = activeChatHeaders(authHeaders);
+			if (!headers) return;
+			fetch(`${conversationsUrl}/${id}`, { headers })
 				.then((response) => (response.ok ? response.json() : null))
 				.then((conversation) => {
 					if (!conversation) return;
@@ -849,7 +854,9 @@ function ScopedAiChatPanel({ store, scope }: { store: Store; scope: string }) {
 
 	const handleDeleteConversation = useCallback(
 		(id: string) => {
-			fetch(`${conversationsUrl}/${id}`, { method: 'DELETE', headers: authHeaders() })
+			const headers = activeChatHeaders(authHeaders);
+			if (!headers) return;
+			fetch(`${conversationsUrl}/${id}`, { method: 'DELETE', headers })
 				.then((response) => {
 					// Keep the item in the list if the server refused the delete.
 					if (!response.ok) return;

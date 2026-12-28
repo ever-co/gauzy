@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { acquireAiChatSession, chatSessionScope, releaseChangedSession } from './ai-chat-session';
+import { activeChatHeaders, ChatSessionChanged } from './chat-request';
 
 jest.mock('@ai-sdk/react', () => ({
 	Chat: class {
@@ -18,6 +19,18 @@ function open(store: Parameters<typeof chatSessionScope>[0]) {
 
 describe('AI chat session scope', () => {
 	afterEach(() => releaseChangedSession(null));
+
+	it('only cancels a stale chat request and propagates other header failures', () => {
+		const headers = { 'Organization-Id': 'A' };
+		expect(activeChatHeaders(() => headers)).toBe(headers);
+		const read = (error: Error) => () => {
+			throw error;
+		};
+		expect(activeChatHeaders(read(new ChatSessionChanged()))).toBeUndefined();
+		for (const error of [new Error('Store unavailable'), new DOMException('Other operation', 'AbortError')]) {
+			expect(() => activeChatHeaders(read(error))).toThrow(error);
+		}
+	});
 
 	it('keeps ongoing conversations when moving between panels for the same organization', () => {
 		const docked = open(organization('A'));

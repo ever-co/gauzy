@@ -164,8 +164,17 @@ describe('Conversation history follows the active organization', () => {
 		active = orgB;
 		const b = await service.prepareTurn(id, currentHistoryOwner());
 		await service.saveTurn({ ...b, messages: transcript('First') });
-		await expect(service.saveTurn({ ...a, messages: transcript('Late') })).rejects.toThrow();
+		await expect(service.saveTurn({ ...a, messages: transcript('Late') })).rejects.toMatchObject({
+			status: 409,
+			message: 'Conversation could not be created.'
+		});
 		expect((await controller.findById(id)).messages).toEqual(transcript('First'));
+	});
+
+	it('preserves unrelated database failures during insertion', async () => {
+		const failure = new Error('Storage unavailable');
+		jest.spyOn(service.typeOrmAiChatConversationRepository, 'insert').mockRejectedValueOnce(failure);
+		await expect(service.saveTurn({ ...currentHistoryOwner(), messages: transcript('A') })).rejects.toBe(failure);
 	});
 
 	it('refuses a stale conversation before starting a model stream', async () => {

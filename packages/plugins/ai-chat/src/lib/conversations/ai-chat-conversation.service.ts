@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { IsNull } from 'typeorm';
-import { TenantAwareCrudService } from '@gauzy/core';
+import { isUniqueViolation, TenantAwareCrudService } from '@gauzy/core';
 import { AiChatConversation } from './ai-chat-conversation.entity';
 import { MikroOrmAiChatConversationRepository } from './repositories/mikro-orm-ai-chat-conversation.repository';
 import { TypeOrmAiChatConversationRepository } from './repositories/type-orm-ai-chat-conversation.repository';
@@ -172,19 +172,33 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 			);
 			if (result.affected !== 1) throw new NotFoundException();
 		} else {
-			const { userId, tenantId, organizationId } = input;
-			await repository.insert(
-				repository.create({
-					id,
-					userId,
-					tenantId,
-					...(organizationId ? { organizationId } : {}),
-					title: title ?? this.deriveTitle(input.messages),
-					messages
-				})
-			);
+			await this.insertTurn(input, id, title ?? this.deriveTitle(input.messages), messages);
 		}
 		return { id };
+	}
+
+	private async insertTurn(
+		{ userId, tenantId, organizationId }: HistoryOwner,
+		id: string,
+		title: string,
+		messages: string
+	) {
+		const repository = this.typeOrmAiChatConversationRepository;
+		const row = repository.create({
+			id,
+			userId,
+			tenantId,
+			...(organizationId ? { organizationId } : {}),
+			title,
+			messages
+		});
+		try {
+			await repository.insert(row);
+		} catch (error) {
+			// A second stream could have claimed the UUID since prepareTurn. Never retry as an update.
+			if (isUniqueViolation(error)) throw new ConflictException('Conversation could not be created.');
+			throw error;
+		}
 	}
 
 	/** Hard-delete only the caller's row in the same organization or personal history. */
