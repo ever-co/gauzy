@@ -59,7 +59,8 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 	}
 
 	/**
-	 * Deletes contact details, and with them the `websiteDomain` of the organization contact they belong to.
+	 * Deletes contact details, and with them the `websiteDomain` of the organization contact they belong to. Both or
+	 * neither: once the details are gone, a repeated delete finds no contact to clear the domain of.
 	 *
 	 * @param criteria The id of the details, or the conditions they satisfy.
 	 * @param options Further conditions, passed to the base method unchanged.
@@ -69,17 +70,15 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 		criteria: string | FindOptionsWhere<Contact>,
 		options?: LegacyFindOneOptions<Contact>
 	): Promise<DeleteResult> {
-		// Read first: the foreign key empties the `contactId` of the owner, and nothing leads to it after that
-		const owner = typeof criteria === 'string' ? await this.ownerOf(criteria) : null;
-		const result = await super.delete(criteria, options);
-		if (owner) {
-			await this.writeWebsiteDomain(owner.id, null, null);
+		if (typeof criteria !== 'string') {
+			return await super.delete(criteria, options);
 		}
-		return result;
+		return await this.inTransaction((service) => service.deleteWithDomain(criteria, options));
 	}
 
 	/**
-	 * Soft-deletes contact details. Their website is not read any more, so no contact is compared by it.
+	 * Soft-deletes contact details. Their website is not read any more, so no contact is compared by it. Both or
+	 * neither, as for a delete.
 	 *
 	 * @param id The id of the details.
 	 * @param options Find options, passed to the base method unchanged.
@@ -87,9 +86,7 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 	 * @returns The soft-deleted details.
 	 */
 	override async softRemove(id: ID, options?: IFindOneOptions<Contact>, saveOptions?: SaveOptions): Promise<Contact> {
-		const contact = await super.softRemove(id, options, saveOptions);
-		await this.keepWebsiteDomain(id);
-		return contact;
+		return await this.inTransaction((service) => service.softRemoveWithDomain(id, options, saveOptions));
 	}
 
 	/**
@@ -108,6 +105,51 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 		const contact = await super.softRecover(id, options, saveOptions);
 		await this.keepWebsiteDomain(id);
 		return contact;
+	}
+
+	/** The delete and the domain it clears, on the repositories `this` carries (see `inTransaction`). */
+	private async deleteWithDomain(id: ID, options?: LegacyFindOneOptions<Contact>): Promise<DeleteResult> {
+		// Read first: the foreign key empties the `contactId` of the owner, and nothing leads to it after that
+		const owner = await this.ownerOf(id);
+		const result = await super.delete(id, options);
+		if (owner) {
+			await this.writeWebsiteDomain(owner.id, null, null);
+		}
+		return result;
+	}
+
+	/** The soft delete and the domain it clears, on the repositories `this` carries (see `inTransaction`). */
+	private async softRemoveWithDomain(
+		id: ID,
+		options?: IFindOneOptions<Contact>,
+		saveOptions?: SaveOptions
+	): Promise<Contact> {
+		const contact = await super.softRemove(id, options, saveOptions);
+		const owner = await this.ownerOf(id);
+		if (owner) {
+			await this.writeWebsiteDomain(owner.id, id, null);
+		}
+		return contact;
+	}
+
+	/**
+	 * Runs `work` in one transaction on the ORM the installation runs. On TypeORM it gets a view of this service whose
+	 * repository is the transaction's. On MikroORM the repositories follow the transaction on their own.
+	 *
+	 * @param work The writes, run on the service it is given.
+	 * @returns What the writes answered.
+	 */
+	private async inTransaction<R>(work: (service: ContactService) => Promise<R>): Promise<R> {
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return await this.mikroOrmRepository.getEntityManager().transactional(() => work(this));
+		}
+		return await this.typeOrmRepository.manager.transaction(async (manager) => {
+			// A view, not a copy: every other member is this service's own, read through the prototype
+			const service: ContactService = Object.create(this, {
+				typeOrmRepository: { value: manager.getRepository(Contact), configurable: true }
+			});
+			return await work(service);
+		});
 	}
 
 	/**

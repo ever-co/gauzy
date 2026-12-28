@@ -67,12 +67,15 @@ describe('The columns the CRM keeps on existing records', () => {
 	let orm: MikroORM;
 	let loaded: any;
 
-	/** A service of one request: MikroORM reads and writes through a context of its own. */
+	/**
+	 * A service of one request: MikroORM reads and writes through a context of its own. It follows a transaction the
+	 * service opens, as the entity manager of the application does and a fork by default does not.
+	 */
 	const serviceOf = (name: 'Contact' | 'Deal' | 'OrganizationContact') => (ormType: OrmType) => {
 		const { entity, Service, TypeOrmRepository, MikroOrmRepository } = loaded[name];
 		const service = new Service(
 			new TypeOrmRepository(dataSource.getRepository(entity)),
-			new MikroOrmRepository(orm.em.fork(), entity)
+			new MikroOrmRepository(orm.em.fork({ useContext: true }), entity)
 		);
 		Object.defineProperty(service, 'ormType', { value: ormType });
 		return service;
@@ -420,6 +423,31 @@ describe('The columns the CRM keeps on existing records', () => {
 			expect(row.contactId).toBeNull();
 			expect(row.updatedAt).not.toBe(stamp);
 		});
+
+		it.each(['delete', 'softRemove'] as const)(
+			'are undone with a %s that fails halfway, so that it can be repeated',
+			async (method) => {
+				const { id, contactId } = await storedContact({ websiteDomain: 'mill.example' });
+				const live = () =>
+					dataSource.query(`SELECT "id" FROM "contact" WHERE "id" = ? AND "deletedAt" IS NULL`, [contactId]);
+				await dataSource.query(
+					`CREATE TRIGGER "refuse_domain" BEFORE UPDATE OF "websiteDomain" ON "organization_contact"
+						BEGIN SELECT RAISE(ABORT, 'refused'); END`
+				);
+				try {
+					await expect(details(ormType)[method](contactId)).rejects.toThrow('refused');
+				} finally {
+					await dataSource.query(`DROP TRIGGER "refuse_domain"`);
+				}
+				expect(await live()).toHaveLength(1);
+				expect((await keysOf(id)).websiteDomain).toBe('mill.example');
+
+				await details(ormType)[method](contactId);
+
+				expect(await live()).toHaveLength(0);
+				expect((await keysOf(id)).websiteDomain).toBeNull();
+			}
+		);
 
 		it('keep the website when the delete removes nothing', async () => {
 			const own = await storedContact({ websiteDomain: 'mill.example' });
