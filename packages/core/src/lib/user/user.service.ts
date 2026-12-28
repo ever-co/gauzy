@@ -62,6 +62,7 @@ import { Employee } from '../core/entities/internal';
 import { validateUserDeletion } from './default-protected-users';
 import { assertUiPreferencesSize, mergeUiPreferences, sanitizeUiPreferencesPatch } from './ui-preferences.util';
 import { isEmailAddressChange, UNCONFIRMED_EMAIL_STATE } from './email-change.util';
+import { assertNotAnotherSuperAdmin, isCallerKeptFromSuperAdmins } from './super-admin-access';
 import { isAvatarRemoval } from './user-avatar';
 import { isPlaceholderImageUrl } from '../placeholder-image/placeholder-image-url';
 import { UserEmailChangedEvent } from './events/user-email-changed.event';
@@ -1646,16 +1647,12 @@ export class UserService extends TenantAwareCrudService<User> {
 	 */
 	private async assertMayRemoveAccount(userId: ID): Promise<void> {
 		const isOwnAccount = RequestContext.currentUserId() === userId;
-		const isSuperAdmin = RequestContext.hasRole(RolesEnum.SUPER_ADMIN);
-		const mayEditSuperAdmins = isSuperAdmin || RequestContext.hasPermission(PermissionsEnum.SUPER_ADMIN_EDIT);
-		if (isOwnAccount || mayEditSuperAdmins) {
+		if (isOwnAccount || !isCallerKeptFromSuperAdmins()) {
 			return;
 		}
 		// A soft-deleted account too: restoring one gives its access back.
 		const user = await this.findOneByIdString(userId, { relations: { role: true }, withDeleted: true });
-		if (user.role?.name === RolesEnum.SUPER_ADMIN) {
-			throw new ForbiddenException('Only a Super Admin can remove or restore the account of a Super Admin.');
-		}
+		assertNotAnotherSuperAdmin(user, 'Only a Super Admin can remove or restore the account of a Super Admin.');
 	}
 
 	/** Soft-deletes an account, see `assertMayRemoveAccount`. */
