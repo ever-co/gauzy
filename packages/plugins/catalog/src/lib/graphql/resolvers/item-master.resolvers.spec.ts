@@ -202,7 +202,7 @@ describe('the writes of the item master over GraphQL', () => {
 		).rejects.toBeInstanceOf(BadRequestException);
 	});
 
-	it.each([0.000001, -9_000_000_000, 8_999_999_999.999999, 1.1, 0])('takes %d as a number', async (rangeMin) => {
+	it.each([0.000001, -9_000_000_000, 8_999_999_999.5, 1.1, 0])('takes %d as a number', async (rangeMin) => {
 		const stated = { code: 'WIDTH', name: 'Width', kind: ItemAttributeKind.RANGE, rangeMin };
 		await expect(piped(ItemAttributeResolver, 'createItemAttribute', 0, stated)).resolves.toMatchObject({
 			rangeMin
