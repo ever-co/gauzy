@@ -66,8 +66,11 @@ export class TenantPermissionGuard extends TenantBaseGuard implements CanActivat
 			return isAuthorized;
 		}
 
-		// Check for super admin role
-		if (env.allowSuperAdminRole && RequestContext.hasRoles([RolesEnum.SUPER_ADMIN])) {
+		// What a contributor (`AUTHORIZATION_STATE_CONTRIBUTORS`) made of the caller's permissions: not in the role's rows.
+		const contribution = RequestContext.currentUser()?.permissionContribution;
+
+		// Check for super admin role. One held to fewer permissions is judged by those.
+		if (env.allowSuperAdminRole && !contribution?.ceiling && RequestContext.hasRoles([RolesEnum.SUPER_ADMIN])) {
 			return true;
 		}
 
@@ -114,9 +117,8 @@ export class TenantPermissionGuard extends TenantBaseGuard implements CanActivat
 			permissions = reachableByEmbed;
 		}
 
-		// What a contributor (`AUTHORIZATION_STATE_CONTRIBUTORS`) made of the caller's permissions is not in the role's
-		// rows: the query below is asked about those within the ceiling alone, and not at all about one it added.
-		const contribution = RequestContext.currentUser()?.permissionContribution;
+		// The query below is asked about the permissions within the contributed ceiling alone, and not at all about one a
+		// contributor added.
 		if (contribution && isNotEmpty(permissions)) {
 			const reachable = withinCeiling(permissions, contribution.ceiling);
 			if (isEmpty(reachable)) {

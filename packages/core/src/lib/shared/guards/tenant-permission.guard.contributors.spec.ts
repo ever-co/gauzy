@@ -1,6 +1,7 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
+import { environment as env } from '@gauzy/config';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../../core/context';
 import { IPermissionContribution } from '../../core/context/types';
@@ -97,6 +98,25 @@ describe('TenantPermissionGuard and a contributed authorization state', () => {
 		await expect(guard.canActivate(routeNeeding(INVOICES_VIEW, INVOICES_EDIT))).resolves.toBe(false);
 
 		expect(checkRolePermission).toHaveBeenCalledWith(TENANT_ID, ROLE_ID, [INVOICES_VIEW]);
+	});
+
+	describe('for a super admin, whom the installation exempts', () => {
+		const exemption = env as { allowSuperAdminRole?: boolean };
+		const configured = exemption.allowSuperAdminRole;
+
+		beforeEach(() => (exemption.allowSuperAdminRole = true));
+		afterEach(() => (exemption.allowSuperAdminRole = configured));
+
+		it.each([
+			['nothing was contributed', undefined, true],
+			['a permission was added', { added: [INVOICES_VIEW], ceiling: null }, true],
+			['a ceiling leaves the permission out', { added: [], ceiling: [ORG_TEAM_VIEW] }, false]
+		])('when %s', async (_what, contribution: IPermissionContribution | undefined, allowed) => {
+			const { guard } = guardOver([], contribution);
+			jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(true);
+
+			await expect(guard.canActivate(routeNeeding(INVOICES_EDIT))).resolves.toBe(allowed);
+		});
 	});
 
 	it('decides about any other permission as before for a user somebody contributed to', async () => {
