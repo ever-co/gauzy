@@ -194,9 +194,10 @@ export class InboundEmailService {
 			});
 		}
 
-		// Gate 5 — per-message size cap.
-		const messageBytes =
-			message.sizeBytes ?? message.attachments.reduce((sum, attachment) => sum + attachment.sizeBytes, 0);
+		// Gate 5 — per-message size cap. The relay states a size; the attachments it delivered are what is stored, so a
+		// stated size can raise the measure and never lower it.
+		const attachmentBytes = message.attachments.reduce((sum, attachment) => sum + attachment.content.length, 0);
+		const messageBytes = Math.max(message.sizeBytes ?? 0, attachmentBytes);
 		if (messageBytes > config.inboundMaxMessageBytes) {
 			throw new PayloadTooLargeException({
 				message: `The message exceeds the ${config.inboundMaxMessageBytes}-byte inbound cap`,
