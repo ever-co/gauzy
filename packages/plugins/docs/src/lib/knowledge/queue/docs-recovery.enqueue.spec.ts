@@ -12,6 +12,7 @@
  * service under test is real.
  */
 jest.mock('@gauzy/scheduler', () => ({ ScheduledJob: () => () => undefined }));
+jest.mock('@gauzy/config', () => ({ isSqlite: () => false, isBetterSqlite3: () => false }));
 jest.mock('../../entities/document.entity', () => ({ Document: class {} }));
 jest.mock('../../repositories/type-orm-document.repository', () => ({ TypeOrmDocumentRepository: class {} }));
 jest.mock('../../repositories/type-orm-document-index-state.repository', () => ({
@@ -127,5 +128,61 @@ describe('DocsRecoveryService — re-enqueue job ids', () => {
 		expect(secondSweep).toHaveLength(2);
 		expect(secondSweep[0]).not.toBe(firstSweep[0]);
 		expect(secondSweep[1]).not.toBe(firstSweep[1]);
+	});
+
+	describe('a file whose extraction never comes to an end', () => {
+		/** The row as the database holds it, with the updates of the sweep applied to it. */
+		const stuckRow = (overrides: Record<string, unknown> = {}) =>
+			candidate(
+				{ status: DocumentStatusEnum.PROCESSING, version: 1, metadata: { ai: 'kept' }, ...overrides },
+				31
+			);
+
+		/** A sweep, then the run it queued: it marks the row as started and ends the process. */
+		const sweepAndRun = async (row: any) => {
+			const { service, enqueue, documentRepository } = buildService([row]);
+			await service.runScan('reconcile');
+			for (const [, patch] of documentRepository.update.mock.calls) {
+				Object.assign(row, patch);
+				row.metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata;
+			}
+			const isQueued = enqueue.mock.calls.length > 0;
+			if (isQueued) {
+				row.updatedAt = new Date(row.updatedAt.getTime() + 1_000);
+			}
+			return isQueued;
+		};
+
+		it('is restarted five times, then marked as failed', async () => {
+			const row = stuckRow();
+			const queued: boolean[] = [];
+
+			for (let sweep = 0; sweep < 6; sweep++) {
+				queued.push(await sweepAndRun(row));
+			}
+
+			expect(queued).toEqual([true, true, true, true, true, false]);
+			expect(row.status).toBe(DocumentStatusEnum.FAILED);
+			expect(row.metadata).toEqual({ ai: 'kept' });
+		});
+
+		it('CONTROL: a job that waits in the queue is not counted as a run, and the row keeps its age', async () => {
+			const row = stuckRow();
+			const updatedAt = row.updatedAt;
+
+			for (let sweep = 0; sweep < 10; sweep++) {
+				expect(await sweepAndRun(row)).toBe(true);
+				row.updatedAt = updatedAt;
+			}
+
+			expect(row.status).toBe(DocumentStatusEnum.PROCESSING);
+		});
+
+		it('a new version of the file starts with a full set of runs', async () => {
+			const row = stuckRow({ metadata: { recovery: { version: 1, runStartedAt: '', runs: 5 } }, version: 2 });
+
+			expect(await sweepAndRun(row)).toBe(true);
+			expect(row.metadata.recovery.runs).toBe(1);
+		});
 	});
 });

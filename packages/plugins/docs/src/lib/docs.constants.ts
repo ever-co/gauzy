@@ -315,6 +315,7 @@ export const DOCS_FEATURE_DISABLED_PARK_DELAY_MS = 900_000; // 15 minutes
 export const DOCS_RECOVERY_STARTUP_DELAY_MS = 15_000; // settle delay after boot
 export const DOCS_RECOVERY_UPLOADED_STALE_MINUTES = 5; // UPLOADED older than this with no job → re-enqueue
 export const DOCS_RECOVERY_FAILED_AFTER_HOURS = 24; // PROCESSING stuck longer than this → FAILED
+export const DOCS_RECOVERY_MAX_RUNS = 5; // PROCESSING restarted this often without an end → FAILED
 
 /**
  * Namespace prefix for the org-defaults settings persisted as `tenant_setting` rows

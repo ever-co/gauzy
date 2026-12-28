@@ -4,7 +4,8 @@ import { classifyRecoveryAction, IRecoveryThresholds } from './docs-recovery.pre
 const thresholds: IRecoveryThresholds = {
 	uploadedStaleMinutes: 5,
 	stuckThresholdMinutes: 30,
-	failAfterHours: 24
+	failAfterHours: 24,
+	maxRecoveryRuns: 5
 };
 
 const now = new Date('2026-08-07T12:00:00.000Z');
