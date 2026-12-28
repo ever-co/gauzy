@@ -126,4 +126,16 @@ describe('InvoicePaymentsComponent', () => {
 		expect(instance.leftToPay).toBe(0);
 		expect(instance.barWidth).toBe(100);
 	});
+
+	it.each([0, 0.004])('shows an invoice of %s as paid, not as NaN%% or Infinity%%', async (total) => {
+		const instance = await component([]);
+
+		for (const amounts of [[], [0.01]]) {
+			invoices.getById.mockResolvedValueOnce({ ...invoiceWith(amounts), totalValue: total });
+			await instance.getInvoice();
+
+			expect(instance.barWidth).toBe(100);
+			expect(instance.leftToPay).toBe(0);
+		}
+	});
 });
