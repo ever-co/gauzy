@@ -2,13 +2,24 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createRequire } from 'module';
 import { dirname, isAbsolute, join } from 'path';
 import { pathToFileURL } from 'url';
-import { DocsTransientError, isTransientError } from '../errors';
+import { MessageChannel } from 'worker_threads';
+import { DocsPermanentError, DocsTransientError, isTransientError } from '../errors';
 
 /** Render scale for OCR/thumbnail rasterization — 150 DPI against the PDF's 72 dpi user space. */
 export const PDF_RASTER_DPI = 150;
 
 /** Longest side a rendered page is allowed to reach, in pixels (memory fuse per page). */
 export const PDF_RASTER_MAX_PX = 2200;
+
+/** How long drawing the pages of one PDF may take. A page takes a second or two. */
+export const PDF_RASTER_TIME_LIMIT_MS = 5 * 60_000;
+
+/** The parsing half of pdf.js at the other end of a message port, for one document. */
+interface IPdfParser {
+	/** pdf.js's `PDFWorker` for that port. */
+	worker: unknown;
+	close: () => void;
+}
 
 /** What `getDocument` hands back: the document promise, and the task that releases it. */
 interface IPdfLoadingTask {
@@ -20,6 +31,8 @@ interface IPdfLoadingTask {
 interface IPdfRenderer {
 	pdfjs: { getDocument: (options: Record<string, unknown>) => IPdfLoadingTask };
 	createCanvas: (width: number, height: number) => any;
+	/** Absent when this pdf.js cannot be used through a port: it then parses without a pause. */
+	openParser?: () => IPdfParser;
 	/**
 	 * Extra `getDocument` options: `standardFontDataUrl` / `cMapUrl` resolved inside the chosen
 	 * `pdfjs-dist`, and the `CanvasFactory` that keeps pdf.js on our canvas copy.
@@ -95,9 +108,15 @@ export class PdfRasterizerService {
 	 * @param maxPages Maximum pages to render (>= 1). Remaining pages are reported through
 	 *                 `pageCount` so the caller can emit an honest truncation note.
 	 * @returns The rendered pages, or `null` when no renderer is available in this process.
+	 * @param timeLimitMs How long it may take.
 	 * @throws DocsTransientError when the renderer itself fails mid-run (a retry may succeed).
+	 * @throws DocsPermanentError when the time ran out.
 	 */
-	public async renderPages(buffer: Buffer, maxPages: number): Promise<IPdfRasterResult | null> {
+	public async renderPages(
+		buffer: Buffer,
+		maxPages: number,
+		timeLimitMs = PDF_RASTER_TIME_LIMIT_MS
+	): Promise<IPdfRasterResult | null> {
 		const renderer = await this.loadRenderer();
 		if (!renderer) {
 			return null;
@@ -105,6 +124,13 @@ export class PdfRasterizerService {
 
 		let document: any;
 		let loadingTask: IPdfLoadingTask | undefined;
+		const parser = renderer.openParser?.();
+		let isTimedOut = false;
+		const timer = setTimeout(() => {
+			isTimedOut = true;
+			// Ends the parsing and the drawing, which then reject.
+			loadingTask?.destroy?.()?.catch(() => undefined);
+		}, timeLimitMs);
 		try {
 			loadingTask = renderer.pdfjs.getDocument({
 				// A standalone copy: pdf.js resolves offsets against `bytes.buffer`, and a
@@ -122,7 +148,8 @@ export class PdfRasterizerService {
 				// missing*. A thumbnail would look blank and OCR would transcribe nothing,
 				// with no error anywhere. The data ships inside `pdfjs-dist`; these point at
 				// it on disk (local paths — still zero network access).
-				...renderer.assetOptions
+				...renderer.assetOptions,
+				...(parser && { worker: parser.worker })
 			});
 			document = await loadingTask.promise;
 		} catch (error) {
@@ -136,6 +163,8 @@ export class PdfRasterizerService {
 			} catch {
 				// Cleanup only.
 			}
+			clearTimeout(timer);
+			parser?.close();
 			return null;
 		}
 
@@ -148,6 +177,9 @@ export class PdfRasterizerService {
 				pages.push(await this.renderPage(renderer, document, pageNumber));
 			}
 		} catch (error) {
+			if (isTimedOut) {
+				throw new DocsPermanentError('This PDF takes too long to draw.', error);
+			}
 			if (isTransientError(error)) {
 				throw error;
 			}
@@ -167,6 +199,8 @@ export class PdfRasterizerService {
 			} catch {
 				// Cleanup is best-effort; the pages are already rendered.
 			}
+			clearTimeout(timer);
+			parser?.close();
 		}
 
 		return { pages, pageCount };
@@ -194,7 +228,10 @@ export class PdfRasterizerService {
 
 			const canvas = renderer.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
 			const context = canvas.getContext('2d');
-			await page.render({ canvas, canvasContext: context, viewport }).promise;
+			const drawing = page.render({ canvas, canvasContext: context, viewport });
+			// A turn for the rest of the process between two parts of the drawing.
+			drawing.onContinue = (next: () => void) => setImmediate(next);
+			await drawing.promise;
 
 			return Buffer.from(canvas.toBuffer('image/png'));
 		} finally {
@@ -251,6 +288,7 @@ export class PdfRasterizerService {
 			this.renderer = {
 				pdfjs: { getDocument: getDocument.bind(pdfjs) },
 				createCanvas: (width: number, height: number) => canvas.createCanvas(width, height),
+				openParser: await this.loadParser(pdfjs, pdfjsRoot),
 				assetOptions: {
 					...resolvePdfjsAssetOptions(pdfjsRoot),
 					CanvasFactory: createCanvasFactory(canvas)
@@ -265,6 +303,43 @@ export class PdfRasterizerService {
 			this.renderer = null;
 		}
 		return this.renderer;
+	}
+
+	/**
+	 * Puts a message port between the two halves of pdf.js. Without a worker thread it runs both in one go, so a page
+	 * whose graphics contain themselves many times over would hold the whole process, and no time limit could end it.
+	 * Messages of a port arrive in turns of their own.
+	 *
+	 * @returns What opens the port for one document, or `undefined` when this pdf.js does not offer it.
+	 */
+	private async loadParser(pdfjs: any, pdfjsRoot: string): Promise<(() => IPdfParser) | undefined> {
+		const PDFWorker = pdfjs.PDFWorker ?? pdfjs.default?.PDFWorker;
+		// The file pdf.js itself loads when it has no worker thread.
+		const parserModule: any = await importOptional(join(pdfjsRoot, 'legacy', 'build', 'pdf.worker.mjs')).catch(
+			() => undefined
+		);
+		const handler = parserModule?.WorkerMessageHandler ?? parserModule?.default?.WorkerMessageHandler;
+
+		if (typeof PDFWorker?.create !== 'function' || typeof handler?.initializeFromPort !== 'function') {
+			this.logger.debug('This pdf.js cannot be used through a message port.');
+			return undefined;
+		}
+
+		return () => {
+			const { port1, port2 } = new MessageChannel();
+			handler.initializeFromPort(port2);
+			port2.start();
+			const worker = PDFWorker.create({ port: port1 });
+			port1.start();
+			return {
+				worker,
+				close: () => {
+					worker.destroy();
+					port1.close();
+					port2.close();
+				}
+			};
+		};
 	}
 }
 
