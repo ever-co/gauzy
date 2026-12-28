@@ -323,6 +323,42 @@ describe('buildAttendanceDay: several pairs and breaks', () => {
 		});
 	});
 
+	describe('a missing check-out between the first in and the last out', () => {
+		const marks = [mark(IN, '08:00'), mark(OUT, '11:00'), mark(IN, '12:00'), mark(IN, '13:00'), mark(OUT, '16:00')];
+		const dayOf = (summing: ShiftSummingEnum, ...added: AttendanceMark[]) =>
+			build([...marks, ...added], { shift: shift('08:00', '16:00', { summing }) });
+		const missing = { code: Reason.MISSING_CHECK_OUT, at: at('12:00'), checkInId: 'IN 12:00' };
+
+		it('is named and changes nothing from the first in to the last out, whenever the check-out was', () => {
+			const day = dayOf(ShiftSummingEnum.FIRST_LAST);
+
+			expect(day).toMatchObject({ workedMinutes: 480, firstIn: at('08:00'), lastOut: at('16:00') });
+			expect(day.reasons).toContainEqual(missing);
+			for (const checkOut of ['12:01', '12:30', '12:59']) {
+				const completed = dayOf(ShiftSummingEnum.FIRST_LAST, mark(OUT, checkOut));
+
+				expect(completed.workedMinutes).toBe(day.workedMinutes);
+				expect(codesOf(completed)).not.toContain(Reason.MISSING_CHECK_OUT);
+			}
+		});
+
+		it('is named and counts as nothing pair by pair', () => {
+			const day = dayOf(ShiftSummingEnum.PAIRS);
+
+			expect(day).toMatchObject({ workedMinutes: 360 });
+			expect(day.reasons).toContainEqual(missing);
+		});
+	});
+
+	it('ends at the last known out when the check-out after it is missing, from the first in to the last out too', () => {
+		const day = build([mark(IN, '08:00'), mark(OUT, '11:00'), mark(IN, '12:00')], {
+			shift: shift('08:00', '16:00', { summing: ShiftSummingEnum.FIRST_LAST })
+		});
+
+		expect(day).toMatchObject({ workedMinutes: 180, lastOut: null });
+		expect(codesOf(day)).toContain(Reason.MISSING_CHECK_OUT);
+	});
+
 	it.each([
 		['a longer break than the unpaid one', '12:45', 495, 45, 0],
 		['a shorter one, topped up to the unpaid one', '12:20', 510, 30, 10]

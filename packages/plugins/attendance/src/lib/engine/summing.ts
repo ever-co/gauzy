@@ -24,7 +24,10 @@ export function workedSpans(
 	]);
 }
 
-/** One span from the start of the first to the end of the last. */
+/**
+ * One span from the start of the first to the end of the last. A check-out missing in between takes nothing off: the
+ * span is the same whenever it was.
+ */
 function envelopeOf(spans: readonly IMinuteSpan[]): IMinuteSpan[] {
 	const joined = joinSpans(spans);
 	return joined.length > 0 ? [{ from: joined[0].from, to: joined[joined.length - 1].to }] : [];
