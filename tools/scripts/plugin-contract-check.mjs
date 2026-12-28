@@ -586,17 +586,28 @@ for (const [table, owners] of declaredSomewhere) {
 	}
 }
 
-// The programme ships backend capability only. This repository does host user-interface plugin
-// packages for other features, so the rule is scoped to the packages declared above rather than to
-// everything that happens to sit under packages/plugins.
-// A plugin whose own specification asks for pages is named here.
-const UI_ALLOWED = new Set([
-	'purchasing' // packages/plugins/purchasing-ui, asked for by docs/specs/features/procurement
+// The programme ships backend capability only, except for the plugins whose specification under
+// docs/specs/features names a screen package: those may have one. This repository does host
+// user-interface plugin packages for other features, so the rule is scoped to the packages declared
+// above rather than to everything that happens to sit under packages/plugins.
+const WITH_SCREENS = new Set([
+	'catalog', // item-catalogue
+	'fulfillment', // delivery-and-shipping
+	'inventory', // warehouse-and-stock-movements
+	'order', // sales-order-management
+	'payment', // payments-and-collections, payment-gateways
+	'pricing', // pricing-and-promotions
+	'promotion', // pricing-and-promotions
+	'purchasing', // procurement
+	'returns', // delivery-and-shipping
+	'subscription', // subscription-billing
+	'tax', // tax-engine
+	'warehouse' // warehouse-and-stock-movements
 ]);
 for (const plugin of Object.keys(PLUGINS)) {
 	check(
 		`plugin-${plugin} has no user-interface package`,
-		UI_ALLOWED.has(plugin) || !existsSync(join(pluginsDir, `${plugin}-ui`)),
+		WITH_SCREENS.has(plugin) || !existsSync(join(pluginsDir, `${plugin}-ui`)),
 		`packages/plugins/${plugin}-ui exists`
 	);
 }
