@@ -21,7 +21,7 @@ export interface RedisConnectionSettings {
  *
  * A stated `REDIS_URL` is returned exactly as given. Otherwise the URL is put together from the host, the port and
  * the credentials. Both credentials are percent-encoded, because characters such as `@`, `:`, `/`, `#` and `%` have a
- * meaning of their own in a URL: left as they are, they break it or change the password that Redis receives. A
+ * meaning of their own in a URL: left as they are, they can break it or change the password that Redis receives. A
  * password without a user name is sent for the default user (`redis://:password@host:6379`).
  *
  * The result carries the password, so it must never be logged as it is.

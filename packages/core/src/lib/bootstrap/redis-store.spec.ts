@@ -62,7 +62,7 @@ describe('configureRedisSession boot logging', () => {
 
 /**
  * The URL used to be put together from the raw user name and password, so a password with a character that means
- * something in a URL (`@`, `/`, `#`, `%`) broke it: the sessions silently fell back to the memory of one process.
+ * something in a URL (such as `/` or `#`) broke it: the sessions fell back to the memory of one process.
  */
 describe('configureRedisSession credentials', () => {
 	const PASSWORD = 'p@ss:w/rd#1%';
