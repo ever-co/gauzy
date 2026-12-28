@@ -23,6 +23,7 @@ import { RequestContext } from '../core/context';
 import { Permissions } from '../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
+import { PROFILE_PASSWORD_MIN_LENGTH, assertPasswordLength } from '../password-hash/password-length';
 import { Candidate } from './candidate.entity';
 import { CandidateService } from './candidate.service';
 import {
@@ -389,6 +390,8 @@ export class CandidateResolver {
 	 * language of the request — so neither is a member here.
 	 */
 	private createPayload(input: ICreateCandidateInput): ICandidateCreateInput {
+		assertPasswordLength(input.password, PROFILE_PASSWORD_MIN_LENGTH);
+
 		return {
 			organizationId: input.organizationId,
 			user: { ...input.user },
