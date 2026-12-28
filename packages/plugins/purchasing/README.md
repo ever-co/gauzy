@@ -106,7 +106,7 @@ units back, or adjusts them, and reverses again.
 **A receipt, a further line and a reversal are each one transaction.** The
 orders they touch are locked first (always in id order), then the order lines'
 counters are claimed against their ceilings, the receipt and its lines written,
-the stock movements and put-aways posted — the port takes the caller's
+the stock movements and put-away moves posted — the port takes the caller's
 transaction and the ledger writes on it — and each order's status derived, all
 on that one transaction on the platform's relational connection (under either
 `DB_ORM`). A delivery or a reversal that stops part way, for whatever reason,
