@@ -80,6 +80,9 @@
   below zero is the outflow (with its corrections) less its consumptions. Stock that comes in with an exact value
   (a transfer, a return) keeps that value: where rounding cannot explain its unit cost, its layer takes the value
   divided by the quantity.
+  A transfer or a return can come in in parts: the hook gives `incomingCostOf` the quantity of
+  the outflow that came in before (`receivedBefore`), so the parts add up to its value.
+  A difference that a changed standard leaves in a key is never booked as rounding, however small: T10 revalues it.
 - [ ] **T8**. `ValuationMovementHook` bound to `STOCK_MOVEMENT_HOOKS`: layer, consumption and key value update in the
   movement transaction, the key quantity read from the movement's `quantityAfter` (item and location keys), the
   organization's level rows (organization keys), the lot and serial bundle entries, or, for a key with a dimension set,

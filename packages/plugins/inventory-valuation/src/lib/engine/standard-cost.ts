@@ -1,6 +1,6 @@
 import { DecimalString, StockCostOrigin, StockValuationLayerKind } from '@gauzy/contracts';
 import { ICostingMethod, IStockInflow, IStockOutflow } from './costing.types';
-import { minus, plus, roundUnitCost, roundingDifference, valueOf } from './rounding';
+import { isNegative, isPositive, minus, plus, roundUnitCost, valueOf, valueOnTopOf } from './rounding';
 import { pooledOutflow } from './pooled-outflow';
 import { ValuationDraft } from './valuation-draft';
 
@@ -11,8 +11,17 @@ function standardCostOf(movement: IStockInflow | IStockOutflow): DecimalString {
 		);
 	}
 
-	return roundUnitCost(movement.standardUnitCost);
+	const standardUnitCost = roundUnitCost(movement.standardUnitCost);
+
+	if (isNegative(standardUnitCost)) {
+		throw new Error(`STOCK_COSTING_NEGATIVE_COST: ${standardUnitCost} a unit cannot be a standard cost.`);
+	}
+
+	return standardUnitCost;
 }
+
+/** The quantity that is really there: none while outflows are uncovered. */
+const onHand = (quantity: DecimalString): DecimalString => (isPositive(quantity) ? quantity : '0');
 
 /**
  * Standard cost: stock is held, and leaves, at the standard effective at the movement's business time.
@@ -20,7 +29,8 @@ function standardCostOf(movement: IStockInflow | IStockOutflow): DecimalString {
  * An inflow is written at its actual cost, followed by a price variance layer that takes the difference to the standard
  * out of the stock again: received at 10.40 against a standard of 10.00, stock rises by 10.00 a unit and 0.40 a unit is
  * the variance. A change of the standard revalues the stock on hand separately; until it does, the difference stays in
- * the key's value.
+ * the key's value. That is why a movement books only the rounding it causes itself, and never the distance between the
+ * key's value and its quantity at the standard: the two cannot be told apart by their size.
  */
 export const standardCost: ICostingMethod = {
 	inflow(key, movement, options) {
@@ -38,20 +48,27 @@ export const standardCost: ICostingMethod = {
 		draft.settle(inLayerId, StockCostOrigin.STANDARD);
 
 		// Receipts are rounded one by one, so together they can differ from what the whole quantity is worth.
-		if (draft.openLayers.length > 0) {
-			const held = { value: draft.value, quantity, quantityBefore: quantity, unitCost: standardUnitCost };
-			draft.takeValue({ kind: StockValuationLayerKind.ROUNDING, costOrigin: StockCostOrigin.STANDARD }, [
-				{ inLayerId, value: roundingDifference(held, decimals) }
-			]);
-		}
+		const heldBefore = onHand(key.quantity);
+		const added = minus(onHand(quantity), heldBefore);
+		const rounding = minus(
+			valueOf(added, standardUnitCost, decimals),
+			valueOnTopOf(heldBefore, added, standardUnitCost, decimals)
+		);
+		draft.takeValue({ kind: StockValuationLayerKind.ROUNDING, costOrigin: StockCostOrigin.STANDARD }, [
+			{ inLayerId, value: rounding }
+		]);
 
 		return draft.finish(quantity, standardUnitCost);
 	},
 
-	outflow: (key, movement, options) =>
-		pooledOutflow(key, movement, options, {
-			unitCost: standardCostOf(movement),
+	outflow(key, movement, options) {
+		const unitCost = standardCostOf(movement);
+
+		return pooledOutflow(key, movement, options, {
+			unitCost,
+			heldValue: valueOf(key.quantity, unitCost, options.decimals),
 			origin: StockCostOrigin.STANDARD,
 			originBelowZero: StockCostOrigin.STANDARD
-		})
+		});
+	}
 };

@@ -1,6 +1,6 @@
 import { DecimalString, StockCostOrigin } from '@gauzy/contracts';
 import { IStockInflow } from './costing.types';
-import { roundUnitCost, shareOf, times } from './rounding';
+import { minus, plus, roundUnitCost, shareOf, times } from './rounding';
 
 /** Why stock comes in, which decides where its cost is read from. */
 export enum StockInflowKind {
@@ -14,13 +14,21 @@ export enum StockInflowKind {
 	OPENING = 'OPENING'
 }
 
+/** The outflow stock left with, corrections included, in positive figures: the transfer out or the original sale. */
+export interface ISourceOutflow {
+	quantity: DecimalString;
+	unitCost: DecimalString;
+	value: DecimalString;
+	/** How much of the quantity came in with earlier movements: a transfer or a return can arrive in parts. */
+	receivedBefore: DecimalString;
+}
+
 export interface IIncomingCostInput {
 	kind: StockInflowKind;
 	quantity: DecimalString;
 	/** The unit cost the document, production or a person gave, and the rate to the organization currency if it needs one. */
 	given?: { unitCost: DecimalString; rate?: DecimalString | null } | null;
-	/** The outflow the stock left with, corrections included, in positive figures: the transfer out or the original sale. */
-	outflow?: { quantity: DecimalString; unitCost: DecimalString; value: DecimalString } | null;
+	outflow?: ISourceOutflow | null;
 	/** The key's current unit cost. */
 	keyUnitCost: DecimalString;
 	/** The decimal places of the organization's currency. */
@@ -41,6 +49,17 @@ const ORIGIN_OF_OUTFLOW_COST: Partial<Record<StockInflowKind, StockCostOrigin>> 
 };
 
 /**
+ * The value a part of an outflow brings in: what the outflow is worth up to and including this part, less what it is
+ * worth up to it. So the parts add up to the outflow however many there are, and none of them needs to know what an
+ * earlier one was booked at.
+ */
+function valueOfPart(outflow: ISourceOutflow, quantity: DecimalString, decimals: number): DecimalString {
+	const upTo = (received: DecimalString) => shareOf(outflow.value, received, outflow.quantity, decimals);
+
+	return minus(upTo(plus(outflow.receivedBefore, quantity)), upTo(outflow.receivedBefore));
+}
+
+/**
  * Picks the cost of incoming stock: the cost of its own source, else the key's current cost.
  *
  * A cost of zero is a cost (free goods), so only a missing one falls through. Stock that comes back from an outflow
@@ -59,7 +78,7 @@ export function incomingCostOf(input: IIncomingCostInput): Pick<IStockInflow, 'u
 	if (outflow && originOfOutflow) {
 		return {
 			unitCost: roundUnitCost(outflow.unitCost),
-			value: shareOf(outflow.value, quantity, outflow.quantity, decimals),
+			value: valueOfPart(outflow, quantity, decimals),
 			costOrigin: originOfOutflow
 		};
 	}

@@ -4,7 +4,16 @@ jest.mock('@gauzy/core', () => ({
 	...jest.requireActual('@gauzy/core/src/lib/money/rounding')
 }));
 
-import { heldUnitCostOf, roundingDifference, shareOf, splitValue, times, unitCostOf, valueOf } from './rounding';
+import {
+	heldUnitCostOf,
+	roundingDifference,
+	shareOf,
+	splitValue,
+	times,
+	unitCostOf,
+	valueOf,
+	valueOnTopOf
+} from './rounding';
 
 describe('the rounding of the costing engine', () => {
 	it.each([
@@ -16,6 +25,15 @@ describe('the rounding of the costing engine', () => {
 		['1', '1.2345', 3, '1.235']
 	])('values %s at %s with %i decimals as %s', (quantity, unitCost, decimals, value) => {
 		expect(valueOf(quantity, unitCost, decimals)).toBe(value);
+	});
+
+	it.each([
+		['0.5', '0.5', '0.01', '0'],
+		['0', '0.5', '0.01', '0.01'],
+		['1', '1', '3.333333', '3.34'],
+		['10', '5', '5', '25']
+	])('values what comes on top of %s units, %s more at %s, as %s', (before, quantity, unitCost, value) => {
+		expect(valueOnTopOf(before, quantity, unitCost, 2)).toBe(value);
 	});
 
 	it('keeps six decimals of unit cost, rounding halves away from zero', () => {

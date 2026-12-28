@@ -11,7 +11,7 @@ import { CostingLedger } from './testing/costing-ledger';
 
 const base = { quantity: '10', keyUnitCost: '4.000000', decimals: 2 };
 const given = { unitCost: '5.25' };
-const outflow = { quantity: '15', unitCost: '5.333333', value: '80' };
+const outflow = { quantity: '15', unitCost: '5.333333', value: '80', receivedBefore: '0' };
 
 describe('the cost of incoming stock', () => {
 	it.each([
@@ -52,6 +52,32 @@ describe('the cost of incoming stock', () => {
 		expect(cost.unitCost).toBe('13.421654');
 	});
 
+	describe.each([StockInflowKind.TRANSFER_IN, StockInflowKind.CUSTOMER_RETURN])('of a %s in parts', (kind) => {
+		/** The value each part brings in, one after the other. */
+		const valuesOf = (value: string, quantity: string, parts: string[]) => {
+			let received = 0;
+
+			return parts.map((part) => {
+				const source = { quantity, unitCost: '1', value, receivedBefore: String(received) };
+				received += Number(part);
+
+				return incomingCostOf({ ...base, kind, quantity: part, outflow: source }).value;
+			});
+		};
+
+		it.each([
+			['0.01', '2', ['1', '1'], ['0.01', '0']],
+			['1', '3', ['1', '1', '1'], ['0.33', '0.34', '0.33']],
+			['80', '15', ['4', '10.5', '0.5'], ['21.33', '56', '2.67']]
+		])('splits %s of %s units over %j as %j', (value, quantity, parts, values) => {
+			expect(valuesOf(value, quantity, parts)).toEqual(values);
+		});
+
+		it('leaves the value of what has not come back yet out', () => {
+			expect(valuesOf('10', '4', ['1', '2'])).toEqual(['2.5', '5']);
+		});
+	});
+
 	it('moves exactly the value that left through a transfer', () => {
 		const source = new CostingLedger(fifo);
 		source.receive('10000', '1.00');
@@ -62,7 +88,7 @@ describe('the cost of incoming stock', () => {
 			...base,
 			kind: StockInflowKind.TRANSFER_IN,
 			quantity: '30000',
-			outflow: { quantity: '30000', unitCost: out.unitCost, value: out.value.slice(1) }
+			outflow: { quantity: '30000', unitCost: out.unitCost, value: out.value.slice(1), receivedBefore: '0' }
 		});
 		const target = new CostingLedger(fifo);
 

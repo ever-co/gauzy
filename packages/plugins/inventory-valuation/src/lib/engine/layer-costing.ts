@@ -1,6 +1,17 @@
 import { DecimalString, StockCostOrigin, StockValuationLayerKind } from '@gauzy/contracts';
-import { ICostingKey, ICostingMethod, IOpenLayer } from './costing.types';
-import { costOf, isZero, minus, negate, plus, roundingDifference, sum, unitCostOf, valueOf } from './rounding';
+import { ICostingMethod, IOpenLayer } from './costing.types';
+import {
+	costOf,
+	isZero,
+	minus,
+	negate,
+	plus,
+	roundingDifference,
+	sum,
+	unitCostOf,
+	valueOf,
+	valueOnTopOf
+} from './rounding';
 import { ValuationDraft, pickFrom, quantityOf } from './valuation-draft';
 
 /** The average cost of the open layers, or the last known cost when nothing is open. */
@@ -13,9 +24,6 @@ function costOfOpen(layers: readonly IOpenLayer[], lastKnownCost: DecimalString)
 
 	return unitCostOf(costOf(parts), sum(parts.map((part) => part.quantity)));
 }
-
-/** The cost of the newest open layer, or the cost the key kept when its last one emptied. */
-const lastKnownCostOf = (key: ICostingKey): DecimalString => key.openLayers.at(-1)?.unitCost ?? key.unitCost;
 
 /**
  * Costing by layers: each unit leaves at the cost of the incoming layer it is taken from.
@@ -41,7 +49,9 @@ export function layerCosting(
 		outflow(key, movement, options) {
 			const { decimals } = options;
 			const quantity = quantityOf(movement);
-			const lastKnownCost = lastKnownCostOf(key);
+			// The cost of the newest open layer, or the cost the key kept when its last one emptied.
+			const newest = key.openLayers.at(-1);
+			const lastKnownCost = newest?.unitCost ?? key.unitCost;
 			const draft = new ValuationDraft(key, options);
 
 			const { picks, uncovered } = pickFrom(inConsumingOrder(key.openLayers), quantity);
@@ -63,10 +73,11 @@ export function layerCosting(
 					rounding: roundingDifference(left, decimals)
 				};
 			});
+			// Units are left uncovered only once every layer is used up, so they go on from what the newest one gave.
 			const provisional = {
 				quantity: uncovered,
 				unitCost: lastKnownCost,
-				value: valueOf(uncovered, lastKnownCost, decimals)
+				value: valueOnTopOf(newest?.remainingQuantity ?? '0', uncovered, lastKnownCost, decimals)
 			};
 			const all = [...parts, provisional];
 			const costOrigin = isZero(uncovered) ? StockCostOrigin.CONSUMED_LAYERS : StockCostOrigin.LAST_KNOWN_COST;

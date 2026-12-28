@@ -78,6 +78,17 @@ export const roundValue = (value: DecimalString, decimals: number): DecimalStrin
 export const valueOf = (quantity: DecimalString, unitCost: DecimalString, decimals: number): DecimalString =>
 	roundValue(times(quantity, unitCost), decimals);
 
+/**
+ * What a quantity adds to the worth of a quantity valued before it at the same unit cost. The two then add up to the
+ * worth of both together, where rounding each by itself can be a minor unit off.
+ */
+export const valueOnTopOf = (
+	before: DecimalString,
+	quantity: DecimalString,
+	unitCost: DecimalString,
+	decimals: number
+): DecimalString => minus(valueOf(plus(before, quantity), unitCost, decimals), valueOf(before, unitCost, decimals));
+
 export const unitCostOf = (value: DecimalString, quantity: DecimalString): DecimalString =>
 	roundUnitCost(dividedBy(value, quantity));
 

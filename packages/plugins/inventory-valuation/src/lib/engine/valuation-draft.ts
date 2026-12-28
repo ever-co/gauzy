@@ -26,7 +26,7 @@ import {
 	smallerOf,
 	sum,
 	times,
-	valueOf
+	valueOnTopOf
 } from './rounding';
 
 /** The quantity an outflow takes from one open layer. */
@@ -213,8 +213,7 @@ export class ValuationDraft {
 				continue;
 			}
 
-			const worthLeft = valueOf(minus(row.remainingQuantity, quantity), unitCost, decimals);
-			const cost = minus(valueOf(row.remainingQuantity, unitCost, decimals), worthLeft);
+			const cost = valueOnTopOf(minus(row.remainingQuantity, quantity), quantity, unitCost, decimals);
 			const provisional = shareOf(outflow.value, quantity, outflow.quantity, decimals);
 			const difference = minus(provisional, cost);
 

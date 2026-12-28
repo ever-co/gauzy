@@ -22,6 +22,22 @@ describe('the costing methods', () => {
 		expect(ledger.issue('10', '8.00').layers[0].value).toBe(value);
 	});
 
+	it.each(Object.values(StockValuationMethod))('%s rounds an issue that goes below zero once', (method) => {
+		const ledger = new CostingLedger(COSTING_METHODS[method]);
+		const standardUnitCost = '0.01';
+		ledger.receive('0.5', '0.01', { standardUnitCost });
+
+		// Half a unit is worth 0.005: each half by itself would round to 0.01, and the unit would leave at 0.02.
+		const { layers, key } = ledger.issue('1', standardUnitCost);
+		expect(layers).toEqual([expect.objectContaining({ quantity: '-1', unitCost: '0.01', value: '-0.01' })]);
+		expect(key.uncovered).toEqual([{ outLayerId: 'L2', quantity: '0.5', value: '0' }]);
+		ledger.expectToAddUp();
+
+		ledger.receive('0.5', '0.01', { standardUnitCost });
+		expect(ledger.key).toMatchObject({ quantity: '0', value: '0', uncovered: [] });
+		ledger.expectToAddUp();
+	});
+
 	it.each(Object.values(StockValuationMethod))('%s reads figures as the columns hold them', (method) => {
 		const { outflow } = COSTING_METHODS[method];
 		const options = { decimals: 2, newLayerId: () => 'L1' };

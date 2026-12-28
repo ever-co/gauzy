@@ -81,6 +81,40 @@ describe('standard cost', () => {
 		expect(key).toMatchObject({ quantity: '9', value: '88', unitCost: '12' });
 	});
 
+	it('does not take a small effect of a changed standard for rounding', () => {
+		const ledger = new CostingLedger(standardCost);
+		ledger.receive('1', '1.01', { standardUnitCost: '1.01' });
+
+		// The first unit still carries 0.01 more than the new standard, until the revaluation takes it.
+		expect(ledger.receive('1', '1', { standardUnitCost: '1' }).key.value).toBe('2.01');
+		expect(ledger.issue('1', '1').key.value).toBe('1.01');
+		expect(ledger.receive('1', '1', { standardUnitCost: '1' }).key.value).toBe('2.01');
+		expect(ledger.issue('2', '1').key).toMatchObject({ quantity: '0', value: '0.01' });
+		expect(ledger.receive('1', '1', { standardUnitCost: '1' }).key.value).toBe('1.01');
+		expect(ledger.layers.every(({ kind }) => kind === MOVEMENT)).toBe(true);
+		ledger.expectToAddUp();
+	});
+
+	it('still books the rounding of a movement after a changed standard', () => {
+		const ledger = new CostingLedger(standardCost);
+		ledger.receive('1', '1.01', { standardUnitCost: '1.01' });
+		ledger.receive('1', '3.333333', { standardUnitCost: '3.333333' });
+
+		// Two units are worth 6.67 and one is worth 3.33, so the second adds 3.34.
+		expect(ledger.rows.slice(1)).toEqual([
+			[MOVEMENT, '1', '3.333333', '3.33'],
+			[ROUNDING, '0', '0', '0.01']
+		]);
+		ledger.expectToAddUp();
+	});
+
+	it('refuses a negative standard cost', () => {
+		const ledger = new CostingLedger(standardCost);
+
+		expect(() => ledger.receive('1', '5', { standardUnitCost: '-1' })).toThrow('STOCK_COSTING_NEGATIVE_COST');
+		expect(() => ledger.issue('1', '-1')).toThrow('STOCK_COSTING_NEGATIVE_COST');
+	});
+
 	it('refuses a movement of an item without a standard cost, and accepts a standard of zero', () => {
 		const ledger = new CostingLedger(standardCost);
 
@@ -99,7 +133,9 @@ describe('standard cost', () => {
 			if (direction === 'IN') {
 				ledger.receive(quantity, unitCost, { standardUnitCost });
 			} else {
-				ledger.issue(quantity, standardUnitCost);
+				const [issue] = ledger.issue(quantity, standardUnitCost).layers;
+				const worth = Number(quantity) * Number(standardUnitCost);
+				expect(Math.abs(Number(issue.value) + worth)).toBeLessThanOrEqual(halfMinorUnit + 1e-9);
 			}
 
 			ledger.expectToAddUp();

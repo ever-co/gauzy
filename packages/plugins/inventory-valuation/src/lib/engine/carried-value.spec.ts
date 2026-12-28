@@ -6,24 +6,37 @@ jest.mock('@gauzy/core', () => ({
 
 import { StockValuationLayerKind, StockValuationMethod } from '@gauzy/contracts';
 import { COSTING_METHODS, StockInflowKind, incomingCostOf } from './index';
-import { CostingLedger, SEEDS, decimalsOf, movementsFrom, negated } from './testing/costing-ledger';
+import { CostingLedger, SEEDS, decimalsOf, movementsFrom, negated, sumOf } from './testing/costing-ledger';
 
 const { MOVEMENT, CORRECTION, ROUNDING } = StockValuationLayerKind;
 const CARRYING_METHODS = [StockValuationMethod.FIFO, StockValuationMethod.LIFO, StockValuationMethod.MOVING_AVERAGE];
 
-/** Moves the stock of a source's outflow into another key, the way a transfer does. */
-function transfer(quantity: string, source: CostingLedger, target: CostingLedger): void {
+/** Moves the stock of a source's outflow into another key, the way a transfer does, in one or several receipts. */
+function transfer(quantity: string, source: CostingLedger, target: CostingLedger, parts = [quantity]): void {
 	const [out] = source.issue(quantity).layers;
-	const cost = incomingCostOf({
-		kind: StockInflowKind.TRANSFER_IN,
-		quantity,
-		outflow: { quantity, unitCost: out.unitCost, value: negated(out.value) },
-		keyUnitCost: target.key.unitCost,
-		decimals: target.decimals
+	const value = negated(out.value);
+
+	const values = parts.map((part, index) => {
+		const cost = incomingCostOf({
+			kind: StockInflowKind.TRANSFER_IN,
+			quantity: part,
+			outflow: { quantity, unitCost: out.unitCost, value, receivedBefore: sumOf(parts.slice(0, index)) },
+			keyUnitCost: target.key.unitCost,
+			decimals: target.decimals
+		});
+
+		return target.receive(part, cost.unitCost, cost).layers[0].value;
 	});
 
-	const [layer] = target.receive(quantity, cost.unitCost, cost).layers;
-	expect(layer.value).toBe(negated(out.value));
+	expect(sumOf(values)).toBe(value);
+}
+
+/** A quantity in two parts, in thousandths, or in one where it cannot be divided. */
+function inTwo(quantity: string): string[] {
+	const thousandths = Math.round(Number(quantity) * 1000);
+	const first = Math.ceil(thousandths / 3);
+
+	return first === thousandths ? [quantity] : [first, thousandths - first].map((part) => String(part / 1000));
 }
 
 describe('stock that carries the exact value of its source', () => {
@@ -41,6 +54,19 @@ describe('stock that carries the exact value of its source', () => {
 		target.issue('40');
 		expect(target.key).toMatchObject({ quantity: '60', value: '60' });
 		target.issue('60');
+		expect(target.key).toMatchObject({ quantity: '0', value: '0' });
+		target.expectToAddUp();
+	});
+
+	it.each(CARRYING_METHODS)('brings in the whole value of a transfer that arrives in parts (%s)', (method) => {
+		const source = new CostingLedger(COSTING_METHODS[method]);
+		const target = new CostingLedger(COSTING_METHODS[method]);
+		source.receive('3', '0.333333', { value: '1' });
+
+		transfer('3', source, target, ['1', '1', '1']);
+		expect(target.key).toMatchObject({ quantity: '3', value: '1' });
+
+		target.issue('3');
 		expect(target.key).toMatchObject({ quantity: '0', value: '0' });
 		target.expectToAddUp();
 	});
@@ -87,7 +113,7 @@ describe('stock that carries the exact value of its source', () => {
 				if (direction === 'IN') {
 					source.receive(quantity, unitCost);
 				} else {
-					transfer(quantity, source, target);
+					transfer(quantity, source, target, index % 2 ? [quantity] : inTwo(quantity));
 				}
 				if (issues[index].direction === 'OUT') {
 					target.issue(issues[index].quantity);

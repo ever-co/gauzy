@@ -93,6 +93,8 @@ describe('moving average', () => {
 			} else {
 				const [issue] = ledger.issue(quantity).layers;
 				expect(issue.unitCost).toBe(before.unitCost);
+				const worth = Number(quantity) * Number(issue.unitCost);
+				expect(Math.abs(Number(issue.value) + worth)).toBeLessThanOrEqual(minorUnit * 0.5 + 1e-9);
 				expect(ledger.key.unitCost).toBe(before.unitCost);
 			}
 

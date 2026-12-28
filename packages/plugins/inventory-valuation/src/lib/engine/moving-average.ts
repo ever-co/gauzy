@@ -23,6 +23,7 @@ export const movingAverage: ICostingMethod = {
 	outflow: (key, movement, options) =>
 		pooledOutflow(key, movement, options, {
 			unitCost: key.unitCost,
+			heldValue: key.value,
 			origin: StockCostOrigin.KEY_COST,
 			originBelowZero: StockCostOrigin.LAST_KNOWN_COST
 		})
