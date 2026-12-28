@@ -289,8 +289,33 @@ describe('recurrence rules on weekdays and on days some months lack', () => {
 		});
 	});
 
+	it.each<[string, IRecurrenceRule]>([
+		['every day', { frequency: DAILY, startOn: '0100-01-01' }],
+		['every week', { frequency: WEEKLY, startOn: '0100-01-01' }],
+		['on a list of weekdays', { frequency: WEEKLY, startOn: '0100-01-01', weekdays: [FRIDAY] }],
+		['every month', { frequency: MONTHLY, startOn: '0100-01-01' }],
+		[
+			'on a weekday of the month',
+			{ frequency: MONTHLY, startOn: '0100-01-01', weekdayOfMonth: { weekday: FRIDAY, position: 1 } }
+		]
+	])('has its first occurrence on the first day of the year 100, %s', (_name, rule) => {
+		expect(weekdayOf('0100-01-01')).toBe(FRIDAY);
+		expect(occurrenceAt(rule, 0)).toBe('0100-01-01');
+		expect(occurrencesBetween(rule, '0100-01-01', '0100-01-01')).toEqual(['0100-01-01']);
+		expect(nextOccurrences(rule, '0099-12-31', 1)).toEqual(['0100-01-01']);
+	});
+
+	it('counts days across the start of the year 100, and starts no rule before it', () => {
+		expect(addDaysToDay('0100-01-01', -1)).toBe('0099-12-31');
+		expect(addDaysToDay('0099-12-31', 1)).toBe('0100-01-01');
+		expect(daysBetween('0099-12-30', '0100-01-01')).toBe(2);
+		expect(recurrenceRuleProblem({ frequency: DAILY, startOn: '0099-12-31' })).toMatch(/start day is not a day/);
+	});
+
 	it.each<[string, Partial<IRecurrenceRule>, RegExp]>([
 		['an empty list of weekdays', { frequency: WEEKLY, weekdays: [] }, /at least one weekday/],
+		['a weekday that is undefined', { frequency: WEEKLY, weekdays: [undefined] }, /Unknown weekday: undefined/],
+		['a hole in the list of weekdays', { frequency: WEEKLY, weekdays: new Array(1) }, /Unknown weekday: undefined/],
 		[
 			'an unknown weekday',
 			{ frequency: WEEKLY, weekdays: [MONDAY, 'SOMEDAY' as WeekDaysEnum] },
@@ -319,7 +344,8 @@ describe('recurrence rules on weekdays and on days some months lack', () => {
 			{ weekdayOfMonth: { weekday: MONDAY, position } },
 			/position of a weekday/
 		]),
-		['a skipped day that is not a day', { skipDates: ['2026-02-28', '2026-02-30'] }, /skipped day/]
+		['a skipped day that is not a day', { skipDates: ['2026-02-28', '2026-02-30'] }, /skipped day/],
+		['a hole in the list of skipped days', { skipDates: new Array(1) }, /skipped day/]
 	])('refuses %s', (_name, change, problem) => {
 		const rule = { frequency: MONTHLY, startOn: '2026-01-31', ...change } as IRecurrenceRule;
 

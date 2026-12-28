@@ -198,6 +198,19 @@ describe('expanding a recurrence in a time zone', () => {
 		expect(startsOf(expandRecurrence(rule, clock, FROM, TO))).toEqual(['2026-01-05T08:00:00.000Z']);
 	});
 
+	it('finds an occurrence on the first day of the year 100', () => {
+		const clock = { time: '00:00', timeZone: 'UTC' };
+		const [from, to] = [new Date('0100-01-01T00:00:00Z'), new Date('0100-01-02T00:00:00Z')];
+
+		for (const rule of [
+			{ frequency: DAILY, startOn: '0100-01-01' },
+			{ frequency: WEEKLY, startOn: '0100-01-01', weekdays: [FRIDAY], maxOccurrences: 1 }
+		]) {
+			expect(recurrenceSeriesProblem(rule)).toBeNull();
+			expect(expandRecurrence(rule, clock, from, to)).toEqual([{ day: '0100-01-01', startAt: from }]);
+		}
+	});
+
 	it('answers nothing for a window that is empty, ends before it starts, or is before the series', () => {
 		const rule = { frequency: DAILY, startOn: '2026-01-10' };
 		const clock = { time: '00:00', timeZone: 'UTC' };

@@ -104,14 +104,20 @@ function canMissItsDay(rule: IRecurrenceRule, months: number[]): boolean {
 	return months.some((month) => day > Number(addMonthsToDay(JANUARY_OF_A_COMMON_YEAR, month).slice(-2)));
 }
 
-/** How a month-based rule repeats, and what it does in a month without its day when it can come to one. */
-function monthBasedTexts(rule: IRecurrenceRule, monthsPerStep: number): IRecurrenceText[] {
+/**
+ * How a month-based rule repeats, and what it does in a month without its day when it can come to one. Whole years are
+ * counted from the interval itself, because a very long one is no longer an exact number in months.
+ */
+function monthBasedTexts(rule: IRecurrenceRule, monthsPerUnit: number): IRecurrenceText[] {
 	const startMonth = Number(rule.startOn.slice(5, 7)) - 1;
-	const isYearly = monthsPerStep % MONTHS_PER_YEAR === 0;
+	const interval = rule.interval ?? 1;
+	const unitsPerYear = MONTHS_PER_YEAR / monthsPerUnit;
+	const monthsPastWholeYears = (interval % unitsPerYear) * monthsPerUnit;
+	const isYearly = monthsPastWholeYears === 0;
 	const repeats = isYearly
-		? everyText('YEAR', monthsPerStep / MONTHS_PER_YEAR, { on: placeInYear(rule, startMonth) })
-		: everyText('MONTH', monthsPerStep, { on: placeInMonth(rule) });
-	if (!canMissItsDay(rule, monthsComeTo(startMonth, monthsPerStep))) {
+		? everyText('YEAR', interval / unitsPerYear, { on: placeInYear(rule, startMonth) })
+		: everyText('MONTH', interval * monthsPerUnit, { on: placeInMonth(rule) });
+	if (!canMissItsDay(rule, monthsComeTo(startMonth, monthsPastWholeYears))) {
 		return [repeats];
 	}
 	const isLeftOut = !!rule.weekdayOfMonth || !!rule.skipMissingDay;
@@ -121,9 +127,9 @@ function monthBasedTexts(rule: IRecurrenceRule, monthsPerStep: number): IRecurre
 
 /** How the rule repeats. */
 function repeatTexts(rule: IRecurrenceRule): IRecurrenceText[] {
-	const monthsPerStep = monthsPerRecurrenceStep(rule);
-	if (monthsPerStep !== null) {
-		return monthBasedTexts(rule, monthsPerStep);
+	const monthsPerUnit = monthsPerRecurrenceStep({ ...rule, interval: 1 });
+	if (monthsPerUnit !== null) {
+		return monthBasedTexts(rule, monthsPerUnit);
 	}
 	const interval = rule.interval ?? 1;
 	if (rule.frequency === RecurrenceFrequency.DAILY) {

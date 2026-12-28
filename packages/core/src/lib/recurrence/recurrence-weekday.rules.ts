@@ -122,8 +122,9 @@ function weekdayListProblem(rule: IRecurrenceRule): string | null {
 	if (!Array.isArray(weekdays) || weekdays.length === 0) {
 		return 'A list of weekdays names at least one weekday.';
 	}
-	const unknown = weekdays.find((weekday) => !isWeekday(weekday));
-	return unknown === undefined ? null : `Unknown weekday: ${String(unknown)}.`;
+	// The place, not the value: an unknown weekday can be `undefined` itself, or a hole in the list.
+	const unknownAt = weekdays.findIndex((weekday) => !isWeekday(weekday));
+	return unknownAt === -1 ? null : `Unknown weekday: ${String(weekdays[unknownAt])}.`;
 }
 
 /** What is wrong with the weekday of the month of a rule, or `null`. */

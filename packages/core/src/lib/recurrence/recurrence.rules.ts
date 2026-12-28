@@ -34,6 +34,9 @@ const MONTHS_PER_YEAR = 12;
 /** Every month has at least this many days, so a day of the month up to it is never missing. */
 const SHORTEST_MONTH_DAYS = 28;
 
+/** The midnight of the first day a rule can name. */
+const FIRST_UTC = Date.UTC(100, 0, 1);
+
 /** The last year a day key can name, and the midnight of its last day. */
 const LAST_YEAR = 9999;
 const LAST_UTC = Date.UTC(LAST_YEAR, MONTHS_PER_YEAR - 1, 31);
@@ -55,13 +58,21 @@ function isStated<T>(value: T | null | undefined): value is T {
 	return value !== undefined && value !== null;
 }
 
+/**
+ * The midnight of a day in UTC, in milliseconds. `Date.UTC` reads a year below 100 as one of the 1900s, and the day
+ * before the first one a rule can name is in the year 99.
+ */
+function utcOfDay(year: number, monthIndex: number, day: number): number {
+	return new Date(0).setUTCFullYear(year, monthIndex, day);
+}
+
 /** The day key's midnight in UTC, in milliseconds; NaN for a text that is not a day key. */
 function utcOf(dayKey: string): number {
 	const match = DAY_KEY_PATTERN.exec(dayKey ?? '');
 	if (!match) {
 		return Number.NaN;
 	}
-	return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	return utcOfDay(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 /** The day key of a UTC midnight. */
@@ -69,13 +80,13 @@ function dayKeyOfUtc(utc: number): string {
 	return new Date(utc).toISOString().slice(0, 10);
 }
 
-/** Whether a text is a day that exists, `YYYY-MM-DD` (2026-02-30 is not one). */
+/** Whether a text is a day that exists, `YYYY-MM-DD` (2026-02-30 is not one), of the years 100 to 9999. */
 export function isRealDay(dayKey: unknown): dayKey is string {
 	if (typeof dayKey !== 'string') {
 		return false;
 	}
 	const utc = utcOf(dayKey);
-	return Number.isFinite(utc) && dayKeyOfUtc(utc) === dayKey;
+	return utc >= FIRST_UTC && dayKeyOfUtc(utc) === dayKey;
 }
 
 /** The day `days` after a day (before it, for a negative count). */
@@ -90,7 +101,7 @@ export function daysBetween(fromDay: string, toDay: string): number {
 
 /** The number of days of a month; `monthIndex` counts from 0 and may run past December. */
 function daysInMonth(year: number, monthIndex: number): number {
-	return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+	return new Date(utcOfDay(year, monthIndex + 1, 0)).getUTCDate();
 }
 
 /** The month `months` months after the month of `dayKey`. */
@@ -104,7 +115,7 @@ function monthAfter(dayKey: string, months: number): ICalendarMonth {
 
 /** The day key of a day of a month. */
 function dayKeyIn(month: ICalendarMonth, day: number): string {
-	return dayKeyOfUtc(Date.UTC(month.year, month.monthIndex, day));
+	return dayKeyOfUtc(utcOfDay(month.year, month.monthIndex, day));
 }
 
 /** The number of a day in its month. */
@@ -156,7 +167,8 @@ export function recurrenceRuleProblem(rule: IRecurrenceRule): string | null {
 		}
 	}
 	const skipDates = rule.skipDates;
-	if (isStated(skipDates) && !(Array.isArray(skipDates) && skipDates.every(isRealDay))) {
+	// Spread, because `every` passes over the holes of a list.
+	if (isStated(skipDates) && !(Array.isArray(skipDates) && [...skipDates].every(isRealDay))) {
 		return `A skipped day is not a day: ${String(skipDates)}.`;
 	}
 	return weekdayRuleProblem(rule);

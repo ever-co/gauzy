@@ -114,6 +114,26 @@ describe('describing a recurrence', () => {
 			[text('EVERY_YEAR', { on: text('DAY_OF_YEAR', { month: text('MONTH.MARCH'), day: 8 }) })]
 		],
 		[
+			'a very long step of years, from a day some months lack',
+			{ frequency: YEARLY, interval: Number.MAX_SAFE_INTEGER, startOn: '2026-03-31' },
+			[
+				text('EVERY_N_YEARS', {
+					count: Number.MAX_SAFE_INTEGER,
+					on: text('DAY_OF_YEAR', { month: text('MONTH.MARCH'), day: 31 })
+				})
+			]
+		],
+		[
+			'a very long step of half years, which is one of whole years',
+			{ frequency: HALF_YEARLY, interval: Number.MAX_SAFE_INTEGER - 1, startOn: '2026-03-08' },
+			[
+				text('EVERY_N_YEARS', {
+					count: (Number.MAX_SAFE_INTEGER - 1) / 2,
+					on: text('DAY_OF_YEAR', { month: text('MONTH.MARCH'), day: 8 })
+				})
+			]
+		],
+		[
 			'every two years on the last day of February',
 			{ frequency: YEARLY, interval: 2, startOn: '2026-02-01', dayOfMonth: RECURRENCE_LAST_DAY_OF_MONTH },
 			[text('EVERY_N_YEARS', { count: 2, on: text('LAST_DAY_OF_YEAR_MONTH', { month: text('MONTH.FEBRUARY') }) })]
