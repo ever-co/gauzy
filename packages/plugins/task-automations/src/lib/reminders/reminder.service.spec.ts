@@ -560,6 +560,23 @@ describe('reminders', () => {
 			expect(await service.create(callerOf(ada), aboutProbe)).toMatchObject({ recipientUserId: bob.userId });
 		});
 
+		it('reminds nobody outside their organization, also of a record they may edit', async () => {
+			const recordId = await addProbe(dataSource, ada);
+			const stranger = await addPerson(dataSource, await addOrganization(dataSource));
+			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);
+
+			const forStranger = service.create(callerOf(ada), {
+				remindAt: fromNow(60),
+				title: 'Look at this',
+				recipientUserId: stranger.userId,
+				recordType: PROBE,
+				recordId
+			});
+
+			await expect(forStranger).rejects.toBeInstanceOf(BadRequestException);
+			expect(await rows()).toEqual([]);
+		});
+
 		it('is named as the sender of a reminder for a colleague, also after they left, and of no other', async () => {
 			const recordId = await addProbe(dataSource, ada);
 			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);

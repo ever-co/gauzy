@@ -166,6 +166,53 @@ describe('/api/reminders', () => {
 		expect((await call('get', '/api/reminders?status=PENDING')).body).toEqual({ items: [], total: 0 });
 	});
 
+	it('answers a reminder of a colleague, another organization or another tenant as not found, and leaves it', async () => {
+		const { body: set } = await call('post', '/api/reminders').send({
+			remindAt: inAnHour(),
+			title: 'Call the bank'
+		});
+		const path = `/api/reminders/${set.id}`;
+		const bob = await addPerson(dataSource, ada);
+		const elsewhere = await addOrganization(dataSource);
+		const { tenantId, organizationId, userId } = ada;
+		const signIn = (as: object = {}) => Object.assign(mockCaller, { tenantId, organizationId, userId, ...as });
+		const others = [
+			{ userId: bob.userId },
+			{ organizationId: elsewhere.organizationId },
+			{ tenantId: elsewhere.tenantId }
+		];
+
+		for (const other of others) {
+			signIn(other);
+
+			expect((await call('get', path)).status).toBe(404);
+			expect((await call('patch', path).send({ title: 'Mine' })).status).toBe(404);
+			expect((await call('patch', path).send({ remindAt: '2031-01-04T09:00:00Z' })).status).toBe(404);
+			expect((await call('delete', path)).status).toBe(404);
+			expect((await call('get', '/api/reminders')).body).toEqual({ items: [], total: 0 });
+		}
+
+		signIn();
+		const { title, remindAt, status } = set;
+		expect((await call('get', path)).body).toMatchObject({ title, remindAt, status });
+	});
+
+	it('sets a reminder as the caller, whoever the body names, and none for a colleague without a record', async () => {
+		const bob = await addPerson(dataSource, ada);
+		const reminder = { remindAt: inAnHour(), title: 'Call the bank' };
+
+		const forged = await call('post', '/api/reminders').send({
+			...reminder,
+			ownerUserId: bob.userId,
+			source: 'FEATURE'
+		});
+		const forBob = await call('post', '/api/reminders').send({ ...reminder, recipientUserId: bob.userId });
+
+		expect(forged.body).toMatchObject({ ownerUserId: ada.userId, recipientUserId: ada.userId, source: 'USER' });
+		expect(forBob.status).toBe(403);
+		expect(await dataSource.query(`SELECT "id" FROM "reminder"`)).toEqual([{ id: forged.body.id }]);
+	});
+
 	it('refuses what it cannot store or read, and answers an unknown reminder as not found', async () => {
 		const post = (body: object) => call('post', '/api/reminders').send(body);
 

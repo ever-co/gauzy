@@ -488,6 +488,16 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'ReactionController.softRecover',
 	'ReactionController.softRemove',
 	'ReactionController.update',
+	// ReminderController (task-automations plugin): own reminders: everyone may be reminded, whatever their role, so any
+	// permission would lock some out. change and dismiss look a reminder up in the caller's tenant and organization, among
+	// those the caller receives or set, and answer 404 for any other; only the person who set one changes its text
+	// (reminder.service.ts own, ownedBy, change). create files it as the caller, for the caller; one for a colleague asks
+	// for a record whose edit permission the caller's role holds and which the caller may see, for a colleague working in
+	// that organization, and for the caller's own active employee record, which the notice names as its sender
+	// (reminder.service.ts assertMayRemindOthers, reminder-records.ts assertMayEdit, assertVisible)
+	'ReminderController.change',
+	'ReminderController.create',
+	'ReminderController.dismiss',
 	// SharedEntityController: author-owned: creating a share checks the caller may read what it shares
 	// (shared-entity.access.ts assertCallerMayShare), and the edit, removal, withdrawal, restoration and revocation of a
 	// share are refused to anyone but its author or an ALL_ORG_EDIT holder (shared-entity.service.ts assertCallerManages)
