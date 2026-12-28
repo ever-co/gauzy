@@ -40,6 +40,11 @@ jest.mock('@gauzy/plugin-task-automations', () => ({
 	isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
 		.isTaskAutomationsEnabled
 }));
+// Accounting: its real switch, a stub class (the worker hosts the schedule half only).
+jest.mock('@gauzy/plugin-accounting', () => ({
+	AccountingSchedulePlugin: class AccountingSchedulePlugin {},
+	isAccountingEnabled: jest.requireActual('../../../packages/plugins/accounting/src/lib/accounting-enabled').isAccountingEnabled
+}));
 jest.mock('@gauzy/plugin-catalog', () => ({ CatalogPlugin: class CatalogPlugin {} }));
 jest.mock('@gauzy/plugin-pricing', () => ({ PricingPlugin: class PricingPlugin {} }));
 jest.mock('@gauzy/plugin-tax', () => ({ TaxPlugin: class TaxPlugin {} }));
@@ -262,6 +267,44 @@ describe('worker plugins', () => {
 			['TRUE', 'TRUE', false]
 		])('%s: hosted %s', (_name, value, hosted) => {
 			expect(hasSchedule(listWith(value))).toBe(hosted);
+		});
+	});
+
+	describe('the schedule half of accounting, hosted only when GAUZY_ACCOUNTING_ENABLED is exactly true', () => {
+		function namesWith(value: string | undefined): Array<string | undefined> {
+			const saved = process.env['GAUZY_ACCOUNTING_ENABLED'];
+			if (value === undefined) delete process.env['GAUZY_ACCOUNTING_ENABLED'];
+			else process.env['GAUZY_ACCOUNTING_ENABLED'] = value;
+			const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+			try {
+				let list: Array<{ name?: string }> = [];
+				jest.isolateModules(() => {
+					// eslint-disable-next-line @typescript-eslint/no-var-requires
+					list = require('./plugins').plugins;
+				});
+				return list.map((plugin) => plugin?.name);
+			} finally {
+				warn.mockRestore();
+				if (saved === undefined) delete process.env['GAUZY_ACCOUNTING_ENABLED'];
+				else process.env['GAUZY_ACCOUNTING_ENABLED'] = saved;
+			}
+		}
+
+		it.each([
+			['unset (the default)', undefined, false],
+			['empty', '', false],
+			['false', 'false', false],
+			['true', 'true', true],
+			['TRUE', 'TRUE', false]
+		])('%s: hosted %s', (_name, value, hosted) => {
+			expect(namesWith(value).includes('AccountingSchedulePlugin')).toBe(hosted);
+		});
+
+		it('adds itself and nothing else', () => {
+			const on = namesWith('true');
+
+			expect(on.filter((name) => name !== 'AccountingSchedulePlugin')).toEqual(namesWith(undefined));
+			expect(on).toHaveLength(namesWith(undefined).length + 1);
 		});
 	});
 });
