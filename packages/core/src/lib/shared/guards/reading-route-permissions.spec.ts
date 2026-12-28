@@ -83,7 +83,15 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// every CRUD read (crud.service.ts assertRelationsPermitted)
 	'UserController.findMe',
 	// AuthZitadelController (auth-zitadel plugin): the Ever ID links of the caller's own account
-	'AuthZitadelController.identities'
+	'AuthZitadelController.identities',
+	// UserOrganizationController: the memberships of the tenant. The organization switcher reads the caller's own, and the
+	// people pickers name colleagues: without ORG_USERS_VIEW or ORG_USERS_EDIT the account of somebody else's membership
+	// is kept to its name, email and picture (user-organization/member-directory-view.ts)
+	'UserOrganizationController.findAll',
+	'UserOrganizationController.findById',
+	'UserOrganizationController.findOrganizationCount',
+	'UserOrganizationController.getCount',
+	'UserOrganizationController.pagination'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -312,11 +320,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'TaskViewController.getCount',
 	'TaskViewController.pagination',
 	'ProfileActivityController.getProfileActivity',
-	'UserOrganizationController.findAll',
-	'UserOrganizationController.findById',
-	'UserOrganizationController.findOrganizationCount',
-	'UserOrganizationController.getCount',
-	'UserOrganizationController.pagination',
 	// ── plugins ──
 	// SettingsHubController (admin-console plugin)
 	'SettingsHubController.find',

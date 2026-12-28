@@ -14,6 +14,7 @@ import {
 import { Employee, User } from '../core/entities/internal';
 import { EmployeeService } from '../employee/employee.service';
 import { TypeOrmOrganizationRepository } from '../organization/repository/type-orm-organization.repository';
+import { narrowMemberOfOthers, readsWholeMembers } from './member-directory-view';
 import { UserOrganization } from './user-organization.entity';
 import { TypeOrmUserOrganizationRepository } from './repository/type-orm-user-organization.repository';
 import { MikroOrmUserOrganizationRepository } from './repository/mikro-orm-user-organization.repository';
@@ -265,7 +266,33 @@ export class UserOrganizationService extends TenantAwareCrudService<UserOrganiza
 		}
 
 		// Redaction runs on EVERY path, including the employee-lookup failure above
-		return { items: items.map((organization) => this.restoreUserPrototype(organization, employeeMap)), total };
+		const memberships = items.map((organization) => this.restoreUserPrototype(organization, employeeMap));
+		return { items: this.withinCallerView(memberships), total };
+	}
+
+	/**
+	 * A page of memberships, with the members the caller may read whole (see {@link withinCallerView}).
+	 *
+	 * @param filter The page and its filter.
+	 * @returns The page.
+	 */
+	public override async paginate(filter?: BaseQueryDTO<UserOrganization>): Promise<IPagination<UserOrganization>> {
+		const page = await super.paginate(filter);
+		return { ...page, items: this.withinCallerView(page.items) };
+	}
+
+	/**
+	 * Memberships are read by every member of the tenant (the organization switcher, the people pickers), so the
+	 * accounts they carry are kept to what a colleague sees unless the caller manages users.
+	 *
+	 * @param memberships The memberships as read.
+	 * @returns The same memberships.
+	 */
+	private withinCallerView(memberships: UserOrganization[]): UserOrganization[] {
+		if (readsWholeMembers()) {
+			return memberships;
+		}
+		return memberships.map((membership) => narrowMemberOfOthers(membership));
 	}
 
 	/**
