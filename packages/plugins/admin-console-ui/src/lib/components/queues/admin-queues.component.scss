@@ -1,0 +1,24 @@
+@use '../../styles/console' as *;
+
+.failing {
+  font-weight: 600;
+  color: var(--text-danger-color);
+}
+
+.section .hint {
+  margin: 0 0 0.75rem;
+}
+
+.listed {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--text-hint-color);
+}
+
+.console-table .total {
+  th,
+  td {
+    font-weight: 600;
+  }
+}

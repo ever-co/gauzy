@@ -55,6 +55,7 @@ const SKIP_PACKAGES = new Set([
 	'plugin-ever-connect-ui',
 	'docs-ui',
 	'plugin-inbox-ui',
+	'plugin-admin-console-ui',
 	'plugin-chat-ui',
 	'plugin-task-automations-ui',
 	'plugin-task-views-ui',

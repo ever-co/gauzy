@@ -1711,6 +1711,42 @@
       "source": "router"
     },
     {
+      "path": "/pages/settings/administration",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/dead-letters",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/jobs",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/jobs/:jobId",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/queues",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/workers",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/settings/ai",
       "file": "packages/plugins/ai-chat-react-ui/src/lib/settings/ai-chat-settings.routes.ts",
       "source": "manual",

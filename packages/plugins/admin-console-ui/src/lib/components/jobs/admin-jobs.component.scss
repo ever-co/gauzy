@@ -1,0 +1,6 @@
+@use '../../styles/console' as *;
+
+.failing {
+  font-weight: 600;
+  color: var(--text-danger-color);
+}

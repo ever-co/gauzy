@@ -1,0 +1,35 @@
+.dialog {
+  width: min(30rem, 92vw);
+  margin: 0;
+  text-align: start;
+}
+h5,
+p {
+  margin: 0;
+}
+.field {
+  display: block;
+  margin: 1rem 0 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--text-hint-color);
+}
+.problem {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--text-danger-color);
+}
+.problem p {
+  font: inherit;
+}
+.detail {
+  margin-top: 0.25rem;
+  color: var(--text-hint-color);
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
