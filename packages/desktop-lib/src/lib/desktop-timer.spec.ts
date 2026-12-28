@@ -891,12 +891,31 @@ describe('TimerHandler', () => {
 			auth = { measureActivityLevel: false };
 			const { handler } = await startedTimer();
 
-			expect((await nextSlot(handler, 1)).activities).toEqual([{ eventId: 1 }]);
-			expect((await nextSlot(handler, 2)).activities).toEqual([{ eventId: 2 }]);
+			for (let eventId = 1; eventId <= 9; eventId++) {
+				// Off for slots 1 to 3, on for slots 4 to 6, off again after them
+				auth = { measureActivityLevel: eventId >= 3 && eventId < 6 };
+				expect((await nextSlot(handler, eventId)).activities).toEqual([{ eventId }]);
+			}
+			const measured = slots().map((slot) => slot.activityMeasured !== false);
+			expect(measured).toEqual([false, false, false, true, true, true, false, false, false]);
+		});
+
+		it('sends it once too when the counter starts late, after a time slot that took a while to build', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler } = await startedTimer();
 			auth = { measureActivityLevel: true };
+			// As a check of the connection or a screenshot does
+			offlineMode.connectivity.mockImplementationOnce(() => sleep(2_000) as Promise<undefined>);
+			await nextSlot(handler, 1);
+			expect(slots()).toEqual([]);
+			await jest.advanceTimersByTimeAsync(2_000);
+			expect(slots().at(-1).activities).toEqual([{ eventId: 1 }]);
+
+			// Two seconds short of a whole slot on the counter
+			await handler.processWithQueue('gauzy-queue', windowEvents(7, 2), knex);
+			await jest.advanceTimersByTimeAsync((PERIOD - 2) * 1_000);
+			expect(slots().at(-1).activities).toEqual([{ eventId: 2 }]);
 			expect((await nextSlot(handler, 3)).activities).toEqual([{ eventId: 3 }]);
-			expect((await nextSlot(handler, 4)).activities).toEqual([{ eventId: 4 }]);
-			expect((await nextSlot(handler, 5)).activities).toEqual([{ eventId: 5 }]);
 		});
 
 		it('applies a change from the next time slot, both ways, with the timer still running', async () => {
