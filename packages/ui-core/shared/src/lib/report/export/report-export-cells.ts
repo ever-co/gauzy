@@ -1,3 +1,4 @@
+import moment from 'moment';
 import { IEmployee } from '@gauzy/contracts';
 
 /**
@@ -8,6 +9,24 @@ import { IEmployee } from '@gauzy/contracts';
 export function reportEmployeeName(employee: IEmployee | null | undefined): string {
 	const user = employee?.user;
 	return employee?.fullName || user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || '';
+}
+
+/**
+ * The day a report grid shows for the day of a group, as `YYYY-MM-DD`.
+ *
+ * The grid reads the day as an instant, midnight UTC, and shows it in the time zone of the browser (`dateFormat`
+ * pipe): west of UTC that is the day before the one the API answers. The file has to name the day on screen.
+ *
+ * @param date - The day of the group, as the report loads it.
+ * @returns The day the grid shows, or an empty text when it shows none.
+ */
+export function reportGridDay(date: string | null | undefined): string {
+	if (!date) {
+		return '';
+	}
+	const day = moment(new Date(date));
+	// Always in Latin digits, whatever language the application formats dates in
+	return day.isValid() ? day.locale('en').format('YYYY-MM-DD') : '';
 }
 
 /**

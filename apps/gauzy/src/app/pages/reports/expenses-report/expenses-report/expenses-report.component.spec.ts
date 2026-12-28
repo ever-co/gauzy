@@ -1,11 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NbThemeService } from '@nebular/theme';
+import moment from 'moment';
 import { NEVER } from 'rxjs';
 import { IOrganization, IExpenseReportData, ReportGroupFilterEnum } from '@gauzy/contracts';
 import { DateRangePickerBuilderService, DEFAULT_DATE_PICKER_CONFIG, ExpensesService } from '@gauzy/ui-core/core';
 import { IExpensesReportExportRow, IReportExportTable, ReportExportService } from '@gauzy/ui-core/shared';
 import { ExpensesReportComponent } from './expenses-report.component';
 import { ExpensesReportModule } from '../expenses-report.module';
+
+/** The day the grid shows for 2026-10-01: it depends on the time zone of the machine. */
+const shownDay = moment(new Date('2026-10-01')).format('YYYY-MM-DD');
 
 /** Lets the grid's `await` continuations run. */
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -128,7 +132,7 @@ describe('ExpensesReportComponent', () => {
 			expect(table.columns[0].key).toBe('employee');
 			expect(table.rows).toEqual([
 				{
-					date: '2026-10-01',
+					date: shownDay,
 					employee: 'Ada Lovelace',
 					project: 'Apollo',
 					category: 'Travel',

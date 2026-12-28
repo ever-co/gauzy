@@ -1,3 +1,4 @@
+import moment from 'moment-timezone';
 import { IExpenseReportData, ReportGroupFilterEnum } from '@gauzy/contracts';
 import { CsvReportExporter } from '../export/csv-report-exporter';
 import {
@@ -43,6 +44,10 @@ const expectedRows: IExpensesReportExportRow[] = [
 		amount: 20
 	}
 ];
+
+/** The days are the ones the grid shows, which depend on the time zone: the same one on every machine. */
+beforeEach(() => moment.tz.setDefault('UTC'));
+afterEach(() => moment.tz.setDefault());
 
 describe('flattenExpensesReport', () => {
 	it.each([
@@ -104,6 +109,18 @@ describe('flattenExpensesReport', () => {
 		expect(flattenExpensesReport(asReport(report), groupBy)).toEqual(
 			expectedRows.map((row) => ({ ...row, employee: '', project: '' }))
 		);
+	});
+
+	it.each([
+		[ReportGroupFilterEnum.date, byDate],
+		[ReportGroupFilterEnum.employee, byEmployee],
+		[ReportGroupFilterEnum.project, byProject]
+	])('names the day the grid shows west of UTC in the %s grouping, not the one after it', (groupBy, report) => {
+		moment.tz.setDefault('America/New_York');
+
+		const rows = flattenExpensesReport(asReport(report), groupBy);
+
+		expect(rows.map(({ date }) => date)).toEqual(['2026-09-30', '2026-09-30']);
 	});
 
 	it('answers no rows for no report', () => {

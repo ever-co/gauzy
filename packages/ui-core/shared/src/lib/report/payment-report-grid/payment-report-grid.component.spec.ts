@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import moment from 'moment';
 import { IGetTimeLogReportInput, IOrganization, IPaymentReportData, ReportGroupFilterEnum } from '@gauzy/contracts';
 import { PaymentService } from '@gauzy/ui-core/core';
 import { IReportExportTable, ReportExportService } from '../export';
@@ -11,6 +12,9 @@ interface IPendingReport {
 	resolve: (data: IPaymentReportData[]) => void;
 	reject: (error: unknown) => void;
 }
+
+/** The day the grid shows for 2026-10-01: it depends on the time zone of the machine. */
+const shownDay = moment(new Date('2026-10-01')).format('YYYY-MM-DD');
 
 /** Lets the grid's `await` continuations run. */
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -181,9 +185,7 @@ describe('PaymentReportGridComponent', () => {
 
 			const [table] = exported();
 			expect(table.columns[0].key).toBe('client');
-			expect(table.rows).toEqual([
-				expect.objectContaining({ date: '2026-10-01', project: 'Apollo', note: 'Newer' })
-			]);
+			expect(table.rows).toEqual([expect.objectContaining({ date: shownDay, project: 'Apollo', note: 'Newer' })]);
 		});
 
 		it('hands a format a plugin registered through to the export service', async () => {

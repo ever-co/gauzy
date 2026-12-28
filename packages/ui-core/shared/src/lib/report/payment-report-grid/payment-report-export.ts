@@ -6,7 +6,7 @@ import {
 	ReportGroupByFilter,
 	ReportGroupFilterEnum
 } from '@gauzy/contracts';
-import { reportAmount } from '../export/report-export-cells';
+import { reportAmount, reportGridDay } from '../export/report-export-cells';
 import { IReportExportColumn, IReportExportTable } from '../export/report-export.model';
 
 /** What an exported Payments report file is named, before its date range. */
@@ -17,7 +17,7 @@ export const PAYMENT_REPORT_EXPORT_NAME = 'payments';
  * grid shows under its group.
  */
 export interface IPaymentReportExportRow {
-	/** The day the report lists the payment under, `YYYY-MM-DD`. */
+	/** The day the grid shows the payment under, `YYYY-MM-DD`. */
 	readonly date: string;
 	readonly contact: string;
 	readonly project: string;
@@ -107,7 +107,7 @@ function toRows(
 	client?: IOrganizationContact | null
 ): IPaymentReportExportRow[] {
 	return (payments ?? []).map((payment) => ({
-		date: date ?? '',
+		date: reportGridDay(date),
 		contact: (client ?? payment.organizationContact)?.name ?? '',
 		project: project?.name ?? '',
 		currency: payment.currency ?? '',

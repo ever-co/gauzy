@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NbThemeService } from '@nebular/theme';
+import moment from 'moment';
 import { NEVER } from 'rxjs';
 import { IOrganization, IPaymentReportData, ReportGroupFilterEnum } from '@gauzy/contracts';
 import { DateRangePickerBuilderService, DEFAULT_DATE_PICKER_CONFIG, PaymentService } from '@gauzy/ui-core/core';
@@ -11,6 +12,9 @@ import {
 } from '@gauzy/ui-core/shared';
 import { PaymentReportComponent } from './payment-report.component';
 import { PaymentReportModule } from '../payment-report.module';
+
+/** The day the grid shows for 2026-10-01: it depends on the time zone of the machine. */
+const shownDay = moment(new Date('2026-10-01')).format('YYYY-MM-DD');
 
 /** Lets the grid's `await` continuations run. */
 const flush = () => new Promise((resolve) => setTimeout(resolve));
@@ -125,7 +129,7 @@ describe('PaymentReportComponent', () => {
 			expect(table.columns[0].key).toBe('client');
 			expect(table.rows).toEqual([
 				{
-					date: '2026-10-01',
+					date: shownDay,
 					contact: 'Acme',
 					project: 'Apollo',
 					currency: 'EUR',
@@ -136,6 +140,8 @@ describe('PaymentReportComponent', () => {
 		});
 
 		it('is disabled again as soon as another time zone is chosen, until the report for it is in', async () => {
+			// A known first zone: on a machine that is in Tokyo itself, choosing it would change nothing
+			TestBed.inject(TimeZoneService).setTimeZone('Etc/UTC');
 			component.reportGrid.groupBy = ReportGroupFilterEnum.client;
 			selectOctober();
 			await answer(0, report);
