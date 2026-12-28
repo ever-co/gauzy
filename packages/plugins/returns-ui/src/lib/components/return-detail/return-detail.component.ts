@@ -192,7 +192,7 @@ export class ReturnDetailComponent {
 		return {
 			...questionWords(change, messages, { number: this.page.seen().number, ...params }),
 			done: () => this.page.finish(`${messages}.DONE`),
-			refused: (_error: unknown) => this.page.load()
+			refused: () => this.page.load()
 		};
 	}
 }

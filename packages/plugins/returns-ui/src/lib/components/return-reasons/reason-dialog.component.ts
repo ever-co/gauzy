@@ -14,7 +14,7 @@ import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbSelectModul
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ID } from '@gauzy/contracts';
-import { IReturnReason } from '../../models/returns.model';
+import type { IReturnReason } from '../../models/returns.model';
 import { NOTE_MAX_LENGTH, REASON_CODE_MAX_LENGTH, REASON_LABEL_MAX_LENGTH } from '../../returns-ui.constants';
 import { ReturnsApiService } from '../../services/returns-api.service';
 import { ReturnsInactiveDirective } from '../shared/returns-inactive.directive';

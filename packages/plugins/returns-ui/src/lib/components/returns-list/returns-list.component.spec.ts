@@ -1,4 +1,5 @@
 import { BehaviorSubject, of, throwError } from 'rxjs';
+import { IOrderReturn } from '../../models/returns.model';
 import {
 	apiError,
 	lookupMock,
@@ -51,8 +52,12 @@ describe('ReturnsListComponent', () => {
 		expect(link?.getAttribute('href')).toBe('/pages/sales/returns/return-1');
 	});
 
-	it('narrows the list to one state, from its first page', () => {
+	it('narrows the list to one state, from its first page', async () => {
 		const { page, api } = setup();
+		// The select takes its first value a moment after it is drawn.
+		await page.fixture.whenStable();
+		page.fixture.detectChanges();
+		expect(page.text('status-filter')).toBe('Any state');
 		page.find('status-filter')?.querySelector<HTMLElement>('button')?.click();
 		page.fixture.detectChanges();
 		const options = Array.from(document.querySelectorAll<HTMLElement>('nb-option'));
@@ -80,7 +85,7 @@ describe('ReturnsListComponent', () => {
 	});
 
 	it('says so when there are none', () => {
-		const { page } = setup(jest.fn(() => of(pageOf())));
+		const { page } = setup(jest.fn(() => of(pageOf<IOrderReturn>())));
 		expect(page.text('empty')).toContain('No returns yet.');
 	});
 

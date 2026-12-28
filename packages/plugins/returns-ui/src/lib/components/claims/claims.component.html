@@ -45,7 +45,7 @@
 							<td class="nowrap">{{ 'RETURNS.CLAIMS.TYPE.' + claim.type | translate }}</td>
 							<td class="nowrap">{{ order?.number ?? '–' }}</td>
 							<td>{{ order?.customer ?? '–' }}</td>
-							<td>
+							<td class="words">
 								@for (key of problemKeys(claim); track key) {
 									<div>{{ key | translate }}</div>
 								}

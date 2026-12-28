@@ -44,7 +44,7 @@
 							<td><ngx-returns-status [status]="record.status"></ngx-returns-status></td>
 							<td class="nowrap">{{ order?.number ?? '–' }}</td>
 							<td>{{ order?.customer ?? '–' }}</td>
-							<td>{{ reasons(record) }}</td>
+							<td class="words">{{ reasons(record) }}</td>
 							<td class="num">{{ 'RETURNS.LIST.PROGRESS' | translate: progress(record) }}</td>
 							<td class="num">{{ format.money(record.refundAmount, record.currency) }}</td>
 							<td class="nowrap">{{ format.day(record.requestedAt ?? record.createdAt) }}</td>

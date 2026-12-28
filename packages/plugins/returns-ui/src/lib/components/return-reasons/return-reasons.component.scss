@@ -13,6 +13,11 @@
   .off {
     color: var(--text-hint-color);
   }
+
+  // "Activate" and "Deactivate" take the same room, so the buttons before them stand in one column.
+  .row-actions button:last-child {
+    min-width: 6rem;
+  }
 }
 
 .change-problem {
