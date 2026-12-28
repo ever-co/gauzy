@@ -6,6 +6,7 @@ import {
 	HttpStatus,
 	Query,
 	UseGuards,
+	UseInterceptors,
 	Delete,
 	Param,
 	Put,
@@ -37,6 +38,9 @@ import { FindRelatedIssueTypesQuery } from './queries';
 import { CreateRelatedIssueTypeDTO, RelatedIssueTypeQueryDTO, UpdatesRelatedIssueTypeDTO } from './dto';
 import { Permissions } from '../../shared/decorators';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
+import { SensitiveRelations } from '../../core/decorators/sensitive-relations.decorator';
+import { SensitiveRelationsInterceptor } from '../../core/interceptors/sensitive-relations.interceptor';
+import { TASK_ROW_SENSITIVE_RELATIONS } from '../task-row-sensitive-relations.config';
 
 /**
  * Every write states `ORG_TASK_SETTING` behind `TaskSettingPermissionGuard`: the grant's holders write every row, as
@@ -45,6 +49,8 @@ import { TenantOrganizationBaseDTO } from '../../core/dto';
  * guard how each write names its rows.
  */
 @UseGuards(TenantPermissionGuard)
+@UseInterceptors(SensitiveRelationsInterceptor)
+@SensitiveRelations(TASK_ROW_SENSITIVE_RELATIONS)
 @ApiTags('Task RelatedIssueTypes')
 @Controller('/task-related-issue-types')
 export class TaskRelatedIssueTypeController extends CrudFactory<
