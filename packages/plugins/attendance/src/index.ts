@@ -10,3 +10,5 @@ export * from './lib/attendance.settings';
 export * from './lib/database/attendance-migration-lock';
 export * from './lib/database/attendance-migrations';
 export * from './lib/database/migrations';
+
+export * from './lib/engine';
