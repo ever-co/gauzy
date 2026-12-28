@@ -2,7 +2,7 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import type { AddressInfo, Socket } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { isPublicAddress } from '../egress/egress-address';
-import { fetchPreviewPage, ILinkPreviewFetchOptions, LinkPreviewResolver } from './link-preview-fetcher';
+import { fetchPreviewPage, ILinkPreviewFetchOptions, LinkPreviewResolver, stopAtHeadEnd } from './link-preview-fetcher';
 
 /**
  * The egress guard of the preview fetch, against a real HTTP server on the loopback interface.
@@ -181,6 +181,17 @@ describe('fetchPreviewPage: what it reads', () => {
 		expect(outcome.ok && outcome.body.toString()).toContain('content="Late"');
 		const quoted = await fetchFrom(`${base}/quoted-split`, resolverOf(SITE));
 		expect(quoted.ok && quoted.body.toString()).toContain('content="Quoted late"');
+	});
+
+	it('searches a page sent in tiny pieces a bounded number of times', () => {
+		const search = jest.fn(() => false);
+		const stop = stopAtHeadEnd(search);
+		for (let sent = 0; sent < 512 * 1024; sent += 64) stop(Buffer.alloc(64, 'a'));
+		expect(search.mock.calls.length).toBeLessThanOrEqual(128);
+
+		const early = stopAtHeadEnd();
+		expect(early(Buffer.from('<html><head><title>x</title></he'))).toBe(false);
+		expect(early(Buffer.from('ad><body>'))).toBe(true);
 	});
 
 	it('refuses an answer that is not HTML, in an encoding it does not read, or not a success', async () => {
