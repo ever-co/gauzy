@@ -19,7 +19,7 @@ $muted: var(--text-hint-color);
   min-width: 12rem;
 }
 
-.alert {
+.problem {
   margin-bottom: 1rem;
 }
 
@@ -55,10 +55,11 @@ $muted: var(--text-hint-color);
 .table-panel {
   overflow-x: auto;
   border-radius: var(--gauzy-radius-sm, 0.5rem);
+  background: var(--gauzy-card-1, var(--background-basic-color-1));
   box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
 }
 
-.table {
+.tax-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.75rem;
@@ -89,8 +90,9 @@ $muted: var(--text-hint-color);
     }
   }
 
+  // Digits run left to right in every language, so amounts line up by their decimals on the right.
   .number {
-    text-align: end;
+    text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
@@ -102,9 +104,11 @@ $muted: var(--text-hint-color);
   }
 }
 
+// Long names break inside a word only when nothing else helps: on a phone the table scrolls instead.
 .name {
+  min-width: 9rem;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .deleted .name,
@@ -113,5 +117,5 @@ $muted: var(--text-hint-color);
 }
 
 .meta {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }

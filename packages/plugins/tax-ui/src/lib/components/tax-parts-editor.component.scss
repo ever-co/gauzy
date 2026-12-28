@@ -29,6 +29,11 @@
   line-height: 1.125rem;
 }
 
+// The theme fills a disabled ghost button, which here would read as the pressed one of the two arrows.
+.part-head button[disabled] {
+  background-color: transparent;
+}
+
 .part .grid {
   grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
 }

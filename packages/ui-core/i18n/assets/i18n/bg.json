@@ -9022,7 +9022,8 @@
 			"FIXED_AMOUNT": "Сума за единица",
 			"LABEL": "Текст на данъчния ред",
 			"POSTING_KEY": "Ключ за осчетоводяване",
-			"TOTALS": "Сбор на дяловете: {{ positive }}% и {{ negative }}%"
+			"TOTALS": "Сбор на дяловете: {{ positive }}%",
+			"TOTALS_SIGNED": "Сбор на дяловете: {{ positive }}% и {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Данъчни режими",

@@ -8995,7 +8995,8 @@
 			"FIXED_AMOUNT": "Сумма за единицу",
 			"LABEL": "Текст строки налога",
 			"POSTING_KEY": "Ключ проводки",
-			"TOTALS": "Сумма долей: {{ positive }} % и {{ negative }} %"
+			"TOTALS": "Сумма долей: {{ positive }} %",
+			"TOTALS_SIGNED": "Сумма долей: {{ positive }} % и {{ negative }} %"
 		},
 		"REGIMES": {
 			"TITLE": "Налоговые режимы",

@@ -49,3 +49,10 @@
   line-height: 1.125rem;
   color: var(--color-danger-default);
 }
+
+// The browser draws the date button and its calendar, dark on dark unless the theme says so.
+@each $theme in (dark, cosmic, gauzy-dark, material-dark) {
+  :host-context(.nb-theme-#{$theme}) input[type='date'] {
+    color-scheme: dark;
+  }
+}

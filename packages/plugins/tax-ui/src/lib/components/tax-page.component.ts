@@ -41,7 +41,15 @@ import { TaxPageView } from '../tax-errors';
 						<nb-alert status="danger" role="alert" data-test="load-error">
 							{{ 'TAX_ENGINE.COMMON.LOAD_FAILED' | translate }}
 						</nb-alert>
-						<button nbButton size="small" type="button" data-test="retry" (click)="retry.emit()">
+						<button
+							nbButton
+							outline
+							size="small"
+							status="basic"
+							type="button"
+							data-test="retry"
+							(click)="retry.emit()"
+						>
 							{{ 'TAX_ENGINE.COMMON.RETRY' | translate }}
 						</button>
 					}

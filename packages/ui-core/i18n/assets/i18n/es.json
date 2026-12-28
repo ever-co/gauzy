@@ -8981,7 +8981,8 @@
 			"FIXED_AMOUNT": "Importe por unidad",
 			"LABEL": "Texto de la línea de impuesto",
 			"POSTING_KEY": "Clave de contabilización",
-			"TOTALS": "Las partes suman {{ positive }} % y {{ negative }} %"
+			"TOTALS": "Las partes suman {{ positive }} %",
+			"TOTALS_SIGNED": "Las partes suman {{ positive }} % y {{ negative }} %"
 		},
 		"REGIMES": {
 			"TITLE": "Regímenes fiscales",

@@ -8979,7 +8979,8 @@
 			"FIXED_AMOUNT": "Bedrag per eenheid",
 			"LABEL": "Tekst op de belastingregel",
 			"POSTING_KEY": "Boekingssleutel",
-			"TOTALS": "De aandelen zijn samen {{ positive }}% en {{ negative }}%"
+			"TOTALS": "De aandelen zijn samen {{ positive }}%",
+			"TOTALS_SIGNED": "De aandelen zijn samen {{ positive }}% en {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Belastingregimes",

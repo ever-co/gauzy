@@ -8979,7 +8979,8 @@
 			"FIXED_AMOUNT": "Importo per unità",
 			"LABEL": "Testo della riga d’imposta",
 			"POSTING_KEY": "Chiave di registrazione",
-			"TOTALS": "Le quote sommano {{ positive }}% e {{ negative }}%"
+			"TOTALS": "Le quote sommano {{ positive }}%",
+			"TOTALS_SIGNED": "Le quote sommano {{ positive }}% e {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Regimi fiscali",

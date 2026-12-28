@@ -37,7 +37,15 @@ import { TranslatePipe } from '@ngx-translate/core';
 			>
 				{{ 'TAX_ENGINE.COMMON.DELETE' | translate }}
 			</button>
-			<button nbButton size="tiny" type="button" data-test="keep" (click)="confirming.set(false)">
+			<button
+				nbButton
+				outline
+				size="tiny"
+				status="basic"
+				type="button"
+				data-test="keep"
+				(click)="confirming.set(false)"
+			>
 				{{ 'TAX_ENGINE.COMMON.KEEP' | translate }}
 			</button>
 		} @else {

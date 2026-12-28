@@ -194,14 +194,17 @@
 	}
 	<div class="foot">
 		@if (!disabled()) {
-			<button nbButton size="small" type="button" data-test="add-part" (click)="add()">
+			<button nbButton outline size="small" status="basic" type="button" data-test="add-part" (click)="add()">
 				<nb-icon icon="plus-outline"></nb-icon>
 				{{ 'TAX_ENGINE.PARTS.ADD' | translate }}
 			</button>
 		}
 		@if (parts().length) {
 			<p class="note" role="status" data-test="share-totals">
-				{{ 'TAX_ENGINE.PARTS.TOTALS' | translate: totals() }}
+				{{
+					(totals().negative ? 'TAX_ENGINE.PARTS.TOTALS_SIGNED' : 'TAX_ENGINE.PARTS.TOTALS')
+						| translate: totals()
+				}}
 			</p>
 		}
 	</div>

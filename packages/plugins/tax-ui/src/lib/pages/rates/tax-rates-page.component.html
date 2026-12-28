@@ -19,7 +19,7 @@
 	} @else {
 		@if (failure(); as message) {
 			<nb-alert
-				class="alert"
+				class="problem"
 				status="danger"
 				role="alert"
 				closable
@@ -56,7 +56,7 @@
 		}
 		@if (found().length) {
 			<div class="table-panel">
-				<table class="table" data-test="list">
+				<table class="tax-table" data-test="list">
 					<thead>
 						<tr>
 							<th scope="col">{{ 'TAX_ENGINE.COMMON.NAME' | translate }}</th>

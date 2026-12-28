@@ -36,7 +36,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 				}
 				<button
 					nbButton
+					outline
 					size="small"
+					status="basic"
 					type="button"
 					data-test="cancel"
 					[disabled]="saving()"
@@ -54,6 +56,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 		h5 {
 			margin: 0 0 1rem;
+			font-size: 1rem;
+			font-weight: 500;
+			line-height: 1.5rem;
 		}
 
 		fieldset {

@@ -3365,7 +3365,7 @@
 					"DEFAULT_PROJECT_HINT": "זמן שנרשם משויך לפרויקט זה כאשר הארגון דורש פרויקט ולמשימה אין פרויקט.",
 					"PUBLIC_HINT": "כל מי שיש לו את הקישור יכול לפתוח את הדף הציבורי של הצוות.",
 					"PRIVATE_HINT": "לצוות אין דף ציבורי.",
-					"COLOR_INVALID": "הזינו צבע כמו ‎#3E63DD",
+					"COLOR_INVALID": "הזינו צבע כמו \u200e#3E63DD",
 					"EMOJI_CHOOSE": "בחרו אמוג'י"
 				},
 				"VIEW": {
@@ -8913,7 +8913,7 @@
 			"PROVINCE": "מחוז או פרובינציה",
 			"PROVINCE_HINT": "הקוד, למשל QC",
 			"POSTAL_PATTERN": "תבנית מיקוד",
-			"POSTAL_PATTERN_HINT": "ביטוי רגולרי לכל המיקוד, למשל 10[0-9]{3}",
+			"POSTAL_PATTERN_HINT": "ביטוי רגולרי לכל המיקוד, למשל \u200e10[0-9]{3}\u200e",
 			"REGION": "מוגבל לאזור אחד"
 		},
 		"PERIOD": {
@@ -8987,7 +8987,8 @@
 			"FIXED_AMOUNT": "סכום ליחידה",
 			"LABEL": "הטקסט בשורת המס",
 			"POSTING_KEY": "מפתח רישום",
-			"TOTALS": "סך החלקים: {{ positive }}% ו-{{ negative }}%"
+			"TOTALS": "סך החלקים: {{ positive }}%",
+			"TOTALS_SIGNED": "סך החלקים: {{ positive }}% ו-{{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "משטרי מס",

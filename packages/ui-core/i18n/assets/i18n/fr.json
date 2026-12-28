@@ -8976,7 +8976,8 @@
 			"FIXED_AMOUNT": "Montant par unité",
 			"LABEL": "Libellé de la ligne de taxe",
 			"POSTING_KEY": "Clé de comptabilisation",
-			"TOTALS": "Total des parts : {{ positive }} % et {{ negative }} %"
+			"TOTALS": "Total des parts : {{ positive }} %",
+			"TOTALS_SIGNED": "Total des parts : {{ positive }} % et {{ negative }} %"
 		},
 		"REGIMES": {
 			"TITLE": "Régimes fiscaux",

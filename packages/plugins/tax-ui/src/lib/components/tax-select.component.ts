@@ -37,10 +37,24 @@ export interface ITaxOption<V = string> {
 			(ngModelChange)="choose.emit($event)"
 		></ng-select>
 	`,
+	// The library draws a white box in every theme. It reads its colors from these, so they follow the inputs.
 	styles: `
 		:host {
 			display: block;
 			min-width: 0;
+			--ng-select-bg: var(--input-basic-background-color, var(--background-basic-color-1));
+			--ng-select-disabled-text: var(--input-basic-disabled-background-color, var(--background-basic-color-2));
+			--ng-select-highlight: var(--color-primary-default);
+			--ng-select-primary-text: var(--text-basic-color);
+			--ng-select-input-text: var(--text-basic-color);
+			--ng-select-placeholder: var(--input-basic-placeholder-text-color, var(--text-hint-color));
+			--ng-select-arrow: var(--text-hint-color);
+			--ng-select-clear: var(--text-hint-color);
+			--ng-select-clear-hover: var(--text-basic-color);
+			--ng-select-value-text: var(--text-basic-color);
+			--ng-select-selected: var(--gauzy-hover-tint, var(--background-basic-color-3));
+			--ng-select-selected-hover: var(--gauzy-active-tint, var(--background-basic-color-4));
+			--ng-select-selected-border: var(--gauzy-border-default-color, var(--border-basic-color-3));
 		}
 	`
 })

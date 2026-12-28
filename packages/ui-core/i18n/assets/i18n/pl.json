@@ -8978,7 +8978,8 @@
 			"FIXED_AMOUNT": "Kwota za jednostkę",
 			"LABEL": "Tekst pozycji podatku",
 			"POSTING_KEY": "Klucz księgowania",
-			"TOTALS": "Suma udziałów: {{ positive }}% i {{ negative }}%"
+			"TOTALS": "Suma udziałów: {{ positive }}%",
+			"TOTALS_SIGNED": "Suma udziałów: {{ positive }}% i {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Reżimy podatkowe",

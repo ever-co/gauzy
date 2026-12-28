@@ -8975,7 +8975,8 @@
 			"FIXED_AMOUNT": "Betrag pro Einheit",
 			"LABEL": "Text der Steuerzeile",
 			"POSTING_KEY": "Buchungsschlüssel",
-			"TOTALS": "Summe der Anteile: {{ positive }} % und {{ negative }} %"
+			"TOTALS": "Summe der Anteile: {{ positive }} %",
+			"TOTALS_SIGNED": "Summe der Anteile: {{ positive }} % und {{ negative }} %"
 		},
 		"REGIMES": {
 			"TITLE": "Steuerregelungen",

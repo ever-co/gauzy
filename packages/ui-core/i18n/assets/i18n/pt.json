@@ -10188,7 +10188,8 @@
 			"FIXED_AMOUNT": "Valor por unidade",
 			"LABEL": "Texto da linha de imposto",
 			"POSTING_KEY": "Chave de lançamento",
-			"TOTALS": "As parcelas somam {{ positive }}% e {{ negative }}%"
+			"TOTALS": "As parcelas somam {{ positive }}%",
+			"TOTALS_SIGNED": "As parcelas somam {{ positive }}% e {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Regimes fiscais",

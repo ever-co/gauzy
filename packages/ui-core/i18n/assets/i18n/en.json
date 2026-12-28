@@ -10208,7 +10208,8 @@
 			"FIXED_AMOUNT": "Amount per unit",
 			"LABEL": "Label on the tax line",
 			"POSTING_KEY": "Posting key",
-			"TOTALS": "Shares add up to {{ positive }}% and {{ negative }}%"
+			"TOTALS": "Shares add up to {{ positive }}%",
+			"TOTALS_SIGNED": "Shares add up to {{ positive }}% and {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "Tax regimes",

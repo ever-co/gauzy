@@ -10184,7 +10184,8 @@
 			"FIXED_AMOUNT": "每单位金额",
 			"LABEL": "税款行上的文字",
 			"POSTING_KEY": "记账码",
-			"TOTALS": "份额合计为 {{ positive }}% 和 {{ negative }}%"
+			"TOTALS": "份额合计为 {{ positive }}%",
+			"TOTALS_SIGNED": "份额合计为 {{ positive }}% 和 {{ negative }}%"
 		},
 		"REGIMES": {
 			"TITLE": "税制",
