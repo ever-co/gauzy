@@ -32,7 +32,12 @@ export interface TaskStatusWorkFlow {
 	isDone?: boolean;
 }
 
-export interface ITaskStatusCreateInput extends Omit<ITaskStatus, 'isSystem'>, Omit<ITaskStatus, 'value'> {}
+/** Set by the helpdesk on the statuses of its support projects: the status routes answer them, no body states them. */
+type HelpdeskSetStatusMember = 'isWaiting' | 'isClosed' | 'customerLabels';
+
+export interface ITaskStatusCreateInput
+	extends Omit<ITaskStatus, 'isSystem' | HelpdeskSetStatusMember>,
+		Omit<ITaskStatus, 'value' | HelpdeskSetStatusMember> {}
 
 export interface ITaskStatusUpdateInput extends Partial<ITaskStatusCreateInput> {
 	id?: ID;

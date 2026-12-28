@@ -46,6 +46,8 @@ import {
 	IHelpdeskTicketMessage,
 	IHelpdeskTicketUpdateInput,
 	ITaskStatus,
+	ITaskStatusCreateInput,
+	ITaskStatusUpdateInput,
 	TaskStatusEnum,
 	TaskTypeEnum
 } from '../index';
@@ -96,6 +98,23 @@ describe('the contracts the helpdesk extends', () => {
 		const updated: ICommentUpdateInput = { pinnedAt: new Date(0) };
 
 		expect([Object.keys(created), Object.keys(updated)]).toEqual([['isPinned'], ['pinnedAt']]);
+	});
+
+	it('takes the helpdesk members of a status in neither status input, and the others as before', () => {
+		const existing: ITaskStatusUpdateInput = { isSystem: false, isDefault: true, isDone: true, value: 'done' };
+		// @ts-expect-error a customer label is the helpdesk's to set
+		const created: Partial<ITaskStatusCreateInput> = { customerLabels: { en: 'Solved' } };
+		// @ts-expect-error a waiting status is the helpdesk's to set
+		const waiting: ITaskStatusUpdateInput = { isWaiting: true };
+		// @ts-expect-error a closed status is the helpdesk's to set
+		const closed: ITaskStatusUpdateInput = { isClosed: true };
+
+		expect([existing, created, waiting, closed].map((input) => Object.keys(input))).toEqual([
+			['isSystem', 'isDefault', 'isDone', 'value'],
+			['customerLabels'],
+			['isWaiting'],
+			['isClosed']
+		]);
 	});
 });
 
