@@ -239,6 +239,21 @@ describe('ReturnDetailComponent', () => {
 				expect.any(String)
 			);
 		});
+
+		it('repeats a receipt without an answer under the same key, and a changed one under a new key', () => {
+			const receiveReturn = jest.fn<unknown, [object, object, string]>(() => throwError(noAnswer));
+			const { page } = setup({}, ALL, { receiveReturn });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			dialog.click('confirm');
+			dialog.click('confirm');
+			dialog.type('quantity', '2', 'receive-line-1');
+			dialog.click('confirm');
+			const keys = receiveReturn.mock.calls.map(([, , key]) => key);
+			expect(keys[0]).toMatch(/^[0-9a-f-]{32,36}$/);
+			expect(keys[1]).toBe(keys[0]);
+			expect(keys[2]).not.toBe(keys[1]);
+		});
 	});
 
 	describe('refunding', () => {
