@@ -34,6 +34,25 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 	}
 
 	/**
+	 * The users, among those given, who already hold a child subscription of the parent that was not cancelled.
+	 *
+	 * @param parentSubscriptionId - The ID of the parent subscription
+	 * @param userIds - The users to look for
+	 * @param tenantId - The tenant ID
+	 */
+	async findAssignedUserIds(parentSubscriptionId: ID, userIds: ID[], tenantId: ID): Promise<ID[]> {
+		const children = await this.find({
+			where: {
+				parentId: parentSubscriptionId,
+				subscriberId: In(userIds),
+				status: Not(PluginSubscriptionStatus.CANCELLED),
+				tenantId
+			}
+		});
+		return children.map(({ subscriberId }) => subscriberId);
+	}
+
+	/**
 	 * Create child subscriptions for users
 	 * @param parentSubscriptionId - The ID of the parent subscription
 	 * @param userIds - Array of user IDs to create subscriptions for
