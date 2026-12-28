@@ -12,8 +12,10 @@ export interface IShareRule {
     relations?: Record<string, IShareRule> | string;
 }
 
-export interface ISharedEntityCreateInput extends OmitFields<ISharedEntity, 'token'> {}
+export interface ISharedEntityCreateInput extends OmitFields<ISharedEntity, 'token' | 'expiresAt'> {
+    expiresAt?: Date | string | null; // A request sends the time as an ISO 8601 text
+}
 
 export interface ISharedEntityFindInput extends Partial<ISharedEntity> {}
 
-export interface ISharedEntityUpdateInput extends Partial<OmitFields<ISharedEntity, 'token' | 'entity' | 'entityId'>> {}
+export interface ISharedEntityUpdateInput extends Partial<OmitFields<ISharedEntity, 'token' | 'entity' | 'entityId' | 'expiresAt'>> {}
