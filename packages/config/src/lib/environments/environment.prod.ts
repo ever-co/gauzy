@@ -278,7 +278,7 @@ export const environment: IEnvironment = {
 		posthogFlushInterval: Number.parseInt(process.env.POSTHOG_FLUSH_INTERVAL) || 10000
 	},
 
-	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS || '123456',
+	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS,
 
 	upwork: {
 		apiKey: process.env.UPWORK_API_KEY,

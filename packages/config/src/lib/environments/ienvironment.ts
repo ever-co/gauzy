@@ -144,7 +144,8 @@ export interface IEnvironment {
 	posthog?: IPosthogConfig;
 
 	/**
-	 * Default Integrated User Password
+	 * Default Integrated User Password: the operator's own, with no default. Accounts are created through
+	 * `integratedUserPassword()` of `@gauzy/core`, which gives each a random one when this is unset.
 	 */
 	defaultIntegratedUserPass?: string;
 

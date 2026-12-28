@@ -1,7 +1,7 @@
 import { environment } from '@gauzy/config';
 import { generatePassword } from '@gauzy/utils';
 
-/** The published fallback of `INTEGRATED_USER_DEFAULT_PASS`: known to anyone, so no account is created with it. */
+/** The published former default of `INTEGRATED_USER_DEFAULT_PASS`: known to anyone, so no account is created with it. */
 const PUBLISHED_INTEGRATED_USER_PASSWORD = '123456';
 
 /**
