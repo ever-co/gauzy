@@ -8,9 +8,7 @@
  * entity graph, so stand-ins answer for the rest of them, as in the other suites of this folder.
  */
 jest.mock('@gauzy/core', () => {
-	const { assertGraphNotForeign } = jest.requireActual(
-		'@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper'
-	);
+	const { assertGraphNotForeign } = jest.requireActual('@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper');
 	function stub(this: unknown) {
 		return new.target ? undefined : () => undefined;
 	}
@@ -72,7 +70,11 @@ const schemas = [
 		tableName: 'job_search_occupation',
 		columns: { id, ...scope }
 	}),
-	new EntitySchema<any>({ name: 'Employee', tableName: 'employee', columns: { id: { ...text, primary: true }, ...scope } }),
+	new EntitySchema<any>({
+		name: 'Employee',
+		tableName: 'employee',
+		columns: { id: { ...text, primary: true }, ...scope }
+	}),
 	new EntitySchema<any>({
 		name: 'JobPreset',
 		target: JobPreset,

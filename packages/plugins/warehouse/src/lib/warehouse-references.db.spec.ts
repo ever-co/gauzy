@@ -10,9 +10,7 @@
  * for the reason the package's other suites give, and its CRUD base runs the check the way the platform's does.
  */
 jest.mock('@gauzy/core', () => {
-	const { assertGraphNotForeign } = jest.requireActual(
-		'@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper'
-	);
+	const { assertGraphNotForeign } = jest.requireActual('@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper');
 	const decorator = () => () => undefined;
 
 	class BaseEntity {}

@@ -93,7 +93,10 @@ const text: EntitySchemaColumnOptions = { type: 'varchar', nullable: true };
 const amount: EntitySchemaColumnOptions = { type: 'varchar', nullable: true };
 const scope = { tenantId: text, organizationId: text };
 const base = { id, ...scope, createdAt: { type: 'datetime', createDate: true } as EntitySchemaColumnOptions };
-const removable = { ...base, deletedAt: { type: 'datetime', nullable: true, deleteDate: true } as EntitySchemaColumnOptions };
+const removable = {
+	...base,
+	deletedAt: { type: 'datetime', nullable: true, deleteDate: true } as EntitySchemaColumnOptions
+};
 const totals = {
 	subtotal: amount,
 	discountTotal: amount,
@@ -112,7 +115,8 @@ const figures = {
 	total: amount
 };
 
-const target = (name: string, tableName: string) => new EntitySchema<any>({ name, tableName, columns: { id, ...scope } });
+const target = (name: string, tableName: string) =>
+	new EntitySchema<any>({ name, tableName, columns: { id, ...scope } });
 
 const schemas = [
 	target('PaymentTerm', 'payment_term'),
@@ -125,7 +129,11 @@ const schemas = [
 		name: 'OrganizationVendor',
 		target: OrganizationVendor,
 		tableName: 'organization_vendor',
-		columns: { ...base, isActive: { type: 'boolean', default: true }, isArchived: { type: 'boolean', default: false } }
+		columns: {
+			...base,
+			isActive: { type: 'boolean', default: true },
+			isArchived: { type: 'boolean', default: false }
+		}
 	}),
 	new EntitySchema<any>({
 		name: 'PurchaseOrder',
@@ -185,7 +193,14 @@ const schemas = [
 		name: 'GoodsReceiptLine',
 		target: GoodsReceiptLine,
 		tableName: 'goods_receipt_line',
-		columns: { ...removable, receiptId: text, purchaseOrderLineId: text, variantId: text, quantity: amount, warehouseBinId: text }
+		columns: {
+			...removable,
+			receiptId: text,
+			purchaseOrderLineId: text,
+			variantId: text,
+			quantity: amount,
+			warehouseBinId: text
+		}
 	})
 ];
 
@@ -213,74 +228,94 @@ describe('The purchasing writes point only at rows the tenant may use', () => {
 	const receive = (warehouseBinId: string | null, manager?: any) =>
 		receiptLines.writeLines(
 			'receipt-1',
-			[{ purchaseOrderLineId: draftLine.id, variantId: draftLine.variantId, quantity: '1', warehouseBinId } as any],
+			[
+				{
+					purchaseOrderLineId: draftLine.id,
+					variantId: draftLine.variantId,
+					quantity: '1',
+					warehouseBinId
+				} as any
+			],
 			own,
 			manager
 		);
 
 	/** Every write that takes one of the ids, with the table that stores it. */
-	const writes: Array<{ name: string; member: string; target: string; table: string; write: (id: string | null) => Promise<any> }> =
-		[
-			{
-				name: 'a new order',
-				member: 'paymentTermId',
-				target: 'PaymentTerm',
-				table: 'PurchaseOrder',
-				write: (paymentTermId) => raise({ paymentTermId })
-			},
-			{
-				name: 'an amended order',
-				member: 'paymentTermId',
-				target: 'PaymentTerm',
-				table: 'PurchaseOrder',
-				write: (paymentTermId) => orders.update(draft.id, { paymentTermId } as any)
-			},
-			...['unitId', 'vendorTermId'].flatMap((member) => {
-				const line = { member, target: member === 'unitId' ? 'Unit' : 'VendorProductTerm', table: 'PurchaseOrderLine' };
+	const writes: Array<{
+		name: string;
+		member: string;
+		target: string;
+		table: string;
+		write: (id: string | null) => Promise<any>;
+	}> = [
+		{
+			name: 'a new order',
+			member: 'paymentTermId',
+			target: 'PaymentTerm',
+			table: 'PurchaseOrder',
+			write: (paymentTermId) => raise({ paymentTermId })
+		},
+		{
+			name: 'an amended order',
+			member: 'paymentTermId',
+			target: 'PaymentTerm',
+			table: 'PurchaseOrder',
+			write: (paymentTermId) => orders.update(draft.id, { paymentTermId } as any)
+		},
+		...['unitId', 'vendorTermId'].flatMap((member) => {
+			const line = {
+				member,
+				target: member === 'unitId' ? 'Unit' : 'VendorProductTerm',
+				table: 'PurchaseOrderLine'
+			};
 
-				return [
-					{ ...line, name: 'a line of a new order', write: (rowId: string | null) => raise({}, { [member]: rowId }) },
-					{
-						...line,
-						name: 'a line of an amended order',
-						write: (rowId: string | null) =>
-							orders.update(draft.id, {
-								lines: [{ variantId: draftLine.variantId, ...priced, [member]: rowId }]
-							} as any)
-					},
-					{
-						...line,
-						name: 'an added line',
-						write: (rowId: string | null) =>
-							orderLines.addLine(draft.id, {
-								variantId: draftLine.variantId,
-								expectedAt: new Date(0),
-								...priced,
-								[member]: rowId
-							} as any)
-					},
-					{
-						...line,
-						name: 'an edited line',
-						write: (rowId: string | null) => orderLines.update(draftLine.id, { [member]: rowId } as any)
-					}
-				];
-			}),
-			{
-				name: 'a receipt line written in the transaction of its receipt',
-				member: 'warehouseBinId',
-				target: 'WarehouseBin',
-				table: 'GoodsReceiptLine',
-				write: (binId) => receive(binId, dataSource.manager)
-			},
-			{
-				name: 'a receipt line written on its own',
-				member: 'warehouseBinId',
-				target: 'WarehouseBin',
-				table: 'GoodsReceiptLine',
-				write: (binId) => receive(binId)
-			}
-		];
+			return [
+				{
+					...line,
+					name: 'a line of a new order',
+					write: (rowId: string | null) => raise({}, { [member]: rowId })
+				},
+				{
+					...line,
+					name: 'a line of an amended order',
+					write: (rowId: string | null) =>
+						orders.update(draft.id, {
+							lines: [{ variantId: draftLine.variantId, ...priced, [member]: rowId }]
+						} as any)
+				},
+				{
+					...line,
+					name: 'an added line',
+					write: (rowId: string | null) =>
+						orderLines.addLine(draft.id, {
+							variantId: draftLine.variantId,
+							expectedAt: new Date(0),
+							...priced,
+							[member]: rowId
+						} as any)
+				},
+				{
+					...line,
+					name: 'an edited line',
+					write: (rowId: string | null) => orderLines.update(draftLine.id, { [member]: rowId } as any)
+				}
+			];
+		}),
+		{
+			name: 'a receipt line written in the transaction of its receipt',
+			member: 'warehouseBinId',
+			target: 'WarehouseBin',
+			table: 'GoodsReceiptLine',
+			write: (binId) => receive(binId, dataSource.manager)
+		},
+		{
+			name: 'a receipt line written on its own',
+			member: 'warehouseBinId',
+			target: 'WarehouseBin',
+			table: 'GoodsReceiptLine',
+			write: (binId) => receive(binId)
+		}
+	];
 
 	beforeEach(async () => {
 		dataSource = new DataSource({
@@ -292,7 +327,13 @@ describe('The purchasing writes point only at rows the tenant may use', () => {
 		await dataSource.initialize();
 
 		const pricing: any = {
-			priceLine: async ({ unitCost }: any) => ({ unitCost, discountTotal: '0', leadTimeDays: 0, source: 'MANUAL', warnings: [] })
+			priceLine: async ({ unitCost }: any) => ({
+				unitCost,
+				discountTotal: '0',
+				leadTimeDays: 0,
+				source: 'MANUAL',
+				warnings: []
+			})
 		};
 		const sequence: any = { allocate: async () => ({ formatted: 'PO-2' }) };
 		orderLines = new PurchaseOrderLineService(rows('PurchaseOrderLine'), undefined as any, pricing);
@@ -361,7 +402,10 @@ describe('The purchasing writes point only at rows the tenant may use', () => {
 			name: 'an amended order',
 			write: (variantId: string) => orders.update(draft.id, { lines: [{ variantId, ...priced }] } as any)
 		},
-		{ name: 'an added line', write: (variantId: string) => orderLines.addLine(draft.id, { variantId, ...priced } as any) },
+		{
+			name: 'an added line',
+			write: (variantId: string) => orderLines.addLine(draft.id, { variantId, ...priced } as any)
+		},
 		{ name: 'an edited line', write: (variantId: string) => orderLines.update(draftLine.id, { variantId } as any) }
 	])('refuses to order a variant of another tenant on $name', async ({ write }) => {
 		const foreign = await rows('ProductVariant').save({ tenantId: 'tenant-b' });

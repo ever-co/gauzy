@@ -174,6 +174,8 @@ describe('The inventory writes point only at channels, zones and bins the tenant
 
 		await zoneCount.write(null);
 
-		expect(await rows('StockCount').find()).toMatchObject([{ warehouseId: warehouse.id, zoneId: null, binId: null }]);
+		expect(await rows('StockCount').find()).toMatchObject([
+			{ warehouseId: warehouse.id, zoneId: null, binId: null }
+		]);
 	});
 });

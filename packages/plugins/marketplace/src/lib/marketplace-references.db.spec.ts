@@ -9,9 +9,7 @@
  * for the reason the package's other suites give.
  */
 jest.mock('@gauzy/core', () => {
-	const { assertGraphNotForeign } = jest.requireActual(
-		'@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper'
-	);
+	const { assertGraphNotForeign } = jest.requireActual('@gauzy/core/src/lib/core/crud/nested-graph-ownership.helper');
 	const { assertPlainReferencesNotForeign } = jest.requireActual(
 		'@gauzy/core/src/lib/core/crud/plain-reference-ownership.helper'
 	);
@@ -276,7 +274,8 @@ describe('The marketplace writes point only at rows the tenant may use', () => {
 			name: 'a new seller',
 			table: 'Seller',
 			references: [['contactId', 'OrganizationContact'], ...SELLER_EDIT],
-			write: (values) => sellers.createSeller({ code: 'S-2', contactId: own.OrganizationContact, ...values } as any)
+			write: (values) =>
+				sellers.createSeller({ code: 'S-2', contactId: own.OrganizationContact, ...values } as any)
 		},
 		{
 			name: 'an edited seller',
@@ -308,7 +307,11 @@ describe('The marketplace writes point only at rows the tenant may use', () => {
 			table: 'SellerOffering',
 			references: [['channelIds', 'Channel']],
 			write: ({ channelIds }) =>
-				offerings.applyBulkItem({ id: offering.id, operation: SellerOfferingBulkOperation.PUBLISH, channelIds } as any)
+				offerings.applyBulkItem({
+					id: offering.id,
+					operation: SellerOfferingBulkOperation.PUBLISH,
+					channelIds
+				} as any)
 		},
 		{
 			name: 'the channels and regions of an offering',
