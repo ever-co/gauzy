@@ -745,7 +745,6 @@ export const schemaExtensions = gql`
 		"The value in the default language."
 		value: String
 		abbreviation: String
-		"None puts a new value last."
 		position: Int
 		"Every translation the record keeps: a language left out of a stated list is removed."
 		translations: [ItemAttributeValueTranslationInput!]

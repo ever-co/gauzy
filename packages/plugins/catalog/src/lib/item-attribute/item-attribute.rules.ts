@@ -31,6 +31,15 @@ function inSmallestUnits(value: number): number {
 	return Math.round(Number(value) * 10 ** ATTRIBUTE_NUMBER_SCALE);
 }
 
+/** Whether a value is a number that is kept exactly: within the limit, and with no more decimals than are kept. */
+export function isAttributeNumber(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Math.abs(value) <= ATTRIBUTE_NUMBER_LIMIT &&
+		Number(value.toFixed(ATTRIBUTE_NUMBER_SCALE)) === value
+	);
+}
+
 function isStated(value: unknown): boolean {
 	return value !== undefined && value !== null;
 }

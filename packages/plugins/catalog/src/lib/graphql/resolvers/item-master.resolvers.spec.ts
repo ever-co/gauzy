@@ -16,6 +16,7 @@ import { IDEMPOTENT_METADATA_KEY } from '@gauzy/core';
 import { BrandController } from '../../brand/brand.controller';
 import { ItemAttributeController } from '../../item-attribute/item-attribute.controller';
 import { ItemAttributeValueController } from '../../item-attribute-value/item-attribute-value.controller';
+import { ItemAttributeKind } from '../../item-master.types';
 import { ItemVariantAttributeController } from '../../item-variant-attribute/item-variant-attribute.controller';
 import { ManufacturerController } from '../../manufacturer/manufacturer.controller';
 import { schemaExtensions } from '../schema-extensions';
@@ -201,6 +202,26 @@ describe('the writes of the item master over GraphQL', () => {
 		).rejects.toBeInstanceOf(BadRequestException);
 	});
 
+	it.each([0.000001, -9_000_000_000, 8_999_999_999.999999, 1.1, 0])('takes %d as a number', async (rangeMin) => {
+		const stated = { code: 'WIDTH', name: 'Width', kind: ItemAttributeKind.RANGE, rangeMin };
+		await expect(piped(ItemAttributeResolver, 'createItemAttribute', 0, stated)).resolves.toMatchObject({
+			rangeMin
+		});
+	});
+
+	it.each([0.0000001, 1.2345678, 9_000_000_000.5, 1e21, NaN, Infinity, 'two', '', '1e3', true, [1]])(
+		'refuses %p as a number',
+		async (rangeMin) => {
+			const stated = { code: 'WIDTH', name: 'Width', kind: ItemAttributeKind.RANGE, rangeMin };
+			const refusal = await piped(ItemAttributeResolver, 'createItemAttribute', 0, stated).catch(
+				(error) => error
+			);
+
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(JSON.stringify(refusal.getResponse())).toContain('rangeMin must be a number');
+		}
+	);
+
 	it('takes a decimal as text or as a number', async () => {
 		const values = [
 			{ attributeId: ATTRIBUTE, numericValue: '0.500000' },
@@ -209,15 +230,10 @@ describe('the writes of the item master over GraphQL', () => {
 		const written = await piped(ItemVariantAttributeResolver, 'setItemVariantAttributes', 1, { values });
 		expect(written.values.map(({ numericValue }) => numericValue)).toEqual([0.5, 0.5]);
 
+		const width = { code: 'WIDTH', name: 'Width', kind: ItemAttributeKind.RANGE, rangeMin: '-0.5' };
 		await expect(
-			piped(ItemAttributeResolver, 'createItemAttribute', 0, {
-				code: 'WIDTH',
-				name: 'Width',
-				kind: 'range',
-				rangeMin: '0.5',
-				rangeMax: '1e3'
-			})
-		).rejects.toBeInstanceOf(BadRequestException);
+			piped(ItemAttributeResolver, 'createItemAttribute', 0, { ...width, rangeMax: '2' })
+		).resolves.toMatchObject({ rangeMin: -0.5, rangeMax: 2 });
 	});
 });
 

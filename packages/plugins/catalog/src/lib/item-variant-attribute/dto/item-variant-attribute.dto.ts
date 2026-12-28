@@ -1,20 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-	ArrayMaxSize,
-	IsArray,
-	IsNumber,
-	IsOptional,
-	IsString,
-	IsUUID,
-	Max,
-	MaxLength,
-	Min,
-	ValidateNested
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
 import { ID } from '@gauzy/contracts';
-import { ATTRIBUTE_NUMBER_LIMIT, ATTRIBUTE_NUMBER_SCALE } from '../../item-attribute/item-attribute.rules';
-import { DecimalAsNumber } from '../../shared/dto/item-write.transforms';
+import { AttributeNumber } from '../../item-attribute/dto/attribute-number.decorator';
 
 /** More attributes than an item is described with. */
 const MAX_ATTRIBUTES_AT_ONCE = 200;
@@ -22,11 +10,8 @@ const MAX_ATTRIBUTES_AT_ONCE = 200;
 /** The value of a range or a text attribute: exactly one of the two. */
 export class AttributeValueDTO {
 	@ApiPropertyOptional({ type: () => Number, description: 'The value of a range attribute' })
-	@DecimalAsNumber()
 	@IsOptional()
-	@IsNumber({ maxDecimalPlaces: ATTRIBUTE_NUMBER_SCALE })
-	@Min(-ATTRIBUTE_NUMBER_LIMIT)
-	@Max(ATTRIBUTE_NUMBER_LIMIT)
+	@AttributeNumber()
 	readonly numericValue?: number;
 
 	@ApiPropertyOptional({ type: () => String, maxLength: 255, description: 'The value of a text attribute' })
