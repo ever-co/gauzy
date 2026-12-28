@@ -5,6 +5,7 @@ import {
 	RequestContext,
 	WarehouseProductVariant,
 	addDecimalStrings,
+	assertPlainReferencesNotForeign,
 	formatDecimalUnits,
 	parseDecimalString,
 	subtractDecimalStrings
@@ -26,6 +27,7 @@ import { StockCount } from './stock-count.entity';
 import { TypeOrmStockCountRepository } from './repository/type-orm-stock-count.repository';
 import { MikroOrmStockCountRepository } from './repository/mikro-orm-stock-count.repository';
 import { InventoryCrudService } from '../inventory-crud.service';
+import { STOCK_COUNT_REFERENCES } from '../inventory.references';
 
 /** States a session may be counted in. */
 const COUNTABLE: StockCountStatus[] = [StockCountStatus.OPEN, StockCountStatus.COUNTING];
@@ -88,7 +90,8 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 	 * session to close rather than being told only that one exists.
 	 *
 	 * The location has to be the caller's: a session over another tenant's location would snapshot that
-	 * tenant's levels into the caller's sheet and write its corrections onto them (review R2-01).
+	 * tenant's levels into the caller's sheet and write its corrections onto them (review R2-01). The zone and the bin a
+	 * session is limited to are held to the caller's tenant as well.
 	 */
 	public async createCount(input: Partial<StockCount>): Promise<StockCount> {
 		return await this.typeOrmStockCountRepository.manager.transaction(async (manager) => {
@@ -96,6 +99,8 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 
 			const tenantId = RequestContext.currentTenantId();
 			const organizationId = RequestContext.currentOrganizationId();
+			await assertPlainReferencesNotForeign(manager, input, STOCK_COUNT_REFERENCES, tenantId);
+
 			const open = await manager.findOne(StockCount, {
 				where: {
 					warehouseId: input.warehouseId,

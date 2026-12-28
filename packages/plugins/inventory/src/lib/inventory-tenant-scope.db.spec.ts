@@ -63,6 +63,8 @@ jest.mock('@gauzy/core', () => {
 		quoteIdentifier: (identifier: string) => `"${identifier}"`,
 		prepareSQLQuery: (query: string) => query,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `inventory-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,

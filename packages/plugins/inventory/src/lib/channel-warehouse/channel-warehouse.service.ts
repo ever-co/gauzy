@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Equal, FindManyOptions, IsNull, Or } from 'typeorm';
 import { ID, IPagination } from '@gauzy/contracts';
-import { RequestContext, Warehouse } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, RequestContext, Warehouse } from '@gauzy/core';
 import { InventoryErrorCode, inventoryError } from './../inventory.errors';
 import { ChannelWarehouse } from './channel-warehouse.entity';
 import { TypeOrmChannelWarehouseRepository } from './repository/type-orm-channel-warehouse.repository';
 import { MikroOrmChannelWarehouseRepository } from './repository/mikro-orm-channel-warehouse.repository';
 import { InventoryCrudService } from '../inventory-crud.service';
+import { CHANNEL_WAREHOUSE_REFERENCES } from '../inventory.references';
 
 /**
  * Maintains which locations a sales context may draw on.
@@ -45,6 +46,12 @@ export class ChannelWarehouseService extends InventoryCrudService<ChannelWarehou
 	}): Promise<ChannelWarehouse> {
 		return await this.typeOrmChannelWarehouseRepository.manager.transaction(async (manager) => {
 			await this.assertWarehouse(manager, input.warehouseId);
+			await assertPlainReferencesNotForeign(
+				manager,
+				input,
+				CHANNEL_WAREHOUSE_REFERENCES,
+				RequestContext.currentTenantId()
+			);
 
 			const existing = await manager.findOne(ChannelWarehouse, {
 				where: {
