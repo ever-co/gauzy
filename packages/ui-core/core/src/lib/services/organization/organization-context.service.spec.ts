@@ -126,6 +126,27 @@ describe('OrganizationContextService', () => {
 		expect(store['organizationId']).toBe('org-1');
 	});
 
+	it('lets the next login switch while an older response is pending and retains the new lock', async () => {
+		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'first', loginGeneration: 1 });
+		const oldRequest = new Subject<unknown>();
+		const newRequest = new Subject<unknown>();
+		authService.switchOrganization.mockReturnValueOnce(oldRequest).mockReturnValueOnce(newRequest);
+		const older = service.switchOrganization(target);
+		store['loginGeneration']++;
+		store['token'] = 'second';
+		const newer = service.switchOrganization(target);
+		expect(authService.switchOrganization).toHaveBeenCalledTimes(2);
+		oldRequest.next({ token: 'late', user: { ...user, lastOrganizationId: target.id } });
+		expect(await older).toBe(false);
+		expect(store['token']).toBe('second');
+		expect(await service.switchOrganization(target)).toBe(false);
+		expect(authService.switchOrganization).toHaveBeenCalledTimes(2);
+		newRequest.next({ token: 'switched', user: { ...user, lastOrganizationId: target.id } });
+		expect(await newer).toBe(true);
+		expect(store['token']).toBe('switched');
+	});
+
 	it('rejects a delayed switch after a new login with the same identifiers', async () => {
 		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
 		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'same', loginGeneration: 1 });

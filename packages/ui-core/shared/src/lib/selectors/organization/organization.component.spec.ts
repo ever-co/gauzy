@@ -157,6 +157,112 @@ describe('Initial organization context', () => {
 		expect(store['selectedOrganization']).toBe(first);
 	});
 
+	it('uses an authorized startup link after the persisted membership has ended', async () => {
+		store['organizationId'] = 'former';
+		store['selectedOrganization'] = { id: 'former', tenantId: user.tenantId };
+		await navigate({ organizationId: first.id });
+		navigate.mockClear();
+		await component.ngOnInit();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(switchOrganization).toHaveBeenCalledWith(first.id);
+		expect(store['organizationId']).toBe(first.id);
+		expect(store['selectedOrganization']).toBe(first);
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('restores the displayed selection after a refused manual choice', async () => {
+		store['organizationId'] = first.id;
+		await component.ngOnInit();
+		switchOrganization.mockReturnValueOnce(of(null));
+		navigate.mockClear();
+		// The two-way dropdown binding changes the displayed value before its change event.
+		component.selectedOrganization = preferred as never;
+		await component.selectOrganization(preferred as never);
+		expect(component.selectedOrganization).toBe(first);
+		expect(store['selectedOrganization']).toBe(first);
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it('honors a newer route while the initial default switch is pending', async () => {
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		const loading = component.ngOnInit();
+		await Promise.resolve();
+		await Promise.resolve();
+		await navigate({ organizationId: first.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		pending.next({ token: 'switched', user: { ...user, lastOrganizationId: preferred.id } });
+		await loading;
+		await Promise.resolve();
+		expect(switchOrganization.mock.calls.map(([id]) => id)).toEqual([preferred.id, first.id]);
+		expect(store['organizationId']).toBe(first.id);
+		expect(navigate.mock.calls).toEqual([[{ organizationId: first.id }]]);
+	});
+
+	it('does not follow a pending route into a new login or apply the late default', async () => {
+		store['loginGeneration'] = 1;
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		const loading = component.ngOnInit();
+		await Promise.resolve();
+		await Promise.resolve();
+		await navigate({ organizationId: first.id });
+		store['loginGeneration']++;
+		store['token'] = 'new login';
+		pending.next({ token: 'old', user: { ...user, lastOrganizationId: preferred.id } });
+		await loading;
+		await navigate({ organizationId: preferred.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['token']).toBe('new login');
+		expect(store['organizationId']).toBeUndefined();
+	});
+
+	it('keeps only the latest route during a delayed manual switch', async () => {
+		store['organizationId'] = first.id;
+		await component.ngOnInit();
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		const switching = component.selectOrganization(preferred as never);
+		await navigate({ organizationId: 'foreign' });
+		await navigate({ organizationId: first.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		pending.next({ token: 'switched', user: { ...user, lastOrganizationId: preferred.id } });
+		await switching;
+		await Promise.resolve();
+		expect(switchOrganization.mock.calls.map(([id]) => id)).toEqual([preferred.id, first.id]);
+		expect(store['organizationId']).toBe(first.id);
+		expect(navigate).not.toHaveBeenCalledWith({ organizationId: preferred.id });
+	});
+
+	it('uses the latest authorized route after a refused default without retrying that default', async () => {
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		const loading = component.ngOnInit();
+		await Promise.resolve();
+		await navigate({ organizationId: first.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		pending.next(null);
+		await loading;
+		await Promise.resolve();
+		expect(switchOrganization.mock.calls.map(([id]) => id)).toEqual([preferred.id, first.id]);
+		expect(store['organizationId']).toBe(first.id);
+		expect(navigate.mock.calls).toEqual([[{ organizationId: first.id }]]);
+	});
+
+	it('drops a queued route when a newer navigation removes its organization', async () => {
+		const pending = new Subject<unknown>();
+		switchOrganization.mockReturnValueOnce(pending);
+		const loading = component.ngOnInit();
+		await Promise.resolve();
+		await navigate({ organizationId: first.id });
+		await navigate({ page: 2 });
+		pending.next({ token: 'switched', user: { ...user, lastOrganizationId: preferred.id } });
+		await loading;
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['organizationId']).toBe(preferred.id);
+		expect(navigate).toHaveBeenCalledTimes(2);
+	});
+
 	it('restores a known persisted choice without minting another session', async () => {
 		store['organizationId'] = first.id;
 		await component.ngOnInit();

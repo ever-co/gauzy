@@ -22,7 +22,7 @@ export class OrganizationContextService {
 	private readonly store = inject(Store);
 	private readonly authService = inject(AuthService);
 	private readonly toastrService = inject(ToastrService);
-	private switching = false;
+	private pendingSwitch?: { generation: number };
 
 	/** The displayed choice alone does not establish a persisted organization context. */
 	isSelected(organization: IOrganization): boolean {
@@ -68,11 +68,13 @@ export class OrganizationContextService {
 	 * @returns Promise that resolves when the switch is complete
 	 */
 	async switchOrganization(organization: IOrganization): Promise<boolean> {
-		if (!organization?.id || this.switching) return false;
+		const generation = this.store.loginGeneration;
+		if (!organization?.id || (this.pendingSwitch && this.pendingSwitch.generation === generation)) return false;
 		if (this.isSelected(organization)) return true;
 
 		const current = this.captureContext();
-		this.switching = true;
+		const pending = { generation };
+		this.pendingSwitch = pending;
 		try {
 			// Call the backend to switch organization and get new tokens
 			const response = await firstValueFrom(
@@ -104,7 +106,8 @@ export class OrganizationContextService {
 			this.toastrService.danger('WORKSPACES.SWITCH.ORGANIZATION_FAILED_TRY_AGAIN');
 			return false;
 		} finally {
-			this.switching = false;
+			// An earlier login's response cannot unlock a newer request.
+			if (this.pendingSwitch === pending) this.pendingSwitch = undefined;
 		}
 	}
 
