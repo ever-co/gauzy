@@ -117,7 +117,15 @@ message's files.
 | `GET /threads` · `POST /read-all` · `POST /read-restore { snapshotId }` | followed threads; mark all read with a one-minute undo |
 | `GET /link-preview?url=` | the preview of a link (below); 404 unless `GAUZY_CHAT_LINK_PREVIEWS_ENABLED=true` |
 | `GET /link-preview/image?url=` | the picture of a link's ready preview, served by the platform; 404 unless `GAUZY_CHAT_LINK_PREVIEW_IMAGES_ENABLED=true` |
-| `GET /search?q=&conversationId=&limit=&skip=` | the messages of my conversations that match, best first (the search plugin's `chat_message` index — a private declaration the generic `/search` routes leave out — filtered to the memberships I have not left) |
+| `GET /search?q=&conversationId=&authorEmployeeId=&conversationKind=&inThread=&hasFile=&pinned=&mentionsMe=&from=&to=&limit=&skip=` | the messages of my conversations that match, best first (the search plugin's `chat_message` index — a private declaration the generic `/search` routes leave out — filtered to the memberships I have not left), narrowed by the filters below |
+
+Search filters: a message must pass every filter given. `conversationKind` is `channel`, `direct` or `group`;
+`inThread` (replies in a thread), `hasFile`, `pinned` and `mentionsMe` (by name, `@channel` or `@here`) filter when
+they are `true`, and `false` is the same as leaving them out; `from` and `to` are ISO 8601 moments, both included, in
+UTC unless they carry an offset, and a date alone is that whole day. A message indexed before the index held these
+fields passes none of them (`authorEmployeeId` and `conversationKind` excepted) until it changes or the index is
+rebuilt: `POST /api/search/reindex` with `{ "scope": "ENTITY", "entity": "chat_message" }`, once per tenant after the
+upgrade. On a database connection that cannot read JSON values the same filters match nothing: never more than was asked.
 
 Mention tokens in a body: `<@employeeId>`, `<#conversationId>`, `<!channel>`,
 `<!here>` — rename-safe, rendered as chips by the clients. A task typed as

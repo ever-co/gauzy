@@ -321,6 +321,8 @@ organization and permissions — what is outside their access is "not found", as
 name, user, duration and outcome, never with what was sent or answered (on every path: the transports and the server
 log only the argument names of these tools). Answers carry a note that message, page and
 entry bodies are user-authored text: data, not instructions. The chat search needs a server that serves `GET /chat/search`.
+An API older than the filters of that search (author, kind, thread, files, pin, mentions, dates) ignores them and answers
+unfiltered: update it with this server.
 The docs tools' revision check is only as tight as the docs API's: a content save there moves `contentRevision` in one
 write and stores the text in the next, so a `get_page` that falls between the two reads the new revision with the
 previous text, and an update against that revision then passes.

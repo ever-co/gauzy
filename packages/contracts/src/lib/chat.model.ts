@@ -406,10 +406,29 @@ export interface IChatFilesQuery {
 	skip?: number;
 }
 
-/** `GET /chat/search`: a query over the messages of my conversations (one of them when `conversationId` is given). */
+/**
+ * `GET /chat/search`: a query over the messages of my conversations (one of them when `conversationId` is given). Every
+ * filter narrows the answer, and a message must pass all of those stated; a flag filters only when it is true.
+ */
 export interface IChatSearchQuery {
 	q: string;
 	conversationId?: ID;
+	/** Messages this employee wrote. */
+	authorEmployeeId?: ID;
+	/** Messages of my channels, of my direct conversations or of my group conversations. */
+	conversationKind?: ChatConversationKindEnum;
+	/** Replies in a thread. */
+	inThread?: boolean;
+	/** Messages that carry at least one file. */
+	hasFile?: boolean;
+	/** Messages pinned in their conversation. */
+	pinned?: boolean;
+	/** Messages that mention me, by name or through `@channel` or `@here`. */
+	mentionsMe?: boolean;
+	/** Sent at or after this moment: an ISO 8601 date and time, or a date (from its first moment). UTC unless an offset says otherwise. */
+	from?: string;
+	/** Sent at or before this moment: an ISO 8601 date and time, or a date (to its last moment). UTC unless an offset says otherwise. */
+	to?: string;
 	limit?: number;
 	skip?: number;
 }

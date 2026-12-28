@@ -10,6 +10,11 @@ import { ChatMessageKindEnum, ISearchIndexRegistration, PermissionsEnum, SearchF
  * deleted message keeps its row with an empty body, so it matches nothing. A message's files are searched by the
  * names they had when it was sent (`attachmentNames`, one per line): a message of files only has no body, and is
  * found, and titled, by them.
+ *
+ * The rest only narrow a search (the filters of the chat's route): the thread a reply belongs to, the files, the pin,
+ * the moment it was sent and whom it mentions. They are read from the attribute map and not promoted: a message that
+ * has none of them carries no attribute, and the two lists (`attachmentIds`, `mentionEmployeeIds`) are the JSON text
+ * their columns hold, in which one id is matched by its quotes.
  */
 export const CHAT_MESSAGE_INDEX: ISearchIndexRegistration = {
 	entity: 'chat_message',
@@ -60,6 +65,62 @@ export const CHAT_MESSAGE_INDEX: ISearchIndexRegistration = {
 		{
 			name: 'kind',
 			kind: SearchFieldKind.KEYWORD,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'threadRootId',
+			kind: SearchFieldKind.KEYWORD,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'attachmentIds',
+			kind: SearchFieldKind.KEYWORD,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'pinnedAt',
+			kind: SearchFieldKind.DATE,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'createdAt',
+			kind: SearchFieldKind.DATE,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'mentionEmployeeIds',
+			kind: SearchFieldKind.KEYWORD,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'mentionsChannel',
+			kind: SearchFieldKind.BOOLEAN,
+			weight: 1,
+			searchable: false,
+			filterable: true,
+			facetable: false
+		},
+		{
+			name: 'mentionsHere',
+			kind: SearchFieldKind.BOOLEAN,
 			weight: 1,
 			searchable: false,
 			filterable: true,
