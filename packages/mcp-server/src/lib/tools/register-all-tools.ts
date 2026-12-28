@@ -47,6 +47,7 @@ import {
 	registerToolGroup,
 	toolGroupAccess
 } from './tool-groups';
+import { acceptLegacyPreviews } from './tool-conventions';
 import { everyGroupGrant, sessionToolGroupGrant, ToolGroupGrant } from './tool-group-grants';
 
 type RegisterGroup = (server: McpServer, sessionId?: string) => void;
@@ -118,7 +119,10 @@ function addedGroupGrantOf(sessionId: string | undefined): ToolGroupGrant {
 	return sessionToolGroupGrant(sessionId);
 }
 
-/** Registers each group the deployment enables, under what `accessOf` allows the session for it. */
+/**
+ * Registers each group the deployment enables, under what `accessOf` allows the session for it. Its writing tools that
+ * predate the write conventions accept `preview` from here on.
+ */
 function registerGroups<K extends string>(
 	server: McpServer,
 	groups: ReadonlyArray<McpToolGroup & { key: K }>,
@@ -129,7 +133,8 @@ function registerGroups<K extends string>(
 	for (const group of groups) {
 		const access = accessOf(group);
 		const register = (target: McpServer) => registerOf[group.key](target, sessionId);
-		registerToolGroup(server, group, register, access);
+		const names = registerToolGroup(server, group, register, access);
+		acceptLegacyPreviews(server, group.key, names);
 	}
 }
 
