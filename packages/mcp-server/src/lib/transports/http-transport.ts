@@ -23,7 +23,7 @@ import { SecurityEvents, SecurityLogger } from '../common/security-logger';
 import { AuthorizationMiddleware, AuthorizedRequest } from '../common/authorization-middleware';
 import { runWithAuthKey } from '../common/auth-context';
 import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
-import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant } from '../tools/tool-group-grants';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, runWithToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
 import { authManager } from '../common/auth-manager';
@@ -956,8 +956,10 @@ export class HttpTransport {
 						const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
 						refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 						const scopes = requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId);
-						result = await runWithCollaborationScopes(scopes, () =>
-							this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+						result = await runWithToolGroupGrant(grant, () =>
+							runWithCollaborationScopes(scopes, () =>
+								this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+							)
 						);
 					} finally {
 						if (callerKey === undefined) {

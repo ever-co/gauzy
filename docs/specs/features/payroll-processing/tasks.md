@@ -199,7 +199,7 @@
 
 ## Phase 4 — MCP, SDKs, integrations, docs
 
-- [ ] **T26**. MCP register tools (`payroll_register_*`) in `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
+- [x] **T26**. MCP register tools (`payroll_register_*`) in `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
       Test: input-schema spec; tools call existing routes.
 - [ ] **T27**. MCP processing tools of plan §7 with previews. Files: `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
       Test: preview writes nothing; actions marked as agent actions.

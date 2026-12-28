@@ -82,6 +82,19 @@ describe('OAuth2AuthorizationServer consent — the scopes it asks the user to a
 		expect(page).toContain('Start Hubstaff sync runs, which import time into your organization, in your name');
 	});
 
+	it('says that the payroll scope reads what each employee is paid', () => {
+		const payrollClient = { ...client, scopes: ['mcp.read', 'payroll:read'] };
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'payroll:read' },
+			payrollClient,
+			undefined,
+			'csrf-token'
+		);
+
+		expect(page).toContain('<div class="scope-name">payroll:read</div>');
+		expect(page).toContain('Read the pay runs of your organization, with what each employee is paid');
+	});
+
 	it('refuses with invalid_scope, before any page, a request naming no scope the client is registered for', () => {
 		const server = build();
 		jest.spyOn(oAuth2ClientManager, 'getClient').mockReturnValue(client as never);
