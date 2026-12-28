@@ -21,6 +21,7 @@ export * from './pptx.extractor';
 export * from './odf.extractor';
 export * from './office-markdown.util';
 export * from './office-package.util';
+export * from './office-archive.util';
 export * from './office-xml.util';
 export * from './csv.extractor';
 export * from './text.extractor';

@@ -10,6 +10,7 @@ import {
 	normalizeMarkdown
 } from './extractor.interface';
 import { createTurndown } from './html.extractor';
+import { assertOfficeArchiveSize } from './office-archive.util';
 
 /** The ZIP local-file-header signature — a legacy binary `.doc` never starts with it. */
 const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
@@ -38,6 +39,7 @@ export class DocxExtractor implements IDocumentExtractor {
 		let html: string;
 		let warnings: string[] | undefined;
 		try {
+			await assertOfficeArchiveSize(buffer);
 			const result = await mammoth.convertToHtml({ buffer });
 			html = result.value ?? '';
 			const messages = (result.messages ?? [])
@@ -46,6 +48,9 @@ export class DocxExtractor implements IDocumentExtractor {
 				.slice(0, 10);
 			warnings = messages.length > 0 ? messages : undefined;
 		} catch (error) {
+			if (error instanceof DocsPermanentError) {
+				throw error;
+			}
 			throw new DocsPermanentError('The document could not be read — it may be corrupt or password-protected.', error);
 		}
 

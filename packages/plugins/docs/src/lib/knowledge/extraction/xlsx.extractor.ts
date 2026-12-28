@@ -10,6 +10,7 @@ import {
 	IDocumentExtractor,
 	normalizeMarkdown
 } from './extractor.interface';
+import { assertOfficeArchiveSize } from './office-archive.util';
 
 /** Row cap per sheet of the XLSX → markdown conversion (spec: 500 rows/sheet). */
 export const XLSX_MAX_ROWS_PER_SHEET = 500;
@@ -35,8 +36,12 @@ export class XlsxExtractor implements IDocumentExtractor {
 	async extract(buffer: Buffer, ctx: IDocumentExtractionContext): Promise<IDocumentExtractionResult> {
 		const workbook = new ExcelJS.Workbook();
 		try {
+			await assertOfficeArchiveSize(buffer);
 			await workbook.xlsx.load(buffer as any);
 		} catch (error) {
+			if (error instanceof DocsPermanentError) {
+				throw error;
+			}
 			throw new DocsPermanentError(
 				'The spreadsheet could not be read — it may be corrupt or password-protected.',
 				error
