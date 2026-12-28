@@ -133,6 +133,8 @@ export interface IEnvironment {
 	github: IGithubIntegrationConfig /** Github Configuration */;
 	/** OAuth clients accepted by the email-based social sign-in routes (GHSA-58x4-7mw9-gmqg). */
 	socialAuth?: ISocialAuthClientsConfig;
+	/** Whether a browser social sign-in only completes in the browser that started it (`SOCIAL_AUTH_STATE_CHECK`). */
+	socialAuthStateCheck?: boolean;
 	jira: IJiraIntegrationConfig /** Jira Configuration */;
 	fiverrConfig: IFiverrConfig;
 	auth0Config: IAuth0Config;
