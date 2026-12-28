@@ -62,6 +62,9 @@ const MARKERS_BY_LAST_CHARACTER: ReadonlyMap<string, readonly RegExp[]> = new Ma
 	[']', [/\[\/?INST\]$/i]]
 ]);
 
+/** The characters a marker can end with. */
+const MARKER_END = /[>\]]/g;
+
 /** The length of the longest marker: 64 characters between `<|` and `|>`. */
 const MAX_MARKER_LENGTH = 68;
 
@@ -72,23 +75,21 @@ const MAX_MARKER_LENGTH = 68;
 function removeMarkers(text: string): string {
 	const kept = Buffer.allocUnsafe(text.length * 2);
 	let length = 0;
+	let copied = 0;
 
-	for (let index = 0; index < text.length; index++) {
-		length = kept.writeUInt16LE(text.charCodeAt(index), length);
-
-		const patterns = MARKERS_BY_LAST_CHARACTER.get(text[index]);
-		if (!patterns) {
-			continue;
-		}
+	for (const { index } of text.matchAll(MARKER_END)) {
+		length += kept.write(text.slice(copied, index + 1), length, 'utf16le');
+		copied = index + 1;
 
 		const start = Math.max(0, length - MAX_MARKER_LENGTH * 2);
 		const end = kept.toString('utf16le', start, length);
-		const pattern = patterns.find((candidate) => candidate.test(end));
+		const pattern = MARKERS_BY_LAST_CHARACTER.get(text[index]).find((candidate) => candidate.test(end));
 		if (pattern) {
 			length -= pattern.exec(end)[0].length * 2;
 		}
 	}
 
+	length += kept.write(text.slice(copied), length, 'utf16le');
 	return kept.toString('utf16le', 0, length);
 }
 

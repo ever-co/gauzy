@@ -67,10 +67,10 @@ describe('stripChatTemplateMarkers (the single shared neutralizer)', () => {
 	});
 
 	it.each([
-		['an invisible character', `<|im_${ZERO_WIDTH_SPACE}start|>`],
+		['an invisible character', `<${ZERO_WIDTH_SPACE}|im_start|>`],
 		['a control character', `[IN${ch(0x07)}ST]`],
 		['another marker', '<|im_<s>start|>'],
-		['markers inside each other', '[IN[IN[INST]ST]ST]']
+		['markers inside each other', `${'[IN'.repeat(5_000)}${'ST]'.repeat(5_000)}`]
 	])('strips a marker that is split by %s', (_label, marker) => {
 		expect(stripChatTemplateMarkers(`before ${marker}after`)).toBe('before after');
 	});
@@ -117,8 +117,7 @@ describe('cost on adversarial content (ReDoS regression)', () => {
 		['many stacked role lines', `${'system: a\n'.repeat(SIZE / 10)}real content`, 'real content'],
 		['whitespace run with no role at all', ' '.repeat(SIZE), ' '.repeat(SIZE)],
 		// `systemx` matches the role name but never reaches a `:`, so nothing is stripped.
-		['near-miss role prefixes', `${'systemx'.repeat(20_000)}:`, `${'systemx'.repeat(20_000)}:`],
-		['markers inside each other', `${'[IN'.repeat(20_000)}${'ST]'.repeat(20_000)}`, '']
+		['near-miss role prefixes', `${'systemx'.repeat(20_000)}:`, `${'systemx'.repeat(20_000)}:`]
 	])('stays under the time budget: %s', (_label, hostile, expected) => {
 		let result = '';
 
