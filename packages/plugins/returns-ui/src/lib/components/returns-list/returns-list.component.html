@@ -1,0 +1,67 @@
+<ngx-returns-filter
+	titleKey="RETURNS.TITLE"
+	[statuses]="statuses"
+	[status]="list.status()"
+	(filter)="list.filter($event)"
+	(refresh)="list.load()"
+></ngx-returns-filter>
+
+<ngx-returns-notice
+	[refusal]="list.read.refusal()"
+	[loading]="list.read.loading() && !list.read.answer()"
+	(retry)="list.load()"
+></ngx-returns-notice>
+
+@if (list.read.answer(); as page) {
+	@if (page.items.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="list.read.loading()"
+			[attr.aria-label]="'RETURNS.TITLE' | translate"
+		>
+			<table class="returns-table" data-test="returns">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'RETURNS.FIELDS.RETURN' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.STATE' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.ORDER' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.CUSTOMER' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.REASON' | translate }}</th>
+						<th scope="col" class="num">{{ 'RETURNS.FIELDS.RECEIVED' | translate }}</th>
+						<th scope="col" class="num">{{ 'RETURNS.FIELDS.REFUND' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.REQUESTED_ON' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (record of page.items; track record.id) {
+						@let order = list.order(record.orderId);
+						<tr [attr.data-test]="'return-' + record.id">
+							<th scope="row" class="nowrap">
+								<a class="name" [routerLink]="[home, record.id]">{{ record.number }}</a>
+							</th>
+							<td><ngx-returns-status [status]="record.status"></ngx-returns-status></td>
+							<td class="nowrap">{{ order?.number ?? '–' }}</td>
+							<td>{{ order?.customer ?? '–' }}</td>
+							<td>{{ reasons(record) }}</td>
+							<td class="num">{{ 'RETURNS.LIST.PROGRESS' | translate: progress(record) }}</td>
+							<td class="num">{{ format.money(record.refundAmount, record.currency) }}</td>
+							<td class="nowrap">{{ format.day(record.requestedAt ?? record.createdAt) }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (list.status() ? 'RETURNS.FILTER.NO_MATCH' : 'RETURNS.LIST.EMPTY') | translate }}
+		</p>
+	}
+	<ngx-returns-pager
+		[total]="page.total"
+		[offset]="list.offset()"
+		[limit]="list.pageSize"
+		(move)="list.goTo($event)"
+	></ngx-returns-pager>
+}
