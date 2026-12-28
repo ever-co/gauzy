@@ -1,7 +1,20 @@
 import { BadRequestException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityNotFoundError, FindManyOptions, FindOneOptions, FindOptionsWhere, Raw, UpdateResult } from 'typeorm';
+import {
+	And,
+	EntityNotFoundError,
+	Equal,
+	FindManyOptions,
+	FindOneOptions,
+	FindOperator,
+	FindOptionsWhere,
+	IsNull,
+	Or,
+	Raw,
+	UpdateResult
+} from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID, IDeal, IPagination, IPipeline, IPipelineStage } from '@gauzy/contracts';
+import { isNotEmpty } from '@gauzy/utils';
 import { ConnectionEntityManager } from '../database/connection-entity-manager';
 import { Pipeline } from './pipeline.entity';
 import { Deal, PipelineStage } from './../core/entities/internal';
@@ -9,6 +22,7 @@ import { RequestContext } from '../core/context/request-context';
 import { LIKE_OPERATOR } from '../core/util';
 import { assertSensitiveRelationsAllowed } from '../core/util/sensitive-relations.helper';
 import { parseFindOptionsRelations } from '../core/utils';
+import { currentOrganizationBoundary } from './../core/crud/organization-boundary';
 import { TenantAwareCrudService } from './../core/crud/tenant-aware-crud.service';
 import { IPartialEntity } from './../core/crud/icrud.service';
 import { TypeOrmDealRepository } from '../deal/repository/type-orm-deal.repository';
@@ -57,7 +71,7 @@ export class PipelineService extends TenantAwareCrudService<Pipeline> {
 		assertSensitiveRelationsAllowed(this.typeOrmDealRepository.metadata, relations);
 
 		// Destructure organizationId and tenantId from where; fallback to current tenant if not provided
-		const { organizationId } = where ?? {};
+		const organizationId = this.withinCallerOrganization(where?.organizationId);
 		const tenantId = RequestContext.currentTenantId() ?? where?.tenantId;
 
 		// Prepare query options with ordering; add relations only if provided
@@ -87,6 +101,31 @@ export class PipelineService extends TenantAwareCrudService<Pipeline> {
 			console.error(`Error fetching pipeline deals: ${error.message}`, error);
 			return { items: [], total: 0 };
 		}
+	}
+
+	/**
+	 * The organization condition of a read this service builds itself, kept inside the caller's organization boundary
+	 * as the CRUD base keeps its own reads: a caller who names no organization reads their own and the rows stored
+	 * without one, and a tenant admin reads the whole tenant.
+	 *
+	 * @param organizationId - The organization the request names, if any.
+	 * @returns The condition; `undefined` leaves the organization open.
+	 */
+	private withinCallerOrganization(
+		organizationId?: FindOptionsWhere<Pipeline>['organizationId']
+	): string | FindOperator<string> | undefined {
+		const boundary = currentOrganizationBoundary();
+		if (!boundary) {
+			return organizationId;
+		}
+
+		const own = isNotEmpty(boundary.organizationId) ? Or(Equal(boundary.organizationId), IsNull()) : IsNull();
+		if (!isNotEmpty(organizationId)) {
+			return own;
+		}
+
+		const named = organizationId instanceof FindOperator ? organizationId : Equal(organizationId);
+		return And(named, own);
 	}
 
 	/**
