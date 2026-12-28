@@ -735,3 +735,8 @@ export type {
 	ISharedEntityLinkScope,
 	ISharedEntityLinkVisit
 } from './lib/shared-entity/shared-entity.links';
+
+// The contracts of personal data and retention: a package declares the kinds of records and logs it keeps for a time
+// (`RETENTION_SOURCES`) and how to find, export and erase what it holds of a person (`PERSONAL_DATA_HANDLERS`,
+// `registerPersonalDataHandlers`). Declaring either touches no record.
+export * from './lib/privacy';
