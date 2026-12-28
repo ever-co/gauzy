@@ -311,9 +311,9 @@ export class PluginSubscriptionController {
 	@Delete(':id')
 	@HttpCode(HttpStatus.NO_CONTENT)
 	async delete(
-		@Param('id', ParseUUIDPipe) subscriberId: string,
-		@Param('pluginTenantId', ParseUUIDPipe) pluginTenantId: string
+		@Param('pluginId', ParseUUIDPipe) pluginId: string,
+		@Param('id', ParseUUIDPipe) id: string
 	): Promise<void> {
-		await this.commandBus.execute(new DeletePluginSubscriptionCommand(subscriberId, pluginTenantId));
+		await this.commandBus.execute(new DeletePluginSubscriptionCommand(id, undefined, pluginId));
 	}
 }
