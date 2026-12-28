@@ -141,6 +141,8 @@ export { PasswordHashModule, PasswordHashService } from './lib/password-hash';
 // platform mechanisms instead of re-implementing them.
 export { ActivityLogService } from './lib/activity-log/activity-log.service';
 export { MentionService } from './lib/mention/mention.service';
+export { ResourceLinkModule } from './lib/resource-link/resource-link.module';
+export { ResourceLinkService } from './lib/resource-link/resource-link.service';
 // The in-process facts the real-time channel turns into change hints (`@gauzy/plugin-realtime`).
 export { CreateMentionEvent } from './lib/mention/events';
 // 🛑 `@Global()` means "available everywhere ONCE IMPORTED", not "always present". The API gets
