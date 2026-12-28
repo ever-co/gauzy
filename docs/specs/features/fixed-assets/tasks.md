@@ -24,13 +24,16 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts in `packages/contracts/src/lib/fixed-asset.model.ts` (interfaces, enums, preview, run and
+- [x] **T1**. Contracts in `packages/contracts/src/lib/fixed-asset.model.ts` (interfaces, enums, preview, run and
       event shapes; export from `packages/contracts/src/index.ts`). Test: type-level spec compiles against sample payloads.
-- [ ] **T2**. Plugin scaffold `packages/plugins/fixed-assets` (`package.json`, `project.json`, `tsconfig.json`,
+      `BaseEntityEnum` gets `Asset` with T15, the first task that writes timeline entries.
+- [x] **T2**. Plugin scaffold `packages/plugins/fixed-assets` (`package.json`, `project.json`, `tsconfig.json`,
       `tsconfig.lib.json`, `tsconfig.spec.json`, `jest.config.ts`, `src/index.ts`, path mapping in the root
       `tsconfig.json`), `fa/fixed-assets.plugin.ts`, `fa/fixed-assets.module.ts`, `fa/fixed-assets.features.ts`
       (`FEATURE_FIXED_ASSETS`, default off), `fa/fixed-assets.permissions.ts` (eleven keys); registered in
       `apps/api/src/plugins.ts`. Test: plugin list spec; routes answer `404` with the feature off.
+      `fa/database/migrations/1791000080190-SeedFixedAssetsFeature.ts` gives existing installations the feature row,
+      switched off.
 - [ ] **T3**. Migration `fa/database/migrations/1791000080100-CreateFixedAssetRegisterTables.ts` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`) (categories, accounts,
       book rules, item rules, asset with `equipmentId` and `dimensionSetId`, books, revisions, lines with
       `operationId`, factors, snapshots) for PostgreSQL, MySQL and SQLite, listed in
@@ -60,13 +63,16 @@
       `fa/asset-audit/{asset-audit-session,asset-audit-scan}.entity.ts`,
       `fa/asset-usage-reading/asset-usage-reading.entity.ts`, `fa/asset-lease/{asset-lease,asset-lease-period}.entity.ts`.
       Test: migration specs.
-- [ ] **T7**. Default grants of plan §9 as `defaultFor` on the permission contributions (no seed migration);
+- [x] **T7**. Default grants of plan §9 as `defaultFor` on the permission contributions (no seed migration);
       organization settings in `fa/fixed-assets.settings.ts`. Test: grants resolve for the three roles; settings resolve
-      per organization.
-- [ ] **T8**. Port tokens and interfaces in `fa/ports/` (`fa/ports/fixed-assets.ports.ts`: `FIXED_ASSETS_LEDGER` incl.
+      per organization. Existing tenants get the grants with the first route that checks them (T9), through a grant
+      migration.
+- [x] **T8**. Port tokens and interfaces in `fa/ports/` (`fa/ports/fixed-assets.ports.ts`: `FIXED_ASSETS_LEDGER` incl.
       the finding writer of `general-ledger`, `FIXED_ASSETS_STOCK`, `FIXED_ASSETS_INVOICING`, `FIXED_ASSETS_DOCUMENTS`,
       `FIXED_ASSETS_APPROVALS`, `FIXED_ASSETS_FIELD_SERVICE`) with no-op defaults (`fa/ports/no-op-ports.ts`); bindings in
       `apps/api/src/plugin-composition.ts`. Test: services run with every port unbound.
+      Services inject `FixedAssetsPorts` (`fa/ports/fixed-assets-ports.service.ts`), which falls back to the no-ops.
+      `FIXED_ASSETS_STOCK` is bound to the stock ledger; each other port is bound when a service of its shape exists.
 
 ## Phase 2 — Services, endpoints, events
 
