@@ -6,17 +6,21 @@ describe('parseSentrySampleRate', () => {
 		['0.25', 0.25],
 		['0', 0],
 		['1', 1],
-		['1.0', 1]
+		['1.0', 1],
+		[' 0.1 ', 0.1]
 	])('reads %j as %d', (value, rate) => {
 		expect(parseSentrySampleRate(value)).toBe(rate);
 	});
 
 	it.each([
 		[''],
+		[' '],
 		[undefined],
 		[null],
 		['DOCKER_SENTRY_TRACES_SAMPLE_RATE'],
 		['often'],
+		['1%'],
+		['0,1'],
 		['5'],
 		['-0.1'],
 		['Infinity']
