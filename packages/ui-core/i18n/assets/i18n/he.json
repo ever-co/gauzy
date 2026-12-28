@@ -4827,7 +4827,15 @@
 		"IMAGE_WAS_DELETED": "Image was deleted",
 		"UPLOAD_IMAGE": "העלאת תמונה",
 		"IMAGES": "תמונות",
-		"NO_IMAGES": "אין עדיין תמונות"
+		"NO_IMAGES": "אין עדיין תמונות",
+		"PARENT_CATEGORY": "קטגוריית אב",
+		"NO_PARENT_CATEGORY": "הרמה העליונה",
+		"CATEGORY_ORDER": "סדר ברמה שלה",
+		"CATEGORY_ORDER_PROBLEM": "הזינו מספר שלם, 0 או יותר",
+		"REMOVE_CATEGORY_IMAGE": "הסרת התמונה",
+		"CATEGORY_LANGUAGES": "יש שם ב: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "תנו לקטגוריה שם בשפה אחת לפחות, ובכל שפה שיש לה בה תיאור",
+		"CATEGORY_NOT_SAVED": "הקטגוריה לא נשמרה."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Tasks",

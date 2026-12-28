@@ -4803,7 +4803,15 @@
 		"IMAGE_WAS_DELETED": "La imagen fue eliminada.",
 		"UPLOAD_IMAGE": "Subir una imagen",
 		"IMAGES": "Imágenes",
-		"NO_IMAGES": "Aún no hay imágenes"
+		"NO_IMAGES": "Aún no hay imágenes",
+		"PARENT_CATEGORY": "Categoría superior",
+		"NO_PARENT_CATEGORY": "Nivel superior",
+		"CATEGORY_ORDER": "Orden en su nivel",
+		"CATEGORY_ORDER_PROBLEM": "Introduzca un número entero, 0 o más",
+		"REMOVE_CATEGORY_IMAGE": "Quitar la imagen",
+		"CATEGORY_LANGUAGES": "Con nombre en: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Dé un nombre a la categoría en al menos un idioma, y en cada idioma en el que tenga descripción",
+		"CATEGORY_NOT_SAVED": "La categoría no se guardó."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Tareas",

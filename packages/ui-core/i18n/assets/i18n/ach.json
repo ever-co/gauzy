@@ -4629,7 +4629,15 @@
 		"IMAGE_WAS_DELETED": "crwdns11239:0crwdne11239:0",
 		"UPLOAD_IMAGE": "Upload an image",
 		"IMAGES": "Images",
-		"NO_IMAGES": "No images yet"
+		"NO_IMAGES": "No images yet",
+		"PARENT_CATEGORY": "Parent category",
+		"NO_PARENT_CATEGORY": "Top level",
+		"CATEGORY_ORDER": "Order on its level",
+		"CATEGORY_ORDER_PROBLEM": "Enter a whole number, 0 or more",
+		"REMOVE_CATEGORY_IMAGE": "Remove image",
+		"CATEGORY_LANGUAGES": "Named in: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Give the category a name in at least one language, and in every language it is described in",
+		"CATEGORY_NOT_SAVED": "The category was not saved."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "crwdns3029:0crwdne3029:0",

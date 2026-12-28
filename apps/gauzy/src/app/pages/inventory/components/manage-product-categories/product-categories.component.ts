@@ -6,7 +6,14 @@ import { NbDialogService } from '@nebular/theme';
 import { debounceTime, filter, tap } from 'rxjs/operators';
 import { combineLatest, Subject, firstValueFrom } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { IProductCategoryTranslated, IOrganization, ComponentLayoutStyleEnum } from '@gauzy/contracts';
+import {
+	ComponentLayoutStyleEnum,
+	FeatureEnum,
+	ID,
+	IOrganization,
+	IProductCategoryTranslatable,
+	IProductCategoryTranslated
+} from '@gauzy/contracts';
 import { ProductCategoryService, ServerDataSource, Store, ToastrService } from '@gauzy/ui-core/core';
 import { API_PREFIX, ComponentEnum, distinctUntilChange } from '@gauzy/ui-core/common';
 import { ImageRowComponent } from '../inventory-table-components';
@@ -16,6 +23,11 @@ import {
 	PaginationFilterBaseComponent,
 	ProductCategoryMutationComponent
 } from '@gauzy/ui-core/shared';
+import { CategoryFormDialogComponent } from './category-form-dialog/category-form-dialog.component';
+import { ICategoryRow } from './category-form-dialog/category-parents';
+
+/** Off by default. A plugin declares it, so the enum of the core features does not name it. */
+const ITEM_MASTER_FEATURE = 'FEATURE_ITEM_MASTER' as unknown as FeatureEnum;
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -40,6 +52,9 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 	public organization: IOrganization;
 	categories$: Subject<any> = this.subject$;
 	private _refresh$: Subject<any> = new Subject();
+	/** Whether the table shows the place of each category in the tree. */
+	private showsTree = false;
+	private categoryNames: ReadonlyMap<ID, string> = new Map();
 
 	constructor(
 		public readonly translateService: TranslateService,
@@ -146,9 +161,33 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 					title: this.getTranslation('INVENTORY_PAGE.DESCRIPTION'),
 					type: 'string',
 					isFilterable: false
-				}
+				},
+				...(this.showsTree ? this.treeColumns() : {})
 			}
 		};
+	}
+
+	/** Under which category each one stands, and at which place there. */
+	private treeColumns(): object {
+		return {
+			parentName: {
+				title: this.getTranslation('INVENTORY_PAGE.PARENT_CATEGORY'),
+				type: 'string',
+				isFilterable: false,
+				isSortable: false
+			},
+			sortOrder: {
+				title: this.getTranslation('INVENTORY_PAGE.CATEGORY_ORDER'),
+				type: 'string',
+				width: '10%',
+				isFilterable: false
+			}
+		};
+	}
+
+	/** With the item master on, a category also gets a place in the tree, and texts per language that stay typed. */
+	private get hasItemMaster(): boolean {
+		return this.store.hasFeatureEnabled(ITEM_MASTER_FEATURE);
 	}
 
 	private _applyTranslationOnSmartTable() {
@@ -163,6 +202,9 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 	async onAdd() {
 		if (!this.organization) {
 			return;
+		}
+		if (this.hasItemMaster) {
+			return this.openForm(null);
 		}
 		try {
 			const dialog = this.dialogService.open(ProductCategoryMutationComponent);
@@ -196,6 +238,10 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 				? await this.productCategoryService.getById(this.selectedProductCategory.id)
 				: null;
 
+			if (this.hasItemMaster) {
+				return await this.openForm(editProductCategory);
+			}
+
 			const dialog = this.dialogService.open(ProductCategoryMutationComponent, {
 				context: {
 					productCategory: editProductCategory
@@ -213,6 +259,20 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 			}
 		} catch (error) {
 			console.log('Error while updating product categories', error);
+		}
+	}
+
+	private async openForm(category: IProductCategoryTranslatable | null): Promise<void> {
+		const dialog = this.dialogService.open(CategoryFormDialogComponent, {
+			context: { category },
+			// A click beside the dialog does not close it, so what was typed is not lost.
+			closeOnBackdropClick: false
+		});
+		const name = await firstValueFrom(dialog.onClose);
+		if (name) {
+			this.toastrService.success('INVENTORY_PAGE.PRODUCT_CATEGORY_SAVED', { name });
+			this._refresh$.next(true);
+			this.categories$.next(true);
 		}
 	}
 
@@ -268,8 +328,8 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 					...{ organizationId, tenantId },
 					...this.filters.where
 				},
-				resultMap: (item: IProductCategoryTranslated) => {
-					return Object.assign({}, item);
+				resultMap: (item: ICategoryRow) => {
+					return Object.assign({}, item, this.showsTree ? { parentName: this.parentNameOf(item) } : {});
 				},
 				finalize: () => {
 					if (this.dataLayoutStyle === ComponentLayoutStyleEnum.CARDS_GRID) {
@@ -296,6 +356,9 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 			return;
 		}
 		try {
+			if (this.hasItemMaster || this.showsTree) {
+				await this.readTree();
+			}
 			this.setSmartTableSource();
 			const { activePage, itemsPerPage } = this.getPagination();
 			this.smartTableSource.setPaging(activePage, itemsPerPage, false);
@@ -306,6 +369,27 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 		} catch (error) {
 			this.toastrService.danger(error);
 		}
+	}
+
+	/** Reads what the columns of the tree show, and adds or takes them out when the feature was turned on or off. */
+	private async readTree(): Promise<void> {
+		if (this.showsTree !== this.hasItemMaster) {
+			this.showsTree = this.hasItemMaster;
+			await this._loadSmartTableSettings();
+		}
+		if (!this.showsTree) {
+			return;
+		}
+		const { tenantId } = this.store.user;
+		const { id: organizationId } = this.organization;
+		const { items } = await firstValueFrom(
+			this.productCategoryService.getAllTranslated({ organizationId, tenantId })
+		);
+		this.categoryNames = new Map(items.map(({ id, name }) => [id, name]));
+	}
+
+	private parentNameOf({ parentId }: ICategoryRow): string {
+		return (parentId && this.categoryNames.get(parentId)) || '';
 	}
 
 	/*

@@ -4800,7 +4800,15 @@
 		"IMAGE_WAS_DELETED": "Obraz został usunięty",
 		"UPLOAD_IMAGE": "Prześlij obraz",
 		"IMAGES": "Obrazy",
-		"NO_IMAGES": "Brak obrazów"
+		"NO_IMAGES": "Brak obrazów",
+		"PARENT_CATEGORY": "Kategoria nadrzędna",
+		"NO_PARENT_CATEGORY": "Najwyższy poziom",
+		"CATEGORY_ORDER": "Kolejność na swoim poziomie",
+		"CATEGORY_ORDER_PROBLEM": "Wpisz liczbę całkowitą, 0 lub większą",
+		"REMOVE_CATEGORY_IMAGE": "Usuń obraz",
+		"CATEGORY_LANGUAGES": "Ma nazwę w językach: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Podaj nazwę kategorii w co najmniej jednym języku i w każdym języku, w którym ma opis",
+		"CATEGORY_NOT_SAVED": "Kategoria nie została zapisana."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Zadania",

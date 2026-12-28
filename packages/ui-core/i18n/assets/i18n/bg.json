@@ -4859,7 +4859,15 @@
 		"IMAGE_WAS_DELETED": "Image was deleted",
 		"UPLOAD_IMAGE": "Качете изображение",
 		"IMAGES": "Изображения",
-		"NO_IMAGES": "Все още няма изображения"
+		"NO_IMAGES": "Все още няма изображения",
+		"PARENT_CATEGORY": "Родителска категория",
+		"NO_PARENT_CATEGORY": "Най-горно ниво",
+		"CATEGORY_ORDER": "Ред на своето ниво",
+		"CATEGORY_ORDER_PROBLEM": "Въведете цяло число, 0 или повече",
+		"REMOVE_CATEGORY_IMAGE": "Премахване на изображението",
+		"CATEGORY_LANGUAGES": "Име на: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Дайте име на категорията поне на един език и на всеки език, на който има описание",
+		"CATEGORY_NOT_SAVED": "Категорията не беше запазена."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Задачи",

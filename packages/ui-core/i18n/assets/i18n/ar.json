@@ -4799,7 +4799,15 @@
 		"IMAGE_WAS_DELETED": "تم حذف الصورة",
 		"UPLOAD_IMAGE": "رفع صورة",
 		"IMAGES": "الصور",
-		"NO_IMAGES": "لا توجد صور بعد"
+		"NO_IMAGES": "لا توجد صور بعد",
+		"PARENT_CATEGORY": "الفئة الأصل",
+		"NO_PARENT_CATEGORY": "المستوى الأعلى",
+		"CATEGORY_ORDER": "الترتيب في مستواها",
+		"CATEGORY_ORDER_PROBLEM": "أدخل عددًا صحيحًا، 0 أو أكثر",
+		"REMOVE_CATEGORY_IMAGE": "إزالة الصورة",
+		"CATEGORY_LANGUAGES": "لها اسم في: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "أدخل اسمًا للفئة بلغة واحدة على الأقل، وبكل لغة لها وصف فيها",
+		"CATEGORY_NOT_SAVED": "لم تُحفظ الفئة."
 	},
 	"TASKS_PAGE": {
 		"HEADER": "مهام",
