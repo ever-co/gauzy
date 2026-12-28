@@ -2889,14 +2889,19 @@ export class AuthService extends SocialAuthService {
 				// Still do NOT log the magic link: only EmailService prints it, in local development or with PRINT_EMAIL_CODES
 				this.logger.debug(`Magic link generated for email: ${email}`);
 
-				// Send the magic code to the user's email
-				await this.emailService.sendMagicLoginCode({
-					email,
-					magicCode,
-					magicLink,
-					locale,
-					integration
-				});
+				// Sent without waiting, as the password reset is: an address with an account must not answer later than
+				// one without.
+				this.emailService
+					.sendMagicLoginCode({
+						email,
+						magicCode,
+						magicLink,
+						locale,
+						integration
+					})
+					.catch((error) => {
+						this.logger.error(`Error while sending workspace magic login code: ${error?.message}`);
+					});
 			}
 		} catch (error) {
 			this.logger.error(`Error while sending workspace magic login code: ${error?.message}`);
