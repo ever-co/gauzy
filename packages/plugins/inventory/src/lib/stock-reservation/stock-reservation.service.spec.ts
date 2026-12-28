@@ -504,8 +504,9 @@ function datastore(tables: Record<string, Row[]>, options: { contention?: IConte
 			),
 		count: async (entity: unknown, options: any = {}) =>
 			rows(entity).filter((row) => matches(row, options.where)).length,
-		update: async (entity: unknown, id: unknown, patch: Row) => {
-			const row = rows(entity).find((candidate) => same(candidate.id, id));
+		update: async (entity: unknown, criteria: unknown, patch: Row) => {
+			const where = typeof criteria === 'object' ? criteria : { id: criteria };
+			const row = rows(entity).find((candidate) => matches(candidate, where));
 
 			if (row) {
 				Object.assign(row, patch);
@@ -1016,6 +1017,29 @@ describe('StockReservationService — releasing, expiring and re-pointing (INV-0
 		expect(fixture.store.ledger()).toHaveLength(2);
 		expect(fixture.store.level()).toMatchObject({ reservedQuantity: 0 });
 	});
+
+	it.each(['release', 'consume'] as const)(
+		'refuses to %s a hold another closer took between the read and the write, and moves nothing for it',
+		async (verb) => {
+			const fixture = reservationFixture({ quantity: 10 });
+			const reservation = await fixture.service.reserve(hold({ quantity: 3 }) as never);
+			const manager = fixture.service.typeOrmStockReservationRepository.manager as any;
+			const read = manager.findOne;
+
+			jest.spyOn(manager, 'findOne').mockImplementationOnce(async (...args: unknown[]) => {
+				const asRead = { ...(await read(...args)) };
+
+				(await read(...args)).status = StockReservationStatus.RELEASED;
+
+				return asRead;
+			});
+
+			await expect(fixture.service[verb](reservation.id)).rejects.toMatchObject({
+				response: { code: 'RESERVATION_ALREADY_CLOSED', details: { reservationId: reservation.id } }
+			});
+			expect(fixture.store.ledger()).toHaveLength(1);
+		}
+	);
 
 	it('consumes a hold: the units leave and the hold closes with them, in one movement', async () => {
 		// A consumption is not a release. A release gives the reserved quantity back and leaves the on-hand

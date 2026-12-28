@@ -290,9 +290,10 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 			const reservation = await this.requireActive(manager, id);
 			const quantity = Number(reservation.quantity);
 
-			reservation.status = StockReservationStatus.CONSUMED;
-			reservation.consumedAt = new Date();
-			const saved = await manager.save(StockReservation, reservation);
+			const saved = await this.closeActive(manager, reservation, {
+				status: StockReservationStatus.CONSUMED,
+				consumedAt: new Date()
+			});
 
 			await this.stockLevelService.applyMovement(
 				{
@@ -318,7 +319,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * **Correctness is the state guard, not a row lock.** The batch is an ordinary read — no dialect the
 	 * platform runs on is asked for `FOR UPDATE SKIP LOCKED` here, and the docstring used to claim one
-	 * that the statement below never took. It does not need one: `close` refuses a hold that is not
+	 * that the statement below never took. It does not need one: `close` writes the hold only while it is
 	 * `ACTIVE`, inside the transaction that would release it, so a hold another worker has already
 	 * closed is a refusal rather than a second release, and two sweeps running at once cannot double
 	 * count.
@@ -571,9 +572,8 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	/**
 	 * Loads a hold and refuses one that has already been closed.
 	 *
-	 * The guard is inside the transaction that would close it, which is what makes a second closer a
-	 * refusal rather than a second credit — and it is stated once because both closing paths, the
-	 * release and the consumption, need exactly the same one.
+	 * It answers a caller that comes after the hold was closed. Two callers that read it at once are told apart by
+	 * `closeActive`, which both closing paths, the release and the consumption, write the hold with.
 	 *
 	 * The hold is loaded inside the request's tenant and organization: a hold of another tenant is a hold
 	 * that does not exist for this caller, not one it may consume or release (review R2-01). The expiry
@@ -604,14 +604,46 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		return reservation;
 	}
 
+	/**
+	 * Closes a hold only while it is still `ACTIVE`, in the statement that writes it.
+	 *
+	 * Two closers can both have read the hold before either wrote it. The second one changes no row and is refused
+	 * here, before it moves the level a second time.
+	 *
+	 * @param manager The transaction the close runs in.
+	 * @param reservation The hold, as `requireActive` read it.
+	 * @param closing The status and the instant the hold closes with.
+	 * @returns The hold, closed.
+	 * @throws ApiException with `RESERVATION_ALREADY_CLOSED` when another closer was first.
+	 */
+	private async closeActive(
+		manager: EntityManager,
+		reservation: StockReservation,
+		closing: Pick<StockReservation, 'status'> & Partial<Pick<StockReservation, 'consumedAt' | 'releasedAt'>>
+	): Promise<StockReservation> {
+		const closed = await manager.update(
+			StockReservation,
+			{ id: reservation.id, status: StockReservationStatus.ACTIVE },
+			closing
+		);
+
+		if (!closed.affected) {
+			throw inventoryError(
+				InventoryErrorCode.RESERVATION_ALREADY_CLOSED,
+				'The reservation was closed by another operation and can only be closed once.',
+				{ details: { reservationId: reservation.id } }
+			);
+		}
+
+		return Object.assign(reservation, closing);
+	}
+
 	/** Closes a hold exactly once and writes the matching ledger row. */
 	private async close(id: ID, status: StockReservationStatus, reason?: string): Promise<StockReservation> {
 		return await this.typeOrmStockReservationRepository.manager.transaction(async (manager) => {
 			const reservation = await this.requireActive(manager, id);
 
-			reservation.status = status;
-			reservation.releasedAt = new Date();
-			const saved = await manager.save(StockReservation, reservation);
+			const saved = await this.closeActive(manager, reservation, { status, releasedAt: new Date() });
 
 			await this.stockLevelService.applyMovement(
 				{
