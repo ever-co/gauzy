@@ -6310,6 +6310,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Login por diretório e provisionamento",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Solicitações de dados pessoais e retenção",
 		"DOCUMENTS": "Documentos",
+		"DRIVE": "Drive",
 		"TIME_TRACKING_CONTROLS": "Controles de registro de tempo"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6549,6 +6550,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central de documentos da empresa: uploads, páginas wiki, revisão e conhecimento de IA"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Drive para a central de documentos: uploads grandes, compartilhamento de pastas, links públicos, versões de arquivos, lixeira e cotas"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Configurações da organização: tempo no projeto da tarefa, o cronômetro web, a medição de atividade"

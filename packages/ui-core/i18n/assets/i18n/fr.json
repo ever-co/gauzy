@@ -5751,6 +5751,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Connexion par annuaire et provisionnement",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Demandes sur les données personnelles et conservation",
 		"DOCUMENTS": "Documents",
+		"DRIVE": "Drive",
 		"TIME_TRACKING_CONTROLS": "Contrôles du suivi du temps"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5990,6 +5991,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Espace central des documents de l'entreprise : téléversements, pages wiki, relecture et connaissances IA"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Drive pour l'espace Documents : téléversements volumineux, partage de dossiers, liens publics, versions de fichiers, corbeille et quotas"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Paramètres de l'organisation : temps sous le projet de la tâche, minuteur web, mesure de l'activité"
