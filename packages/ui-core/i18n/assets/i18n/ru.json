@@ -5750,6 +5750,7 @@
 		"GLOBAL_SEARCH": "Глобальный поиск",
 		"BUSINESS_DOCUMENTS": "Деловые документы",
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
+		"PAYROLL": "Зарплата",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
@@ -5939,6 +5940,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Расчёты зарплаты с начислениями и удержаниями по каждому сотруднику, их утверждение и выплаченные суммы по валютам."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорт из Hubstaff в фоновом режиме с параметрами для каждого подключения, ходом выполнения, проблемами и предпросмотром."

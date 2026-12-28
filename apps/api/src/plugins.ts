@@ -87,6 +87,7 @@ import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
+import { PayrollPlugin } from '@gauzy/plugin-payroll';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
 
 import { SentryTracing as SentryPlugin } from './sentry';
@@ -389,6 +390,11 @@ export const plugins = [
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.
 	OrganizationStructurePlugin,
+
+	// Payroll (its feature toggle, permissions and organization settings). Loaded on every installation; its pages
+	// appear only for tenants whose FEATURE_PAYROLL toggle is on, off by default. The core payroll run register has
+	// no toggle and stays as it is.
+	PayrollPlugin,
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,

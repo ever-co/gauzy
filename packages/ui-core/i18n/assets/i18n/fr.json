@@ -5726,6 +5726,7 @@
 		"GLOBAL_SEARCH": "Recherche globale",
 		"BUSINESS_DOCUMENTS": "Documents commerciaux",
 		"ORGANIZATION_STRUCTURE": "Structure des organisations",
+		"PAYROLL": "Paie",
 		"HUBSTAFF_SYNC_RUNS": "Synchronisations Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Contrôle d'accès avancé",
 		"MULTI-CURRENCY_PRICING": "Tarification multidevise",
@@ -5915,6 +5916,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profils d'entreprise, arborescences de groupes, valeurs par défaut héritées et fiches partagées entre organisations."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Cycles de paie avec gains et retenues par employé, leur approbation et les totaux payés par devise."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importations Hubstaff exécutées en arrière-plan, avec des options par connexion, la progression, les problèmes et un aperçu."

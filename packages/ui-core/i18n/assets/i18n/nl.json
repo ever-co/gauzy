@@ -5725,6 +5725,7 @@
 		"GLOBAL_SEARCH": "Globaal zoeken",
 		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
+		"PAYROLL": "Salarisadministratie",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
 		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
 		"MULTI-CURRENCY_PRICING": "Prijzen in meerdere valuta's",
@@ -5914,6 +5915,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Salarisrondes met inkomsten en inhoudingen per medewerker, de goedkeuring ervan en de betaalde totalen per valuta."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-imports die op de achtergrond draaien, met opties per verbinding, voortgang, problemen en een voorbeeld."

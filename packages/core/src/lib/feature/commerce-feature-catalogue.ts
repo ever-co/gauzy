@@ -301,6 +301,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Payroll',
+		code: 'FEATURE_PAYROLL',
+		description:
+			'Pay runs with earnings and deductions per employee, their approval and the totals paid per currency.',
+		image: null,
+		link: 'pages/payroll/runs',
+		status: 'info',
+		icon: 'credit-card-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Hubstaff sync runs',
 		code: 'FEATURE_HUBSTAFF_SYNC_RUNS',
 		description:
@@ -554,7 +565,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */
