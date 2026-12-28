@@ -164,7 +164,10 @@
       logs a core operation `PROJECT_COSTING_RECOST`; bill rates only through the existing rate paths and
       `time-log-repricing.ts`), rate explanation, unpriced hours, `PROJECT_RATE_CARDS` provider (pay, cost and bill rate of
       an employee on a project at a date). Test: dated card picks; approved logs untouched without recosting;
-      explanation names the card; provider answers pay rates by date. Files: `PC/rate-cards/rate-card.service.ts`,
+      explanation names the card; provider answers pay rates by date. A tenant import maps the ids a card refers to but
+      not the ids inside `scopeKey`, and empties a reference whose record is not in the archive: a card whose key names
+      more than its references do is never used, least of all as a rate for everyone, and any other old key is rebuilt.
+      Files: `PC/rate-cards/rate-card.service.ts`,
       `PC/rate-cards/rate-card.controller.ts`, `PC/rate-cards/recost.service.ts`, `PC/rate-cards/rate-explanation.service.ts`,
       `PC/rate-cards/unpriced-hours.service.ts`, `PC/rate-cards/rate-card.reader.ts`, `TT/time-log/time-log-repricing.ts`.
       Spec files: `PC/rate-cards/rate-card.service.spec.ts`, `PC/rate-cards/recost.service.spec.ts`.
@@ -216,7 +219,8 @@
       `PC/timesheets/portion-request-approval.settler.ts`, `packages/core/src/lib/request-approval/linked-document-decision.gate.ts`.
       Test: `PC/timesheets/timesheet-portion.service.spec.ts`: two-project sheet;
       denial returns; the portion appears and is decided on the existing Approvals page with workflows off; existing
-      status and request-approval suites green with the feature off.
+      status and request-approval suites green with the feature off. A tenant import keeps the old project id in
+      `projectKey`: it is set again from `organizationProjectId` where the project was imported.
 - [ ] **T20**. Locks and reopen: `timesheet.lockedAt` set on approval with locking on and cleared on reopen,
       `TIME_LOG_WRITE_GUARD.beforeUpdate/beforeDelete` reading it, reopen reason in `activity_log`; reminders and missing
       days job through `NOTIFICATION_DISPATCHER` with `dedupeKey`; change-request screen endpoints over the existing

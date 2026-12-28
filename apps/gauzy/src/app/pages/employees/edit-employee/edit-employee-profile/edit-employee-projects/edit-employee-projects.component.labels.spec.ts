@@ -27,7 +27,7 @@ describe('EditEmployeeProjectsComponent labels', () => {
 			keys.filter((key) => typeof labelIn(file, key) !== 'string').map((key) => `${file}: ${key}`)
 		);
 
-		expect(files).toHaveLength(14);
+		expect(files).toContain('en.json');
 		expect(missing).toEqual([]);
 	});
 

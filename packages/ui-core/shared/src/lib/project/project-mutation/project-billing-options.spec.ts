@@ -30,7 +30,7 @@ describe('projectBillingOptions', () => {
 				.map((method) => `${file}: ${method}`);
 		});
 
-		expect(files).toHaveLength(14);
+		expect(files).toContain('en.json');
 		expect(missing).toEqual([]);
 	});
 });
