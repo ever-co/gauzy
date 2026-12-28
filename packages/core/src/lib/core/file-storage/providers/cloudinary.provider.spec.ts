@@ -144,6 +144,7 @@ const deploymentAccount = {
 
 describe('CloudinaryProvider: every upload and delete runs on the account of its own request', () => {
 	const originalClsService = RequestContext['clsService'];
+	const originalCloudinaryUrl = process.env.CLOUDINARY_URL;
 
 	/** What reached Cloudinary, in order: the operation, its options, and the account it ran on. */
 	let calls: { operation: string; file: string; options: Record<string, any>; account: Record<string, any> }[];
@@ -183,7 +184,8 @@ describe('CloudinaryProvider: every upload and delete runs on the account of its
 
 	beforeEach(() => {
 		calls = [];
-		// The configuration the SDK keeps for the whole process, as a fresh process has it.
+		// The configuration the SDK keeps for the whole process, as a fresh process without `CLOUDINARY_URL` has it.
+		delete process.env.CLOUDINARY_URL;
 		cloudinaryV2.config(true);
 		RequestContext.setClsService(new ClsService(new AsyncLocalStorage()));
 
@@ -217,6 +219,8 @@ describe('CloudinaryProvider: every upload and delete runs on the account of its
 
 	afterEach(() => {
 		jest.restoreAllMocks();
+		if (originalCloudinaryUrl === undefined) delete process.env.CLOUDINARY_URL;
+		else process.env.CLOUDINARY_URL = originalCloudinaryUrl;
 		cloudinaryV2.config(true);
 		RequestContext['clsService'] = originalClsService;
 	});
@@ -316,6 +320,24 @@ describe('CloudinaryProvider: every upload and delete runs on the account of its
 		expect(calls.map(({ account }) => account)).toEqual([
 			{ cloud_name: undefined, api_key: undefined, api_secret: undefined }
 		]);
+	});
+
+	it("uses the server's CLOUDINARY_URL only for a tenant whose settings name no account", async () => {
+		const serverAccount = { cloud_name: 'server-cloud', api_key: 'server-key', api_secret: 'server-secret' };
+		process.env.CLOUDINARY_URL = `cloudinary://${serverAccount.api_key}:${serverAccount.api_secret}@${serverAccount.cloud_name}`;
+		cloudinaryV2.config(true);
+
+		const provider = new CloudinaryProvider();
+		provider.defaultConfig = { ...provider.defaultConfig, cloud_name: '', api_key: '', api_secret: '' };
+		for (const [owner, settings] of Object.entries({ first: tenantWithAccount, third: tenantWithoutAccount })) {
+			await runWithTenantStorageSettings(settings, async () => {
+				await provider.putFile(Buffer.from('image'), `uploads/${owner}`);
+				await provider.deleteFile(`uploads/${owner}`);
+			});
+		}
+
+		expect(callsOf('first').map(({ account }) => account)).toEqual([tenantAccount, tenantAccount]);
+		expect(callsOf('third').map(({ account }) => account)).toEqual([serverAccount, serverAccount]);
 	});
 
 	it('keeps the names, folders and results of an installation with one account', async () => {
