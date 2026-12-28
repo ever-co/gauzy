@@ -185,7 +185,7 @@ function takes(conversation: ChatRuledConversation, action: ChatActionEnum): boo
 }
 
 /**
- * Whether a person may do something in a conversation: the one rule every chat route and the rights answer share.
+ * Whether a person may do something in a conversation: the rule the chat routes and the rights answer share.
  *
  * A pure function of its arguments. With {@link CHAT_DEFAULT_POLICY} it answers what chat has always done: a holder of
  * `CHAT_MANAGE` reads and manages every channel without joining it and never sees a direct or group conversation they
