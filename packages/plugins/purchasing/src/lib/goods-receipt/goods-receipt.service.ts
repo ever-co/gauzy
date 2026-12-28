@@ -65,6 +65,9 @@ const GOODS_RECEIPT_NUMBER_KEY = 'RECEIPT';
  */
 const POSTED_RECEIPT_MEMBERS = ['status', 'canceledAt', 'purchaseOrderId', 'warehouseId'] as const;
 
+/** What a receipt records of its delivery, fixed while it is posted: its number, when it arrived and who took it. */
+const POSTED_RECEIPT_FACTS = ['number', 'receivedAt', 'receivedByUserId'] as const;
+
 /** The concept this domain writes its movements under. */
 const MOVEMENT_REFERENCE = 'GOODS_RECEIPT';
 
@@ -202,15 +205,18 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	 * has moved its order lines' received counters: setting `CANCELED` here bypassed `reverse()`, so no compensating
 	 * movement was written and the stock stayed received; and re-pointing the order or the location left the
 	 * movements and the counters naming the old ones. The refusal is made here, below the route, so every caller of
-	 * the generic update is held to it; the route, its DTO and every other member — the note, the metadata, the
-	 * received-by and received-at facts — are unchanged. `reverse()` writes its own status through the base class
-	 * and is not affected.
+	 * the generic update is held to it; the route, its DTO and every other member — the note, the metadata — are
+	 * unchanged. `reverse()` writes its own status through the base class and is not affected.
+	 *
+	 * While the receipt is posted its number, when the goods arrived and who received them are fixed too: they are
+	 * what the document states of the delivery its movements stand for. A receipt that was reversed keeps them
+	 * correctable.
 	 *
 	 * @param id The receipt, or the conditions that select the receipts to correct.
 	 * @param partialEntity The members to change.
 	 * @returns The update result, as the base class answers it.
 	 * @throws BadRequestException with `GOODS_RECEIPT_IMMUTABLE` when the correction would move a receipt's
-	 * status, cancellation, order or location.
+	 * status, cancellation, order or location, or a posted receipt's number, arrival or receiver.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<GoodsReceipt>,
@@ -218,11 +224,16 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	): Promise<GoodsReceipt | UpdateResult> {
 		const patch = (partialEntity ?? {}) as Record<string, unknown>;
 
-		if (POSTED_RECEIPT_MEMBERS.some((member) => patch[member] !== undefined)) {
+		if ([...POSTED_RECEIPT_MEMBERS, ...POSTED_RECEIPT_FACTS].some((member) => patch[member] !== undefined)) {
 			const current = typeof id === 'string' ? [await this.findOneByIdString(id)] : await this.find({ where: id });
 
 			for (const receipt of current) {
-				const moved = movedMembers(receipt as unknown as Record<string, unknown>, patch, POSTED_RECEIPT_MEMBERS);
+				const isPosted = receipt.status === GoodsReceiptStatus.POSTED;
+				const facts = isPosted ? POSTED_RECEIPT_FACTS : [];
+				const moved = movedMembers(receipt as unknown as Record<string, unknown>, patch, [
+					...POSTED_RECEIPT_MEMBERS,
+					...facts
+				]);
 
 				if (moved.length > 0) {
 					throw immutableMembers(

@@ -1802,6 +1802,9 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 			['its cancellation', () => ({ canceledAt: new Date('2026-03-01T00:00:00.000Z') }), ['canceledAt']],
 			['its order', () => ({ purchaseOrderId: 'order-2' }), ['purchaseOrderId']],
 			['its location', () => ({ warehouseId: OTHER_WAREHOUSE }), ['warehouseId']],
+			['its number', () => ({ number: 'GR-999999' }), ['number']],
+			['when it was received', () => ({ receivedAt: new Date('2026-01-01T00:00:00.000Z') }), ['receivedAt']],
+			['who received it', () => ({ receivedByUserId: '00000000-0000-4000-8000-0000000000ee' }), ['receivedByUserId']],
 			['several at once', () => ({ status: 'CANCELED', warehouseId: OTHER_WAREHOUSE }), ['status', 'warehouseId']]
 		])('refuses a change to %s, and writes nothing', async (_label, patch, fields) => {
 			const { fixture, receipt, stored } = await postedReceipt();
@@ -1824,6 +1827,10 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 				purchaseOrderId: stored.purchaseOrderId,
 				warehouseId: stored.warehouseId,
 				canceledAt: null,
+				number: stored.number,
+				// The same instant in another form, as a body states it.
+				receivedAt: new Date(stored.receivedAt).toISOString(),
+				receivedByUserId: stored.receivedByUserId,
 				note: 'delivery note 4471',
 				metadata: { dock: 'B' }
 			} as never);
@@ -1833,6 +1840,16 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 				note: 'delivery note 4471',
 				metadata: { dock: 'B' }
 			});
+		});
+
+		it('still corrects the number, the arrival and the receiver of a receipt that was reversed', async () => {
+			const { fixture, receipt } = await postedReceipt();
+			await fixture.service.reverse(receipt.id, 'wrong delivery');
+			const corrected = { number: 'GR-4471', receivedAt: new Date('2026-01-01T00:00:00.000Z') };
+
+			await fixture.service.update(receipt.id, corrected as never);
+
+			expect(fixture.tables.goods_receipt[0]).toMatchObject(corrected);
 		});
 
 		it('leaves reverse() free to cancel the receipt, writing the movement that takes the stock back', async () => {
