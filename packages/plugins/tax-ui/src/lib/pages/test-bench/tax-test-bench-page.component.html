@@ -1,0 +1,338 @@
+<ngx-tax-page
+	heading="TAX_ENGINE.TEST_BENCH.TITLE"
+	subtitle="TAX_ENGINE.TEST_BENCH.SUBTITLE"
+	[view]="view()"
+	(retry)="reload()"
+>
+	<form data-test="bench" novalidate (submit)="$event.preventDefault(); ask()">
+		<fieldset class="section">
+			<legend class="section-title">{{ 'TAX_ENGINE.TEST_BENCH.DOCUMENT' | translate }}</legend>
+			<div class="grid">
+				<ngx-tax-field label="TAX_ENGINE.COMMON.CATEGORY" controlId="tax-bench-category">
+					<ngx-tax-select
+						data-test="category"
+						controlId="tax-bench-category"
+						placeholder="TAX_ENGINE.TEST_BENCH.DEFAULT_CATEGORY"
+						[options]="categories()"
+						[value]="draft().taxCategoryId"
+						[clearable]="true"
+						[searchable]="true"
+						(choose)="patch({ taxCategoryId: $event ?? null })"
+					></ngx-tax-select>
+				</ngx-tax-field>
+				<ngx-tax-field label="TAX_ENGINE.TEST_BENCH.SIDE" controlId="tax-bench-side">
+					<ngx-tax-select
+						data-test="side"
+						controlId="tax-bench-side"
+						[options]="sides"
+						[value]="draft().direction"
+						(choose)="patch({ direction: $event })"
+					></ngx-tax-select>
+				</ngx-tax-field>
+				<ngx-tax-field
+					label="TAX_ENGINE.TEST_BENCH.AMOUNT"
+					controlId="tax-bench-amount"
+					[required]="true"
+					[error]="amountError()"
+				>
+					<input
+						nbInput
+						fullWidth
+						fieldSize="small"
+						type="number"
+						step="any"
+						id="tax-bench-amount"
+						data-test="amount"
+						aria-required="true"
+						aria-describedby="tax-bench-amount-note"
+						[status]="amountError() ? 'danger' : 'basic'"
+						[attr.aria-invalid]="!!amountError()"
+						[ngModel]="draft().amount"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="patch({ amount: $event })"
+					/>
+				</ngx-tax-field>
+				<ngx-tax-field
+					label="TAX_ENGINE.COMMON.CURRENCY"
+					controlId="tax-bench-currency"
+					[required]="true"
+					[error]="currencyError()"
+				>
+					<ngx-tax-select
+						data-test="currency"
+						controlId="tax-bench-currency"
+						[options]="places.currencies()"
+						[value]="draft().currency"
+						[searchable]="true"
+						(choose)="patch({ currency: $event })"
+					></ngx-tax-select>
+				</ngx-tax-field>
+				<ngx-tax-field
+					label="TAX_ENGINE.TEST_BENCH.QUANTITY"
+					hint="TAX_ENGINE.TEST_BENCH.QUANTITY_HINT"
+					controlId="tax-bench-quantity"
+					[required]="true"
+					[error]="quantityError()"
+				>
+					<input
+						nbInput
+						fullWidth
+						fieldSize="small"
+						type="number"
+						step="any"
+						min="0"
+						id="tax-bench-quantity"
+						data-test="quantity"
+						aria-required="true"
+						aria-describedby="tax-bench-quantity-note"
+						[status]="quantityError() ? 'danger' : 'basic'"
+						[attr.aria-invalid]="!!quantityError()"
+						[ngModel]="draft().quantity"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="patch({ quantity: $event })"
+					/>
+				</ngx-tax-field>
+				<ngx-tax-field
+					label="TAX_ENGINE.TEST_BENCH.DATE"
+					hint="TAX_ENGINE.TEST_BENCH.DATE_HINT"
+					controlId="tax-bench-date"
+				>
+					<input
+						nbInput
+						fullWidth
+						fieldSize="small"
+						type="date"
+						id="tax-bench-date"
+						data-test="date"
+						aria-describedby="tax-bench-date-note"
+						[ngModel]="draft().on"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="patch({ on: $event ?? '' })"
+					/>
+				</ngx-tax-field>
+			</div>
+		</fieldset>
+		<fieldset class="section">
+			<legend class="section-title">{{ 'TAX_ENGINE.TEST_BENCH.PARTY' | translate }}</legend>
+			<div class="grid">
+				<ngx-tax-field label="TAX_ENGINE.ZONE.COUNTRY" controlId="tax-bench-country">
+					<ngx-tax-select
+						data-test="country"
+						controlId="tax-bench-country"
+						placeholder="TAX_ENGINE.ZONE.NOT_SET"
+						[options]="places.countries()"
+						[value]="draft().countryCode"
+						[clearable]="true"
+						[searchable]="true"
+						(choose)="patch({ countryCode: $event ?? null })"
+					></ngx-tax-select>
+				</ngx-tax-field>
+				<ngx-tax-field
+					label="TAX_ENGINE.ZONE.PROVINCE"
+					hint="TAX_ENGINE.ZONE.PROVINCE_HINT"
+					controlId="tax-bench-province"
+				>
+					<input
+						nbInput
+						fullWidth
+						fieldSize="small"
+						id="tax-bench-province"
+						data-test="province"
+						aria-describedby="tax-bench-province-note"
+						[attr.maxlength]="limits.provinceCode"
+						[ngModel]="draft().provinceCode"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="patch({ provinceCode: $event })"
+					/>
+				</ngx-tax-field>
+				<ngx-tax-field label="TAX_ENGINE.TEST_BENCH.POSTAL_CODE" controlId="tax-bench-postal-code">
+					<input
+						nbInput
+						fullWidth
+						fieldSize="small"
+						id="tax-bench-postal-code"
+						data-test="postal-code"
+						[attr.maxlength]="limits.postalCode"
+						[ngModel]="draft().postalCode"
+						[ngModelOptions]="{ standalone: true }"
+						(ngModelChange)="patch({ postalCode: $event })"
+					/>
+				</ngx-tax-field>
+				<ngx-tax-field label="TAX_ENGINE.TEST_BENCH.REGIME" controlId="tax-bench-regime">
+					<ngx-tax-select
+						data-test="regime"
+						controlId="tax-bench-regime"
+						placeholder="TAX_ENGINE.TEST_BENCH.REGIME_BY_DESTINATION"
+						[options]="regimes()"
+						[value]="draft().taxRegimeId"
+						[clearable]="true"
+						[searchable]="true"
+						(choose)="patch({ taxRegimeId: $event ?? null })"
+					></ngx-tax-select>
+				</ngx-tax-field>
+				<div class="wide">
+					<nb-checkbox
+						data-test="registered"
+						[checked]="draft().registered"
+						(checkedChange)="patch({ registered: $event })"
+					>
+						{{ 'TAX_ENGINE.TEST_BENCH.REGISTERED' | translate }}
+					</nb-checkbox>
+				</div>
+				<div class="wide">
+					<nb-checkbox
+						data-test="prices-include-tax"
+						[checked]="draft().pricesIncludeTax"
+						(checkedChange)="patch({ pricesIncludeTax: $event })"
+					>
+						{{ 'TAX_ENGINE.TEST_BENCH.PRICES_INCLUDE_TAX' | translate }}
+					</nb-checkbox>
+				</div>
+			</div>
+		</fieldset>
+		<button
+			class="submit"
+			nbButton
+			size="small"
+			status="primary"
+			type="submit"
+			data-test="ask"
+			[disabled]="asking()"
+		>
+			{{ (asking() ? 'TAX_ENGINE.COMMON.LOADING' : 'TAX_ENGINE.TEST_BENCH.ASK') | translate }}
+		</button>
+	</form>
+
+	<div aria-live="polite">
+		@if (answers(); as answer) {
+			<section class="answer" data-test="answer-regime">
+				<h6 class="section-title">{{ 'TAX_ENGINE.TEST_BENCH.REGIME' | translate }}</h6>
+				@if (answer.regime.refusal; as reason) {
+					<p class="value" data-test="refusal">{{ reason | translate }}</p>
+				} @else if (answer.regime.value; as regime) {
+					<p class="value">
+						{{ regime.name }} (<bdi dir="ltr">{{ regime.code }}</bdi
+						>)
+					</p>
+					<p class="hint">{{ 'TAX_ENGINE.MATCH.' + regime.matchLevel | translate }}</p>
+				} @else {
+					<p class="value" data-test="no-regime">{{ 'TAX_ENGINE.TEST_BENCH.NO_REGIME' | translate }}</p>
+				}
+			</section>
+
+			<section class="answer" data-test="answer-calculation">
+				<h6 class="section-title">{{ 'TAX_ENGINE.TEST_BENCH.CALCULATION' | translate }}</h6>
+				<p class="note">{{ 'TAX_ENGINE.TEST_BENCH.CALCULATION_NOTE' | translate }}</p>
+				@if (answer.calculation.refusal; as reason) {
+					<p class="value" data-test="refusal">{{ reason | translate }}</p>
+				} @else if (answer.calculation.value; as calculation) {
+					<dl class="totals">
+						<dt>{{ 'TAX_ENGINE.TEST_BENCH.NET' | translate }}</dt>
+						<dd data-test="net">{{ calculation.netTotal | currency: calculation.currency }}</dd>
+						<dt>{{ 'TAX_ENGINE.TEST_BENCH.TAX' | translate }}</dt>
+						<dd data-test="tax">{{ calculation.taxTotal | currency: calculation.currency }}</dd>
+						<dt class="total">{{ 'TAX_ENGINE.TEST_BENCH.GROSS' | translate }}</dt>
+						<dd class="total" data-test="gross">
+							{{ calculation.grossTotal | currency: calculation.currency }}
+						</dd>
+					</dl>
+					<div class="table-panel">
+						<table class="tax-table" data-test="tax-lines">
+							<thead>
+								<tr>
+									<th scope="col">{{ 'TAX_ENGINE.TEST_BENCH.TAX_LINE' | translate }}</th>
+									<th scope="col" class="number">{{ 'TAX_ENGINE.RATES.RATE' | translate }}</th>
+									<th scope="col" class="number">
+										{{ 'TAX_ENGINE.TEST_BENCH.TAXED_AMOUNT' | translate }}
+									</th>
+									<th scope="col" class="number">{{ 'TAX_ENGINE.TEST_BENCH.TAX' | translate }}</th>
+									<th scope="col">{{ 'TAX_ENGINE.PARTS.POSTING_KEY' | translate }}</th>
+								</tr>
+							</thead>
+							<tbody>
+								@for (line of calculation.lines[0]?.taxLines; track $index) {
+									<tr>
+										<td>
+											<div class="name">{{ line.name }}</div>
+											@if (line.code) {
+												<div class="meta">
+													<bdi dir="ltr">{{ line.code }}</bdi>
+												</div>
+											}
+										</td>
+										<td class="number">
+											@if (isFixedLine(line)) {
+												{{ 'TAX_ENGINE.RATES.FIXED' | translate }}
+											} @else {
+												<bdi dir="ltr">{{ percentOf(line.rate) }}%</bdi>
+											}
+										</td>
+										<td class="number">{{ line.baseAmount | currency: calculation.currency }}</td>
+										<td class="number">{{ line.amount | currency: calculation.currency }}</td>
+										<td class="meta">{{ line.postingKey }}</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+
+			<section class="answer" data-test="answer-rates">
+				<h6 class="section-title">{{ 'TAX_ENGINE.TEST_BENCH.GENERAL_RATES' | translate }}</h6>
+				<p class="note" data-test="ignores-regime">
+					{{ 'TAX_ENGINE.TEST_BENCH.GENERAL_RATES_NOTE' | translate }}
+				</p>
+				@if (answer.rates.refusal; as reason) {
+					<p class="value" data-test="refusal">{{ reason | translate }}</p>
+				} @else {
+					<div class="table-panel">
+						<table class="tax-table" data-test="general-rates">
+							<thead>
+								<tr>
+									<th scope="col">{{ 'TAX_ENGINE.COMMON.NAME' | translate }}</th>
+									<th scope="col" class="number">{{ 'TAX_ENGINE.RATES.RATE' | translate }}</th>
+									<th scope="col">{{ 'TAX_ENGINE.TEST_BENCH.MATCHED_BY' | translate }}</th>
+									<th scope="col">{{ 'TAX_ENGINE.RATES.INCLUSION' | translate }}</th>
+								</tr>
+							</thead>
+							<tbody>
+								@for (rate of answer.rates.value; track rate.taxRateId) {
+									<tr>
+										<td>
+											<div class="name">{{ rate.name }}</div>
+											@if (rate.code) {
+												<div class="meta">
+													<bdi dir="ltr">{{ rate.code }}</bdi>
+												</div>
+											}
+											@if (rate.isCompound) {
+												<div class="meta">{{ 'TAX_ENGINE.RATES.IS_COMPOUND' | translate }}</div>
+											}
+										</td>
+										<td class="number">
+											@if (rate.amountType === 'FIXED') {
+												{{ 'TAX_ENGINE.RATES.FIXED' | translate }}
+											} @else {
+												<bdi dir="ltr">{{ percentOf(rate.rate) }}%</bdi>
+											}
+										</td>
+										<td>{{ 'TAX_ENGINE.MATCH.' + rate.matchLevel | translate }}</td>
+										<td>
+											{{
+												(rate.isInclusive
+													? 'TAX_ENGINE.RATES.INCLUSION_INCLUDED'
+													: 'TAX_ENGINE.RATES.INCLUSION_EXCLUDED'
+												) | translate
+											}}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+		}
+	</div>
+</ngx-tax-page>

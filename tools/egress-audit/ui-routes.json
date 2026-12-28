@@ -1974,6 +1974,30 @@
       "source": "router"
     },
     {
+      "path": "/pages/settings/taxes/categories",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/rates",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/regimes",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/test-bench",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/settings/usage-statistics",
       "file": "packages/plugins/ever-stats-ui/src/lib/ever-stats-ui.plugin.ts",
       "source": "manual",
