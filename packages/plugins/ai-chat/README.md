@@ -66,12 +66,13 @@ against a running stack:
 | Employee (no `ORG_INCOMES_VIEW`) calls `GET /api/income` directly | **403** |
 | The same employee asks the agent for income records (`get_incomes` tool) | tool receives the **same 403** and the agent reports it honestly |
 | User A's conversation fetched/deleted by user B (same tenant) | **404** (read and delete) |
-| Conversation ids | client-supplied ids honored only when globally unused (no overwrite of another user's row) |
+| Same member switches organization | Only conversations in the active organization appear. Personal history requires no active organization. |
+| Conversation ids | A fresh UUID starts a new conversation. An existing UUID must belong to this member, tenant and organization before streaming. |
 
 Why this holds by construction: the user's own JWT (plus `Tenant-Id`/`Organization-Id`) is the
 ONLY credential in the server-tool path — there is no service account; client/canvas tools run
 in the user's own browser session where route guards and server-side validation still apply;
-history queries are explicitly scoped by `(tenantId, userId)`; provider API keys can only reach
+history queries use `(tenantId, userId, organizationId)` with explicit `IS NULL` for personal history. Provider API keys can only reach
 LLM endpoints, never the Gauzy API; MCP tools are disabled by default (see the security note).
 
 ### Provider plugins
