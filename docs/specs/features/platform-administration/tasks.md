@@ -298,10 +298,10 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T39**. Angular plugin scaffold `packages/plugins/admin-console-ui`, registered in
+- [x] **T39**. Angular plugin scaffold `packages/plugins/admin-console-ui`, registered in
       `apps/gauzy/src/plugin-ui.config.ts`, settings sections, feature and permission gating, i18n keys in every
       locale. Test: plugin spec; menu hidden without the feature.
-- [ ] **T40**. Overview, jobs (list, detail with ledger chart, controls), workers, queues, dead letters pages. Files:
+- [x] **T40**. Overview, jobs (list, detail with ledger chart, controls), workers, queues, dead letters pages. Files:
       `packages/plugins/admin-console-ui/src/lib/components/overview/admin-overview.component.ts`,
       `components/jobs/admin-jobs.component.ts`, `components/jobs/admin-job-detail.component.ts`,
       `components/workers/admin-workers.component.ts`, `components/queues/admin-queues.component.ts`,
