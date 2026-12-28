@@ -17,6 +17,7 @@ import { EmailService } from './../email-send/email.service';
 import { EmployeeService } from './../employee/employee.service';
 import { AuthService } from './../auth/auth.service';
 import { assertFirstPartyRequest } from './../auth/oauth-app-first-party';
+import { awaitingOwnerToken } from './../auth/proven-address';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TypeOrmEmailResetRepository } from './repository/type-orm-email-reset.repository';
 import { MikroOrmEmailResetRepository } from './repository/mikro-orm-email-reset.repository';
@@ -217,6 +218,8 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 			// The code was e-mailed to the new address, so entering it confirms that address: record a
 			// fresh confirmation instead of keeping the one made for the previous address, and drop any
 			// confirmation link or code that was issued for the previous address.
+			// That e-mail goes through the organization's own mail settings and is kept in its e-mail history, so its
+			// administrators can read the code too: the address is confirmed for this workspace only.
 			await this.userService.update(
 				{
 					id: record.userId
@@ -224,7 +227,8 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 				{
 					email: record.email,
 					...UNCONFIRMED_EMAIL_STATE,
-					emailVerifiedAt: freshTimestamp()
+					emailVerifiedAt: freshTimestamp(),
+					emailToken: awaitingOwnerToken()
 				}
 			);
 		} finally {
