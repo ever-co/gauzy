@@ -161,7 +161,7 @@ describe('Lists that build their own query: the organization boundary on SQLite'
 		return (Object.keys(ROWS) as RowName[]).filter((name) => ids.has(ROWS[name].id));
 	}
 
-	const LISTS = ['accounting templates', 'candidates', 'email history', 'email templates', 'employees'];
+	const LISTS = ['accounting templates', 'candidates', 'email templates', 'employees'];
 
 	/** What a request may carry instead of an `organizationId`. */
 	const UNNAMED = [
@@ -186,6 +186,24 @@ describe('Lists that build their own query: the organization boundary on SQLite'
 			signIn({ isTenantAdmin: true });
 
 			expect(await answered(list, { sentTo: SIBLING })).toEqual(['own', 'sibling', 'tenantWide']);
+		});
+	});
+
+	// This list always compares the organization, and a missing one equals no row: it answered nothing before the
+	// boundary was added to it as well, to any caller.
+	describe('email history', () => {
+		it.each(UNNAMED)('answers no row to a request with %s', async (_, where) => {
+			signIn({ isTenantAdmin: false });
+			expect(await answered('email history', where)).toEqual([]);
+
+			signIn({ isTenantAdmin: true });
+			expect(await answered('email history', where)).toEqual([]);
+		});
+
+		it('answers the organization the request names, as before', async () => {
+			signIn({ isTenantAdmin: false });
+
+			expect(await answered('email history', { organizationId: OWN })).toEqual(['own']);
 		});
 	});
 
