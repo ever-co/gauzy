@@ -1,5 +1,7 @@
 import { formatDate } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
+	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -7,6 +9,7 @@ import {
 	effect,
 	ElementRef,
 	inject,
+	Injector,
 	input,
 	LOCALE_ID,
 	output,
@@ -35,7 +38,7 @@ import { applyCatchUp, reconcileWithNewest } from '../../chat-catch-up';
 import { ChatMemberPreview } from '../../chat-member-preview';
 import { canManageConversation } from '../../chat-categories';
 import { withTaskReference } from '../../chat-tasks';
-import { CHAT_LINK, CHAT_LIVE_AUDIT_MS, CHAT_MESSAGES_POLL_MS } from '../../chat-ui.constants';
+import { CHAT_LINK, CHAT_LIVE_AUDIT_MS, CHAT_MESSAGES_POLL_MS, CHAT_NOTIFY_LEVELS } from '../../chat-ui.constants';
 import {
 	apiErrorMessage,
 	ChatPerson,
@@ -61,6 +64,15 @@ import { MessageAction, MessageItemComponent } from '../message-item/message-ite
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 import { TypingIndicatorComponent } from '../typing-indicator/typing-indicator.component';
 import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-dialog.component';
+
+/** Where a linked message is, as the conversation answered it. */
+export interface ChatMessageAnchor {
+	messageId: string;
+	/** The thread it is a reply in, or null for a message of the conversation itself. */
+	threadRootId: string | null;
+	/** A reply shown only in its thread: the conversation opens at the thread's root instead. */
+	threadOnly: boolean;
+}
 
 /** How close to the bottom (px) counts as "reading the latest", for auto-scroll and read-on-view. */
 const NEAR_BOTTOM_PX = 80;
@@ -380,7 +392,7 @@ export function unreadMarkerId(messages: readonly IChatMessageWithRelations[], s
 						[continued]="row.continued"
 						[canManage]="canManage()"
 						[readOnly]="readOnly()"
-						[highlighted]="row.message.id === highlightId()"
+						[highlighted]="row.message.id === highlighted()"
 						(action)="onAction(row.message, $event)"
 					></ngx-chat-message-item>
 				}
@@ -906,6 +918,7 @@ export class ConversationViewComponent {
 	private readonly translate = inject(TranslateService);
 	private readonly confirm = inject(ChatConfirm);
 	private readonly destroyRef = inject(DestroyRef);
+	private readonly injector = inject(Injector);
 	private readonly locale = inject(LOCALE_ID);
 
 	readonly conversation = input.required<IChatConversationWithState>();
@@ -930,6 +943,8 @@ export class ConversationViewComponent {
 	/** A message changed elsewhere on the page (a thread's root: its thread fields, or the whole message): the view's copy follows. */
 	readonly patch = input<ChatMessagePatch | null>(null);
 
+	/** The linked message (`highlightId`) was found: whether it is in a thread, for the page to open it there. */
+	readonly anchored = output<ChatMessageAnchor>();
 	readonly openThread = output<IChatMessageWithRelations>();
 	readonly stateChanged = output<IChatMemberState>();
 	readonly conversationChanged = output<IChatConversationWithState>();
@@ -991,13 +1006,12 @@ export class ConversationViewComponent {
 
 	/** The open header menu. */
 	protected readonly menu = signal<HeaderMenu>(null);
-	protected readonly notifyLevels: readonly { value: ChatNotifyLevelEnum; icon: string; labelKey: string }[] = [
-		{ value: ChatNotifyLevelEnum.ALL, icon: 'bell-outline', labelKey: 'CHAT.VIEW.NOTIFY_ALL' },
-		{ value: ChatNotifyLevelEnum.MENTIONS, icon: 'message-circle-outline', labelKey: 'CHAT.VIEW.NOTIFY_MENTIONS' },
-		{ value: ChatNotifyLevelEnum.MUTED, icon: 'bell-off-outline', labelKey: 'CHAT.VIEW.NOTIFY_MUTED' }
-	];
+	protected readonly notifyLevels = CHAT_NOTIFY_LEVELS;
 	protected readonly currentNotifyLevel = computed(() => this.state()?.notifyLevel ?? ChatNotifyLevelEnum.ALL);
 	protected readonly notifyIcon = computed(() => (this.currentNotifyLevel() === ChatNotifyLevelEnum.MUTED ? 'bell-off-outline' : 'bell-outline'));
+
+	/** The message the view was opened at, highlighted: the linked one, or its thread's root when it is shown only there. */
+	protected readonly highlighted = signal<string | null>(null);
 
 	/** The message the "New" line goes above, fixed when the conversation opens (reading it does not move it). */
 	protected readonly unreadMarker = signal<string | null>(null);
@@ -1024,6 +1038,10 @@ export class ConversationViewComponent {
 
 	private poll: Subscription | null = null;
 	private loadedId: string | null = null;
+	/** The linked message the list was read for last. */
+	private askedHighlight: string | null = null;
+	/** Counts the reads of the list: only the latest one's answer is applied. */
+	private loadRun = 0;
 	/** Counts the visits of this view (every conversation switch): a send belongs to the visit it was made in. */
 	private visit = 0;
 	/** Counts the catch-ups: only the latest one's answer is applied. */
@@ -1052,6 +1070,17 @@ export class ConversationViewComponent {
 					this.lastMarkedId = null;
 					this.reload();
 				}
+			});
+		});
+		// Another message of the open conversation is linked to (a permalink followed from inside it): the list is read
+		// around that one. Without one any more (the plain conversation), the list stays where it is.
+		effect(() => {
+			const highlight = this.highlightId();
+			untracked(() => {
+				if (highlight === this.askedHighlight) return;
+				if (highlight) return this.reload();
+				this.askedHighlight = null;
+				this.highlighted.set(null);
 			});
 		});
 		effect(() => {
@@ -1086,32 +1115,58 @@ export class ConversationViewComponent {
 	// ---------------------------------------------------------------- loading
 
 	protected reload(): void {
+		this.askedHighlight = this.highlightId();
+		this.load(this.askedHighlight);
+	}
+
+	/**
+	 * Reads the list from scratch: the newest page, or the one around a linked message. A reply that was not sent to the
+	 * conversation too has no place in its list: the list opens at the thread's root, and `anchored` tells the page the
+	 * thread to show. A link to a message that is not in the conversation (any more) says so and opens the newest page.
+	 */
+	private load(highlight: string | null): void {
 		const id = String(this.conversation().id);
+		const run = ++this.loadRun;
 		this.stopPolling();
 		this.loading.set(true);
 		this.error.set(false);
 		this.messages.set([]);
 		this.hasAfter.set(false);
 		this.unreadMarker.set(null);
+		this.highlighted.set(null);
 		const stateWhenOpened = this.state();
-		const highlight = this.highlightId();
 		this.api
 			.messages(id, highlight ? { around: highlight } : {})
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
-					if (!this.isCurrent(id)) return;
+					if (!this.isCurrent(id) || run !== this.loadRun) return;
+					const linked = highlight && highlight === this.askedHighlight ? page.messages.find((message) => String(message.id) === highlight) : undefined;
+					if (linked) {
+						const threadRootId = linked.threadRootId ? String(linked.threadRootId) : null;
+						const threadOnly = !!threadRootId && !linked.alsoInConversation;
+						this.anchored.emit({ messageId: String(linked.id), threadRootId, threadOnly });
+						if (threadOnly) return this.load(threadRootId);
+					}
+					this.highlighted.set(highlight);
 					this.messages.set(mergeMessages([], page.messages));
 					this.unreadMarker.set(highlight ? null : unreadMarkerId(this.messages(), stateWhenOpened));
 					this.hasBefore.set(page.hasBefore);
 					this.hasAfter.set(page.hasAfter);
 					this.loading.set(false);
-					queueMicrotask(() => (highlight ? this.scrollTo(highlight) : this.scrollToBottom(false)));
+					// The message is looked for in the page, so only once it is drawn.
+					if (highlight) afterNextRender(() => this.scrollTo(highlight), { injector: this.injector });
+					else queueMicrotask(() => this.scrollToBottom(false));
 					this.markReadIfVisible();
 					this.startPolling();
 				},
-				error: () => {
-					if (!this.isCurrent(id)) return;
+				error: (error: HttpErrorResponse) => {
+					if (!this.isCurrent(id) || run !== this.loadRun) return;
+					// Not a message of this conversation (404), or no message's id at all (400).
+					if (highlight && (error?.status === 404 || error?.status === 400)) {
+						this.toastr.warning('CHAT.VIEW.MESSAGE_NOT_FOUND');
+						return this.load(null);
+					}
 					this.loading.set(false);
 					this.error.set(true);
 				}

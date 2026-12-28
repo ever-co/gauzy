@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NbCheckboxModule, NbIconModule, NbSpinnerModule, NbTooltipModule } from '@nebular/theme';
@@ -22,6 +22,10 @@ import { clearDraft, ComposerSubmission, MessageComposerComponent } from '../mes
 import { MessageAction, MessageItemComponent } from '../message-item/message-item.component';
 import { TypingIndicatorComponent } from '../typing-indicator/typing-indicator.component';
 import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-dialog.component';
+
+/** A linked reply is looked for in pages of the API's largest size, this many at most (a longer thread is read by hand). */
+const REVEAL_PAGE_SIZE = 200;
+const REVEAL_PAGES = 10;
 
 /**
  * A thread: its root message, the replies (the first page, more on request, newer ones as the chat events announce
@@ -106,6 +110,7 @@ import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-di
 							[canMarkUnread]="false"
 							[showThreadSummary]="false"
 							[readOnly]="readOnly()"
+							[highlighted]="reply.id === highlightId()"
 							(action)="onAction(reply, $event)"
 						></ngx-chat-message-item>
 					}
@@ -293,6 +298,8 @@ export class ThreadPaneComponent {
 	private readonly translate = inject(TranslateService);
 	private readonly confirm = inject(ChatConfirm);
 	private readonly destroyRef = inject(DestroyRef);
+	private readonly injector = inject(Injector);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
 	readonly rootMessageId = input.required<string>();
 	readonly conversationId = input.required<string>();
@@ -310,6 +317,8 @@ export class ThreadPaneComponent {
 	/** The selected organization and its tenant, for the projects a task can be created in. */
 	readonly organizationId = input<string | null>(null);
 	readonly tenantId = input<string | null>(null);
+	/** A reply to scroll to and highlight (its permalink); the replies are read on until it is among them. */
+	readonly highlightId = input<string | null>(null);
 
 	readonly closed = output<void>();
 	/**
@@ -372,6 +381,14 @@ export class ThreadPaneComponent {
 				this.reload();
 			});
 		});
+		// After the first page, and again when another reply of the thread is linked to.
+		effect(() => {
+			const highlight = this.highlightId();
+			const loading = this.loading();
+			untracked(() => {
+				if (highlight && !loading) this.reveal(highlight);
+			});
+		});
 		// A reply (or the root) that names a file not read yet reads the conversation's files.
 		effect(() => {
 			const id = this.conversationId();
@@ -415,14 +432,30 @@ export class ThreadPaneComponent {
 			});
 	}
 
+	/**
+	 * Scrolls to a reply. One past the loaded replies is reached by reading on: the pane always holds the thread from
+	 * its first reply (what follows, and its catch-up, build on that), so it never opens in the middle.
+	 */
+	private reveal(replyId: string, pages = REVEAL_PAGES): void {
+		if (this.highlightId() !== replyId) return;
+		if (this.replies().some((reply) => String(reply.id) === replyId)) {
+			afterNextRender(
+				() => this.host.nativeElement.querySelector(`[data-message-id="${CSS.escape(replyId)}"]`)?.scrollIntoView({ block: 'center' }),
+				{ injector: this.injector }
+			);
+		} else if (this.hasAfter() && pages > 0) {
+			this.loadMore({ limit: REVEAL_PAGE_SIZE, then: () => this.reveal(replyId, pages - 1) });
+		}
+	}
+
 	/** The next page of replies after the last loaded one. */
-	protected loadMore(): void {
+	protected loadMore(options: { limit?: number; then?: () => void } = {}): void {
 		const id = this.rootMessageId();
 		const last = this.replies()[this.replies().length - 1];
 		if (!last || this.loadingMore()) return;
 		this.loadingMore.set(true);
 		this.api
-			.thread(id, { after: last.id })
+			.thread(id, { after: last.id, ...(options.limit ? { limit: options.limit } : {}) })
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
@@ -431,6 +464,7 @@ export class ThreadPaneComponent {
 					this.hasAfter.set(page.hasAfter);
 					this.loadingMore.set(false);
 					this.markRead();
+					options.then?.();
 				},
 				error: () => {
 					if (this.isCurrent(id)) this.loadingMore.set(false);
