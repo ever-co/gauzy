@@ -524,9 +524,9 @@ route may refuse. `admin_dead_letter_discard` requires its reason. `admin_instal
 values the console may change, never a secret: a write key it is given is dropped before the route, and its arguments
 and answer are never logged. The answers carry what the routes return, and the routes mask every secret.
 
-The console routes take no idempotency key, so the server process keeps the keys itself, for 24 hours: a repeated key
-answers the first result only on the process that ran it, and only until that process restarts. Anywhere else the call
-is made again: a repeated `admin_job_run_now` then asks for another run once the first one has ended.
+The console routes take no idempotency key, so the server process keeps the keys itself, for up to 24 hours: a repeated
+key answers the first result only on the process that ran it, and only until that process restarts. Anywhere else the
+call is made again: a repeated `admin_job_run_now` then asks for another run once the first one has ended.
 
 #### Hubstaff sync tool group (3 tools, off by default)
 
