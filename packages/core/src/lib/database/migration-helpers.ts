@@ -360,9 +360,9 @@ export async function addColumnIfMissing(
 
 /**
  * Changes what SQLite cannot alter in place, such as a column that may now be empty or a constraint `CREATE TABLE`
- * declares: the table is copied under its changed definition, dropped and replaced by the copy, and its indexes are
- * created again. The definition is the table's own current one with `change` applied, never one restated by hand, which
- * could leave out a column added since.
+ * declares: the table is copied under its changed definition, dropped and replaced by the copy, and its indexes and
+ * triggers are created again. The definition is the table's own current one with `change` applied, never one restated
+ * by hand, which could leave out a column added since.
  *
  * The old table is dropped before the copy takes its name, so the foreign keys other tables have on it stay as they are.
  * Foreign keys must be off, as TypeORM turns them off around migrations: with them on, SQLite deletes the rows that
@@ -389,8 +389,9 @@ export async function rebuildSqliteTable(
 		throw new Error(`Cannot rebuild ${table}: its definition holds nothing to change: ${current.sql}`);
 	}
 
-	const indexes: Array<{ sql: string }> = await queryRunner.query(
-		`SELECT "sql" FROM "sqlite_master" WHERE "type" = 'index' AND "tbl_name" = ? AND "sql" IS NOT NULL`,
+	// Dropping the table drops both. An index SQLite made for a constraint has no statement: the copy makes its own.
+	const indexesAndTriggers: Array<{ sql: string }> = await queryRunner.query(
+		`SELECT "sql" FROM "sqlite_master" WHERE "type" IN ('index', 'trigger') AND "tbl_name" = ? AND "sql" IS NOT NULL ORDER BY "type"`,
 		[table]
 	);
 	// `table_info` leaves generated columns out, which the copy computes itself.
@@ -404,7 +405,7 @@ export async function rebuildSqliteTable(
 	await queryRunner.query(`INSERT INTO "${copy}" (${columnList}) SELECT ${columnList} FROM "${table}"`);
 	await queryRunner.query(`DROP TABLE "${table}"`);
 	await queryRunner.query(`ALTER TABLE "${copy}" RENAME TO "${table}"`);
-	for (const { sql } of indexes) {
+	for (const { sql } of indexesAndTriggers) {
 		await queryRunner.query(sql);
 	}
 }

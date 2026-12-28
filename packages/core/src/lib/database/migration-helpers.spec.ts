@@ -625,13 +625,17 @@ describe('migration helpers', () => {
 			expect(ruleOf('organization')).toMatchObject({ on_update: 'CASCADE', on_delete: 'CASCADE' });
 		});
 
-		it('rebuilds a table with a changed definition, and keeps its rows, indexes and references', async () => {
+		it('rebuilds a table with a changed definition, and keeps its rows, indexes, triggers and references', async () => {
 			await dataSource.query('PRAGMA foreign_keys = OFF');
 			await dataSource.query(
 				'CREATE TABLE "vendor" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "slug" varchar AS (lower("name")) STORED)'
 			);
 			await dataSource.query('CREATE UNIQUE INDEX "UQ_vendor_name" ON "vendor" ("name")');
 			await dataSource.query('CREATE TABLE "vendor_bill" ("vendorId" varchar REFERENCES "vendor" ("id"))');
+			await dataSource.query('CREATE TABLE "vendor_log" ("vendorId" varchar)');
+			await dataSource.query(
+				'CREATE TRIGGER "TR_vendor_log" AFTER INSERT ON "vendor" BEGIN INSERT INTO "vendor_log" VALUES (NEW."id"); END'
+			);
 			await dataSource.query(`INSERT INTO "vendor" ("id", "name") VALUES ('v1', 'Acme')`);
 
 			await rebuildSqliteTable(queryRunner, 'vendor', (definition) =>
@@ -646,7 +650,19 @@ describe('migration helpers', () => {
 			expect(await hasIndex(queryRunner, 'vendor', 'UQ_vendor_name')).toBe(true);
 			const [reference] = await dataSource.query('PRAGMA foreign_key_list("vendor_bill")');
 			expect(reference).toMatchObject({ table: 'vendor' });
-			expect(await tableNames()).toEqual(['organization', 'tenant', 'vendor', 'vendor_bill', 'vendor_note']);
+			// The trigger is there again, and copying the rows did not fire it.
+			expect(await dataSource.query('SELECT "vendorId" FROM "vendor_log"')).toEqual([
+				{ vendorId: 'v1' },
+				{ vendorId: 'v2' }
+			]);
+			expect(await tableNames()).toEqual([
+				'organization',
+				'tenant',
+				'vendor',
+				'vendor_bill',
+				'vendor_log',
+				'vendor_note'
+			]);
 		});
 
 		it('refuses to rebuild a missing table, or one whose definition stays the same', async () => {
