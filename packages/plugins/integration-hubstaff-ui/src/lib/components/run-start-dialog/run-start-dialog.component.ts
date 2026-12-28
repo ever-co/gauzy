@@ -34,7 +34,7 @@ import {
 } from '@gauzy/contracts';
 import { HubstaffService } from '@gauzy/ui-core/core';
 import { DateFormatPipe } from '@gauzy/ui-core/shared';
-import { continuesFrom, dayOf } from '../sync-runs/hubstaff-run.model';
+import { continuesFrom, utcDayOf } from '../sync-runs/hubstaff-run.model';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -82,7 +82,8 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 	syncState: IHubstaffSyncState | null = null;
 
 	readonly maxDays = HUBSTAFF_RUN_MAX_DAYS;
-	readonly today = dayOf(new Date());
+	/** The last day that can be asked for: today where the server reads the days, in UTC. */
+	readonly today = utcDayOf(new Date());
 
 	readonly starting = signal(false);
 	/** The start was refused; `reason` is what the server said, when it said something. */
@@ -219,9 +220,8 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 			this.form.patchValue({ start: '', end: '' });
 			return;
 		}
-		const now = new Date();
-		const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DEFAULT_DAYS - 1));
-		this.form.patchValue({ start: dayOf(first), end: dayOf(now) });
+		const first = new Date(Date.parse(`${this.today}T00:00:00Z`) - (DEFAULT_DAYS - 1) * DAY_MS);
+		this.form.patchValue({ start: utcDayOf(first), end: this.today });
 	}
 
 	/** What the server would refuse the days for, or null. */

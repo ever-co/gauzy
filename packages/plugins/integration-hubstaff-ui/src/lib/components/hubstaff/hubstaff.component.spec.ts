@@ -86,7 +86,7 @@ describe('HubstaffComponent', () => {
 		mayHaveStarted = false;
 		open = jest.fn(() => ({ onClose: closed$, componentRef: { instance: { mayHaveStarted } } }));
 		navigate = jest.fn();
-		toastr = { success: jest.fn(), info: jest.fn(), error: jest.fn() };
+		toastr = { success: jest.fn(), info: jest.fn(), warning: jest.fn(), error: jest.fn() };
 		handleError = jest.fn();
 		hubstaff = {
 			entitiesToSync$: of({ previousValue: [], currentValue: [] }),
@@ -358,7 +358,7 @@ describe('HubstaffComponent', () => {
 			expect(component.syncState?.syncMode).toBe(HubstaffSyncMode.RANGE);
 		});
 
-		it('says once that the settings were not saved when the options are refused', async () => {
+		it('says that only the other settings were saved when the options are refused', async () => {
 			hubstaff['updateSyncOptions'] = jest.fn(() => throwError(() => new HttpErrorResponse({ status: 400 })));
 			await create();
 
@@ -366,6 +366,9 @@ describe('HubstaffComponent', () => {
 			closed$.next({ syncOptions: { syncMode: HubstaffSyncMode.RANGE } });
 			await saved;
 
+			expect(hubstaff['updateSettings']).toHaveBeenCalledTimes(1);
+			expect(toastr['warning']).toHaveBeenCalledTimes(1);
+			expect(toastr['warning']).toHaveBeenCalledWith('INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.NOT_SAVED');
 			expect(handleError).toHaveBeenCalledTimes(1);
 			expect(toastr['success']).not.toHaveBeenCalled();
 		});

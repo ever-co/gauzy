@@ -1622,7 +1622,8 @@
 				"CHANGES_HINT": "Chaque synchronisation reprend là où la précédente s'est arrêtée. Elle lit les tâches des nouveaux projets et des projets qui ont du temps sur ses jours.",
 				"MARGIN": "Heures avant la dernière synchronisation à relire",
 				"FULL_RUN_EVERY": "Jours entre deux synchronisations complètes",
-				"LIMITS": "Un nombre entier de {{ min }} à {{ max }}"
+				"LIMITS": "Un nombre entier de {{ min }} à {{ max }}",
+				"NOT_SAVED": "Les autres paramètres ont été enregistrés, mais pas les options de synchronisation"
 			},
 			"RUNS": {
 				"TITLE": "Synchronisations",

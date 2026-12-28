@@ -129,10 +129,9 @@ export function localDayOf(day: string | undefined): Date | null {
 	return year && month && date ? new Date(year, month - 1, date, 12) : null;
 }
 
-/** A date as the day a run is asked with, `YYYY-MM-DD`, in the reader's time zone. */
-export function dayOf(date: Date): string {
-	const pad = (value: number) => String(value).padStart(2, '0');
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** The day of an instant, `YYYY-MM-DD`, as a run is asked with: the server reads UTC days. */
+export function utcDayOf(at: Date): string {
+	return at.toISOString().slice(0, 10);
 }
 
 /** Whether Hubstaff refused to renew the connection's authorization. */
@@ -155,6 +154,5 @@ export function continuesFrom(state: IHubstaffSyncState | null, hubstaffOrganiza
 	if (read && read !== hubstaffOrganizationId) {
 		return null;
 	}
-	const lastInstantRead = new Date(new Date(state.timeWatermark).getTime() - 1);
-	return localDayOf(lastInstantRead.toISOString().slice(0, 10));
+	return localDayOf(utcDayOf(new Date(new Date(state.timeWatermark).getTime() - 1)));
 }

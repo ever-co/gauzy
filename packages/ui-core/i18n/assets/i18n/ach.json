@@ -1509,7 +1509,8 @@
 				"CHANGES_HINT": "Each run goes on from where the last one ended. It reads the tasks of new projects and of projects with time in its days.",
 				"MARGIN": "Hours before the last run to read again",
 				"FULL_RUN_EVERY": "Days between full runs",
-				"LIMITS": "A whole number from {{ min }} to {{ max }}"
+				"LIMITS": "A whole number from {{ min }} to {{ max }}",
+				"NOT_SAVED": "The other settings were saved, but the sync options were not"
 			},
 			"RUNS": {
 				"TITLE": "Sync runs",

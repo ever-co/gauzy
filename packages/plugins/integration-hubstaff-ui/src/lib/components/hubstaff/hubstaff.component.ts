@@ -15,6 +15,7 @@ import {
 	of,
 	switchMap,
 	tap,
+	throwError,
 	timer
 } from 'rxjs';
 import { NbDialogService } from '@nebular/theme';
@@ -408,6 +409,13 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 									// A read of the state still under way may answer with the options of before
 									this._readingState?.unsubscribe();
 									this.syncState = state;
+								}),
+								catchError((error) => {
+									// The settings before them are saved by now: say so beside the error
+									this._toastrService.warning(
+										this.getTranslation('INTEGRATIONS.HUBSTAFF_PAGE.OPTIONS.NOT_SAVED')
+									);
+									return throwError(() => error);
 								})
 							)
 						: of(settings)

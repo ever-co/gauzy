@@ -1621,7 +1621,8 @@
 				"CHANGES_HINT": "Elke synchronisatie gaat verder waar de vorige eindigde. Ze leest de taken van nieuwe projecten en van projecten met tijd in haar dagen.",
 				"MARGIN": "Uren vóór de laatste synchronisatie die opnieuw worden gelezen",
 				"FULL_RUN_EVERY": "Dagen tussen volledige synchronisaties",
-				"LIMITS": "Een geheel getal van {{ min }} tot en met {{ max }}"
+				"LIMITS": "Een geheel getal van {{ min }} tot en met {{ max }}",
+				"NOT_SAVED": "De andere instellingen zijn opgeslagen, maar de synchronisatieopties niet"
 			},
 			"RUNS": {
 				"TITLE": "Synchronisaties",

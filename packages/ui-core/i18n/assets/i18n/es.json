@@ -1623,7 +1623,8 @@
 				"CHANGES_HINT": "Cada sincronización continúa donde terminó la anterior. Lee las tareas de los proyectos nuevos y de los proyectos con tiempo en sus días.",
 				"MARGIN": "Horas anteriores a la última sincronización que se vuelven a leer",
 				"FULL_RUN_EVERY": "Días entre sincronizaciones completas",
-				"LIMITS": "Un número entero de {{ min }} a {{ max }}"
+				"LIMITS": "Un número entero de {{ min }} a {{ max }}",
+				"NOT_SAVED": "Los demás ajustes se guardaron, pero las opciones de sincronización no"
 			},
 			"RUNS": {
 				"TITLE": "Sincronizaciones",

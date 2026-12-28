@@ -1621,7 +1621,8 @@
 				"CHANGES_HINT": "Jeder Lauf setzt dort fort, wo der letzte aufgehört hat. Er liest die Aufgaben neuer Projekte und der Projekte, für die in seinen Tagen Zeit erfasst wurde.",
 				"MARGIN": "Stunden vor dem letzten Lauf, die erneut gelesen werden",
 				"FULL_RUN_EVERY": "Tage zwischen vollständigen Läufen",
-				"LIMITS": "Eine ganze Zahl von {{ min }} bis {{ max }}"
+				"LIMITS": "Eine ganze Zahl von {{ min }} bis {{ max }}",
+				"NOT_SAVED": "Die übrigen Einstellungen wurden gespeichert, die Synchronisierungsoptionen jedoch nicht"
 			},
 			"RUNS": {
 				"TITLE": "Synchronisierungsläufe",

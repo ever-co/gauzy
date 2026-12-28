@@ -1620,7 +1620,8 @@
 				"CHANGES_HINT": "Każda synchronizacja zaczyna tam, gdzie skończyła się poprzednia. Odczytuje zadania nowych projektów oraz projektów z czasem zarejestrowanym w jej dniach.",
 				"MARGIN": "Godziny przed ostatnią synchronizacją odczytywane ponownie",
 				"FULL_RUN_EVERY": "Dni między pełnymi synchronizacjami",
-				"LIMITS": "Liczba całkowita od {{ min }} do {{ max }}"
+				"LIMITS": "Liczba całkowita od {{ min }} do {{ max }}",
+				"NOT_SAVED": "Pozostałe ustawienia zostały zapisane, ale opcje synchronizacji nie"
 			},
 			"RUNS": {
 				"TITLE": "Synchronizacje",

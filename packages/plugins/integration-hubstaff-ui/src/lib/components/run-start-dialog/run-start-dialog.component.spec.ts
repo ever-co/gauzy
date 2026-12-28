@@ -11,7 +11,6 @@ import {
 	IHubstaffSyncState
 } from '@gauzy/contracts';
 import { HubstaffService } from '@gauzy/ui-core/core';
-import { dayOf } from '../sync-runs/hubstaff-run.model';
 import { HubstaffRunStartDialogComponent } from './run-start-dialog.component';
 
 const CONNECTION = '11111111-1111-4111-8111-111111111111';
@@ -88,6 +87,11 @@ describe('HubstaffRunStartDialogComponent', () => {
 		});
 	});
 
+	afterEach(() => {
+		jest.restoreAllMocks();
+		jest.useRealTimers();
+	});
+
 	it('starts the chosen range with a key, and closes with the run', () => {
 		open();
 		setDays('2026-03-01', '2026-03-31');
@@ -103,12 +107,18 @@ describe('HubstaffRunStartDialogComponent', () => {
 		expect(close).toHaveBeenCalledWith({ run: RUN, alreadyRunning: false });
 	});
 
-	it('offers the last seven days to a run that needs its days', () => {
+	it.each([
+		['the same', 10],
+		['the next', 11],
+		['the previous', 9]
+	])('offers the last seven days, as the server counts them, to a reader whose day is %s', (_what, localDate) => {
+		jest.useFakeTimers({ now: new Date('2026-03-10T12:00:00Z') });
+		jest.spyOn(Date.prototype, 'getDate').mockReturnValue(localDate);
+
 		open();
 
-		const today = new Date();
-		const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
-		expect(component.form.getRawValue()).toMatchObject({ start: dayOf(first), end: dayOf(today) });
+		expect(component.form.getRawValue()).toMatchObject({ start: '2026-03-04', end: '2026-03-10' });
+		expect(query('end')?.getAttribute('max')).toBe('2026-03-10');
 	});
 
 	it('says that every run is a full one where the connection reads everything in the range', () => {

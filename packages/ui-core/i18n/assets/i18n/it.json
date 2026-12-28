@@ -1621,7 +1621,8 @@
 				"CHANGES_HINT": "Ogni sincronizzazione riprende da dove si è conclusa la precedente. Legge le attività dei nuovi progetti e dei progetti con tempo registrato nei suoi giorni.",
 				"MARGIN": "Ore prima dell'ultima sincronizzazione da rileggere",
 				"FULL_RUN_EVERY": "Giorni tra le sincronizzazioni complete",
-				"LIMITS": "Un numero intero da {{ min }} a {{ max }}"
+				"LIMITS": "Un numero intero da {{ min }} a {{ max }}",
+				"NOT_SAVED": "Le altre impostazioni sono state salvate, ma le opzioni di sincronizzazione no"
 			},
 			"RUNS": {
 				"TITLE": "Sincronizzazioni",

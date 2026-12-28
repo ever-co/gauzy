@@ -35,8 +35,9 @@ All routes start with `/api/integration/hubstaff/:integrationId`.
 { "hubstaffOrganizationId": "123456", "start": "2026-03-01", "end": "2026-03-31", "full": false }
 ```
 
-- `start` and `end` are the first and the last day of the time imported, both or none, at most 92 days. They may be left
-  out in the `CHANGES` mode once a run of the same Hubstaff organization succeeded: the run then goes on from there.
+- `start` and `end` are the first and the last day of the time imported, UTC days, both or none, at most 92 days. They
+  may be left out in the `CHANGES` mode once a run of the same Hubstaff organization succeeded: the run then goes on from
+  there.
 - `full` reads the tasks of every project in the `CHANGES` mode. In the `RANGE` mode every run is full.
 - Send an `Idempotency-Key` header and repeat it when the answer is lost: the same start then answers the first run
   instead of starting another. A refusal is kept for its key too, so a corrected start needs a new key.
