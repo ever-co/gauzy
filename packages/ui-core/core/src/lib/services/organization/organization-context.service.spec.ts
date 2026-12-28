@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { IOrganization } from '@gauzy/contracts';
 import { Store } from '../store/store.service';
 import { AuthService } from '../auth/auth.service';
@@ -19,7 +19,7 @@ describe('OrganizationContextService', () => {
 	const target = { id: 'org-2', name: 'Second' } as IOrganization;
 
 	beforeEach(() => {
-		store = { selectedOrganization: { id: 'org-1' } };
+		store = { selectedOrganization: { id: 'org-1' }, organizationId: 'org-1' };
 		authService = { switchOrganization: jest.fn() };
 		toastr = { danger: jest.fn() };
 		jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -67,6 +67,35 @@ describe('OrganizationContextService', () => {
 
 		await expect(service.switchOrganization(target)).resolves.toBe(false);
 		expect(toastr.danger).toHaveBeenCalledWith('WORKSPACES.SWITCH.ORGANIZATION_FAILED_TRY_AGAIN');
+	});
+
+	it('discards a late response and allows a later explicit retry', async () => {
+		const pending = new Subject<unknown>();
+		authService.switchOrganization.mockReturnValue(pending);
+		const switching = service.switchOrganization(target);
+		expect(await service.switchOrganization(target)).toBe(false);
+		expect(authService.switchOrganization).toHaveBeenCalledTimes(1);
+		store['token'] = 'replacement';
+		pending.next({ token: 'stale', user: { id: 'u' } });
+		expect(await switching).toBe(false);
+		expect(store['token']).toBe('replacement');
+		expect(store['organizationId']).toBe('org-1');
+		authService.switchOrganization.mockReturnValue(of({ token: 'new', user: { id: 'u' } }));
+		expect(await service.switchOrganization(target)).toBe(true);
+		expect(store['organizationId']).toBe(target.id);
+	});
+
+	it.each([
+		{ id: 'another', tenantId: 'tenant' },
+		{ id: 'u', tenantId: 'foreign' },
+		{ id: 'u', tenantId: 'tenant', lastOrganizationId: 'other' }
+	])('refuses a response for a different identity or organization', async (user) => {
+		store['userId'] = 'u';
+		store['tenantId'] = 'tenant';
+		authService.switchOrganization.mockReturnValue(of({ token: 'wrong', user }));
+		expect(await service.switchOrganization(target)).toBe(false);
+		expect(store['organizationId']).toBe('org-1');
+		expect(store['token']).toBeUndefined();
 	});
 
 	it('does nothing when already on the organization', async () => {

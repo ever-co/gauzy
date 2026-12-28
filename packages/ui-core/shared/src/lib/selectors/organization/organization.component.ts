@@ -28,6 +28,7 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 	public organizations: IOrganization[] = [];
 	public selectedOrganization: IOrganization;
 	public isOpen: boolean = false;
+	private destroyed = false;
 	public hasEditOrganization$: Observable<boolean>;
 
 	/**
@@ -64,19 +65,19 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		private readonly _organizationContextService: OrganizationContextService
 	) {}
 
-	ngOnInit() {
+	async ngOnInit() {
 		this.initializePermissions();
 		this.loadSelectedOrganization();
 
-		this.loadOrganizations().then(() => {
-			this._activatedRoute.queryParams
-				.pipe(
-					filter((query) => !!query.organizationId),
-					tap(({ organizationId }) => this.selectOrganizationById(organizationId)),
-					untilDestroyed(this)
-				)
-				.subscribe();
-		});
+		const { userId, tenantId } = this._store;
+		if (!(await this.loadOrganizations()) || this.destroyed) return;
+		this._activatedRoute.queryParams
+			.pipe(
+				filter((query) => !!query.organizationId && this.isCurrentMember(userId, tenantId)),
+				tap(({ organizationId }) => this.selectOrganizationById(organizationId)),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 
 	/**
@@ -107,21 +108,16 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			return;
 		}
 
-		// Check if we're already on this organization
-		if (this._store.selectedOrganization?.id === organization.id) {
-			console.info('Already on this organization, skipping switch.');
-			return;
+		if (!this._organizationContextService.isSelected(organization)) {
+			await this.switchAndNavigate(organization);
 		}
+	}
 
-		console.log(`Switching to Organization: ${organization.name}`);
-
-		// Call the backend to switch organization and get new JWT with correct employeeId
+	private async switchAndNavigate(organization: IOrganization): Promise<boolean> {
 		const success = await this._organizationContextService.switchOrganization(organization);
-
-		if (success) {
-			// Update the query parameters in the URL
-			this._navigationService.updateQueryParams({ organizationId: organization.id });
-		}
+		if (!success || this.destroyed) return false;
+		await this.updateQueryParams({ organizationId: organization.id });
+		return true;
 	}
 
 	/**
@@ -133,15 +129,29 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		await this._navigationService.updateQueryParams(queryParams);
 	}
 
+	private isCurrentMember(userId: ID, tenantId: ID): boolean {
+		const { user, token } = this._store;
+		return (
+			!!userId &&
+			!!tenantId &&
+			!!token &&
+			this._store.userId === userId &&
+			this._store.tenantId === tenantId &&
+			user?.id === userId &&
+			user?.tenantId === tenantId
+		);
+	}
+
 	/**
 	 * Loads and initializes the list of organizations for the current user.
 	 * Retrieves organizations associated with the user, ensures uniqueness,
 	 * and sets the selected organization in the store based on predefined logic.
 	 */
-	private async loadOrganizations(): Promise<void> {
+	private async loadOrganizations(): Promise<boolean> {
 		try {
-			// Retrieve the user's ID and tenant ID
-			const { id: userId, tenantId } = this._store.user;
+			const { userId, tenantId } = this._store;
+			if (!this.isCurrentMember(userId, tenantId)) return false;
+			const current = this._organizationContextService.captureContext();
 
 			// Define base relations
 			const relations = ['organization', 'organization.contact'];
@@ -154,50 +164,49 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			// Fetch all organizations associated with the user
 			const { items = [] } = await this._userOrganizationService.getAll(relations, { userId, tenantId });
 
-			// Extract organizations from the fetched items
-			const fetchedOrganizations: IOrganization[] = items.map(({ organization }) => organization);
+			if (this.destroyed || !current()) return false;
+			const fetchedOrganizations: IOrganization[] = items
+				.map(({ organization }) => organization)
+				.filter((org) => !!org?.id && (!org.tenantId || org.tenantId === tenantId));
 
 			// Remove duplicate organizations based on their ID
 			this.organizations = uniq(fetchedOrganizations, 'id');
 
 			// Select and set the active organization
-			this.selectAndSetOrganization();
+			return await this.selectAndSetOrganization();
 		} catch (error) {
 			// Handle errors during organization loading
 			console.error('Failed to load organizations:', error);
+			return false;
 		}
 	}
 
 	/**
 	 * Selects and sets the active organization based on stored ID, default, or the first available.
 	 */
-	private selectAndSetOrganization(): void {
-		// Check if there are organizations available
-		if (this.organizations.length > 0) {
-			// Select the organization based on the following priority:
-			// 1. Organization with the stored ID
-			// 2. Default organization
-			// 3. First organization in the list
-			this._store.selectedOrganization =
-				this.organizations.find((org: IOrganization) => org.id === this._store.organizationId) ||
-				this.organizations.find((org: IOrganization) => org.isDefault) ||
-				this.organizations[0] ||
-				null;
-
-			// Log the selected organization if it exists
-			if (this._store.selectedOrganization) {
-				// Update the query parameters in the URL
-				this.updateQueryParams({ organizationId: this._store.selectedOrganization.id });
-			} else {
-				// Handle the unlikely case where organizations exist but no selection was made
-				console.warn('No valid organization found to select.');
-				this.resetStore();
-			}
-		} else {
-			// Handle the case where no organizations are available
+	private async selectAndSetOrganization(): Promise<boolean> {
+		if (!this.organizations.length) {
 			this.resetStore();
-			console.warn('No organizations found for the user. Store has been reset.');
+			return false;
 		}
+
+		const { organizationId, selectedOrganization } = this._store;
+		// A mismatched pair may be in the middle of a switch. Never pick another organization for it.
+		if (selectedOrganization?.id && selectedOrganization.id !== organizationId) return false;
+		if (organizationId) {
+			const stored = this.organizations.find((org) => org.id === organizationId);
+			if (!stored) {
+				this._store.selectedOrganization = null;
+				return false;
+			}
+			this._store.selectedOrganization = stored;
+			await this.updateQueryParams({ organizationId });
+			return true;
+		}
+
+		// A member without an employee organization needs the same authorized switch as a manual selection.
+		const initial = this.organizations.find((org) => org.isDefault) ?? this.organizations[0];
+		return this.switchAndNavigate(initial);
 	}
 
 	/**
@@ -407,5 +416,7 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		return organizations[randomIndex];
 	}
 
-	ngOnDestroy() {}
+	ngOnDestroy() {
+		this.destroyed = true;
+	}
 }

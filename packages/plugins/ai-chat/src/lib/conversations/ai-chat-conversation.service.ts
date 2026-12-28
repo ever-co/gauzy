@@ -201,7 +201,7 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 		}
 	}
 
-	/** Hard-delete only the caller's row in the same organization or personal history. */
+	/** Erase the transcript and title atomically. Keep the UUID reserved against late inserts. */
 	async deleteForUser(
 		id: string,
 		userId: string,
@@ -209,12 +209,12 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 		organizationId?: string | null
 	): Promise<boolean> {
 		if (!id || !userId || !tenantId) return false;
-		const result = await this.typeOrmAiChatConversationRepository.delete({
-			id,
-			...ownerWhere({ userId, tenantId, organizationId }),
-			deletedAt: IsNull()
-		});
-		return (result.affected ?? 0) > 0;
+		const result = await this.typeOrmAiChatConversationRepository.update(
+			{ id, ...ownerWhere({ userId, tenantId, organizationId }), deletedAt: IsNull() },
+			// Both columns are required. The title must be nonempty and the transcript valid JSON.
+			{ deletedAt: new Date(), title: '[deleted]', messages: '[]' }
+		);
+		return result.affected === 1;
 	}
 
 	/**

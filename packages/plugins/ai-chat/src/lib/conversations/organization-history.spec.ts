@@ -171,6 +171,43 @@ describe('Conversation history follows the active organization', () => {
 		expect((await controller.findById(id)).messages).toEqual(transcript('First'));
 	});
 
+	it.each([orgA, null])(
+		'erases content and keeps a late insert from reviving a deleted UUID in %s',
+		async (scope) => {
+			active = scope;
+			const id = '99999999-9999-4999-8999-999999999999';
+			const owner = currentHistoryOwner();
+			const [first, late] = await Promise.all([service.prepareTurn(id, owner), service.prepareTurn(id, owner)]);
+			expect([first.state, late.state]).toEqual(['new', 'new']);
+			const messages = transcript('Private transcript');
+			await service.saveTurn({ ...first, messages, title: 'Private title' });
+			const update = await service.prepareTurn(id, owner);
+			expect(update.state).toBe('owned');
+			expect(await service.deleteForUser(id, userId, tenantId, orgB)).toBe(false);
+			expect(await service.deleteForUser(id, orgB, tenantId, scope)).toBe(false);
+			expect(await service.deleteForUser(id, userId, orgB, scope)).toBe(false);
+			expect(await controller.findById(id)).toEqual({ id, title: 'Private title', messages });
+
+			await controller.delete(id);
+			await expect(service.saveTurn({ ...late, messages })).rejects.toMatchObject({ status: 409 });
+			await expect(service.saveTurn({ ...update, messages })).rejects.toMatchObject({ status: 404 });
+			await expect(service.prepareTurn(id, owner)).rejects.toMatchObject({ status: 404 });
+			await expect(controller.delete(id)).rejects.toMatchObject({ status: 404 });
+			await expect(controller.findById(id)).rejects.toMatchObject({ status: 404 });
+			expect((await controller.findAll()).some((row) => row.id === id)).toBe(false);
+			const deleted = await db.getRepository(conversation).findOne({ where: { id }, withDeleted: true });
+			expect(deleted).toMatchObject({
+				id,
+				userId,
+				tenantId,
+				organizationId: scope,
+				deletedAt: expect.any(Date),
+				title: '[deleted]',
+				messages: '[]'
+			});
+		}
+	);
+
 	it('preserves unrelated database failures during insertion', async () => {
 		const failure = new Error('Storage unavailable');
 		jest.spyOn(service.typeOrmAiChatConversationRepository, 'insert').mockRejectedValueOnce(failure);

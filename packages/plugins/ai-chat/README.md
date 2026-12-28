@@ -68,6 +68,7 @@ against a running stack:
 | User A's conversation fetched/deleted by user B (same tenant) | **404** (read and delete) |
 | Same member switches organization | Only conversations in the active organization appear. Personal history requires no active organization. |
 | Conversation ids | A fresh UUID starts a new conversation. An existing UUID must belong to this member, tenant and organization before streaming. |
+| Deleted conversations | One scoped update clears the original title and transcript and records deletion. The UUID, owner, scope and timestamps remain as a hidden tombstone so a late stream cannot recreate the conversation. |
 
 Why this holds by construction: the user's own JWT (plus `Tenant-Id`/`Organization-Id`) is the
 ONLY credential in the server-tool path — there is no service account; client/canvas tools run
