@@ -1,5 +1,6 @@
 import { UntypedFormBuilder } from '@angular/forms';
 import { CandidateStore, Store, ToastrService } from '@gauzy/ui-core/core';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 import { EditCandidateMainComponent } from './edit-candidate-main.component';
 
 /*
@@ -15,7 +16,8 @@ describe('EditCandidateMainComponent — the avatar upload error', () => {
 			new UntypedFormBuilder(),
 			{} as Store,
 			{ danger } as unknown as ToastrService,
-			{} as CandidateStore
+			{} as CandidateStore,
+			new CurrentPasswordPrompt()
 		);
 	});
 

@@ -103,6 +103,12 @@
 				</div>
 			</div>
 			<div class="actions">
+				@if (currentPassword.isOpen) {
+					<ngx-current-password-form-field
+						[prompt]="currentPassword"
+						(confirmed)="onSubmit()"
+					></ngx-current-password-form-field>
+				}
 				<button type="submit" [disabled]="form.invalid" nbButton status="success">
 					{{ 'BUTTONS.SAVE' | translate }}
 				</button>

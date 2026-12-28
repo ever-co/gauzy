@@ -6,6 +6,7 @@ import { filter, tap } from 'rxjs/operators';
 import { IOrganization, ICandidate, IImageAsset } from '@gauzy/contracts';
 import { CandidateStore, Store, ToastrService } from '@gauzy/ui-core/core';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 
 /**
  * This component contains the properties stored within the User Entity of an candidate.
@@ -49,10 +50,14 @@ export class EditCandidateMainComponent implements OnInit, OnDestroy {
 		private readonly _fb: UntypedFormBuilder,
 		private readonly _store: Store,
 		private readonly _toastrService: ToastrService,
-		private readonly _candidateStore: CandidateStore
+		private readonly _candidateStore: CandidateStore,
+		/** Provided by the page around the tab, which sends the save. */
+		readonly currentPassword: CurrentPasswordPrompt
 	) {}
 
 	ngOnInit() {
+		// A save answered after the tab was left may have asked: the form starts from the stored values.
+		this.currentPassword.close();
 		const storeOrganization$ = this._store.selectedOrganization$.pipe(
 			filter((organization: IOrganization) => !!organization),
 			distinctUntilChange(),
@@ -69,6 +74,8 @@ export class EditCandidateMainComponent implements OnInit, OnDestroy {
 		);
 		combineLatest([storeOrganization$, storeCandidate$])
 			.pipe(
+				// A save waiting for the current password: what the person typed stays.
+				filter(() => !this.currentPassword.isOpen),
 				tap(() => this._initializeFormValue(this.selectedCandidate)),
 				untilDestroyed(this)
 			)
@@ -139,7 +146,9 @@ export class EditCandidateMainComponent implements OnInit, OnDestroy {
 		this._toastrService.danger(text || 'INVENTORY_PAGE.COULD_NOT_UPLOAD_IMAGE');
 	}
 
-	ngOnDestroy(): void {}
+	ngOnDestroy(): void {
+		this.currentPassword.close();
+	}
 }
 
 /** An error message as text: a validation error's list of sentences joined, anything but text dropped. */

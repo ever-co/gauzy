@@ -79,6 +79,14 @@
   }
 }
 
+// The current password, once asked for, sits beside the Save button.
+.actions:has(ngx-current-password-form-field) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
 @include respond(lg) {
   .organization-container {
     width: 350px;
