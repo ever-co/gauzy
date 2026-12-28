@@ -5490,6 +5490,7 @@
 		"ORGANIZATION_STRUCTURE": "Organization structure",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
+		"AI_AGENTS": "AI agents",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
 		"MULTI-REGION_PRICING": "Multi-region pricing",
 		"MULTI-LOCATION_ALLOCATION": "Multi-location allocation",
@@ -5683,6 +5684,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Role bundles, access profiles, field rules, sharing, user types, sign-in and key policies and the audit trail."
+		},
+		"AI_AGENTS": {
+			"AGENTS_WITH_THEIR_OWN_INSTRUCTIONS_TOOLS_AND_KNOWLEDGE_RECORDED_RUNS_CONFIRMATIONS_AND_BUDGETS.": "Agents with their own instructions, tools and knowledge, recorded runs, confirmations and budgets."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "More than one currency on a channel: exchange-rate use, currency overrides and FX conversion."

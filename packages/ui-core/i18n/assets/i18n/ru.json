@@ -5752,6 +5752,7 @@
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
+		"AI_AGENTS": "ИИ-агенты",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
 		"MULTI-REGION_PRICING": "Цены по нескольким регионам",
 		"MULTI-LOCATION_ALLOCATION": "Распределение по нескольким складам",
@@ -5945,6 +5946,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакеты ролей, профили доступа, правила полей, совместный доступ, типы пользователей, политики входа и ключей и журнал аудита."
+		},
+		"AI_AGENTS": {
+			"AGENTS_WITH_THEIR_OWN_INSTRUCTIONS_TOOLS_AND_KNOWLEDGE_RECORDED_RUNS_CONFIRMATIONS_AND_BUDGETS.": "Агенты с собственными инструкциями, инструментами и знаниями, записанные запуски, подтверждения и бюджеты."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Несколько валют в канале: использование курсов, переопределение валют и конвертация."
