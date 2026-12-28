@@ -7,6 +7,7 @@ import {
 	Input,
 	OnInit,
 	Output,
+	signal,
 	ChangeDetectionStrategy
 } from '@angular/core';
 import { filter, tap } from 'rxjs/operators';
@@ -61,8 +62,13 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 	 */
 	private readonly reportRequests = new LatestRequest();
 
-	/** The request the rows on screen answer; `null` while the latest request is pending or failed. */
-	private loadedRequest: IGetTimeLogReportInput | null = null;
+	/**
+	 * The request the rows on screen answer; `null` while the latest request is pending or failed.
+	 *
+	 * A signal, because new filters reach the grid while the page is being rendered: the request they start makes the
+	 * page render again whatever it already read from `canExport`.
+	 */
+	private readonly loadedRequest = signal<IGetTimeLogReportInput | null>(null);
 
 	private _filters: ITimeLogFilters;
 	get filters(): ITimeLogFilters {
@@ -149,7 +155,7 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 
 		// Clear previous data (it no longer answers the current filters) and set loading state to true
 		this.dailyData = [];
-		this.loadedRequest = null;
+		this.loadedRequest.set(null);
 		this.loading = true;
 
 		try {
@@ -162,7 +168,7 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 			}
 
 			this.dailyData = data;
-			this.loadedRequest = payloads;
+			this.loadedRequest.set(payloads);
 			this.reportLoaded.emit({ request: payloads, data });
 		} catch (error) {
 			// Only the latest request's failure is the report's; a superseded one no longer matters
@@ -183,7 +189,8 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 	 * screen belong to the current filters, in the grouping the grid shows.
 	 */
 	get canExport(): boolean {
-		return !this.loading && this.dailyData?.length > 0 && this.loadedRequest?.groupBy === this.groupBy;
+		const loadedRequest = this.loadedRequest();
+		return !this.loading && this.dailyData?.length > 0 && loadedRequest?.groupBy === this.groupBy;
 	}
 
 	/**
@@ -200,7 +207,7 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 			return;
 		}
 		// Read the rows in the grouping they were requested in: their shape depends on it
-		const table = buildExpensesReportExportTable(this.dailyData, this.loadedRequest.groupBy, (key) =>
+		const table = buildExpensesReportExportTable(this.dailyData, this.loadedRequest().groupBy, (key) =>
 			this.getTranslation(key)
 		);
 		this.reportExportService.export(table, {

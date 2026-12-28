@@ -1,5 +1,5 @@
 import { NgModule } from '@angular/core';
-import { NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
+import { NbButtonModule, NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	ContactSelectModule,
@@ -18,6 +18,7 @@ import { PaymentReportComponent } from './payment-report/payment-report.componen
 		PaymentReportRoutingModule,
 		SharedModule,
 		TranslatePipe,
+		NbButtonModule,
 		NbIconModule,
 		NbSpinnerModule,
 		NbCardModule,
