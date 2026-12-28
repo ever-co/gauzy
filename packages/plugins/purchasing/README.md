@@ -126,6 +126,8 @@ price snapshotted onto a placed order cannot be told apart from a real one. When
 nothing matches, the variant's own cost price is used if it is stated, and
 otherwise the line is entered by hand: a missing term is a **warning**
 (`VENDOR_TERM_NOT_FOUND`) on the line's `metadata.pricing`, never a refusal.
+`metadata.pricing.discountStated` says whether the caller stated the line's
+discount or left it to the term.
 
 `purchase_order_line.vendorTermId` is **provenance**: the line never re-reads
 the term, so a term renegotiated today changes future orders only. Two live rows

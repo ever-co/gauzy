@@ -42,7 +42,7 @@ export class ProductService {
 	getAllTranslated(options, params, languageCode?: string) {
 		const data = JSON.stringify({
 			relations: options.relations,
-			options: options.findInput
+			findInput: options.findInput
 		});
 
 		return firstValueFrom(

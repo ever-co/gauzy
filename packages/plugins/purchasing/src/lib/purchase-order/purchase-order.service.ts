@@ -165,9 +165,13 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 
 		const currency = entity.currency as CurrencyCode;
 		const totals = this.lineService.computeOrderTotals(lines as IPurchaseOrderLineInput[], currency, entity.shippingTotal);
+		const raisedAt = new Date();
+		const context = { vendorId: entity.vendorId, currency, date: raisedAt, tenantId, organizationId };
+		// Priced before the number is taken and the header is written: a line that is refused must leave
+		// neither a gap in the series nor an empty draft.
+		const prices = await this.lineService.priceLines(lines as IPurchaseOrderLineInput[], context);
 		const number = await this.allocateNumber(PURCHASE_ORDER_NUMBER_KEY, 'purchase orders');
 		const settlement = this.resolveSettlement(entity, vendor);
-		const raisedAt = new Date();
 
 		const purchaseOrder = await super.create({
 			number,
@@ -189,13 +193,12 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			organizationId
 		} as any);
 
-		const written = await this.lineService.replaceLines(purchaseOrder.id, lines as IPurchaseOrderLineInput[], {
-			vendorId: entity.vendorId,
-			currency,
-			date: raisedAt,
-			tenantId: purchaseOrder.tenantId,
-			organizationId: purchaseOrder.organizationId
-		});
+		const written = await this.lineService.replaceLines(
+			purchaseOrder.id,
+			lines as IPurchaseOrderLineInput[],
+			{ ...context, tenantId: purchaseOrder.tenantId, organizationId: purchaseOrder.organizationId },
+			prices
+		);
 		const withTotals = await this.lineService.writeLineTotals(written, currency);
 
 		// The header totals are written as part of CONSTRUCTING the order, not as a transition: the row

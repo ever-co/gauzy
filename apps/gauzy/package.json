@@ -60,6 +60,7 @@
 		"@gauzy/plugin-docs-ui": "^0.1.0",
 		"@gauzy/plugin-admin-console-ui": "^0.1.0",
 		"@gauzy/plugin-chat-ui": "^0.1.0",
+		"@gauzy/plugin-purchasing-ui": "^0.1.0",
 		"@gauzy/plugin-task-automations-ui": "^0.1.0",
 		"@gauzy/plugin-returns-ui": "^0.1.0",
 		"@gauzy/plugin-task-views-ui": "^0.1.0",

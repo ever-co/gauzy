@@ -11,6 +11,7 @@ import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
 import { ReturnsUiPlugin } from '@gauzy/plugin-returns-ui';
+import { PurchasingUiPlugin } from '@gauzy/plugin-purchasing-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -114,6 +115,11 @@ export const uiPluginConfig: PluginUiConfig = {
 		// Sales → Returns (returns, claims, exchanges, return reasons). The entry and the routes answer only where
 		// FEATURE_RETURNS is on (off by default), for a person who may see returns, claims or exchanges.
 		ReturnsUiPlugin,
+
+		// Purchasing (/pages/purchasing): purchase orders, goods receipts and vendor terms. The menu entries appear only
+		// where FEATURE_PURCHASING is on for the organization and the user may view the section; elsewhere (the default)
+		// the menu is unchanged and the route leads to the dashboard.
+		PurchasingUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

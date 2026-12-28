@@ -827,6 +827,43 @@ describe('PurchaseOrderLineService — writing a line set (doc 05 §16.2)', () =
 		expect(written.metadata).toMatchObject({ note: 'rush', pricing: { source: 'MANUAL', leadTimeDays: 0 } });
 	});
 
+	it('notes whether the discount was stated or left to the term, which the source of the price does not tell', async () => {
+		const fixture = lineFixture({
+			terms: [
+				{
+					id: 'term-1',
+					tenantId: TENANT,
+					organizationId: ORG,
+					vendorId: VENDOR,
+					variantId: VARIANT,
+					currency: 'USD',
+					unitCost: '4.200000',
+					discountPercent: '0.100000',
+					minQuantity: '0.000000',
+					priority: 100,
+					status: 'ACTIVE'
+				}
+			]
+		});
+		const write = async (discountTotal?: string) => {
+			const [line] = await fixture.service.replaceLines(
+				ORDER,
+				[{ variantId: VARIANT, quantity: '10', discountTotal }],
+				{ vendorId: VENDOR, currency: 'USD', date: new Date('2026-03-01T00:00:00.000Z') }
+			);
+			return [Number(line.discountTotal), line.metadata];
+		};
+
+		expect(await write()).toEqual([
+			4.2,
+			expect.objectContaining({ pricing: expect.objectContaining({ source: 'TERM', discountStated: false }) })
+		]);
+		expect(await write('0')).toEqual([
+			0,
+			expect.objectContaining({ pricing: expect.objectContaining({ source: 'TERM', discountStated: true }) })
+		]);
+	});
+
 	it('refuses a line set that nothing prices, rather than writing a zero-cost commitment', async () => {
 		// Doc 05 §16.5 step 6: a missing term is a warning when something else priced the line, and a
 		// refusal when nothing did.
