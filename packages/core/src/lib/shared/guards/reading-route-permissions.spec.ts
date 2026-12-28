@@ -24,7 +24,11 @@ import * as ts from 'typescript';
  *     above with a reason. Nothing may be ADDED here.
  */
 
-const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([]);
+const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
+	// WakatimeController (integration-wakatime plugin): own heartbeats: WakatimeService sums the heartbeats of the
+	// caller's employee only, and refuses a caller with no employee (wakatime.service.ts getSummaries)
+	'WakatimeController.getData'
+]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	// ── people and organizations ──
@@ -299,8 +303,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	// EverConnectLauncherController (ever-connect plugin)
 	'EverConnectLauncherController.apps',
 	'EverConnectLauncherController.config',
-	// WakatimeController (integration-wakatime plugin)
-	'WakatimeController.getData',
 	// HelpCenterArticleVersionController (knowledge-base plugin)
 	'HelpCenterArticleVersionController.findAll',
 	'HelpCenterArticleVersionController.findById',
