@@ -3,7 +3,8 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsService: class PermissionsService {}
+	PermissionsService: class PermissionsService {},
+	UsersService: class UsersService {}
 }));
 
 import { Component } from '@angular/core';
@@ -12,7 +13,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Route, Router, Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { PermissionsService, Store } from '@gauzy/ui-core/core';
+import { PermissionsService, Store, UsersService } from '@gauzy/ui-core/core';
 import { AdminConsolePermission } from '../admin-console-ui.constants';
 import { ADMIN_CONSOLE_ROUTE } from '../admin-console-ui.plugin';
 import { ADMIN_CONSOLE_ROUTES } from '../admin-console-ui.routes';
@@ -38,50 +39,67 @@ function consoleRoutes(): Routes {
 	];
 }
 
+interface IFeatureRow {
+	feature: { code: string };
+	isEnabled: boolean;
+	organizationId?: string;
+}
+
+const ON: IFeatureRow = { feature: { code: 'FEATURE_ADMIN_CONSOLE' }, isEnabled: true };
+const OFF: IFeatureRow = { ...ON, isEnabled: false };
+
 describe('The guards of the console', () => {
 	interface IPerson {
 		/** The permissions of the role; `null` while the app has not loaded them. */
 		loaded: PermissionsEnum[] | null;
 		/** What a load answers. */
 		onLoad?: PermissionsEnum[];
-		isFeatureOn?: boolean;
+		/** The features of the tenant; `null` while the app has not loaded them. */
+		features?: IFeatureRow[] | null;
+		/** Reads the signed-in user, with the features of the tenant. */
+		getMe?: () => Promise<{ tenant?: { featureOrganizations: IFeatureRow[] } }>;
 	}
 
 	/** Opens an address as a person, and says where that led. */
-	async function open(url: string, { loaded, onLoad = [], isFeatureOn = true }: IPerson) {
+	async function open(url: string, { loaded, onLoad = [], features = [ON], getMe }: IPerson) {
 		const store = {
+			featureTenant: features ?? [],
 			userRolePermissions: (loaded ?? []).map((permission) => ({ permission, enabled: true })),
 			hasAnyPermission: (...asked: PermissionsEnum[]) =>
 				store.userRolePermissions.some((row) => asked.includes(row.permission) && row.enabled),
-			hasFeatureEnabled: () => isFeatureOn
+			hasFeatureEnabled: (code: string) =>
+				store.featureTenant.some((row) => row.feature.code === code && row.isEnabled)
 		};
 		const loadPermissions = jest.fn(async () => {
 			store.userRolePermissions = onLoad.map((permission) => ({ permission, enabled: true }));
 		});
+		const usersService = { getMe: jest.fn(getMe ?? (async () => ({}))) };
 		TestBed.configureTestingModule({
 			providers: [
 				provideRouter(consoleRoutes()),
 				{ provide: Store, useValue: store },
-				{ provide: PermissionsService, useValue: { loadPermissions } }
+				{ provide: PermissionsService, useValue: { loadPermissions } },
+				{ provide: UsersService, useValue: usersService }
 			]
 		});
 		await RouterTestingHarness.create(url);
 		// `GET /auth/permissions` refuses a permission that is not in `PermissionsEnum`, so it may not be asked.
 		TestBed.inject(HttpTestingController).verify();
-		return { led: TestBed.inject(Router).url, loadPermissions };
+		return { led: TestBed.inject(Router).url, loadPermissions, getMe: usersService.getMe };
 	}
 
 	const PAGES = ['jobs', 'jobs/mail', 'workers', 'queues', 'dead-letters'];
 
-	it('asks for permissions the enumeration does not have, which the guard of the app cannot answer for', () => {
+	it('ask for permissions the enumeration does not have, which the guard of the app cannot answer for', () => {
 		const known = Object.values(PermissionsEnum) as string[];
 		expect(Object.values(AdminConsolePermission).filter((permission) => known.includes(permission))).toEqual([]);
 	});
 
 	it.each(Object.values(AdminConsolePermission))('open the console with %s', async (permission) => {
-		const { led, loadPermissions } = await open(CONSOLE, { loaded: [permission] });
+		const { led, loadPermissions, getMe } = await open(CONSOLE, { loaded: [permission] });
 		expect(led).toBe(CONSOLE);
 		expect(loadPermissions).not.toHaveBeenCalled();
+		expect(getMe).not.toHaveBeenCalled();
 	});
 
 	it.each(PAGES)('open %s to a person with its permission', async (page) => {
@@ -117,8 +135,33 @@ describe('The guards of the console', () => {
 
 	it('lead to the settings while the feature is off, whatever the permissions', async () => {
 		const loaded = Object.values(AdminConsolePermission);
-		await expect(open(`${CONSOLE}/jobs`, { loaded, isFeatureOn: false })).resolves.toMatchObject({
+		await expect(open(`${CONSOLE}/jobs`, { loaded, features: [OFF] })).resolves.toMatchObject({
 			led: '/pages/settings'
+		});
+	});
+
+	describe('for a link followed right after signing in, before the app has the features', () => {
+		const loaded = Object.values(AdminConsolePermission);
+		const url = `${CONSOLE}/jobs/mail`;
+		const me = (...featureOrganizations: IFeatureRow[]) => ({
+			loaded,
+			features: null,
+			getMe: async () => ({ tenant: { featureOrganizations } })
+		});
+
+		it('read them, and open the page of the link where the feature is on', async () => {
+			const { led, getMe } = await open(url, me(ON));
+			expect(led).toBe(url);
+			expect(getMe).toHaveBeenCalledWith(expect.arrayContaining(['tenant.featureOrganizations.feature']), true);
+		});
+
+		it.each([
+			['is off', me(OFF)],
+			['is on for one organization only', me({ ...ON, organizationId: 'organization-1' })],
+			['is not known', me()],
+			['could not be read', { ...me(), getMe: () => Promise.reject(new Error('offline')) }]
+		])('lead to the settings where the feature %s', async (_name, person) => {
+			await expect(open(url, person)).resolves.toMatchObject({ led: '/pages/settings' });
 		});
 	});
 });

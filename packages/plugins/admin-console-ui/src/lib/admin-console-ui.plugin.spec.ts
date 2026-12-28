@@ -3,15 +3,13 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsService: class PermissionsService {}
+	PermissionsService: class PermissionsService {},
+	UsersService: class UsersService {}
 }));
 
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { TestBed } from '@angular/core/testing';
-import { Route, Router, UrlTree } from '@angular/router';
-import { FeatureEnum } from '@gauzy/contracts';
-import { Store } from '@gauzy/ui-core/core';
+import { Route } from '@angular/router';
 import { ADMIN_CONSOLE_NAV_ITEM, ADMIN_CONSOLE_ROUTE, AdminConsoleUiPlugin } from './admin-console-ui.plugin';
 import { ADMIN_CONSOLE_ROUTES } from './admin-console-ui.routes';
 import { adminConsoleFeatureGuard } from './guards/admin-console-feature.guard';
@@ -78,25 +76,5 @@ describe('AdminConsoleUiPlugin', () => {
 		for (const language of languages) {
 			expect([language, keysOf(appTexts(language)['ADMIN_CONSOLE'] as object)]).toEqual([language, english]);
 		}
-	});
-});
-
-describe('adminConsoleFeatureGuard', () => {
-	function open(isOn: boolean) {
-		const store = { hasFeatureEnabled: jest.fn<boolean, [FeatureEnum]>(() => isOn) };
-		TestBed.configureTestingModule({ providers: [{ provide: Store, useValue: store }] });
-		const result = TestBed.runInInjectionContext(() => adminConsoleFeatureGuard({} as never, {} as never));
-		return { result, store };
-	}
-
-	it('opens the console where the feature is on', () => {
-		const { result, store } = open(true);
-		expect(result).toBe(true);
-		expect(store.hasFeatureEnabled).toHaveBeenCalledWith('FEATURE_ADMIN_CONSOLE');
-	});
-
-	it('leads back to the settings where it is off', () => {
-		const { result } = open(false);
-		expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/pages/settings');
 	});
 });
