@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { MikroORM } from '@mikro-orm/core';
 import { isUUID } from 'class-validator';
-import { DataSource } from 'typeorm';
+import { And, DataSource, FindOperator, In } from 'typeorm';
 import { ID } from '@gauzy/contracts';
 import { chunks } from '@gauzy/utils';
 import type { FilterNode } from '../api/query-ast';
@@ -21,6 +21,29 @@ export interface IStoredRecord {
 
 /** How many ids one statement names: every database takes a limited number of parameters. */
 const IDS_PER_READ = 500;
+
+/** The conditions of a TypeORM read: one set, or a list of alternatives. */
+type ReadConditions = Record<string, unknown>;
+
+/**
+ * The conditions of a filter, narrowed to the records named.
+ *
+ * The ids are added here and not to the filter: for TypeORM the translation keeps the last of two conditions on one
+ * field, so the ids asked for would replace those a read scope names, and every record asked for would be answered.
+ *
+ * @param within The translated filter.
+ * @param ids The records.
+ */
+function namedAmong(
+	within: ReadConditions | ReadConditions[] | undefined,
+	ids: readonly ID[]
+): ReadConditions | ReadConditions[] {
+	if (Array.isArray(within)) {
+		return within.map((alternative) => namedAmong(alternative, ids) as ReadConditions);
+	}
+	const stated = within?.['id'] as FindOperator<ID> | undefined;
+	return { ...within, id: stated ? And(stated, In(ids)) : In(ids) };
+}
 
 /**
  * The signed-in user as a list source's read scope takes them.
@@ -100,23 +123,19 @@ export class RecordReaderService {
 		}
 		const named = [...new Set(ids)].filter((id) => isUUID(id));
 		const records: IStoredRecord[] = [];
-		for (const value of chunks(named, IDS_PER_READ)) {
-			const filter: FilterNode = {
-				kind: 'and',
-				children: [within, { kind: 'condition', path: ['id'], op: 'in', value }]
-			};
-			records.push(...(await this.read(entity, filter)));
+		for (const some of chunks(named, IDS_PER_READ)) {
+			records.push(...(await this.read(entity, within, some)));
 		}
 		return records;
 	}
 
-	private async read(entity: string, filter: FilterNode): Promise<IStoredRecord[]> {
+	private async read(entity: string, within: FilterNode, ids: readonly ID[]): Promise<IStoredRecord[]> {
 		return getORMType() === MultiORMEnum.MikroORM
-			? await this.readWithMikroOrm(entity, filter)
-			: await this.readWithTypeOrm(entity, filter);
+			? await this.readWithMikroOrm(entity, within, ids)
+			: await this.readWithTypeOrm(entity, within, ids);
 	}
 
-	private async readWithTypeOrm(entity: string, filter: FilterNode): Promise<IStoredRecord[]> {
+	private async readWithTypeOrm(entity: string, within: FilterNode, ids: readonly ID[]): Promise<IStoredRecord[]> {
 		if (!this.dataSource?.hasMetadata(entity)) {
 			return [];
 		}
@@ -124,18 +143,23 @@ export class RecordReaderService {
 		const hasOrganization = repository.metadata.hasColumnWithPropertyPath('organizationId');
 		const rows = await repository.find({
 			select: { id: true, ...(hasOrganization ? { organizationId: true } : {}) },
-			where: toWhereClause(filter),
+			where: namedAmong(toWhereClause(within), ids),
 			loadEagerRelations: false
 		});
 		return rows.map(({ id, organizationId }) => ({ id, organizationId: organizationId ?? null }));
 	}
 
-	private async readWithMikroOrm(entity: string, filter: FilterNode): Promise<IStoredRecord[]> {
+	private async readWithMikroOrm(entity: string, within: FilterNode, ids: readonly ID[]): Promise<IStoredRecord[]> {
 		const metadata = this.orm?.getMetadata().find(entity);
 		if (!metadata) {
 			return [];
 		}
 		const organization = resolveMikroOrmScopeColumn(metadata, 'organizationId');
+		// This translation keeps the tree of a filter, so the ids stand beside whatever the filter states on them.
+		const filter: FilterNode = {
+			kind: 'and',
+			children: [within, { kind: 'condition', path: ['id'], op: 'in', value: ids }]
+		};
 		const rows: Array<{ id: ID }> = await this.orm.em.find(metadata.className, toMikroOrmWhere(filter), {
 			fields: ['id', ...(organization ? [organization.hydratedBy] : [])],
 			// The rows are partial: they must neither come from the identity map nor stay in it.

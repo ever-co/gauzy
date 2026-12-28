@@ -57,6 +57,10 @@ describe('Links between two records', () => {
 		}
 	};
 
+	/** The record reader of one request, over the platform's own record types unless a registry is given. */
+	const recordReader = (em = orm.em.fork(), registry = new loaded.RecordTypeRegistry()) =>
+		new loaded.RecordReaderService(registry, dataSource, { em, getMetadata: () => orm.getMetadata() });
+
 	/** The service of one request: MikroORM reads and writes through a context of its own. */
 	const service = () => {
 		const em = orm.em.fork();
@@ -65,10 +69,7 @@ describe('Links between two records', () => {
 			new loaded.MikroOrmResourceLinkRepository(em, loaded.ResourceLink),
 			{ findOneByIdString: async (id: string) => ({ id }) },
 			{ logActivity: jest.fn() },
-			new loaded.RecordReaderService(new loaded.RecordTypeRegistry(), dataSource, {
-				em,
-				getMetadata: () => orm.getMetadata()
-			})
+			recordReader(em)
 		);
 		Object.defineProperty(links, 'ormType', { value: ormType });
 		return links;
@@ -447,6 +448,51 @@ describe('Links between two records', () => {
 				await urlLink(offer, 'https://example.com/offer');
 
 				expect(await seenFrom(offer)).toEqual([]);
+			});
+		});
+
+		describe('a read scope that names records itself', () => {
+			const condition = (field: string, op: string, value: unknown) => ({
+				kind: 'condition',
+				path: [field],
+				op,
+				value
+			});
+
+			/** The tasks answered to a reader whose scope is the one given, out of those asked for. */
+			const readableWithin = async (filter: unknown, asked: string[]) => {
+				const registry = new loaded.RecordTypeRegistry();
+				jest.spyOn(registry, 'listSource').mockReturnValue({
+					readScope: async () => ({ reads: 'WHERE', filter })
+				});
+				const found = await recordReader(undefined, registry).readable(Task, asked);
+				return found.map(({ id }: { id: string }) => id).sort();
+			};
+
+			it('is not widened to the records asked for', async () => {
+				const [shared, hidden] = [await task('Shared with the reader'), await task('Not shared')];
+				const filter = {
+					kind: 'and',
+					children: [condition('tenantId', 'eq', TENANT), condition('id', 'in', [shared])]
+				};
+
+				expect(await readableWithin(filter, [shared, hidden])).toEqual([shared]);
+				expect(await readableWithin(filter, [hidden])).toEqual([]);
+			});
+
+			it('is held in each of its alternatives', async () => {
+				const [shared, hidden] = [await task('Shared with the reader'), await task('Not shared')];
+				const elsewhere = await task('In the other organization', { organizationId: OTHER_ORG });
+				const notAsked = await task('Also there', { organizationId: OTHER_ORG });
+				const filter = {
+					kind: 'or',
+					children: [condition('id', 'in', [shared]), condition('organizationId', 'eq', OTHER_ORG)]
+				};
+
+				const readable = await readableWithin(filter, [shared, hidden, elsewhere]);
+
+				expect(readable).toEqual([shared, elsewhere].sort());
+				expect(readable).not.toContain(notAsked);
 			});
 		});
 
