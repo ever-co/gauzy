@@ -945,6 +945,8 @@ export class ConversationViewComponent {
 
 	/** The linked message (`highlightId`) was found: whether it is in a thread, for the page to open it there. */
 	readonly anchored = output<ChatMessageAnchor>();
+	/** The linked message is not there (any more): the page leaves the link, and the thread it opened. */
+	readonly linkGone = output<void>();
 	readonly openThread = output<IChatMessageWithRelations>();
 	readonly stateChanged = output<IChatMemberState>();
 	readonly conversationChanged = output<IChatConversationWithState>();
@@ -1179,6 +1181,7 @@ export class ConversationViewComponent {
 	private openWithoutLink(): void {
 		this.toastr.warning('CHAT.VIEW.MESSAGE_NOT_FOUND');
 		this.load(null);
+		this.linkGone.emit();
 	}
 
 	/** Leaves a view around an old message for the newest page. */

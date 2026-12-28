@@ -378,6 +378,7 @@ function viewportSize(): { width: number; height: number } {
 												[highlightId]="highlightId()"
 												[patch]="rootPatch()"
 												(anchored)="onAnchored($event)"
+												(linkGone)="onLinkGone(conversation.id)"
 												(openThread)="openThread($event)"
 												(stateChanged)="onStateChanged(conversation.id, $event)"
 												(conversationChanged)="upsert($event)"
@@ -2135,6 +2136,14 @@ export class ChatPageComponent implements OnInit {
 		this.anchor.set(anchor);
 		if (!anchor.threadOnly || this.threadId()) return;
 		void this.router.navigate([], { relativeTo: this.viewRoute(), queryParams: { thread: anchor.threadRootId }, queryParamsHandling: 'merge', replaceUrl: true });
+	}
+
+	/**
+	 * The linked message is gone: the plain conversation takes the link's place, without the thread a search hit opened
+	 * beside it (on a phone the thread would cover the newest page the conversation shows now).
+	 */
+	protected onLinkGone(conversationId: string): void {
+		void this.router.navigate([CHAT_LINK, conversationId], { replaceUrl: true });
 	}
 
 	protected closeThread(): void {

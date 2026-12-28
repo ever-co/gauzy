@@ -40,6 +40,7 @@ class ConversationStubComponent {
 	readonly conversation = input.required<IChatConversationWithState>();
 	readonly highlightId = input<string | null>(null);
 	readonly anchored = output<ChatMessageAnchor>();
+	readonly linkGone = output<void>();
 }
 
 @Component({ selector: 'ngx-chat-thread-pane', template: '' })
@@ -188,6 +189,16 @@ describe('ChatPageComponent, its views and permalinks', () => {
 		// Another thread does not hold it.
 		await open('/pages/chat/c1/m/r1?thread=m9');
 		expect(thread()?.highlightId()).toBeNull();
+	});
+
+	it('leaves the link of a message that is gone, and the thread a search hit opened for it', async () => {
+		await open('/pages/chat/c1/m/r1?thread=m1');
+		expect(thread()).not.toBeNull();
+		conversation()?.linkGone.emit();
+		await settle();
+		expect(router.url).toBe('/pages/chat/c1');
+		expect(thread()).toBeNull();
+		expect(conversation()?.highlightId()).toBeNull();
 	});
 
 	it("puts a level chosen in the list into the conversation's state", async () => {

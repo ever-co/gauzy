@@ -64,6 +64,7 @@ describe('ConversationViewComponent, opened at a message', () => {
 	let messages: jest.Mock;
 	let toastr: { warning: jest.Mock; danger: jest.Mock };
 	let anchors: ChatMessageAnchor[];
+	let gone: jest.Mock;
 	let scrolledTo: (string | null)[];
 	const scrollIntoView = Element.prototype.scrollIntoView;
 	const scrollTo = Element.prototype.scrollTo;
@@ -103,6 +104,8 @@ describe('ConversationViewComponent, opened at a message', () => {
 		fixture = TestBed.createComponent(ConversationViewComponent);
 		anchors = [];
 		fixture.componentInstance.anchored.subscribe((anchor) => anchors.push(anchor));
+		gone = jest.fn();
+		fixture.componentInstance.linkGone.subscribe(gone);
 		fixture.componentRef.setInput('conversation', conversation('c1'));
 		fixture.componentRef.setInput('people', { byEmployee: new Map(), byUser: new Map(), list: [] });
 	});
@@ -195,6 +198,10 @@ describe('ConversationViewComponent, opened at a message', () => {
 		expect((fixture.nativeElement as HTMLElement).querySelectorAll('ngx-chat-message-item')).toHaveLength(3);
 		expect(highlighted()).toEqual([]);
 		expect(anchors).toEqual([]);
+		expect(gone).toHaveBeenCalledTimes(1);
+		// The page then leaves the link: the newest page stays, it is not read again.
+		await show(null);
+		expect(messages).toHaveBeenCalledTimes(2);
 	});
 
 	it('says that a deleted reply is gone instead of opening its thread, which leaves it out', async () => {
@@ -204,6 +211,7 @@ describe('ConversationViewComponent, opened at a message', () => {
 		expect(messages).toHaveBeenLastCalledWith('c1', {});
 		expect(highlighted()).toEqual([]);
 		expect(anchors).toEqual([]);
+		expect(gone).toHaveBeenCalledTimes(1);
 	});
 
 	it('drops the older messages asked for before the list was read around another link', async () => {
@@ -229,6 +237,7 @@ describe('ConversationViewComponent, opened at a message', () => {
 		messages.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 		await show('m2');
 		expect(toastr.warning).not.toHaveBeenCalled();
+		expect(gone).not.toHaveBeenCalled();
 		(fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.link-button')?.click();
 		await fixture.whenStable();
 		fixture.detectChanges();
