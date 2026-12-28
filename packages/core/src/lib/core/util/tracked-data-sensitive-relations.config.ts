@@ -44,7 +44,13 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		payments: PermissionsEnum.ORG_PAYMENT_VIEW,
 		expenses: PermissionsEnum.ORG_EXPENSES_VIEW,
-		invoiceItems: PermissionsEnum.INVOICES_VIEW
+		invoiceItems: PermissionsEnum.INVOICES_VIEW,
+		organizationStrategicInitiatives: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+	},
+	// An initiative may be kept to its teams or to the leadership. Its own routes apply that; a relation cannot, so it
+	// asks for the grant of those who see every initiative (organization-strategic-initiative.service.ts `viewer`).
+	Goal: {
+		organizationStrategicInitiative: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	},
 	OrganizationTeam: {
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
