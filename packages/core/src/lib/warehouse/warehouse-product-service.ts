@@ -7,6 +7,7 @@ import {
 	IWarehouseProductCreateInput,
 	IWarehouseProductVariant
 } from '@gauzy/contracts';
+import { isWithinOrganizationBoundary } from './../core/crud/organization-boundary';
 import { TenantAwareCrudService } from './../core/crud/tenant-aware-crud.service';
 import { RequestContext } from './../core/context/request-context';
 import { WarehouseProduct, WarehouseProductVariant } from './../core/entities/internal';
@@ -46,7 +47,7 @@ export class WarehouseProductService extends TenantAwareCrudService<WarehousePro
 			}
 		});
 
-		return warehouseProducts;
+		return warehouseProducts.filter(({ organizationId }) => isWithinOrganizationBoundary(organizationId));
 	}
 
 	/**
@@ -74,7 +75,7 @@ export class WarehouseProductService extends TenantAwareCrudService<WarehousePro
 
 		// Fetch warehouse
 		const warehouse = await this.typeOrmWarehouseRepository.findOneBy({ id: warehouseId, tenantId });
-		if (!warehouse) {
+		if (!warehouse || !isWithinOrganizationBoundary(warehouse.organizationId)) {
 			throw new NotFoundException(`Warehouse with ID ${warehouseId} not found`);
 		}
 
@@ -136,7 +137,7 @@ export class WarehouseProductService extends TenantAwareCrudService<WarehousePro
 		const warehouseProduct = await this.typeOrmRepository.findOneBy({ id: warehouseProductId, tenantId });
 
 		// Handle missing warehouse product
-		if (!warehouseProduct) {
+		if (!warehouseProduct || !isWithinOrganizationBoundary(warehouseProduct.organizationId)) {
 			throw new NotFoundException(`Warehouse product with ID ${warehouseProductId} not found`);
 		}
 
@@ -170,7 +171,7 @@ export class WarehouseProductService extends TenantAwareCrudService<WarehousePro
 			relations: { warehouseProduct: true }
 		});
 
-		if (!warehouseProductVariant) {
+		if (!warehouseProductVariant || !isWithinOrganizationBoundary(warehouseProductVariant.organizationId)) {
 			throw new NotFoundException('Warehouse product variant not found');
 		}
 
