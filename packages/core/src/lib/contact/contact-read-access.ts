@@ -1,4 +1,4 @@
-import { FindOptionsWhere, In } from 'typeorm';
+import { FindOptionsWhere, In, IsNull } from 'typeorm';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { Contact } from './contact.entity';
@@ -46,19 +46,21 @@ function readableContactOwners(): ContactOwner[] | null {
 	}
 
 	const { id: userId, tenantId } = user;
+	// TypeORM leaves removed rows out of a condition on a relation, MikroORM does not: stated for both.
+	const deletedAt = IsNull();
 	const owners: ContactOwner[] = [
-		['employee', { userId }],
-		['candidate', { userId }],
+		['employee', { userId, deletedAt }],
+		['candidate', { userId, deletedAt }],
 		['createdByUser', { id: userId }]
 	];
 	if (readsEmployees) {
-		owners.push(['employee', { tenantId }]);
+		owners.push(['employee', { tenantId, deletedAt }]);
 	}
 	if (readsCandidates) {
-		owners.push(['candidate', { tenantId }]);
+		owners.push(['candidate', { tenantId, deletedAt }]);
 	}
 	if (readsClients) {
-		owners.push(['organizationContact', { tenantId }]);
+		owners.push(['organizationContact', { tenantId, deletedAt }]);
 	}
 	return owners;
 }
