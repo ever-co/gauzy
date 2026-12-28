@@ -1,0 +1,107 @@
+<nb-card data-test="goods-receipt">
+	<nb-card-header>
+		<a class="back" [routerLink]="link">{{ 'PURCHASING.RECEIPTS.BACK' | translate }}</a>
+		@if (receipt(); as receipt) {
+			<div class="head">
+				<div class="head-title">
+					<h4>{{ receipt.number }}</h4>
+					<ngx-purchasing-status kind="RECEIPT" [status]="receipt.status"></ngx-purchasing-status>
+				</div>
+				@if (canCancel()) {
+					<div class="actions">
+						<button
+							nbButton
+							ghost
+							size="small"
+							status="danger"
+							type="button"
+							data-test="reverse"
+							(click)="cancel()"
+						>
+							{{ 'PURCHASING.ACTIONS.REVERSE' | translate }}
+						</button>
+					</div>
+				}
+			</div>
+		}
+	</nb-card-header>
+	<nb-card-body>
+		<ngx-purchasing-load-state [view]="view()" (retry)="reload()"></ngx-purchasing-load-state>
+
+		@if (receipt(); as receipt) {
+			<dl class="facts">
+				@if (order(); as order) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.ORDER' | translate }}</dt>
+						<dd>
+							<a data-test="order-link" [routerLink]="[ordersLink, order.id]">{{ order.number }}</a>
+						</dd>
+					</div>
+				}
+				<div>
+					<dt>{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</dt>
+					<dd>{{ receipt.warehouse?.name }}</dd>
+				</div>
+				<div>
+					<dt>{{ 'PURCHASING.FIELDS.RECEIVED_AT' | translate }}</dt>
+					<dd>{{ receipt.receivedAt | dateFormat }}</dd>
+				</div>
+				@if (receipt.canceledAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.REVERSED_AT' | translate }}</dt>
+						<dd>{{ receipt.canceledAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (receipt.note) {
+					<div class="wide">
+						<dt>{{ 'PURCHASING.FIELDS.NOTE' | translate }}</dt>
+						<dd class="text">{{ receipt.note }}</dd>
+					</div>
+				}
+			</dl>
+
+			<section class="section">
+				<div class="section-head">
+					<h5>{{ 'PURCHASING.RECEIPTS.LINES' | translate }}</h5>
+				</div>
+				<div class="table-scroll">
+					<table data-test="receipt-lines">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.RECEIVE.GOOD' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.DAMAGED' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.BATCH' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.EXPIRES_AT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.UNIT_COST' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (line of receipt.lines; track line.id) {
+								<tr [attr.data-test]="'receipt-line-' + line.id">
+									<td class="product">
+										{{ names().get(line.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate) }}
+										@if (line.note) {
+											<p class="hint">{{ line.note }}</p>
+										}
+									</td>
+									<td class="number">{{ plain(line.quantity) }}</td>
+									<td class="number">{{ plain(line.damagedQuantity) }}</td>
+									<td>{{ line.batchNumber }}</td>
+									<td>{{ line.expiresAt | dateFormat }}</td>
+									<td class="number">
+										@if (order(); as order) {
+											{{ line.unitCost | purchasingMoney: order.currency : 6 }}
+										} @else {
+											{{ plain(line.unitCost) }}
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+		}
+	</nb-card-body>
+</nb-card>
