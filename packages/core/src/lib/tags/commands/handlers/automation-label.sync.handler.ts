@@ -7,6 +7,7 @@ import { Tag } from './../../tag.entity';
 import { TagService } from './../../tag.service';
 import { AutomationLabelSyncCommand } from './../automation-label.sync.command';
 import { TypeOrmTagRepository } from '../../repository/type-orm-tag.repository';
+import { isMappedRowOfAnotherTenant } from '../../../integration-map/mapped-row-ownership';
 import { TypeOrmIntegrationMapRepository } from '../../../integration-map/repository/type-orm-integration-map.repository';
 
 @CommandHandler(AutomationLabelSyncCommand)
@@ -36,6 +37,16 @@ export class AutomationLabelSyncHandler implements ICommandHandler<AutomationLab
 					organizationId,
 					tenantId
 				});
+
+				const isForeign = await isMappedRowOfAnotherTenant(
+					this.typeOrmTagRepository,
+					integrationMap.gauzyId,
+					tenantId
+				);
+				if (isForeign) {
+					console.log('The tag mapped to the label belongs to another tenant:', sourceId);
+					return;
+				}
 
 				// Try to find the corresponding tag
 				try {
