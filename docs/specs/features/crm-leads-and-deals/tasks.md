@@ -56,6 +56,9 @@
   the migration suite; two deals for one contact saved after it; with two deals for one contact the `down` stops
   before any change and lists the contact, and after the operator relinks one deal it restores the unique key; existing resource links read back unchanged; record links come from `record-views-and-search` T52. Migration timestamps: `1791000051100` to `1791000051199` (`packages/core`); `1791000051200` to `1791000051299` (`packages/plugins/crm`). (The second one is on develop as
   `1791000094600-DropDealClientUniqueConstraint`.)
+  *The backfills hold for the deals of that moment. The existing deal routes still write only the stage and the
+  rating, so a deal created there has no `pipelineId` and no `probabilityPercent`, and one moved there keeps the
+  old ones: T16 has to fill and follow them before a CRM list reads by them.*
 - [x] **T4** (parallel). `BaseEntityEnum.Deal` and `CrmContract` in `packages/contracts/src/lib/base-entity.model.ts`;
   `packages/core/src/lib/deal/deal-comment-access.policy.ts` beside the contact policy. Test: policy spec (member may comment, outsider refused).
 - [ ] **T5**. Plugin scaffold `packages/plugins/crm` (`package.json`, `project.json`, `tsconfig.json`, `tsconfig.lib.json`,

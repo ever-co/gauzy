@@ -80,7 +80,12 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 				disableIdentityMap: true
 			});
 			if (owner && owner.websiteDomain !== websiteDomain) {
-				await em.nativeUpdate(OrganizationContact, { id: owner.id } as never, { websiteDomain } as never);
+				// `nativeUpdate` runs no `onUpdate` hook, so the change time TypeORM maintains is stated.
+				await em.nativeUpdate(
+					OrganizationContact,
+					{ id: owner.id, tenant: tenantId } as never,
+					{ websiteDomain, updatedAt: new Date() } as never
+				);
 			}
 			return;
 		}

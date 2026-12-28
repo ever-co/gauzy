@@ -386,6 +386,20 @@ describe('The columns the CRM keeps on existing records', () => {
 			await details(ormType).update(contactId, { website: null });
 			expect((await keysOf(id)).websiteDomain).toBeNull();
 		});
+
+		it('move the change time of the contact with the website, and only then', async () => {
+			const stamp = '2026-01-05 10:00:00.000';
+			const { id, contactId } = await storedContact({ updatedAt: stamp, websiteDomain: 'mill.example' });
+			const changedAt = async () =>
+				(await dataSource.query(`SELECT "updatedAt" FROM "organization_contact" WHERE "id" = ?`, [id]))[0]
+					.updatedAt;
+
+			await details(ormType).update(contactId, { website: 'https://www.mill.example/about' });
+			expect(await changedAt()).toBe(stamp);
+
+			await details(ormType).update(contactId, { website: 'shop.mill.example' });
+			expect(await changedAt()).not.toBe(stamp);
+		});
 	});
 
 	// This service picks its ORM when it is loaded, here MikroORM; `public-organization.service.spec.ts` has the other.
