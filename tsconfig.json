@@ -48,6 +48,7 @@
 			"@gauzy/plugin-admin-console-ui": ["./packages/plugins/admin-console-ui/src/index.ts"],
 			"@gauzy/plugin-chat-ui": ["./packages/plugins/chat-ui/src/index.ts"],
 			"@gauzy/plugin-task-automations-ui": ["./packages/plugins/task-automations-ui/src/index.ts"],
+			"@gauzy/plugin-returns-ui": ["./packages/plugins/returns-ui/src/index.ts"],
 			"@gauzy/plugin-task-views-ui": ["./packages/plugins/task-views-ui/src/index.ts"],
 			"@gauzy/plugin-inbox-ui": ["./packages/plugins/inbox-ui/src/index.ts"],
 			"@gauzy/plugin-integration-activepieces": ["./packages/plugins/integration-activepieces/src/index.ts"],

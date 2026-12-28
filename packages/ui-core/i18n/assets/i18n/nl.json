@@ -9193,5 +9193,290 @@
 			"REPLAYED": "Opnieuw uitgevoerd",
 			"DISCARDED": "Verworpen"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Retouren",
+		"LOADING": "Laden",
+		"LIST": {
+			"EMPTY": "Nog geen retouren. Een retour verschijnt hier wanneer een klant goederen wil terugsturen.",
+			"PROGRESS": "{{ received }} van {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Status",
+			"ANY": "Elke status",
+			"NO_MATCH": "Niets met deze status"
+		},
+		"PAGER": {
+			"LABEL": "Pagina’s",
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Open",
+			"REQUESTED": "Aangevraagd",
+			"APPROVED": "Goedgekeurd",
+			"PARTIALLY_RECEIVED": "Deels ontvangen",
+			"RECEIVED": "Ontvangen",
+			"CLOSED": "Afgesloten",
+			"REJECTED": "Afgewezen",
+			"CANCELED": "Geannuleerd"
+		},
+		"FIELDS": {
+			"RETURN": "Retour",
+			"CLAIM": "Klacht",
+			"EXCHANGE": "Ruil",
+			"STATE": "Status",
+			"ORDER": "Bestelling",
+			"CUSTOMER": "Klant",
+			"REASON": "Reden",
+			"RECEIVED": "Ontvangen",
+			"REFUND": "Terugbetaling",
+			"LOCATION": "Locatie",
+			"EXPLANATION": "Toelichting",
+			"NOTE": "Notitie",
+			"REQUESTED_ON": "Aangevraagd op",
+			"APPROVED_ON": "Goedgekeurd op",
+			"RECEIVED_ON": "Ontvangen op",
+			"CANCELED_ON": "Geannuleerd op",
+			"CLOSED_ON": "Afgesloten op",
+			"CREATED_ON": "Aangemaakt op",
+			"ITEM": "Artikel",
+			"ASKED_BACK": "Komt terug",
+			"RECEIVED_SOUND": "Heel aangekomen",
+			"RECEIVED_DAMAGED": "Beschadigd aangekomen",
+			"OUTSTANDING": "Nog verwacht",
+			"PROBLEM": "Probleem",
+			"ASKS_FOR": "Vraagt om",
+			"QUANTITY": "Aantal",
+			"UNIT_PRICE": "Prijs per stuk",
+			"GOING_OUT": "Gaat uit",
+			"COMING_BACK": "Komt terug met",
+			"DIFFERENCE": "Prijsverschil",
+			"BACKORDER": "Als niet op voorraad",
+			"CODE": "Code",
+			"ACTIONS": "Acties"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Goedkeuren",
+				"TITLE": "{{ number }} goedkeuren"
+			},
+			"REJECT": {
+				"BUTTON": "Afwijzen",
+				"TITLE": "{{ number }} afwijzen"
+			},
+			"CANCEL": {
+				"BUTTON": "Annuleren",
+				"TITLE": "{{ number }} annuleren",
+				"CONFIRM": "Ja, annuleren"
+			},
+			"CLOSE": {
+				"BUTTON": "Afsluiten",
+				"TITLE": "{{ number }} afsluiten"
+			},
+			"RECEIVE": {
+				"BUTTON": "Goederen ontvangen",
+				"TITLE": "Goederen van {{ number }} ontvangen"
+			},
+			"REFUND": {
+				"BUTTON": "Terugbetalen",
+				"TITLE": "{{ number }} terugbetalen"
+			},
+			"SHIPPING": {
+				"BUTTON": "Retourzending maken",
+				"TITLE": "Retourzending voor {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Alle retouren",
+			"ITEMS": "Artikelen",
+			"ITEM_NUMBER": "Artikel {{ number }}",
+			"OPEN_CLAIM": "Klacht openen",
+			"OPEN_EXCHANGE": "Ruil openen",
+			"TRACKING": "Trackingnummer: {{ number }}.",
+			"LABEL": "Verzendlabel openen",
+			"APPROVE": {
+				"MESSAGE": "De klant mag de goederen terugsturen en u kunt ze hier ontvangen.",
+				"DONE": "De retour is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De goederen worden niet teruggenomen. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De retour is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De goederen worden niet meer verwacht. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De retour is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "Alles is teruggekomen. Terugbetalen kan ook na het afsluiten nog.",
+				"MESSAGE_SHORT": "Niet alles is teruggekomen (ontbreekt: {{ missing }}). Na het afsluiten kan er niets meer worden ontvangen. Terugbetalen kan nog wel.",
+				"DONE": "De retour is afgesloten."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Tel wat er is aangekomen en kies wat ermee gebeurt.",
+				"DONE": "De goederen zijn ontvangen."
+			},
+			"REFUND": {
+				"MESSAGE": "De klant krijgt dit bedrag terug. Het komt bij de terugbetaling van de retour, nu {{ recorded }}.",
+				"DONE": "De terugbetaling is vastgelegd."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Hiermee maakt u de zending die de goederen naar u terugbrengt.",
+				"DONE": "De retourzending is gemaakt."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Bedrag",
+			"AMOUNT_REQUIRED": "Voer een bedrag boven nul in, zonder scheidingstekens voor duizendtallen",
+			"NOTE": "Notitie (optioneel)",
+			"REASON": "Reden",
+			"REASON_OPTIONAL": "Reden (optioneel)",
+			"REASON_REQUIRED": "Voer een reden in",
+			"REPLACES": "Dit vervangt wat er nu staat: {{ text }}",
+			"REPEATS": "Opnieuw proberen is hier veilig, want hetzelfde verzoek wordt verstuurd. Wilt u iets wijzigen, ga dan terug en controleer eerst.",
+			"ENDED": "Vanaf hier wordt niets meer verstuurd. Ga terug om opnieuw te beginnen.",
+			"BACK": "Terug",
+			"WORKING": "Opslaan…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Nog verwacht: {{ quantity }}",
+			"QUANTITY": "Aangekomen",
+			"GOODS": "Wat ermee gebeurt",
+			"TOO_MANY": "Er kunnen hoogstens {{ quantity }} worden ontvangen",
+			"NOT_A_QUANTITY": "Voer een aantal in, bijvoorbeeld 2",
+			"THOUSANDS": "Voer het aantal in zonder scheidingstekens voor duizendtallen",
+			"MIXED_HINT": "Is maar een deel van een artikel beschadigd, ontvang dan eerst de hele en in een tweede stap de beschadigde.",
+			"CHOOSE_LOCATION": "Kies een locatie",
+			"LOCATION_REQUIRED": "Kies waar de goederen zijn aangekomen",
+			"NO_LOCATION": "De retour noemt geen locatie en er is er geen die u kunt kiezen. Vraag het aan iemand die de voorraad beheert.",
+			"OWN_LOCATION": "Gaat naar de eigen locatie: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Gaat naar een eigen locatie",
+			"NOTHING_ARRIVED": "Voer minstens één aangekomen artikel in",
+			"ALL_RECEIVED": "Er wordt niets meer verwacht.",
+			"OUTCOME": {
+				"STOCK": "Terug op voorraad",
+				"WRITE_OFF": "Afschrijven",
+				"DAMAGED": "Beschadigd"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Verzendoptie",
+			"CHOOSE_OPTION": "Kies een optie",
+			"TO": "Gaat terug naar",
+			"TRACKING": "Trackingnummer (optioneel)"
+		},
+		"CLAIMS": {
+			"TITLE": "Klachten",
+			"ALL_CLAIMS": "Alle klachten",
+			"EMPTY": "Nog geen klachten. Een klacht verschijnt hier wanneer een klant een probleem met een bestelling meldt.",
+			"REPLACEMENT": "Als vervanging verstuurd",
+			"REFUND_UNFINISHED": "De terugbetaling is gestart maar niet bevestigd. Afronden betaalt niet dubbel.",
+			"FINISH_REFUND": "Terugbetaling afronden",
+			"CHECK_REFUND": "Voor deze klacht is een terugbetaling gestart maar niet bevestigd. Controleer of het geld is terugbetaald voordat u verdergaat. Dit kan niet ongedaan worden gemaakt.",
+			"TYPE": {
+				"REFUND": "Geld terug",
+				"REPLACE": "Vervanging"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Ontbrekend artikel",
+				"WRONG_ITEM": "Verkeerd artikel",
+				"PRODUCTION_FAILURE": "Productiefout",
+				"DAMAGED": "Beschadigd",
+				"OTHER": "Anders"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "De klant krijgt dit bedrag terug en de klacht wordt afgesloten.",
+				"DONE": "De klacht is goedgekeurd en de terugbetaling is vastgelegd."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "De klant krijgt een vervanging. Sluit de klacht af zodra die is verstuurd.",
+				"DONE": "De klacht is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De klant krijgt niets voor deze klacht. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De klacht is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De klacht wordt ingetrokken. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De klacht is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "De vervanging is verstuurd en er hoeft niets meer te gebeuren.",
+				"DONE": "De klacht is afgesloten."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Ruilingen",
+			"ALL_EXCHANGES": "Alle ruilingen",
+			"EMPTY": "Nog geen ruilingen. Een ruil verschijnt hier wanneer een klant goederen voor andere ruilt.",
+			"GOODS_OUT": "Goederen die uitgaan",
+			"NO_GOODS_OUT": "Nog geen goederen vermeld",
+			"NEEDS_ITEMS": "Goedkeuren kan zodra de uitgaande goederen zijn vermeld.",
+			"NEEDS_RETURN": "Goedkeuren kan zodra de ruil is gekoppeld aan de retour die de goederen terugbrengt.",
+			"BACKORDER_YES": "Later versturen",
+			"BACKORDER_NO": "Niet op wachten",
+			"DIFFERENCE": {
+				"UNKNOWN": "Bekend na goedkeuring",
+				"NONE": "Geen",
+				"PAYS": "Klant betaalt {{ amount }}",
+				"GETS_BACK": "Klant krijgt {{ amount }} terug"
+			},
+			"APPROVE": {
+				"MESSAGE": "Hiermee wordt het prijsverschil berekend. Het innen of terugbetalen is een aparte stap.",
+				"DONE": "De ruil is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De goederen worden niet geruild. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De ruil is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De ruil wordt ingetrokken. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De ruil is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "De goederen zijn terug, de nieuwe zijn verstuurd en er hoeft niets meer te gebeuren.",
+				"DONE": "De ruil is afgesloten."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Retourredenen",
+			"HINT": "De redenen waaronder een retour kan worden vastgelegd. Een inactieve reden blijft staan op de retouren die hem al noemen.",
+			"ADD": "Reden toevoegen",
+			"EMPTY": "Nog geen redenen. Begin met de redenen die klanten het vaakst geven.",
+			"OFFERED": "Actief",
+			"NOT_OFFERED": "Inactief",
+			"EDIT_ONE": "{{ label }} bewerken",
+			"ACTIVATE_ONE": "{{ label }} activeren",
+			"DEACTIVATE_ONE": "{{ label }} deactiveren",
+			"ACTIVATED": "{{ label }}: nu actief.",
+			"DEACTIVATED": "{{ label }}: nu inactief.",
+			"ADDED": "{{ label }}: toegevoegd.",
+			"SAVED": "{{ label }}: opgeslagen.",
+			"DIALOG_ADD": "Retourreden toevoegen",
+			"DIALOG_EDIT": "Retourreden bewerken",
+			"LABEL": "Naam",
+			"LABEL_REQUIRED": "Voer een naam in",
+			"CODE_REQUIRED": "Voer een code in",
+			"CODE_HINT": "Rapporten groeperen retouren op deze code. Hij kan later niet worden gewijzigd.",
+			"PARENT": "Onderdeel van",
+			"NO_PARENT": "Geen andere reden",
+			"DESCRIPTION": "Beschrijving (optioneel)"
+		},
+		"NOTICE": {
+			"OFF": "Retouren zijn hier uitgeschakeld. Een beheerder kan ze inschakelen bij Functies in de instellingen.",
+			"PERMISSION": "U hebt geen toegang tot deze pagina. Vraag een beheerder erom.",
+			"NOT_FOUND": "Dit item bestaat niet in de gekozen organisatie.",
+			"FAILED": "Het laden is niet gelukt."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft deze retour intussen gewijzigd. De pagina toont nu de laatste stand. Controleer die en probeer het opnieuw.",
+			"IN_PROGRESS": "Deze wijziging wordt nog uitgevoerd. Wacht even en probeer het opnieuw.",
+			"REFUND_PERMISSION": "U mag geen terugbetalingen doen. Vraag een beheerder om die bevoegdheid.",
+			"REFUND_UNAVAILABLE": "Betalingen zijn hier niet ingesteld, dus er is geen geld terugbetaald.",
+			"SHIPPING_UNAVAILABLE": "Verzending is hier niet ingesteld, dus er is geen zending gemaakt.",
+			"STOCK_UNAVAILABLE": "De voorraad is hier niet ingesteld, dus de goederen zijn niet ontvangen.",
+			"NOT_SAVED": "De wijziging is niet doorgevoerd.",
+			"UNCERTAIN": "Er ging iets mis, dus de wijziging is misschien wel, misschien niet doorgevoerd. Ga terug en controleer het voordat u het opnieuw probeert.",
+			"NO_ANSWER": "Er kwam geen antwoord, dus de wijziging is misschien wel, misschien niet doorgevoerd. Controleer het voordat u het opnieuw probeert."
+		}
 	}
 }

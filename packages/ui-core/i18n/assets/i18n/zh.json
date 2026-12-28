@@ -10398,5 +10398,290 @@
 			"REPLAYED": "已重放",
 			"DISCARDED": "已丢弃"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "退货",
+		"LOADING": "正在加载",
+		"LIST": {
+			"EMPTY": "还没有退货。客户要求退回商品时，退货会显示在这里。",
+			"PROGRESS": "{{ received }} / {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "状态",
+			"ANY": "所有状态",
+			"NO_MATCH": "没有处于此状态的记录"
+		},
+		"PAGER": {
+			"LABEL": "分页",
+			"RANGE": "第 {{ from }}–{{ to }} 条，共 {{ total }} 条"
+		},
+		"STATUS": {
+			"OPEN": "待处理",
+			"REQUESTED": "已申请",
+			"APPROVED": "已批准",
+			"PARTIALLY_RECEIVED": "部分收货",
+			"RECEIVED": "已收货",
+			"CLOSED": "已关闭",
+			"REJECTED": "已拒绝",
+			"CANCELED": "已取消"
+		},
+		"FIELDS": {
+			"RETURN": "退货",
+			"CLAIM": "索赔",
+			"EXCHANGE": "换货",
+			"STATE": "状态",
+			"ORDER": "订单",
+			"CUSTOMER": "客户",
+			"REASON": "原因",
+			"RECEIVED": "已收",
+			"REFUND": "退款",
+			"LOCATION": "地点",
+			"EXPLANATION": "说明",
+			"NOTE": "备注",
+			"REQUESTED_ON": "申请日期",
+			"APPROVED_ON": "批准日期",
+			"RECEIVED_ON": "收货日期",
+			"CANCELED_ON": "取消日期",
+			"CLOSED_ON": "关闭日期",
+			"CREATED_ON": "创建日期",
+			"ITEM": "商品",
+			"ASKED_BACK": "应退",
+			"RECEIVED_SOUND": "完好到货",
+			"RECEIVED_DAMAGED": "损坏到货",
+			"OUTSTANDING": "尚待到货",
+			"PROBLEM": "问题",
+			"ASKS_FOR": "要求",
+			"QUANTITY": "数量",
+			"UNIT_PRICE": "单价",
+			"GOING_OUT": "待发出",
+			"COMING_BACK": "随此退货退回",
+			"DIFFERENCE": "差价",
+			"BACKORDER": "缺货时",
+			"CODE": "代码",
+			"ACTIONS": "操作"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "批准",
+				"TITLE": "批准 {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "拒绝",
+				"TITLE": "拒绝 {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "取消",
+				"TITLE": "取消 {{ number }}",
+				"CONFIRM": "是，取消它"
+			},
+			"CLOSE": {
+				"BUTTON": "关闭",
+				"TITLE": "关闭 {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "收货",
+				"TITLE": "{{ number }} 收货"
+			},
+			"REFUND": {
+				"BUTTON": "退款",
+				"TITLE": "{{ number }} 退款"
+			},
+			"SHIPPING": {
+				"BUTTON": "创建退货运单",
+				"TITLE": "{{ number }} 的退货运单"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "所有退货",
+			"ITEMS": "商品",
+			"ITEM_NUMBER": "商品 {{ number }}",
+			"OPEN_CLAIM": "打开索赔",
+			"OPEN_EXCHANGE": "打开换货",
+			"TRACKING": "物流单号：{{ number }}。",
+			"LABEL": "打开运单标签",
+			"APPROVE": {
+				"MESSAGE": "客户可以寄回商品，您可以在这里收货。",
+				"DONE": "退货已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "不接受退回商品。此操作无法撤销。",
+				"DONE": "退货已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "不再等待商品退回。此操作无法撤销。",
+				"DONE": "退货已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "商品已全部退回。关闭后仍可退款。",
+				"MESSAGE_SHORT": "商品未全部退回（缺少：{{ missing }}）。关闭后无法再收货，但仍可退款。",
+				"DONE": "退货已关闭。"
+			},
+			"RECEIVE": {
+				"MESSAGE": "清点到货数量，并选择如何处理。",
+				"DONE": "商品已收货。"
+			},
+			"REFUND": {
+				"MESSAGE": "客户将收到这笔金额。它会计入该退货的退款，目前为 {{ recorded }}。",
+				"DONE": "退款已记录。"
+			},
+			"SHIPPING": {
+				"MESSAGE": "这会创建将商品运回给您的运单。",
+				"DONE": "退货运单已创建。"
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "金额",
+			"AMOUNT_REQUIRED": "请输入大于零的金额，不要使用千位分隔符",
+			"NOTE": "备注（可选）",
+			"REASON": "原因",
+			"REASON_OPTIONAL": "原因（可选）",
+			"REASON_REQUIRED": "请输入原因",
+			"REPLACES": "这将替换现有记录：{{ text }}",
+			"REPEATS": "在此重试是安全的，因为发送的是同一请求。如需更改内容，请先返回并核对。",
+			"ENDED": "此处不会再发送任何内容。请返回重新开始。",
+			"BACK": "返回",
+			"WORKING": "正在保存…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "尚待到货：{{ quantity }}",
+			"QUANTITY": "到货",
+			"GOODS": "如何处理",
+			"TOO_MANY": "最多可收 {{ quantity }}",
+			"NOT_A_QUANTITY": "请输入数量，例如 2",
+			"THOUSANDS": "请输入数量，不要使用千位分隔符",
+			"MIXED_HINT": "如果某商品只有一部分损坏，请先收完好的，再分第二步收损坏的。",
+			"CHOOSE_LOCATION": "选择地点",
+			"LOCATION_REQUIRED": "请选择商品到货的地点",
+			"NO_LOCATION": "该退货没有指定地点，也没有可供您选择的地点。请询问管理库存的同事。",
+			"OWN_LOCATION": "该商品有自己的地点：{{ location }}",
+			"OWN_LOCATION_UNNAMED": "该商品有自己的地点",
+			"NOTHING_ARRIVED": "请至少输入一件到货的商品",
+			"ALL_RECEIVED": "没有尚待到货的商品。",
+			"OUTCOME": {
+				"STOCK": "退回库存",
+				"WRITE_OFF": "报废",
+				"DAMAGED": "损坏"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "配送方式",
+			"CHOOSE_OPTION": "选择方式",
+			"TO": "退回至",
+			"TRACKING": "物流单号（可选）"
+		},
+		"CLAIMS": {
+			"TITLE": "索赔",
+			"ALL_CLAIMS": "所有索赔",
+			"EMPTY": "还没有索赔。客户反映订单问题时，索赔会显示在这里。",
+			"REPLACEMENT": "作为替换发出",
+			"REFUND_UNFINISHED": "退款已开始但未确认。完成退款不会重复付款。",
+			"FINISH_REFUND": "完成退款",
+			"CHECK_REFUND": "此索赔的退款已开始但未确认。请先核对款项是否已退回，再继续操作。此操作无法撤销。",
+			"TYPE": {
+				"REFUND": "退款",
+				"REPLACE": "更换"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "缺少商品",
+				"WRONG_ITEM": "商品错误",
+				"PRODUCTION_FAILURE": "生产缺陷",
+				"DAMAGED": "损坏",
+				"OTHER": "其他"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "客户将收到这笔金额，索赔随即关闭。",
+				"DONE": "索赔已批准，退款已记录。"
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "客户将收到替换商品。发出后请关闭索赔。",
+				"DONE": "索赔已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "客户不会因此索赔获得任何补偿。此操作无法撤销。",
+				"DONE": "索赔已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "索赔将被撤回。此操作无法撤销。",
+				"DONE": "索赔已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "替换商品已发出，没有其他待办事项。",
+				"DONE": "索赔已关闭。"
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "换货",
+			"ALL_EXCHANGES": "所有换货",
+			"EMPTY": "还没有换货。客户用商品换取其他商品时，换货会显示在这里。",
+			"GOODS_OUT": "待发出的商品",
+			"NO_GOODS_OUT": "尚未列出商品",
+			"NEEDS_ITEMS": "列出待发出的商品后即可批准。",
+			"NEEDS_RETURN": "关联到退回商品的退货后即可批准。",
+			"BACKORDER_YES": "稍后发货",
+			"BACKORDER_NO": "不等待",
+			"DIFFERENCE": {
+				"UNKNOWN": "批准后可知",
+				"NONE": "无",
+				"PAYS": "客户需付 {{ amount }}",
+				"GETS_BACK": "退还客户 {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "这会计算差价。收取或退还差价需另行处理。",
+				"DONE": "换货已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "商品不予更换。此操作无法撤销。",
+				"DONE": "换货已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "换货将被撤回。此操作无法撤销。",
+				"DONE": "换货已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "商品已退回，新商品已发出，没有其他待办事项。",
+				"DONE": "换货已关闭。"
+			}
+		},
+		"REASONS": {
+			"TITLE": "退货原因",
+			"HINT": "登记退货时可用的原因。停用的原因仍会保留在已使用它的退货上。",
+			"ADD": "添加原因",
+			"EMPTY": "还没有原因。先添加客户最常提到的原因。",
+			"OFFERED": "启用",
+			"NOT_OFFERED": "停用",
+			"EDIT_ONE": "编辑 {{ label }}",
+			"ACTIVATE_ONE": "启用 {{ label }}",
+			"DEACTIVATE_ONE": "停用 {{ label }}",
+			"ACTIVATED": "{{ label }}：现已启用。",
+			"DEACTIVATED": "{{ label }}：现已停用。",
+			"ADDED": "{{ label }}：已添加。",
+			"SAVED": "{{ label }}：已保存。",
+			"DIALOG_ADD": "添加退货原因",
+			"DIALOG_EDIT": "编辑退货原因",
+			"LABEL": "名称",
+			"LABEL_REQUIRED": "请输入名称",
+			"CODE_REQUIRED": "请输入代码",
+			"CODE_HINT": "报表按此代码对退货分组，之后无法更改。",
+			"PARENT": "属于",
+			"NO_PARENT": "没有上级原因",
+			"DESCRIPTION": "描述（可选）"
+		},
+		"NOTICE": {
+			"OFF": "退货功能在此已关闭。管理员可以在设置的“功能”中开启。",
+			"PERMISSION": "您无权访问此页面。请向管理员申请。",
+			"NOT_FOUND": "所选组织中没有此记录。",
+			"FAILED": "无法加载。"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "在此期间有人更改了该退货。页面现已显示其最新状态。请核对后重试。",
+			"IN_PROGRESS": "此更改仍在进行。请稍候再试。",
+			"REFUND_PERMISSION": "您无权退款。请向管理员申请该权限。",
+			"REFUND_UNAVAILABLE": "此处未设置付款，因此没有退款。",
+			"SHIPPING_UNAVAILABLE": "此处未设置配送，因此没有创建运单。",
+			"STOCK_UNAVAILABLE": "此处未设置库存，因此商品没有收货。",
+			"NOT_SAVED": "更改未完成。",
+			"UNCERTAIN": "出现错误，更改可能已完成，也可能没有。请返回核对后再重试。",
+			"NO_ANSWER": "没有收到答复，更改可能已完成，也可能没有。请先核对再重试。"
+		}
 	}
 }

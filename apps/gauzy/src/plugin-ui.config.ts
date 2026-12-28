@@ -10,6 +10,7 @@ import { AdminConsoleUiPlugin } from '@gauzy/plugin-admin-console-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
+import { ReturnsUiPlugin } from '@gauzy/plugin-returns-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -109,6 +110,10 @@ export const uiPluginConfig: PluginUiConfig = {
 		// shortcuts). The nav entries, the shortcuts and the chip appear only where the API serves the task views
 		// extensions (GAUZY_TASK_VIEWS_ENABLED=true); elsewhere (the default) the routes only say they are off.
 		TaskViewsUiPlugin,
+
+		// Sales → Returns (returns, claims, exchanges, return reasons). The entry and the routes answer only where
+		// FEATURE_RETURNS is on (off by default), for a person who may see returns, claims or exchanges.
+		ReturnsUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

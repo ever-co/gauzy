@@ -1,0 +1,184 @@
+<a class="back" data-test="back" [routerLink]="home">{{ 'RETURNS.DETAIL.ALL_RETURNS' | translate }}</a>
+
+<div role="status">
+	@if (page.outcomeKey(); as key) {
+		<div class="outcome" data-test="outcome">
+			{{ key | translate }}
+			@if (shipment(); as made) {
+				@if (made.trackingNumber) {
+					{{ 'RETURNS.DETAIL.TRACKING' | translate: { number: made.trackingNumber } }}
+				}
+				@if (labelUrl(); as url) {
+					<a data-test="label" target="_blank" rel="noopener noreferrer" [href]="url">{{
+						'RETURNS.DETAIL.LABEL' | translate
+					}}</a>
+				}
+			}
+		</div>
+	}
+</div>
+
+<ngx-returns-notice
+	[refusal]="page.read.refusal()"
+	[loading]="page.read.loading() && !page.read.answer()"
+	(retry)="page.load()"
+></ngx-returns-notice>
+
+@if (page.read.answer(); as record) {
+	<div class="page-header">
+		<div>
+			<h5 class="page-title">{{ record.number }}</h5>
+			<ngx-returns-status class="state" [status]="record.status"></ngx-returns-status>
+		</div>
+		@if (actions().length) {
+			<div class="actions" data-test="actions">
+				@for (action of actions(); track action) {
+					<button
+						nbButton
+						size="small"
+						type="button"
+						[status]="action === 'approve' || action === 'receive' ? 'primary' : 'basic'"
+						[attr.data-test]="'action-' + action"
+						(click)="start(action)"
+					>
+						{{ 'RETURNS.ACTIONS.' + action.toUpperCase() + '.BUTTON' | translate }}
+					</button>
+				}
+			</div>
+		}
+	</div>
+
+	<dl class="facts" data-test="facts">
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.ORDER' | translate }}</dt>
+			<dd data-test="order">{{ page.order()?.number ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.CUSTOMER' | translate }}</dt>
+			<dd data-test="customer">{{ page.order()?.customer ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.REASON' | translate }}</dt>
+			<dd data-test="reasons">{{ reasons(record) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.REFUND' | translate }}</dt>
+			<dd data-test="refund">{{ format.money(record.refundAmount, record.currency) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.LOCATION' | translate }}</dt>
+			<dd data-test="location">{{ record.warehouse?.name ?? '–' }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'RETURNS.FIELDS.REQUESTED_ON' | translate }}</dt>
+			<dd>{{ format.dateTime(record.requestedAt ?? record.createdAt) }}</dd>
+		</div>
+		@if (record.approvedAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.APPROVED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(record.approvedAt) }}</dd>
+			</div>
+		}
+		@if (record.receivedAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.RECEIVED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(record.receivedAt) }}</dd>
+			</div>
+		}
+		@if (record.canceledAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.CANCELED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(record.canceledAt) }}</dd>
+			</div>
+		}
+		@if (record.closedAt) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.CLOSED_ON' | translate }}</dt>
+				<dd>{{ format.dateTime(record.closedAt) }}</dd>
+			</div>
+		}
+		@if (record.claimId && canOpenClaims()) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.CLAIM' | translate }}</dt>
+				<dd>
+					<a data-test="claim" [routerLink]="[claims, record.claimId]">{{
+						'RETURNS.DETAIL.OPEN_CLAIM' | translate
+					}}</a>
+				</dd>
+			</div>
+		}
+		@if (record.exchangeId && canOpenExchanges()) {
+			<div>
+				<dt>{{ 'RETURNS.FIELDS.EXCHANGE' | translate }}</dt>
+				<dd>
+					<a data-test="exchange" [routerLink]="[exchanges, record.exchangeId]">{{
+						'RETURNS.DETAIL.OPEN_EXCHANGE' | translate
+					}}</a>
+				</dd>
+			</div>
+		}
+		@if (record.reason) {
+			<div class="wide">
+				<dt>{{ 'RETURNS.FIELDS.EXPLANATION' | translate }}</dt>
+				<dd data-test="explanation">{{ record.reason }}</dd>
+			</div>
+		}
+		@if (record.note) {
+			<div class="wide">
+				<dt>{{ 'RETURNS.FIELDS.NOTE' | translate }}</dt>
+				<dd data-test="note">{{ record.note }}</dd>
+			</div>
+		}
+	</dl>
+
+	<h6 class="section-title">{{ 'RETURNS.DETAIL.ITEMS' | translate }}</h6>
+	<div
+		class="table-panel"
+		role="region"
+		tabindex="0"
+		[class.busy]="page.read.loading()"
+		[attr.aria-label]="'RETURNS.DETAIL.ITEMS' | translate"
+	>
+		<table class="returns-table" data-test="lines">
+			<thead>
+				<tr>
+					<th scope="col">{{ 'RETURNS.FIELDS.ITEM' | translate }}</th>
+					<th scope="col">{{ 'RETURNS.FIELDS.REASON' | translate }}</th>
+					<th scope="col" class="num">{{ 'RETURNS.FIELDS.ASKED_BACK' | translate }}</th>
+					<th scope="col" class="num">{{ 'RETURNS.FIELDS.RECEIVED_SOUND' | translate }}</th>
+					<th scope="col" class="num">{{ 'RETURNS.FIELDS.RECEIVED_DAMAGED' | translate }}</th>
+					<th scope="col" class="num">{{ 'RETURNS.FIELDS.OUTSTANDING' | translate }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (line of record.lines; track line.id) {
+					@let named = page.item(line);
+					<tr [attr.data-test]="'line-' + line.id">
+						<th scope="row">
+							<span class="name">{{
+								named?.title ?? ('RETURNS.DETAIL.ITEM_NUMBER' | translate: { number: $index + 1 })
+							}}</span>
+							@if (named?.sku) {
+								<span class="sub">{{ named?.sku }}</span>
+							}
+							<span class="arrived" aria-hidden="true">
+								<span class="sound" [style.width]="share(line.receivedQuantity, line)"></span>
+								<span class="damaged" [style.width]="share(line.damagedQuantity, line)"></span>
+							</span>
+						</th>
+						<td class="words">
+							{{ lineReason(line) }}
+							@if (line.note) {
+								<span class="sub">{{ line.note }}</span>
+							}
+						</td>
+						<td class="num">{{ format.quantity(line.quantity) }}</td>
+						<td class="num">{{ format.quantity(line.receivedQuantity) }}</td>
+						<td class="num">{{ format.quantity(line.damagedQuantity) }}</td>
+						<td class="num">{{ outstanding(line) }}</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}

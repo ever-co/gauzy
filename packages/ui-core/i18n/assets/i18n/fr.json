@@ -9190,5 +9190,290 @@
 			"REPLAYED": "Rejouée",
 			"DISCARDED": "Abandonnée"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Retours",
+		"LOADING": "Chargement",
+		"LIST": {
+			"EMPTY": "Aucun retour pour l’instant. Un retour apparaît ici quand un client demande à renvoyer des articles.",
+			"PROGRESS": "{{ received }} sur {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "État",
+			"ANY": "Tous les états",
+			"NO_MATCH": "Rien dans cet état"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} sur {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Ouvert",
+			"REQUESTED": "Demandé",
+			"APPROVED": "Approuvé",
+			"PARTIALLY_RECEIVED": "Reçu en partie",
+			"RECEIVED": "Reçu",
+			"CLOSED": "Clos",
+			"REJECTED": "Refusé",
+			"CANCELED": "Annulé"
+		},
+		"FIELDS": {
+			"RETURN": "Retour",
+			"CLAIM": "Réclamation",
+			"EXCHANGE": "Échange",
+			"STATE": "État",
+			"ORDER": "Commande",
+			"CUSTOMER": "Client",
+			"REASON": "Motif",
+			"RECEIVED": "Reçu",
+			"REFUND": "Remboursement",
+			"LOCATION": "Emplacement",
+			"EXPLANATION": "Explication",
+			"NOTE": "Note",
+			"REQUESTED_ON": "Demandé le",
+			"APPROVED_ON": "Approuvé le",
+			"RECEIVED_ON": "Reçu le",
+			"CANCELED_ON": "Annulé le",
+			"CLOSED_ON": "Clos le",
+			"CREATED_ON": "Créé le",
+			"ITEM": "Article",
+			"ASKED_BACK": "À renvoyer",
+			"RECEIVED_SOUND": "Arrivé en bon état",
+			"RECEIVED_DAMAGED": "Arrivé endommagé",
+			"OUTSTANDING": "Encore attendu",
+			"PROBLEM": "Problème",
+			"ASKS_FOR": "Demande",
+			"QUANTITY": "Quantité",
+			"UNIT_PRICE": "Prix unitaire",
+			"GOING_OUT": "Part",
+			"COMING_BACK": "Revient avec",
+			"DIFFERENCE": "Différence de prix",
+			"BACKORDER": "En cas de rupture de stock",
+			"CODE": "Code",
+			"ACTIONS": "Actions"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Approuver",
+				"TITLE": "Approuver {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Refuser",
+				"TITLE": "Refuser {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Annuler",
+				"TITLE": "Annuler {{ number }}",
+				"CONFIRM": "Oui, annuler"
+			},
+			"CLOSE": {
+				"BUTTON": "Clore",
+				"TITLE": "Clore {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Réceptionner",
+				"TITLE": "Réceptionner les articles de {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Rembourser",
+				"TITLE": "Rembourser {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Créer l’envoi de retour",
+				"TITLE": "Envoi de retour pour {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Tous les retours",
+			"ITEMS": "Articles",
+			"ITEM_NUMBER": "Article {{ number }}",
+			"OPEN_CLAIM": "Ouvrir la réclamation",
+			"OPEN_EXCHANGE": "Ouvrir l’échange",
+			"TRACKING": "Numéro de suivi : {{ number }}.",
+			"LABEL": "Ouvrir l’étiquette d’expédition",
+			"APPROVE": {
+				"MESSAGE": "Le client peut renvoyer les articles et vous pourrez les réceptionner ici.",
+				"DONE": "Le retour est approuvé."
+			},
+			"REJECT": {
+				"MESSAGE": "Les articles ne sont pas repris. Cette action est irréversible.",
+				"DONE": "Le retour est refusé."
+			},
+			"CANCEL": {
+				"MESSAGE": "Les articles ne sont plus attendus. Cette action est irréversible.",
+				"DONE": "Le retour est annulé."
+			},
+			"CLOSE": {
+				"MESSAGE": "Tout est revenu. Un remboursement reste possible après la clôture.",
+				"MESSAGE_SHORT": "Tout n’est pas revenu (manquant : {{ missing }}). Après la clôture, plus rien ne peut être réceptionné. Un remboursement reste possible.",
+				"DONE": "Le retour est clos."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Comptez ce qui est arrivé et choisissez ce qu’il en advient.",
+				"DONE": "Les articles sont réceptionnés."
+			},
+			"REFUND": {
+				"MESSAGE": "Le client récupère ce montant. Il s’ajoute au remboursement du retour, actuellement {{ recorded }}.",
+				"DONE": "Le remboursement est enregistré."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Ceci crée l’envoi qui vous ramène les articles.",
+				"DONE": "L’envoi de retour est créé."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Montant",
+			"AMOUNT_REQUIRED": "Saisissez un montant supérieur à zéro, sans séparateur de milliers",
+			"NOTE": "Note (facultatif)",
+			"REASON": "Motif",
+			"REASON_OPTIONAL": "Motif (facultatif)",
+			"REASON_REQUIRED": "Saisissez un motif",
+			"REPLACES": "Ce texte remplace celui qui est enregistré : {{ text }}",
+			"REPEATS": "Réessayer ici est sans risque, car la même demande est envoyée. Pour modifier quelque chose, revenez en arrière et vérifiez d’abord.",
+			"ENDED": "Plus rien n’est envoyé d’ici. Revenez en arrière pour recommencer.",
+			"BACK": "Revenir",
+			"WORKING": "Enregistrement…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Encore attendu : {{ quantity }}",
+			"QUANTITY": "Arrivé",
+			"GOODS": "Ce qu’il en advient",
+			"TOO_MANY": "{{ quantity }} au plus peuvent être réceptionnés",
+			"NOT_A_QUANTITY": "Saisissez une quantité, par exemple 2",
+			"THOUSANDS": "Saisissez la quantité sans séparateur de milliers",
+			"MIXED_HINT": "Si une partie seulement d’un article est endommagée, réceptionnez d’abord ce qui est en bon état, puis le reste dans une seconde étape.",
+			"CHOOSE_LOCATION": "Choisissez un emplacement",
+			"LOCATION_REQUIRED": "Choisissez où les articles sont arrivés",
+			"NO_LOCATION": "Le retour n’indique aucun emplacement et vous n’en avez aucun à choisir. Demandez à la personne qui gère l’inventaire.",
+			"OWN_LOCATION": "Va à son propre emplacement : {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Va à un emplacement qui lui est propre",
+			"NOTHING_ARRIVED": "Saisissez au moins un article arrivé",
+			"ALL_RECEIVED": "Plus rien n’est attendu.",
+			"OUTCOME": {
+				"STOCK": "Remettre en stock",
+				"WRITE_OFF": "Passer en perte",
+				"DAMAGED": "Endommagé"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Option d’expédition",
+			"CHOOSE_OPTION": "Choisissez une option",
+			"TO": "Revient à",
+			"TRACKING": "Numéro de suivi (facultatif)"
+		},
+		"CLAIMS": {
+			"TITLE": "Réclamations",
+			"ALL_CLAIMS": "Toutes les réclamations",
+			"EMPTY": "Aucune réclamation pour l’instant. Une réclamation apparaît ici quand un client signale un problème avec une commande.",
+			"REPLACEMENT": "Envoyé en remplacement",
+			"REFUND_UNFINISHED": "Le remboursement a été lancé mais pas confirmé. Le terminer ne paie pas deux fois.",
+			"FINISH_REFUND": "Terminer le remboursement",
+			"CHECK_REFUND": "Un remboursement a été lancé pour cette réclamation mais pas confirmé. Vérifiez si l’argent a été rendu avant de continuer. Cette action est irréversible.",
+			"TYPE": {
+				"REFUND": "Remboursement",
+				"REPLACE": "Remplacement"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Article manquant",
+				"WRONG_ITEM": "Mauvais article",
+				"PRODUCTION_FAILURE": "Défaut de fabrication",
+				"DAMAGED": "Endommagé",
+				"OTHER": "Autre"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "Le client récupère ce montant et la réclamation est close.",
+				"DONE": "La réclamation est approuvée et le remboursement enregistré."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "Le client reçoit un remplacement. Clôturez la réclamation une fois qu’il est expédié.",
+				"DONE": "La réclamation est approuvée."
+			},
+			"REJECT": {
+				"MESSAGE": "Le client ne reçoit rien pour cette réclamation. Cette action est irréversible.",
+				"DONE": "La réclamation est refusée."
+			},
+			"CANCEL": {
+				"MESSAGE": "La réclamation est retirée. Cette action est irréversible.",
+				"DONE": "La réclamation est annulée."
+			},
+			"CLOSE": {
+				"MESSAGE": "Le remplacement est expédié et il ne reste rien à faire.",
+				"DONE": "La réclamation est close."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Échanges",
+			"ALL_EXCHANGES": "Tous les échanges",
+			"EMPTY": "Aucun échange pour l’instant. Un échange apparaît ici quand un client échange des articles contre d’autres.",
+			"GOODS_OUT": "Articles à expédier",
+			"NO_GOODS_OUT": "Aucun article indiqué pour l’instant",
+			"NEEDS_ITEMS": "Il pourra être approuvé une fois les articles à expédier indiqués.",
+			"NEEDS_RETURN": "Il pourra être approuvé une fois lié au retour qui ramène les articles.",
+			"BACKORDER_YES": "Envoyer plus tard",
+			"BACKORDER_NO": "Ne pas attendre",
+			"DIFFERENCE": {
+				"UNKNOWN": "Connue après approbation",
+				"NONE": "Aucune",
+				"PAYS": "Le client paie {{ amount }}",
+				"GETS_BACK": "Le client récupère {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "Ceci calcule la différence de prix. L’encaisser ou la rembourser est une étape à part.",
+				"DONE": "L’échange est approuvé."
+			},
+			"REJECT": {
+				"MESSAGE": "Les articles ne sont pas échangés. Cette action est irréversible.",
+				"DONE": "L’échange est refusé."
+			},
+			"CANCEL": {
+				"MESSAGE": "L’échange est retiré. Cette action est irréversible.",
+				"DONE": "L’échange est annulé."
+			},
+			"CLOSE": {
+				"MESSAGE": "Les articles sont revenus, les nouveaux sont expédiés et il ne reste rien à faire.",
+				"DONE": "L’échange est clos."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Motifs de retour",
+			"HINT": "Les motifs sous lesquels un retour peut être classé. Un motif inactif reste sur les retours qui le portent déjà.",
+			"ADD": "Ajouter un motif",
+			"EMPTY": "Aucun motif pour l’instant. Commencez par ceux que les clients donnent le plus souvent.",
+			"OFFERED": "Actif",
+			"NOT_OFFERED": "Inactif",
+			"EDIT_ONE": "Modifier {{ label }}",
+			"ACTIVATE_ONE": "Activer {{ label }}",
+			"DEACTIVATE_ONE": "Désactiver {{ label }}",
+			"ACTIVATED": "{{ label }} : maintenant actif.",
+			"DEACTIVATED": "{{ label }} : maintenant inactif.",
+			"ADDED": "{{ label }} : ajouté.",
+			"SAVED": "{{ label }} : enregistré.",
+			"DIALOG_ADD": "Ajouter un motif de retour",
+			"DIALOG_EDIT": "Modifier le motif de retour",
+			"LABEL": "Nom",
+			"LABEL_REQUIRED": "Saisissez un nom",
+			"CODE_REQUIRED": "Saisissez un code",
+			"CODE_HINT": "Les rapports regroupent les retours par ce code. Il ne peut plus être modifié ensuite.",
+			"PARENT": "Fait partie de",
+			"NO_PARENT": "Aucun autre motif",
+			"DESCRIPTION": "Description (facultatif)"
+		},
+		"NOTICE": {
+			"OFF": "Les retours sont désactivés ici. Un administrateur peut les activer dans les paramètres, sous Fonctionnalités.",
+			"PERMISSION": "Vous n’avez pas accès à cette page. Demandez-le à un administrateur.",
+			"NOT_FOUND": "Cet élément n’existe pas dans l’organisation sélectionnée.",
+			"FAILED": "Le chargement a échoué."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Quelqu’un a modifié ce retour entre-temps. La page montre maintenant son dernier état. Vérifiez-le et réessayez.",
+			"IN_PROGRESS": "Cette modification est encore en cours. Attendez un instant et réessayez.",
+			"REFUND_PERMISSION": "Vous n’êtes pas autorisé à rembourser. Demandez cette autorisation à un administrateur.",
+			"REFUND_UNAVAILABLE": "Les paiements ne sont pas configurés ici, aucun argent n’a donc été remboursé.",
+			"SHIPPING_UNAVAILABLE": "L’expédition n’est pas configurée ici, aucun envoi n’a donc été créé.",
+			"STOCK_UNAVAILABLE": "L’inventaire n’est pas configuré ici, les articles n’ont donc pas été réceptionnés.",
+			"NOT_SAVED": "La modification n’a pas été effectuée.",
+			"UNCERTAIN": "Une erreur s’est produite : la modification a peut-être été effectuée, ou non. Revenez en arrière et vérifiez avant de réessayer.",
+			"NO_ANSWER": "Il n’y a pas eu de réponse : la modification a peut-être été effectuée, ou non. Vérifiez avant de réessayer."
+		}
 	}
 }

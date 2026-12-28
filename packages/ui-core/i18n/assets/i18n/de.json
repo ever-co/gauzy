@@ -9189,5 +9189,290 @@
 			"REPLAYED": "Wiederholt",
 			"DISCARDED": "Verworfen"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Retouren",
+		"LOADING": "Wird geladen",
+		"LIST": {
+			"EMPTY": "Noch keine Retouren. Eine Retoure erscheint hier, wenn ein Kunde Ware zurückschicken möchte.",
+			"PROGRESS": "{{ received }} von {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Status",
+			"ANY": "Jeder Status",
+			"NO_MATCH": "Nichts in diesem Status"
+		},
+		"PAGER": {
+			"LABEL": "Seiten",
+			"RANGE": "{{ from }}–{{ to }} von {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Offen",
+			"REQUESTED": "Angefragt",
+			"APPROVED": "Genehmigt",
+			"PARTIALLY_RECEIVED": "Teilweise eingegangen",
+			"RECEIVED": "Eingegangen",
+			"CLOSED": "Abgeschlossen",
+			"REJECTED": "Abgelehnt",
+			"CANCELED": "Storniert"
+		},
+		"FIELDS": {
+			"RETURN": "Retoure",
+			"CLAIM": "Reklamation",
+			"EXCHANGE": "Umtausch",
+			"STATE": "Status",
+			"ORDER": "Bestellung",
+			"CUSTOMER": "Kunde",
+			"REASON": "Grund",
+			"RECEIVED": "Eingegangen",
+			"REFUND": "Erstattung",
+			"LOCATION": "Standort",
+			"EXPLANATION": "Erläuterung",
+			"NOTE": "Notiz",
+			"REQUESTED_ON": "Angefragt am",
+			"APPROVED_ON": "Genehmigt am",
+			"RECEIVED_ON": "Eingegangen am",
+			"CANCELED_ON": "Storniert am",
+			"CLOSED_ON": "Abgeschlossen am",
+			"CREATED_ON": "Erstellt am",
+			"ITEM": "Artikel",
+			"ASKED_BACK": "Soll zurückkommen",
+			"RECEIVED_SOUND": "Unversehrt eingegangen",
+			"RECEIVED_DAMAGED": "Beschädigt eingegangen",
+			"OUTSTANDING": "Noch erwartet",
+			"PROBLEM": "Problem",
+			"ASKS_FOR": "Wunsch",
+			"QUANTITY": "Menge",
+			"UNIT_PRICE": "Stückpreis",
+			"GOING_OUT": "Geht raus",
+			"COMING_BACK": "Kommt zurück mit",
+			"DIFFERENCE": "Preisdifferenz",
+			"BACKORDER": "Wenn nicht auf Lager",
+			"CODE": "Code",
+			"ACTIONS": "Aktionen"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Genehmigen",
+				"TITLE": "{{ number }} genehmigen"
+			},
+			"REJECT": {
+				"BUTTON": "Ablehnen",
+				"TITLE": "{{ number }} ablehnen"
+			},
+			"CANCEL": {
+				"BUTTON": "Stornieren",
+				"TITLE": "{{ number }} stornieren",
+				"CONFIRM": "Ja, stornieren"
+			},
+			"CLOSE": {
+				"BUTTON": "Abschließen",
+				"TITLE": "{{ number }} abschließen"
+			},
+			"RECEIVE": {
+				"BUTTON": "Ware annehmen",
+				"TITLE": "Ware von {{ number }} annehmen"
+			},
+			"REFUND": {
+				"BUTTON": "Erstatten",
+				"TITLE": "{{ number }} erstatten"
+			},
+			"SHIPPING": {
+				"BUTTON": "Rücksendung anlegen",
+				"TITLE": "Rücksendung für {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Alle Retouren",
+			"ITEMS": "Artikel",
+			"ITEM_NUMBER": "Artikel {{ number }}",
+			"OPEN_CLAIM": "Reklamation öffnen",
+			"OPEN_EXCHANGE": "Umtausch öffnen",
+			"TRACKING": "Sendungsnummer: {{ number }}.",
+			"LABEL": "Versandetikett öffnen",
+			"APPROVE": {
+				"MESSAGE": "Der Kunde darf die Ware zurückschicken, und Sie können sie hier annehmen.",
+				"DONE": "Die Retoure ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Die Ware wird nicht zurückgenommen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Retoure ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Die Ware wird nicht mehr erwartet. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Retoure ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Alles ist zurückgekommen. Eine Erstattung ist auch nach dem Abschluss möglich.",
+				"MESSAGE_SHORT": "Nicht alles ist zurückgekommen (es fehlen: {{ missing }}). Nach dem Abschluss kann nichts mehr angenommen werden. Eine Erstattung ist weiterhin möglich.",
+				"DONE": "Die Retoure ist abgeschlossen."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Zählen Sie, was angekommen ist, und wählen Sie, was damit geschieht.",
+				"DONE": "Die Ware ist angenommen."
+			},
+			"REFUND": {
+				"MESSAGE": "Der Kunde erhält diesen Betrag zurück. Er wird zur Erstattung der Retoure addiert, derzeit {{ recorded }}.",
+				"DONE": "Die Erstattung ist erfasst."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Damit wird die Sendung angelegt, mit der die Ware zu Ihnen zurückkommt.",
+				"DONE": "Die Rücksendung ist angelegt."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Betrag",
+			"AMOUNT_REQUIRED": "Geben Sie einen Betrag über null ein, ohne Tausendertrennzeichen",
+			"NOTE": "Notiz (optional)",
+			"REASON": "Grund",
+			"REASON_OPTIONAL": "Grund (optional)",
+			"REASON_REQUIRED": "Geben Sie einen Grund ein",
+			"REPLACES": "Das ersetzt den bisherigen Eintrag: {{ text }}",
+			"REPEATS": "Ein neuer Versuch ist hier sicher, denn er sendet dieselbe Anfrage. Um etwas zu ändern, gehen Sie zurück und prüfen Sie zuerst.",
+			"ENDED": "Von hier wird nichts mehr gesendet. Gehen Sie zurück, um neu zu beginnen.",
+			"BACK": "Zurück",
+			"WORKING": "Wird gespeichert…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Noch erwartet: {{ quantity }}",
+			"QUANTITY": "Angekommen",
+			"GOODS": "Was geschieht damit",
+			"TOO_MANY": "Höchstens {{ quantity }} können angenommen werden",
+			"NOT_A_QUANTITY": "Geben Sie eine Menge ein, zum Beispiel 2",
+			"THOUSANDS": "Geben Sie die Menge ohne Tausendertrennzeichen ein",
+			"MIXED_HINT": "Ist nur ein Teil eines Artikels beschädigt, nehmen Sie zuerst die unversehrten an und die beschädigten in einem zweiten Schritt.",
+			"CHOOSE_LOCATION": "Standort wählen",
+			"LOCATION_REQUIRED": "Wählen Sie, wo die Ware angekommen ist",
+			"NO_LOCATION": "Die Retoure nennt keinen Standort, und es steht Ihnen keiner zur Auswahl. Fragen Sie jemanden, der das Inventar verwaltet.",
+			"OWN_LOCATION": "Geht an den eigenen Standort: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Geht an einen eigenen Standort",
+			"NOTHING_ARRIVED": "Geben Sie mindestens einen angekommenen Artikel ein",
+			"ALL_RECEIVED": "Es wird nichts mehr erwartet.",
+			"OUTCOME": {
+				"STOCK": "Zurück ins Lager",
+				"WRITE_OFF": "Abschreiben",
+				"DAMAGED": "Beschädigt"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Versandart",
+			"CHOOSE_OPTION": "Versandart wählen",
+			"TO": "Geht zurück an",
+			"TRACKING": "Sendungsnummer (optional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reklamationen",
+			"ALL_CLAIMS": "Alle Reklamationen",
+			"EMPTY": "Noch keine Reklamationen. Eine Reklamation erscheint hier, wenn ein Kunde ein Problem mit einer Bestellung meldet.",
+			"REPLACEMENT": "Als Ersatz verschickt",
+			"REFUND_UNFINISHED": "Die Erstattung wurde begonnen, aber nicht bestätigt. Beim Abschließen wird nicht doppelt gezahlt.",
+			"FINISH_REFUND": "Erstattung abschließen",
+			"CHECK_REFUND": "Für diese Reklamation wurde eine Erstattung begonnen, aber nicht bestätigt. Prüfen Sie, ob das Geld zurückgezahlt wurde, bevor Sie fortfahren. Das lässt sich nicht rückgängig machen.",
+			"TYPE": {
+				"REFUND": "Geld zurück",
+				"REPLACE": "Ersatz"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Fehlender Artikel",
+				"WRONG_ITEM": "Falscher Artikel",
+				"PRODUCTION_FAILURE": "Produktionsfehler",
+				"DAMAGED": "Beschädigt",
+				"OTHER": "Sonstiges"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "Der Kunde erhält diesen Betrag zurück, und die Reklamation wird abgeschlossen.",
+				"DONE": "Die Reklamation ist genehmigt und die Erstattung erfasst."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "Der Kunde erhält Ersatz. Schließen Sie die Reklamation ab, sobald er verschickt ist.",
+				"DONE": "Die Reklamation ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Der Kunde erhält für diese Reklamation nichts. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Reklamation ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Die Reklamation wird zurückgezogen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Die Reklamation ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Der Ersatz ist verschickt, und es bleibt nichts mehr zu tun.",
+				"DONE": "Die Reklamation ist abgeschlossen."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Umtausche",
+			"ALL_EXCHANGES": "Alle Umtausche",
+			"EMPTY": "Noch keine Umtausche. Ein Umtausch erscheint hier, wenn ein Kunde Ware gegen andere tauscht.",
+			"GOODS_OUT": "Ware, die rausgeht",
+			"NO_GOODS_OUT": "Noch keine Ware eingetragen",
+			"NEEDS_ITEMS": "Er kann genehmigt werden, sobald die ausgehende Ware eingetragen ist.",
+			"NEEDS_RETURN": "Er kann genehmigt werden, sobald er mit der Retoure verknüpft ist, mit der die Ware zurückkommt.",
+			"BACKORDER_YES": "Später verschicken",
+			"BACKORDER_NO": "Nicht darauf warten",
+			"DIFFERENCE": {
+				"UNKNOWN": "Nach der Genehmigung bekannt",
+				"NONE": "Keine",
+				"PAYS": "Kunde zahlt {{ amount }}",
+				"GETS_BACK": "Kunde erhält {{ amount }} zurück"
+			},
+			"APPROVE": {
+				"MESSAGE": "Damit wird die Preisdifferenz berechnet. Sie einzuziehen oder auszuzahlen ist ein eigener Schritt.",
+				"DONE": "Der Umtausch ist genehmigt."
+			},
+			"REJECT": {
+				"MESSAGE": "Die Ware wird nicht umgetauscht. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Der Umtausch ist abgelehnt."
+			},
+			"CANCEL": {
+				"MESSAGE": "Der Umtausch wird zurückgezogen. Das lässt sich nicht rückgängig machen.",
+				"DONE": "Der Umtausch ist storniert."
+			},
+			"CLOSE": {
+				"MESSAGE": "Die Ware ist zurück, die neue ist verschickt, und es bleibt nichts mehr zu tun.",
+				"DONE": "Der Umtausch ist abgeschlossen."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Retourengründe",
+			"HINT": "Die Gründe, unter denen eine Retoure erfasst werden kann. Ein inaktiver Grund bleibt auf den Retouren, die ihn schon nennen.",
+			"ADD": "Grund hinzufügen",
+			"EMPTY": "Noch keine Gründe. Beginnen Sie mit denen, die Kunden am häufigsten nennen.",
+			"OFFERED": "Aktiv",
+			"NOT_OFFERED": "Inaktiv",
+			"EDIT_ONE": "{{ label }} bearbeiten",
+			"ACTIVATE_ONE": "{{ label }} aktivieren",
+			"DEACTIVATE_ONE": "{{ label }} deaktivieren",
+			"ACTIVATED": "{{ label }}: jetzt aktiv.",
+			"DEACTIVATED": "{{ label }}: jetzt inaktiv.",
+			"ADDED": "{{ label }}: hinzugefügt.",
+			"SAVED": "{{ label }}: gespeichert.",
+			"DIALOG_ADD": "Retourengrund hinzufügen",
+			"DIALOG_EDIT": "Retourengrund bearbeiten",
+			"LABEL": "Name",
+			"LABEL_REQUIRED": "Geben Sie einen Namen ein",
+			"CODE_REQUIRED": "Geben Sie einen Code ein",
+			"CODE_HINT": "Berichte fassen Retouren nach diesem Code zusammen. Er lässt sich später nicht ändern.",
+			"PARENT": "Teil von",
+			"NO_PARENT": "Kein anderer Grund",
+			"DESCRIPTION": "Beschreibung (optional)"
+		},
+		"NOTICE": {
+			"OFF": "Retouren sind hier ausgeschaltet. Ein Administrator kann sie in den Einstellungen unter Funktionen einschalten.",
+			"PERMISSION": "Sie haben keinen Zugriff auf diese Seite. Fragen Sie einen Administrator danach.",
+			"NOT_FOUND": "Dieser Eintrag existiert in der gewählten Organisation nicht.",
+			"FAILED": "Das konnte nicht geladen werden."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Jemand hat diese Retoure inzwischen geändert. Die Seite zeigt jetzt den neuesten Stand. Prüfen Sie ihn und versuchen Sie es erneut.",
+			"IN_PROGRESS": "Diese Änderung läuft noch. Warten Sie einen Moment und versuchen Sie es erneut.",
+			"REFUND_PERMISSION": "Sie dürfen keine Erstattungen geben. Fragen Sie einen Administrator nach dieser Berechtigung.",
+			"REFUND_UNAVAILABLE": "Zahlungen sind hier nicht eingerichtet, daher wurde kein Geld erstattet.",
+			"SHIPPING_UNAVAILABLE": "Der Versand ist hier nicht eingerichtet, daher wurde keine Sendung angelegt.",
+			"STOCK_UNAVAILABLE": "Das Inventar ist hier nicht eingerichtet, daher wurde die Ware nicht angenommen.",
+			"NOT_SAVED": "Die Änderung wurde nicht vorgenommen.",
+			"UNCERTAIN": "Es ist ein Fehler aufgetreten, die Änderung könnte also vorgenommen worden sein oder nicht. Gehen Sie zurück und prüfen Sie das, bevor Sie es erneut versuchen.",
+			"NO_ANSWER": "Es kam keine Antwort, die Änderung könnte also vorgenommen worden sein oder nicht. Prüfen Sie das, bevor Sie es erneut versuchen."
+		}
 	}
 }

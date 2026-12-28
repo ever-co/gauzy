@@ -9192,5 +9192,290 @@
 			"REPLAYED": "Ponowione",
 			"DISCARDED": "Odrzucone"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Zwroty",
+		"LOADING": "Wczytywanie",
+		"LIST": {
+			"EMPTY": "Nie ma jeszcze zwrotów. Zwrot pojawi się tutaj, gdy klient poprosi o odesłanie towaru.",
+			"PROGRESS": "{{ received }} z {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Stan",
+			"ANY": "Dowolny stan",
+			"NO_MATCH": "Nic w tym stanie"
+		},
+		"PAGER": {
+			"LABEL": "Strony",
+			"RANGE": "{{ from }}–{{ to }} z {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Otwarte",
+			"REQUESTED": "Zgłoszone",
+			"APPROVED": "Zatwierdzone",
+			"PARTIALLY_RECEIVED": "Częściowo przyjęte",
+			"RECEIVED": "Przyjęte",
+			"CLOSED": "Zamknięte",
+			"REJECTED": "Odrzucone",
+			"CANCELED": "Anulowane"
+		},
+		"FIELDS": {
+			"RETURN": "Zwrot",
+			"CLAIM": "Reklamacja",
+			"EXCHANGE": "Wymiana",
+			"STATE": "Stan",
+			"ORDER": "Zamówienie",
+			"CUSTOMER": "Klient",
+			"REASON": "Powód",
+			"RECEIVED": "Przyjęto",
+			"REFUND": "Zwrot pieniędzy",
+			"LOCATION": "Miejsce",
+			"EXPLANATION": "Wyjaśnienie",
+			"NOTE": "Notatka",
+			"REQUESTED_ON": "Data zgłoszenia",
+			"APPROVED_ON": "Data zatwierdzenia",
+			"RECEIVED_ON": "Data przyjęcia",
+			"CANCELED_ON": "Data anulowania",
+			"CLOSED_ON": "Data zamknięcia",
+			"CREATED_ON": "Data utworzenia",
+			"ITEM": "Pozycja",
+			"ASKED_BACK": "Do zwrotu",
+			"RECEIVED_SOUND": "Przyszło całe",
+			"RECEIVED_DAMAGED": "Przyszło uszkodzone",
+			"OUTSTANDING": "Jeszcze oczekiwane",
+			"PROBLEM": "Problem",
+			"ASKS_FOR": "Oczekuje",
+			"QUANTITY": "Ilość",
+			"UNIT_PRICE": "Cena jednostkowa",
+			"GOING_OUT": "Do wysłania",
+			"COMING_BACK": "Wraca ze zwrotem",
+			"DIFFERENCE": "Różnica w cenie",
+			"BACKORDER": "Gdy brak w magazynie",
+			"CODE": "Kod",
+			"ACTIONS": "Czynności"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Zatwierdź",
+				"TITLE": "Zatwierdź {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Odrzuć",
+				"TITLE": "Odrzuć {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Anuluj",
+				"TITLE": "Anuluj {{ number }}",
+				"CONFIRM": "Tak, anuluj"
+			},
+			"CLOSE": {
+				"BUTTON": "Zamknij",
+				"TITLE": "Zamknij {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Przyjmij towar",
+				"TITLE": "Przyjmij towar z {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Zwróć pieniądze",
+				"TITLE": "Zwróć pieniądze za {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Utwórz przesyłkę zwrotną",
+				"TITLE": "Przesyłka zwrotna do {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Wszystkie zwroty",
+			"ITEMS": "Pozycje",
+			"ITEM_NUMBER": "Pozycja {{ number }}",
+			"OPEN_CLAIM": "Otwórz reklamację",
+			"OPEN_EXCHANGE": "Otwórz wymianę",
+			"TRACKING": "Numer przesyłki: {{ number }}.",
+			"LABEL": "Otwórz etykietę wysyłkową",
+			"APPROVE": {
+				"MESSAGE": "Klient może odesłać towar, a Ty możesz go tutaj przyjąć.",
+				"DONE": "Zwrot jest zatwierdzony."
+			},
+			"REJECT": {
+				"MESSAGE": "Towar nie zostanie przyjęty z powrotem. Tego nie można cofnąć.",
+				"DONE": "Zwrot jest odrzucony."
+			},
+			"CANCEL": {
+				"MESSAGE": "Towar nie jest już oczekiwany. Tego nie można cofnąć.",
+				"DONE": "Zwrot jest anulowany."
+			},
+			"CLOSE": {
+				"MESSAGE": "Wszystko wróciło. Po zamknięciu nadal można zwrócić pieniądze.",
+				"MESSAGE_SHORT": "Nie wszystko wróciło (brakuje: {{ missing }}). Po zamknięciu nic więcej nie będzie można przyjąć. Nadal można zwrócić pieniądze.",
+				"DONE": "Zwrot jest zamknięty."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Policz, co przyszło, i wybierz, co się z tym stanie.",
+				"DONE": "Towar jest przyjęty."
+			},
+			"REFUND": {
+				"MESSAGE": "Klient otrzyma tę kwotę z powrotem. Zostanie dodana do kwoty zapisanej na zwrocie, teraz {{ recorded }}.",
+				"DONE": "Zwrot pieniędzy jest zapisany."
+			},
+			"SHIPPING": {
+				"MESSAGE": "To utworzy przesyłkę, którą towar wróci do Ciebie.",
+				"DONE": "Przesyłka zwrotna jest utworzona."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Kwota",
+			"AMOUNT_REQUIRED": "Podaj kwotę większą od zera, bez separatorów tysięcy",
+			"NOTE": "Notatka (opcjonalnie)",
+			"REASON": "Powód",
+			"REASON_OPTIONAL": "Powód (opcjonalnie)",
+			"REASON_REQUIRED": "Podaj powód",
+			"REPLACES": "To zastąpi obecny zapis: {{ text }}",
+			"REPEATS": "Ponowienie próby jest tu bezpieczne, bo wysyła to samo żądanie. Aby coś zmienić, wróć i najpierw sprawdź.",
+			"ENDED": "Stąd nic więcej nie zostanie wysłane. Wróć, aby zacząć od nowa.",
+			"BACK": "Wróć",
+			"WORKING": "Zapisywanie…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Jeszcze oczekiwane: {{ quantity }}",
+			"QUANTITY": "Przyszło",
+			"GOODS": "Co się z tym stanie",
+			"TOO_MANY": "Można przyjąć najwyżej {{ quantity }}",
+			"NOT_A_QUANTITY": "Podaj ilość, na przykład 2",
+			"THOUSANDS": "Podaj ilość bez separatorów tysięcy",
+			"MIXED_HINT": "Jeśli tylko część sztuk jest uszkodzona, przyjmij najpierw całe, a uszkodzone w drugim kroku.",
+			"CHOOSE_LOCATION": "Wybierz miejsce",
+			"LOCATION_REQUIRED": "Wybierz, gdzie przyszedł towar",
+			"NO_LOCATION": "Zwrot nie wskazuje miejsca i nie ma żadnego, które możesz wybrać. Zapytaj osobę, która zarządza magazynem.",
+			"OWN_LOCATION": "Trafia do własnego miejsca: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Trafia do własnego miejsca",
+			"NOTHING_ARRIVED": "Podaj co najmniej jedną pozycję, która przyszła",
+			"ALL_RECEIVED": "Nic więcej nie jest oczekiwane.",
+			"OUTCOME": {
+				"STOCK": "Z powrotem do magazynu",
+				"WRITE_OFF": "Spisz na straty",
+				"DAMAGED": "Uszkodzone"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Sposób wysyłki",
+			"CHOOSE_OPTION": "Wybierz sposób",
+			"TO": "Wraca do",
+			"TRACKING": "Numer przesyłki (opcjonalnie)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reklamacje",
+			"ALL_CLAIMS": "Wszystkie reklamacje",
+			"EMPTY": "Nie ma jeszcze reklamacji. Reklamacja pojawi się tutaj, gdy klient zgłosi problem z zamówieniem.",
+			"REPLACEMENT": "Wysłane w zamian",
+			"REFUND_UNFINISHED": "Zwrot pieniędzy rozpoczęto, ale nie potwierdzono. Dokończenie nie wypłaci ich dwa razy.",
+			"FINISH_REFUND": "Dokończ zwrot pieniędzy",
+			"CHECK_REFUND": "Dla tej reklamacji rozpoczęto zwrot pieniędzy, ale go nie potwierdzono. Sprawdź, czy pieniądze zostały zwrócone, zanim przejdziesz dalej. Tego nie można cofnąć.",
+			"TYPE": {
+				"REFUND": "Zwrot pieniędzy",
+				"REPLACE": "Wymiana na nowy"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Brakujący towar",
+				"WRONG_ITEM": "Niewłaściwy towar",
+				"PRODUCTION_FAILURE": "Wada produkcyjna",
+				"DAMAGED": "Uszkodzone",
+				"OTHER": "Inny"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "Klient otrzyma tę kwotę z powrotem, a reklamacja zostanie zamknięta.",
+				"DONE": "Reklamacja jest zatwierdzona, a zwrot pieniędzy zapisany."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "Klient otrzyma towar w zamian. Zamknij reklamację, gdy zostanie wysłany.",
+				"DONE": "Reklamacja jest zatwierdzona."
+			},
+			"REJECT": {
+				"MESSAGE": "Klient nic nie otrzyma za tę reklamację. Tego nie można cofnąć.",
+				"DONE": "Reklamacja jest odrzucona."
+			},
+			"CANCEL": {
+				"MESSAGE": "Reklamacja zostanie wycofana. Tego nie można cofnąć.",
+				"DONE": "Reklamacja jest anulowana."
+			},
+			"CLOSE": {
+				"MESSAGE": "Towar w zamian jest wysłany i nic więcej nie trzeba robić.",
+				"DONE": "Reklamacja jest zamknięta."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Wymiany",
+			"ALL_EXCHANGES": "Wszystkie wymiany",
+			"EMPTY": "Nie ma jeszcze wymian. Wymiana pojawi się tutaj, gdy klient zamieni towar na inny.",
+			"GOODS_OUT": "Towar do wysłania",
+			"NO_GOODS_OUT": "Nie podano jeszcze towaru",
+			"NEEDS_ITEMS": "Wymianę można zatwierdzić, gdy będzie podany towar do wysłania.",
+			"NEEDS_RETURN": "Wymianę można zatwierdzić, gdy będzie powiązana ze zwrotem, z którym wraca towar.",
+			"BACKORDER_YES": "Wyślij później",
+			"BACKORDER_NO": "Nie czekaj",
+			"DIFFERENCE": {
+				"UNKNOWN": "Znana po zatwierdzeniu",
+				"NONE": "Brak",
+				"PAYS": "Klient dopłaca {{ amount }}",
+				"GETS_BACK": "Klient otrzymuje z powrotem {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "To obliczy różnicę w cenie. Jej pobranie lub zwrot to osobny krok.",
+				"DONE": "Wymiana jest zatwierdzona."
+			},
+			"REJECT": {
+				"MESSAGE": "Towar nie zostanie wymieniony. Tego nie można cofnąć.",
+				"DONE": "Wymiana jest odrzucona."
+			},
+			"CANCEL": {
+				"MESSAGE": "Wymiana zostanie wycofana. Tego nie można cofnąć.",
+				"DONE": "Wymiana jest anulowana."
+			},
+			"CLOSE": {
+				"MESSAGE": "Towar wrócił, nowy jest wysłany i nic więcej nie trzeba robić.",
+				"DONE": "Wymiana jest zamknięta."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Powody zwrotów",
+			"HINT": "Powody, z którymi można zapisać zwrot. Nieaktywny powód pozostaje na zwrotach, które już go podają.",
+			"ADD": "Dodaj powód",
+			"EMPTY": "Nie ma jeszcze powodów. Zacznij od tych, które klienci podają najczęściej.",
+			"OFFERED": "Aktywny",
+			"NOT_OFFERED": "Nieaktywny",
+			"EDIT_ONE": "Edytuj: {{ label }}",
+			"ACTIVATE_ONE": "Aktywuj: {{ label }}",
+			"DEACTIVATE_ONE": "Dezaktywuj: {{ label }}",
+			"ACTIVATED": "{{ label }}: teraz aktywny.",
+			"DEACTIVATED": "{{ label }}: teraz nieaktywny.",
+			"ADDED": "{{ label }}: dodano.",
+			"SAVED": "{{ label }}: zapisano.",
+			"DIALOG_ADD": "Dodaj powód zwrotu",
+			"DIALOG_EDIT": "Edytuj powód zwrotu",
+			"LABEL": "Nazwa",
+			"LABEL_REQUIRED": "Podaj nazwę",
+			"CODE_REQUIRED": "Podaj kod",
+			"CODE_HINT": "Raporty grupują zwroty według tego kodu. Później nie można go zmienić.",
+			"PARENT": "Część powodu",
+			"NO_PARENT": "Żaden inny powód",
+			"DESCRIPTION": "Opis (opcjonalnie)"
+		},
+		"NOTICE": {
+			"OFF": "Zwroty są tutaj wyłączone. Administrator może je włączyć w ustawieniach, w sekcji Funkcje.",
+			"PERMISSION": "Nie masz dostępu do tej strony. Poproś o niego administratora.",
+			"NOT_FOUND": "Ten wpis nie istnieje w wybranej organizacji.",
+			"FAILED": "Nie udało się wczytać danych."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Ktoś w międzyczasie zmienił ten zwrot. Strona pokazuje teraz jego najnowszy stan. Sprawdź go i spróbuj ponownie.",
+			"IN_PROGRESS": "Ta zmiana jest jeszcze w toku. Odczekaj chwilę i spróbuj ponownie.",
+			"REFUND_PERMISSION": "Nie możesz zwracać pieniędzy. Poproś administratora o to uprawnienie.",
+			"REFUND_UNAVAILABLE": "Płatności nie są tutaj skonfigurowane, więc nie zwrócono pieniędzy.",
+			"SHIPPING_UNAVAILABLE": "Wysyłka nie jest tutaj skonfigurowana, więc nie utworzono przesyłki.",
+			"STOCK_UNAVAILABLE": "Magazyn nie jest tutaj skonfigurowany, więc towar nie został przyjęty.",
+			"NOT_SAVED": "Zmiana nie została wprowadzona.",
+			"UNCERTAIN": "Coś poszło nie tak, więc nie wiadomo, czy zmiana została wprowadzona. Wróć i sprawdź to, zanim spróbujesz ponownie.",
+			"NO_ANSWER": "Nie było odpowiedzi, więc nie wiadomo, czy zmiana została wprowadzona. Sprawdź to, zanim spróbujesz ponownie."
+		}
 	}
 }

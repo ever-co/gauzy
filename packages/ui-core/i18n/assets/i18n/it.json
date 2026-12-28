@@ -9193,5 +9193,290 @@
 			"REPLAYED": "Rieseguito",
 			"DISCARDED": "Scartato"
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Resi",
+		"LOADING": "Caricamento",
+		"LIST": {
+			"EMPTY": "Ancora nessun reso. Un reso compare qui quando un cliente chiede di restituire della merce.",
+			"PROGRESS": "{{ received }} di {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Stato",
+			"ANY": "Qualsiasi stato",
+			"NO_MATCH": "Niente in questo stato"
+		},
+		"PAGER": {
+			"LABEL": "Pagine",
+			"RANGE": "{{ from }}–{{ to }} di {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Aperto",
+			"REQUESTED": "Richiesto",
+			"APPROVED": "Approvato",
+			"PARTIALLY_RECEIVED": "Ricevuto in parte",
+			"RECEIVED": "Ricevuto",
+			"CLOSED": "Chiuso",
+			"REJECTED": "Rifiutato",
+			"CANCELED": "Annullato"
+		},
+		"FIELDS": {
+			"RETURN": "Reso",
+			"CLAIM": "Reclamo",
+			"EXCHANGE": "Cambio",
+			"STATE": "Stato",
+			"ORDER": "Ordine",
+			"CUSTOMER": "Cliente",
+			"REASON": "Motivo",
+			"RECEIVED": "Ricevuto",
+			"REFUND": "Rimborso",
+			"LOCATION": "Sede",
+			"EXPLANATION": "Spiegazione",
+			"NOTE": "Nota",
+			"REQUESTED_ON": "Richiesto il",
+			"APPROVED_ON": "Approvato il",
+			"RECEIVED_ON": "Ricevuto il",
+			"CANCELED_ON": "Annullato il",
+			"CLOSED_ON": "Chiuso il",
+			"CREATED_ON": "Creato il",
+			"ITEM": "Articolo",
+			"ASKED_BACK": "Da restituire",
+			"RECEIVED_SOUND": "Arrivato integro",
+			"RECEIVED_DAMAGED": "Arrivato danneggiato",
+			"OUTSTANDING": "Ancora atteso",
+			"PROBLEM": "Problema",
+			"ASKS_FOR": "Chiede",
+			"QUANTITY": "Quantità",
+			"UNIT_PRICE": "Prezzo unitario",
+			"GOING_OUT": "In uscita",
+			"COMING_BACK": "Torna con",
+			"DIFFERENCE": "Differenza di prezzo",
+			"BACKORDER": "Se non disponibile",
+			"CODE": "Codice",
+			"ACTIONS": "Azioni"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Approva",
+				"TITLE": "Approva {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Rifiuta",
+				"TITLE": "Rifiuta {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Annulla",
+				"TITLE": "Annulla {{ number }}",
+				"CONFIRM": "Sì, annulla"
+			},
+			"CLOSE": {
+				"BUTTON": "Chiudi",
+				"TITLE": "Chiudi {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Ricevi la merce",
+				"TITLE": "Ricevi la merce di {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Rimborsa",
+				"TITLE": "Rimborsa {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Crea spedizione di reso",
+				"TITLE": "Spedizione di reso per {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Tutti i resi",
+			"ITEMS": "Articoli",
+			"ITEM_NUMBER": "Articolo {{ number }}",
+			"OPEN_CLAIM": "Apri il reclamo",
+			"OPEN_EXCHANGE": "Apri il cambio",
+			"TRACKING": "Numero di tracciamento: {{ number }}.",
+			"LABEL": "Apri l’etichetta di spedizione",
+			"APPROVE": {
+				"MESSAGE": "Il cliente può rispedire la merce e tu puoi riceverla qui.",
+				"DONE": "Il reso è approvato."
+			},
+			"REJECT": {
+				"MESSAGE": "La merce non viene ripresa. L’operazione non si può annullare.",
+				"DONE": "Il reso è rifiutato."
+			},
+			"CANCEL": {
+				"MESSAGE": "La merce non è più attesa. L’operazione non si può annullare.",
+				"DONE": "Il reso è annullato."
+			},
+			"CLOSE": {
+				"MESSAGE": "È tornato tutto. Un rimborso resta possibile anche dopo la chiusura.",
+				"MESSAGE_SHORT": "Non è tornato tutto (manca: {{ missing }}). Dopo la chiusura non si può ricevere altro. Un rimborso resta possibile.",
+				"DONE": "Il reso è chiuso."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Conta ciò che è arrivato e scegli che cosa farne.",
+				"DONE": "La merce è ricevuta."
+			},
+			"REFUND": {
+				"MESSAGE": "Il cliente riceve indietro questo importo. Si aggiunge al rimborso del reso, ora {{ recorded }}.",
+				"DONE": "Il rimborso è registrato."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Questo crea la spedizione che ti riporta la merce.",
+				"DONE": "La spedizione di reso è creata."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Importo",
+			"AMOUNT_REQUIRED": "Inserisci un importo maggiore di zero, senza separatori delle migliaia",
+			"NOTE": "Nota (facoltativa)",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (facoltativo)",
+			"REASON_REQUIRED": "Inserisci un motivo",
+			"REPLACES": "Sostituisce il testo registrato: {{ text }}",
+			"REPEATS": "Riprovare qui è sicuro, perché viene inviata la stessa richiesta. Per cambiare qualcosa, torna indietro e controlla prima.",
+			"ENDED": "Da qui non viene inviato altro. Torna indietro per ricominciare.",
+			"BACK": "Indietro",
+			"WORKING": "Salvataggio…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Ancora atteso: {{ quantity }}",
+			"QUANTITY": "Arrivato",
+			"GOODS": "Che cosa farne",
+			"TOO_MANY": "Si possono ricevere al massimo {{ quantity }}",
+			"NOT_A_QUANTITY": "Inserisci una quantità, ad esempio 2",
+			"THOUSANDS": "Inserisci la quantità senza separatori delle migliaia",
+			"MIXED_HINT": "Se solo una parte di un articolo è arrivata danneggiata, ricevi prima quella integra e poi quella danneggiata in un secondo passaggio.",
+			"CHOOSE_LOCATION": "Scegli una sede",
+			"LOCATION_REQUIRED": "Scegli dove è arrivata la merce",
+			"NO_LOCATION": "Il reso non indica una sede e non ce n’è nessuna che tu possa scegliere. Chiedi a chi gestisce l’inventario.",
+			"OWN_LOCATION": "Va nella propria sede: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Va in una sede propria",
+			"NOTHING_ARRIVED": "Inserisci almeno un articolo arrivato",
+			"ALL_RECEIVED": "Non è atteso altro.",
+			"OUTCOME": {
+				"STOCK": "Rimetti a magazzino",
+				"WRITE_OFF": "Scarta",
+				"DAMAGED": "Danneggiato"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Opzione di spedizione",
+			"CHOOSE_OPTION": "Scegli un’opzione",
+			"TO": "Torna a",
+			"TRACKING": "Numero di tracciamento (facoltativo)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reclami",
+			"ALL_CLAIMS": "Tutti i reclami",
+			"EMPTY": "Ancora nessun reclamo. Un reclamo compare qui quando un cliente segnala un problema con un ordine.",
+			"REPLACEMENT": "Inviato in sostituzione",
+			"REFUND_UNFINISHED": "Il rimborso è stato avviato ma non confermato. Completarlo non paga due volte.",
+			"FINISH_REFUND": "Completa il rimborso",
+			"CHECK_REFUND": "Per questo reclamo è stato avviato un rimborso, ma non è stato confermato. Controlla se il denaro è stato restituito prima di continuare. L’operazione non si può annullare.",
+			"TYPE": {
+				"REFUND": "Rimborso",
+				"REPLACE": "Sostituzione"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Articolo mancante",
+				"WRONG_ITEM": "Articolo sbagliato",
+				"PRODUCTION_FAILURE": "Difetto di produzione",
+				"DAMAGED": "Danneggiato",
+				"OTHER": "Altro"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "Il cliente riceve indietro questo importo e il reclamo viene chiuso.",
+				"DONE": "Il reclamo è approvato e il rimborso è registrato."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "Il cliente riceve una sostituzione. Chiudi il reclamo quando è stata spedita.",
+				"DONE": "Il reclamo è approvato."
+			},
+			"REJECT": {
+				"MESSAGE": "Il cliente non riceve nulla per questo reclamo. L’operazione non si può annullare.",
+				"DONE": "Il reclamo è rifiutato."
+			},
+			"CANCEL": {
+				"MESSAGE": "Il reclamo viene ritirato. L’operazione non si può annullare.",
+				"DONE": "Il reclamo è annullato."
+			},
+			"CLOSE": {
+				"MESSAGE": "La sostituzione è spedita e non resta altro da fare.",
+				"DONE": "Il reclamo è chiuso."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Cambi",
+			"ALL_EXCHANGES": "Tutti i cambi",
+			"EMPTY": "Ancora nessun cambio. Un cambio compare qui quando un cliente cambia della merce con altra.",
+			"GOODS_OUT": "Merce in uscita",
+			"NO_GOODS_OUT": "Ancora nessuna merce indicata",
+			"NEEDS_ITEMS": "Si può approvare quando indica la merce in uscita.",
+			"NEEDS_RETURN": "Si può approvare quando è collegato al reso che riporta la merce.",
+			"BACKORDER_YES": "Spedisci più tardi",
+			"BACKORDER_NO": "Non aspettare",
+			"DIFFERENCE": {
+				"UNKNOWN": "Nota dopo l’approvazione",
+				"NONE": "Nessuna",
+				"PAYS": "Il cliente paga {{ amount }}",
+				"GETS_BACK": "Il cliente riceve indietro {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "Questo calcola la differenza di prezzo. Incassarla o restituirla è un passaggio a parte.",
+				"DONE": "Il cambio è approvato."
+			},
+			"REJECT": {
+				"MESSAGE": "La merce non viene cambiata. L’operazione non si può annullare.",
+				"DONE": "Il cambio è rifiutato."
+			},
+			"CANCEL": {
+				"MESSAGE": "Il cambio viene ritirato. L’operazione non si può annullare.",
+				"DONE": "Il cambio è annullato."
+			},
+			"CLOSE": {
+				"MESSAGE": "La merce è tornata, quella nuova è spedita e non resta altro da fare.",
+				"DONE": "Il cambio è chiuso."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Motivi di reso",
+			"HINT": "I motivi con cui si può registrare un reso. Un motivo non attivo resta sui resi che lo indicano già.",
+			"ADD": "Aggiungi motivo",
+			"EMPTY": "Ancora nessun motivo. Inizia da quelli che i clienti danno più spesso.",
+			"OFFERED": "Attivo",
+			"NOT_OFFERED": "Non attivo",
+			"EDIT_ONE": "Modifica {{ label }}",
+			"ACTIVATE_ONE": "Attiva {{ label }}",
+			"DEACTIVATE_ONE": "Disattiva {{ label }}",
+			"ACTIVATED": "{{ label }}: ora attivo.",
+			"DEACTIVATED": "{{ label }}: ora non attivo.",
+			"ADDED": "{{ label }}: aggiunto.",
+			"SAVED": "{{ label }}: salvato.",
+			"DIALOG_ADD": "Aggiungi motivo di reso",
+			"DIALOG_EDIT": "Modifica motivo di reso",
+			"LABEL": "Nome",
+			"LABEL_REQUIRED": "Inserisci un nome",
+			"CODE_REQUIRED": "Inserisci un codice",
+			"CODE_HINT": "I rapporti raggruppano i resi per questo codice. Non si può cambiare in seguito.",
+			"PARENT": "Parte di",
+			"NO_PARENT": "Nessun altro motivo",
+			"DESCRIPTION": "Descrizione (facoltativa)"
+		},
+		"NOTICE": {
+			"OFF": "I resi sono disattivati qui. Un amministratore può attivarli in Funzionalità, nelle impostazioni.",
+			"PERMISSION": "Non hai accesso a questa pagina. Chiedilo a un amministratore.",
+			"NOT_FOUND": "Questo elemento non esiste nell’organizzazione selezionata.",
+			"FAILED": "Il caricamento non è riuscito."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Qualcuno ha modificato questo reso nel frattempo. La pagina mostra ora il suo ultimo stato. Controllalo e riprova.",
+			"IN_PROGRESS": "Questa modifica è ancora in corso. Attendi un momento e riprova.",
+			"REFUND_PERMISSION": "Non puoi concedere rimborsi. Chiedi questa autorizzazione a un amministratore.",
+			"REFUND_UNAVAILABLE": "I pagamenti non sono configurati qui, quindi non è stato restituito denaro.",
+			"SHIPPING_UNAVAILABLE": "La spedizione non è configurata qui, quindi non è stata creata alcuna spedizione.",
+			"STOCK_UNAVAILABLE": "L’inventario non è configurato qui, quindi la merce non è stata ricevuta.",
+			"NOT_SAVED": "La modifica non è stata effettuata.",
+			"UNCERTAIN": "Qualcosa è andato storto, quindi la modifica potrebbe essere stata effettuata oppure no. Torna indietro e controlla prima di riprovare.",
+			"NO_ANSWER": "Non c’è stata risposta, quindi la modifica potrebbe essere stata effettuata oppure no. Controlla prima di riprovare."
+		}
 	}
 }
