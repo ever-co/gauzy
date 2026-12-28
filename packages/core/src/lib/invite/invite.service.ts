@@ -803,6 +803,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 			await this.assertMayInviteTeamManagers(teamsOfInvitation);
 		}
 
+		// A resend opens the invitation again: one that was accepted has given its access already. Past its date it is
+		// read as expired, accepted or not (see `InviteSubscriber`), and no acceptance takes it even when resent.
+		if (invite.status === InviteStatusEnum.ACCEPTED) {
+			throw new BadRequestException('This invitation has already been accepted.');
+		}
+
 		// Invited organization
 		const organization: IOrganization = invite.organization;
 
