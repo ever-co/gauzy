@@ -28,6 +28,7 @@ export class Attempt<TBody, TAnswer> {
 	/** The request that got no answer. */
 	readonly unanswered = signal<TBody | null>(null);
 	private readonly ended = signal(false);
+	private isClosed = false;
 
 	/** What was entered can no longer be changed. */
 	readonly fixed = computed(() => this.unanswered() !== null || this.ended());
@@ -41,6 +42,7 @@ export class Attempt<TBody, TAnswer> {
 
 	constructor(private readonly options: IAttemptOptions<TBody, TAnswer>) {
 		options.closed.subscribe(() => {
+			this.isClosed = true;
 			if (this.unanswered() !== null) options.refused(this.problem());
 		});
 	}
@@ -63,7 +65,7 @@ export class Attempt<TBody, TAnswer> {
 
 	private fail(body: TBody, error: unknown): void {
 		const isOpen = !isAnswered(error) || errorCodeOf(error) === 'IDEMPOTENCY_IN_PROGRESS';
-		if (isOpen && this.options.canRepeat !== false) {
+		if (isOpen && this.options.canRepeat !== false && !this.isClosed) {
 			// The page behind stays as it is, so the request names the same version when it is sent again.
 			this.unanswered.set(body);
 			return;

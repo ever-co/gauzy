@@ -1,4 +1,4 @@
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { IOrderReturn } from '../../models/returns.model';
 import {
@@ -437,6 +437,19 @@ describe('ReturnDetailComponent', () => {
 			expect(textOf(dialog.find('message'))).toContain('now $15.00');
 			dialog.click('confirm');
 			expect(refundReturn).toHaveBeenCalledTimes(1);
+		});
+
+		it('reads the return again when the answer is lost after the person went back', () => {
+			const answer = new Subject<never>();
+			const { page, api } = setup(received, ALL, { refundReturn: jest.fn(() => answer) });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '5');
+			dialog.click('confirm');
+			dialog.click('cancel');
+			expect(api.return).toHaveBeenCalledTimes(1);
+			answer.error(noAnswer());
+			expect(api.return).toHaveBeenCalledTimes(2);
 		});
 
 		it('names the refund on the return as it is now, when somebody else gave one meanwhile', () => {
