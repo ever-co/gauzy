@@ -415,13 +415,17 @@ count) and answer the total and the next page. Two routes page less than that:
 - `GET /stock-movements` answers the newest movements of one variant at one location and has no second page, so
   `list_stock_movements` takes a `limit` of up to 500 and says how many older movements it left out.
 
-`get_stock_availability` and `find_item_locations` read the levels of the whole tenant, as their route does: name a
-location to stay in one organization. The other lists answer the organization the user is signed in to.
-`find_item_locations` leaves out the locations that have no units of the variant left, and says how many there are.
+`get_stock_availability` and `find_item_locations` read the levels of the whole tenant, as their route does; name a
+location in `get_stock_availability` to stay in one organization. `list_stock_movements` answers the location it is
+given, as far as the user may read it: a tenant administrator also reads the locations of the other organizations. The
+other lists answer the organization the user is signed in to.
+`find_item_locations` answers the locations with units of the variant on hand, and those that sell it as unlimited
+(`isUnlimited`), which may have none; `locationsWithoutUnits` counts the rest.
 `list_stock_alerts` answers the alert rules, with when each last fired, not what is low right now.
 `get_stock_count` reads the lines from the count's own route, which leaves the expected quantity and the variance out of
-a blind count. Both count tools also leave out the total variance (`varianceUnits`) of a blind count until it is closed or
-canceled, and always `varianceValue`, which the API does not compute yet. Creating, confirming and canceling stock documents are not offered by these tools yet.
+a blind count. Both count tools also leave out the total variance (`varianceUnits`) of a blind count until it is closed
+or canceled, and always `varianceValue`, which the API does not compute yet. Creating, confirming and canceling stock
+documents are not offered by these tools yet.
 
 #### Subscriptions tool group (6 tools, off by default)
 
