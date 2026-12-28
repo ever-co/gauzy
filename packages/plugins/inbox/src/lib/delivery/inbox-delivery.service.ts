@@ -354,12 +354,12 @@ export class InboxDeliveryService {
 	/** Sends each job, so that a tenant whose server stalls holds up nobody else. */
 	private async sendEach<T>(channel: InboxDeliveryChannelEnum, jobs: T[], rowsOf: (job: T) => InboxDelivery[], now: Date, send: (job: T) => Promise<void>): Promise<void> {
 		const tenantOf = (job: T) => rowsOf(job)[0].tenantId as ID;
-		await this.lanes[channel].run(jobs, tenantOf, send, (job) => this.putOff(rowsOf(job), now));
+		await this.lanes[channel].run(jobs, tenantOf, send, (job, from = now) => this.putOff(rowsOf(job), from));
 	}
 
 	/** Keeps rows that are still being sent from the next sweeps, of any worker. */
-	private async putOff(rows: InboxDelivery[], now: Date): Promise<void> {
-		const nextAttemptAt = new Date(now.getTime() + INBOX_DELIVERY_PUT_OFF_MS);
+	private async putOff(rows: InboxDelivery[], from: Date): Promise<void> {
+		const nextAttemptAt = new Date(from.getTime() + INBOX_DELIVERY_PUT_OFF_MS);
 		const ids = rows.map((row) => row.id as ID);
 		await this.dataSource.getRepository(InboxDelivery).update({ id: In(ids), sentAt: IsNull(), failedAt: IsNull() }, { nextAttemptAt });
 	}

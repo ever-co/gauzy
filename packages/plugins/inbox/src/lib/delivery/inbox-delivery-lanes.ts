@@ -3,6 +3,7 @@ import { ID } from '@gauzy/contracts';
 import {
 	INBOX_DELIVERY_LANE_BUDGET_MS,
 	INBOX_DELIVERY_LANES,
+	INBOX_DELIVERY_PUT_OFF_RENEWAL_MS,
 	INBOX_DELIVERY_SEND_WAIT_MS
 } from './inbox-delivery.constants';
 
@@ -49,7 +50,7 @@ export class InboxDeliveryLanes {
 		jobs: T[],
 		tenantOf: (job: T) => ID,
 		send: (job: T) => Promise<void>,
-		putOff: (job: T) => Promise<void>
+		putOff: (job: T, from?: Date) => Promise<void>
 	): Promise<void> {
 		const lanes = new Map<ID, T[]>();
 		for (const job of jobs) {
@@ -74,7 +75,7 @@ export class InboxDeliveryLanes {
 		tenantId: ID,
 		lane: T[],
 		send: (job: T) => Promise<void>,
-		putOff: (job: T) => Promise<void>
+		putOff: (job: T, from?: Date) => Promise<void>
 	): Promise<void> {
 		const startedAt = Date.now();
 		this.unfinished.delete(tenantId);
@@ -85,19 +86,28 @@ export class InboxDeliveryLanes {
 			}
 			const sending = send(job);
 			if (!(await endsWithin(sending, INBOX_DELIVERY_SEND_WAIT_MS))) {
-				this.leave(tenantId, sending);
+				this.leave(tenantId, sending, () => putOff(job, new Date()));
 				await putOff(job);
 				return;
 			}
 		}
 	}
 
-	private leave(tenantId: ID, sending: Promise<void>): void {
+	private leave(tenantId: ID, sending: Promise<void>, putOffAgain: () => Promise<void>): void {
 		this.logger.warn(`Inbox delivery: a delivery of tenant ${tenantId} takes long; the sweep goes on without it`);
 		this.unfinished.add(tenantId);
 		this.busy.add(tenantId);
+		const renewal = setInterval(() => {
+			putOffAgain().catch((error) =>
+				this.logger.warn(`Inbox delivery: a late delivery of tenant ${tenantId} was not put off: ${error?.message}`)
+			);
+		}, INBOX_DELIVERY_PUT_OFF_RENEWAL_MS);
+		renewal.unref();
 		sending
 			.catch((error) => this.logger.warn(`Inbox delivery: a late delivery of tenant ${tenantId} failed: ${error?.message}`))
-			.finally(() => this.busy.delete(tenantId));
+			.finally(() => {
+				clearInterval(renewal);
+				this.busy.delete(tenantId);
+			});
 	}
 }

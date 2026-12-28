@@ -22,6 +22,8 @@ export const INBOX_DELIVERY_LANE_BUDGET_MS = 50 * 1000;
 export const INBOX_DELIVERY_SEND_WAIT_MS = 30 * 1000;
 /** How long a delivery that was left to end by itself is kept from other sweeps: longer than a mail server may take. */
 export const INBOX_DELIVERY_PUT_OFF_MS = 15 * 60 * 1000;
+/** How often that is renewed while the delivery goes on, however long the mail server is given. */
+export const INBOX_DELIVERY_PUT_OFF_RENEWAL_MS = 5 * 60 * 1000;
 /** After this many failed attempts the delivery is given up (the entry stays in the Inbox). */
 export const INBOX_DELIVERY_MAX_ATTEMPTS = 5;
 /** The wait before the next attempt doubles from here, up to the cap. */
