@@ -36,7 +36,12 @@ import {
 } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { RequestContext } from '../core/context';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from './../core/crud';
 import { IPartialEntity } from './../core/crud/icrud.service';
 import { sanitizeRichHtml } from './../core/html-sanitizer';
 import {
@@ -977,7 +982,8 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 					const { where: mWhere } = options;
 					const mFilter: any = {
 						tenantId,
-						...(isNotEmpty(mWhere?.organizationId) ? { organizationId: mWhere.organizationId } : {})
+						...(isNotEmpty(mWhere?.organizationId) ? { organizationId: mWhere.organizationId } : {}),
+						...mikroOrmOrganizationBoundary()
 					};
 
 					// Apply boolean field filters
@@ -1088,6 +1094,7 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 						qb.andWhere(
 							new Brackets((web: WhereExpressionBuilder) => {
 								web.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), { tenantId });
+								andWithinOrganizationBoundary(web, qb.alias);
 
 								if (isNotEmpty(where?.organizationId)) {
 									const organizationId = where.organizationId;

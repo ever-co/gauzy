@@ -4,7 +4,12 @@ import { SOFT_DELETABLE_FILTER } from 'mikro-orm-soft-delete';
 import { EmailTemplateEnum, ID, IEmailTemplate, IPagination, LanguagesEnum } from '@gauzy/contracts';
 import { isEmpty, isNotEmpty, parseToBoolean } from '@gauzy/utils';
 import { EmailTemplate } from './email-template.entity';
-import { CrudService, BaseQueryDTO } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	CrudService,
+	mikroOrmOrganizationBoundary
+} from './../core/crud';
 import { IFindManyOptions, IFindOneOptions } from './../core/crud/icrud.service';
 import { scopeEmailTemplateWhere } from './email-template.scope';
 import { MultiORMEnum } from './../core/utils';
@@ -116,7 +121,8 @@ export class EmailTemplateService extends CrudService<EmailTemplate> {
 				const mTenantArm = {
 					tenantId: mTenantId,
 					...(isNotEmpty(mOrgId) ? { organizationId: mOrgId } : {}),
-					...(isNotEmpty(mLang) ? { languageCode: mLang } : {})
+					...(isNotEmpty(mLang) ? { languageCode: mLang } : {}),
+					...mikroOrmOrganizationBoundary()
 				};
 				const mWhere = { $or: mTenantId ? [mTenantArm, mGlobalArm] : [mGlobalArm] };
 
@@ -162,6 +168,7 @@ export class EmailTemplateService extends CrudService<EmailTemplate> {
 							web.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), {
 								tenantId: RequestContext.currentTenantId() ?? null
 							});
+							andWithinOrganizationBoundary(web, qb.alias);
 							if (isNotEmpty(organizationId)) {
 								web.andWhere(p(`"${qb.alias}"."organizationId" = :organizationId`), {
 									organizationId

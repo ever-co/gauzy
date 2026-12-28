@@ -3,7 +3,12 @@ import { SOFT_DELETABLE_FILTER } from 'mikro-orm-soft-delete';
 import { isUUID } from 'class-validator';
 import { EmailStatusEnum, IEmailHistory, IPagination } from '@gauzy/contracts';
 import { parseToBoolean } from '@gauzy/utils';
-import { BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from '../core/crud';
 import { RequestContext } from '../core/context';
 import { MultiORMEnum, resolveRequestedPage } from '../core/utils';
 import { EmailHistory } from './email-history.entity';
@@ -52,7 +57,8 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 						organizationId: mOrgId,
 						tenantId: mTenantId,
 						isActive: true,
-						...this.buildListFilters(filter.where)
+						...this.buildListFilters(filter.where),
+						...mikroOrmOrganizationBoundary()
 					} as any,
 					{
 						populate: ['user', 'emailTemplate'] as any[],
@@ -83,6 +89,7 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 					isActive: true,
 					...this.buildListFilters(filter.where)
 				});
+				andWithinOrganizationBoundary(query, query.alias);
 
 				query.take(limit);
 				query.skip(offset);
