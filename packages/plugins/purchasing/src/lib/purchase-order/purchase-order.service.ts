@@ -1078,6 +1078,26 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	}
 
 	/**
+	 * Opens a draft for a change of its lines, and withdraws the approval it was given as it stood.
+	 *
+	 * The approval goes before the lines change rather than with the totals after them, so a change that stops half
+	 * way leaves a draft to approve again.
+	 *
+	 * @param id The order.
+	 * @returns The order.
+	 * @throws ConflictException when the order has left `DRAFT`, or moved on meanwhile.
+	 */
+	public async openForAmendment(id: ID): Promise<PurchaseOrder> {
+		const purchaseOrder = await this.assertEditable(id);
+
+		if (purchaseOrder.approvedAt) {
+			await this.commitTransition(purchaseOrder, this.withdrawnApproval(purchaseOrder));
+		}
+
+		return purchaseOrder;
+	}
+
+	/**
 	 * Rewrites an order's header totals from the lines it currently holds.
 	 *
 	 * Called after a line was written on its own, because the header is a function of the whole line

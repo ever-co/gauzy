@@ -900,6 +900,21 @@ describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)
 		expect(fixture.order('order-1')).toMatchObject({ grandTotal: '30.000000' });
 	});
 
+	it('opens a draft for a change of its lines without the approval it was given', async () => {
+		const approved = orderFixture({
+			orders: [orderRow('order-1', { approvedAt: new Date('2026-01-01T00:00:00.000Z') })]
+		});
+		const draft = orderFixture({ orders: [orderRow('order-1')] });
+		const sent = orderFixture({ orders: [orderRow('order-1', { status: PurchaseOrderStatus.SENT })] });
+
+		await approved.service.openForAmendment('order-1');
+		await draft.service.openForAmendment('order-1');
+
+		expect(approved.order('order-1')).toMatchObject({ approvedAt: null, version: 2 });
+		expect(draft.order('order-1')).toMatchObject({ version: 1 });
+		await expect(sent.service.openForAmendment('order-1')).rejects.toThrow(/PURCHASE_ORDER_INVALID_STATE/);
+	});
+
 	it('deletes a draft and refuses to delete anything the supplier has been told about', async () => {
 		// "an order the supplier has been told about is cancelled, and an order goods arrived against is
 		// closed, because both of those leave a document that explains what happened."
