@@ -295,10 +295,10 @@ describe('Links between two records', () => {
 				const [offer, order] = [await task('Prepare the offer'), await task('Ship the order')];
 				const links = service();
 				// Another request links the two records right after this one looked them up.
-				const find = links.saveWithoutEnrichment.bind(links);
+				const save = links.saveWithoutEnrichment.bind(links);
 				jest.spyOn(links, 'saveWithoutEnrichment').mockImplementation(async (row: unknown) => {
 					await service().link({ source: ref(offer), target: ref(order) });
-					return await find(row);
+					return await save(row);
 				});
 
 				await expect(links.link({ source: ref(offer), target: ref(order) })).rejects.toMatchObject(CONFLICT);
