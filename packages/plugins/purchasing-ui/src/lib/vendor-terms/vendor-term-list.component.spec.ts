@@ -1,0 +1,113 @@
+import { of, throwError } from 'rxjs';
+import { PermissionsEnum } from '@gauzy/contracts';
+import { refusal, vendorTerm } from '../../testing/fixtures';
+import { renderPage } from '../../testing/page';
+import { PurchasingActionContext } from '../components/purchasing-action-dialog.component';
+import { VendorTermListComponent } from './vendor-term-list.component';
+
+jest.mock('@gauzy/ui-core/core', () => require('../../testing/ui-core-core.mock'));
+jest.mock('@gauzy/ui-core/shared', () => require('../../testing/ui-core-shared.mock'));
+
+const { VENDOR_TERMS_VIEW, VENDOR_TERMS_EDIT } = PermissionsEnum;
+
+describe('VendorTermListComponent', () => {
+	function render(permissions = [VENDOR_TERMS_VIEW, VENDOR_TERMS_EDIT], items = [vendorTerm()]) {
+		const api = {
+			terms: jest.fn(() => of({ items, total: items.length })),
+			createTerm: jest.fn((): unknown => of({})) as jest.Mock,
+			updateTerm: jest.fn((): unknown => of({})) as jest.Mock,
+			deleteTerm: jest.fn(() => of({}))
+		};
+		const rendered = renderPage(VendorTermListComponent, { permissions, api });
+		rendered.fixture.detectChanges();
+		return { ...rendered, api };
+	}
+
+	it('lists the terms of the organization with the product and the price', () => {
+		const { api, text } = render();
+		expect(api.terms).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), {
+			take: 25,
+			skip: 0
+		});
+		const row = text('term-term-1');
+		expect(row).toContain('Acme Paper Paper A4 €0.90 100 12 case 5');
+		expect(row).toContain('PURCHASING.STATUS.TERM.ACTIVE');
+	});
+
+	it('only shows the terms to a user who may not change them', () => {
+		const { find } = render([VENDOR_TERMS_VIEW]);
+		expect(['new-term', 'bulk', 'edit-term', 'remove-term'].filter((name) => find(name))).toEqual([]);
+	});
+
+	it('writes a new term and shows the list again', () => {
+		const { fixture, api, click, type, find, toastr } = render();
+		click('new-term');
+		const form = fixture.debugElement.query((node) => node.name === 'ngx-vendor-term-form').componentInstance;
+		form.pickVendor('vendor-1');
+		form.change({ variantId: 'variant-b' });
+		fixture.detectChanges();
+		type('term-price', '1,25');
+		click('term-save');
+		expect(api.createTerm).toHaveBeenCalledWith({
+			organizationId: 'org-1',
+			tenantId: 'tenant-1',
+			vendorId: 'vendor-1',
+			variantId: 'variant-b',
+			currency: 'USD',
+			unitCost: '1.25',
+			minQuantity: '0',
+			priority: 100,
+			status: 'ACTIVE'
+		});
+		expect(toastr.success).toHaveBeenCalledWith('PURCHASING.TERMS.SAVED');
+		expect(find('term-form')).toBeNull();
+		expect(api.terms).toHaveBeenCalledTimes(2);
+	});
+
+	it('changes a term, and clears a field that was emptied', () => {
+		const { api, click, type } = render();
+		click('edit-term');
+		type('term-discount', '');
+		type('term-pack-label', '');
+		click('term-save');
+		expect(api.updateTerm).toHaveBeenCalledWith(
+			'term-1',
+			expect.objectContaining({ unitCost: '0.9', discountPercent: null, packLabel: null })
+		);
+	});
+
+	it('sends no incomplete term, and says what is missing', () => {
+		const { api, click, find } = render();
+		click('new-term');
+		click('term-save');
+		expect(api.createTerm).not.toHaveBeenCalled();
+		expect(find('term-problems')).not.toBeNull();
+		expect(find('term-price')?.getAttribute('aria-invalid')).toBe('true');
+	});
+
+	it('shows a refusal in the form, which stays open', () => {
+		const { api, click, text } = render();
+		api.updateTerm.mockReturnValue(throwError(() => refusal(409, 'VENDOR_TERM_OVERLAP: the band is taken')));
+		click('edit-term');
+		click('term-save');
+		expect(text('error')).toBe('PURCHASING.ERRORS.VENDOR_TERM_OVERLAP the band is taken');
+	});
+
+	it('says that the validity dates of a term stay as they are', () => {
+		const { click, find } = render(undefined, [vendorTerm({ endsAt: '2027-12-31T00:00:00.000Z' })]);
+		click('edit-term');
+		expect(find('term-window')).not.toBeNull();
+	});
+
+	it('removes a term after asking', () => {
+		const { api, click, open, closed, toastr } = render();
+		click('remove-term');
+		const { context } = (open.mock.calls[0][1] as { context: { context: PurchasingActionContext } }).context;
+		expect(context.params).toEqual({ vendor: 'Acme Paper', product: 'Paper A4' });
+		context.run(undefined).subscribe();
+		expect(api.deleteTerm).toHaveBeenCalledWith('term-1');
+		closed.next('done');
+		expect(toastr.success).toHaveBeenCalledWith('PURCHASING.TERMS.REMOVED');
+		expect(api.terms).toHaveBeenCalledTimes(2);
+	});
+});

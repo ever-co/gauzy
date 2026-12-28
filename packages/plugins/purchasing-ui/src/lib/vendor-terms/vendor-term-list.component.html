@@ -1,0 +1,169 @@
+<nb-card data-test="vendor-terms">
+	<nb-card-header>
+		<div class="head">
+			<div>
+				<h4>{{ 'PURCHASING.MENU.TERMS' | translate }}</h4>
+				<p class="hint">{{ 'PURCHASING.TERMS.SUBTITLE' | translate }}</p>
+			</div>
+			@if (canEdit()) {
+				<div class="actions">
+					<a nbButton size="small" data-test="bulk" [routerLink]="bulkLink">{{
+						'PURCHASING.TERMS.BULK' | translate
+					}}</a>
+					<button
+						nbButton
+						size="small"
+						status="primary"
+						type="button"
+						data-test="new-term"
+						(click)="editing.set('new')"
+					>
+						<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.TERMS.NEW' | translate }}
+					</button>
+				</div>
+			}
+		</div>
+	</nb-card-header>
+	<nb-card-body>
+		@if (canEdit() && editing() && scope(); as scope) {
+			<ngx-vendor-term-form
+				[term]="editedTerm()"
+				[scope]="scope"
+				[vendors]="vendors()"
+				[currencies]="currencies()"
+				[variants]="variants()"
+				[productName]="names().get(editedTerm()?.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate)"
+				(saved)="finish()"
+				(dismissed)="editing.set(null)"
+			></ngx-vendor-term-form>
+		}
+
+		<div class="filters">
+			<div class="field">
+				<label for="filter-vendor">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="filter-vendor"
+					data-test="filter-vendor"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[choices]="vendors()"
+					[value]="list.filter().vendorId"
+					(valueChange)="list.narrow({ vendorId: $event })"
+				></ngx-purchasing-picker>
+			</div>
+			<div class="field">
+				<label for="filter-product">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="filter-product"
+					data-test="filter-product"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[choices]="variants()"
+					[value]="list.filter().variantId"
+					(valueChange)="list.narrow({ variantId: $event })"
+				></ngx-purchasing-picker>
+			</div>
+			<div class="field">
+				<label for="filter-status">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</label>
+				<nb-select
+					id="filter-status"
+					data-test="filter-status"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[selected]="list.filter().status"
+					(selectedChange)="list.narrow({ status: $event })"
+				>
+					<nb-option [value]="null">{{ 'PURCHASING.FILTERS.ALL' | translate }}</nb-option>
+					@for (status of statuses; track status) {
+						<nb-option [value]="status">{{ 'PURCHASING.STATUS.TERM.' + status | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+		</div>
+
+		<ngx-purchasing-load-state [view]="list.view()" (retry)="list.reload()"></ngx-purchasing-load-state>
+
+		@if (list.view() === 'ready') {
+			@if (!list.rows().length) {
+				<p class="empty" data-test="empty">
+					{{ (list.isNarrowed() ? 'PURCHASING.FILTERS.NO_MATCH' : 'PURCHASING.TERMS.EMPTY') | translate }}
+				</p>
+			} @else {
+				<div class="table-scroll">
+					<table data-test="terms">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.UNIT_COST' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.MIN_QUANTITY' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.PACK_SIZE' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.LEAD_TIME' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.TERMS.VALID' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</th>
+								@if (canEdit()) {
+									<td></td>
+								}
+							</tr>
+						</thead>
+						<tbody>
+							@for (term of list.rows(); track term.id) {
+								<tr [attr.data-test]="'term-' + term.id">
+									<td>{{ term.vendor?.name }}</td>
+									<td class="product">
+										{{ names().get(term.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate) }}
+										@if (term.vendorProductCode) {
+											<p class="hint">{{ term.vendorProductCode }}</p>
+										}
+									</td>
+									<td class="number">{{ term.unitCost | purchasingMoney: term.currency : 6 }}</td>
+									<td class="number">{{ plain(term.minQuantity) }}</td>
+									<td class="number">{{ plain(term.packSize) }} {{ term.packLabel }}</td>
+									<td class="number">{{ term.leadTimeDays }}</td>
+									<td>
+										@if (term.startsAt || term.endsAt) {
+											{{ term.startsAt | dateFormat }} – {{ term.endsAt | dateFormat }}
+										}
+									</td>
+									<td>
+										<ngx-purchasing-status
+											kind="TERM"
+											[status]="term.status"
+										></ngx-purchasing-status>
+									</td>
+									@if (canEdit()) {
+										<td class="controls">
+											<button
+												nbButton
+												ghost
+												size="small"
+												type="button"
+												data-test="edit-term"
+												(click)="editing.set(term)"
+											>
+												{{ 'BUTTONS.EDIT' | translate }}
+											</button>
+											<button
+												nbButton
+												ghost
+												size="small"
+												status="danger"
+												type="button"
+												data-test="remove-term"
+												(click)="remove(term)"
+											>
+												{{ 'BUTTONS.REMOVE' | translate }}
+											</button>
+										</td>
+									}
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<ngx-purchasing-pager
+					[total]="list.total()"
+					[skip]="list.skip()"
+					(go)="list.goTo($event)"
+				></ngx-purchasing-pager>
+			}
+		}
+	</nb-card-body>
+</nb-card>
