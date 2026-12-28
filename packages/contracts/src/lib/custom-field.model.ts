@@ -32,8 +32,10 @@ export const CUSTOM_RECORD_TYPE_KEY_PREFIX = 'custom:';
 
 /** The caps of custom fields and forms, in one place, so the API and the screens agree on them. */
 export const CUSTOM_FIELD_LIMITS = {
-	/** Length of a field, option, action or record type key (`varchar(64)`). */
+	/** Length of a field, option or action key (`varchar(64)`). */
 	keyLength: 64,
+	/** Length of the key of a custom record type: with its prefix it fits a `recordType` column (`varchar(64)`). */
+	recordTypeKeyLength: 57,
 	fieldsPerRecordType: 300,
 	optionsPerField: 2000,
 	/** Values one field of one record may hold. */
@@ -774,7 +776,7 @@ export interface ICustomRecordTypeMenu {
 
 /** A record type an administrator created. The registry lists it under `custom:<key>`. */
 export interface ICustomRecordType extends IBasePerTenantAndOrganizationEntityModel {
-	/** Unique in the tenant. */
+	/** Unique in the tenant; at most `CUSTOM_FIELD_LIMITS.recordTypeKeyLength` characters. */
 	key: string;
 	/** The names of one record and of several, by language code. */
 	labels: Readonly<Record<string, IRecordTypeLabels>>;

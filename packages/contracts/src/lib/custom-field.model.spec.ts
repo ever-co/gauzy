@@ -61,6 +61,9 @@ const MARIE_VIEWER: IViewer = {
 	userType: UserTypeEnum.INTERNAL
 };
 
+/** The width of every column that stores the key of a record type. */
+const RECORD_TYPE_COLUMN_WIDTH = 64;
+
 /** The columns with a width of their own and the values they hold. */
 const STORED_VALUES: Array<{ column: string; width: number; values: string[] }> = [
 	{ column: 'custom_field_definition.type', width: 24, values: Object.values(CustomFieldType) },
@@ -197,6 +200,7 @@ describe('custom field contracts', () => {
 	it('states the caps and the prefixes other code builds names with', () => {
 		expect(CUSTOM_FIELD_LIMITS).toEqual({
 			keyLength: 64,
+			recordTypeKeyLength: 57,
 			fieldsPerRecordType: 300,
 			optionsPerField: 2000,
 			valuesPerField: 500,
@@ -209,6 +213,12 @@ describe('custom field contracts', () => {
 		});
 		expect(`${CUSTOM_FIELD_PATH_PREFIX}${contractValue.key}`).toBe('cf.contract_value');
 		expect(`${CUSTOM_RECORD_TYPE_KEY_PREFIX}vehicle`).toBe('custom:vehicle');
+	});
+
+	it('keeps the longest key of a custom record type inside a `recordType` column, prefix included', () => {
+		const longest = `${CUSTOM_RECORD_TYPE_KEY_PREFIX}${'v'.repeat(CUSTOM_FIELD_LIMITS.recordTypeKeyLength)}`;
+
+		expect(longest).toHaveLength(RECORD_TYPE_COLUMN_WIDTH);
 	});
 
 	it('types a value of every shape, an exact number as its decimal text', () => {

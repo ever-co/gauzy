@@ -7,7 +7,7 @@
 **Spec**: `./spec.md`
 **Tasks**: `./tasks.md`
 **Status**: `Draft`
-**Last updated**: 2026-11-23
+**Last updated**: 2026-12-28
 
 ---
 
@@ -137,7 +137,7 @@ s.position = 0 AND s.tenantId = :t`. A page of 50 records reads its values with 
 | `form_layout` | `recordType`, `kind` (`MAIN`, `QUICK_ENTRY`, `SIDE_PANEL`, `LINE_EDITOR`, `TRANSITION`), `name`, `audienceRoleIds` text, `device` (`ANY`, `DESKTOP`, `TABLET`, `PHONE`), `priority` int (conditions: core `rule` rows), `parentLayoutId`, `transitionKey` varchar(128), `draft` text (tabs → sections → columns → elements with overrides), `draftVersion` int, `publishedVersion` int, `status` | index `(tenantId, recordType, kind, status, priority)` |
 | `form_layout_version` | `layoutId`, `version`, `document` text, `publishedAt`, `publishedByUserId` | unique `(layoutId, version)` |
 | `form_action` | `recordType`, `key`, `labels`, `icon`, `placement` (`TOOLBAR`, `MENU`, `BULK`, `FIELD`), `fieldPath`, `permission` varchar(64) (conditions: core `rule` rows), `confirmation` text, `inputLayoutId`, `kind` (`OPEN_URL`, `OPEN_PAGE`, `SET_FIELDS`, `CREATE_RELATED`, `START_FLOW`, `WORKFLOW_TRANSITION`, `CALL_WEBHOOK`, `ASK_AGENT`), `config` text, `position`, `status` | unique `(tenantId, recordType, key)` |
-| `custom_record_type` | `key`, `labels` text (singular and plural), `icon`, `description`, `kind` (`LIST`, `LINES`, `TREE`, `SINGLE`), `parentTypeKey`, `scope` (`ORGANIZATION`, `TENANT`), `organizationIds` text, `titleFieldKey`, `titleFormula`, `seriesKey`, `capabilities` text, `menu` text, `ownerFieldKey`, `status` | unique `(tenantId, key)` |
+| `custom_record_type` | `key` (at most 57 characters, so that `custom:<key>` fits `recordType`), `labels` text (singular and plural), `icon`, `description`, `kind` (`LIST`, `LINES`, `TREE`, `SINGLE`), `parentTypeKey`, `scope` (`ORGANIZATION`, `TENANT`), `organizationIds` text, `titleFieldKey`, `titleFormula`, `seriesKey`, `capabilities` text, `menu` text, `ownerFieldKey`, `status` | unique `(tenantId, key)` |
 | `custom_record_type_access` | `recordTypeId`, `roleId`, `canView`, `canCreate`, `canEdit`, `canDelete`, `canExport`, `canImport` bools, `scope` (`OWN`, `TEAM`, `ORGANIZATION`, `ALL`); kept beside core `role_permission` because custom types are created per tenant at run time while the permission catalogue is fixed at bootstrap; shown as a section of the existing roles and permissions page | unique `(recordTypeId, roleId)` |
 | `custom_record` | `recordTypeId`, `number` varchar(64), `title` varchar(255), `ownerUserId`, `parentRecordId`, `lineOfRecordType` varchar(64), `lineOfRecordId`, `position` int, `path` varchar(1024) (tree), `version` int | unique `(organizationId, recordTypeId, number)`; index `(tenantId, recordTypeId, organizationId, updatedAt)`, `(lineOfRecordType, lineOfRecordId)`, `(recordTypeId, path)` |
 | `record_template` | `recordType`, `name`, `values` text, `visibility` (`PRIVATE`, `SHARED`), `ownerUserId`, `isDisabled` | index `(tenantId, recordType, visibility)` |
@@ -192,10 +192,12 @@ idempotent, forward-only, registered for both ORMs:
 4. `1791000030130-CreateCustomRecordTables` — record type, access, record.
 5. `1791000030140-CreateRecordTemplateTables` — template.
 6. `1791000030150-CreateCustomizationAuditTables` — package import.
+7. `1791000030190-SeedCustomFieldsFeatures` — the catalogue rows of both features for an installation that predates
+   them, switched off for each tenant.
 
 In `packages/core/src/lib/database/migrations/` (self-hosted tenant scripts, §3.3):
 
-7. `1791000030900-CreateTenantScriptRun` — tenant script run.
+8. `1791000030900-CreateTenantScriptRun` — tenant script run.
 
 Role grants come from the permission contributions' `defaultFor`. No existing table changes.
 
