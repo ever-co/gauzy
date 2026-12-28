@@ -160,6 +160,7 @@ COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plug
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
+COPY --chown=node:node packages/plugins/performance-reviews/package.json ./packages/plugins/performance-reviews/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
@@ -330,6 +331,7 @@ COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plug
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
+COPY --chown=node:node packages/plugins/performance-reviews/package.json ./packages/plugins/performance-reviews/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
@@ -596,6 +598,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
     if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
     if [ -d /mnt/packages/plugins/advanced-access/node_modules ]; then cp -r /mnt/packages/plugins/advanced-access/node_modules ./node_modules/@gauzy/plugin-advanced-access/; fi && \
+    if [ -d /mnt/packages/plugins/performance-reviews/node_modules ]; then cp -r /mnt/packages/plugins/performance-reviews/node_modules ./node_modules/@gauzy/plugin-performance-reviews/; fi && \
     if [ -d /mnt/packages/plugins/organization-structure/node_modules ]; then cp -r /mnt/packages/plugins/organization-structure/node_modules ./node_modules/@gauzy/plugin-organization-structure/; fi
 
 RUN mkdir /import && chown node:node /import && touch ormlogs.log && chown node:node ormlogs.log && chown node:node wait && \

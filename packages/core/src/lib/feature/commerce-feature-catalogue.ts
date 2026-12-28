@@ -291,6 +291,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Performance reviews',
+		code: 'FEATURE_PERFORMANCE_REVIEWS',
+		description:
+			'Focus areas, rating criteria and scales, review templates, review cycles, calibration and feedback.',
+		image: null,
+		link: 'pages/goals',
+		status: 'info',
+		icon: 'award-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Organization structure',
 		code: 'FEATURE_ORGANIZATION_STRUCTURE',
 		description: 'Company profiles, group trees, inherited defaults and records shared across organizations.',
@@ -554,7 +565,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

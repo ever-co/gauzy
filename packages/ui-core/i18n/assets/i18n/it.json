@@ -5724,6 +5724,7 @@
 		"INTEGRATION_HUB": "Hub delle integrazioni",
 		"GLOBAL_SEARCH": "Ricerca globale",
 		"BUSINESS_DOCUMENTS": "Documenti commerciali",
+		"PERFORMANCE_REVIEWS": "Valutazioni delle prestazioni",
 		"ORGANIZATION_STRUCTURE": "Struttura organizzativa",
 		"HUBSTAFF_SYNC_RUNS": "Sincronizzazioni Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controllo degli accessi avanzato",
@@ -5911,6 +5912,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Serie di numerazione, flusso dei documenti, insiemi di modifiche, ricorrenza ed esecuzioni massive per i documenti commerciali."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Aree di interesse, criteri e scale di valutazione, modelli di valutazione, cicli di valutazione, calibrazione e feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profili aziendali, alberi di gruppo, valori predefiniti ereditati e record condivisi tra organizzazioni."

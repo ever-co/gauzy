@@ -131,6 +131,7 @@
 			"@gauzy/plugin-marketplace": ["./packages/plugins/marketplace/src/index.ts"],
 			"@gauzy/plugin-order": ["./packages/plugins/order/src/index.ts"],
 			"@gauzy/plugin-payment": ["./packages/plugins/payment/src/index.ts"],
+			"@gauzy/plugin-performance-reviews": ["./packages/plugins/performance-reviews/src/index.ts"],
 			"@gauzy/plugin-pricing": ["./packages/plugins/pricing/src/index.ts"],
 			"@gauzy/plugin-promotion": ["./packages/plugins/promotion/src/index.ts"],
 			"@gauzy/plugin-returns": ["./packages/plugins/returns/src/index.ts"],

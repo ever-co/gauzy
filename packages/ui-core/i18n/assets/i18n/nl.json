@@ -5724,6 +5724,7 @@
 		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
 		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
+		"PERFORMANCE_REVIEWS": "Prestatiebeoordelingen",
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
 		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
@@ -5911,6 +5912,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummerreeksen, documentstroom, wijzigingssets, herhaling en bulkuitvoeringen voor zakelijke documenten."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Aandachtsgebieden, beoordelingscriteria en -schalen, beoordelingssjablonen, beoordelingscycli, kalibratie en feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."

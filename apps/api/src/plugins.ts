@@ -86,6 +86,7 @@ import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
+import { PerformanceReviewsPlugin } from '@gauzy/plugin-performance-reviews';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
 
@@ -385,6 +386,10 @@ export const plugins = [
 	// registers). Loaded everywhere and switched per tenant: routes answer only for tenants whose
 	// FEATURE_BUSINESS_DOCUMENTS toggle is on, and owners keep their own numbering and statuses until then.
 	BusinessDocumentsPlugin,
+
+	// Performance management (focus areas, rating criteria and scales, review templates). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_PERFORMANCE_REVIEWS toggle is on, off by default.
+	PerformanceReviewsPlugin,
 
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.

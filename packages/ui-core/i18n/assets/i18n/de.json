@@ -5720,6 +5720,7 @@
 		"INTEGRATION_HUB": "Integrations-Hub",
 		"GLOBAL_SEARCH": "Globale Suche",
 		"BUSINESS_DOCUMENTS": "Geschäftsdokumente",
+		"PERFORMANCE_REVIEWS": "Leistungsbeurteilungen",
 		"ORGANIZATION_STRUCTURE": "Organisationsstruktur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
@@ -5907,6 +5908,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummernkreise, Belegfluss, Änderungssätze, Wiederholung und Massenläufe für Geschäftsdokumente."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Schwerpunktbereiche, Bewertungskriterien und Skalen, Beurteilungsvorlagen, Beurteilungszyklen, Kalibrierung und Feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Unternehmensprofile, Gruppenstrukturen, vererbte Standardwerte und zwischen Organisationen geteilte Datensätze."
