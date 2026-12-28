@@ -19,6 +19,9 @@ export class ExpenseUpdateHandler implements ICommandHandler<ExpenseUpdateComman
 
 	public async execute(command: ExpenseUpdateCommand): Promise<IExpense> {
 		let { id, entity } = command;
+		// Outside the try, which answers every failure as a 400: a claim's expense is refused with its own 409.
+		await this.expenseService.assertNotClaimOwned(id);
+
 		try {
 			const existing = await this.expenseService.findOneByIdString(id);
 			const expense = await this.expenseService.create({ ...entity, id });

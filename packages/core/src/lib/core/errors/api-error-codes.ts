@@ -488,6 +488,16 @@ export const ApiErrorCode = {
 	OFFLINE_EXCEPTION_RESOLVED: 'OFFLINE_EXCEPTION_RESOLVED',
 
 	/* ------------------------------------------------------------------ *
+	 * Expenses — a row an expense claim owns
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * An expense route would change, delete or restore a row that belongs to an expense claim. The claim is the only
+	 * place it is changed from. `details.expenseId` names the row. Returned with `409`.
+	 */
+	EXPENSE_CLAIM_OWNED: 'EXPENSE_CLAIM_OWNED',
+
+	/* ------------------------------------------------------------------ *
 	 * Platform — the floor every route falls back to
 	 * ------------------------------------------------------------------ */
 

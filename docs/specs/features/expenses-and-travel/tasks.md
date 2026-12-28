@@ -24,14 +24,17 @@
       enums, DTO and preview shapes, event payloads, port tokens of plan §7); `AdditionalPayKindEnum.EXPENSE_REIMBURSEMENT`
       in `payroll-processing.model.ts`; `ApprovalPolicyTypesStringEnum.EXPENSE_CLAIM` / `EXPENSE_ADVANCE`;
       `RuleOwnerType.EXPENSE_POLICY`; exports. Test: type spec over sample payloads.
-- [ ] **T2**. Core columns on `packages/core/src/lib/expense/expense.entity.ts` and migration
+      Done so far: the three optional fields and the two enums of `expense.model.ts`; the rest is open.
+- [x] **T2**. Core columns on `packages/core/src/lib/expense/expense.entity.ts` and migration
       `packages/core/src/lib/database/migrations/1791000025900-AddExpenseClaimColumns.ts` (three dialects). Test: migration up twice on SQLite is a no-op; existing expense DTO specs prove the routes
       ignore the new fields. Migration timestamps: `1791000025100` to `1791000025199` (`packages/plugins/expense-claims`); `1791000025900` to `1791000025999` (`packages/core`).
-- [ ] **T3**. Read filter `expense/expense-actual.filter.ts` (TypeORM and MikroORM forms) applied in
+- [x] **T3**. Read filter `expense/expense-actual.filter.ts` (TypeORM and MikroORM forms) applied in
       `expense.service.ts`, `expense.resolver.ts`, `queries/handlers/expense.find-split-expense.handler.ts`,
       `employee-statistics/employee-statistics.service.ts`, `aggregate-employee-statistic.handler.ts` and the invoice
       expense picker. Test: a guard spec seeds draft, rejected and approved claim rows and runs the existing expense,
       split, statistics and ORM-parity specs: only approved and direct rows counted.
+      As built: every read of `ExpenseService` applies it, and the resolver, the split query, the employee statistics
+      and the invoice expense picker read through that service.
 - [ ] **T4**. Plugin scaffold `packages/plugins/expense-claims` (package, project, tsconfig, jest, eslint, path
       mapping), `expense-claims.plugin.ts`, `.features.ts` (`FEATURE_EXPENSE_CLAIMS`, default off), `.permissions.ts`
       (ten keys), `.settings.ts` (`expenses.*`); registered in `apps/api/src/plugins.ts`. Test: plugin list spec; routes
@@ -58,7 +61,7 @@
       role from the contributions; export lists the tables; a tenant export with a draft claim contains its `expense`
       rows with `approvalState`, `source` and `expenseClaimId`, and after import the claim is whole while the expense
       list and report still leave the draft lines out.
-- [ ] **T46**. Core write guard on claim-owned rows (spec FR-7): `ExpenseUpdateHandler` and `ExpenseDeleteHandler`
+- [x] **T46**. Core write guard on claim-owned rows (spec FR-7): `ExpenseUpdateHandler` and `ExpenseDeleteHandler`
       (and the inherited soft-delete route `DELETE /expense/:id/soft` of `expense.controller.ts`) refuse with
       `409 EXPENSE_CLAIM_OWNED` a row whose
       `expenseClaimId` or `approvalState` is set; rows without them (every row that exists today) are updated and deleted
