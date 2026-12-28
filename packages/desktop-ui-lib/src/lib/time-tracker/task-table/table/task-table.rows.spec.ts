@@ -195,6 +195,15 @@ describe('TaskTableComponent, with tasks', () => {
 			expect(focused().getAttribute('tabindex')).toBe('0');
 		});
 
+		it('is shown with the focus in a row too, as a click on a title leaves it, and keeps it on the same control', async () => {
+			rows()[1].querySelector<HTMLElement>('[aria-haspopup="dialog"]').focus();
+			tasks.unshift(task('new'));
+			await focusWindow();
+
+			expect(labels()[0]).toBe('Task: Task 10');
+			expect(focused().getAttribute('aria-label')).toBe('Show details: Task 12');
+		});
+
 		it('keeps the rows, and says nothing, when a read fails', async () => {
 			const before = rows();
 			tasks.unshift(task('new'));

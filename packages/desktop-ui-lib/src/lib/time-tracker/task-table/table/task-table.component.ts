@@ -420,17 +420,15 @@ export class TaskTableComponent implements OnInit, AfterViewInit, AfterViewCheck
 	 */
 	private isInUse(): boolean {
 		const table = this.elementRef.nativeElement.querySelector('angular2-smart-table tbody');
-		const focused = document.activeElement?.closest('td');
 		return (
 			!!table?.querySelector('input, [aria-expanded="true"]') ||
-			!!(focused && table?.contains(focused)) ||
 			!!document.querySelector('nb-dialog-container')
 		);
 	}
 
 	/**
-	 * The rows were read again in the background: the row selected stays so, and so does the one with the keyboard's
-	 * focus. The timer's task is selected only when its row is new in the table: the user may have unselected it.
+	 * The rows were read again in the background: the row selected stays so, and the focus stays on the row or control
+	 * it is on. The timer's task is selected only when its row is new in the table: the user may have unselected it.
 	 */
 	private keepRow(tasks: ITask[]): void {
 		const { selected, data } = this.taskTableStore.getValue();

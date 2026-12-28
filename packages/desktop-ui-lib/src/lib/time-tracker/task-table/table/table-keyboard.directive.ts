@@ -34,13 +34,15 @@ export class TableKeyboardDirective implements AfterViewChecked {
 	/** The entry of the row visited last. */
 	private visitedId: string;
 
-	/** The place of the row to focus once the rows are drawn anew. */
-	private focusAt: number | null = null;
+	/** What to focus once the rows are drawn anew: the place of a row, and of the stop in it. */
+	private focusAt: { row: number; stop: number } | null = null;
 
-	/** The rows are about to be drawn anew, with the same entries: the focus stays on the row it is on. */
+	/** The rows are about to be drawn anew, with the same entries: the focus stays on the row, or the control, it is on. */
 	public keepFocus(): void {
-		const focused = this.rows.indexOf(document.activeElement as HTMLElement);
-		this.focusAt = focused < 0 ? null : focused;
+		const { rows } = this;
+		const focused = document.activeElement as HTMLElement;
+		const row = rows.indexOf(focused?.closest('tr'));
+		this.focusAt = row < 0 ? null : { row, stop: this.stopsOf(rows[row]).indexOf(focused) };
 	}
 
 	public ngAfterViewChecked(): void {
@@ -69,9 +71,10 @@ export class TableKeyboardDirective implements AfterViewChecked {
 		});
 
 		if (this.focusAt !== null) {
-			const row = rows[visited < 0 ? Math.min(this.focusAt, rows.length - 1) : visited];
+			const { row: place, stop } = this.focusAt;
+			const row = rows[visited < 0 ? Math.min(place, rows.length - 1) : visited];
 			this.focusAt = null;
-			row?.focus({ preventScroll: true });
+			(row && (this.stopsOf(row)[stop] ?? row))?.focus({ preventScroll: true });
 		}
 	}
 
@@ -93,7 +96,7 @@ export class TableKeyboardDirective implements AfterViewChecked {
 			return;
 		}
 
-		const stops = [row, ...Array.from(row.querySelectorAll<HTMLElement>(ROW_CONTROL))];
+		const stops = this.stopsOf(row);
 		const isRightToLeft = getComputedStyle(this.host).direction === 'rtl';
 		const next = stops[stops.indexOf(target) + 1];
 		const previous = stops[stops.indexOf(target) - 1];
@@ -142,6 +145,11 @@ export class TableKeyboardDirective implements AfterViewChecked {
 		if (!isRepeat) {
 			target.dispatchEvent(new MouseEvent('click', { bubbles: !isControl, cancelable: true }));
 		}
+	}
+
+	/** Where the keyboard stops in a row: the row itself, then its controls. */
+	private stopsOf(row: HTMLElement): HTMLElement[] {
+		return [row, ...Array.from(row.querySelectorAll<HTMLElement>(ROW_CONTROL))];
 	}
 
 	private get rows(): HTMLElement[] {
