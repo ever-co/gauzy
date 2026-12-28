@@ -245,7 +245,7 @@ describe('PurchaseOrderFormComponent', () => {
 
 		it('lets the API price a line again that it priced itself, and shows the price it had', () => {
 			const { api, find, type, click } = edit({
-				lines: [orderLine('a', { metadata: { pricing: { source: 'TERM' } } })]
+				lines: [orderLine('a', { metadata: { pricing: { source: 'TERM', discountStated: false } } })]
 			});
 			expect((find('line-cost') as HTMLInputElement).value).toBe('');
 			expect((find('line-cost') as HTMLInputElement).placeholder).toBe('4.2');
@@ -258,7 +258,13 @@ describe('PurchaseOrderFormComponent', () => {
 
 		it('does not charge for another product what the one before cost', () => {
 			const { fixture, page, api, click } = edit({
-				lines: [orderLine('a', { discountTotal: '5.000000', taxRate: '0.077000' })]
+				lines: [
+					orderLine('a', {
+						discountTotal: '5.000000',
+						taxRate: '0.077000',
+						metadata: { pricing: { source: 'MANUAL', discountStated: true } }
+					})
+				]
 			});
 			page.pickVariant(page.rows()[0].key, 'variant-b');
 			fixture.detectChanges();
@@ -292,7 +298,8 @@ describe('PurchaseOrderFormComponent', () => {
 			['stated on a line the terms price', { source: 'TERM', discountStated: true }, '5'],
 			['of nothing, stated where the terms give one', { source: 'TERM', discountStated: true }, '0'],
 			['stated with the price of the line', { source: 'MANUAL', discountStated: true }, '5'],
-			['of a line that does not tell who stated it', { source: 'TERM' }, '5']
+			['of a line that does not tell who stated it', { source: 'TERM' }, '5'],
+			['of nothing on a line that does not tell who stated it', { source: 'TERM' }, '0']
 		] as const)('keeps a discount %s, whatever the quantity', (_, pricing, discount) => {
 			const { api, type, click, find } = edit({
 				lines: [orderLine('a', { discountTotal: `${discount}.000000`, metadata: { pricing } })]

@@ -446,15 +446,14 @@ function problemsOf(row: LineRow, uses: ReadonlyMap<ID, number>): LineProblems {
 	};
 }
 
-/** Whether the API worked the discount of a line out. A line that does not tell counts as stated: it is shown. */
+/** Whether the API worked the discount of a line out. One written before the API noted this counts as stated. */
 function isDiscountFound(line: PurchaseOrderLine): boolean {
 	return line.metadata?.pricing?.discountStated === false;
 }
 
 /** The discount a person stated; none at all (`0`) is one as well, because an empty field asks the vendor's terms. */
 function discountOf(line: PurchaseOrderLine): string {
-	const isStated = line.metadata?.pricing?.discountStated || isPositive(line.discountTotal);
-	return isStated && !isDiscountFound(line) ? plainDecimal(line.discountTotal) : '';
+	return isDiscountFound(line) ? '' : plainDecimal(line.discountTotal);
 }
 
 /** Two sets of rows that would be saved as the same lines read the same. */

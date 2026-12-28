@@ -50,6 +50,7 @@ export function orderLine(id: string, overrides: Partial<PurchaseOrderLine> = {}
 		taxRate: null,
 		discountTotal: '0.000000',
 		total: '42.000000',
+		metadata: { pricing: { source: 'MANUAL', discountStated: false } },
 		...overrides
 	};
 }
