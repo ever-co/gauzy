@@ -1,7 +1,7 @@
 @if (mostRuns() === 0) {
 	<p class="empty" data-test="chart-empty">{{ 'ADMIN_CONSOLE.CHART.EMPTY' | translate }}</p>
 } @else {
-	<div class="chart">
+	<div class="chart" [class.dense]="chart().buckets.length > 100">
 		<div
 			class="plot"
 			role="img"

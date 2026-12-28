@@ -9042,6 +9042,7 @@
 			"HINT": "Lavori che hanno esaurito i tentativi: ne riesegua uno per farlo ripartire, oppure lo scarti con un motivo",
 			"FAILED_AT": "Non riuscito il",
 			"ATTEMPTS": "Tentativi",
+			"SIZE": "Dimensione dei dati",
 			"SELECT": "Seleziona",
 			"SELECT_ALL": "Seleziona tutto",
 			"SELECT_ONE": "Seleziona {{name}}",

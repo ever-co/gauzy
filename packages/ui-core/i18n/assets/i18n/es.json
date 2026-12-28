@@ -9044,6 +9044,7 @@
 			"HINT": "Tareas que agotaron sus intentos: reintente una para ejecutarla de nuevo, o descártela con un motivo",
 			"FAILED_AT": "Falló el",
 			"ATTEMPTS": "Intentos",
+			"SIZE": "Tamaño de los datos",
 			"SELECT": "Seleccionar",
 			"SELECT_ALL": "Seleccionar todo",
 			"SELECT_ONE": "Seleccionar {{name}}",

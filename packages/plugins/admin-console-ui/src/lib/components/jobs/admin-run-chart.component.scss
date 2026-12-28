@@ -21,6 +21,11 @@
     height: 2.5rem;
     margin-top: 0.75rem;
   }
+
+  // The gaps of a chart by hour over many days would take the room of its bars.
+  .dense & {
+    gap: 0;
+  }
 }
 
 // The value the tallest bar stands for, over the start of its row.

@@ -3,7 +3,7 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsGuard: class PermissionsGuard {}
+	PermissionsService: class PermissionsService {}
 }));
 
 import { By } from '@angular/platform-browser';
@@ -137,6 +137,22 @@ describe('AdminJobDetailComponent', () => {
 		expect(historyReads().at(-1)?.offset).toBe(100);
 		expect(text('range')).toBe('101–120 of 120');
 		expect(find('next')?.getAttribute('aria-disabled')).toBe('true');
+	});
+
+	it('goes to the last page there is when the older runs were cleaned up meanwhile', () => {
+		let total = 120;
+		api.jobRuns.mockImplementation((_jobId, { offset = 0 }) =>
+			of({ items: offset < total ? [run({ id: `at-${offset}` })] : [], total })
+		);
+		const { click, text, find } = render();
+		click('next');
+		click('next');
+		expect(text('range')).toBe('101–120 of 120');
+		total = 60;
+		click('refresh');
+		expect(find('run-at-50')).not.toBeNull();
+		expect(find('runs-empty')).toBeNull();
+		expect(text('range')).toBe('51–60 of 60');
 	});
 
 	it('draws the runs of the last 14 days, with a table of the same figures', () => {

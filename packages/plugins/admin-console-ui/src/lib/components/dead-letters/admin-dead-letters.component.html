@@ -169,6 +169,7 @@
 						<th scope="col">{{ 'ADMIN_CONSOLE.STATE' | translate }}</th>
 						<th scope="col">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.FAILED_AT' | translate }}</th>
 						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.ATTEMPTS' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.SIZE' | translate }}</th>
 						<th scope="col">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</th>
 						<th scope="col">
 							<span class="visually-hidden">{{ 'ADMIN_CONSOLE.DETAILS' | translate }}</span>
@@ -201,6 +202,7 @@
 							</td>
 							<td class="nowrap">{{ format.dateTime(letter.failedAt) }}</td>
 							<td class="num">{{ format.number(letter.attemptCount) }}</td>
+							<td class="num">{{ format.bytes(letter.payloadSize) }}</td>
 							<td>
 								<div class="error-line">{{ letter.lastError || '–' }}</div>
 							</td>
@@ -220,13 +222,16 @@
 						</tr>
 						@if (isOpen) {
 							<tr class="details" [id]="'letter-details-' + letter.id" data-test="letter-details">
-								<td colspan="8">
+								<td colspan="9">
 									@if (letter.replayedAt) {
-										<p class="decided">
+										<p class="decided" data-test="replayed">
 											{{
 												'ADMIN_CONSOLE.DEAD_LETTERS.REPLAYED_AT'
 													| translate: { time: format.dateTime(letter.replayedAt) }
 											}}
+											@if (letter.replayedByUserId; as userId) {
+												<span class="sub">{{ access.operatorKey(userId) | translate }}</span>
+											}
 										</p>
 									}
 									@if (letter.discardedAt) {
@@ -235,6 +240,9 @@
 												'ADMIN_CONSOLE.DEAD_LETTERS.DISCARDED_AT'
 													| translate: { time: format.dateTime(letter.discardedAt) }
 											}}
+											@if (letter.discardedByUserId; as userId) {
+												<span class="sub">{{ access.operatorKey(userId) | translate }}</span>
+											}
 											@if (letter.discardedReason) {
 												{{ letter.discardedReason }}
 											}

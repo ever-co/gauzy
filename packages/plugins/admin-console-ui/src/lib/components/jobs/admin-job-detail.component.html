@@ -100,7 +100,7 @@
 					{{ reason }}
 					<div class="sub">
 						@if (job.control.changedById; as changedById) {
-							{{ operatorKey(changedById) | translate }},
+							{{ access.operatorKey(changedById) | translate }},
 						}
 						{{ format.dateTime(job.control.updatedAt) }}
 					</div>
@@ -225,7 +225,7 @@
 									<td>
 										{{ triggerKey(run.trigger) | translate }}
 										@if (run.requestedById; as requestedById) {
-											<div class="sub">{{ operatorKey(requestedById) | translate }}</div>
+											<div class="sub">{{ access.operatorKey(requestedById) | translate }}</div>
 										}
 									</td>
 									<td class="num">{{ format.number(run.attemptCount) }}</td>

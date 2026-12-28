@@ -10251,6 +10251,7 @@
 			"HINT": "Tarefas que esgotaram as tentativas: repita uma para a executar de novo, ou descarte-a com um motivo",
 			"FAILED_AT": "Falhou em",
 			"ATTEMPTS": "Tentativas",
+			"SIZE": "Tamanho dos dados",
 			"SELECT": "Selecionar",
 			"SELECT_ALL": "Selecionar tudo",
 			"SELECT_ONE": "Selecionar {{name}}",

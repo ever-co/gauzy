@@ -1,13 +1,13 @@
 import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NbButtonModule, NbDialogService, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { distinctUntilChanged, map } from 'rxjs';
 import { ID, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
-import { Store, ToastrService } from '@gauzy/ui-core/core';
+import { ToastrService } from '@gauzy/ui-core/core';
 import {
 	ADMIN_CONSOLE_LINK,
 	ADMIN_JOBS_PATH,
@@ -18,6 +18,7 @@ import {
 import { consoleRead } from '../../common/console-read';
 import { runTone } from '../../common/console-status';
 import { endOfDay, startOfDay } from '../../common/day-range';
+import { readPageOrLast } from '../../common/last-page';
 import {
 	IConsoleJob,
 	IConsoleJobControl,
@@ -69,7 +70,6 @@ export class AdminJobDetailComponent implements OnInit {
 	private readonly api = inject(AdminConsoleApiService);
 	private readonly dialogs = inject(NbDialogService);
 	private readonly route = inject(ActivatedRoute);
-	private readonly store = inject(Store);
 	private readonly toastr = inject(ToastrService);
 	private readonly destroyRef = inject(DestroyRef);
 	protected readonly access = inject(AdminConsoleAccessService);
@@ -95,8 +95,6 @@ export class AdminJobDetailComponent implements OnInit {
 	protected readonly offset = signal(0);
 	/** The attempt whose error and counters are open. */
 	protected readonly openRunId = signal<ID | null>(null);
-
-	private readonly user = toSignal(this.store.user$, { initialValue: null });
 
 	protected readonly chart = computed(() => {
 		const read = this.chartRead.answer();
@@ -130,15 +128,20 @@ export class AdminJobDetailComponent implements OnInit {
 
 	protected loadRuns(): void {
 		this.openRunId.set(null);
+		const jobId = this.jobId();
+		const filters = {
+			status: this.status() || null,
+			trigger: this.trigger() || null,
+			startedAfter: startOfDay(this.from()),
+			startedBefore: endOfDay(this.to())
+		};
 		this.runsRead.start(
-			this.api.jobRuns(this.jobId(), {
-				status: this.status() || null,
-				trigger: this.trigger() || null,
-				startedAfter: startOfDay(this.from()),
-				startedBefore: endOfDay(this.to()),
-				limit: this.pageSize,
-				offset: this.offset()
-			}),
+			readPageOrLast(
+				(offset) => this.api.jobRuns(jobId, { ...filters, limit: this.pageSize, offset }),
+				this.offset(),
+				this.pageSize,
+				(offset) => this.offset.set(offset)
+			),
 			this.access.noteRefusal
 		);
 	}
@@ -183,11 +186,6 @@ export class AdminJobDetailComponent implements OnInit {
 	protected hasCounters(run: IConsoleJobRun): boolean {
 		const { metadata } = run;
 		return typeof metadata === 'string' ? !!metadata : !!metadata && Object.keys(metadata).length > 0;
-	}
-
-	/** The API names the operator by id only: the reader's own actions read as theirs, another's as an operator's. */
-	protected operatorKey(userId: ID): string {
-		return userId === this.user()?.id ? 'ADMIN_CONSOLE.BY_YOU' : 'ADMIN_CONSOLE.BY_OPERATOR';
 	}
 
 	protected togglePause(job: IConsoleJob): void {

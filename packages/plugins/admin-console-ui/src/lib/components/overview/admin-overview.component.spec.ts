@@ -3,7 +3,7 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsGuard: class PermissionsGuard {}
+	PermissionsService: class PermissionsService {}
 }));
 
 import { of, throwError } from 'rxjs';
@@ -65,6 +65,16 @@ describe('AdminOverviewComponent', () => {
 		const { find, text } = renderPage(AdminOverviewComponent, { api });
 		expect(text('operator-only')).toContain('open only to the operator of this installation');
 		expect(find('notice')).toBeNull();
+		expect(find('areas')).toBeNull();
+	});
+
+	it('says what to do when the installation names no operator', () => {
+		for (const read of Object.values(api)) {
+			read.mockReturnValue(throwError(() => apiError(403, 'ADMIN_OPERATOR_NOT_NAMED')));
+		}
+		const { find, text } = renderPage(AdminOverviewComponent, { api });
+		expect(text('notice')).toContain('Name the operators in EVER_OPERATOR_USER_IDS on the server.');
+		expect(find('operator-only')).toBeNull();
 		expect(find('areas')).toBeNull();
 	});
 

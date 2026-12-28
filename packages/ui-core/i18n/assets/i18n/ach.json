@@ -8040,6 +8040,7 @@
 			"HINT": "Jobs that used up their attempts: replay one to run it again, or discard it with a reason",
 			"FAILED_AT": "Failed on",
 			"ATTEMPTS": "Attempts",
+			"SIZE": "Data size",
 			"SELECT": "Select",
 			"SELECT_ALL": "Select all",
 			"SELECT_ONE": "Select {{name}}",

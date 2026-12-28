@@ -9,6 +9,7 @@ import { consoleRead } from '../../common/console-read';
 import { changeRefusalKey } from '../../common/console-refusal';
 import { deadLetterTone } from '../../common/console-status';
 import { endOfDay, startOfDay } from '../../common/day-range';
+import { readPageOrLast } from '../../common/last-page';
 import {
 	IConsoleBulkResult,
 	IConsoleDeadLetter,
@@ -56,7 +57,7 @@ interface IBulkOutcome {
 })
 export class AdminDeadLettersComponent implements OnInit {
 	private readonly api = inject(AdminConsoleApiService);
-	private readonly access = inject(AdminConsoleAccessService);
+	protected readonly access = inject(AdminConsoleAccessService);
 	private readonly dialogs = inject(NbDialogService);
 	protected readonly format = inject(AdminFormatService);
 
@@ -103,8 +104,14 @@ export class AdminDeadLettersComponent implements OnInit {
 
 	load(): void {
 		this.closeDetails();
+		const filters = this.applied();
 		this.read.start(
-			this.api.deadLetters({ ...this.applied(), limit: this.pageSize, offset: this.offset() }),
+			readPageOrLast(
+				(offset) => this.api.deadLetters({ ...filters, limit: this.pageSize, offset }),
+				this.offset(),
+				this.pageSize,
+				(offset) => this.offset.set(offset)
+			),
 			this.access.noteRefusal
 		);
 	}
@@ -209,12 +216,6 @@ export class AdminDeadLettersComponent implements OnInit {
 			}))
 		});
 		this.picked.set(new Set(result.failed.map((failure) => failure.id ?? '').filter(Boolean)));
-		// The last page may have emptied: its rows were the ones decided on.
-		const total = this.read.answer()?.total ?? 0;
-		const left = this.applied().status === DeadLetterStatus.NEW ? total - result.succeededCount : total;
-		if (this.offset() > 0 && this.offset() >= left) {
-			this.offset.set(Math.max(0, this.offset() - this.pageSize));
-		}
 		this.load();
 	}
 

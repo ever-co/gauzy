@@ -9042,6 +9042,7 @@
 			"HINT": "Taken waarvan alle pogingen op zijn: voer er een opnieuw uit, of verwerp deze met een reden",
 			"FAILED_AT": "Mislukt op",
 			"ATTEMPTS": "Pogingen",
+			"SIZE": "Grootte van de gegevens",
 			"SELECT": "Selecteren",
 			"SELECT_ALL": "Alles selecteren",
 			"SELECT_ONE": "{{name}} selecteren",

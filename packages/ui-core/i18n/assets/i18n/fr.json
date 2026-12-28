@@ -9039,6 +9039,7 @@
 			"HINT": "Tâches qui ont épuisé leurs tentatives : rejouez-en une pour l'exécuter de nouveau, ou abandonnez-la avec un motif",
 			"FAILED_AT": "Échouée le",
 			"ATTEMPTS": "Tentatives",
+			"SIZE": "Taille des données",
 			"SELECT": "Sélectionner",
 			"SELECT_ALL": "Tout sélectionner",
 			"SELECT_ONE": "Sélectionner {{name}}",

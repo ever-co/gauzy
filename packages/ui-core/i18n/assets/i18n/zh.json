@@ -10247,6 +10247,7 @@
 			"HINT": "已用完尝试次数的作业：可重放以再次运行，或填写原因后丢弃",
 			"FAILED_AT": "失败时间",
 			"ATTEMPTS": "尝试次数",
+			"SIZE": "数据大小",
 			"SELECT": "选择",
 			"SELECT_ALL": "全选",
 			"SELECT_ONE": "选择 {{name}}",

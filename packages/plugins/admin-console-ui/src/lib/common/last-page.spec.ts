@@ -1,0 +1,56 @@
+import { of, throwError } from 'rxjs';
+import { IPage } from '../models/admin-console.model';
+import { readPageOrLast } from './last-page';
+
+describe('readPageOrLast', () => {
+	/** A list of the numbers up to a total, answered fifty at a time. */
+	function listOf(total: number) {
+		const read = jest.fn((offset: number) => {
+			const items = Array.from({ length: total }, (_, index) => index + 1).slice(offset, offset + 50);
+			return of<IPage<number>>({ items, total });
+		});
+		const moved = jest.fn();
+		const pageAt = (offset: number) => {
+			let page: IPage<number> | undefined;
+			readPageOrLast(read, offset, 50, moved).subscribe((answer) => (page = answer));
+			return page;
+		};
+		return { read, moved, pageAt };
+	}
+
+	it('answers a page that has rows, with one request', () => {
+		const { read, moved, pageAt } = listOf(120);
+		expect(pageAt(100)?.items).toHaveLength(20);
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(moved).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		[60, 50, 10],
+		[50, 0, 50],
+		[1, 0, 1]
+	])('answers the last page of a list that became %i rows long', (total, offset, rows) => {
+		const { read, moved, pageAt } = listOf(total);
+		expect(pageAt(150)?.items).toHaveLength(rows);
+		expect(read.mock.calls).toEqual([[150], [offset]]);
+		expect(moved).toHaveBeenCalledWith(offset);
+	});
+
+	it('goes back to the start of a list with nothing left, and asks no second time', () => {
+		const { read, moved, pageAt } = listOf(0);
+		expect(pageAt(50)).toEqual({ items: [], total: 0 });
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(moved).toHaveBeenCalledWith(0);
+	});
+
+	it('takes an empty list for what it is, and passes an error on', () => {
+		const { read, moved, pageAt } = listOf(0);
+		expect(pageAt(0)).toEqual({ items: [], total: 0 });
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(moved).not.toHaveBeenCalled();
+
+		const told = jest.fn();
+		readPageOrLast(() => throwError(() => 'refused'), 50, 50, moved).subscribe({ error: told });
+		expect(told).toHaveBeenCalledWith('refused');
+	});
+});

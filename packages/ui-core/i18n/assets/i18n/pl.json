@@ -9041,6 +9041,7 @@
 			"HINT": "Zadania, które wyczerpały swoje próby: ponów zadanie, aby uruchomić je jeszcze raz, albo odrzuć je z podaniem powodu",
 			"FAILED_AT": "Data błędu",
 			"ATTEMPTS": "Próby",
+			"SIZE": "Rozmiar danych",
 			"SELECT": "Zaznacz",
 			"SELECT_ALL": "Zaznacz wszystko",
 			"SELECT_ONE": "Zaznacz {{name}}",

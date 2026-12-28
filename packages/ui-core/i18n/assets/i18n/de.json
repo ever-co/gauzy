@@ -9038,6 +9038,7 @@
 			"HINT": "Aufgaben, die alle Versuche verbraucht haben: wiederholen Sie eine, damit sie erneut läuft, oder verwerfen Sie sie mit einem Grund",
 			"FAILED_AT": "Fehlgeschlagen am",
 			"ATTEMPTS": "Versuche",
+			"SIZE": "Datengröße",
 			"SELECT": "Auswählen",
 			"SELECT_ALL": "Alle auswählen",
 			"SELECT_ONE": "{{name}} auswählen",

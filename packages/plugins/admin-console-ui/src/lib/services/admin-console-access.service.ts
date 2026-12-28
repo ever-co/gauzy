@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { PermissionsEnum } from '@gauzy/contracts';
+import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { Store } from '@gauzy/ui-core/core';
 import { AdminConsolePermission } from '../admin-console-ui.constants';
 import { ConsoleRefusal, isOperatorRefusal } from '../common/console-refusal';
@@ -15,6 +15,7 @@ import { ConsoleRefusal, isOperatorRefusal } from '../common/console-refusal';
 export class AdminConsoleAccessService {
 	private readonly store = inject(Store);
 	private readonly permissions = toSignal(this.store.userRolePermissions$, { initialValue: [] });
+	private readonly user = toSignal(this.store.user$, { initialValue: null });
 
 	/** Why the API refused the installation pages, once it did. */
 	readonly operatorRefusal = signal<ConsoleRefusal | null>(null);
@@ -32,6 +33,11 @@ export class AdminConsoleAccessService {
 	readonly noteRefusal = (refusal: ConsoleRefusal): void => {
 		if (isOperatorRefusal(refusal)) this.operatorRefusal.set(refusal);
 	};
+
+	/** The API names the operator by id only: the reader's own actions read as theirs, another's as an operator's. */
+	operatorKey(userId: ID): string {
+		return userId === this.user()?.id ? 'ADMIN_CONSOLE.BY_YOU' : 'ADMIN_CONSOLE.BY_OPERATOR';
+	}
 
 	private holds(permission: PermissionsEnum): boolean {
 		return (this.permissions() ?? []).some((row) => row.permission === permission && row.enabled);

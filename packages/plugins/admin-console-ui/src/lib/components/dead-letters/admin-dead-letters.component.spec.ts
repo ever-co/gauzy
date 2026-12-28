@@ -3,15 +3,23 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsGuard: class PermissionsGuard {}
+	PermissionsService: class PermissionsService {}
 }));
 
 import { By } from '@angular/platform-browser';
 import { NbSelectComponent } from '@nebular/theme';
 import { of, Subject, throwError } from 'rxjs';
 import { DeadLetterStatus } from '@gauzy/contracts';
-import { IConsoleBulkResult } from '../../models/admin-console.model';
-import { apiError, bulkResult, letter, openDialog, renderPage, textOf } from '../../testing/console-fixtures';
+import { IConsoleBulkResult, IConsoleDeadLettersQuery } from '../../models/admin-console.model';
+import {
+	apiError,
+	bulkResult,
+	letter,
+	openDialog,
+	OPERATOR_ID,
+	renderPage,
+	textOf
+} from '../../testing/console-fixtures';
 import { AdminDeadLettersComponent } from './admin-dead-letters.component';
 
 describe('AdminDeadLettersComponent', () => {
@@ -25,7 +33,8 @@ describe('AdminDeadLettersComponent', () => {
 	const discarded = letter('c', {
 		status: DeadLetterStatus.DISCARDED,
 		discardedAt: '2026-12-20T08:00:00.000Z',
-		discardedReason: 'Sent by hand'
+		discardedReason: 'Sent by hand',
+		discardedByUserId: OPERATOR_ID
 	});
 
 	beforeEach(() => {
@@ -59,7 +68,7 @@ describe('AdminDeadLettersComponent', () => {
 		const { text, lastQuery } = render();
 		expect(lastQuery()).toMatchObject({ status: 'NEW', limit: 50, offset: 0 });
 		expect(text('letter-a')).toContain('send-a mail New');
-		expect(text('letter-a')).toContain('SMTP server refused the message');
+		expect(text('letter-a')).toContain('5 1.4 kB SMTP server refused the message');
 	});
 
 	it('replays the ones selected, by their ids', async () => {
@@ -188,11 +197,24 @@ describe('AdminDeadLettersComponent', () => {
 		expect(find('letter-details')).toBeNull();
 	});
 
-	it('shows what became of one that was discarded', () => {
+	it('shows what became of one that was discarded, and who did it', () => {
 		const { el, text, fixture } = render();
 		el.querySelector<HTMLButtonElement>('[data-test="letter-c"] .row-actions button')?.click();
 		fixture.detectChanges();
-		expect(text('discarded')).toMatch(/^Discarded on .+ Sent by hand$/);
+		expect(text('discarded')).toMatch(/^Discarded on .+ You Sent by hand$/);
+	});
+
+	it('shows when one was replayed, and that another operator did it', () => {
+		const replayed = letter('d', {
+			status: DeadLetterStatus.REPLAYED,
+			replayedAt: '2026-12-20T08:00:00.000Z',
+			replayedByUserId: 'somebody-else'
+		});
+		api.deadLetters.mockReturnValue(of({ items: [replayed], total: 1 }));
+		const { el, text, fixture } = render();
+		el.querySelector<HTMLButtonElement>('[data-test="letter-d"] .row-actions button')?.click();
+		fixture.detectChanges();
+		expect(text('replayed')).toMatch(/^Replayed on .+ Another operator$/);
 	});
 
 	it('filters by state, queue, job and days, and drops a selection made on other rows', () => {
@@ -236,19 +258,47 @@ describe('AdminDeadLettersComponent', () => {
 		expect(find('clear-filters')).toBeNull();
 	});
 
-	it('goes back a page when the last one was decided on whole', async () => {
-		api.deadLetters.mockReturnValue(of({ items: [letter('a')], total: 51 }));
-		api.discardDeadLetters.mockReturnValue(of(bulkResult()));
-		const { click, pick, settle, lastQuery } = render();
-		click('next');
-		expect(lastQuery().offset).toBe(50);
-		pick('a');
-		click('discard');
-		await settle();
-		openDialog().type('Sent by hand');
-		openDialog().click('confirm');
-		await settle();
-		expect(lastQuery().offset).toBe(0);
+	describe('on the last page of a list that became shorter', () => {
+		/** The list as the API answers it: a row of its own on every page, and none beyond its end. */
+		function listOf(total: number) {
+			api.deadLetters.mockImplementation(({ offset = 0 }: IConsoleDeadLettersQuery) =>
+				of({ items: offset < total ? [letter(`at-${offset}`)] : [], total })
+			);
+		}
+
+		it('goes back a page when it was decided on whole', async () => {
+			listOf(51);
+			api.discardDeadLetters.mockImplementation(() => {
+				listOf(50);
+				return of(bulkResult());
+			});
+			const { click, pick, settle, find, text } = render();
+			click('next');
+			expect(text('range')).toBe('51–51 of 51');
+			pick('at-50');
+			click('discard');
+			await settle();
+			openDialog().type('Sent by hand');
+			openDialog().click('confirm');
+			await settle();
+			expect(find('letter-at-0')).not.toBeNull();
+			expect(text('range')).toBe('1–50 of 50');
+			expect(text('outcome')).toBe('Discarded: 1');
+		});
+
+		it('goes back when somebody else decided on its rows, and does not say that none waits', () => {
+			listOf(120);
+			const { click, find, text, lastQuery } = render();
+			click('next');
+			click('next');
+			expect(text('range')).toBe('101–120 of 120');
+			listOf(70);
+			click('refresh');
+			expect(find('empty')).toBeNull();
+			expect(find('letter-at-50')).not.toBeNull();
+			expect(text('range')).toBe('51–70 of 70');
+			expect(lastQuery().offset).toBe(50);
+		});
 	});
 
 	it('says that nothing waits, and why when the API refuses', () => {
