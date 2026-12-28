@@ -7582,6 +7582,21 @@
 			"SHUTTING_DOWN": "应用程序正在关闭",
 			"LOGOUT_IN_PROGRESS": "正在注销"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "测量内容",
+			"DESCRIPTION": "计时器对截图、活动水平和不活动所应用的设置",
+			"SCREENSHOTS": "截图",
+			"SCREENSHOTS_OFF": "不截图",
+			"SCREENSHOTS_EVERY": "每 {{ minutes }} 分钟截图一次",
+			"SCREENSHOTS_RANDOM": "随机截图，间隔最长 {{ minutes }} 分钟",
+			"ACTIVITY_LEVEL": "活动水平",
+			"ACTIVITY_LEVEL_ON": "键盘或鼠标处于使用状态的时间占比，不记录按下了哪些键",
+			"ACTIVITY_LEVEL_OFF": "不测量，不统计键盘和鼠标的使用",
+			"INACTIVITY": "不活动",
+			"INACTIVITY_OFF": "不检测",
+			"INACTIVITY_ON": "{{ limit }} 分钟没有键盘或鼠标操作后，计时器会询问您是否仍在工作；如果 {{ proof }} 分钟内没有回答，计时器将停止",
+			"INACTIVITY_REMOVED": "不活动的时间会从已记录的时间中扣除"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "系统权限",
 			"TITLE": "系统权限",

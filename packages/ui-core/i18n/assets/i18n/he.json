@@ -6985,6 +6985,21 @@
 			"SHUTTING_DOWN": "היישום נסגר",
 			"LOGOUT_IN_PROGRESS": "התנתקות בתהליך"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "מה נמדד",
+			"DESCRIPTION": "ההגדרות שהטיימר מחיל על תמונות מסך, רמת פעילות וחוסר פעילות",
+			"SCREENSHOTS": "תמונות מסך",
+			"SCREENSHOTS_OFF": "לא מצולמות",
+			"SCREENSHOTS_EVERY": "מצולמות כל {{ minutes }} דק׳",
+			"SCREENSHOTS_RANDOM": "מצולמות בזמנים אקראיים, בהפרש של {{ minutes }} דק׳ לכל היותר",
+			"ACTIVITY_LEVEL": "רמת פעילות",
+			"ACTIVITY_LEVEL_ON": "איזה חלק מהזמן נעשה שימוש במקלדת או בעכבר, לא אילו מקשים נלחצו",
+			"ACTIVITY_LEVEL_OFF": "לא נמדדת, השימוש במקלדת ובעכבר לא נספר",
+			"INACTIVITY": "חוסר פעילות",
+			"INACTIVITY_OFF": "לא מזוהה",
+			"INACTIVITY_ON": "לאחר {{ limit }} דק׳ ללא שימוש במקלדת או בעכבר הטיימר שואל אם העבודה נמשכת, ונעצר אם אין תשובה בתוך {{ proof }} דק׳",
+			"INACTIVITY_REMOVED": "זמן חוסר הפעילות מוסר מהזמן שנרשם"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "הרשאות מערכת",
 			"TITLE": "הרשאות מערכת",

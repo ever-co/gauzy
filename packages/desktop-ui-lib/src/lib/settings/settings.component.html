@@ -284,6 +284,17 @@
 					<h4>{{ 'TIMER_TRACKER.TIMER' | translate }}</h4>
 				</div>
 			</div>
+			@if (!isAgent) {
+				<div class="row">
+					<div class="col-10">
+						<ngx-what-is-measured
+							[settings]="authSetting"
+							[updatePeriod]="appSetting?.timer?.updatePeriod"
+							[randomScreenshotTime]="!!appSetting?.randomScreenshotTime"
+						/>
+					</div>
+				</div>
+			}
 			<div class="row">
 				<div class="col-12">
 					<h6>

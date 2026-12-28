@@ -6974,6 +6974,21 @@
 			"SHUTTING_DOWN": "La aplicación se está cerrando",
 			"LOGOUT_IN_PROGRESS": "Cierre de sesión en progreso"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Qué se mide",
+			"DESCRIPTION": "Los ajustes que aplica el temporizador a las capturas de pantalla, el nivel de actividad y la inactividad",
+			"SCREENSHOTS": "Capturas de pantalla",
+			"SCREENSHOTS_OFF": "No se toman",
+			"SCREENSHOTS_EVERY": "Se toman cada {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Se toman en momentos aleatorios, con un máximo de {{ minutes }} min entre ellas",
+			"ACTIVITY_LEVEL": "Nivel de actividad",
+			"ACTIVITY_LEVEL_ON": "Qué parte del tiempo se usan el teclado o el ratón, no qué teclas se pulsan",
+			"ACTIVITY_LEVEL_OFF": "No se mide, el uso del teclado y del ratón no se cuenta",
+			"INACTIVITY": "Inactividad",
+			"INACTIVITY_OFF": "No se detecta",
+			"INACTIVITY_ON": "Tras {{ limit }} min sin usar el teclado ni el ratón, el temporizador pregunta si todavía se está trabajando y se detiene si no hay respuesta en {{ proof }} min",
+			"INACTIVITY_REMOVED": "El tiempo inactivo se elimina del tiempo registrado"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Permisos del sistema",
 			"TITLE": "Permisos del sistema",

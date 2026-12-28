@@ -6972,6 +6972,21 @@
 			"SHUTTING_DOWN": "L'applicazione si sta spegnendo",
 			"LOGOUT_IN_PROGRESS": "Logout in corso"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Cosa viene misurato",
+			"DESCRIPTION": "Le impostazioni che il timer applica a screenshot, livello di attività e inattività",
+			"SCREENSHOTS": "Screenshot",
+			"SCREENSHOTS_OFF": "Non vengono acquisiti",
+			"SCREENSHOTS_EVERY": "Acquisiti ogni {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Acquisiti in momenti casuali, a non più di {{ minutes }} min di distanza",
+			"ACTIVITY_LEVEL": "Livello di attività",
+			"ACTIVITY_LEVEL_ON": "Per quanta parte del tempo si usano la tastiera o il mouse, non quali tasti vengono premuti",
+			"ACTIVITY_LEVEL_OFF": "Non viene misurato, l'uso di tastiera e mouse non viene conteggiato",
+			"INACTIVITY": "Inattività",
+			"INACTIVITY_OFF": "Non viene rilevata",
+			"INACTIVITY_ON": "Dopo {{ limit }} min senza usare tastiera o mouse il timer chiede se si sta ancora lavorando e si ferma se non riceve risposta entro {{ proof }} min",
+			"INACTIVITY_REMOVED": "Il tempo di inattività viene rimosso dal tempo registrato"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Autorizzazioni di sistema",
 			"TITLE": "Autorizzazioni di sistema",

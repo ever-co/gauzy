@@ -6970,6 +6970,21 @@
 			"SHUTTING_DOWN": "L'application est en train de s'éteindre",
 			"LOGOUT_IN_PROGRESS": "Déconnexion en cours"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Ce qui est mesuré",
+			"DESCRIPTION": "Les réglages que le minuteur applique aux captures d'écran, au niveau d'activité et à l'inactivité",
+			"SCREENSHOTS": "Captures d'écran",
+			"SCREENSHOTS_OFF": "Aucune capture",
+			"SCREENSHOTS_EVERY": "Une capture toutes les {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Captures à des moments aléatoires, espacées d'au plus {{ minutes }} min",
+			"ACTIVITY_LEVEL": "Niveau d'activité",
+			"ACTIVITY_LEVEL_ON": "La part du temps où le clavier ou la souris est utilisé, pas les touches enfoncées",
+			"ACTIVITY_LEVEL_OFF": "Non mesuré, l'utilisation du clavier et de la souris n'est pas comptée",
+			"INACTIVITY": "Inactivité",
+			"INACTIVITY_OFF": "Non détectée",
+			"INACTIVITY_ON": "Après {{ limit }} min sans utiliser le clavier ni la souris, le minuteur demande si le travail continue et s'arrête sans réponse dans un délai de {{ proof }} min",
+			"INACTIVITY_REMOVED": "Le temps d'inactivité est retiré du temps suivi"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Autorisations système",
 			"TITLE": "Autorisations système",
