@@ -10,8 +10,9 @@ import { AutomationLabelSyncCommand } from '../automation-label.sync.command';
 import { AutomationLabelSyncHandler } from './automation-label.sync.handler';
 
 /**
- * A sync writes the tag its map names by the id alone. A tag of another tenant or of none, soft-deleted or not, is left
- * as it is, and a tag that is gone is created again under the mapped id.
+ * A sync writes the tag its map names by the id alone. A tag of another tenant or organization, or of no tenant,
+ * soft-deleted or not, is left as it is and the label gets a tag of its own; a tag that is gone is created again under the
+ * mapped id.
  */
 
 const TENANT_A = 'd3000000-0000-4000-8000-00000000000a';
@@ -26,6 +27,8 @@ const ROW = {
 	foreign: 'd3000000-0000-4000-8000-0000000001b1',
 	retiredForeign: 'd3000000-0000-4000-8000-0000000001b2',
 	tenantless: 'd3000000-0000-4000-8000-0000000001c1',
+	elsewhere: 'd3000000-0000-4000-8000-0000000001d1',
+	tenantWide: 'd3000000-0000-4000-8000-0000000001d2',
 	gone: 'd3000000-0000-4000-8000-0000000001ff'
 };
 
@@ -68,6 +71,7 @@ describe.each(READS)('AutomationLabelSyncHandler.execute, the tag a map names ($
 	let findOneByIdString: jest.Mock;
 
 	const tags = () => dataSource.getRepository('Tag');
+	const maps = () => dataSource.getRepository('IntegrationMap');
 	const stored = (id: string) => tags().findOne({ where: { id }, withDeleted: true });
 
 	beforeEach(async () => {
@@ -88,6 +92,8 @@ describe.each(READS)('AutomationLabelSyncHandler.execute, the tag a map names ($
 		await tags().insert({ id: ROW.foreign, ...foreign });
 		await tags().insert({ id: ROW.retiredForeign, ...foreign, deletedAt: new Date() });
 		await tags().insert({ id: ROW.tenantless, name: 'Tenantless' });
+		await tags().insert({ id: ROW.elsewhere, ...own, organizationId: ORGANIZATION_B });
+		await tags().insert({ id: ROW.tenantWide, ...own, organizationId: null });
 		for (const [sourceId, gauzyId] of Object.entries(ROW)) {
 			await dataSource.getRepository('IntegrationMap').insert({
 				entity: IntegrationEntity.LABEL,
@@ -134,16 +140,24 @@ describe.each(READS)('AutomationLabelSyncHandler.execute, the tag a map names ($
 			)
 		);
 
-	it.each(['foreign', 'retiredForeign', 'tenantless'] as const)(
-		'is left as it is when it is not the tenant’s own (%s)',
+	it.each(['foreign', 'retiredForeign', 'tenantless', 'elsewhere'] as const)(
+		'is left as it is when it is not the sync’s own, and the label gets one of its own (%s)',
 		async (sourceId) => {
 			const before = await stored(ROW[sourceId]);
 			const count = await tags().count({ withDeleted: true });
 
-			expect(await sync(sourceId)).toBeUndefined();
+			const tag = await sync(sourceId);
+			await sync(sourceId);
 
 			expect(await stored(ROW[sourceId])).toEqual(before);
-			expect(await tags().count({ withDeleted: true })).toBe(count);
+			expect(tag.id).not.toBe(ROW[sourceId]);
+			expect(await stored(tag.id)).toMatchObject({
+				name: 'bug',
+				organizationId: ORGANIZATION_A,
+				tenantId: TENANT_A
+			});
+			expect(await tags().count({ withDeleted: true })).toBe(count + 1);
+			expect(await maps().find({ where: { sourceId } })).toEqual([expect.objectContaining({ gauzyId: tag.id })]);
 		}
 	);
 
@@ -157,10 +171,10 @@ describe.each(READS)('AutomationLabelSyncHandler.execute, the tag a map names ($
 		expect(await stored(ROW.foreign)).toEqual(before);
 	});
 
-	it('is updated when it is the tenant’s own', async () => {
-		expect(await sync('own')).toMatchObject({ id: ROW.own, name: 'bug' });
+	it.each(['own', 'tenantWide'] as const)('is updated when it is the tenant’s own (%s)', async (sourceId) => {
+		expect(await sync(sourceId)).toMatchObject({ id: ROW[sourceId], name: 'bug' });
 
-		expect(await stored(ROW.own)).toMatchObject({ name: 'bug', color: '#d73a4a', tenantId: TENANT_A });
+		expect(await stored(ROW[sourceId])).toMatchObject({ name: 'bug', color: '#d73a4a', tenantId: TENANT_A });
 	});
 
 	it('is created again under the mapped id when it is gone', async () => {

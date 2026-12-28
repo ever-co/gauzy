@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { ICommandHandler, CommandHandler } from '@nestjs/cqrs';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ID, ITag, ITagCreateInput, ITagUpdateInput } from '@gauzy/contracts';
@@ -7,7 +8,7 @@ import { Tag } from './../../tag.entity';
 import { TagService } from './../../tag.service';
 import { AutomationLabelSyncCommand } from './../automation-label.sync.command';
 import { TypeOrmTagRepository } from '../../repository/type-orm-tag.repository';
-import { isMappedRowOfAnotherTenant } from '../../../integration-map/mapped-row-ownership';
+import { isMappedRowForeign } from '../../../integration-map/mapped-row-ownership';
 import { TypeOrmIntegrationMapRepository } from '../../../integration-map/repository/type-orm-integration-map.repository';
 
 @CommandHandler(AutomationLabelSyncCommand)
@@ -28,6 +29,8 @@ export class AutomationLabelSyncHandler implements ICommandHandler<AutomationLab
 			const { sourceId, integrationId, organizationId, entity } = input;
 			const tenantId = RequestContext.currentTenantId() || input.tenantId;
 
+			let foreignMapId: ID | undefined;
+
 			try {
 				// Check if an integration map already exists for the tag
 				const integrationMap = await this.typeOrmIntegrationMapRepository.findOneByOrFail({
@@ -38,14 +41,14 @@ export class AutomationLabelSyncHandler implements ICommandHandler<AutomationLab
 					tenantId
 				});
 
-				const isForeign = await isMappedRowOfAnotherTenant(
-					this.typeOrmTagRepository,
-					integrationMap.gauzyId,
-					tenantId
-				);
+				const isForeign = await isMappedRowForeign(this.typeOrmTagRepository, integrationMap.gauzyId, {
+					tenantId,
+					organizationId
+				});
 				if (isForeign) {
-					console.log('The tag mapped to the label belongs to another tenant:', sourceId);
-					return;
+					// Read as no map: the label gets a tag of its own below, and this map names it from then on
+					foreignMapId = integrationMap.id;
+					throw new NotFoundException('The mapped tag belongs to another tenant or organization');
 				}
 
 				// Try to find the corresponding tag
@@ -77,6 +80,7 @@ export class AutomationLabelSyncHandler implements ICommandHandler<AutomationLab
 				// Create a new integration map for the tag
 				await this.typeOrmIntegrationMapRepository.save(
 					this.typeOrmIntegrationMapRepository.create({
+						id: foreignMapId,
 						gauzyId: tag.id,
 						entity: command.entity,
 						integrationId,

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { ICommandHandler, CommandHandler, EventBus } from '@nestjs/cqrs';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsRelations } from 'typeorm';
@@ -24,7 +25,7 @@ import { EmployeeService } from '../../../employee/employee.service';
 import { ActivityLogService } from '../../../activity-log/activity-log.service';
 import { TaskService } from './../../task.service';
 import { Task } from './../../task.entity';
-import { isMappedRowOfAnotherTenant } from '../../../integration-map/mapped-row-ownership';
+import { isMappedRowForeign } from '../../../integration-map/mapped-row-ownership';
 import { TypeOrmIntegrationMapRepository } from '../../../integration-map/repository/type-orm-integration-map.repository';
 import { TypeOrmTaskStatusRepository } from '../../statuses/repository/type-orm-task-status.repository';
 import { TypeOrmTaskRepository } from '../../repository/type-orm-task.repository';
@@ -67,6 +68,8 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 				console.log(chalk.red(`Syncing GitHub Automation Task Status: %s`), entity.status);
 			}
 
+			let foreignMapId: ID | undefined;
+
 			try {
 				// Check if an integration map already exists for the issue
 				const integrationMap = await this.typeOrmIntegrationMapRepository.findOneByOrFail({
@@ -77,14 +80,14 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 					tenantId
 				});
 
-				const isForeign = await isMappedRowOfAnotherTenant(
-					this.typeOrmTaskRepository,
-					integrationMap.gauzyId,
-					tenantId
-				);
+				const isForeign = await isMappedRowForeign(this.typeOrmTaskRepository, integrationMap.gauzyId, {
+					tenantId,
+					organizationId
+				});
 				if (isForeign) {
-					console.log(chalk.red(`The task mapped to the issue belongs to another tenant: %s`), sourceId);
-					return integrationMap;
+					// Read as no map: the issue gets a task of its own below, and this map names it from then on
+					foreignMapId = integrationMap.id;
+					throw new NotFoundException('The mapped task belongs to another tenant or organization');
 				}
 
 				// Try to find the corresponding task
@@ -118,6 +121,7 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 				// Create a new integration map for the issue
 				return await this.typeOrmIntegrationMapRepository.save(
 					this.typeOrmIntegrationMapRepository.create({
+						id: foreignMapId,
 						gauzyId: task.id,
 						entity: command.entity,
 						integrationId,

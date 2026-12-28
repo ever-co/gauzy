@@ -10,8 +10,8 @@ import { AutomationTaskSyncCommand } from '../automation-task.sync.command';
 import { AutomationTaskSyncHandler } from './automation-task.sync.handler';
 
 /**
- * A sync writes the task its map names by the id alone. A task of another tenant, soft-deleted or not, is left as it is,
- * and a task that is gone is created again under the mapped id.
+ * A sync writes the task its map names by the id alone. A task of another tenant or organization, soft-deleted or not, is
+ * left as it is and the issue gets a task of its own; a task that is gone is created again under the mapped id.
  */
 
 const TENANT_A = 'd2000000-0000-4000-8000-00000000000a';
@@ -27,6 +27,8 @@ const ROW = {
 	foreign: 'd2000000-0000-4000-8000-0000000001b1',
 	retiredForeign: 'd2000000-0000-4000-8000-0000000001b2',
 	tenantless: 'd2000000-0000-4000-8000-0000000001c1',
+	elsewhere: 'd2000000-0000-4000-8000-0000000001d1',
+	tenantWide: 'd2000000-0000-4000-8000-0000000001d2',
 	gone: 'd2000000-0000-4000-8000-0000000001ff'
 };
 
@@ -71,6 +73,7 @@ describe.each(READS)('AutomationTaskSyncHandler.execute, the task a map names ($
 	let findOneByIdString: jest.Mock;
 
 	const tasks = () => dataSource.getRepository('Task');
+	const maps = () => dataSource.getRepository('IntegrationMap');
 	const stored = (id: string) => tasks().findOne({ where: { id }, withDeleted: true });
 
 	beforeEach(async () => {
@@ -91,6 +94,8 @@ describe.each(READS)('AutomationTaskSyncHandler.execute, the task a map names ($
 		await tasks().insert({ id: ROW.foreign, ...foreign });
 		await tasks().insert({ id: ROW.retiredForeign, ...foreign, deletedAt: new Date() });
 		await tasks().insert({ id: ROW.tenantless, title: 'Tenantless' });
+		await tasks().insert({ id: ROW.elsewhere, ...own, organizationId: ORGANIZATION_B });
+		await tasks().insert({ id: ROW.tenantWide, ...own, organizationId: null });
 		for (const [sourceId, gauzyId] of Object.entries(ROW)) {
 			await dataSource.getRepository('IntegrationMap').insert({
 				entity: IntegrationEntity.ISSUE,
@@ -150,16 +155,26 @@ describe.each(READS)('AutomationTaskSyncHandler.execute, the task a map names ($
 			)
 		);
 
-	it.each(['foreign', 'retiredForeign', 'tenantless'] as const)(
-		'is left as it is when it is not the tenant’s own (%s)',
+	it.each(['foreign', 'retiredForeign', 'tenantless', 'elsewhere'] as const)(
+		'is left as it is when it is not the sync’s own, and the issue gets one of its own (%s)',
 		async (sourceId) => {
 			const before = await stored(ROW[sourceId]);
 			const count = await tasks().count({ withDeleted: true });
 
-			expect(await sync(sourceId)).toMatchObject({ gauzyId: ROW[sourceId] });
+			const map = await sync(sourceId);
+			await sync(sourceId);
 
 			expect(await stored(ROW[sourceId])).toEqual(before);
-			expect(await tasks().count({ withDeleted: true })).toBe(count);
+			expect(map.gauzyId).not.toBe(ROW[sourceId]);
+			expect(await stored(map.gauzyId)).toMatchObject({
+				title: 'From the issue',
+				organizationId: ORGANIZATION_A,
+				tenantId: TENANT_A
+			});
+			expect(await tasks().count({ withDeleted: true })).toBe(count + 1);
+			expect(await maps().find({ where: { sourceId } })).toEqual([
+				expect.objectContaining({ id: map.id, gauzyId: map.gauzyId })
+			]);
 		}
 	);
 
@@ -184,10 +199,10 @@ describe.each(READS)('AutomationTaskSyncHandler.execute, the task a map names ($
 		expect(await tasks().count({ withDeleted: true })).toBe(count + 1);
 	});
 
-	it('is updated when it is the tenant’s own', async () => {
-		await sync('own');
+	it.each(['own', 'tenantWide'] as const)('is updated when it is the tenant’s own (%s)', async (sourceId) => {
+		await sync(sourceId);
 
-		expect(await stored(ROW.own)).toMatchObject({ title: 'From the issue', tenantId: TENANT_A });
+		expect(await stored(ROW[sourceId])).toMatchObject({ title: 'From the issue', tenantId: TENANT_A });
 	});
 
 	it('is created again under the mapped id when it is gone', async () => {
