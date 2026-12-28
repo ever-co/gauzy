@@ -270,9 +270,12 @@ or sends something: `start_timer`, `stop_timer`, `create_key_result_update`,
 `bulk_create_employees`, `invite_organization_contact`, `send_invoice_email`,
 `create_project`, `bulk_create_projects`, `request_equipment_sharing`, and the
 tools that create, update, approve, deny or delete a time-off request. `route`
-is `null`: these tools do not state theirs. A password, a token or another secret
-in the arguments is answered as `[REDACTED]`. These tools do not take the token
+is `null`: these tools do not state theirs. These tools do not take the token
 back: to write, make the same call with `preview: false`.
+
+A field of the arguments whose name says it is a secret (a password, a token, an
+API key, an authorization header) is answered as `[REDACTED]`. The name decides:
+a secret written into a text, such as a description, is shown.
 
 The tools that only read do not take it. The writing tools of the groups below
 that are off by default, other than chat, docs and inbox, have a preview of

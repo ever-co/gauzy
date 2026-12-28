@@ -554,6 +554,17 @@ describe('an existing writing tool under the conventions', () => {
 		expect(previewTokenRefusal(unkeyed, 'start_timer', request, request)).toBe('mismatch');
 	});
 
+	it('hides what is named as a secret at any depth, and nothing that only resembles one', async () => {
+		const secrets = ['Authorization', 'auth', 'accessToken', 'client_secret', 'apiKey', 'private_key', 'hash'];
+		const kept = { author: 'Marie', authorId: 'marie', hashtag: 'invoices', key: 'ACME-1', description: 'Call' };
+		const values = Object.fromEntries(secrets.map((name) => [name, 'swordfish']));
+
+		const { request } = parsed(await startTimer()({ data: [{ ...kept, headers: values }], preview: true }));
+
+		const hidden = Object.fromEntries(secrets.map((name) => [name, '[REDACTED]']));
+		expect(request).toEqual({ data: [{ ...kept, headers: hidden }] });
+	});
+
 	it('previews when the caller asks, and commits when the caller says preview: false', async () => {
 		const asked = parsed(await startTimer()({ projectId: PROJECT, preview: true }));
 		setToolSettingsResolver(() => ({ aiAgentsFeature: true, previewByDefault: true }));

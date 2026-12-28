@@ -450,7 +450,7 @@ export function previewsLegacyCall(args: WriteConventionArgs, settings: McpToolS
  * A name whose value is a secret, such as the password of `login` or the one in the data of `create_employee`: a
  * preview is shown and kept, so it hides it.
  */
-const SECRET_NAME = /password|secret|token|credential|api[-_]?key|private[-_]?key|^hash$/i;
+const SECRET_NAME = /password|secret|token|credential|authorization|api[-_]?key|private[-_]?key|^(auth|hash)$/i;
 
 /** The request as a preview shows it: the secrets hidden at any depth, everything else as it would be sent. */
 function shownRequestOf(request: ToolArgs): ToolArgs {
