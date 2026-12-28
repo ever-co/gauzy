@@ -135,7 +135,10 @@ forward-only:
 `variantId` of a structure is empty on a template, which stands for every variant of its item, and an empty `unitId`
 means the item's stock unit. On MySQL the explosion `path` is an ASCII column, so that its unique index fits the key length.
 The tenant export leaves the explosion rows out and `explosionHash` empty: an import gives the lines new ids. The
-explosion refresh of §8 therefore also takes the structures without a hash and computes their rows.
+explosion refresh of §8 therefore also takes the structures without a hash and computes their rows. The import maps foreign
+keys only, in the order of the archive: ids of items, units, warehouses and work centres keep the values of the source, and
+`previousVersionId` is emptied where the newer version comes first. Both need support in the core import before structures
+can be restored into another tenant.
 
 No backfill: nothing exists before. Default role grants are permission contributions (`defaultFor`), which reach new tenants.
 The item default record is written through `MANUFACTURING_CATALOG` (`item_default` field `defaultBillOfMaterials` of

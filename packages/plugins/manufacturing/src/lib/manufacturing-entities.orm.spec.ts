@@ -127,8 +127,9 @@ function mikroOrmMapping(metadata: MikroOrmEntityMetadata): IMapping {
 }
 
 async function measure(): Promise<IMeasurement> {
-	const previous = process.env['DB_ORM'];
-	process.env['DB_ORM'] = 'mikro-orm';
+	const { DB_ORM, DB_TYPE } = process.env;
+	// The mapping depends on the database as well: the live-unique rules take a key column on MySQL.
+	Object.assign(process.env, { DB_ORM: 'mikro-orm', DB_TYPE: 'better-sqlite3' });
 	try {
 		let measurement: IMeasurement | undefined;
 		await jest.isolateModulesAsync(async () => {
@@ -172,10 +173,12 @@ async function measure(): Promise<IMeasurement> {
 		}
 		return measurement;
 	} finally {
-		if (previous === undefined) {
-			delete process.env['DB_ORM'];
-		} else {
-			process.env['DB_ORM'] = previous;
+		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
+			if (value === undefined) {
+				delete process.env[name];
+			} else {
+				process.env[name] = value;
+			}
 		}
 	}
 }

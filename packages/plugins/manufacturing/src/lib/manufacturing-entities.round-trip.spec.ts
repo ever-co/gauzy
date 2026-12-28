@@ -60,10 +60,10 @@ describe('a row of each manufacturing entity', () => {
 	let dataSource: DataSource;
 	let orm: MikroORM;
 	let entities: EntityClass[];
-	const previousOrm = process.env['DB_ORM'];
+	const { DB_ORM, DB_TYPE } = process.env;
 
 	beforeAll(async () => {
-		process.env['DB_ORM'] = 'mikro-orm';
+		Object.assign(process.env, { DB_ORM: 'mikro-orm', DB_TYPE: 'better-sqlite3' });
 		directory = mkdtempSync(join(tmpdir(), 'gauzy-manufacturing-entities-'));
 		const database = join(directory, 'test.sqlite3');
 
@@ -109,10 +109,12 @@ describe('a row of each manufacturing entity', () => {
 			await dataSource.destroy();
 		}
 		rmSync(directory, { recursive: true, force: true });
-		if (previousOrm === undefined) {
-			delete process.env['DB_ORM'];
-		} else {
-			process.env['DB_ORM'] = previousOrm;
+		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
+			if (value === undefined) {
+				delete process.env[name];
+			} else {
+				process.env[name] = value;
+			}
 		}
 	});
 
