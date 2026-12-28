@@ -11,7 +11,7 @@ import {
 	IOrganization
 } from '@gauzy/contracts';
 import { NbDialogRef } from '@nebular/theme';
-import { GoalSettingsService, KeyResultService, Store, TasksService } from '@gauzy/ui-core/core';
+import { ErrorHandlingService, GoalSettingsService, KeyResultService, Store, TasksService } from '@gauzy/ui-core/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 
 @UntilDestroy()
@@ -44,7 +44,8 @@ export class KeyResultParametersComponent implements OnInit, OnDestroy {
 		private readonly keyResultService: KeyResultService,
 		private readonly taskService: TasksService,
 		private readonly goalSettingsService: GoalSettingsService,
-		private readonly store: Store
+		private readonly store: Store,
+		private readonly errorHandler: ErrorHandlingService
 	) {}
 
 	async ngOnInit() {
@@ -99,6 +100,7 @@ export class KeyResultParametersComponent implements OnInit, OnDestroy {
 	}
 
 	async updateKeyResult() {
+		const stored = { ...this.data.selectedKeyResult };
 		if (this.typeForm.value.type === this.keyResultTypeEnum.TASK) {
 			await this.taskService.getById(this.typeForm.value.taskId).then((task) => {
 				if (!!task.dueDate) {
@@ -116,9 +118,17 @@ export class KeyResultParametersComponent implements OnInit, OnDestroy {
 		this.data.selectedKeyResult.targetValue = this.typeForm.value.targetValue;
 		this.data.selectedKeyResult.initialValue = this.typeForm.value.initialValue;
 		this.data.selectedKeyResult.weight = this.weightForm.value.weight;
-		this.keyResultService.update(this.data.selectedKeyResult.id, {
-			...this.data.selectedKeyResult
-		});
+		try {
+			// Saved before the dialog answers: the page then reads the objective's new progress.
+			await this.keyResultService.update(this.data.selectedKeyResult.id, {
+				...this.data.selectedKeyResult
+			});
+		} catch (error) {
+			// The list shows this object: not saved, it goes back to what is stored.
+			Object.assign(this.data.selectedKeyResult, stored);
+			this.errorHandler.handleError(error);
+			return;
+		}
 		this.closeDialog(this.data.selectedKeyResult);
 	}
 

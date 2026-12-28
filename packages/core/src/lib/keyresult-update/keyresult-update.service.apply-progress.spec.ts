@@ -177,8 +177,10 @@ describe('KeyResultUpdateService — filing a progress update applies it to the 
 			createdByUserId: OWNER.id
 		} as unknown as KeyResultUpdate);
 
+		// The key result's own write brings its goal up to date as well: it finds no goal here, so the goal writes
+		// recorded below are the report's
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		keyResultService = new KeyResultService(keyResults as any, {} as any);
+		keyResultService = new KeyResultService(keyResults as any, {} as any, { find: async () => [] } as any);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		goalService = new GoalService(goals as any, {} as any);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any

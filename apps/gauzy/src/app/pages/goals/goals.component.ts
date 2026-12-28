@@ -499,10 +499,7 @@ export class GoalsComponent extends TranslationBaseComponent implements OnInit, 
 		const response = await firstValueFrom(dialog.onClose);
 		if (response) {
 			if (!!keyResult) {
-				// The objective is written without its key results, which `PUT /goals/:id` does not take.
-				const { keyResults, ...goalData } = goal;
-				goalData.progress = this.calculateGoalProgress(keyResults ?? []);
-				await this.goalService.update(goal.id, goalData as IGoal);
+				// The server brings the objective's progress up to date with it.
 				const keyResultData = response;
 				delete keyResultData.goal;
 				delete keyResultData.updates;
@@ -534,12 +531,6 @@ export class GoalsComponent extends TranslationBaseComponent implements OnInit, 
 	groupBy(group) {
 		this.objectiveGroup = group;
 		this.hidePopovers();
-	}
-
-	calculateGoalProgress(keyResults) {
-		const progressTotal = keyResults.reduce((a, b) => a + b.progress * +b.weight, 0);
-		const weightTotal = keyResults.reduce((a, b) => a + +b.weight, 0);
-		return Math.round(progressTotal / weightTotal);
 	}
 
 	filterGoals(selection, allGoals) {
