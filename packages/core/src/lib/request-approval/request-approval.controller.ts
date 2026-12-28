@@ -163,7 +163,7 @@ export class RequestApprovalController extends CrudController<RequestApproval> {
 	})
 	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
 	@Get()
-	findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IRequestApproval>> {
+	async findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IRequestApproval>> {
 		/*
 		 * The list can be asked for without the `?data=` envelope, and it has to be: a caller reading the
 		 * register — the purchase-order flow, an approver's own screen — asks for the collection, not for
@@ -173,7 +173,9 @@ export class RequestApprovalController extends CrudController<RequestApproval> {
 		 */
 		const { relations = [], findInput = {} } = data ?? {};
 
-		return this.requestApprovalService.findAllRequestApprovals({ relations }, findInput);
+		// `data` is JSON that no DTO validates: an organization it names is one of the caller's own.
+		await this.requestApprovalService.assertOrganizationMember(findInput?.organizationId);
+		return await this.requestApprovalService.findAllRequestApprovals({ relations }, findInput);
 	}
 
 	/**

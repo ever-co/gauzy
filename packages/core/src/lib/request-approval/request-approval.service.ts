@@ -40,6 +40,7 @@ import {
 import { TenantAwareCrudService } from './../core/crud';
 import { redactDatabaseError, toClientSafeError } from './../core/errors/database-error';
 import { isWithinOrganizationBoundary } from './../core/crud/organization-boundary';
+import { assertCurrentUserBelongsToSentOrganization } from './../user-organization/assert-organization-membership';
 import { assertSensitiveRelationsAllowed } from './../core/util/sensitive-relations.helper';
 import { MultiORMEnum, flatten, parseFindOptionsRelations } from './../core/utils';
 import { RequestApproval } from './request-approval.entity';
@@ -349,6 +350,18 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		readonly requestApprovalRouter?: CoreRequestApprovalRouter
 	) {
 		super(typeOrmRequestApprovalRepository, mikroOrmRequestApprovalRepository);
+	}
+
+	/**
+	 * Refuses an organization named by a request whose input no DTO validates. The register builds its own query, so
+	 * the CRUD base's organization scope never reaches it.
+	 *
+	 * @param organizationId The organization the request names; absent, the register is the caller's own organization's.
+	 * @throws BadRequestException when it is not a UUID.
+	 * @throws ForbiddenException when the caller does not belong to it.
+	 */
+	async assertOrganizationMember(organizationId: unknown): Promise<void> {
+		await assertCurrentUserBelongsToSentOrganization(this.typeOrmRepository.manager, organizationId);
 	}
 
 	async findAllRequestApprovals(
