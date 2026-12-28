@@ -245,6 +245,8 @@ export class AuthZitadelController {
 	@Throttle({ default: { limit: 5, ttl: 60000 } })
 	@UseValidationPipe({ whitelist: true })
 	linkConfirm(@Body() body: LinkConfirmDTO) {
+		assertFirstPartyRequest('Linking a sign-in identity');
+
 		return this.links.confirm(body.key, currentUserId(), body.rows, body.code);
 	}
 
@@ -254,6 +256,8 @@ export class AuthZitadelController {
 	@HttpCode(HttpStatus.NO_CONTENT)
 	@Header('Cache-Control', 'no-store')
 	async unlink(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+		assertFirstPartyRequest('Disconnecting a sign-in identity');
+
 		await this.links.unlink(id, currentUserId());
 	}
 
