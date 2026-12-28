@@ -14,7 +14,7 @@ import {
 	SellerTransactionStatus,
 	SellerVerificationStatus
 } from '@gauzy/contracts';
-import { EventOutboxService, Money, RequestContext, SequenceService } from '@gauzy/core';
+import { EventOutboxService, Money, readAffectedRows, RequestContext, SequenceService } from '@gauzy/core';
 import { SellerPayout } from './seller-payout.entity';
 import { MikroOrmSellerPayoutRepository } from './repository/mikro-orm-seller-payout.repository';
 import { TypeOrmSellerPayoutRepository } from './repository/type-orm-seller-payout.repository';
@@ -371,11 +371,14 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 			throw new ConflictException(`A payout in ${payout.status} cannot be approved.`);
 		}
 
-		payout.status = SellerPayoutStatus.APPROVED;
-		payout.approvedAt = new Date();
-		payout.approvedByUserId = RequestContext.currentUserId();
+		return await this.typeOrmSellerPayoutRepository.manager.transaction(async (manager) => {
+			await this.moveOn(manager, payout, SellerPayoutStatus.APPROVED);
 
-		return this.typeOrmSellerPayoutRepository.save(payout);
+			payout.approvedAt = new Date();
+			payout.approvedByUserId = RequestContext.currentUserId();
+
+			return await manager.save(SellerPayout, payout);
+		});
 	}
 
 	/**
@@ -430,7 +433,6 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 		});
 
 		if (!result.paid) {
-			payout.status = SellerPayoutStatus.FAILED;
 			payout.failedAt = new Date();
 			payout.failureCode = result.failureCode;
 			payout.failureReason = result.failureReason;
@@ -446,6 +448,8 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 			// used to be three writes in a row with the event in a transaction of its own, so a failed append
 			// left a failed payout and released rows that nothing announced.
 			return await this.typeOrmSellerPayoutRepository.manager.transaction(async (manager) => {
+				await this.moveOn(manager, payout, SellerPayoutStatus.FAILED);
+
 				const saved = await manager.save(SellerPayout, payout);
 
 				await manager.save(SellerTransaction, transactions);
@@ -470,7 +474,6 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 		const fee = Money.fromStorage(result.feeAmount ?? payout.feeAmount, currency, decimals);
 		const paidAt = new Date();
 
-		payout.status = SellerPayoutStatus.PAID;
 		payout.paidAt = paidAt;
 		payout.providerKey = result.providerKey ?? payout.providerKey;
 		payout.providerTransferId = result.providerTransferId ?? payout.providerTransferId;
@@ -486,6 +489,7 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 		}
 
 		const saved = await this.typeOrmSellerPayoutRepository.manager.transaction(async (manager) => {
+			await this.moveOn(manager, payout, SellerPayoutStatus.PAID);
 			await manager.save(SellerTransaction, transactions);
 			const persisted = await manager.save(SellerPayout, payout);
 
@@ -546,11 +550,12 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 			where: { id: In(lines.map((line) => line.sellerTransactionId)) } as FindOptionsWhere<SellerTransaction>
 		});
 
-		payout.status = SellerPayoutStatus.CANCELED;
 		payout.canceledAt = new Date();
 		payout.note = reason ?? payout.note;
 
 		const saved = await this.typeOrmSellerPayoutRepository.manager.transaction(async (manager) => {
+			await this.moveOn(manager, payout, SellerPayoutStatus.CANCELED);
+
 			for (const transaction of transactions) {
 				transaction.status = SellerTransactionStatus.SETTLEABLE;
 				transaction.settledAt = null;
@@ -599,12 +604,43 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 			throw new ConflictException(`A payout in ${payout.status} is not retryable.`);
 		}
 
-		payout.status = SellerPayoutStatus.APPROVED;
-		payout.failedAt = null;
-		payout.failureCode = null;
-		payout.failureReason = null;
+		return await this.typeOrmSellerPayoutRepository.manager.transaction(async (manager) => {
+			await this.moveOn(manager, payout, SellerPayoutStatus.APPROVED);
 
-		return this.typeOrmSellerPayoutRepository.save(payout);
+			payout.failedAt = null;
+			payout.failureCode = null;
+			payout.failureReason = null;
+
+			return await manager.save(SellerPayout, payout);
+		});
+	}
+
+	/**
+	 * Moves a payout from the status it was read in to the next one, or refuses.
+	 *
+	 * Two operations can read the same payout and both find their own move allowed. The statement names the
+	 * status that was read, so only the first of them changes the row: a payout recorded as paid is not
+	 * canceled by a call that still read it as approved, which would make its rows payable a second time.
+	 *
+	 * @param manager The transaction the rest of the move is written in.
+	 * @param payout The payout as it was read.
+	 * @param status The status to move it to.
+	 * @throws ConflictException when the payout left the status it was read in.
+	 */
+	private async moveOn(manager: EntityManager, payout: SellerPayout, status: SellerPayoutStatus): Promise<void> {
+		const asRead: FindOptionsWhere<SellerPayout> = {
+			id: payout.id,
+			status: payout.status,
+			tenantId: payout.tenantId,
+			organizationId: payout.organizationId
+		};
+		const moved = await manager.update(SellerPayout, asRead, { status });
+
+		if (readAffectedRows(moved) === 0) {
+			throw new ConflictException(`Payout '${payout.id}' is no longer ${payout.status}; read it again first.`);
+		}
+
+		payout.status = status;
 	}
 
 	/**
