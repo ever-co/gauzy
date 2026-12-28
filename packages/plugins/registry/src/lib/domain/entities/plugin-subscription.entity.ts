@@ -249,16 +249,19 @@ export class PluginSubscription extends TenantOrganizationBaseEntity implements 
 				PluginSubscriptionStatus.ACTIVE,
 				PluginSubscriptionStatus.TRIAL,
 				PluginSubscriptionStatus.PENDING
-			].includes(this.status) &&
-			(!this.endDate || this.endDate > new Date())
+			].includes(this.status) && !this.isExpired
 		);
 	}
 
 	/**
-	 * Check if the subscription is expired
+	 * Check if the subscription is expired: its end date has passed, or it is a trial whose period is over.
+	 * A trial has no end date of its own, so its `trialEndDate` is what ends it.
 	 */
 	get isExpired(): boolean {
-		return this.endDate ? this.endDate <= new Date() : false;
+		const now = new Date();
+		if (this.status === PluginSubscriptionStatus.EXPIRED) return true;
+		if (this.endDate && this.endDate <= now) return true;
+		return this.status === PluginSubscriptionStatus.TRIAL && !!this.trialEndDate && this.trialEndDate <= now;
 	}
 
 	/**

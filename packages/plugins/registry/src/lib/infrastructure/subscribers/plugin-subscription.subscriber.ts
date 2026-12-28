@@ -41,13 +41,12 @@ export class PluginSubscriptionSubscriber implements EntitySubscriberInterface<P
 	}
 
 	/**
-	 * Updates subscription status to EXPIRED if end date has passed
+	 * Updates subscription status to EXPIRED if end date, or the trial period of a trial, has passed
 	 * This ensures status is accurate when entity is loaded
 	 */
 	private updateStatusIfExpired(entity: PluginSubscription): void {
 		if (
-			entity.endDate &&
-			entity.endDate <= new Date() &&
+			entity.isExpired &&
 			entity.status !== PluginSubscriptionStatus.EXPIRED &&
 			entity.status !== PluginSubscriptionStatus.CANCELLED
 		) {
