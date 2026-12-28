@@ -4,7 +4,8 @@
  */
 import '../core/entities/internal';
 
-import { IUser, PermissionsEnum, ReactionEntityEnum, RolesEnum } from '@gauzy/contracts';
+import { In } from 'typeorm';
+import { IUser, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context/request-context';
 import { CrudService } from '../core/crud/crud.service';
 import { InMemoryTenantRepository } from '../core/testing/tenant-isolation/in-memory-tenant-repository';
@@ -17,10 +18,11 @@ import { ReactionService } from './reaction.service';
 describe('ReactionService — whose reactions a caller lists', () => {
 	const TENANT = 'a0000000-0000-4000-8000-000000000001';
 	const ORGANIZATION = 'b0000000-0000-4000-8000-000000000001';
-	const REACTION = 'c0000000-0000-4000-8000-000000000001';
 	const AUTHOR_EMPLOYEE = 'd0000000-0000-4000-8000-000000000001';
 
 	let service: ReactionService;
+	let list: jest.SpyInstance;
+	let count: jest.SpyInstance;
 
 	const signIn = (user: Partial<IUser>, role: RolesEnum, permissions: PermissionsEnum[] = []) => {
 		asTenantUser(
@@ -40,27 +42,37 @@ describe('ReactionService — whose reactions a caller lists', () => {
 		const repository = new InMemoryTenantRepository<Reaction>(
 			new Set(['id', 'tenantId', 'organizationId', 'employeeId'])
 		);
-		repository.seed({
-			id: REACTION,
-			tenantId: TENANT,
-			organizationId: ORGANIZATION,
-			employeeId: AUTHOR_EMPLOYEE,
-			entity: ReactionEntityEnum.Comment
-		} as Reaction);
+		// The conditions are what is checked: the in-memory repository does not evaluate the `Not` that leaves chat out.
+		list = jest.spyOn(repository, 'findAndCount').mockResolvedValue([[], 0]);
+		count = jest.spyOn(repository, 'count').mockResolvedValue(0);
 		service = new ReactionService(repository as never, {} as never, {} as never, {} as never);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
 
+	const readConditions = async () => {
+		await service.findAll();
+		await service.countBy();
+		return [list.mock.calls[0][0].where, count.mock.calls[0][0].where];
+	};
+
 	it('lists none to a caller with no employee record', async () => {
 		signIn({ id: 'viewer-user' }, RolesEnum.VIEWER);
 
-		expect(await service.findAll()).toEqual({ items: [], total: 0 });
-		expect(await service.countBy()).toBe(0);
+		for (const where of await readConditions()) {
+			expect(where).toMatchObject({ tenantId: TENANT, employeeId: In([]) });
+		}
+	});
+
+	it('lists an employee their own', async () => {
+		signIn({ id: 'author-user', employeeId: AUTHOR_EMPLOYEE }, RolesEnum.EMPLOYEE);
+
+		for (const where of await readConditions()) {
+			expect(where).toMatchObject({ tenantId: TENANT, employeeId: AUTHOR_EMPLOYEE });
+		}
 	});
 
 	it.each([
-		{ reader: 'its employee', user: { id: 'author-user', employeeId: AUTHOR_EMPLOYEE }, role: RolesEnum.EMPLOYEE },
 		{ reader: 'an administrator with no employee record', user: { id: 'admin-user' }, role: RolesEnum.ADMIN },
 		{
 			reader: 'a CHANGE_SELECTED_EMPLOYEE holder',
@@ -68,9 +80,12 @@ describe('ReactionService — whose reactions a caller lists', () => {
 			role: RolesEnum.MANAGER,
 			permissions: [PermissionsEnum.CHANGE_SELECTED_EMPLOYEE]
 		}
-	])('lists it to $reader', async ({ user, role, permissions }) => {
+	])('lists every one to $reader', async ({ user, role, permissions }) => {
 		signIn(user, role, permissions);
 
-		expect(await service.findAll()).toMatchObject({ items: [{ id: REACTION }], total: 1 });
+		for (const where of await readConditions()) {
+			expect(where).toMatchObject({ tenantId: TENANT });
+			expect(where).not.toHaveProperty('employeeId');
+		}
 	});
 });
