@@ -1,0 +1,143 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'ADMIN_CONSOLE.JOBS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'ADMIN_CONSOLE.JOBS.HINT' | translate }}</p>
+	</div>
+	<button
+		nbButton
+		size="small"
+		status="basic"
+		type="button"
+		data-test="refresh"
+		[attr.aria-disabled]="read.loading()"
+		(click)="load()"
+	>
+		{{ 'BUTTONS.REFRESH' | translate }}
+	</button>
+</div>
+
+<ngx-admin-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-admin-notice>
+
+@if (read.answer(); as jobs) {
+	<div class="filters" role="search" [attr.aria-label]="'ADMIN_CONSOLE.FILTERS.LABEL' | translate">
+		<label class="field">
+			{{ 'ADMIN_CONSOLE.JOBS.SEARCH' | translate }}
+			<input
+				nbInput
+				fieldSize="small"
+				type="search"
+				name="search"
+				data-test="search"
+				[ngModel]="search()"
+				(ngModelChange)="search.set($event)"
+			/>
+		</label>
+		<label class="field">
+			{{ 'ADMIN_CONSOLE.STATE' | translate }}
+			<nb-select
+				size="small"
+				data-test="state"
+				[selected]="stateFilter()"
+				(selectedChange)="stateFilter.set($event)"
+			>
+				@for (state of stateFilters; track state) {
+					<nb-option [value]="state">{{ filterKeys[state] | translate }}</nb-option>
+				}
+			</nb-select>
+		</label>
+		@if (owners().length) {
+			<label class="field">
+				{{ 'ADMIN_CONSOLE.JOBS.PLUGIN' | translate }}
+				<nb-select size="small" data-test="owner" [selected]="owner()" (selectedChange)="owner.set($event)">
+					<nb-option value="">{{ 'ADMIN_CONSOLE.FILTERS.ANY' | translate }}</nb-option>
+					@for (one of owners(); track one) {
+						<nb-option [value]="one">{{ one }}</nb-option>
+					}
+				</nb-select>
+			</label>
+		}
+		@if (hasFilters()) {
+			<button nbButton ghost size="small" type="button" data-test="clear-filters" (click)="clearFilters()">
+				{{ 'BUTTONS.CLEAR' | translate }}
+			</button>
+		}
+	</div>
+
+	<p class="count" role="status" data-test="count">
+		{{
+			'ADMIN_CONSOLE.JOBS.COUNT'
+				| translate: { shown: format.number(shown().length), total: format.number(jobs.length) }
+		}}
+	</p>
+
+	@if (shown().length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="read.loading()"
+			[attr.aria-label]="'ADMIN_CONSOLE.JOBS.TITLE' | translate"
+		>
+			<table class="console-table" data-test="jobs">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.JOB' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.SCHEDULE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.STATE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.LAST_RUN' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.LAST_DURATION' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.NEXT_RUN' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.SUCCESS_14D' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.FAILURES_IN_A_ROW' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of shown(); track row.job.jobId) {
+						<tr [attr.data-test]="'job-' + row.job.jobId">
+							<td>
+								<a class="name" [routerLink]="[jobsLink, row.job.jobId]">{{ row.name }}</a>
+								<div class="sub mono">{{ row.job.jobId }}</div>
+							</td>
+							<td class="nowrap">
+								@if (format.interval(row.job.summary?.scheduleDeclared); as interval) {
+									{{ 'ADMIN_CONSOLE.JOBS.EVERY' | translate: { interval } }}
+								} @else if (row.job.summary?.scheduleDeclared; as cron) {
+									<span class="mono">{{ cron }}</span>
+								} @else {
+									<span class="sub">{{ 'ADMIN_CONSOLE.JOBS.NO_SCHEDULE' | translate }}</span>
+								}
+							</td>
+							<td>
+								<ngx-admin-status [tone]="row.tone">{{ row.stateKey | translate }}</ngx-admin-status>
+								@if (row.job.pendingRunRequest) {
+									<div class="sub">{{ 'ADMIN_CONSOLE.JOBS.RUN_REQUESTED' | translate }}</div>
+								}
+							</td>
+							<td class="nowrap">{{ (row.job.summary?.lastRunAt | date: 'medium') ?? '–' }}</td>
+							<td class="num">{{ format.duration(row.job.summary?.lastDurationMs) }}</td>
+							<td class="nowrap">
+								{{
+									row.job.control.paused
+										? '–'
+										: ((row.job.summary?.nextRunAt | date: 'medium') ?? '–')
+								}}
+							</td>
+							<td class="num">{{ row.successRate ?? '–' }}</td>
+							<td class="num" [class.failing]="row.isFailing">
+								{{ format.number(row.job.summary?.consecutiveFailures) }}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (jobs.length ? 'ADMIN_CONSOLE.FILTERS.NO_MATCH' : 'ADMIN_CONSOLE.JOBS.EMPTY') | translate }}
+		</p>
+	}
+}

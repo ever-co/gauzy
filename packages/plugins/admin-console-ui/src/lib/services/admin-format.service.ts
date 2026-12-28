@@ -1,0 +1,105 @@
+import { inject, Injectable } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+type TimeUnit = 'millisecond' | 'second' | 'minute' | 'hour' | 'day';
+
+/** The larger and the smaller unit a duration is written in, from the longest down. */
+const DURATION_STEPS: readonly { from: number; unit: TimeUnit; size: number; restUnit: TimeUnit; restSize: number }[] =
+	[
+		{ from: DAY, unit: 'day', size: DAY, restUnit: 'hour', restSize: HOUR },
+		{ from: HOUR, unit: 'hour', size: HOUR, restUnit: 'minute', restSize: MINUTE },
+		{ from: MINUTE, unit: 'minute', size: MINUTE, restUnit: 'second', restSize: SECOND }
+	];
+
+const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+
+/** The prefix of an interval in the console's schedule notation, `every:<ms>`. */
+const INTERVAL = /^every:(\d+)$/;
+
+/**
+ * Durations, ages, sizes and schedules in words of the language the app is shown in. The units come from the browser
+ * (`Intl`), so none of them is a translation key.
+ */
+@Injectable({ providedIn: 'root' })
+export class AdminFormatService {
+	private readonly translate = inject(TranslateService);
+
+	/** `850 ms`, `12.4 sec`, `3 min 5 sec`, `2 hr 10 min`; a dash for none. */
+	duration(milliseconds: number | null | undefined): string {
+		if (milliseconds === null || milliseconds === undefined) return '–';
+		const value = Math.max(0, milliseconds);
+		if (value < SECOND) return this.unit(Math.round(value), 'millisecond');
+		// Rounded first, so that 59.6 seconds reads as a minute and not as 60 seconds.
+		const whole = Math.round(value / SECOND) * SECOND;
+		const step = DURATION_STEPS.find((one) => whole >= one.from);
+		if (!step) return this.unit(Math.round(value / 100) / 10, 'second');
+		const count = Math.floor(whole / step.size);
+		const rest = Math.floor((whole - count * step.size) / step.restSize);
+		const head = this.unit(count, step.unit);
+		return rest > 0 ? `${head} ${this.unit(rest, step.restUnit)}` : head;
+	}
+
+	/** How long ago an instant was: `20 seconds ago`, `3 hours ago`. */
+	ago(instant: string | null | undefined, now: Date = new Date()): string {
+		if (!instant) return '–';
+		const seconds = Math.min(0, Math.round((new Date(instant).getTime() - now.getTime()) / SECOND));
+		if (Number.isNaN(seconds)) return '–';
+		const format = new Intl.RelativeTimeFormat(this.language, { numeric: 'always' });
+		if (seconds > -60) return format.format(seconds, 'second');
+		const minutes = Math.round(seconds / 60);
+		if (minutes > -60) return format.format(minutes, 'minute');
+		const hours = Math.round(minutes / 60);
+		if (hours > -48) return format.format(hours, 'hour');
+		return format.format(Math.round(hours / 24), 'day');
+	}
+
+	/** `512 byte`, `1.4 kB`, `3 MB`. */
+	bytes(size: number | null | undefined): string {
+		if (size === null || size === undefined) return '–';
+		let value = Math.max(0, size);
+		let index = 0;
+		while (value >= 1_000 && index < BYTE_UNITS.length - 1) {
+			value /= 1_000;
+			index += 1;
+		}
+		return this.unit(Math.round(value * 10) / 10, BYTE_UNITS[index]);
+	}
+
+	number(value: number | null | undefined): string {
+		return value === null || value === undefined ? '–' : new Intl.NumberFormat(this.language).format(value);
+	}
+
+	/** The share of runs that did not fail, or nothing for a job that did not run. */
+	successRate(runs: number, failures: number): string | null {
+		if (runs <= 0) return null;
+		const rate = Math.max(0, runs - failures) / runs;
+		// Rounded down: a job with one failure in a thousand runs never reads 100 %.
+		const shown = Math.floor(rate * 1_000) / 1_000;
+		return new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 1 }).format(shown);
+	}
+
+	/** The interval of a schedule in words, or nothing for a cron expression (shown as it is written). */
+	interval(schedule: string | null | undefined): string | null {
+		const match = INTERVAL.exec(schedule ?? '');
+		return match ? this.duration(Number(match[1])) : null;
+	}
+
+	private unit(value: number, unit: string): string {
+		return new Intl.NumberFormat(this.language, {
+			style: 'unit',
+			unit,
+			unitDisplay: 'short',
+			maximumFractionDigits: 1
+		}).format(value);
+	}
+
+	/** The language the app shows; the browser's own while none is chosen yet. */
+	private get language(): string | undefined {
+		return this.translate.getCurrentLang() || undefined;
+	}
+}

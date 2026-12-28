@@ -1,0 +1,111 @@
+@use '../../styles/console' as *;
+
+.chart {
+  margin-bottom: 0.5rem;
+}
+
+// Not `.row`: the app loads Bootstrap, whose global `.row` pulls its children out by a negative margin.
+.lane {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  border-bottom: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
+
+  &.runs {
+    height: 8rem;
+  }
+
+  &.durations {
+    height: 2.5rem;
+    margin-top: 0.75rem;
+  }
+}
+
+// The value the tallest bar stands for, over the start of its row.
+.scale {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  padding-inline-end: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hint-color);
+}
+
+.column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  height: calc(100% - 1.25rem);
+
+  .durations & {
+    height: calc(100% - 1rem);
+  }
+}
+
+.bar {
+  display: block;
+  flex: none;
+  width: 100%;
+  max-width: 2.5rem;
+  margin-inline: auto;
+}
+
+.succeeded {
+  background: var(--color-primary-default);
+}
+
+.failed {
+  background: var(--color-danger-default);
+}
+
+.other {
+  background: var(--border-basic-color-5);
+}
+
+.duration {
+  background: var(--text-hint-color);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hint-color);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--text-hint-color);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.key {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+}
+
+.table-panel {
+  margin-top: 0.75rem;
+}

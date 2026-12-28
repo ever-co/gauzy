@@ -1,0 +1,17 @@
+@use '../../styles/console' as *;
+
+.failing {
+  font-weight: 600;
+  color: var(--text-danger-color);
+}
+
+.section .hint {
+  margin: 0 0 0.75rem;
+}
+
+.console-table .total {
+  th,
+  td {
+    font-weight: 600;
+  }
+}

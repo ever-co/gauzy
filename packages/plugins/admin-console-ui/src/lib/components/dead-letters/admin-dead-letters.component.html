@@ -1,0 +1,299 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.HINT' | translate }}</p>
+	</div>
+	<button
+		nbButton
+		size="small"
+		status="basic"
+		type="button"
+		data-test="refresh"
+		[attr.aria-disabled]="read.loading()"
+		(click)="load()"
+	>
+		{{ 'BUTTONS.REFRESH' | translate }}
+	</button>
+</div>
+
+<form
+	class="filters"
+	role="search"
+	[attr.aria-label]="'ADMIN_CONSOLE.FILTERS.LABEL' | translate"
+	(ngSubmit)="applyFilters()"
+>
+	<label class="field">
+		{{ 'ADMIN_CONSOLE.STATE' | translate }}
+		<nb-select
+			size="small"
+			data-test="status"
+			[selected]="status()"
+			(selectedChange)="status.set($event); applyFilters()"
+		>
+			<nb-option value="">{{ 'ADMIN_CONSOLE.FILTERS.ANY' | translate }}</nb-option>
+			@for (one of statuses; track one) {
+				<nb-option [value]="one">{{ 'ADMIN_CONSOLE.DEAD_LETTER_STATUS.' + one | translate }}</nb-option>
+			}
+		</nb-select>
+	</label>
+	<label class="field">
+		{{ 'ADMIN_CONSOLE.QUEUES.QUEUE' | translate }}
+		<input
+			nbInput
+			fieldSize="small"
+			name="queueName"
+			data-test="queue-name"
+			[ngModel]="queueName()"
+			(ngModelChange)="queueName.set($event)"
+		/>
+	</label>
+	<label class="field">
+		{{ 'ADMIN_CONSOLE.JOBS.JOB' | translate }}
+		<input
+			nbInput
+			fieldSize="small"
+			name="jobName"
+			data-test="job-name"
+			[ngModel]="jobName()"
+			(ngModelChange)="jobName.set($event)"
+		/>
+	</label>
+	<label class="field">
+		{{ 'ADMIN_CONSOLE.FILTERS.FROM' | translate }}
+		<input
+			nbInput
+			fieldSize="small"
+			type="date"
+			name="from"
+			data-test="from"
+			[ngModel]="from()"
+			(ngModelChange)="from.set($event)"
+		/>
+	</label>
+	<label class="field">
+		{{ 'ADMIN_CONSOLE.FILTERS.TO' | translate }}
+		<input
+			nbInput
+			fieldSize="small"
+			type="date"
+			name="to"
+			data-test="to"
+			[ngModel]="to()"
+			(ngModelChange)="to.set($event)"
+		/>
+	</label>
+	<button nbButton size="small" status="basic" type="submit" data-test="apply-filters">
+		{{ 'ADMIN_CONSOLE.FILTERS.APPLY' | translate }}
+	</button>
+	@if (hasFilters()) {
+		<button nbButton ghost size="small" type="button" data-test="clear-filters" (click)="clearFilters()">
+			{{ 'BUTTONS.CLEAR' | translate }}
+		</button>
+	}
+</form>
+
+<div role="status">
+	@if (outcome(); as done) {
+		<div class="outcome" data-test="outcome">
+			<p>{{ done.doneKey | translate: { total: done.done } }}</p>
+			@if (done.refused.length) {
+				<ul data-test="refused">
+					@for (letter of done.refused; track $index) {
+						<li>
+							<span class="name">{{ letter.name }}</span
+							>: {{ letter.reasonKey | translate }}
+						</li>
+					}
+				</ul>
+			}
+		</div>
+	}
+</div>
+
+<ngx-admin-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-admin-notice>
+
+@if (read.answer(); as page) {
+	@if (page.items.length) {
+		@if (selectable().length) {
+			<div class="selection" data-test="selection">
+				<label class="pick">
+					<input
+						type="checkbox"
+						data-test="pick-all"
+						[checked]="allSelected()"
+						[indeterminate]="selected().length > 0 && !allSelected()"
+						(change)="pickAll($any($event.target).checked)"
+					/>
+					{{
+						selected().length
+							? ('ADMIN_CONSOLE.DEAD_LETTERS.SELECTED'
+								| translate: { total: format.number(selected().length) })
+							: ('ADMIN_CONSOLE.DEAD_LETTERS.SELECT_ALL' | translate)
+					}}
+				</label>
+				<button
+					nbButton
+					size="small"
+					status="basic"
+					type="button"
+					data-test="replay"
+					[attr.aria-disabled]="!selected().length"
+					(click)="replay()"
+				>
+					{{ 'ADMIN_CONSOLE.DEAD_LETTERS.REPLAY' | translate }}
+				</button>
+				<button
+					nbButton
+					size="small"
+					status="basic"
+					type="button"
+					data-test="discard"
+					[attr.aria-disabled]="!selected().length"
+					(click)="discard()"
+				>
+					{{ 'ADMIN_CONSOLE.DEAD_LETTERS.DISCARD' | translate }}
+				</button>
+			</div>
+		}
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="read.loading()"
+			[attr.aria-label]="'ADMIN_CONSOLE.DEAD_LETTERS.TITLE' | translate"
+		>
+			<table class="console-table" data-test="dead-letters">
+				<thead>
+					<tr>
+						<th scope="col">
+							<span class="visually-hidden">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.SELECT' | translate }}</span>
+						</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.JOB' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.QUEUES.QUEUE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.STATE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.FAILED_AT' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.DEAD_LETTERS.ATTEMPTS' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</th>
+						<th scope="col">
+							<span class="visually-hidden">{{ 'ADMIN_CONSOLE.DETAILS' | translate }}</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (letter of page.items; track letter.id) {
+						@let isOpen = openId() === letter.id;
+						<tr [attr.data-test]="'letter-' + letter.id">
+							<td>
+								@if (letter.status === 'NEW') {
+									<input
+										type="checkbox"
+										[checked]="isPicked(letter)"
+										[attr.aria-label]="
+											'ADMIN_CONSOLE.DEAD_LETTERS.SELECT_ONE'
+												| translate: { name: letter.jobName }
+										"
+										(change)="pick(letter, $any($event.target).checked)"
+									/>
+								}
+							</td>
+							<td class="name">{{ letter.jobName }}</td>
+							<td class="mono">{{ letter.queueName }}</td>
+							<td>
+								<ngx-admin-status [tone]="tone(letter.status)">{{
+									'ADMIN_CONSOLE.DEAD_LETTER_STATUS.' + letter.status | translate
+								}}</ngx-admin-status>
+							</td>
+							<td class="nowrap">{{ letter.failedAt | date: 'medium' }}</td>
+							<td class="num">{{ format.number(letter.attemptCount) }}</td>
+							<td>
+								<div class="error-line">{{ letter.lastError || '–' }}</div>
+							</td>
+							<td class="row-actions">
+								<button
+									nbButton
+									ghost
+									size="tiny"
+									type="button"
+									[attr.aria-expanded]="isOpen"
+									[attr.aria-controls]="isOpen ? 'letter-details-' + letter.id : null"
+									(click)="toggle(letter)"
+								>
+									{{ 'ADMIN_CONSOLE.DETAILS' | translate }}
+								</button>
+							</td>
+						</tr>
+						@if (isOpen) {
+							<tr class="details" [id]="'letter-details-' + letter.id" data-test="letter-details">
+								<td colspan="8">
+									@if (letter.replayedAt) {
+										<p class="decided">
+											{{
+												'ADMIN_CONSOLE.DEAD_LETTERS.REPLAYED_AT'
+													| translate: { time: letter.replayedAt | date: 'medium' }
+											}}
+										</p>
+									}
+									@if (letter.discardedAt) {
+										<p class="decided" data-test="discarded">
+											{{
+												'ADMIN_CONSOLE.DEAD_LETTERS.DISCARDED_AT'
+													| translate: { time: letter.discardedAt | date: 'medium' }
+											}}
+											@if (letter.discardedReason) {
+												{{ letter.discardedReason }}
+											}
+										</p>
+									}
+									@if (letter.lastError) {
+										<span class="sub">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</span>
+										<pre class="excerpt" tabindex="0">{{ letter.lastError }}</pre>
+									}
+									<ngx-admin-notice
+										[refusal]="detailRead.refusal()"
+										[loading]="detailRead.loading()"
+										(retry)="loadDetails(letter.id)"
+									></ngx-admin-notice>
+									@if (detailRead.answer(); as detail) {
+										<span class="sub">{{
+											'ADMIN_CONSOLE.DEAD_LETTERS.PAYLOAD'
+												| translate: { size: format.bytes(letter.payloadSize) }
+										}}</span>
+										@if (hasContent(detail.payload)) {
+											<pre class="excerpt" tabindex="0" data-test="payload">{{
+												detail.payload | json
+											}}</pre>
+										} @else {
+											<p class="decided">
+												{{ 'ADMIN_CONSOLE.DEAD_LETTERS.NO_PAYLOAD' | translate }}
+											</p>
+										}
+										@if (hasContent(detail.metadata)) {
+											<span class="sub">{{
+												'ADMIN_CONSOLE.DEAD_LETTERS.METADATA' | translate
+											}}</span>
+											<pre class="excerpt" tabindex="0">{{ detail.metadata | json }}</pre>
+										}
+									}
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (hasFilters() ? 'ADMIN_CONSOLE.FILTERS.NO_MATCH' : 'ADMIN_CONSOLE.DEAD_LETTERS.EMPTY') | translate }}
+		</p>
+	}
+	<ngx-admin-pager
+		[total]="page.total"
+		[offset]="offset()"
+		[limit]="pageSize"
+		(move)="goTo($event)"
+	></ngx-admin-pager>
+}
