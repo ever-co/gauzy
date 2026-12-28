@@ -66,6 +66,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { patterns } from '@gauzy/constants';
 import { FormHelpers } from '../../forms/helpers';
 import { ProjectModuleMutationComponent } from '../../project-module/project-module-mutation/project-module-mutation.component';
+import { projectBillingOptions } from './project-billing-options';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -84,7 +85,7 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 	public selectedEmployeeIds: ID[] = [];
 	public selectedManagerIds: ID[] = [];
 	public selectedTeamIds: ID[] = [];
-	public billings: string[] = Object.values(ProjectBillingEnum);
+	public billings: string[] = projectBillingOptions();
 	public owners: ProjectOwnerEnum[] = Object.values(ProjectOwnerEnum);
 	public taskViewModeTypes: TaskListTypeEnum[] = Object.values(TaskListTypeEnum);
 	public showSprintManage = false;
@@ -495,6 +496,7 @@ export class ProjectMutationComponent extends TranslationBaseComponent implement
 			.map((member: IOrganizationProjectEmployee) => member.employeeId);
 
 		this.managerIds = this.selectedManagerIds;
+		this.billings = projectBillingOptions(project.billing);
 
 		this.form.patchValue({
 			imageUrl: project.imageUrl || null,

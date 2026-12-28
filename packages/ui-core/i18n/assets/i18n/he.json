@@ -277,6 +277,7 @@
 		"RATE": "ציון",
 		"FLAT_FEE": "מחיר שטוח",
 		"MILESTONES": "אבני דרך",
+		"RETAINER": "ריטיינר",
 		"JOB_TITLE": "Job Title",
 		"JOB_POST_URL": "Job Post URL",
 		"LINK_TO_JOBPOST": "Link to Job Post",
@@ -2431,12 +2432,14 @@
 					"IN_PROGRESS": "בתהליך",
 					"COMPLETED": "הושלם",
 					"CANCELLED": "בוטל",
-					"CUSTOM": "מותאם אישית"
+					"CUSTOM": "מותאם אישית",
+					"PAUSED": "מושהה"
 				},
 				"BILLING": {
 					"RATE": "תעריף שעתי",
 					"FLAT_FEE": "מחיר קבוע",
-					"MILESTONES": "אבני דרך"
+					"MILESTONES": "אבני דרך",
+					"RETAINER": "ריטיינר"
 				},
 				"PUBLIC": "ציבורי",
 				"PRIVATE": "פרטי",
@@ -5745,6 +5748,7 @@
 		"ORGANIZATION_STRUCTURE": "מבנה הארגון",
 		"HUBSTAFF_SYNC_RUNS": "הרצות סנכרון של Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "בקרת גישה מתקדמת",
+		"PROJECT_COSTING": "תמחור פרויקטים",
 		"MULTI-CURRENCY_PRICING": "תמחור בריבוי מטבעות",
 		"MULTI-REGION_PRICING": "תמחור בריבוי אזורים",
 		"MULTI-LOCATION_ALLOCATION": "הקצאה בריבוי מיקומים",
@@ -5938,6 +5942,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "חבילות תפקידים, פרופילי גישה, כללי שדות, שיתוף, סוגי משתמשים, מדיניות כניסה ומפתחות ויומן ביקורת."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "סוגי פרויקטים, סוגי פעילות, כרטיסי תעריפים, עלות הזמן, תקציבים ותוכניות חיוב."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "יותר ממטבע אחד בערוץ: שימוש בשערי חליפין, עקיפת מטבע והמרת מטבע."

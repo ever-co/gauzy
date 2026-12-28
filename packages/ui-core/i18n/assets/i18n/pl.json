@@ -276,6 +276,7 @@
 		"RATE": "Stawka",
 		"FLAT_FEE": "Stawka stała",
 		"MILESTONES": "Kamienie milowe",
+		"RETAINER": "Abonament",
 		"JOB_TITLE": "Tytuł stanowiska",
 		"JOB_POST_URL": "Adres URL ogłoszenia o pracy",
 		"LINK_TO_JOBPOST": "Link do ogłoszenia o pracę",
@@ -2390,12 +2391,14 @@
 					"IN_PROGRESS": "W toku",
 					"COMPLETED": "Ukończony",
 					"CANCELLED": "Anulowany",
-					"CUSTOM": "Niestandardowy"
+					"CUSTOM": "Niestandardowy",
+					"PAUSED": "Wstrzymany"
 				},
 				"BILLING": {
 					"RATE": "Stawka godzinowa",
 					"FLAT_FEE": "Stała opłata",
-					"MILESTONES": "Kamienie milowe"
+					"MILESTONES": "Kamienie milowe",
+					"RETAINER": "Abonament"
 				},
 				"PUBLIC": "Publiczny",
 				"PRIVATE": "Prywatny",
@@ -5726,6 +5729,7 @@
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
+		"PROJECT_COSTING": "Koszty projektów",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
 		"MULTI-REGION_PRICING": "Ceny w wielu regionach",
 		"MULTI-LOCATION_ALLOCATION": "Alokacja w wielu lokalizacjach",
@@ -5919,6 +5923,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pakiety ról, profile dostępu, reguły pól, udostępnianie, typy użytkowników, zasady logowania i kluczy oraz dziennik audytu."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Typy projektów, rodzaje czynności, karty stawek, koszt czasu, budżety i plany rozliczeń."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Więcej niż jedna waluta w kanale: kursy walut, nadpisania walut i przewalutowanie."

@@ -276,6 +276,7 @@
 		"RATE": "معدل",
 		"FLAT_FEE": "رسوم ثابتة",
 		"MILESTONES": "عوارض التنفيذ",
+		"RETAINER": "عقد خدمات دوري",
 		"JOB_TITLE": "عنوان الوظيفة",
 		"JOB_POST_URL": "عنوان وظيفة المشاركة",
 		"LINK_TO_JOBPOST": "رابط إعلان الوظيفة",
@@ -2390,12 +2391,14 @@
 					"IN_PROGRESS": "قيد التنفيذ",
 					"COMPLETED": "مكتمل",
 					"CANCELLED": "ملغى",
-					"CUSTOM": "مخصص"
+					"CUSTOM": "مخصص",
+					"PAUSED": "متوقف مؤقتًا"
 				},
 				"BILLING": {
 					"RATE": "سعر بالساعة",
 					"FLAT_FEE": "رسوم ثابتة",
-					"MILESTONES": "مراحل"
+					"MILESTONES": "مراحل",
+					"RETAINER": "عقد خدمات دوري"
 				},
 				"PUBLIC": "عام",
 				"PRIVATE": "خاص",
@@ -5725,6 +5728,7 @@
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
+		"PROJECT_COSTING": "تكاليف المشاريع",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
 		"MULTI-REGION_PRICING": "التسعير متعدد المناطق",
 		"MULTI-LOCATION_ALLOCATION": "التخصيص متعدد المواقع",
@@ -5918,6 +5922,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "حزم الأدوار، وملفات الوصول، وقواعد الحقول، والمشاركة، وأنواع المستخدمين، وسياسات تسجيل الدخول والمفاتيح، وسجل التدقيق."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "أنواع المشاريع وأنواع الأنشطة وبطاقات الأسعار وتكلفة الوقت والميزانيات وخطط الفوترة."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "أكثر من عملة واحدة في القناة: استخدام أسعار الصرف وتجاوزات العملة وتحويل العملات."
