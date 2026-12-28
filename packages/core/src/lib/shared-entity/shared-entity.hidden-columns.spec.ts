@@ -12,6 +12,7 @@ import { MikroOrmSharedEntityRepository } from './repository/mikro-orm-shared-en
 import { TypeOrmSharedEntityRepository } from './repository/type-orm-shared-entity.repository';
 import { SharedEntity } from './shared-entity.entity';
 import { SharedEntityService } from './shared-entity.service';
+import { SharedEntitySubscriber } from './shared-entity.subscriber';
 
 /**
  * A share link answers a plain object to anyone who has it, so what the entities say about their hidden columns
@@ -42,6 +43,8 @@ describe('SharedEntityService: hidden columns on SQLite', () => {
 			type: 'better-sqlite3',
 			database: ':memory:',
 			entities: coreEntities,
+			// Writes the share rules as text and reads them back, as in the application
+			subscribers: [SharedEntitySubscriber],
 			synchronize: false,
 			logging: false
 		});
