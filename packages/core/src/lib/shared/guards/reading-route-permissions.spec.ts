@@ -286,8 +286,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'OrganizationPositionController.getCount',
 	'OrganizationPositionController.pagination',
 	'OrganizationProjectController.findRates',
-	'OrganizationStrategicInitiativeController.getCount',
-	'OrganizationStrategicInitiativeController.pagination',
 	'OrganizationVendorController.findAll',
 	'OrganizationVendorController.findById',
 	'OrganizationVendorController.getCount',

@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { DeleteResult, UpdateResult } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, UpdateResult } from 'typeorm';
 import { ID, IOrganizationStrategicInitiative, IOrganizationStrategicInitiativeFindInput, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import { CrudController, BaseQueryDTO } from '../core/crud';
 import { PermissionGuard, TenantPermissionGuard } from '../shared/guards';
@@ -100,6 +100,35 @@ export class OrganizationStrategicInitiativeController extends CrudController<Or
 		@Param('projectId', UUIDValidationPipe) projectId: ID
 	): Promise<IOrganizationStrategicInitiative[]> {
 		return await this._queryBus.execute(new OrganizationStrategicInitiativeFindByProjectQuery(projectId));
+	}
+
+	/**
+	 * GET organization strategic initiatives count
+	 *
+	 * Overrides the inherited route, as `pagination` below does, only to state the permission the list states.
+	 *
+	 * @param options - The inherited conditions.
+	 * @returns How many initiatives the caller may see.
+	 */
+	@Permissions(PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ)
+	@Get('count')
+	async getCount(@Query() options?: FindOptionsWhere<OrganizationStrategicInitiative>): Promise<number> {
+		return await this._organizationStrategicInitiativeService.countBy(options);
+	}
+
+	/**
+	 * GET one page of organization strategic initiatives
+	 *
+	 * @param filter - The inherited page query.
+	 * @returns The initiatives of the page the caller may see.
+	 */
+	@Permissions(PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ)
+	@Get('pagination')
+	@UseValidationPipe({ transform: true })
+	async pagination(
+		@Query() filter?: BaseQueryDTO<OrganizationStrategicInitiative>
+	): Promise<IPagination<OrganizationStrategicInitiative>> {
+		return await super.pagination(filter);
 	}
 
 	/**
