@@ -14,6 +14,7 @@ import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbSelectModul
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ID } from '@gauzy/contracts';
+import { Attempt } from '../../common/attempt';
 import {
 	firstEntry,
 	GOODS_OUTCOMES,
@@ -86,8 +87,15 @@ export class ReceiveDialogComponent implements OnInit {
 	private readonly chosenWarehouse = signal<ID | null>(null);
 	protected readonly note = signal('');
 	protected readonly tried = signal(false);
-	protected readonly saving = signal(false);
-	protected readonly problem = signal<unknown>(null);
+	protected readonly attempt = new Attempt<IReceiveReturnBody, IReturnReceipt>({
+		submit: (body) => this.submit(body),
+		done: (receipt) => {
+			this.done(receipt);
+			this.ref.close();
+		},
+		refused: (error) => this.refused(error),
+		closed: this.ref.onClose
+	});
 
 	/** The lines something is still expected of, each with its place on the return. */
 	protected readonly expected = computed(() =>
@@ -147,23 +155,16 @@ export class ReceiveDialogComponent implements OnInit {
 	}
 
 	protected confirm(): void {
-		if (this.saving()) return;
+		if (this.attempt.inactive()) return;
+		const unanswered = this.attempt.unanswered();
+		if (unanswered) {
+			this.attempt.send(unanswered);
+			return;
+		}
 		this.tried.set(true);
 		const hasProblem = this.expected().some(({ line }) => this.lineProblemKey(line));
 		if (hasProblem || this.nothingArrived() || this.placeMissing()) return;
-		this.saving.set(true);
-		this.problem.set(null);
-		this.submit(this.receipt()).subscribe({
-			next: (receipt) => {
-				this.done(receipt);
-				this.ref.close();
-			},
-			error: (error: unknown) => {
-				this.saving.set(false);
-				this.problem.set(error);
-				this.refused(error);
-			}
-		});
+		this.attempt.send(this.receipt());
 	}
 
 	protected cancel(): void {

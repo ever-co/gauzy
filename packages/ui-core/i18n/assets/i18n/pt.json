@@ -10205,6 +10205,8 @@
 			"REASON_OPTIONAL": "Motivo (opcional)",
 			"REASON_REQUIRED": "Introduza um motivo",
 			"REPLACES": "Isto substitui o que está registado: {{ text }}",
+			"REPEATS": "Tentar novamente aqui é seguro, porque envia o mesmo pedido. Para alterar algo, volte atrás e verifique primeiro.",
+			"ENDED": "Daqui não é enviado mais nada. Volte atrás para recomeçar.",
 			"BACK": "Voltar",
 			"WORKING": "A guardar…"
 		},

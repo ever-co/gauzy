@@ -26,6 +26,7 @@
 						data-test="amount"
 						aria-describedby="returns-action-amount-note"
 						[attr.aria-invalid]="amountMissing()"
+						[readOnly]="attempt.fixed()"
 						[ngModel]="amount()"
 						(ngModelChange)="amount.set($event)"
 					/>
@@ -55,6 +56,7 @@
 						[attr.aria-invalid]="textMissing()"
 						[attr.aria-required]="!!asked.requiredKey"
 						[maxlength]="asked.maxLength"
+						[readOnly]="attempt.fixed()"
 						[ngModel]="text()"
 						(ngModelChange)="text.set($event)"
 					></textarea>
@@ -70,7 +72,7 @@
 					</p>
 				</div>
 			}
-			<ngx-returns-problem [error]="problem()"></ngx-returns-problem>
+			<ngx-returns-problem [error]="attempt.problem()" [hintKey]="attempt.hintKey()"></ngx-returns-problem>
 		</nb-card-body>
 		<nb-card-footer class="dialog-actions">
 			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
@@ -82,9 +84,9 @@
 				type="submit"
 				data-test="confirm"
 				[status]="question.danger ? 'danger' : 'primary'"
-				[ngxReturnsInactive]="saving()"
+				[ngxReturnsInactive]="attempt.inactive()"
 			>
-				{{ (saving() ? 'RETURNS.DIALOG.WORKING' : question.confirmKey) | translate }}
+				{{ (attempt.saving() ? 'RETURNS.DIALOG.WORKING' : question.confirmKey) | translate }}
 			</button>
 		</nb-card-footer>
 	</nb-card>

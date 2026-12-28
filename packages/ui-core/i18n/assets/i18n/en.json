@@ -10225,6 +10225,8 @@
 			"REASON_OPTIONAL": "Reason (optional)",
 			"REASON_REQUIRED": "Enter a reason",
 			"REPLACES": "This replaces what is on record: {{ text }}",
+			"REPEATS": "Trying again here is safe, because it sends the same request. To change something, go back and check first.",
+			"ENDED": "Nothing more is sent from here. Go back to start again.",
 			"BACK": "Go back",
 			"WORKING": "Saving…"
 		},

@@ -8993,6 +8993,8 @@
 			"REASON_OPTIONAL": "Motif (facultatif)",
 			"REASON_REQUIRED": "Saisissez un motif",
 			"REPLACES": "Ce texte remplace celui qui est enregistré : {{ text }}",
+			"REPEATS": "Réessayer ici est sans risque, car la même demande est envoyée. Pour modifier quelque chose, revenez en arrière et vérifiez d’abord.",
+			"ENDED": "Plus rien n’est envoyé d’ici. Revenez en arrière pour recommencer.",
 			"BACK": "Revenir",
 			"WORKING": "Enregistrement…"
 		},

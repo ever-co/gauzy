@@ -8995,6 +8995,8 @@
 			"REASON_OPTIONAL": "Powód (opcjonalnie)",
 			"REASON_REQUIRED": "Podaj powód",
 			"REPLACES": "To zastąpi obecny zapis: {{ text }}",
+			"REPEATS": "Ponowienie próby jest tu bezpieczne, bo wysyła to samo żądanie. Aby coś zmienić, wróć i najpierw sprawdź.",
+			"ENDED": "Stąd nic więcej nie zostanie wysłane. Wróć, aby zacząć od nowa.",
 			"BACK": "Wróć",
 			"WORKING": "Zapisywanie…"
 		},

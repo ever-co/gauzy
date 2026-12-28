@@ -8996,6 +8996,8 @@
 			"REASON_OPTIONAL": "Reden (optioneel)",
 			"REASON_REQUIRED": "Voer een reden in",
 			"REPLACES": "Dit vervangt wat er nu staat: {{ text }}",
+			"REPEATS": "Opnieuw proberen is hier veilig, want hetzelfde verzoek wordt verstuurd. Wilt u iets wijzigen, ga dan terug en controleer eerst.",
+			"ENDED": "Vanaf hier wordt niets meer verstuurd. Ga terug om opnieuw te beginnen.",
 			"BACK": "Terug",
 			"WORKING": "Opslaan…"
 		},

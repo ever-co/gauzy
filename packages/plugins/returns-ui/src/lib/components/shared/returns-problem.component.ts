@@ -15,6 +15,9 @@ import { changeRefusalKey, errorMessageOf } from '../../common/returns-refusal';
 					@if (detail(); as text) {
 						<p class="detail" lang="en">{{ text }}</p>
 					}
+					@if (hintKey(); as hint) {
+						<p class="hint" data-test="hint">{{ hint | translate }}</p>
+					}
 				</div>
 			}
 		</div>
@@ -31,16 +34,24 @@ import { changeRefusalKey, errorMessageOf } from '../../common/returns-refusal';
 				margin: 0;
 				font: inherit;
 			}
-			.detail {
+			.detail,
+			.hint {
 				margin-top: 0.25rem;
+			}
+			.detail {
 				color: var(--text-hint-color);
 				overflow-wrap: anywhere;
+			}
+			.hint {
+				color: var(--text-basic-color);
 			}
 		`
 	]
 })
 export class ReturnsProblemComponent {
 	readonly error = input<unknown>(null);
+	/** What the person can do now, where that is not simply trying again. */
+	readonly hintKey = input<string | null>(null);
 
 	protected readonly key = computed(() => changeRefusalKey(this.error()));
 	protected readonly detail = computed(() => errorMessageOf(this.error()));

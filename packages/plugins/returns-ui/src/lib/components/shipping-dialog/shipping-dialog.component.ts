@@ -5,6 +5,7 @@ import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbSelectModul
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ID } from '@gauzy/contracts';
+import { Attempt } from '../../common/attempt';
 import { INamedOption, IOrderReturn, IReturnShipment, IShipReturnBody } from '../../models/returns.model';
 import { REASON_MAX_LENGTH } from '../../returns-ui.constants';
 import { ReturnsLookupService } from '../../services/returns-lookup.service';
@@ -53,6 +54,7 @@ import { ReturnsProblemComponent } from '../shared/returns-problem.component';
 								data-test="shipping-option"
 								aria-labelledby="returns-shipping-option"
 								[placeholder]="'RETURNS.SHIPPING.CHOOSE_OPTION' | translate"
+								[disabled]="attempt.fixed()"
 								[selected]="shippingOptionId()"
 								(selectedChange)="shippingOptionId.set($event)"
 							>
@@ -71,6 +73,7 @@ import { ReturnsProblemComponent } from '../shared/returns-problem.component';
 								data-test="warehouse"
 								aria-labelledby="returns-shipping-place"
 								[placeholder]="'RETURNS.RECEIVE.CHOOSE_LOCATION' | translate"
+								[disabled]="attempt.fixed()"
 								[selected]="warehouseId()"
 								(selectedChange)="warehouseId.set($event)"
 							>
@@ -91,11 +94,15 @@ import { ReturnsProblemComponent } from '../shared/returns-problem.component';
 							autocomplete="off"
 							data-test="tracking"
 							[maxlength]="trackingMaxLength"
+							[readOnly]="attempt.fixed()"
 							[ngModel]="trackingNumber()"
 							(ngModelChange)="trackingNumber.set($event)"
 						/>
 					</div>
-					<ngx-returns-problem [error]="problem()"></ngx-returns-problem>
+					<ngx-returns-problem
+						[error]="attempt.problem()"
+						[hintKey]="attempt.hintKey()"
+					></ngx-returns-problem>
 				</nb-card-body>
 				<nb-card-footer class="dialog-actions">
 					<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
@@ -107,9 +114,12 @@ import { ReturnsProblemComponent } from '../shared/returns-problem.component';
 						status="primary"
 						type="submit"
 						data-test="confirm"
-						[ngxReturnsInactive]="saving()"
+						[ngxReturnsInactive]="attempt.inactive()"
 					>
-						{{ (saving() ? 'RETURNS.DIALOG.WORKING' : 'RETURNS.ACTIONS.SHIPPING.BUTTON') | translate }}
+						{{
+							(attempt.saving() ? 'RETURNS.DIALOG.WORKING' : 'RETURNS.ACTIONS.SHIPPING.BUTTON')
+								| translate
+						}}
 					</button>
 				</nb-card-footer>
 			</nb-card>
@@ -135,8 +145,17 @@ export class ShippingDialogComponent implements OnInit {
 	protected readonly shippingOptionId = signal<ID | null>(null);
 	protected readonly warehouseId = signal<ID | null>(null);
 	protected readonly trackingNumber = signal('');
-	protected readonly saving = signal(false);
-	protected readonly problem = signal<unknown>(null);
+	/** The route takes no `Idempotency-Key`, so a second request would be a second shipment. */
+	protected readonly attempt = new Attempt<IShipReturnBody, IReturnShipment>({
+		submit: (body) => this.submit(body),
+		done: (shipment) => {
+			this.done(shipment);
+			this.ref.close();
+		},
+		refused: (error) => this.refused(error),
+		closed: this.ref.onClose,
+		canRepeat: false
+	});
 
 	ngOnInit(): void {
 		this.shippingOptionId.set(this.record.shippingOptionId ?? null);
@@ -144,24 +163,11 @@ export class ShippingDialogComponent implements OnInit {
 	}
 
 	protected confirm(): void {
-		if (this.saving()) return;
-		this.saving.set(true);
-		this.problem.set(null);
-		const body: IShipReturnBody = {
+		if (this.attempt.inactive()) return;
+		this.attempt.send({
 			shippingOptionId: this.shippingOptionId() ?? undefined,
 			warehouseId: this.warehouseId() ?? undefined,
 			trackingNumber: this.trackingNumber().trim()
-		};
-		this.submit(body).subscribe({
-			next: (shipment) => {
-				this.done(shipment);
-				this.ref.close();
-			},
-			error: (error: unknown) => {
-				this.saving.set(false);
-				this.problem.set(error);
-				this.refused(error);
-			}
 		});
 	}
 

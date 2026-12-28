@@ -315,19 +315,38 @@ describe('ReturnDetailComponent', () => {
 			);
 		});
 
-		it('repeats a receipt without an answer under the same key, and a changed one under a new key', () => {
+		it('sends exactly the same receipt again when no answer came, whatever arrived by then', () => {
 			const receiveReturn = jest.fn<unknown, [object, object, string]>(() => throwError(noAnswer));
-			const { page } = setup({}, ALL, { receiveReturn });
+			const { page, api } = setup({ lines }, ALL, { receiveReturn });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			dialog.type('quantity', '1', 'receive-line-2');
+			// The receipt was made: one line is complete, and of the other a part is still expected.
+			const received = [
+				returnLine({ receivedQuantity: '3.000000' }),
+				{ ...lines[1], receivedQuantity: '1.000000' }
+			];
+			api.return.mockReturnValue(of(orderReturn({ version: 5, lines: received })));
+			dialog.click('confirm');
+			expect(textOf(dialog.find('hint'))).toContain('it sends the same request');
+			expect((dialog.find('quantity', 'receive-line-2') as HTMLInputElement).readOnly).toBe(true);
+			dialog.type('quantity', '2', 'receive-line-2');
+			dialog.click('confirm');
+			const [first, second] = receiveReturn.mock.calls;
+			expect(first[2]).toMatch(/^[0-9a-f-]{32,36}$/);
+			expect(second).toEqual(first);
+		});
+
+		it('shows what became of the return once the person goes back without an answer', () => {
+			const { page, api } = setup({}, ALL, { receiveReturn: jest.fn(() => throwError(noAnswer)) });
 			page.click('action-receive');
 			const dialog = openDialog('receive-dialog');
 			dialog.click('confirm');
-			dialog.click('confirm');
-			dialog.type('quantity', '2', 'receive-line-1');
-			dialog.click('confirm');
-			const keys = receiveReturn.mock.calls.map(([, , key]) => key);
-			expect(keys[0]).toMatch(/^[0-9a-f-]{32,36}$/);
-			expect(keys[1]).toBe(keys[0]);
-			expect(keys[2]).not.toBe(keys[1]);
+			expect(api.return).toHaveBeenCalledTimes(1);
+			api.return.mockReturnValue(of(orderReturn({ status: 'RECEIVED', version: 5 })));
+			dialog.click('cancel');
+			page.fixture.detectChanges();
+			expect(page.actions()).toEqual(['refund', 'close']);
 		});
 	});
 
@@ -354,7 +373,24 @@ describe('ReturnDetailComponent', () => {
 			);
 		});
 
-		it('repeats a refund without an answer under the same key, and a refused one under a new key', () => {
+		it('sends a refused refund again under a new key, as it was changed', () => {
+			const refundReturn = jest.fn<unknown, [object, object, string]>(() =>
+				throwError(() => apiError(400, undefined, 'Too much.'))
+			);
+			const { page } = setup(received, ALL, { refundReturn });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '5');
+			dialog.click('confirm');
+			expect(textOf(dialog.find('problem'))).toBe('The change was not made. Too much.');
+			dialog.type('amount', '4');
+			dialog.click('confirm');
+			const [first, second] = refundReturn.mock.calls;
+			expect(second[1]).toEqual({ amount: '4' });
+			expect(second[2]).not.toBe(first[2]);
+		});
+
+		it('does not send another refund when only the note was changed after a lost answer', () => {
 			const refundReturn = jest.fn<unknown, [object, object, string]>(() => throwError(noAnswer));
 			const { page } = setup(received, ALL, { refundReturn });
 			page.click('action-refund');
@@ -362,13 +398,30 @@ describe('ReturnDetailComponent', () => {
 			dialog.type('amount', '5');
 			dialog.click('confirm');
 			expect(textOf(dialog.find('problem'))).toContain('may or may not have been made');
-			refundReturn.mockReturnValue(throwError(() => apiError(400, undefined, 'Too much.')));
+			expect((dialog.find('text') as HTMLTextAreaElement).readOnly).toBe(true);
+			dialog.type('text', 'Agreed by phone');
+			dialog.type('amount', '6');
 			dialog.click('confirm');
+			const [first, second] = refundReturn.mock.calls;
+			expect(second).toEqual(first);
+		});
+
+		it('repeats it while the first one is still being made, and nothing once that is refused', () => {
+			const refundReturn = jest.fn<unknown, [object, object, string]>(() => throwError(noAnswer));
+			const { page } = setup(received, ALL, { refundReturn });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '5');
 			dialog.click('confirm');
-			const keys = refundReturn.mock.calls.map(([, , key]) => key);
-			expect(keys[1]).toBe(keys[0]);
-			expect(keys[2]).not.toBe(keys[1]);
-			expect(textOf(dialog.find('problem'))).toBe('The change was not made. Too much.');
+			refundReturn.mockReturnValue(throwError(() => apiError(409, 'IDEMPOTENCY_IN_PROGRESS')));
+			dialog.click('confirm');
+			// The return changed, and perhaps because the first refund was given.
+			refundReturn.mockReturnValue(throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT')));
+			dialog.click('confirm');
+			expect(textOf(dialog.find('hint'))).toBe('Nothing more is sent from here. Go back to start again.');
+			dialog.click('confirm');
+			expect(new Set(refundReturn.mock.calls.map(([, , key]) => key)).size).toBe(1);
+			expect(refundReturn).toHaveBeenCalledTimes(3);
 		});
 
 		it('does not call a refund undone when the API failed on the way, nor pays it a second time', () => {
@@ -381,10 +434,9 @@ describe('ReturnDetailComponent', () => {
 			api.return.mockReturnValue(of(orderReturn({ ...received, refundAmount: '15.000000', version: 5 })));
 			dialog.click('confirm');
 			expect(textOf(dialog.find('problem'))).toContain('may or may not have been made');
+			expect(textOf(dialog.find('message'))).toContain('now $15.00');
 			dialog.click('confirm');
-			const [first, second] = refundReturn.mock.calls;
-			expect(second[0]).toMatchObject({ version: 5 });
-			expect(second[2]).toBe(first[2]);
+			expect(refundReturn).toHaveBeenCalledTimes(1);
 		});
 
 		it('names the refund on the return as it is now, when somebody else gave one meanwhile', () => {
@@ -426,12 +478,23 @@ describe('ReturnDetailComponent', () => {
 		api.return.mockReturnValue(of(orderReturn({ version: 5 })));
 		dialog.click('confirm');
 		expect(textOf(dialog.find('problem'))).toContain('may or may not have been made');
-		shipReturn.mockReturnValue(throwError(() => apiError(409, 'ENTITY_VERSION_CONFLICT')));
+		expect(textOf(dialog.find('hint'))).toBe('Nothing more is sent from here. Go back to start again.');
+		expect(dialog.find('confirm')?.getAttribute('aria-disabled')).toBe('true');
 		dialog.click('confirm');
+		expect(shipReturn).toHaveBeenCalledTimes(1);
+	});
+
+	it('creates the shipment once a refusal is dealt with', () => {
+		const shipReturn = jest.fn<unknown, [object, object]>(() => throwError(() => apiError(404)));
+		const { page } = setup({}, ALL, { shipReturn });
+		page.click('action-shipping');
+		const dialog = openDialog('shipping-dialog');
 		dialog.click('confirm');
-		const versions = shipReturn.mock.calls.map(([seen]) => (seen as { version: number }).version);
-		// The API refuses the version from before the shipment; only a person who was told so goes on from there.
-		expect(versions).toEqual([4, 4, 5]);
+		expect(dialog.find('hint')).toBeNull();
+		shipReturn.mockReturnValue(of({ fulfillmentId: 'f-1' }));
+		dialog.click('confirm');
+		page.fixture.detectChanges();
+		expect(page.text('outcome')).toBe('The return shipment is created.');
 	});
 
 	it('offers no link for a label that is not on the web', () => {

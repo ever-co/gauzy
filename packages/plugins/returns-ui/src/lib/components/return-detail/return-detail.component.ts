@@ -16,7 +16,6 @@ import { quantityUnits, sumQuantities } from '../../common/decimal';
 import { reasonLabels, reasonsOf } from '../../common/reason-labels';
 import { outstandingOf } from '../../common/receipt';
 import { RetryKey } from '../../common/retry-key';
-import { isUncertain } from '../../common/returns-refusal';
 import { IOrderReturn, IOrderReturnLine, IReturnShipment } from '../../models/returns.model';
 import { CLAIMS_LINK, EXCHANGES_LINK, RETURNS_LINK } from '../../returns-ui.constants';
 import { ReturnsAccessService } from '../../services/returns-access.service';
@@ -185,28 +184,16 @@ export class ReturnDetailComponent {
 		});
 	}
 
-	/**
-	 * The route takes no `Idempotency-Key`. Where nobody knows if the shipment was made, the next attempt names the
-	 * version of the last one. The API refuses it before anything is made, once the first one changed the return.
-	 */
 	private ship(): void {
-		let sent = this.page.seen();
-		let isUnknown = false;
 		this.dialogs.open(ShippingDialogComponent, {
 			context: {
 				record: this.page.seen(),
-				submit: (body) => {
-					if (!isUnknown) sent = this.page.seen();
-					return this.api.shipReturn(sent, body);
-				},
+				submit: (body) => this.api.shipReturn(this.page.seen(), body),
 				done: (shipment) => {
 					this.shipment.set(shipment);
 					this.page.finish('RETURNS.DETAIL.SHIPPING.DONE');
 				},
-				refused: (error) => {
-					isUnknown = isUncertain(error);
-					this.page.load();
-				}
+				refused: () => this.page.load()
 			},
 			closeOnBackdropClick: false
 		});

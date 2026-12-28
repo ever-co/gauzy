@@ -1,5 +1,5 @@
 import { computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, tap } from 'rxjs';
 import { ID, IPagination } from '@gauzy/contracts';
 import { ICaseListQuery, IOrderBrief } from '../models/returns.model';
 import { RETURNS_PAGE_SIZE } from '../returns-ui.constants';
@@ -38,12 +38,24 @@ export function caseList<T extends { orderId?: ID | null }>(
 		const total = read.answer()?.total ?? 0;
 		return Math.max(0, Math.ceil(total / RETURNS_PAGE_SIZE) - 1) * RETURNS_PAGE_SIZE;
 	});
+	/** The question the rows on screen are the answer to. */
+	let shown = '';
 	let ordersRequest: Subscription | undefined;
 	inject(DestroyRef).onDestroy(() => ordersRequest?.unsubscribe());
 
 	const load = (): void => {
 		const query = { status: status(), skip: offset(), take: RETURNS_PAGE_SIZE };
-		read.start(ask(query), (page) => {
+		const asked = JSON.stringify(query);
+		const answer = ask(query).pipe(
+			tap({
+				error: () => {
+					// Rows of another state or page do not stay under the ones that were asked for.
+					if (asked !== shown) read.answer.set(null);
+				}
+			})
+		);
+		read.start(answer, (page) => {
+			shown = asked;
 			// The last page may have emptied since it was counted.
 			if (!page.items.length && offset() > lastOffset()) {
 				goTo(lastOffset());

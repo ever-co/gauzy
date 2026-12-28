@@ -8998,6 +8998,8 @@
 			"REASON_OPTIONAL": "Motivo (opcional)",
 			"REASON_REQUIRED": "Introduzca un motivo",
 			"REPLACES": "Esto sustituye a lo que consta ahora: {{ text }}",
+			"REPEATS": "Volver a intentarlo aquí es seguro, porque se envía la misma solicitud. Para cambiar algo, vuelva atrás y compruébelo primero.",
+			"ENDED": "Desde aquí no se envía nada más. Vuelva atrás para empezar de nuevo.",
 			"BACK": "Volver",
 			"WORKING": "Guardando…"
 		},

@@ -8992,6 +8992,8 @@
 			"REASON_OPTIONAL": "Grund (optional)",
 			"REASON_REQUIRED": "Geben Sie einen Grund ein",
 			"REPLACES": "Das ersetzt den bisherigen Eintrag: {{ text }}",
+			"REPEATS": "Ein neuer Versuch ist hier sicher, denn er sendet dieselbe Anfrage. Um etwas zu ändern, gehen Sie zurück und prüfen Sie zuerst.",
+			"ENDED": "Von hier wird nichts mehr gesendet. Gehen Sie zurück, um neu zu beginnen.",
 			"BACK": "Zurück",
 			"WORKING": "Wird gespeichert…"
 		},

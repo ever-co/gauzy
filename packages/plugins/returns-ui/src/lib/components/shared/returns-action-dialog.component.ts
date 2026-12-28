@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { NbButtonModule, NbCardModule, NbDialogRef, NbDialogService, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
+import { Attempt } from '../../common/attempt';
 import { typedAmount } from '../../common/decimal';
 import { ReturnsFormatService } from '../../services/returns-format.service';
 import { ReturnsInactiveDirective } from './returns-inactive.directive';
@@ -91,8 +92,15 @@ export class ReturnsActionDialogComponent {
 	protected readonly text = signal('');
 	/** Nothing is called missing before the person tried to go on without it. */
 	protected readonly tried = signal(false);
-	protected readonly saving = signal(false);
-	protected readonly problem = signal<unknown>(null);
+	protected readonly attempt = new Attempt<IReturnsAnswer, unknown>({
+		submit: (answer) => this.asked.submit(answer),
+		done: (made) => {
+			this.asked.done(made);
+			this.ref.close();
+		},
+		refused: (error) => this.asked.refused?.(error),
+		closed: this.ref.onClose
+	});
 
 	protected readonly words = computed<ICurrentWords>(() => {
 		const { messageKey, params, current } = this.asked;
@@ -111,7 +119,12 @@ export class ReturnsActionDialogComponent {
 	}
 
 	protected confirm(): void {
-		if (this.saving()) return;
+		if (this.attempt.inactive()) return;
+		const unanswered = this.attempt.unanswered();
+		if (unanswered) {
+			this.attempt.send(unanswered);
+			return;
+		}
 		this.tried.set(true);
 		if (this.amountMissing()) {
 			this.amountField()?.nativeElement.focus();
@@ -121,19 +134,7 @@ export class ReturnsActionDialogComponent {
 			this.textField()?.nativeElement.focus();
 			return;
 		}
-		this.saving.set(true);
-		this.problem.set(null);
-		this.asked.submit({ text: this.text().trim(), amount: this.exactAmount() ?? '' }).subscribe({
-			next: (answer) => {
-				this.asked.done(answer);
-				this.ref.close();
-			},
-			error: (error: unknown) => {
-				this.saving.set(false);
-				this.problem.set(error);
-				this.asked.refused?.(error);
-			}
-		});
+		this.attempt.send({ text: this.text().trim(), amount: this.exactAmount() ?? '' });
 	}
 
 	protected cancel(): void {

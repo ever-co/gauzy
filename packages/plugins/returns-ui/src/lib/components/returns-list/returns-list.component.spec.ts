@@ -95,6 +95,27 @@ describe('ReturnsListComponent', () => {
 		expect(off.page.find('retry')).toBeNull();
 	});
 
+	it('does not leave the rows of one page under the number of another that could not be read', () => {
+		const returns = jest.fn(() => of({ items: [orderReturn()], total: 45 }));
+		const { page } = setup(returns);
+		returns.mockReturnValueOnce(throwError(() => apiError(500)) as never);
+		page.click('next');
+		expect(page.text('notice')).toContain('This could not be loaded.');
+		expect(page.find('return-return-1')).toBeNull();
+		page.click('retry');
+		expect(returns).toHaveBeenLastCalledWith({ status: '', skip: 20, take: 20 });
+		expect(page.text('range')).toBe('21–40 of 45');
+	});
+
+	it('keeps the rows when the same page could not be read again', () => {
+		const returns = jest.fn(() => of(pageOf(orderReturn())));
+		const { page } = setup(returns);
+		returns.mockReturnValueOnce(throwError(() => apiError(500)) as never);
+		page.click('refresh');
+		expect(page.text('notice')).toContain('This could not be loaded.');
+		expect(page.find('return-return-1')).not.toBeNull();
+	});
+
 	it('tries again after a failure', () => {
 		const returns = jest.fn(() => throwError(() => apiError(500)));
 		const { page } = setup(returns as never);

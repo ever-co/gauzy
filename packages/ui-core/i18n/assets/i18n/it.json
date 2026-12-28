@@ -8996,6 +8996,8 @@
 			"REASON_OPTIONAL": "Motivo (facoltativo)",
 			"REASON_REQUIRED": "Inserisci un motivo",
 			"REPLACES": "Sostituisce il testo registrato: {{ text }}",
+			"REPEATS": "Riprovare qui è sicuro, perché viene inviata la stessa richiesta. Per cambiare qualcosa, torna indietro e controlla prima.",
+			"ENDED": "Da qui non viene inviato altro. Torna indietro per ricominciare.",
 			"BACK": "Indietro",
 			"WORKING": "Salvataggio…"
 		},
