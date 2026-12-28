@@ -96,6 +96,7 @@ jest.mock('@gauzy/core', () => {
 		// the enum it compares its `ormType` against, or the code under test fails on the double.
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
 		Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+		readAffectedRows: jest.requireActual('@gauzy/core/src/lib/database/database.helper').readAffectedRows,
 		SequenceService: class SequenceService {},
 		Warehouse: class Warehouse {},
 		RequestContext: {
@@ -109,7 +110,7 @@ jest.mock('@gauzy/core', () => {
 	};
 });
 
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { RequestContext } from '@gauzy/core';
 import { OrderExchangeStatus } from '../returns.types';
 import { OrderExchangeLineService } from '../order-exchange-line/order-exchange-line.service';
@@ -219,8 +220,8 @@ function repository(tables: ITables, tableName: keyof ITables) {
 			return created;
 		},
 		update: async (criteria: any, partial: any) => {
-			const id = typeof criteria === 'string' ? criteria : criteria?.id;
-			const index = tables[tableName].findIndex((row) => same(row.id, id));
+			const where = typeof criteria === 'string' ? { id: criteria } : (criteria ?? {});
+			const index = tables[tableName].findIndex((row) => matches(row, where));
 
 			if (index >= 0) {
 				Object.assign(tables[tableName][index], partial);
@@ -880,5 +881,37 @@ describe('OrderExchangeService — one currency per exchange', () => {
 		// half is carried exactly (4.50), and the difference crosses its one boundary at the end: 36.
 		expect(await fixture.service.computeDifference(fixture.exchange('exchange-1') as never)).toBe('36.000000');
 		await expect(fixture.service.approve('exchange-1')).resolves.toMatchObject({ differenceDue: '36.000000' });
+	});
+});
+
+describe('OrderExchangeService — a decision lands only on the status it was read in', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it.each([
+		['approve', OrderExchangeStatus.OPEN, OrderExchangeStatus.CANCELED],
+		['reject', OrderExchangeStatus.OPEN, OrderExchangeStatus.APPROVED],
+		['cancel', OrderExchangeStatus.APPROVED, OrderExchangeStatus.CLOSED],
+		['close', OrderExchangeStatus.APPROVED, OrderExchangeStatus.REJECTED]
+	] as const)('refuses to %s an exchange read as %s that another call moved to %s', async (action, read, moved) => {
+		const fixture = pricedExchange({ exchange: { status: read } });
+		const stored = fixture.exchange('exchange-1') as Row;
+
+		jest.spyOn((fixture.service as any).typeOrmOrderExchangeRepository, 'findOne').mockImplementationOnce(async () => {
+			const asRead = { ...stored };
+			stored.status = moved;
+
+			return asRead;
+		});
+
+		const refusal = await fixture.service[action]('exchange-1').catch((error: unknown) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		expect((refusal as ConflictException).getResponse()).toMatchObject({ code: 'EXCHANGE_DECISION_CONFLICT' });
+		expect(fixture.exchange('exchange-1')).toEqual(exchangeRow('exchange-1', { returnId: RETURN, status: moved }));
 	});
 });

@@ -2107,6 +2107,30 @@ describe('OrderReturnService — closing (doc 10 §11.1)', () => {
 		expect(closed.closedAt).toBeInstanceOf(Date);
 	});
 
+	it.each([
+		['approve', OrderReturnStatus.OPEN, OrderReturnStatus.CANCELED],
+		['close', OrderReturnStatus.RECEIVED, OrderReturnStatus.CLOSED],
+		// Another partial receipt leaves the status where it was and changes what is outstanding.
+		['close', OrderReturnStatus.PARTIALLY_RECEIVED, OrderReturnStatus.PARTIALLY_RECEIVED]
+	] as const)('refuses to %s a return read as %s that another call left %s', async (action, read, moved) => {
+		const fixture = returnFixture({
+			returns: [returnRow('return-1', { status: read })],
+			lines: [lineRow('line-1', { quantity: '5.000000', receivedQuantity: '5.000000' })]
+		});
+		const stored = fixture.returnRow('return-1') as Row;
+
+		jest.spyOn((fixture.service as any).typeOrmOrderReturnRepository, 'findOne').mockImplementationOnce(async () => {
+			const asRead = { ...stored };
+			Object.assign(stored, { status: moved, version: 2 });
+
+			return asRead;
+		});
+
+		await expect(fixture.service[action]('return-1')).rejects.toMatchObject({ code: 'ENTITY_VERSION_CONFLICT' });
+		expect(fixture.returnRow('return-1')).toMatchObject({ status: moved, version: 2 });
+		expect(fixture.events).toEqual([]);
+	});
+
 	it('closes an already closed return as a no-op rather than as an error', async () => {
 		// The outcome the caller wanted has already happened; a second close is the same answer.
 		const fixture = returnFixture({
@@ -2255,6 +2279,7 @@ describe('OrderReturnService — the versioned write (the aggregate’s optimist
 		expect(fixture.updates[fixture.updates.length - 1].criteria).toEqual({
 			id: 'return-1',
 			version: 3,
+			status: OrderReturnStatus.REQUESTED,
 			tenantId: TENANT,
 			organizationId: ORG
 		});

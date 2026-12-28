@@ -338,7 +338,8 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 				note: note ?? orderReturn.note
 			},
 			expectation,
-			{ name: RETURN_EVENTS.APPROVED }
+			{ name: RETURN_EVENTS.APPROVED },
+			{ precondition: { status: orderReturn.status } }
 		);
 
 		return await this.findOneScoped(id);
@@ -1204,6 +1205,11 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 			return orderReturn;
 		}
 
+		const decidedFrom = orderReturn.status;
+		// What is outstanding is recorded from this reading of the return, so a receipt that lands meanwhile and
+		// leaves the status where it was refuses the closure too.
+		const readAt = expectation.wildcard ? asRead(orderReturn) : expectation;
+
 		this.assertStatus(
 			orderReturn,
 			[OrderReturnStatus.RECEIVED, OrderReturnStatus.PARTIALLY_RECEIVED],
@@ -1248,7 +1254,7 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 					  }
 					: {})
 			},
-			expectation,
+			readAt,
 			{
 				name: RETURN_EVENTS.CLOSED,
 				data: {
@@ -1257,7 +1263,8 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 						? sumQuantities(shortfalls.map((entry) => entry.outstanding))
 						: '0'
 				}
-			}
+			},
+			{ precondition: { status: decidedFrom } }
 		);
 
 		return await this.findOneScoped(id);
