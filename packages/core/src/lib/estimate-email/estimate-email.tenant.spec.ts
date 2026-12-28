@@ -1,6 +1,7 @@
 import '../core/entities/internal';
 
 import { TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR } from '@gauzy/config';
+import { IInvoice } from '@gauzy/contracts';
 import { DataSource, EntitySchema } from 'typeorm';
 import { RequestContext } from '../core/context';
 import { EstimateEmailService } from './estimate-email.service';
@@ -12,7 +13,7 @@ import { EstimateEmailService } from './estimate-email.service';
  *
  * The invoice table is a real SQLite one, with the platform's own setting for a condition that has no value.
  */
-const InvoiceSchema = new EntitySchema({
+const InvoiceSchema = new EntitySchema<IInvoice>({
 	name: 'InvoiceSpecRow',
 	tableName: 'invoice_spec_row',
 	columns: {

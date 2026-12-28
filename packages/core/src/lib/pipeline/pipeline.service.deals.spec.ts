@@ -1,6 +1,7 @@
 import '../core/entities/internal';
 
 import { TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR } from '@gauzy/config';
+import { IDeal } from '@gauzy/contracts';
 import { DataSource, EntitySchema } from 'typeorm';
 import { RequestContext } from '../core/context';
 import { CrudService } from '../core/crud/crud.service';
@@ -25,7 +26,7 @@ const StageSchema = new EntitySchema({
 	}
 });
 
-const DealSchema = new EntitySchema({
+const DealSchema = new EntitySchema<IDeal>({
 	name: 'DealSpecRow',
 	tableName: 'deal_spec_row',
 	columns: {
