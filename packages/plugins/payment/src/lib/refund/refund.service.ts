@@ -373,7 +373,7 @@ export class RefundService extends PaymentScopedCrudService<Refund> {
 			await this.assertReasonInScope(changes.reasonId as ID);
 		}
 
-		await this.update(id, { ...changes } as never);
+		await this.updatePending(id, { ...changes });
 
 		return this.findRefundOrFail(id);
 	}

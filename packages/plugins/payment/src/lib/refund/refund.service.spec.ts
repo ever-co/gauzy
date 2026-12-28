@@ -1032,6 +1032,20 @@ describe('RefundService — approving, cancelling and failing (doc 10 §9.4, §9
 		}
 	);
 
+	it('changes nothing of a refund an approval settles while an update is deciding', async () => {
+		const settled = refundRow('settled', { amount: '40', status: RefundStatus.SUCCEEDED });
+		const fixture = refundFixture({ refunds: [settled] });
+		const readBeforeTheApproval = { ...fixture.tables.refund[0], status: RefundStatus.PENDING };
+
+		jest.spyOn(fixture.service, 'findRefundOrFail').mockResolvedValueOnce(readBeforeTheApproval as never);
+
+		await expect(fixture.service.updateRefund('settled', { reason: 'too late' } as never)).rejects.toThrow(
+			/REFUND_ALREADY_SETTLED/
+		);
+		expect(fixture.tables.refund[0]).toMatchObject({ status: RefundStatus.SUCCEEDED });
+		expect(fixture.tables.refund[0].reason).not.toBe('too late');
+	});
+
 	it('cancels a pending refund, leaving the payment, the collection and the refundable figure untouched', async () => {
 		const fixture = refundFixture();
 		const refund = await fixture.service.createRefund(refundInput({ amount: '100' }) as never);
