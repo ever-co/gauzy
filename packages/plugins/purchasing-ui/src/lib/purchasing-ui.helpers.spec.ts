@@ -1,0 +1,182 @@
+import { PermissionsEnum } from '@gauzy/contracts';
+import { purchaseOrder, refusal } from '../testing/fixtures';
+import {
+	canCancelReceipt,
+	formatDecimal,
+	fractionToPercent,
+	isPositive,
+	newIdempotencyKey,
+	orderActions,
+	parseDecimal,
+	percentToFraction,
+	plainDecimal,
+	purchasingError,
+	remainingOf,
+	sameDecimal,
+	shareOf,
+	sumDecimals,
+	toDecimal,
+	viewOfLoadError
+} from './purchasing-ui.helpers';
+import { PURCHASE_ORDER_STATUSES } from './purchasing-ui.types';
+
+describe('exact decimals', () => {
+	it('keeps every digit, where a float would not', () => {
+		expect(toDecimal('0.1')).toBe('0.1');
+		expect(sumDecimals(['0.1', '0.2'])).toBe('0.3');
+		expect(toDecimal('12345678901234.123456')).toBe('12345678901234.123456');
+		expect(remainingOf('10.000000', '3.333333', '0.000001')).toBe('6.666666');
+	});
+
+	it.each([
+		['7', '7'],
+		['07.50', '7.5'],
+		['7,25', '7.25'],
+		['.5', '0.5'],
+		['3.', '3'],
+		['1.0000000', '1'],
+		['0', '0']
+	])('reads %s as %s', (typed, exact) => {
+		expect(toDecimal(typed)).toBe(exact);
+	});
+
+	it.each(['', ' ', '-1', '+1', '1e3', '1.1234567', '1,234.5', '1.2.3', 'abc', '.'])('does not read %p', (typed) => {
+		expect(parseDecimal(typed)).toBeNull();
+		expect(toDecimal(typed)).toBeNull();
+	});
+
+	it('writes API values as people read them', () => {
+		expect(plainDecimal('12.500000')).toBe('12.5');
+		expect(plainDecimal('100.000000')).toBe('100');
+		expect(plainDecimal(null)).toBe('');
+		expect(formatDecimal(BigInt(-1500000))).toBe('-1.5');
+	});
+
+	it('compares values, not their spelling', () => {
+		expect(sameDecimal('1.500000', '1,5')).toBe(true);
+		expect(sameDecimal('', '0.000000')).toBe(true);
+		expect(sameDecimal('1.5', '1.500001')).toBe(false);
+		expect(isPositive('0.000001')).toBe(true);
+		expect(isPositive('0.000000')).toBe(false);
+	});
+
+	it('never answers less than nothing left, or more than the whole', () => {
+		expect(remainingOf('5', '8')).toBe('0');
+		expect(shareOf('12', '10')).toBe(100);
+		expect(shareOf('5', '0')).toBe(0);
+		expect(shareOf('1', '8')).toBe(12.5);
+	});
+
+	it('turns a percentage into the fraction the API stores, and back', () => {
+		expect(percentToFraction('7.7')).toBe('0.077');
+		expect(percentToFraction('5')).toBe('0.05');
+		// Finer than the six digits the API keeps.
+		expect(percentToFraction('0.00001')).toBeNull();
+		expect(percentToFraction('x')).toBeNull();
+		expect(fractionToPercent('0.077000')).toBe('7.7');
+		expect(fractionToPercent(null)).toBe('');
+	});
+});
+
+describe('orderActions', () => {
+	const everything = () => true;
+	const open = (
+		overrides: Parameters<typeof purchaseOrder>[0],
+		can = everything as (p: PermissionsEnum) => boolean
+	) =>
+		Object.entries(orderActions(purchaseOrder(overrides), can))
+			.filter(([, isOpen]) => isOpen)
+			.map(([action]) => action)
+			.sort();
+
+	it('offers the steps the API takes in each status', () => {
+		const steps = Object.fromEntries(PURCHASE_ORDER_STATUSES.map((status) => [status, open({ status })]));
+		expect(steps).toEqual({
+			DRAFT: ['approve', 'cancel', 'edit', 'remove'],
+			SENT: ['acknowledge', 'cancel', 'receive'],
+			ACKNOWLEDGED: ['receive'],
+			PARTIALLY_RECEIVED: ['close', 'receive'],
+			RECEIVED: ['close'],
+			CLOSED: [],
+			CANCELED: []
+		});
+	});
+
+	it('offers to send only an approved draft, and no second approval', () => {
+		expect(open({ status: 'DRAFT', approvedAt: '2026-12-20T00:00:00.000Z' })).toEqual([
+			'cancel',
+			'edit',
+			'remove',
+			'send'
+		]);
+	});
+
+	it.each([
+		[PermissionsEnum.PURCHASE_ORDERS_EDIT, ['cancel', 'edit', 'remove']],
+		[PermissionsEnum.PURCHASE_ORDERS_APPROVE, ['approve']],
+		[PermissionsEnum.PURCHASE_ORDERS_SEND, []]
+	])('asks for the permission of each step: a draft with %s only', (permission, actions) => {
+		expect(open({ status: 'DRAFT' }, (asked) => asked === permission)).toEqual(actions);
+	});
+
+	it('leaves receiving to whoever may record receipts', () => {
+		expect(open({ status: 'SENT' }, (asked) => asked === PermissionsEnum.GOODS_RECEIPTS_CREATE)).toEqual([
+			'receive'
+		]);
+		expect(open({ status: 'SENT' }, (asked) => asked === PermissionsEnum.PURCHASE_ORDERS_EDIT)).toEqual([
+			'acknowledge',
+			'cancel'
+		]);
+	});
+
+	it('lets a recorded receipt be canceled once, with the permission to record one', () => {
+		expect(canCancelReceipt({ status: 'POSTED' }, everything)).toBe(true);
+		expect(canCancelReceipt({ status: 'CANCELED' }, everything)).toBe(false);
+		expect(canCancelReceipt({ status: 'POSTED' }, () => false)).toBe(false);
+	});
+});
+
+describe('what the API answered', () => {
+	it('explains a known code, and keeps what the API said about the record', () => {
+		expect(purchasingError(refusal(409, 'RECEIPT_OVER_TOLERANCE: PO line x was ordered in quantity 5'))).toEqual({
+			key: 'PURCHASING.ERRORS.RECEIPT_OVER_TOLERANCE',
+			detail: 'PO line x was ordered in quantity 5'
+		});
+	});
+
+	it('shows an unknown refusal as the API worded it', () => {
+		expect(purchasingError(refusal(400, ['lines must be an array', 'vendorId must be a UUID']))).toEqual({
+			key: 'PURCHASING.ERRORS.ACTION',
+			detail: 'lines must be an array; vendorId must be a UUID'
+		});
+		expect(purchasingError(refusal(409, 'PURCHASE_ORDER_CODE_OF_TOMORROW: something new'))).toEqual({
+			key: 'PURCHASING.ERRORS.ACTION',
+			detail: 'something new'
+		});
+		expect(purchasingError(refusal(403))).toEqual({ key: 'PURCHASING.ERRORS.FORBIDDEN', detail: '' });
+		expect(purchasingError(null)).toEqual({ key: 'PURCHASING.ERRORS.ACTION', detail: '' });
+	});
+
+	it('tells a missing record from a forbidden one and from a failure', () => {
+		expect([404, 403, 500, 0].map((status) => viewOfLoadError({ status }))).toEqual([
+			'notFound',
+			'forbidden',
+			'error',
+			'error'
+		]);
+	});
+
+	it('makes a new key for every attempt, also where randomUUID does not exist', () => {
+		expect(newIdempotencyKey()).not.toBe(newIdempotencyKey());
+		const original = globalThis.crypto;
+		Object.defineProperty(globalThis, 'crypto', {
+			configurable: true,
+			value: { getRandomValues: (bytes: Uint8Array) => bytes.fill(10) }
+		});
+		try {
+			expect(newIdempotencyKey()).toBe('0a'.repeat(16));
+		} finally {
+			Object.defineProperty(globalThis, 'crypto', { configurable: true, value: original });
+		}
+	});
+});

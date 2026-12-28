@@ -1,0 +1,295 @@
+// The look the purchasing pages share. Colors are the theme's own tokens, so light and dark follow the app.
+// Distances sit on a 0.25rem step.
+
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.head h4,
+.section h5 {
+  margin: 0;
+}
+
+.head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  color: var(--text-hint-color);
+  font-size: 0.875rem;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-basic-color-3);
+  border-radius: var(--border-radius);
+  background: var(--background-basic-color-2);
+  font-size: 0.875rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem 0;
+  text-align: center;
+  color: var(--text-hint-color);
+}
+
+.field-error {
+  margin: 0.25rem 0 0;
+  color: var(--color-danger-default);
+  font-size: 0.8125rem;
+}
+
+// ── Filters and forms ─────────────────────────────────────────
+
+.filters,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.filters {
+  margin-bottom: 1rem;
+  align-items: end;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  display: block;
+  margin: 0 0 0.25rem;
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.field nb-select {
+  width: 100%;
+  max-width: none;
+}
+
+.section {
+  margin-top: 2rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border-basic-color-3);
+  border-radius: var(--border-radius);
+}
+
+.panel h5 {
+  margin: 0 0 1rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+// ── Facts of a record ─────────────────────────────────────────
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.facts dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
+}
+
+.facts .text {
+  white-space: pre-line;
+}
+
+// ── Tables ────────────────────────────────────────────────────
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--border-basic-color-3);
+  text-align: start;
+  vertical-align: middle;
+}
+
+th {
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.product {
+  min-width: 12rem;
+}
+
+td.controls {
+  text-align: end;
+  white-space: nowrap;
+}
+
+// Rows the user types into: the fields carry the spacing, so the cells hold less.
+.entry td {
+  padding: 0.5rem 0.25rem;
+  vertical-align: top;
+}
+
+.entry .amount {
+  width: 8rem;
+}
+
+.entry .product {
+  min-width: 16rem;
+}
+
+.entry .text {
+  width: 10rem;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  gap: 0.5rem 2rem;
+  margin: 1rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals dt,
+.totals dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 400;
+}
+
+.totals dt {
+  color: var(--text-hint-color);
+}
+
+.totals .grand {
+  color: var(--text-basic-color);
+  font-weight: 600;
+}
+
+// How much of a line has arrived: good units first, damaged ones after them, the rest still open.
+.arrival {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.arrival-bar {
+  display: flex;
+  flex: 0 0 6rem;
+  block-size: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--border-basic-color-3);
+}
+
+.arrival-good {
+  background: var(--color-success-default);
+}
+
+.arrival-damaged {
+  background: var(--color-warning-default);
+}
+
+// ── Dialogs ───────────────────────────────────────────────────
+
+.dialog {
+  width: min(36rem, 92vw);
+  max-height: 88vh;
+  margin: 0;
+}
+
+.dialog.wide {
+  width: min(64rem, 94vw);
+}
+
+.dialog nb-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 36rem) {
+  .arrival-bar {
+    flex-basis: 3rem;
+  }
+}
