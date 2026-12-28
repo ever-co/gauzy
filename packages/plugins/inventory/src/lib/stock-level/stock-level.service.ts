@@ -393,13 +393,21 @@ export class StockLevelService {
 	 * The rows a level read answered, as the availability each one derives.
 	 *
 	 * The location comes from the aggregate the join reached, because the level table has no location column of
-	 * its own — the row carries it as `warehouseId` when TypeORM maps the joined column onto the entity and as
-	 * the raw alias when it does not, which is why both are read.
+	 * its own.
 	 */
 	private toAvailabilities(rows: any[]): IStockAvailability[] {
-		return rows.map((row) =>
-			this.toAvailability(row as WarehouseProductVariant, row.warehouseId ?? row.__aggregate_warehouseId)
-		);
+		return rows.map((row) => this.toAvailability(row as WarehouseProductVariant, this.locationOf(row)));
+	}
+
+	/**
+	 * The location of a level row that {@link levelRead} answered.
+	 *
+	 * TypeORM hydrates a column selected from a joined alias onto the relation the join walked, so the location
+	 * is on the level's `warehouseProduct`. The two flat spellings are what the rows of a read assembled without
+	 * that relation carry.
+	 */
+	private locationOf(row: any): ID {
+		return row.warehouseProduct?.warehouseId ?? row.warehouseId ?? row.__aggregate_warehouseId;
 	}
 
 	/**
@@ -416,8 +424,7 @@ export class StockLevelService {
 		if (!row) {
 			return null;
 		}
-		const level = row as any;
-		return this.toAvailability(level as WarehouseProductVariant, level.warehouseId ?? level.__aggregate_warehouseId);
+		return this.toAvailability(row, this.locationOf(row));
 	}
 
 	/** Reads one level row, or null when the variant is not stocked at that location. */
