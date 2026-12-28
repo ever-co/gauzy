@@ -1,0 +1,68 @@
+// What the dialogs of the returns desk share.
+.dialog {
+  width: min(30rem, 92vw);
+  max-height: 90vh;
+  margin: 0;
+  text-align: start;
+
+  &.wide {
+    width: min(48rem, 92vw);
+  }
+}
+
+h5,
+p {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+
+  label {
+    margin: 0;
+    font: inherit;
+    color: var(--text-hint-color);
+  }
+
+  nb-select {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+// Keeps its line when it is empty, so the dialog does not jump when a problem is named.
+.note {
+  min-height: 1rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hint-color);
+}
+
+.missing {
+  color: var(--text-danger-color);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sub {
+  color: var(--text-hint-color);
+}
+
+.field.first {
+  margin-top: 0;
+}
