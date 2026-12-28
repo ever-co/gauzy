@@ -10087,6 +10087,7 @@
 			"JOBS": "Total: {{total}}, com falhas: {{failing}}, em pausa: {{paused}}",
 			"WORKERS": "Total: {{total}}, sem sinal: {{lost}}",
 			"QUEUES": "Filas: {{total}}, tarefas em espera: {{waiting}}, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
+			"QUEUES_PARTIAL": "Filas: {{total}}, não contadas: {{uncounted}}, tarefas em espera nas outras: {{waiting}}, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
 			"QUEUES_INLINE": "Sem filas em uso, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
 			"DEAD_LETTERS": "À espera de uma decisão: {{total}}",
 			"RELATED": "Outras páginas de administração"
@@ -10144,6 +10145,7 @@
 			"FAILURES_IN_A_ROW": "Falhas seguidas",
 			"PAUSED": "Em pausa",
 			"NEVER_RAN": "Nunca executada",
+			"NOT_KNOWN": "Ainda não conhecido",
 			"FILTER_FAILING": "Com falhas",
 			"RUN_REQUESTED": "Execução pedida",
 			"EMPTY": "Nenhum processo comunicou ainda uma tarefa"
@@ -10246,6 +10248,8 @@
 			"OLDEST": "Mais antigo",
 			"ALL_EVENTS": "Todos os eventos, cada um contado uma vez",
 			"ALL_SUBSCRIPTIONS": "Todas as subscrições, com ou sem falhas",
+			"CONSUMERS_LISTED": "São mostrados os consumidores mais atrasados, no máximo {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "São mostradas as subscrições com falhas, no máximo {{limit}}",
 			"NOTHING_PENDING": "Nada pendente"
 		},
 		"DEAD_LETTERS": {

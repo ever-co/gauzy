@@ -108,6 +108,31 @@ describe('AdminOverviewComponent', () => {
 		expect(text('area-jobs')).toContain('Total: 3');
 	});
 
+	it('says that an area did not answer a refresh, and does not show its old counts as new ones', () => {
+		const { click, text } = renderPage(AdminOverviewComponent, { api });
+		expect(text('area-workers')).toContain('Total: 2');
+		api.workers.mockReturnValue(throwError(() => apiError(503)));
+		click('refresh');
+		expect(text('area-workers')).toContain('No answer, open the page to try again');
+		expect(text('area-workers')).not.toContain('Total: 2');
+	});
+
+	it.each([
+		['UNREACHABLE', 'warn'],
+		['NOT_VISIBLE', 'quiet']
+	] as const)('says how many queues have no counts (%s) instead of none waiting', (state, tone) => {
+		const [mail] = queues().queues;
+		const reports = { name: 'reports', servedBy: ['worker-2'], state, counts: null };
+		const backlog = {
+			outbox: { pending: 0, failing: 0, oldestAt: null, consumers: [] },
+			webhooks: { pending: 0, failing: 0, oldestAt: null, endpoints: [] }
+		};
+		api.queues.mockReturnValue(of(queues({ queues: [mail, reports], backlog })));
+		const { text, find } = renderPage(AdminOverviewComponent, { api });
+		expect(text('area-queues')).toContain('Queues: 2, not counted: 1, jobs waiting in the others: 1,204');
+		expect(find('area-queues')?.querySelector('.dot')?.getAttribute('data-tone')).toBe(tone);
+	});
+
 	it('says when the installation uses no queues', () => {
 		api.queues.mockReturnValue(of(queues({ mode: 'INLINE', queues: [] })));
 		const { text } = renderPage(AdminOverviewComponent, { api });

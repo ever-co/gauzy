@@ -43,8 +43,10 @@ describe('AdminDeadLettersComponent', () => {
 		api.deadLetter.mockReturnValue(of({ ...letter('a'), payload: { to: 'someone' }, metadata: null }));
 	});
 
+	const toastr = { danger: jest.fn() };
+
 	function render() {
-		const page = renderPage(AdminDeadLettersComponent, { api });
+		const page = renderPage(AdminDeadLettersComponent, { api, toastr });
 		const box = (id: string) =>
 			page.el.querySelector<HTMLInputElement>(`[data-test="letter-${id}"] input[type="checkbox"]`);
 		const settle = async () => {
@@ -143,6 +145,7 @@ describe('AdminDeadLettersComponent', () => {
 		);
 		expect(api.deadLetters).toHaveBeenCalledTimes(2);
 		expect(find('outcome')).toBeNull();
+		expect(toastr.danger).not.toHaveBeenCalled();
 	});
 
 	it('still says what became of them when the dialog was closed before the API answered', async () => {
@@ -162,6 +165,26 @@ describe('AdminDeadLettersComponent', () => {
 		expect(openDialog().dialog).toBeNull();
 		expect(api.replayDeadLetters).toHaveBeenCalledTimes(1);
 		expect(text('outcome')).toBe('Replayed: 1');
+	});
+
+	it('says that it failed when the dialog was closed before the API refused, and only then', async () => {
+		const answer = new Subject<IConsoleBulkResult>();
+		api.replayDeadLetters.mockReturnValue(answer);
+		const { pick, click, settle, find } = render();
+		pick('a');
+		click('replay');
+		await settle();
+		openDialog().click('confirm');
+		openDialog().click('cancel');
+		await settle();
+		answer.error(apiError(503, 'SERVICE_UNAVAILABLE'));
+		await settle();
+		expect(toastr.danger).toHaveBeenCalledWith(
+			'ADMIN_CONSOLE.ERRORS.QUEUE_UNAVAILABLE',
+			'ADMIN_CONSOLE.DEAD_LETTERS.REPLAY'
+		);
+		expect(find('outcome')).toBeNull();
+		expect(api.deadLetters).toHaveBeenCalledTimes(2);
 	});
 
 	it('offers a decision only on a new one, and none before something is selected', async () => {
@@ -240,7 +263,7 @@ describe('AdminDeadLettersComponent', () => {
 			queueName: 'mail',
 			jobName: 'send',
 			failedAfter: new Date(2026, 11, 1),
-			failedBefore: new Date(2026, 11, 2, 23, 59, 59, 999),
+			failedBefore: new Date(2026, 11, 3),
 			limit: 50,
 			offset: 0
 		});

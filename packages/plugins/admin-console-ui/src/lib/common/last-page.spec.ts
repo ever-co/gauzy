@@ -40,6 +40,27 @@ describe('readPageOrLast', () => {
 		expect(moved).toHaveBeenCalledWith(offset);
 	});
 
+	it('goes further back when the list shrinks again while its last page is read', () => {
+		const totals = [51, 49, 49];
+		const read = jest.fn((offset: number) => {
+			const total = totals.shift() ?? 0;
+			const items = Array.from({ length: Math.max(0, Math.min(50, total - offset)) }, (_, index) => index);
+			return of<IPage<number>>({ items, total });
+		});
+		const moved = jest.fn();
+		let page: IPageAt<number> | undefined;
+		readPageOrLast(read, 100, 50, moved).subscribe((answer) => (page = answer));
+		expect(read.mock.calls).toEqual([[100], [50], [0]]);
+		expect([page?.items.length, page?.offset]).toEqual([49, 0]);
+		expect(moved.mock.calls).toEqual([[0]]);
+	});
+
+	it('ends at the start when the API counts rows it does not answer', () => {
+		const read = jest.fn(() => of<IPage<number>>({ items: [], total: 500 }));
+		readPageOrLast(read, 100, 50, jest.fn()).subscribe();
+		expect(read.mock.calls).toEqual([[100], [50], [0]]);
+	});
+
 	it('goes back to the start of a list with nothing left, and asks no second time', () => {
 		const { read, moved, pageAt } = listOf(0);
 		expect(pageAt(50)).toEqual({ items: [], total: 0, offset: 0 });

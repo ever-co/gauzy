@@ -1,7 +1,7 @@
 # @gauzy/plugin-admin-console-ui
 
 Settings > Administration of the Gauzy web app: the screens of the administration console, over the API of
-[`@gauzy/plugin-admin-console`](../admin-console/README.md).
+[`@gauzy/plugin-admin-console`](../admin-console).
 
 | Page        | Path (under `/pages/settings/administration`) | What it shows                                                                                                                            | Permission           |
 | ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -14,9 +14,10 @@ Settings > Administration of the Gauzy web app: the screens of the administratio
 
 ## When it is shown
 
-The Settings entry and the routes need the feature `FEATURE_ADMIN_CONSOLE` for the tenant (off by default) and at least
-one of the permissions `ADMIN_CONSOLE_VIEW`, `ADMIN_JOBS_VIEW` and `ADMIN_JOBS_MANAGE`. With the feature off the app
-looks as it does without the plugin.
+The Settings entry and the routes need the feature `FEATURE_ADMIN_CONSOLE` (off by default) and at least one of the
+permissions `ADMIN_CONSOLE_VIEW`, `ADMIN_JOBS_VIEW` and `ADMIN_JOBS_MANAGE`. The feature is set for the tenant; an
+organization with a setting of its own goes by that one, here as in the API. With the feature off the app looks as it
+does without the plugin.
 
 The jobs, workers, queues and failed jobs belong to the installation, not to a tenant. The API answers them only to the
 operator of the installation, whatever permissions a person holds; anybody else who opens the console reads that in one

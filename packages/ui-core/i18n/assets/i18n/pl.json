@@ -8877,6 +8877,7 @@
 			"JOBS": "Razem: {{total}}, z błędami: {{failing}}, wstrzymane: {{paused}}",
 			"WORKERS": "Razem: {{total}}, bez sygnału: {{lost}}",
 			"QUEUES": "Kolejki: {{total}}, oczekujące zadania: {{waiting}}, oczekujące zdarzenia i dostawy: {{pending}}, z błędami: {{failing}}",
+			"QUEUES_PARTIAL": "Kolejki: {{total}}, niepoliczone: {{uncounted}}, oczekujące zadania w pozostałych: {{waiting}}, oczekujące zdarzenia i dostawy: {{pending}}, z błędami: {{failing}}",
 			"QUEUES_INLINE": "Kolejki nie są używane, oczekujące zdarzenia i dostawy: {{pending}}, z błędami: {{failing}}",
 			"DEAD_LETTERS": "Czekają na decyzję: {{total}}",
 			"RELATED": "Inne strony administracyjne"
@@ -8934,6 +8935,7 @@
 			"FAILURES_IN_A_ROW": "Błędy z rzędu",
 			"PAUSED": "Wstrzymane",
 			"NEVER_RAN": "Nigdy nieuruchomione",
+			"NOT_KNOWN": "Jeszcze nieznany",
 			"FILTER_FAILING": "Z błędami",
 			"RUN_REQUESTED": "Zażądano uruchomienia",
 			"EMPTY": "Żaden proces nie zgłosił jeszcze zadania"
@@ -9036,6 +9038,8 @@
 			"OLDEST": "Najstarsze",
 			"ALL_EVENTS": "Wszystkie zdarzenia, każde policzone raz",
 			"ALL_SUBSCRIPTIONS": "Wszystkie subskrypcje, z błędami i bez",
+			"CONSUMERS_LISTED": "Na liście są odbiorcy z największym opóźnieniem, najwyżej {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Na liście są subskrypcje z błędami, najwyżej {{limit}}",
 			"NOTHING_PENDING": "Nic nie oczekuje"
 		},
 		"DEAD_LETTERS": {

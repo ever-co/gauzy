@@ -52,11 +52,21 @@ function emptyBuckets(first: Date, last: Date, next: (start: Date) => Date): IRu
 	return buckets;
 }
 
-function fill(buckets: IRunBucket[], runs: readonly IConsoleJobRun[], startOf: (instant: Date) => Date): IRunBucket[] {
-	const byStart = new Map(buckets.map((bucket) => [bucket.start.getTime(), bucket]));
+/**
+ * The bucket an instant is in: the last one that starts at or before it. Its start is not worked out again from the
+ * instant, because a clock that moves by half an hour between the two gives another hour than the buckets have.
+ */
+function bucketAt(buckets: IRunBucket[], instant: Date): IRunBucket | undefined {
+	for (let index = buckets.length - 1; index >= 0; index -= 1) {
+		if (buckets[index].start <= instant) return buckets[index];
+	}
+	return undefined;
+}
+
+function fill(buckets: IRunBucket[], runs: readonly IConsoleJobRun[]): IRunBucket[] {
 	const durations = new Map<IRunBucket, number[]>();
 	for (const run of runs) {
-		const bucket = byStart.get(startOf(new Date(run.startedAt)).getTime());
+		const bucket = bucketAt(buckets, new Date(run.startedAt));
 		if (!bucket) continue;
 		if (run.status === JobExecutionStatus.SUCCEEDED) bucket.succeeded += 1;
 		else if (run.status === JobExecutionStatus.FAILED) bucket.failed += 1;
@@ -87,7 +97,7 @@ export function runChartOf(runs: readonly IConsoleJobRun[], total: number, now: 
 	const today = dayOf(now);
 	if (total <= runs.length || runs.length === 0) {
 		const days = emptyBuckets(runChartStart(now), today, (day) => daysAfter(day, 1));
-		return { unit: 'day', buckets: fill(days, runs, dayOf), partialSince: null };
+		return { unit: 'day', buckets: fill(days, runs), partialSince: null };
 	}
 	const starts = runs.map((run) => new Date(run.startedAt).getTime());
 	const oldest = new Date(Math.min(...starts));
@@ -96,16 +106,16 @@ export function runChartOf(runs: readonly IConsoleJobRun[], total: number, now: 
 	const goesBackDays = firstWholeDay <= daysAfter(today, 1 - DAYS_WORTH_DRAWING);
 	if (goesBackDays && newest >= firstWholeDay) {
 		const days = emptyBuckets(firstWholeDay, today, (day) => daysAfter(day, 1));
-		return { unit: 'day', buckets: fill(days, runs, dayOf), partialSince: firstWholeDay };
+		return { unit: 'day', buckets: fill(days, runs), partialSince: firstWholeDay };
 	}
 	// The first hour is left out as well, unless every attempt read is of that hour.
 	const firstWholeHour = new Date(hourOf(oldest).getTime() + HOUR_MS);
 	const isFirstHourLeftOut = newest >= firstWholeHour;
 	const firstHour = isFirstHourLeftOut ? firstWholeHour : hourOf(oldest);
-	const hours = emptyBuckets(firstHour, hourOf(now), (hour) => new Date(hour.getTime() + HOUR_MS));
+	const hours = emptyBuckets(firstHour, now, (hour) => new Date(hour.getTime() + HOUR_MS));
 	return {
 		unit: 'hour',
-		buckets: fill(hours, runs, hourOf),
+		buckets: fill(hours, runs),
 		partialSince: isFirstHourLeftOut ? firstWholeHour : oldest
 	};
 }

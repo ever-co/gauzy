@@ -151,7 +151,12 @@ export class AdminJobDetailComponent implements OnInit {
 		const readAt = new Date();
 		this.chartRead.start(
 			this.api
-				.jobRuns(this.jobId(), { startedAfter: runChartStart(readAt), limit: ADMIN_RUN_CHART_READ })
+				.jobRuns(this.jobId(), {
+					startedAfter: runChartStart(readAt),
+					// The chart ends here too: a run that starts while the request is under way has no place in it.
+					startedBefore: readAt,
+					limit: ADMIN_RUN_CHART_READ
+				})
 				.pipe(map((page) => ({ ...page, readAt })))
 		);
 	}

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ADMIN_BACKLOG_ROWS } from '../../admin-console-ui.constants';
 import { consoleRead } from '../../common/console-read';
 import { ConsoleQueueCountsState, IConsoleBacklogCount, IConsoleQueues } from '../../models/admin-console.model';
 import { AdminConsoleAccessService } from '../../services/admin-console-access.service';
@@ -22,6 +23,8 @@ interface IBacklogTable {
 	overall: IConsoleBacklogCount;
 	overallKey: string;
 	rows: IBacklogRow[];
+	/** Says which rows the API lists, and how many at most. */
+	listedKey: string;
 }
 
 const UNCOUNTED_KEYS: Readonly<Record<Exclude<ConsoleQueueCountsState, 'COUNTED'>, string>> = {
@@ -46,6 +49,7 @@ export class AdminQueuesComponent implements OnInit {
 	private readonly access = inject(AdminConsoleAccessService);
 	protected readonly format = inject(AdminFormatService);
 
+	protected readonly rowLimit = ADMIN_BACKLOG_ROWS;
 	protected readonly read = consoleRead<IConsoleQueues>();
 
 	protected readonly backlogs = computed<IBacklogTable[]>(() => {
@@ -61,7 +65,8 @@ export class AdminQueuesComponent implements OnInit {
 				overall: outbox,
 				// An event is counted here once, and in the row of each consumer that has not handled it.
 				overallKey: 'ADMIN_CONSOLE.QUEUES.ALL_EVENTS',
-				rows: outbox.consumers.map((consumer) => ({ ...consumer, id: consumer.consumerKey }))
+				rows: outbox.consumers.map((consumer) => ({ ...consumer, id: consumer.consumerKey })),
+				listedKey: 'ADMIN_CONSOLE.QUEUES.CONSUMERS_LISTED'
 			},
 			{
 				key: 'webhooks',
@@ -69,9 +74,9 @@ export class AdminQueuesComponent implements OnInit {
 				hintKey: 'ADMIN_CONSOLE.QUEUES.WEBHOOKS_HINT',
 				nameKey: 'ADMIN_CONSOLE.QUEUES.SUBSCRIPTION',
 				overall: webhooks,
-				// The API names only the subscriptions with failed deliveries.
 				overallKey: 'ADMIN_CONSOLE.QUEUES.ALL_SUBSCRIPTIONS',
-				rows: webhooks.endpoints.map((endpoint) => ({ ...endpoint, id: endpoint.subscriptionId }))
+				rows: webhooks.endpoints.map((endpoint) => ({ ...endpoint, id: endpoint.subscriptionId })),
+				listedKey: 'ADMIN_CONSOLE.QUEUES.SUBSCRIPTIONS_LISTED'
 			}
 		];
 	});

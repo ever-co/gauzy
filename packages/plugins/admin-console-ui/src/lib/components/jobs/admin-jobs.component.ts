@@ -34,7 +34,8 @@ interface IJobRow {
 	tone: StatusTone;
 	stateKey: string;
 	isFailing: boolean;
-	hasRun: boolean;
+	/** Known to have no run; a job without a summary may have some. */
+	neverRan: boolean;
 	/** How many of the runs of the last 14 days failed; none for a job without a run. */
 	failed: IFailedRuns | null;
 }
@@ -92,7 +93,7 @@ export class AdminJobsComponent implements OnInit {
 				case 'paused':
 					return row.job.control.paused;
 				case 'never':
-					return !row.hasRun;
+					return row.neverRan;
 				default:
 					return true;
 			}
@@ -129,9 +130,11 @@ export class AdminJobsComponent implements OnInit {
 				? 'ADMIN_CONSOLE.JOBS.PAUSED'
 				: status
 					? runStatusKey(status)
-					: 'ADMIN_CONSOLE.JOBS.NEVER_RAN',
+					: summary
+						? 'ADMIN_CONSOLE.JOBS.NEVER_RAN'
+						: 'ADMIN_CONSOLE.JOBS.NOT_KNOWN',
 			isFailing: (summary?.consecutiveFailures ?? 0) > 0,
-			hasRun: !!summary?.lastRunAt,
+			neverRan: !!summary && !summary.lastRunAt,
 			failed: summary ? this.format.failedRuns(summary.runs14d, summary.failures14d) : null
 		};
 	}

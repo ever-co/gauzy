@@ -8,7 +8,7 @@ import { ADMIN_PAGE_SIZE, DEAD_LETTER_REASON_MAX_LENGTH } from '../../admin-cons
 import { consoleRead } from '../../common/console-read';
 import { changeRefusalKey } from '../../common/console-refusal';
 import { deadLetterTone } from '../../common/console-status';
-import { endOfDay, startOfDay } from '../../common/day-range';
+import { startOfDay, startOfNextDay } from '../../common/day-range';
 import { IPageAt, readPageOrLast } from '../../common/last-page';
 import {
 	IConsoleBulkResult,
@@ -225,7 +225,8 @@ export class AdminDeadLettersComponent implements OnInit {
 			queueName: this.queueName().trim(),
 			jobName: this.jobName().trim(),
 			failedAfter: startOfDay(this.from()),
-			failedBefore: endOfDay(this.to())
+			// The API leaves this instant out, unlike the last one of the run history.
+			failedBefore: startOfNextDay(this.to())
 		};
 	}
 

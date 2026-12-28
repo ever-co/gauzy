@@ -1,0 +1,61 @@
+<form (ngSubmit)="confirm()">
+	<nb-card
+		class="dialog"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="admin-action-title"
+		data-test="action-dialog"
+	>
+		<nb-card-header>
+			<h5 id="admin-action-title">{{ question.titleKey | translate: question.params }}</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<p>{{ question.messageKey | translate: question.params }}</p>
+			@if (question.reasonMaxLength) {
+				<label class="field" for="admin-action-reason">{{ 'ADMIN_CONSOLE.DIALOG.REASON' | translate }}</label>
+				<textarea
+					#reasonField
+					nbInput
+					fullWidth
+					id="admin-action-reason"
+					name="reason"
+					rows="3"
+					data-test="reason"
+					aria-describedby="admin-action-reason-problem"
+					[attr.aria-invalid]="reasonMissing()"
+					[maxlength]="question.reasonMaxLength"
+					[ngModel]="reason()"
+					(ngModelChange)="typeReason($event)"
+				></textarea>
+				<p class="problem" id="admin-action-reason-problem" role="alert">
+					@if (reasonMissing()) {
+						<span data-test="reason-missing">{{ 'ADMIN_CONSOLE.DIALOG.REASON_REQUIRED' | translate }}</span>
+					}
+				</p>
+			}
+			@if (problemKey(); as key) {
+				<div class="problem" role="alert" data-test="problem">
+					<p>{{ key | translate }}</p>
+					@if (problemDetail(); as detail) {
+						<p class="detail">{{ detail }}</p>
+					}
+				</div>
+			}
+		</nb-card-body>
+		<nb-card-footer class="actions">
+			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button
+				nbButton
+				size="small"
+				type="submit"
+				data-test="confirm"
+				[status]="question.danger ? 'danger' : 'primary'"
+				[ngxAdminInactive]="saving()"
+			>
+				{{ (saving() ? 'ADMIN_CONSOLE.DIALOG.WORKING' : question.confirmKey) | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

@@ -19,7 +19,10 @@ async function loadTenantFeatures(store: Store, usersService: UsersService): Pro
 	}
 }
 
-/** Opens the console only where its feature is on for the tenant; a link kept from before leads to the settings. */
+/**
+ * Opens the console only where its feature is on: for the organization the person works in when that has a setting of
+ * its own, else for the tenant, as the API decides it. A link kept from before leads to the settings.
+ */
 export const adminConsoleFeatureGuard: CanActivateFn = async (): Promise<boolean | UrlTree> => {
 	const store = inject(Store);
 	const router = inject(Router);

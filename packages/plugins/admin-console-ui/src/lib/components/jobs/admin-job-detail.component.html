@@ -45,7 +45,9 @@
 				} @else if (job.summary?.lastStatus; as last) {
 					<ngx-admin-status [tone]="runTone(last)">{{ statusKey(last) | translate }}</ngx-admin-status>
 				} @else {
-					<ngx-admin-status>{{ 'ADMIN_CONSOLE.JOBS.NEVER_RAN' | translate }}</ngx-admin-status>
+					<ngx-admin-status>{{
+						(job.summary ? 'ADMIN_CONSOLE.JOBS.NEVER_RAN' : 'ADMIN_CONSOLE.JOBS.NOT_KNOWN') | translate
+					}}</ngx-admin-status>
 				}
 				@if (job.pendingRunRequest) {
 					<div class="sub" data-test="run-requested">

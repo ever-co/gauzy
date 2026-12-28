@@ -8874,6 +8874,7 @@
 			"JOBS": "Gesamt: {{total}}, fehlerhaft: {{failing}}, pausiert: {{paused}}",
 			"WORKERS": "Gesamt: {{total}}, ohne Meldung: {{lost}}",
 			"QUEUES": "Warteschlangen: {{total}}, wartende Aufgaben: {{waiting}}, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
+			"QUEUES_PARTIAL": "Warteschlangen: {{total}}, nicht gezählt: {{uncounted}}, wartende Aufgaben in den übrigen: {{waiting}}, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
 			"QUEUES_INLINE": "Keine Warteschlangen im Einsatz, offene Ereignisse und Zustellungen: {{pending}}, fehlerhaft: {{failing}}",
 			"DEAD_LETTERS": "Warten auf eine Entscheidung: {{total}}",
 			"RELATED": "Weitere Verwaltungsseiten"
@@ -8931,6 +8932,7 @@
 			"FAILURES_IN_A_ROW": "Fehler in Folge",
 			"PAUSED": "Pausiert",
 			"NEVER_RAN": "Nie gelaufen",
+			"NOT_KNOWN": "Noch nicht bekannt",
 			"FILTER_FAILING": "Fehlerhaft",
 			"RUN_REQUESTED": "Lauf angefordert",
 			"EMPTY": "Noch kein Prozess hat eine Aufgabe gemeldet"
@@ -9033,6 +9035,8 @@
 			"OLDEST": "Älteste",
 			"ALL_EVENTS": "Alle Ereignisse, jedes einmal gezählt",
 			"ALL_SUBSCRIPTIONS": "Alle Abonnements, mit und ohne Fehler",
+			"CONSUMERS_LISTED": "Aufgeführt sind die Empfänger mit dem größten Rückstand, höchstens {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Aufgeführt sind die Abonnements mit Fehlern, höchstens {{limit}}",
 			"NOTHING_PENDING": "Nichts ist offen"
 		},
 		"DEAD_LETTERS": {

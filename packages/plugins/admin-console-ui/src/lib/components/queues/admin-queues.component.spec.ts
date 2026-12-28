@@ -106,6 +106,8 @@ describe('AdminQueuesComponent', () => {
 		expect(text('backlog-webhooks')).toContain(
 			'crm 3 1 30 min All subscriptions, with or without failures 9 1 30 min'
 		);
+		expect(text('backlog-outbox')).toContain('Listed are the consumers furthest behind, 50 at most');
+		expect(text('backlog-webhooks')).toContain('Listed are the subscriptions with failures, 50 at most');
 	});
 
 	it('says why when the API refuses, and offers to try again after a failure', () => {

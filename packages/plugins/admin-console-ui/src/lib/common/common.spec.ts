@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { ConsoleRead, consoleRead } from './console-read';
 import { changeRefusalKey, errorMessageOf, refusalOf } from './console-refusal';
-import { endOfDay, startOfDay } from './day-range';
+import { endOfDay, startOfDay, startOfNextDay } from './day-range';
 
 const answered = (status: number, code?: string) => ({ status, error: code ? { code } : {} });
 
@@ -73,6 +73,7 @@ describe('A range of days', () => {
 	it('runs from the first instant of its first day to the last of its last day, in local time', () => {
 		expect(startOfDay('2026-12-20')).toEqual(new Date(2026, 11, 20));
 		expect(endOfDay('2026-12-31')).toEqual(new Date(2026, 11, 31, 23, 59, 59, 999));
+		expect(startOfNextDay('2026-12-31')).toEqual(new Date(2027, 0, 1));
 	});
 
 	it('is open where a field is empty or unfinished', () => {

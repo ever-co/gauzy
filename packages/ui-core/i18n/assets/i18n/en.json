@@ -10107,6 +10107,7 @@
 			"JOBS": "Total: {{total}}, failing: {{failing}}, paused: {{paused}}",
 			"WORKERS": "Total: {{total}}, not reporting: {{lost}}",
 			"QUEUES": "Queues: {{total}}, jobs waiting: {{waiting}}, events and deliveries pending: {{pending}}, failing: {{failing}}",
+			"QUEUES_PARTIAL": "Queues: {{total}}, not counted: {{uncounted}}, jobs waiting in the others: {{waiting}}, events and deliveries pending: {{pending}}, failing: {{failing}}",
 			"QUEUES_INLINE": "No queues in use, events and deliveries pending: {{pending}}, failing: {{failing}}",
 			"DEAD_LETTERS": "Waiting for a decision: {{total}}",
 			"RELATED": "Other administration pages"
@@ -10164,6 +10165,7 @@
 			"FAILURES_IN_A_ROW": "Failures in a row",
 			"PAUSED": "Paused",
 			"NEVER_RAN": "Never ran",
+			"NOT_KNOWN": "Not known yet",
 			"FILTER_FAILING": "Failing",
 			"RUN_REQUESTED": "Run requested",
 			"EMPTY": "No process has reported a job yet"
@@ -10266,6 +10268,8 @@
 			"OLDEST": "Oldest",
 			"ALL_EVENTS": "All events, each counted once",
 			"ALL_SUBSCRIPTIONS": "All subscriptions, with or without failures",
+			"CONSUMERS_LISTED": "Listed are the consumers furthest behind, {{limit}} at most",
+			"SUBSCRIPTIONS_LISTED": "Listed are the subscriptions with failures, {{limit}} at most",
 			"NOTHING_PENDING": "Nothing is pending"
 		},
 		"DEAD_LETTERS": {

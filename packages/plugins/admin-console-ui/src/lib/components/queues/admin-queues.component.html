@@ -115,6 +115,7 @@
 						</tbody>
 					</table>
 				</div>
+				<p class="listed">{{ backlog.listedKey | translate: { limit: format.number(rowLimit) } }}</p>
 			} @else {
 				<p class="empty">{{ 'ADMIN_CONSOLE.QUEUES.NOTHING_PENDING' | translate }}</p>
 			}

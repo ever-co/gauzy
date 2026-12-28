@@ -10083,6 +10083,7 @@
 			"JOBS": "总数：{{total}}，失败中：{{failing}}，已暂停：{{paused}}",
 			"WORKERS": "总数：{{total}}，未上报：{{lost}}",
 			"QUEUES": "队列：{{total}}，等待中的作业：{{waiting}}，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
+			"QUEUES_PARTIAL": "队列：{{total}}，未计数：{{uncounted}}，其余队列中等待的作业：{{waiting}}，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
 			"QUEUES_INLINE": "未使用队列，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
 			"DEAD_LETTERS": "等待决定：{{total}}",
 			"RELATED": "其他管理页面"
@@ -10140,6 +10141,7 @@
 			"FAILURES_IN_A_ROW": "连续失败次数",
 			"PAUSED": "已暂停",
 			"NEVER_RAN": "从未运行",
+			"NOT_KNOWN": "尚不清楚",
 			"FILTER_FAILING": "失败中",
 			"RUN_REQUESTED": "已请求运行",
 			"EMPTY": "尚无进程上报作业"
@@ -10242,6 +10244,8 @@
 			"OLDEST": "最早",
 			"ALL_EVENTS": "所有事件，每个只计一次",
 			"ALL_SUBSCRIPTIONS": "所有订阅，无论是否有失败",
+			"CONSUMERS_LISTED": "列出积压最久的接收方，最多 {{limit}} 个",
+			"SUBSCRIPTIONS_LISTED": "列出有失败的订阅，最多 {{limit}} 个",
 			"NOTHING_PENDING": "没有待处理的内容"
 		},
 		"DEAD_LETTERS": {

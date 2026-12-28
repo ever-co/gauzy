@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NbButtonModule, NbCardModule, NbDialogRef, NbDialogService, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
+import { ToastrService } from '@gauzy/ui-core/core';
 import { changeRefusalKey, errorCodeOf, errorMessageOf } from '../../common/console-refusal';
 import { AdminInactiveDirective } from './admin-inactive.directive';
 
@@ -26,121 +27,19 @@ export interface IAdminActionQuestion<T> {
 
 /**
  * Asks before a change, with the reason the API requires, and makes it. A refusal is shown in the dialog, which keeps
- * the reason typed; it closes once the change is made.
+ * the reason typed; it closes once the change is made. A dialog that was closed before the answer came tells of a
+ * refusal in a toast, because the request was made and nothing else would say that it failed.
  */
 @Component({
 	selector: 'ngx-admin-action-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [AdminInactiveDirective, FormsModule, NbButtonModule, NbCardModule, NbInputModule, TranslatePipe],
-	template: `
-		<form (ngSubmit)="confirm()">
-			<nb-card
-				class="dialog"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="admin-action-title"
-				data-test="action-dialog"
-			>
-				<nb-card-header>
-					<h5 id="admin-action-title">{{ question.titleKey | translate: question.params }}</h5>
-				</nb-card-header>
-				<nb-card-body>
-					<p>{{ question.messageKey | translate: question.params }}</p>
-					@if (question.reasonMaxLength) {
-						<label class="field" for="admin-action-reason">{{
-							'ADMIN_CONSOLE.DIALOG.REASON' | translate
-						}}</label>
-						<textarea
-							#reasonField
-							nbInput
-							fullWidth
-							id="admin-action-reason"
-							name="reason"
-							rows="3"
-							data-test="reason"
-							aria-describedby="admin-action-reason-problem"
-							[attr.aria-invalid]="reasonMissing()"
-							[maxlength]="question.reasonMaxLength"
-							[ngModel]="reason()"
-							(ngModelChange)="typeReason($event)"
-						></textarea>
-						<p class="problem" id="admin-action-reason-problem" role="alert">
-							@if (reasonMissing()) {
-								<span data-test="reason-missing">{{
-									'ADMIN_CONSOLE.DIALOG.REASON_REQUIRED' | translate
-								}}</span>
-							}
-						</p>
-					}
-					@if (problemKey(); as key) {
-						<div class="problem" role="alert" data-test="problem">
-							<p>{{ key | translate }}</p>
-							@if (problemDetail(); as detail) {
-								<p class="detail">{{ detail }}</p>
-							}
-						</div>
-					}
-				</nb-card-body>
-				<nb-card-footer class="actions">
-					<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
-						{{ 'BUTTONS.CANCEL' | translate }}
-					</button>
-					<button
-						nbButton
-						size="small"
-						type="submit"
-						data-test="confirm"
-						[status]="question.danger ? 'danger' : 'primary'"
-						[ngxAdminInactive]="saving()"
-					>
-						{{ (saving() ? 'ADMIN_CONSOLE.DIALOG.WORKING' : question.confirmKey) | translate }}
-					</button>
-				</nb-card-footer>
-			</nb-card>
-		</form>
-	`,
-	styles: [
-		`
-			.dialog {
-				width: min(30rem, 92vw);
-				margin: 0;
-				text-align: start;
-			}
-			h5,
-			p {
-				margin: 0;
-			}
-			.field {
-				display: block;
-				margin: 1rem 0 0.25rem;
-				font-size: 0.75rem;
-				line-height: 1rem;
-				color: var(--text-hint-color);
-			}
-			.problem {
-				margin-top: 0.5rem;
-				font-size: 0.75rem;
-				line-height: 1rem;
-				color: var(--text-danger-color);
-			}
-			.problem p {
-				font: inherit;
-			}
-			.detail {
-				margin-top: 0.25rem;
-				color: var(--text-hint-color);
-				overflow-wrap: anywhere;
-			}
-			.actions {
-				display: flex;
-				justify-content: flex-end;
-				gap: 0.5rem;
-			}
-		`
-	]
+	templateUrl: './admin-action-dialog.component.html',
+	styleUrl: './admin-action-dialog.component.scss'
 })
 export class AdminActionDialogComponent {
 	private readonly ref = inject(NbDialogRef) as NbDialogRef<AdminActionDialogComponent>;
+	private readonly toastr = inject(ToastrService);
 	private readonly reasonField = viewChild<ElementRef<HTMLTextAreaElement>>('reasonField');
 
 	@Input() question!: IAdminActionQuestion<unknown>;
@@ -150,6 +49,12 @@ export class AdminActionDialogComponent {
 	protected readonly saving = signal(false);
 	protected readonly problemKey = signal<string | null>(null);
 	protected readonly problemDetail = signal<string | null>(null);
+
+	private isClosed = false;
+
+	constructor() {
+		this.ref.onClose.subscribe(() => (this.isClosed = true));
+	}
 
 	protected typeReason(reason: string): void {
 		this.reason.set(reason);
@@ -173,8 +78,10 @@ export class AdminActionDialogComponent {
 			},
 			error: (error: unknown) => {
 				this.saving.set(false);
-				this.problemKey.set(changeRefusalKey(errorCodeOf(error)));
+				const problemKey = changeRefusalKey(errorCodeOf(error));
+				this.problemKey.set(problemKey);
 				this.problemDetail.set(errorMessageOf(error));
+				if (this.isClosed) this.toastr.danger(problemKey, this.question.confirmKey);
 				this.question.refused?.();
 			}
 		});

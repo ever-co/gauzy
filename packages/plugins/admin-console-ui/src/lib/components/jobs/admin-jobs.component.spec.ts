@@ -35,7 +35,7 @@ describe('AdminJobsComponent', () => {
 			control: { jobId: 'goals:sweep', paused: true, version: 2 },
 			pendingRunRequest: runRequest
 		}),
-		job({ jobId: 'never:ran', summary: null })
+		job({ jobId: 'never:ran', summary: { jobName: 'Clean up', lastRunAt: null, lastStatus: null, runs14d: 0 } })
 	];
 
 	beforeEach(() => {
@@ -78,12 +78,12 @@ describe('AdminJobsComponent', () => {
 		// The one run of this job was cut short: the API counts it as a run, and not as a failure.
 		const cutShort = { lastStatus: JobExecutionStatus.CANCELLED, runs14d: 1, failures14d: 0 };
 		api.jobs.mockReturnValue(
-			of([job({ jobId: 'cut', summary: cutShort }), job({ jobId: 'new', summary: { runs14d: 0 } }), jobs[3]])
+			of([job({ jobId: 'cut', summary: cutShort }), jobs[3], job({ jobId: 'unknown', summary: null })])
 		);
 		const { text, el } = render();
 		expect(text('failed-cut')).toBe('0 of 1');
 		expect(textOf(el)).not.toContain('100%');
-		expect([text('failed-new'), text('failed-never:ran')]).toEqual(['–', '–']);
+		expect([text('failed-never:ran'), text('failed-unknown')]).toEqual(['–', '–']);
 	});
 
 	it('says that a paused job is paused and shows no next run for it', () => {
@@ -92,10 +92,13 @@ describe('AdminJobsComponent', () => {
 		expect(textOf(find('job-goals:sweep')?.children[5] ?? null)).toBe('–');
 	});
 
-	it('lists a job nothing is known of yet by its ID', () => {
-		const { text } = render();
-		expect(text('job-never:ran')).toContain('No schedule');
+	it('lists a job nothing is known of yet by its ID, and does not say that it never ran', () => {
+		api.jobs.mockReturnValue(of([jobs[3], job({ jobId: 'only:controlled', summary: null })]));
+		const { text, choose, ids } = render();
 		expect(text('job-never:ran')).toContain('Never ran');
+		expect(text('job-only:controlled')).toContain('only:controlled only:controlled No schedule Not known yet');
+		choose('state', 'never');
+		expect(ids()).toEqual(['never:ran']);
 	});
 
 	it('filters by text, state and plugin, and clears the filters', () => {

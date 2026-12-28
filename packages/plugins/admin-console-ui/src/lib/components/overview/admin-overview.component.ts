@@ -142,14 +142,10 @@ export class AdminOverviewComponent implements OnInit {
 
 	protected stateOf(area: IAdminArea): IAreaState {
 		const read = this.reads[area.key];
-		if (read.refusal() && read.refusal() !== 'failed') {
-			return { tone: 'quiet', key: 'ADMIN_CONSOLE.OVERVIEW.NO_ACCESS', params: {} };
-		}
-		if (read.answer() === null) {
-			return read.refusal()
-				? { tone: 'warn', key: 'ADMIN_CONSOLE.OVERVIEW.NO_ANSWER', params: {} }
-				: { tone: 'quiet', key: 'ADMIN_CONSOLE.LOADING', params: {} };
-		}
+		// A refresh that failed says so: the counts of the read before it would look like new ones.
+		if (read.refusal() === 'failed') return { tone: 'warn', key: 'ADMIN_CONSOLE.OVERVIEW.NO_ANSWER', params: {} };
+		if (read.refusal()) return { tone: 'quiet', key: 'ADMIN_CONSOLE.OVERVIEW.NO_ACCESS', params: {} };
+		if (read.answer() === null) return { tone: 'quiet', key: 'ADMIN_CONSOLE.LOADING', params: {} };
 		switch (area.key) {
 			case 'jobs':
 				return this.jobsState(this.jobs.answer() ?? []);
@@ -190,10 +186,21 @@ export class AdminOverviewComponent implements OnInit {
 			return { tone, key: 'ADMIN_CONSOLE.OVERVIEW.QUEUES_INLINE', params: this.counts({ pending, failing }) };
 		}
 		const waiting = queues.queues.reduce((sum, queue) => sum + (queue.counts?.waiting ?? 0), 0);
+		const total = queues.queues.length;
+		const uncounted = queues.queues.filter((queue) => !queue.counts).length;
+		if (uncounted > 0) {
+			// A queue only another process sees is no fault; a store that did not answer may be one.
+			const isUnreachable = queues.queues.some((queue) => queue.state === 'UNREACHABLE');
+			return {
+				tone: failing > 0 || isUnreachable ? 'warn' : 'quiet',
+				key: 'ADMIN_CONSOLE.OVERVIEW.QUEUES_PARTIAL',
+				params: this.counts({ total, uncounted, waiting, pending, failing })
+			};
+		}
 		return {
 			tone,
 			key: 'ADMIN_CONSOLE.OVERVIEW.QUEUES',
-			params: this.counts({ total: queues.queues.length, waiting, pending, failing })
+			params: this.counts({ total, waiting, pending, failing })
 		};
 	}
 

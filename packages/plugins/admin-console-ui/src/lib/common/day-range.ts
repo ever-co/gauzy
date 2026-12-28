@@ -14,8 +14,13 @@ export function startOfDay(value: string | null | undefined): Date | null {
 	return localDay(value);
 }
 
+/** The first instant after the day, for a bound that is itself left out of the range. */
+export function startOfNextDay(value: string | null | undefined): Date | null {
+	return localDay(value, 1);
+}
+
 /** The last instant of the day, in the reader's time zone, so that a range includes its last day. */
 export function endOfDay(value: string | null | undefined): Date | null {
-	const next = localDay(value, 1);
+	const next = startOfNextDay(value);
 	return next ? new Date(next.getTime() - 1) : null;
 }

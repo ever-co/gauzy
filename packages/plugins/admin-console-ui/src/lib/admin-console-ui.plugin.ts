@@ -12,7 +12,7 @@ import { adminConsolePermissionGuard } from './guards/admin-console-permission.g
 
 /**
  * Settings → Administration (`/pages/settings/administration`) and its pages, loaded on the first visit. It opens
- * only with `FEATURE_ADMIN_CONSOLE` on for the tenant and one of the console's permissions, as the API's routes.
+ * only with `FEATURE_ADMIN_CONSOLE` on and one of the console's permissions, as the API's routes.
  */
 export const ADMIN_CONSOLE_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',

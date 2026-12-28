@@ -8886,6 +8886,7 @@
 			"JOBS": "סה\"כ: {{total}}, עם כשלים: {{failing}}, מושהות: {{paused}}",
 			"WORKERS": "סה\"כ: {{total}}, ללא דיווח: {{lost}}",
 			"QUEUES": "תורים: {{total}}, משימות ממתינות: {{waiting}}, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
+			"QUEUES_PARTIAL": "תורים: {{total}}, לא נספרו: {{uncounted}}, משימות ממתינות באחרים: {{waiting}}, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
 			"QUEUES_INLINE": "אין תורים בשימוש, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
 			"DEAD_LETTERS": "ממתינות להחלטה: {{total}}",
 			"RELATED": "דפי ניהול אחרים"
@@ -8943,6 +8944,7 @@
 			"FAILURES_IN_A_ROW": "כשלים ברצף",
 			"PAUSED": "מושהית",
 			"NEVER_RAN": "מעולם לא רצה",
+			"NOT_KNOWN": "עדיין לא ידוע",
 			"FILTER_FAILING": "עם כשלים",
 			"RUN_REQUESTED": "התבקשה הרצה",
 			"EMPTY": "אף תהליך עדיין לא דיווח על משימה"
@@ -9045,6 +9047,8 @@
 			"OLDEST": "הישן ביותר",
 			"ALL_EVENTS": "כל האירועים, כל אחד נספר פעם אחת",
 			"ALL_SUBSCRIPTIONS": "כל המינויים, עם כשלים או בלעדיהם",
+			"CONSUMERS_LISTED": "מוצגים הנמענים עם הפיגור הגדול ביותר, {{limit}} לכל היותר",
+			"SUBSCRIPTIONS_LISTED": "מוצגים המינויים עם כשלים, {{limit}} לכל היותר",
 			"NOTHING_PENDING": "אין דבר שממתין"
 		},
 		"DEAD_LETTERS": {

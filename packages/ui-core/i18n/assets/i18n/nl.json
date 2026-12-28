@@ -8878,6 +8878,7 @@
 			"JOBS": "Totaal: {{total}}, met fouten: {{failing}}, gepauzeerd: {{paused}}",
 			"WORKERS": "Totaal: {{total}}, zonder signaal: {{lost}}",
 			"QUEUES": "Wachtrijen: {{total}}, wachtende taken: {{waiting}}, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
+			"QUEUES_PARTIAL": "Wachtrijen: {{total}}, niet geteld: {{uncounted}}, wachtende taken in de andere: {{waiting}}, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
 			"QUEUES_INLINE": "Geen wachtrijen in gebruik, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
 			"DEAD_LETTERS": "Wacht op een beslissing: {{total}}",
 			"RELATED": "Andere beheerpagina's"
@@ -8935,6 +8936,7 @@
 			"FAILURES_IN_A_ROW": "Fouten op rij",
 			"PAUSED": "Gepauzeerd",
 			"NEVER_RAN": "Nooit uitgevoerd",
+			"NOT_KNOWN": "Nog niet bekend",
 			"FILTER_FAILING": "Met fouten",
 			"RUN_REQUESTED": "Uitvoering aangevraagd",
 			"EMPTY": "Nog geen proces heeft een taak gemeld"
@@ -9037,6 +9039,8 @@
 			"OLDEST": "Oudste",
 			"ALL_EVENTS": "Alle gebeurtenissen, elk één keer geteld",
 			"ALL_SUBSCRIPTIONS": "Alle abonnementen, met of zonder fouten",
+			"CONSUMERS_LISTED": "Getoond worden de ontvangers met de grootste achterstand, hooguit {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Getoond worden de abonnementen met fouten, hooguit {{limit}}",
 			"NOTHING_PENDING": "Er staat niets open"
 		},
 		"DEAD_LETTERS": {

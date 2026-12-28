@@ -42,6 +42,9 @@ export const ADMIN_CONSOLE_PERMISSIONS: PermissionsEnum[] = [
 /** How many rows a page of runs or of failed jobs shows. */
 export const ADMIN_PAGE_SIZE = 50;
 
+/** The most consumers, and the most subscriptions, the API lists of what waits outside the queues. */
+export const ADMIN_BACKLOG_ROWS = 50;
+
 /** The most runs the API answers in one read; the run chart is drawn from one read. */
 export const ADMIN_RUN_CHART_READ = 500;
 

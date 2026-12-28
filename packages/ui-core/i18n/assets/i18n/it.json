@@ -8878,6 +8878,7 @@
 			"JOBS": "Totale: {{total}}, con errori: {{failing}}, in pausa: {{paused}}",
 			"WORKERS": "Totale: {{total}}, senza segnale: {{lost}}",
 			"QUEUES": "Code: {{total}}, lavori in attesa: {{waiting}}, eventi e consegne in sospeso: {{pending}}, con errori: {{failing}}",
+			"QUEUES_PARTIAL": "Code: {{total}}, non contate: {{uncounted}}, lavori in attesa nelle altre: {{waiting}}, eventi e consegne in sospeso: {{pending}}, con errori: {{failing}}",
 			"QUEUES_INLINE": "Nessuna coda in uso, eventi e consegne in sospeso: {{pending}}, con errori: {{failing}}",
 			"DEAD_LETTERS": "In attesa di una decisione: {{total}}",
 			"RELATED": "Altre pagine di amministrazione"
@@ -8935,6 +8936,7 @@
 			"FAILURES_IN_A_ROW": "Errori consecutivi",
 			"PAUSED": "In pausa",
 			"NEVER_RAN": "Mai eseguito",
+			"NOT_KNOWN": "Non ancora noto",
 			"FILTER_FAILING": "Con errori",
 			"RUN_REQUESTED": "Esecuzione richiesta",
 			"EMPTY": "Nessun processo ha ancora segnalato un lavoro"
@@ -9037,6 +9039,8 @@
 			"OLDEST": "Il più vecchio",
 			"ALL_EVENTS": "Tutti gli eventi, ciascuno contato una volta",
 			"ALL_SUBSCRIPTIONS": "Tutte le sottoscrizioni, con o senza errori",
+			"CONSUMERS_LISTED": "Sono elencati i destinatari più in ritardo, al massimo {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Sono elencate le sottoscrizioni con errori, al massimo {{limit}}",
 			"NOTHING_PENDING": "Nulla in sospeso"
 		},
 		"DEAD_LETTERS": {

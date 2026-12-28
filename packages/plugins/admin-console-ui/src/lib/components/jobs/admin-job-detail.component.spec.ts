@@ -178,7 +178,9 @@ describe('AdminJobDetailComponent', () => {
 			})
 		);
 		const { click, find, el } = render();
-		expect(api.jobRuns).toHaveBeenCalledWith(JOB_ID, { startedAfter: expect.any(Date), limit: 500 });
+		const read = api.jobRuns.mock.calls.map(([, query]) => query).find((query) => query.limit === 500);
+		expect(read.startedAfter).toEqual(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13));
+		expect(read.startedBefore.getTime()).toBeGreaterThanOrEqual(now.getTime());
 		expect(find('chart')?.getAttribute('role')).toBe('img');
 		expect(find('chart')?.getAttribute('aria-label')).toBe(
 			'Runs in this period: 1 succeeded, 1 failed, 0 other. The table below has the figures.'
@@ -308,6 +310,14 @@ describe('AdminJobDetailComponent', () => {
 		expect(find('facts')).not.toBeNull();
 		expect(find('toggle-pause')).toBeNull();
 		expect(find('run-now')).toBeNull();
+	});
+
+	it('does not say that a job never ran while only its history knows of its runs', () => {
+		api.job.mockReturnValue(of(job({ summary: null })));
+		const { text, rows } = render();
+		expect(rows()).toHaveLength(2);
+		expect(text('facts')).toContain('Not known yet');
+		expect(text('facts')).not.toContain('Never ran');
 	});
 
 	it('says that an unknown job was not found', () => {

@@ -59,6 +59,24 @@ describe('runChartOf', () => {
 		expect(chart.buckets[0]).toMatchObject({ start: new Date(2026, 11, 15, 9), succeeded: 2 });
 	});
 
+	it.each([
+		['forward', 30, 0],
+		['back', 0, 30]
+	])('counts every run where the clock moved %s by half an hour between them', (_name, before, after) => {
+		// Only the minutes differ in such a zone, and the hours of the chart are worked out from them.
+		const movedAt = new Date(2026, 11, 20, 12).getTime();
+		const minutes = jest.spyOn(Date.prototype, 'getMinutes').mockImplementation(function (this: Date) {
+			const shift = this.getTime() < movedAt ? before : after;
+			return (Math.floor(this.getTime() / 60_000) + shift) % 60;
+		});
+		const late = Array.from({ length: 9 }, (_, index) => run({ id: `late-${index}`, startedAt: at(20, 13, 15) }));
+		const chart = runChartOf([...late, run({ id: 'early', startedAt: at(20, 9, 15) })], 900, NOW);
+		minutes.mockRestore();
+		expect(chart.unit).toBe('hour');
+		expect(chart.buckets.map((one) => one.succeeded).filter(Boolean)).toEqual([9]);
+		expect(chart.buckets.at(-1)?.start.getTime()).toBeGreaterThan(NOW.getTime() - 60 * 60_000);
+	});
+
 	it('still has an hour to show when all the attempts read are of this hour', () => {
 		const chart = runChartOf([run({ startedAt: at(20, 15, 10) })], 4_000, NOW);
 		expect(chart.buckets).toHaveLength(1);

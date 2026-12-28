@@ -8875,6 +8875,7 @@
 			"JOBS": "Total : {{total}}, en échec : {{failing}}, en pause : {{paused}}",
 			"WORKERS": "Total : {{total}}, sans signal : {{lost}}",
 			"QUEUES": "Files d'attente : {{total}}, tâches en attente : {{waiting}}, événements et envois à traiter : {{pending}}, en échec : {{failing}}",
+			"QUEUES_PARTIAL": "Files d'attente : {{total}}, non comptées : {{uncounted}}, tâches en attente dans les autres : {{waiting}}, événements et envois à traiter : {{pending}}, en échec : {{failing}}",
 			"QUEUES_INLINE": "Aucune file d'attente utilisée, événements et envois à traiter : {{pending}}, en échec : {{failing}}",
 			"DEAD_LETTERS": "En attente d'une décision : {{total}}",
 			"RELATED": "Autres pages d'administration"
@@ -8932,6 +8933,7 @@
 			"FAILURES_IN_A_ROW": "Échecs consécutifs",
 			"PAUSED": "En pause",
 			"NEVER_RAN": "Jamais exécutée",
+			"NOT_KNOWN": "Pas encore connu",
 			"FILTER_FAILING": "En échec",
 			"RUN_REQUESTED": "Exécution demandée",
 			"EMPTY": "Aucun processus n'a encore signalé de tâche"
@@ -9034,6 +9036,8 @@
 			"OLDEST": "Plus ancien",
 			"ALL_EVENTS": "Tous les événements, chacun compté une fois",
 			"ALL_SUBSCRIPTIONS": "Tous les abonnements, avec ou sans échec",
+			"CONSUMERS_LISTED": "Sont affichés les consommateurs les plus en retard, {{limit}} au maximum",
+			"SUBSCRIPTIONS_LISTED": "Sont affichés les abonnements en échec, {{limit}} au maximum",
 			"NOTHING_PENDING": "Rien à traiter"
 		},
 		"DEAD_LETTERS": {
