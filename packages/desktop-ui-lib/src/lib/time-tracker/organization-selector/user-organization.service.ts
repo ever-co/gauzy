@@ -85,7 +85,8 @@ export class UserOrganizationService {
 			});
 
 			user$ = forkJoin([this._http.get<IUser>(`${API_PREFIX}/user/me`, { params }), this.readFeatures()]).pipe(
-				map(([user, features]) => this.withFeatures(user, features)),
+				// `any`: the cache is typed for user organizations
+				map(([user, features]): any => this.withFeatures(user, features)),
 				shareReplay(1)
 			);
 

@@ -47,7 +47,7 @@ describe('TimeTrackerComponent, activity levels', () => {
 			timeTrackerService: { getUserDetail, pushToTimeSlot },
 			electronService: { ipcRenderer: { send } },
 			_loggerService: log,
-			_auditLogService: { timeSlotLogInfo: jest.fn(), timeSlotLogError: jest.fn() },
+			_auditLogService: { timeSlotLogInfo: jest.fn(), timeSlotLogError: jest.fn(), screenshotLogInfo: jest.fn() },
 			_isOffline$: isOffline$,
 			_permissions$: new Subject(),
 			_weeklyLimit$: new BehaviorSubject(Infinity),
@@ -136,11 +136,6 @@ describe('TimeTrackerComponent, activity levels', () => {
 		it('tracked without counts is stored without them when the upload fails', async () => {
 			pushToTimeSlot.mockRejectedValue(new Error('Offline'));
 			jest.spyOn(component, 'takeScreenCapture').mockResolvedValue([]);
-			Object.assign(component, {
-				isRemoteTimer: false,
-				_auditLogService: { ...component['_auditLogService'], screenshotLogInfo: jest.fn() }
-			});
-
 			await component.takeCaptureAndSendActivities({ ...slot, activityMeasured: false });
 
 			const { params } = sent('failed_synced_timeslot');
