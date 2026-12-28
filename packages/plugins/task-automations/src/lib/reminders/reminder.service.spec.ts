@@ -56,6 +56,8 @@ describe('reminders', () => {
 	let service: ReminderService;
 	let deliveries: ReminderDeliveryService;
 	let ada: IPersonFixture;
+	/** When what {@link ask} schedules is due: one time per test, so asking twice asks for the same. */
+	let dueAt: Date;
 
 	/** The reminders of one process: its own connection and services, and the platform's one dispatcher. */
 	function processOver(connection: DataSource) {
@@ -70,7 +72,7 @@ describe('reminders', () => {
 	function ask(overrides: Partial<IReminderScheduleInput> = {}): IReminderScheduleInput {
 		return {
 			recipient: { employeeId: ada.employeeId },
-			remindAt: fromNow(-5),
+			remindAt: dueAt,
 			title: 'Renew the contract',
 			category: 'reminder',
 			sourceKey: 'contract:1:renewal',
@@ -112,6 +114,7 @@ describe('reminders', () => {
 
 	beforeEach(async () => {
 		requestOf(null);
+		dueAt = fromNow(-5);
 		dataSource = await database.create();
 		dispatcher = new DispatcherDouble();
 		({ service, deliveries } = processOver(dataSource));
@@ -468,6 +471,50 @@ describe('reminders', () => {
 			await expect(service.create(callerOf(ada), aboutProbe)).rejects.toBeInstanceOf(ForbiddenException);
 			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);
 			expect(await service.create(callerOf(ada), aboutProbe)).toMatchObject({ recipientUserId: bob.userId });
+		});
+
+		it('is named as the sender of a reminder for a colleague, also after they left, and of no other', async () => {
+			const recordId = await addProbe(dataSource, ada);
+			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);
+			const forBob = (title: string, remindAt: Date) =>
+				service.create(callerOf(ada), {
+					remindAt,
+					title,
+					recipientUserId: bob.userId,
+					recordType: PROBE,
+					recordId
+				});
+			await service.schedule(ask());
+			await service.create(callerOf(ada), { remindAt: fromNow(-4), title: 'Call the bank' });
+			await forBob('Look at this', fromNow(-3));
+			await deliveries.sweep();
+			await forBob('Look again', fromNow(-2));
+			await dataSource.query(`UPDATE "employee" SET "isActive" = 0 WHERE "id" = ?`, [ada.employeeId]);
+			await deliveries.sweep();
+
+			expect(dispatcher.filed.map(({ title, sentByEmployeeId }) => [title, sentByEmployeeId])).toEqual([
+				['Renew the contract', null],
+				['Call the bank', null],
+				['Look at this', ada.employeeId],
+				['Look again', ada.employeeId]
+			]);
+		});
+
+		it('reminds no colleague without an employee record, which would leave the notice with no sender', async () => {
+			const recordId = await addProbe(dataSource, ada);
+			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);
+			await dataSource.query(`UPDATE "employee" SET "isActive" = 0 WHERE "id" = ?`, [ada.employeeId]);
+
+			const forBob = service.create(callerOf(ada), {
+				remindAt: fromNow(60),
+				title: 'Look at this',
+				recipientUserId: bob.userId,
+				recordType: PROBE,
+				recordId
+			});
+
+			await expect(forBob).rejects.toBeInstanceOf(ForbiddenException);
+			expect(await rows()).toEqual([]);
 		});
 
 		it('is reminded only of a record they may see, in their organization', async () => {

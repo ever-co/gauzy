@@ -59,4 +59,20 @@ export class ReminderPeople {
 		}
 		return person;
 	}
+
+	/**
+	 * The employee record the notice of someone's reminder for a colleague names as its sender: the person's own in the
+	 * organization, or the one they left behind.
+	 */
+	async senderOf(scope: IReminderScope, userId: ID): Promise<ID | null> {
+		const working = await this.find(scope, { userId });
+		if (working) {
+			return working.employeeId;
+		}
+		const former = await this.dataSource.getRepository(Employee).findOne({
+			where: { tenantId: scope.tenantId, organizationId: scope.organizationId, userId },
+			select: { id: true }
+		});
+		return former?.id ?? null;
+	}
 }

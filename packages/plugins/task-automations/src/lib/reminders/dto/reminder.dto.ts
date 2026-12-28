@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -8,6 +9,7 @@ import {
 	IsOptional,
 	IsString,
 	IsUUID,
+	Matches,
 	Max,
 	MaxLength,
 	Min,
@@ -24,6 +26,17 @@ import {
 import { TaskAutomationOrganizationDTO } from '../../dto/task-automation.dto';
 
 const MAX_PAGE_SIZE = 100;
+
+/** A date, a time and its zone: `Z`, or an offset such as `+02:00`. */
+const STATES_ITS_ZONE = /^[\d-]{10}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/** A date and time with its zone: one without would be read in the server's, and the reminder come hours off. */
+function IsMomentInTime(): PropertyDecorator {
+	return applyDecorators(
+		IsISO8601({ strict: true }),
+		Matches(STATES_ITS_ZONE, { message: '$property states its time zone, for example 2027-01-04T09:00:00+02:00.' })
+	);
+}
 
 const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -63,7 +76,7 @@ export class ReminderListQueryDTO extends TaskAutomationOrganizationDTO implemen
 /** `POST /reminders`. */
 export class ReminderCreateDTO extends TaskAutomationOrganizationDTO implements IReminderCreateInput {
 	@ApiProperty({ type: () => String, format: 'date-time' })
-	@IsISO8601({ strict: true })
+	@IsMomentInTime()
 	remindAt!: string;
 
 	@ApiProperty({ type: () => String, maxLength: REMINDER_LIMITS.title })
@@ -99,7 +112,7 @@ export class ReminderCreateDTO extends TaskAutomationOrganizationDTO implements 
 export class ReminderUpdateDTO extends TaskAutomationOrganizationDTO implements IReminderUpdateInput {
 	@ApiPropertyOptional({ type: () => String, format: 'date-time' })
 	@ValidateIf((_, value) => value !== undefined)
-	@IsISO8601({ strict: true })
+	@IsMomentInTime()
 	remindAt?: string;
 
 	@ApiPropertyOptional({ type: () => String, maxLength: REMINDER_LIMITS.title })

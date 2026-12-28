@@ -235,18 +235,17 @@ export class ReminderService implements IReminderScheduler {
 	}
 
 	/**
-	 * Sets a reminder: for the caller, or for a colleague when it is about a record the caller may edit.
+	 * Sets a reminder: for the caller, or for a colleague when it is about a record the caller may edit. The colleague's
+	 * notice names the caller as its sender, so a caller with no employee record can set none for others.
 	 *
-	 * @throws ForbiddenException for a colleague's reminder about no record, or about one the caller may not edit.
+	 * @throws ForbiddenException for a colleague's reminder about no record, or about one the caller may not edit, or
+	 * from a caller who is no employee of the organization.
 	 */
 	async create(caller: IReminderCaller, input: IReminderCreateInput): Promise<IReminder> {
 		const record = this.recordOf(input);
 		const recipientUserId = input.recipientUserId ?? caller.userId;
 		if (recipientUserId !== caller.userId) {
-			if (!record) {
-				throw new ForbiddenException('A reminder for someone else is about a record you may edit.');
-			}
-			this.records.assertMayEdit(record.recordType);
+			await this.assertMayRemindOthers(caller, record);
 		}
 		if (record) {
 			await this.records.assertVisible(caller, record);
@@ -368,6 +367,17 @@ export class ReminderService implements IReminderScheduler {
 	/** A feature's reminder as it is stored. */
 	private async scheduled(key: { tenantId: ID; sourceKey: string }): Promise<IReminder> {
 		return reminderOf(await this.reminders.findOneOrFail({ where: key }));
+	}
+
+	private async assertMayRemindOthers(caller: IReminderCaller, record: IRecordRef | null): Promise<void> {
+		if (!record) {
+			throw new ForbiddenException('A reminder for someone else is about a record you may edit.');
+		}
+		this.records.assertMayEdit(record.recordType);
+		const sender = await this.people.find(caller, { userId: caller.userId });
+		if (!sender) {
+			throw new ForbiddenException('Only an employee of the organization can remind a colleague.');
+		}
 	}
 
 	private recordOf(input: IReminderCreateInput): IRecordRef | null {

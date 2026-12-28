@@ -17,7 +17,7 @@ import {
 	registerNotificationCategories,
 	runInMikroOrmContext
 } from '@gauzy/core';
-import { IReminderPerson, ReminderPeople } from './reminder-people';
+import { IReminderPerson, IReminderScope, ReminderPeople } from './reminder-people';
 import { ReminderRecords } from './reminder-records';
 import { updateReminders } from './reminder-update';
 import {
@@ -63,6 +63,10 @@ export function noticeBodyOf(note: string | null | undefined): string | null {
 	return `${text.slice(0, REMINDER_NOTICE_BODY_LENGTH - 1)}…`;
 }
 
+function scopeOf(reminder: Reminder): IReminderScope {
+	return { tenantId: reminder.tenantId as ID, organizationId: reminder.organizationId as ID };
+}
+
 function recordOf(reminder: Reminder): IRecordRef | null {
 	const { recordType, recordId } = reminder;
 	if (!recordType || !recordId) {
@@ -71,8 +75,12 @@ function recordOf(reminder: Reminder): IRecordRef | null {
 	return { recordType, recordId };
 }
 
-/** The notice of a due reminder: once per reminder and time, whichever sweep sends it. */
-function noticeOf(reminder: Reminder, person: IReminderPerson): INotificationDispatch {
+/**
+ * The notice of a due reminder: once per reminder and time, whichever sweep sends it.
+ *
+ * @param senderId The employee who set it for someone else; none for a person's own reminder and a feature's.
+ */
+function noticeOf(reminder: Reminder, person: IReminderPerson, senderId: ID | null): INotificationDispatch {
 	const id = reminder.id as ID;
 	return {
 		category: noticeCategoryOf(reminder.category),
@@ -81,8 +89,8 @@ function noticeOf(reminder: Reminder, person: IReminderPerson): INotificationDis
 		title: reminder.title,
 		body: noticeBodyOf(reminder.note),
 		dedupeKey: `reminder:${id}:${reminder.remindAt.toISOString()}`,
-		tenantId: reminder.tenantId as ID,
-		organizationId: reminder.organizationId as ID
+		sentByEmployeeId: senderId,
+		...scopeOf(reminder)
 	};
 }
 
@@ -170,7 +178,7 @@ export class ReminderDeliveryService implements OnModuleInit {
 			if (!person) {
 				return (await this.close(reminder, claimedAt, ReminderStatusEnum.CANCELLED)) ? 'cancelled' : null;
 			}
-			const notice = noticeOf(reminder, person);
+			const notice = noticeOf(reminder, person, await this.senderOf(reminder));
 			const { recipients } = await runInMikroOrmContext(this.orm, () => this.dispatcher.notify(notice));
 			const isFiled = recipients.some(({ outcome }) => outcome !== NotificationDispatchOutcomeEnum.FAILED);
 			if (!isFiled) {
@@ -190,13 +198,24 @@ export class ReminderDeliveryService implements OnModuleInit {
 
 	/** Who the notice reaches, or null when there is nobody to remind, or nothing to remind of, any more. */
 	private async reachablePerson(reminder: Reminder): Promise<IReminderPerson | null> {
-		const tenantId = reminder.tenantId as ID;
+		const scope = scopeOf(reminder);
 		const record = recordOf(reminder);
-		if (record && (await this.records.isGone(tenantId, record))) {
+		if (record && (await this.records.isGone(scope.tenantId, record))) {
 			return null;
 		}
-		const scope = { tenantId, organizationId: reminder.organizationId as ID };
 		return this.people.find(scope, { userId: reminder.recipientUserId });
+	}
+
+	/**
+	 * Who the notice says it comes from: the colleague who wrote it. A notice without a sender reads as one the platform
+	 * raised itself, which a person's own reminder and a feature's are.
+	 */
+	private async senderOf(reminder: Reminder): Promise<ID | null> {
+		const { ownerUserId, recipientUserId } = reminder;
+		if (!ownerUserId || ownerUserId === recipientUserId) {
+			return null;
+		}
+		return this.people.senderOf(scopeOf(reminder), ownerUserId);
 	}
 
 	/**

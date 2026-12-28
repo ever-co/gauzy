@@ -113,7 +113,8 @@ API logs `Reminder <id> was not delivered`.
 
 **A person's own reminders**: `GET`, `POST /api/reminders` and `GET`, `PATCH`, `DELETE /api/reminders/:id` list, set,
 snooze or change, and dismiss them. The routes come with the task automations and answer `404` until the tenant switches
-`FEATURE_AUTOMATIONS` on (Settings > Features; off by default).
+`FEATURE_AUTOMATIONS` on (Settings > Features; off by default). `remindAt` states its time zone (`Z` or an offset). A
+reminder for a colleague is about a record its author may edit, and its notice names the author as the sender.
 
 ## API
 

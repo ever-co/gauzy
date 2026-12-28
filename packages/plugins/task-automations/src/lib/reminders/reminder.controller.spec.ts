@@ -180,6 +180,20 @@ describe('/api/reminders', () => {
 		expect((await call('delete', `/api/reminders/${UNKNOWN_ID}`)).status).toBe(404);
 	});
 
+	it('takes a time with its zone, and refuses one that leaves the zone to the server', async () => {
+		const set = await call('post', '/api/reminders').send({ remindAt: '2031-01-04T09:00:00+02:00', title: 'Call' });
+		expect(set.body.remindAt).toBe('2031-01-04T07:00:00.000Z');
+		const path = `/api/reminders/${set.body.id}`;
+
+		for (const remindAt of ['2031-01-04T09:00:00', '2031-01-04T09:00', '2031-01-04']) {
+			expect((await call('post', '/api/reminders').send({ remindAt, title: 'Call' })).status).toBe(400);
+			expect((await call('patch', path).send({ remindAt })).status).toBe(400);
+		}
+		expect((await call('patch', path).send({ remindAt: '2031-01-05T09:00:00.000Z' })).body.remindAt).toBe(
+			'2031-01-05T09:00:00.000Z'
+		);
+	});
+
 	it('refuses an organization other than the one the request works in', async () => {
 		const response = await call('get', `/api/reminders?organizationId=${UNKNOWN_ID}`);
 
