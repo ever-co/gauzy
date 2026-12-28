@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { FindOptionsWhere, UpdateResult } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, IsNull, Not, SaveOptions, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BaseEntityEnum, IContact, ID } from '@gauzy/contracts';
 import { RequestContext } from '../core/context/request-context';
-import { MultiORMEnum } from '../core/utils';
+import { LegacyFindOneOptions, MultiORMEnum } from '../core/utils';
 import { OrganizationContact } from '../organization-contact/organization-contact.entity';
 import { websiteDomainOf } from '../organization-contact/organization-contact-keys';
 import { TenantAwareCrudService } from './../core/crud';
-import { IPartialEntity } from './../core/crud/icrud.service';
+import { IFindOneOptions, IPartialEntity } from './../core/crud/icrud.service';
 import { TypeOrmContactRepository } from './repository/type-orm-contact.repository';
 import { MikroOrmContactRepository } from './repository/mikro-orm-contact.repository';
 import { Contact } from './contact.entity';
@@ -34,7 +34,7 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 		// Details that are new belong to no contact yet
 		const { id, website } = entity as Partial<IContact>;
 		if (id && website !== undefined) {
-			await this.keepWebsiteDomain(contact.id, website);
+			await this.keepWebsiteDomain(contact.id);
 		}
 		return contact;
 	}
@@ -53,9 +53,61 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 		const result = await super.update(id, partialEntity);
 		const { website } = (partialEntity ?? {}) as Partial<IContact>;
 		if (typeof id === 'string' && website !== undefined) {
-			await this.keepWebsiteDomain(id, website);
+			await this.keepWebsiteDomain(id);
 		}
 		return result;
+	}
+
+	/**
+	 * Deletes contact details, and with them the `websiteDomain` of the organization contact they belong to.
+	 *
+	 * @param criteria The id of the details, or the conditions they satisfy.
+	 * @param options Further conditions, passed to the base method unchanged.
+	 * @returns The delete result.
+	 */
+	override async delete(
+		criteria: string | FindOptionsWhere<Contact>,
+		options?: LegacyFindOneOptions<Contact>
+	): Promise<DeleteResult> {
+		// Read first: the foreign key empties the `contactId` of the owner, and nothing leads to it after that
+		const owner = typeof criteria === 'string' ? await this.ownerOf(criteria) : null;
+		const result = await super.delete(criteria, options);
+		if (owner) {
+			await this.writeWebsiteDomain(owner.id, null, null);
+		}
+		return result;
+	}
+
+	/**
+	 * Soft-deletes contact details. Their website is not read any more, so no contact is compared by it.
+	 *
+	 * @param id The id of the details.
+	 * @param options Find options, passed to the base method unchanged.
+	 * @param saveOptions Save options, passed to the base method unchanged.
+	 * @returns The soft-deleted details.
+	 */
+	override async softRemove(id: ID, options?: IFindOneOptions<Contact>, saveOptions?: SaveOptions): Promise<Contact> {
+		const contact = await super.softRemove(id, options, saveOptions);
+		await this.keepWebsiteDomain(id);
+		return contact;
+	}
+
+	/**
+	 * Restores soft-deleted contact details, and with them the `websiteDomain` of their contact.
+	 *
+	 * @param id The id of the details.
+	 * @param options Find options, passed to the base method unchanged.
+	 * @param saveOptions Save options, passed to the base method unchanged.
+	 * @returns The restored details.
+	 */
+	override async softRecover(
+		id: ID,
+		options?: IFindOneOptions<Contact>,
+		saveOptions?: SaveOptions
+	): Promise<Contact> {
+		const contact = await super.softRecover(id, options, saveOptions);
+		await this.keepWebsiteDomain(id);
+		return contact;
 	}
 
 	/**
@@ -64,39 +116,110 @@ export class ContactService extends TenantAwareCrudService<Contact> {
 	 * The website is a member of the details and the domain a member of the contact, and a write of the details alone
 	 * does not reach the subscriber that keeps the other keys. The contact is written only when its domain changes.
 	 *
+	 * The domain follows the website that is stored, not the one this request sent, and the website is read again after
+	 * the domain is written: another request can store a new one in between. Whichever request writes the domain last
+	 * thus sees the website it belongs to, without a row lock, which SQLite does not have.
+	 *
 	 * @param contactId The id of the details that were written.
-	 * @param website The website they were written with.
 	 */
-	private async keepWebsiteDomain(contactId: ID, website: string | null): Promise<void> {
+	private async keepWebsiteDomain(contactId: ID): Promise<void> {
+		let stored = await this.storedWebsiteOf(contactId);
+		let website: string | null;
+		do {
+			website = stored;
+			const owner = await this.ownerOf(contactId);
+			if (!owner) {
+				return;
+			}
+			const websiteDomain = websiteDomainOf(website);
+			if ((owner.websiteDomain ?? null) !== websiteDomain) {
+				await this.writeWebsiteDomain(owner.id, contactId, websiteDomain);
+			}
+			stored = await this.storedWebsiteOf(contactId);
+		} while (stored !== website);
+	}
+
+	/**
+	 * The website these details hold now, or `null` when they have none or are deleted.
+	 *
+	 * @param contactId The id of the details.
+	 */
+	private async storedWebsiteOf(contactId: ID): Promise<string | null> {
 		const tenantId = RequestContext.currentTenantId();
 		if (!tenantId) {
-			return;
+			return null;
 		}
-		const websiteDomain = websiteDomainOf(website);
+		const details =
+			this.ormType === MultiORMEnum.MikroORM
+				? await this.mikroOrmRepository
+						.getEntityManager()
+						.findOne(Contact, { id: contactId, tenant: tenantId } as never, { disableIdentityMap: true })
+				: await this.typeOrmRepository.findOne({
+						select: { id: true, website: true },
+						where: { id: contactId, tenantId }
+					});
+		return details?.website ?? null;
+	}
 
+	/**
+	 * The organization contact these details belong to, if they belong to one.
+	 *
+	 * @param contactId The id of the details.
+	 */
+	private async ownerOf(contactId: ID): Promise<Pick<OrganizationContact, 'id' | 'websiteDomain'> | null> {
+		const tenantId = RequestContext.currentTenantId();
+		if (!tenantId) {
+			return null;
+		}
 		if (this.ormType === MultiORMEnum.MikroORM) {
-			const em = this.mikroOrmRepository.getEntityManager();
-			const owner = await em.findOne(OrganizationContact, { contact: contactId, tenant: tenantId } as never, {
-				disableIdentityMap: true
-			});
-			if (owner && owner.websiteDomain !== websiteDomain) {
-				// `nativeUpdate` runs no `onUpdate` hook, so the change time TypeORM maintains is stated.
-				await em.nativeUpdate(
-					OrganizationContact,
-					{ id: owner.id, tenant: tenantId } as never,
-					{ websiteDomain, updatedAt: new Date() } as never
-				);
-			}
-			return;
+			return await this.mikroOrmRepository
+				.getEntityManager()
+				.findOne(OrganizationContact, { contact: contactId, tenant: tenantId } as never, {
+					disableIdentityMap: true
+				});
 		}
-
-		const { manager } = this.typeOrmRepository;
-		const owner = await manager.findOne(OrganizationContact, {
+		return await this.typeOrmRepository.manager.findOne(OrganizationContact, {
 			select: { id: true, websiteDomain: true },
 			where: { contactId, tenantId }
 		});
-		if (owner && owner.websiteDomain !== websiteDomain) {
-			await manager.update(OrganizationContact, { id: owner.id, tenantId }, { websiteDomain });
+	}
+
+	/**
+	 * Writes the `websiteDomain` of an organization contact, as long as it still has the details stated. One that has no
+	 * domain is not written to clear it, so its change time stays.
+	 *
+	 * @param id The id of the organization contact.
+	 * @param contactId The id of its details, or `null` once they are deleted.
+	 * @param websiteDomain The domain to store.
+	 */
+	private async writeWebsiteDomain(id: ID, contactId: ID | null, websiteDomain: string | null): Promise<void> {
+		const tenantId = RequestContext.currentTenantId();
+		const clears = websiteDomain === null;
+
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			await this.mikroOrmRepository.getEntityManager().nativeUpdate(
+				OrganizationContact,
+				{
+					id,
+					tenant: tenantId,
+					contact: contactId,
+					...(clears ? { websiteDomain: { $ne: null } } : {})
+				} as never,
+				// `nativeUpdate` runs no `onUpdate` hook, so the change time TypeORM maintains is stated.
+				{ websiteDomain, updatedAt: new Date() } as never
+			);
+			return;
 		}
+
+		await this.typeOrmRepository.manager.update(
+			OrganizationContact,
+			{
+				id,
+				tenantId,
+				contactId: contactId ?? IsNull(),
+				...(clears ? { websiteDomain: Not(IsNull()) } : {})
+			},
+			{ websiteDomain }
+		);
 	}
 }

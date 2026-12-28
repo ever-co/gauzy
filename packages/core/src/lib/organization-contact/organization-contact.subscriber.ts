@@ -27,8 +27,8 @@ import { replaceDummyImageUrl } from '../placeholder-image/placeholder-image-url
  *
  * **3. `phoneKey`, `nameKey` and `websiteDomain` mirror the phone, the name and the website** the way
  * `emailKey` mirrors the address, for the same duplicate lookups. The website is a member of the contact
- * details, so it is read when the write carries them; `ContactService` keeps the domain for a write of
- * the details alone.
+ * details, so it is read when the write carries them; `ContactService` keeps the domain for a write or a
+ * delete of the details alone.
  *
  * The rules are checked on create and on update, because a rule that only held on insert would be a
  * rule about a row's first state rather than about the row.

@@ -400,6 +400,108 @@ describe('The columns the CRM keeps on existing records', () => {
 			await details(ormType).update(contactId, { website: 'shop.mill.example' });
 			expect(await changedAt()).not.toBe(stamp);
 		});
+
+		it('forget the website when the contact details are deleted, and not when the delete is refused', async () => {
+			const stamp = '2026-01-05 10:00:00.000';
+			const stored = { websiteDomain: 'mill.example', phoneKey: '555', updatedAt: stamp };
+			const { id, contactId } = await storedContact(stored);
+			const foreign = await storedContact({ ...stored, tenantId: OTHER_TENANT, organizationId: OTHER_ORG });
+
+			await details(ormType).delete(contactId);
+			await details(ormType).delete(foreign.contactId);
+
+			expect(await keysOf(id)).toMatchObject({ websiteDomain: null, phoneKey: '555' });
+			expect((await keysOf(foreign.id)).websiteDomain).toBe('mill.example');
+			const [row] = await dataSource.query(
+				`SELECT "contactId", "updatedAt" FROM "organization_contact" WHERE "id" = ?`,
+				[id]
+			);
+			expect(row.contactId).toBeNull();
+			expect(row.updatedAt).not.toBe(stamp);
+		});
+
+		it('forget the website while the contact details are soft-deleted', async () => {
+			const { id, contactId } = await storedContact();
+			await details(ormType).update(contactId, { website: 'mill.example' });
+
+			await details(ormType).softRemove(contactId);
+			expect((await keysOf(id)).websiteDomain).toBeNull();
+
+			await details(ormType).softRecover(contactId);
+			expect((await keysOf(id)).websiteDomain).toBe('mill.example');
+		});
+
+		describe('when two requests write the contact details at once', () => {
+			/** Runs `other` once, after the details are written and before their domain is. */
+			const afterTheDetailsAreWritten = (method: 'create' | 'update', other: () => Promise<unknown>) => {
+				const base = Object.getPrototypeOf(loaded.Contact.Service.prototype);
+				const write = base[method];
+				jest.spyOn(base, method).mockImplementationOnce(async function (this: unknown, ...args: unknown[]) {
+					const result = await write.apply(this, args);
+					await other();
+					return result;
+				});
+			};
+
+			/** Runs `other` once, after `service` has read the website and right before it writes the domain. */
+			const beforeTheDomainIsWritten = (service: any, other: () => Promise<unknown>) => {
+				const [manager, method] =
+					ormType === 'typeorm'
+						? [service.typeOrmContactRepository.manager, 'update']
+						: [service.mikroOrmContactRepository.getEntityManager(), 'nativeUpdate'];
+				const write = manager[method];
+				let ran = false;
+				jest.spyOn(manager, method).mockImplementation(async (...args: unknown[]) => {
+					if (!ran && args[0] === loaded.OrganizationContact.entity) {
+						ran = true;
+						await other();
+					}
+					return await write.apply(manager, args);
+				});
+				return () => ran;
+			};
+
+			it.each(['create', 'update'] as const)(
+				'follow the website that was stored last, when it is stored right after this %s',
+				async (method) => {
+					const { id, contactId } = await storedContact();
+					afterTheDetailsAreWritten(method, () =>
+						details(ormType).update(contactId, { website: 'second.example' })
+					);
+
+					const website = 'first.example';
+					await (method === 'create'
+						? details(ormType).create({ id: contactId, website, ...scope })
+						: details(ormType).update(contactId, { website }));
+
+					expect((await keysOf(id)).websiteDomain).toBe('second.example');
+				}
+			);
+
+			it('follow the website that was stored last, when it is stored while the domain is worked out', async () => {
+				const { id, contactId } = await storedContact();
+				const first = details(ormType);
+				const interrupted = beforeTheDomainIsWritten(first, () =>
+					details(ormType).update(contactId, { website: 'second.example' })
+				);
+
+				await first.update(contactId, { website: 'first.example' });
+
+				expect(interrupted()).toBe(true);
+				expect((await keysOf(id)).websiteDomain).toBe('second.example');
+			});
+
+			it('forget the website of details that are deleted while the domain is worked out', async () => {
+				const { id, contactId } = await storedContact({ websiteDomain: 'mill.example' });
+				const first = details(ormType);
+				const interrupted = beforeTheDomainIsWritten(first, () => details(ormType).delete(contactId));
+
+				await first.update(contactId, { website: 'first.example' });
+
+				expect(interrupted()).toBe(true);
+				expect((await keysOf(id)).websiteDomain).toBeNull();
+			});
+		});
 	});
 
 	// This service picks its ORM when it is loaded, here MikroORM; `public-organization.service.spec.ts` has the other.
