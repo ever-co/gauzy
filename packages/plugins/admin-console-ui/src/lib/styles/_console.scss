@@ -6,8 +6,27 @@ $muted: var(--text-hint-color);
 $hover: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
 $radius: var(--gauzy-radius-sm, 0.375rem);
 
+// The app aligns text to the left, also in the languages that run from right to left.
 :host {
   display: block;
+  text-align: start;
+}
+
+// The app gives every list item its own size and color; here it is part of the text around it.
+li {
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
+// The browser draws the calendar button of a date field, in black unless told that the page is dark.
+:host-context(.nb-theme-gauzy-dark),
+:host-context(.nb-theme-dark),
+:host-context(.nb-theme-cosmic),
+:host-context(.nb-theme-material-dark) {
+  input[type='date'] {
+    color-scheme: dark;
+  }
 }
 
 .page-header {
@@ -127,6 +146,16 @@ $radius: var(--gauzy-radius-sm, 0.375rem);
     vertical-align: top;
   }
 
+  // A narrow screen scrolls the table; it never breaks a name letter by letter to make it fit.
+  .name,
+  .mono {
+    overflow-wrap: break-word;
+  }
+
+  tbody th {
+    min-width: 8rem;
+  }
+
   thead th {
     font-size: 0.6875rem;
     font-weight: 600;
@@ -158,8 +187,10 @@ $radius: var(--gauzy-radius-sm, 0.375rem);
     white-space: nowrap;
   }
 
+  // The small button is taller than the text beside it: less padding puts both on one line.
   .row-actions {
     width: 1%;
+    padding-block: 0.25rem;
     text-align: end;
     white-space: nowrap;
   }

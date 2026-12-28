@@ -100,6 +100,11 @@ export class AdminOverviewComponent implements OnInit {
 		return isOff ? 'off' : null;
 	});
 
+	/** Without the permission of any area, or refused by the API as somebody who does not operate the installation. */
+	protected readonly isForOperatorOnly = computed(
+		() => !this.areas().length || this.access.operatorRefusal() === 'operator'
+	);
+
 	protected readonly loading = computed(() => this.areas().some((area) => this.reads[area.key].loading()));
 
 	protected readonly relatedPages = computed(() =>

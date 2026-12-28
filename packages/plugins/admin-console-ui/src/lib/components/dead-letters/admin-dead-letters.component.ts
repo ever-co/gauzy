@@ -1,4 +1,4 @@
-import { DatePipe, JsonPipe } from '@angular/common';
+import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NbButtonModule, NbDialogService, NbInputModule, NbSelectModule } from '@nebular/theme';
@@ -43,7 +43,6 @@ interface IBulkOutcome {
 		AdminNoticeComponent,
 		AdminPagerComponent,
 		AdminStatusComponent,
-		DatePipe,
 		FormsModule,
 		JsonPipe,
 		NbButtonModule,

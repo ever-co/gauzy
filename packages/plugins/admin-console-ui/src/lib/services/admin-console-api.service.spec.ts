@@ -1,5 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Observable } from 'rxjs';
 import { DeadLetterStatus, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
 import { AdminConsoleApiService } from './admin-console-api.service';
 
@@ -22,7 +23,7 @@ describe('AdminConsoleApiService', () => {
 		['the queues', () => api.queues(), '/api/admin/queues'],
 		['one failed job', () => api.deadLetter('letter-1'), '/api/admin/dead-letters/letter-1']
 	])('reads %s', (_name, read, url) => {
-		read().subscribe();
+		(read() as Observable<unknown>).subscribe();
 		expect(http.expectOne(url).request.method).toBe('GET');
 	});
 

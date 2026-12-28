@@ -18,16 +18,23 @@ const DURATION_STEPS: readonly { from: number; unit: TimeUnit; size: number; res
 
 const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
 
+const DATE_STYLES = {
+	dateTime: { dateStyle: 'medium', timeStyle: 'medium' },
+	day: { month: 'short', day: 'numeric' },
+	dayAndHour: { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
 /** The prefix of an interval in the console's schedule notation, `every:<ms>`. */
 const INTERVAL = /^every:(\d+)$/;
 
 /**
- * Durations, ages, sizes and schedules in words of the language the app is shown in. The units come from the browser
+ * Dates, durations, ages, sizes and schedules in words of the language the app is shown in. They come from the browser
  * (`Intl`), so none of them is a translation key.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminFormatService {
 	private readonly translate = inject(TranslateService);
+	private readonly dateFormats = new Map<string, Intl.DateTimeFormat>();
 
 	/** `850 ms`, `12.4 sec`, `3 min 5 sec`, `2 hr 10 min`; a dash for none. */
 	duration(milliseconds: number | null | undefined): string {
@@ -71,6 +78,21 @@ export class AdminFormatService {
 		return this.unit(Math.round(value * 10) / 10, BYTE_UNITS[index]);
 	}
 
+	/** An instant with its day and time, in the language of the app and the time zone of the browser. */
+	dateTime(instant: string | Date | null | undefined): string {
+		return this.dateIn(instant, 'dateTime');
+	}
+
+	/** `Dec 28`. */
+	day(instant: string | Date | null | undefined): string {
+		return this.dateIn(instant, 'day');
+	}
+
+	/** `Dec 28, 2:00 PM`. */
+	dayAndHour(instant: string | Date | null | undefined): string {
+		return this.dateIn(instant, 'dayAndHour');
+	}
+
 	number(value: number | null | undefined): string {
 		return value === null || value === undefined ? '–' : new Intl.NumberFormat(this.language).format(value);
 	}
@@ -88,6 +110,19 @@ export class AdminFormatService {
 	interval(schedule: string | null | undefined): string | null {
 		const match = INTERVAL.exec(schedule ?? '');
 		return match ? this.duration(Number(match[1])) : null;
+	}
+
+	private dateIn(instant: string | Date | null | undefined, style: keyof typeof DATE_STYLES): string {
+		const date = instant ? new Date(instant) : null;
+		if (!date || Number.isNaN(date.getTime())) return '–';
+		// Kept, because a format costs far more to make than to use, and a list shows two dates a row.
+		const key = `${this.language ?? ''} ${style}`;
+		let format = this.dateFormats.get(key);
+		if (!format) {
+			format = new Intl.DateTimeFormat(this.language, DATE_STYLES[style]);
+			this.dateFormats.set(key, format);
+		}
+		return format.format(date);
 	}
 
 	private unit(value: number, unit: string): string {

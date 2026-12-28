@@ -98,7 +98,7 @@
 								@if (format.interval(row.job.summary?.scheduleDeclared); as interval) {
 									{{ 'ADMIN_CONSOLE.JOBS.EVERY' | translate: { interval } }}
 								} @else if (row.job.summary?.scheduleDeclared; as cron) {
-									<span class="mono">{{ cron }}</span>
+									<span class="mono" dir="ltr">{{ cron }}</span>
 								} @else {
 									<span class="sub">{{ 'ADMIN_CONSOLE.JOBS.NO_SCHEDULE' | translate }}</span>
 								}
@@ -109,14 +109,10 @@
 									<div class="sub">{{ 'ADMIN_CONSOLE.JOBS.RUN_REQUESTED' | translate }}</div>
 								}
 							</td>
-							<td class="nowrap">{{ (row.job.summary?.lastRunAt | date: 'medium') ?? '–' }}</td>
+							<td class="nowrap">{{ format.dateTime(row.job.summary?.lastRunAt) }}</td>
 							<td class="num">{{ format.duration(row.job.summary?.lastDurationMs) }}</td>
 							<td class="nowrap">
-								{{
-									row.job.control.paused
-										? '–'
-										: ((row.job.summary?.nextRunAt | date: 'medium') ?? '–')
-								}}
+								{{ row.job.control.paused ? '–' : format.dateTime(row.job.summary?.nextRunAt) }}
 							</td>
 							<td class="num">{{ row.successRate ?? '–' }}</td>
 							<td class="num" [class.failing]="row.isFailing">

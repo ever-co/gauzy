@@ -60,7 +60,7 @@
 				@if (format.interval(job.summary?.scheduleDeclared); as interval) {
 					{{ 'ADMIN_CONSOLE.JOBS.EVERY' | translate: { interval } }}
 				} @else if (job.summary?.scheduleDeclared; as cron) {
-					<span class="mono">{{ cron }}</span>
+					<span class="mono" dir="ltr">{{ cron }}</span>
 				} @else {
 					{{ 'ADMIN_CONSOLE.JOBS.NO_SCHEDULE' | translate }}
 				}
@@ -68,11 +68,11 @@
 		</div>
 		<div>
 			<dt>{{ 'ADMIN_CONSOLE.JOBS.NEXT_RUN' | translate }}</dt>
-			<dd>{{ job.control.paused ? '–' : ((job.summary?.nextRunAt | date: 'medium') ?? '–') }}</dd>
+			<dd>{{ job.control.paused ? '–' : format.dateTime(job.summary?.nextRunAt) }}</dd>
 		</div>
 		<div>
 			<dt>{{ 'ADMIN_CONSOLE.JOBS.LAST_RUN' | translate }}</dt>
-			<dd>{{ (job.summary?.lastRunAt | date: 'medium') ?? '–' }}</dd>
+			<dd>{{ format.dateTime(job.summary?.lastRunAt) }}</dd>
 		</div>
 		<div>
 			<dt>{{ 'ADMIN_CONSOLE.JOBS.SUCCESS_14D' | translate }}</dt>
@@ -102,7 +102,7 @@
 						@if (job.control.changedById; as changedById) {
 							{{ operatorKey(changedById) | translate }},
 						}
-						{{ job.control.updatedAt | date: 'medium' }}
+						{{ format.dateTime(job.control.updatedAt) }}
 					</div>
 				</dd>
 			</div>
@@ -216,7 +216,7 @@
 							@for (run of page.items; track run.id) {
 								@let isOpen = openRunId() === run.id;
 								<tr [attr.data-test]="'run-' + run.id">
-									<td class="nowrap">{{ run.startedAt | date: 'medium' }}</td>
+									<td class="nowrap">{{ format.dateTime(run.startedAt) }}</td>
 									<td>
 										<ngx-admin-status [tone]="runTone(run.status)">{{
 											statusKey(run.status) | translate
@@ -252,11 +252,13 @@
 										<td colspan="7">
 											@if (run.lastError; as error) {
 												<span class="sub">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</span>
-												<pre class="excerpt" tabindex="0">{{ error }}</pre>
+												<pre class="excerpt" dir="ltr" tabindex="0">{{ error }}</pre>
 											}
 											@if (hasCounters(run)) {
 												<span class="sub">{{ 'ADMIN_CONSOLE.RUNS.COUNTERS' | translate }}</span>
-												<pre class="excerpt" tabindex="0">{{ run.metadata | json }}</pre>
+												<pre class="excerpt" dir="ltr" tabindex="0">{{
+													run.metadata | json
+												}}</pre>
 											}
 										</td>
 									</tr>

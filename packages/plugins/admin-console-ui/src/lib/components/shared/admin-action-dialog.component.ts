@@ -104,6 +104,7 @@ export interface IAdminActionQuestion<T> {
 			.dialog {
 				width: min(30rem, 92vw);
 				margin: 0;
+				text-align: start;
 			}
 			h5,
 			p {
@@ -121,6 +122,9 @@ export interface IAdminActionQuestion<T> {
 				font-size: 0.75rem;
 				line-height: 1rem;
 				color: var(--text-danger-color);
+			}
+			.problem p {
+				font: inherit;
 			}
 			.detail {
 				margin-top: 0.25rem;

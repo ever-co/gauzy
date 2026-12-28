@@ -82,7 +82,7 @@ describe('AdminConsoleUiPlugin', () => {
 
 describe('adminConsoleFeatureGuard', () => {
 	function open(isOn: boolean) {
-		const store = { hasFeatureEnabled: jest.fn((_feature: FeatureEnum) => isOn) };
+		const store = { hasFeatureEnabled: jest.fn<boolean, [FeatureEnum]>(() => isOn) };
 		TestBed.configureTestingModule({ providers: [{ provide: Store, useValue: store }] });
 		const result = TestBed.runInInjectionContext(() => adminConsoleFeatureGuard({} as never, {} as never));
 		return { result, store };

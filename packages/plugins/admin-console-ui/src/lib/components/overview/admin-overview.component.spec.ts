@@ -53,7 +53,7 @@ describe('AdminOverviewComponent', () => {
 
 	it('tells a tenant administrator, in one sentence, that the operator’s areas are not theirs', () => {
 		const { find, text } = renderPage(AdminOverviewComponent, { api, permissions: [AdminConsolePermission.VIEW] });
-		expect(text('no-areas')).toContain('open only to the operator of this installation');
+		expect(text('operator-only')).toContain('open only to the operator of this installation');
 		expect(find('areas')).toBeNull();
 		expect(api.jobs).not.toHaveBeenCalled();
 	});
@@ -62,11 +62,9 @@ describe('AdminOverviewComponent', () => {
 		for (const read of Object.values(api)) {
 			read.mockReturnValue(throwError(() => apiError(403, 'ADMIN_OPERATOR_REQUIRED')));
 		}
-		const { find, el } = renderPage(AdminOverviewComponent, { api });
-		const notices = [...el.querySelectorAll('[data-test="notice"]')];
-		expect(notices.map((notice) => notice.textContent?.trim())).toEqual([
-			'Only the operator of this installation can open this page'
-		]);
+		const { find, text } = renderPage(AdminOverviewComponent, { api });
+		expect(text('operator-only')).toContain('open only to the operator of this installation');
+		expect(find('notice')).toBeNull();
 		expect(find('areas')).toBeNull();
 	});
 

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -12,7 +11,7 @@ import { IRunBucket, IRunChart } from './run-chart';
 @Component({
 	selector: 'ngx-admin-run-chart',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [DatePipe, NbButtonModule, TranslatePipe],
+	imports: [NbButtonModule, TranslatePipe],
 	templateUrl: './admin-run-chart.component.html',
 	styleUrl: './admin-run-chart.component.scss'
 })
@@ -22,9 +21,6 @@ export class AdminRunChartComponent {
 	readonly chart = input.required<IRunChart>();
 
 	protected readonly tableOpen = signal(false);
-
-	/** `28 Dec`, or `28 Dec, 14:00` for a chart by hour. */
-	protected readonly dateFormat = computed(() => (this.chart().unit === 'day' ? 'd MMM' : 'd MMM, HH:mm'));
 
 	protected readonly mostRuns = computed(() => Math.max(0, ...this.chart().buckets.map((one) => this.totalOf(one))));
 	protected readonly longestMs = computed(() =>
@@ -41,6 +37,11 @@ export class AdminRunChartComponent {
 			other: this.format.number(sum((one) => one.other))
 		};
 	});
+
+	/** The day a bar stands for, or the day and the hour in a chart by hour. */
+	protected labelOf(start: Date): string {
+		return this.chart().unit === 'day' ? this.format.day(start) : this.format.dayAndHour(start);
+	}
 
 	protected totalOf(bucket: IRunBucket): number {
 		return bucket.succeeded + bucket.failed + bucket.other;

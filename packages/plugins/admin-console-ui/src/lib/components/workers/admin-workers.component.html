@@ -38,7 +38,7 @@
 					@for (worker of list; track worker.nodeId) {
 						<tr [attr.data-test]="'worker-' + worker.nodeId">
 							<td>
-								<span class="mono">{{ worker.nodeId }}</span>
+								<span class="mono" dir="ltr">{{ worker.nodeId }}</span>
 								<div class="sub">
 									{{
 										(worker.processKind === 'WORKER'
@@ -53,7 +53,7 @@
 									(worker.lost ? 'ADMIN_CONSOLE.WORKERS.LOST' : 'ADMIN_CONSOLE.WORKERS.REPORTING')
 										| translate
 								}}</ngx-admin-status>
-								<div class="sub" [title]="worker.lastSeenAt | date: 'medium'">
+								<div class="sub" [title]="format.dateTime(worker.lastSeenAt)">
 									{{
 										'ADMIN_CONSOLE.WORKERS.LAST_SEEN'
 											| translate: { ago: format.ago(worker.lastSeenAt) }
@@ -61,7 +61,7 @@
 								</div>
 							</td>
 							<td>{{ worker.release || '–' }}</td>
-							<td class="nowrap">{{ worker.startedAt | date: 'medium' }}</td>
+							<td class="nowrap">{{ format.dateTime(worker.startedAt) }}</td>
 							<td>
 								@if (worker.jobs.length) {
 									<details>

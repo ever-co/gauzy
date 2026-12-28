@@ -1,4 +1,4 @@
-import { DatePipe, JsonPipe } from '@angular/common';
+import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -54,7 +54,6 @@ interface IChartRead extends IPage<IConsoleJobRun> {
 		AdminPagerComponent,
 		AdminRunChartComponent,
 		AdminStatusComponent,
-		DatePipe,
 		FormsModule,
 		JsonPipe,
 		NbButtonModule,

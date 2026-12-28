@@ -40,6 +40,7 @@ const REFUSAL_KEYS: Readonly<Record<ConsoleRefusal, string>> = {
 		`
 			:host {
 				display: block;
+				text-align: start;
 			}
 			.notice {
 				display: flex;
@@ -56,6 +57,7 @@ const REFUSAL_KEYS: Readonly<Record<ConsoleRefusal, string>> = {
 			.notice p {
 				max-width: 44rem;
 				margin: 0;
+				font: inherit;
 			}
 			.loading {
 				min-height: 6rem;

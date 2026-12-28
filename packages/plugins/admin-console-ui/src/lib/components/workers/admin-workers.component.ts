@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NbButtonModule } from '@nebular/theme';
@@ -19,7 +18,7 @@ import { AdminStatusComponent } from '../shared/admin-status.component';
 @Component({
 	selector: 'ngx-admin-workers',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [AdminNoticeComponent, AdminStatusComponent, DatePipe, NbButtonModule, RouterLink, TranslatePipe],
+	imports: [AdminNoticeComponent, AdminStatusComponent, NbButtonModule, RouterLink, TranslatePipe],
 	templateUrl: './admin-workers.component.html',
 	styleUrl: './admin-workers.component.scss'
 })

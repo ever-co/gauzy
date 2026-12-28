@@ -3,6 +3,11 @@
   height: 100%;
 }
 
+// The app aligns text to the left, also in the languages that run from right to left.
+nb-card-header {
+  text-align: start;
+}
+
 // `.card-scroll` pins the card to the page frame; the body is the one scroll area.
 nb-card.card-scroll > nb-card-body {
   flex: 1 1 auto;

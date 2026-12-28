@@ -16,7 +16,7 @@
 
 @if (read.answer(); as answer) {
 	<p class="count" role="status" data-test="read-at">
-		{{ 'ADMIN_CONSOLE.QUEUES.READ_AT' | translate: { time: answer.readAt | date: 'medium' } }}
+		{{ 'ADMIN_CONSOLE.QUEUES.READ_AT' | translate: { time: format.dateTime(answer.readAt) } }}
 	</p>
 
 	@if (answer.mode === 'INLINE') {

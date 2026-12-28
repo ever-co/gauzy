@@ -11,7 +11,7 @@
 			<div class="lane runs">
 				<span class="scale">{{ format.number(mostRuns()) }}</span>
 				@for (bucket of chart().buckets; track bucket.start.getTime()) {
-					<span class="column" data-test="column" [title]="bucket.start | date: dateFormat()">
+					<span class="column" data-test="column" [title]="labelOf(bucket.start)">
 						<span class="bar other" [style.height.%]="share(bucket.other, mostRuns())"></span>
 						<span class="bar failed" [style.height.%]="share(bucket.failed, mostRuns())"></span>
 						<span class="bar succeeded" [style.height.%]="share(bucket.succeeded, mostRuns())"></span>
@@ -27,8 +27,8 @@
 				}
 			</div>
 			<div class="axis">
-				<span>{{ chart().buckets[0].start | date: dateFormat() }}</span>
-				<span>{{ chart().buckets[chart().buckets.length - 1].start | date: dateFormat() }}</span>
+				<span>{{ labelOf(chart().buckets[0].start) }}</span>
+				<span>{{ labelOf(chart().buckets[chart().buckets.length - 1].start) }}</span>
 			</div>
 		</div>
 
@@ -41,7 +41,7 @@
 
 		@if (chart().partialSince; as since) {
 			<p class="hint" data-test="partial">
-				{{ 'ADMIN_CONSOLE.CHART.PARTIAL' | translate: { since: since | date: 'd MMM, HH:mm' } }}
+				{{ 'ADMIN_CONSOLE.CHART.PARTIAL' | translate: { since: format.dayAndHour(since) } }}
 			</p>
 		}
 	</div>
@@ -85,7 +85,7 @@
 					<tbody>
 						@for (bucket of chart().buckets; track bucket.start.getTime()) {
 							<tr>
-								<th scope="row" class="nowrap">{{ bucket.start | date: dateFormat() }}</th>
+								<th scope="row" class="nowrap">{{ labelOf(bucket.start) }}</th>
 								<td class="num">{{ format.number(bucket.succeeded) }}</td>
 								<td class="num">{{ format.number(bucket.failed) }}</td>
 								<td class="num">{{ format.number(bucket.other) }}</td>

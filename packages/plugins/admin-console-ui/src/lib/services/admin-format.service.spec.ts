@@ -24,6 +24,19 @@ describe('AdminFormatService', () => {
 		expect(format.duration(milliseconds)).toBe(text);
 	});
 
+	it('writes dates in the language of the app, and a dash for none', () => {
+		const instant = new Date(2026, 11, 28, 14, 5, 9).toISOString();
+		const plain = (text: string) => text.replace(/\s/g, ' ');
+		expect(plain(format.dateTime(instant))).toBe('Dec 28, 2026, 2:05:09 PM');
+		expect(format.day(instant)).toBe('Dec 28');
+		expect(plain(format.dayAndHour(instant))).toBe('Dec 28, 2:05 PM');
+		expect(format.dateTime(null)).toBe('–');
+		expect(format.dateTime('not a date')).toBe('–');
+		TestBed.inject(TranslateService).use('de');
+		expect(format.dateTime(instant)).toBe('28.12.2026, 14:05:09');
+		expect(format.day(instant)).toBe('28. Dez.');
+	});
+
 	it('says how long ago an instant was, and never that it is to come', () => {
 		const now = new Date('2026-12-20T12:00:00.000Z');
 		expect(format.ago('2026-12-20T11:59:40.000Z', now)).toBe('20 seconds ago');

@@ -10,9 +10,11 @@
 	}
 </div>
 
-@if (refusal()) {
+@if (isForOperatorOnly()) {
+	<p class="empty" data-test="operator-only">{{ 'ADMIN_CONSOLE.OVERVIEW.OPERATOR_ONLY' | translate }}</p>
+} @else if (refusal()) {
 	<ngx-admin-notice [refusal]="refusal()"></ngx-admin-notice>
-} @else if (areas().length) {
+} @else {
 	<ul class="areas" data-test="areas">
 		@for (area of areas(); track area.key) {
 			<li [attr.data-test]="'area-' + area.path">
@@ -25,8 +27,6 @@
 			</li>
 		}
 	</ul>
-} @else {
-	<p class="empty" data-test="no-areas">{{ 'ADMIN_CONSOLE.OVERVIEW.OPERATOR_ONLY' | translate }}</p>
 }
 
 @if (relatedPages().length) {

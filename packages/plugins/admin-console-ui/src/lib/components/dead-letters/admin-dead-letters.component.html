@@ -199,7 +199,7 @@
 									'ADMIN_CONSOLE.DEAD_LETTER_STATUS.' + letter.status | translate
 								}}</ngx-admin-status>
 							</td>
-							<td class="nowrap">{{ letter.failedAt | date: 'medium' }}</td>
+							<td class="nowrap">{{ format.dateTime(letter.failedAt) }}</td>
 							<td class="num">{{ format.number(letter.attemptCount) }}</td>
 							<td>
 								<div class="error-line">{{ letter.lastError || '–' }}</div>
@@ -225,7 +225,7 @@
 										<p class="decided">
 											{{
 												'ADMIN_CONSOLE.DEAD_LETTERS.REPLAYED_AT'
-													| translate: { time: letter.replayedAt | date: 'medium' }
+													| translate: { time: format.dateTime(letter.replayedAt) }
 											}}
 										</p>
 									}
@@ -233,7 +233,7 @@
 										<p class="decided" data-test="discarded">
 											{{
 												'ADMIN_CONSOLE.DEAD_LETTERS.DISCARDED_AT'
-													| translate: { time: letter.discardedAt | date: 'medium' }
+													| translate: { time: format.dateTime(letter.discardedAt) }
 											}}
 											@if (letter.discardedReason) {
 												{{ letter.discardedReason }}
@@ -242,7 +242,7 @@
 									}
 									@if (letter.lastError) {
 										<span class="sub">{{ 'ADMIN_CONSOLE.ERROR' | translate }}</span>
-										<pre class="excerpt" tabindex="0">{{ letter.lastError }}</pre>
+										<pre class="excerpt" dir="ltr" tabindex="0">{{ letter.lastError }}</pre>
 									}
 									<ngx-admin-notice
 										[refusal]="detailRead.refusal()"
@@ -255,7 +255,7 @@
 												| translate: { size: format.bytes(letter.payloadSize) }
 										}}</span>
 										@if (hasContent(detail.payload)) {
-											<pre class="excerpt" tabindex="0" data-test="payload">{{
+											<pre class="excerpt" dir="ltr" tabindex="0" data-test="payload">{{
 												detail.payload | json
 											}}</pre>
 										} @else {
@@ -267,7 +267,9 @@
 											<span class="sub">{{
 												'ADMIN_CONSOLE.DEAD_LETTERS.METADATA' | translate
 											}}</span>
-											<pre class="excerpt" tabindex="0">{{ detail.metadata | json }}</pre>
+											<pre class="excerpt" dir="ltr" tabindex="0">{{
+												detail.metadata | json
+											}}</pre>
 										}
 									}
 								</td>

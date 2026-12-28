@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { consoleRead } from '../../common/console-read';
@@ -36,7 +35,7 @@ const UNCOUNTED_KEYS: Readonly<Record<Exclude<ConsoleQueueCountsState, 'COUNTED'
 @Component({
 	selector: 'ngx-admin-queues',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [AdminNoticeComponent, DatePipe, NbButtonModule, TranslatePipe],
+	imports: [AdminNoticeComponent, NbButtonModule, TranslatePipe],
 	templateUrl: './admin-queues.component.html',
 	styleUrl: './admin-queues.component.scss'
 })
