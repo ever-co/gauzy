@@ -580,6 +580,129 @@ export interface ITimeLogSplitResult {
 	second: ITimeLog;
 }
 
+/**
+ * The period, and optionally the people and projects, of `GET /timesheet/time-log/report/project-mismatch`: the time
+ * entries filed under another project than their task's.
+ */
+export interface ITimeLogProjectMismatchQuery {
+	organizationId: ID;
+	tenantId?: ID;
+	/** The first moment of the period: entries started at or after it. */
+	startDate: Date | string;
+	/** The end of the period: entries started before it. */
+	endDate: Date | string;
+	/** The members whose entries are listed; everyone the caller may see when left out. */
+	employeeIds?: ID[];
+	/** The projects the entries are filed under now; every project when left out. */
+	projectIds?: ID[];
+	/** `nextCursor` of the page before; the first page when left out. */
+	cursor?: string;
+}
+
+/** A project as a mismatch names it. One the caller may not see carries its id and `projectHidden` alone. */
+export interface ITimeLogMismatchProject {
+	id: ID;
+	name?: string | null;
+	projectHidden?: boolean;
+}
+
+/** The task of a mismatch, with the project it belongs to. */
+export interface ITimeLogMismatchTask {
+	id: ID;
+	title: string;
+	project: ITimeLogMismatchProject | null;
+}
+
+/** A time entry filed under another project than its task's. */
+export interface ITimeLogProjectMismatch {
+	id: ID;
+	/** Whose time it is. */
+	employee: { id: ID; fullName: string; imageUrl?: string | null };
+	startedAt: Date;
+	/** While the entry runs, the last moment its timer reported, or empty when it reports none. */
+	stoppedAt?: Date | null;
+	/** In seconds, up to `stoppedAt`, or up to now without one. */
+	duration: number;
+	isRunning: boolean;
+	/** The project the entry is filed under. */
+	project: ITimeLogMismatchProject;
+	/** Its task, and the project it would be filed under instead. */
+	task: ITimeLogMismatchTask;
+}
+
+/** A page of time entries filed under another project than their task's, oldest first. */
+export interface ITimeLogProjectMismatchPage {
+	items: ITimeLogProjectMismatch[];
+	/** Sent as `cursor`, it answers the next page; null on the last one. */
+	nextCursor: string | null;
+}
+
+/** The time entries to file under their task's project (`POST /timesheet/time-log/refile-to-task-project`). */
+export interface ITimeLogRefileInput {
+	/** The organization of the entries; an entry of another one is not found. */
+	organizationId: ID;
+	tenantId?: ID;
+	/** At most 1,000. */
+	timeLogIds: ID[];
+	/** Whether to answer what would change and write nothing. True when left out: only `false` writes. */
+	preview?: boolean;
+}
+
+/** What a refile did with one entry, or would do in a preview. */
+export enum TimeLogRefileStatusEnum {
+	/** Filed under its task's project; in a preview, it would be. */
+	REFILED = 'REFILED',
+	/** Left as it was, for the reason given. */
+	SKIPPED = 'SKIPPED'
+}
+
+/** Why a refile leaves an entry as it was. */
+export enum TimeLogRefileSkipReasonEnum {
+	/** The organization has no such entry, or it was deleted. */
+	NOT_FOUND = 'NOT_FOUND',
+	/** The caller may not change the time of the person it belongs to, or a rule of the organization refuses the change. */
+	NOT_ALLOWED = 'NOT_ALLOWED',
+	/** It has no task, its task has no project of the organization, or it is a break, which follows no project. */
+	NO_TASK_PROJECT = 'NO_TASK_PROJECT',
+	/** It is under its task's project already. */
+	NOTHING_TO_CHANGE = 'NOTHING_TO_CHANGE',
+	/** It is still running. */
+	RUNNING = 'RUNNING',
+	/** Its timesheet is approved. */
+	TIMESHEET_APPROVED = 'TIMESHEET_APPROVED',
+	/** Its timesheet is locked or billed. */
+	TIMESHEET_LOCKED = 'TIMESHEET_LOCKED',
+	/** An invoice bills it. */
+	INVOICED = 'INVOICED',
+	/** It, its task or its timesheet was being changed meanwhile: sent again, it is judged as it is then. */
+	CHANGED = 'CHANGED',
+	/** It could not be saved. */
+	FAILED = 'FAILED'
+}
+
+/** What became of one entry of a refile. */
+export interface ITimeLogRefileItem {
+	timeLogId: ID;
+	status: TimeLogRefileStatusEnum;
+	/** Why it was left as it was; none for a refiled entry. */
+	reason?: TimeLogRefileSkipReasonEnum;
+	/** The project it was filed under before; left out for an entry that is not found or not the caller's to change. */
+	project?: ITimeLogMismatchProject | null;
+	/** Its task, with the project it goes to; left out as `project` is, and for an entry without a task. */
+	task?: ITimeLogMismatchTask;
+}
+
+/** The answer of a refile: one item per entry, in the order they were sent. */
+export interface ITimeLogRefileResult {
+	/** Whether nothing was written. */
+	preview: boolean;
+	/** How many entries were refiled, or would be in a preview. */
+	refiled: number;
+	/** How many were left as they were. */
+	skipped: number;
+	items: ITimeLogRefileItem[];
+}
+
 export interface IGetTimeLogInput extends ITimeLogFilters, IBaseRelationsEntityModel {
 	onlyMe?: boolean;
 	timesheetId?: ID;
