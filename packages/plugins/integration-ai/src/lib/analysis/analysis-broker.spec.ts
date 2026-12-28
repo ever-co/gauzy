@@ -54,6 +54,32 @@ describe('review-only analysis delegation', () => {
 		global.fetch = request;
 	});
 
+	it.each(['disabled', 'policy', 'peer'])(
+		'does not send a stale grant after a roster lookup (%s)',
+		async (change) => {
+			broker = new AnalysisBroker({
+				load: async () => {
+					if (change === 'disabled') process.env.GAUZY_ANALYSIS_ENABLED = 'false';
+					if (change === 'peer') process.env.GAUZY_ANALYSIS_PEER_ORIGIN = 'https://other.example';
+					if (change === 'policy') {
+						process.env.GAUZY_ANALYSIS_RULES = JSON.stringify([
+							{
+								...owner,
+								employee: 'staff',
+								revision: 5,
+								expires: timestamp() + 500,
+								purposes: ['proposal']
+							}
+						]);
+					}
+					return { version, profile: 'Test skills' };
+				}
+			});
+			await expect(broker.submit(owner, input)).rejects.toThrow('Analysis unavailable');
+			expect(global.fetch).not.toHaveBeenCalled();
+		}
+	);
+
 	it('issues one short scoped grant and only releases the signed result to its owner', async () => {
 		await broker.submit(owner, input);
 		expect(grant).toMatchObject({
