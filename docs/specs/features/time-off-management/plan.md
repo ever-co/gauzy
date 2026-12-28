@@ -255,8 +255,11 @@ the sweeps on in-process timers under the same locks. Batches of 500 employees p
 - New keys (contributed): `TIME_OFF_REQUEST_OWN`, `TIME_OFF_APPROVE`, `TIME_OFF_ALLOCATE` (group `ADMINISTRATION`),
   `TIME_OFF_ENCASH` (`ADMINISTRATION`), `TIME_OFF_BACKDATE`, `TIME_OFF_BLOCK_OVERRIDE`, `TIME_OFF_CALENDAR_VIEW`,
   `TIME_OFF_HOLIDAYS_EDIT`, `TIME_OFF_REPORTS_VIEW`. Existing `TIME_OFF_POLICY_*` and `TIME_OFF_*` keys are reused.
-- Default grants through the contributions' `defaultFor`: super admin and admin all new keys plus the four
-  `TIME_OFF_POLICY_*` keys (held by no role today); manager `TIME_OFF_REQUEST_OWN`, `TIME_OFF_REPORTS_VIEW` (their
+  The platform grants the four `TIME_OFF_POLICY_*` keys to super admin and admin of a new tenant; an administrator of an
+  older tenant passes the same checks with `ALL_ORG_VIEW` and `ALL_ORG_EDIT`, which every route of this feature accepts
+  beside them, as the existing policy routes do.
+- Default grants through the contributions' `defaultFor`: super admin and admin all new keys; manager
+  `TIME_OFF_REQUEST_OWN`, `TIME_OFF_REPORTS_VIEW` (their
   reports); employee `TIME_OFF_REQUEST_OWN`. Being the resolved approver authorises a decision on that request without
   a key.
 - Self-service writes are limited to the caller's own employee; a manager reads their reports through the reporting
