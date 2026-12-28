@@ -591,7 +591,7 @@ for (const [table, owners] of declaredSomewhere) {
 // everything that happens to sit under packages/plugins.
 // A plugin whose own specification asks for pages is named here.
 const UI_ALLOWED = new Set([
-	'purchasing' // docs/specs/features/procurement/tasks.md, T36: packages/plugins/purchasing-ui
+	'purchasing' // packages/plugins/purchasing-ui, asked for by docs/specs/features/procurement
 ]);
 for (const plugin of Object.keys(PLUGINS)) {
 	check(
