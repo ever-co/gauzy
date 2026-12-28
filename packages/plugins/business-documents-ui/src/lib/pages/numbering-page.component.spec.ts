@@ -45,7 +45,7 @@ const shopOrder: ISequence = { ...order, id: 'shop-order', prefix: 'WEB-', chann
 class StoreStub {
 	readonly permissions = new Set<PermissionsEnum>([PermissionsEnum.SEQUENCES_VIEW, PermissionsEnum.SEQUENCES_EDIT]);
 	readonly features = new Set(['FEATURE_BUSINESS_DOCUMENTS']);
-	readonly selectedOrganization$ = new BehaviorSubject<{ id: string } | null>({ id: 'org-1' });
+	readonly selectedOrganization$ = new BehaviorSubject<{ id: string } | null | undefined>({ id: 'org-1' });
 	readonly featureOrganizations$ = new BehaviorSubject<unknown[]>([]);
 	readonly featureTenant$ = new BehaviorSubject<unknown[]>([]);
 	readonly featureToggles$ = new BehaviorSubject<unknown[]>([]);
@@ -105,6 +105,15 @@ describe('NumberingPageComponent', () => {
 		const input = document.querySelector<HTMLInputElement>(selector)!;
 		input.value = value;
 		input.dispatchEvent(new Event('input'));
+		render();
+	}
+
+	/** Presses Escape and lets it go again, where the focus is. */
+	function escape(): void {
+		for (const event of ['keydown', 'keyup']) {
+			const target = document.activeElement ?? document.body;
+			target.dispatchEvent(new KeyboardEvent(event, { key: 'Escape', keyCode: 27, bubbles: true }));
+		}
 		render();
 	}
 
@@ -224,6 +233,45 @@ describe('NumberingPageComponent', () => {
 			expect(all('next-number')).toEqual(['INV-0001']);
 		});
 
+		it('waits, and says nothing about the feature, until the app has chosen an organization', () => {
+			store.features.clear();
+			store.selectedOrganization$.next(undefined);
+			open();
+			expect(find('loading')).not.toBeNull();
+		});
+
+		it('says so when there is no organization to choose, and asks the API for nothing', () => {
+			store.selectedOrganization$.next(null);
+			open();
+			http.expectNone(SEQUENCES);
+			expect(find('no-organization')).not.toBeNull();
+			expect(find('loading')).toBeNull();
+		});
+
+		it('says that it is off, organization or not', () => {
+			store.features.clear();
+			store.selectedOrganization$.next(null);
+			open();
+			expect(find('off')).not.toBeNull();
+			expect(find('loading')).toBeNull();
+		});
+
+		it('takes the list away with the organization, and drops an answer still on its way', () => {
+			openWith(order);
+			openDialog('edit', order);
+			press('cancel');
+			const late = http.expectOne(SEQUENCES);
+			store.selectedOrganization$.next(null);
+			render();
+			expect(late.cancelled).toBe(true);
+			expect(find('series')).toBeNull();
+			expect(find('no-organization')).not.toBeNull();
+
+			store.selectedOrganization$.next({ id: 'org-1' });
+			answerList([order]);
+			expect(all('next-number')).toEqual(['SO-000057']);
+		});
+
 		it('lists only the series of the selected organization, whatever the access token reaches', () => {
 			openWith(order, { ...order, id: 'other', organizationId: 'org-2', prefix: 'B-' });
 			expect(all('next-number')).toEqual(['SO-000057']);
@@ -336,10 +384,6 @@ describe('NumberingPageComponent', () => {
 		});
 
 		it('Escape closes the dialog, but not while it saves', () => {
-			const escape = () => {
-				document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', keyCode: 27 }));
-				render();
-			};
 			openWith(invoice);
 			openDialog('restart', invoice);
 			press('submit');
@@ -353,6 +397,23 @@ describe('NumberingPageComponent', () => {
 			escape();
 			expect(find('series-dialog')).toBeNull();
 			answerList([invoice]);
+		});
+
+		it('Escape closes the open list of restart settings first, and keeps what was typed', () => {
+			openWith(order);
+			openDialog('edit', order);
+			type('#series-prefix', 'SO-26-');
+			document.querySelector<HTMLElement>('#series-restarts button')!.click();
+			render();
+			expect(document.querySelector('nb-option-list')).not.toBeNull();
+
+			escape();
+			expect(document.querySelector('nb-option-list')).toBeNull();
+			expect(document.querySelector<HTMLInputElement>('#series-prefix')?.value).toBe('SO-26-');
+
+			escape();
+			expect(find('series-dialog')).toBeNull();
+			answerList([order]);
 		});
 
 		it('offers no restart for a series that never restarts', () => {

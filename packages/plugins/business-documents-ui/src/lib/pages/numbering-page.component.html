@@ -11,6 +11,11 @@
 			@case ('off') {
 				<p class="notice" data-test="off">{{ 'BUSINESS_DOCUMENTS.NUMBERING.OFF' | translate }}</p>
 			}
+			@case ('no-organization') {
+				<p class="notice" data-test="no-organization">
+					{{ 'BUSINESS_DOCUMENTS.NUMBERING.NO_ORGANIZATION' | translate }}
+				</p>
+			}
 			@case ('forbidden') {
 				<p class="notice" data-test="forbidden">{{ 'BUSINESS_DOCUMENTS.NUMBERING.FORBIDDEN' | translate }}</p>
 			}

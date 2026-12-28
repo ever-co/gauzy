@@ -122,6 +122,17 @@ describe('SeriesDialogComponent', () => {
 		expect(dialog.afterwards()).toEqual({ next: 'SO-000057', then: 'SO-000067' });
 	});
 
+	it('names the list of restart settings for a screen reader: a `label` does not reach the button inside it', () => {
+		open('edit');
+		const element: HTMLElement = fixture.nativeElement;
+		const list = element.querySelector('nb-select')!;
+		const named = (attribute: string) =>
+			element.querySelector(`#${list.getAttribute(attribute)}`)?.textContent?.trim();
+		expect(list.getAttribute('role')).toBe('group');
+		expect(named('aria-labelledby')).toBe('BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.RESTARTS');
+		expect(named('aria-describedby')).toBe('BUSINESS_DOCUMENTS.NUMBERING.RESTARTS_HINT');
+	});
+
 	it('says that a series switched off gives out no number', () => {
 		open('edit');
 		expect(find('off-afterwards')).toBeNull();

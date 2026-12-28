@@ -65,12 +65,14 @@
 							</p>
 						</div>
 						<div class="field">
-							<label class="label" for="series-restarts">{{
+							<label class="label" id="series-restarts-label">{{
 								'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.RESTARTS' | translate
 							}}</label>
 							<nb-select
 								fullWidth
 								id="series-restarts"
+								role="group"
+								aria-labelledby="series-restarts-label"
 								aria-describedby="series-restarts-hint"
 								formControlName="resetPolicy"
 							>

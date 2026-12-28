@@ -5223,6 +5223,7 @@
 			"FORBIDDEN": "U hebt geen toegang tot de nummerreeksen van deze organisatie",
 			"LOAD_FAILED": "De nummerreeksen konden niet worden geladen",
 			"NO_MATCH": "Geen sleutel begint met ‘{{ text }}’",
+			"NO_ORGANIZATION": "Er is geen organisatie geselecteerd. Kies er een in de koptekst om de nummerreeksen ervan te zien.",
 			"ONLY_ELSEWHERE": "Er zijn geen nummerreeksen om te tonen voor deze organisatie. Verwacht u er wel, kies dan in de koptekst een andere organisatie en daarna deze opnieuw.",
 			"EMPTY_TITLE": "Nog geen nummerreeksen",
 			"EMPTY_HINT": "Een reeks verschijnt hier zodra een functie haar documenten nummert, zoals bestellingen of retouren"

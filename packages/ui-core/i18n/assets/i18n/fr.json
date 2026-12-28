@@ -5224,6 +5224,7 @@
 			"FORBIDDEN": "Vous n’avez pas accès aux séries de numérotation de cette organisation",
 			"LOAD_FAILED": "Les séries de numérotation n’ont pas pu être chargées",
 			"NO_MATCH": "Aucune clé de série ne commence par « {{ text }} »",
+			"NO_ORGANIZATION": "Aucune organisation n’est sélectionnée. Sélectionnez-en une dans l’en-tête pour voir ses séries de numérotation.",
 			"ONLY_ELSEWHERE": "Aucune série de numérotation à afficher pour cette organisation. Si vous en attendez, sélectionnez une autre organisation dans l’en-tête, puis de nouveau celle-ci.",
 			"EMPTY_TITLE": "Aucune série de numérotation pour le moment",
 			"EMPTY_HINT": "Une série apparaît ici dès qu’une fonctionnalité numérote ses documents, comme les commandes ou les retours"

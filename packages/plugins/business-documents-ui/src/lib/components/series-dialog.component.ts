@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, Input, OnInit, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	DestroyRef,
+	DOCUMENT,
+	inject,
+	Input,
+	OnInit,
+	signal,
+	viewChild
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -7,13 +18,14 @@ import {
 	NbCardModule,
 	NbDialogRef,
 	NbInputModule,
+	NbSelectComponent,
 	NbSelectModule,
 	NbSpinnerModule,
 	NbToggleModule
 } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EMPTY, Observable } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { EMPTY, fromEvent, Observable } from 'rxjs';
+import { catchError, filter, finalize } from 'rxjs/operators';
 import { type ISequence, SequenceResetPolicy } from '@gauzy/contracts';
 import {
 	changesOf,
@@ -60,8 +72,6 @@ const SUBMIT_KEYS: Readonly<Record<SeriesAction, string>> = {
 @Component({
 	selector: 'ngx-numbering-series-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	// Escape closes through `cancel` (the page opens the dialog without Nebular's own closing).
-	host: { '(document:keyup.escape)': 'cancel()' },
 	imports: [
 		NbAlertModule,
 		NbButtonModule,
@@ -81,6 +91,9 @@ export class SeriesDialogComponent implements OnInit {
 	private readonly translate = inject(TranslateService);
 	private readonly ref = inject(NbDialogRef) as NbDialogRef<SeriesDialogComponent>;
 	private readonly destroyRef = inject(DestroyRef);
+
+	/** The list of restart settings (`edit`). */
+	private readonly restarts = viewChild(NbSelectComponent);
 
 	/** Set by the dialog service. */
 	@Input() series!: ISequence;
@@ -156,6 +169,17 @@ export class SeriesDialogComponent implements OnInit {
 		if (this.action === 'restart') return true;
 		return Object.keys(this.changes() ?? {}).length > 0;
 	});
+
+	constructor() {
+		// Escape closes the list of restart settings while that is open, and otherwise the dialog, through `cancel` (the
+		// page opens it without Nebular's own closing). Captured, because the list closes as soon as the key reaches it.
+		fromEvent<KeyboardEvent>(inject(DOCUMENT), 'keydown', { capture: true })
+			.pipe(
+				filter(({ key, repeat }) => key === 'Escape' && !repeat && !this.restarts()?.isOpen),
+				takeUntilDestroyed()
+			)
+			.subscribe(() => this.cancel());
+	}
 
 	protected get titleKey(): string {
 		return TITLE_KEYS[this.action];

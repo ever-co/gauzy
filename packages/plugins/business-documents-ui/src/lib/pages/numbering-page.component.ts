@@ -10,9 +10,9 @@ import {
 	NbSpinnerModule
 } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { combineLatest, EMPTY, merge, Subject } from 'rxjs';
-import { catchError, distinctUntilChanged, filter, map, switchMap, tap } from 'rxjs/operators';
-import { ID, ISequence, PermissionsEnum, SequenceResetPolicy } from '@gauzy/contracts';
+import { combineLatest, EMPTY, merge, Observable, Subject } from 'rxjs';
+import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
+import { ID, IOrganization, ISequence, PermissionsEnum, SequenceResetPolicy } from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { BUSINESS_DOCUMENTS_FEATURE } from '../business-documents-ui.constants';
 import { SeriesAction, SeriesDialogComponent } from '../components/series-dialog.component';
@@ -20,7 +20,7 @@ import { configurationOf, formatNumber, isRestartDue, nextValueOf, withKeyPrefix
 import { NumberingApiService } from '../services/numbering-api.service';
 
 /** What the page shows. */
-export type NumberingView = 'loading' | 'off' | 'forbidden' | 'error' | 'ready';
+export type NumberingView = 'loading' | 'off' | 'no-organization' | 'forbidden' | 'error' | 'ready';
 
 const NO_CHANNELS: ReadonlyMap<ID, string> = new Map();
 
@@ -85,26 +85,30 @@ export class NumberingPageComponent {
 	);
 
 	constructor() {
-		const { selectedOrganization$, featureOrganizations$, featureTenant$, featureToggles$ } = this.store;
+		const { featureOrganizations$, featureTenant$, featureToggles$ } = this.store;
+		/** `undefined` until the app has chosen one after a reload, `null` when there is none to choose. */
+		const organization$ = this.store.selectedOrganization$ as Observable<IOrganization | null | undefined>;
 
-		combineLatest([selectedOrganization$, featureOrganizations$, featureTenant$, featureToggles$])
+		combineLatest([organization$, featureOrganizations$, featureTenant$, featureToggles$])
 			.pipe(
-				filter(([organization]) => !!organization),
 				map(([organization]) => ({
-					organizationId: organization.id,
+					organizationId: organization && organization.id,
 					enabled: this.store.hasFeatureEnabled(BUSINESS_DOCUMENTS_FEATURE)
 				})),
 				distinctUntilChanged(
 					(one, other) => one.organizationId === other.organizationId && one.enabled === other.enabled
 				),
 				// Nothing of the organization before stays on screen, nor does an answer for it still on its way.
-				tap(({ enabled }) => {
+				tap(({ enabled, organizationId }) => {
 					this.series.set([]);
 					this.channelNames.set(NO_CHANNELS);
-					this.view.set(enabled ? 'loading' : 'off');
+					// The switches of an organization arrive with it, so nothing is said about them before.
+					if (organizationId === undefined) this.view.set('loading');
+					else if (!enabled) this.view.set('off');
+					else this.view.set(organizationId ? 'loading' : 'no-organization');
 				}),
 				switchMap(({ enabled, organizationId }) =>
-					enabled
+					enabled && organizationId
 						? merge(
 								this.load(organizationId, false),
 								this.reload$.pipe(switchMap(({ quiet }) => this.load(organizationId, quiet)))
