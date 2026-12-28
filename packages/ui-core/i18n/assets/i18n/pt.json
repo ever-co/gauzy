@@ -10066,5 +10066,282 @@
 		"YOU": "Você",
 		"OTHERS": "mais {{ count }}",
 		"FAILED": "A reação não foi salva."
+	},
+	"RETURNS": {
+		"TITLE": "Devoluções",
+		"LOADING": "A carregar",
+		"LIST": {
+			"EMPTY": "Ainda não há devoluções. Uma devolução aparece aqui quando um cliente pede para devolver artigos.",
+			"PROGRESS": "{{ received }} de {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Estado",
+			"ANY": "Qualquer estado",
+			"NO_MATCH": "Nada neste estado"
+		},
+		"PAGER": {
+			"LABEL": "Páginas",
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Aberta",
+			"REQUESTED": "Pedida",
+			"APPROVED": "Aprovada",
+			"PARTIALLY_RECEIVED": "Recebida em parte",
+			"RECEIVED": "Recebida",
+			"CLOSED": "Fechada",
+			"REJECTED": "Rejeitada",
+			"CANCELED": "Cancelada"
+		},
+		"FIELDS": {
+			"RETURN": "Devolução",
+			"CLAIM": "Reclamação",
+			"EXCHANGE": "Troca",
+			"STATE": "Estado",
+			"ORDER": "Encomenda",
+			"CUSTOMER": "Cliente",
+			"REASON": "Motivo",
+			"RECEIVED": "Recebido",
+			"REFUND": "Reembolso",
+			"LOCATION": "Local",
+			"EXPLANATION": "Explicação",
+			"NOTE": "Nota",
+			"REQUESTED_ON": "Pedida em",
+			"APPROVED_ON": "Aprovada em",
+			"RECEIVED_ON": "Recebida em",
+			"CANCELED_ON": "Cancelada em",
+			"CLOSED_ON": "Fechada em",
+			"CREATED_ON": "Criada em",
+			"ITEM": "Artigo",
+			"ASKED_BACK": "A devolver",
+			"RECEIVED_SOUND": "Chegou em bom estado",
+			"RECEIVED_DAMAGED": "Chegou danificado",
+			"OUTSTANDING": "Ainda esperado",
+			"PROBLEM": "Problema",
+			"ASKS_FOR": "Pede",
+			"QUANTITY": "Quantidade",
+			"UNIT_PRICE": "Preço unitário",
+			"GOING_OUT": "A enviar",
+			"COMING_BACK": "Volta com",
+			"DIFFERENCE": "Diferença de preço",
+			"BACKORDER": "Se não houver em stock",
+			"CODE": "Código",
+			"ACTIONS": "Ações"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Aprovar",
+				"TITLE": "Aprovar {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Rejeitar",
+				"TITLE": "Rejeitar {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Cancelar",
+				"TITLE": "Cancelar {{ number }}",
+				"CONFIRM": "Sim, cancelar"
+			},
+			"CLOSE": {
+				"BUTTON": "Fechar",
+				"TITLE": "Fechar {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Receber artigos",
+				"TITLE": "Receber artigos de {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Reembolsar",
+				"TITLE": "Reembolsar {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Criar envio de devolução",
+				"TITLE": "Envio de devolução de {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Todas as devoluções",
+			"ITEMS": "Artigos",
+			"ITEM_NUMBER": "Artigo {{ number }}",
+			"OPEN_CLAIM": "Abrir a reclamação",
+			"OPEN_EXCHANGE": "Abrir a troca",
+			"TRACKING": "Número de seguimento: {{ number }}.",
+			"LABEL": "Abrir a etiqueta de envio",
+			"APPROVE": {
+				"MESSAGE": "O cliente pode enviar os artigos de volta e pode recebê-los aqui.",
+				"DONE": "A devolução está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "Os artigos não são aceites de volta. Isto não pode ser anulado.",
+				"DONE": "A devolução está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "Os artigos já não são esperados. Isto não pode ser anulado.",
+				"DONE": "A devolução está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "Voltou tudo. Depois de fechar ainda é possível reembolsar.",
+				"MESSAGE_SHORT": "Não voltou tudo (em falta: {{ missing }}). Depois de fechar não se pode receber mais nada. Ainda é possível reembolsar.",
+				"DONE": "A devolução está fechada."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Conte o que chegou e escolha o que lhe acontece.",
+				"DONE": "Os artigos estão recebidos."
+			},
+			"REFUND": {
+				"MESSAGE": "O cliente recebe este valor de volta. É somado ao reembolso da devolução, agora {{ recorded }}.",
+				"DONE": "O reembolso está registado."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Isto cria o envio que lhe traz os artigos de volta.",
+				"DONE": "O envio de devolução está criado."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Valor",
+			"AMOUNT_REQUIRED": "Introduza um valor acima de zero, sem separadores de milhares",
+			"NOTE": "Nota (opcional)",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (opcional)",
+			"REASON_REQUIRED": "Introduza um motivo",
+			"BACK": "Voltar",
+			"WORKING": "A guardar…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Ainda esperado: {{ quantity }}",
+			"QUANTITY": "Chegou",
+			"GOODS": "O que lhe acontece",
+			"TOO_MANY": "Podem ser recebidos no máximo {{ quantity }}",
+			"NOT_A_QUANTITY": "Introduza uma quantidade, por exemplo 2",
+			"MIXED_HINT": "Se só uma parte de um artigo chegou danificada, receba primeiro o que está em bom estado e o danificado num segundo passo.",
+			"CHOOSE_LOCATION": "Escolha um local",
+			"LOCATION_REQUIRED": "Escolha onde os artigos chegaram",
+			"NO_LOCATION": "A devolução não indica nenhum local e não há nenhum que possa escolher. Pergunte a quem gere o inventário.",
+			"NOTHING_ARRIVED": "Introduza pelo menos um artigo que tenha chegado",
+			"ALL_RECEIVED": "Não se espera mais nada.",
+			"OUTCOME": {
+				"STOCK": "Voltar ao stock",
+				"WRITE_OFF": "Abater",
+				"DAMAGED": "Danificado"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Opção de envio",
+			"CHOOSE_OPTION": "Escolha uma opção",
+			"TO": "Volta para",
+			"TRACKING": "Número de seguimento (opcional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reclamações",
+			"ALL_CLAIMS": "Todas as reclamações",
+			"EMPTY": "Ainda não há reclamações. Uma reclamação aparece aqui quando um cliente comunica um problema com uma encomenda.",
+			"REPLACEMENT": "Enviado em substituição",
+			"REFUND_UNFINISHED": "O reembolso foi iniciado, mas não confirmado. Concluí-lo não paga duas vezes.",
+			"FINISH_REFUND": "Concluir reembolso",
+			"TYPE": {
+				"REFUND": "Reembolso",
+				"REPLACE": "Substituição"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Artigo em falta",
+				"WRONG_ITEM": "Artigo errado",
+				"PRODUCTION_FAILURE": "Defeito de fabrico",
+				"DAMAGED": "Danificado",
+				"OTHER": "Outro"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "O cliente recebe este valor de volta e a reclamação é fechada.",
+				"DONE": "A reclamação está aprovada e o reembolso registado."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "O cliente recebe uma substituição. Feche a reclamação quando ela for enviada.",
+				"DONE": "A reclamação está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "O cliente não recebe nada por esta reclamação. Isto não pode ser anulado.",
+				"DONE": "A reclamação está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "A reclamação é retirada. Isto não pode ser anulado.",
+				"DONE": "A reclamação está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "A substituição foi enviada e não falta fazer nada.",
+				"DONE": "A reclamação está fechada."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Trocas",
+			"ALL_EXCHANGES": "Todas as trocas",
+			"EMPTY": "Ainda não há trocas. Uma troca aparece aqui quando um cliente troca artigos por outros.",
+			"GOODS_OUT": "Artigos a enviar",
+			"NO_GOODS_OUT": "Ainda não há artigos indicados",
+			"NEEDS_ITEMS": "Pode ser aprovada quando indicar os artigos a enviar.",
+			"NEEDS_RETURN": "Pode ser aprovada quando estiver ligada à devolução que traz os artigos de volta.",
+			"BACKORDER_YES": "Enviar mais tarde",
+			"BACKORDER_NO": "Não esperar",
+			"DIFFERENCE": {
+				"UNKNOWN": "Conhecida após a aprovação",
+				"NONE": "Nenhuma",
+				"PAYS": "O cliente paga {{ amount }}",
+				"GETS_BACK": "O cliente recebe de volta {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "Isto calcula a diferença de preço. Cobrá-la ou devolvê-la é um passo à parte.",
+				"DONE": "A troca está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "Os artigos não são trocados. Isto não pode ser anulado.",
+				"DONE": "A troca está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "A troca é retirada. Isto não pode ser anulado.",
+				"DONE": "A troca está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "Os artigos voltaram, os novos foram enviados e não falta fazer nada.",
+				"DONE": "A troca está fechada."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Motivos de devolução",
+			"HINT": "Os motivos com que uma devolução pode ser registada. Um motivo inativo mantém-se nas devoluções que já o indicam.",
+			"ADD": "Adicionar motivo",
+			"EMPTY": "Ainda não há motivos. Comece pelos que os clientes dão mais vezes.",
+			"OFFERED": "Ativo",
+			"NOT_OFFERED": "Inativo",
+			"EDIT_ONE": "Editar {{ label }}",
+			"ACTIVATE_ONE": "Ativar {{ label }}",
+			"DEACTIVATE_ONE": "Desativar {{ label }}",
+			"ACTIVATED": "{{ label }}: agora ativo.",
+			"DEACTIVATED": "{{ label }}: agora inativo.",
+			"ADDED": "{{ label }}: adicionado.",
+			"SAVED": "{{ label }}: guardado.",
+			"DIALOG_ADD": "Adicionar motivo de devolução",
+			"DIALOG_EDIT": "Editar motivo de devolução",
+			"LABEL": "Nome",
+			"LABEL_REQUIRED": "Introduza um nome",
+			"CODE_REQUIRED": "Introduza um código",
+			"CODE_HINT": "Os relatórios agrupam as devoluções por este código. Não pode ser alterado depois.",
+			"PARENT": "Faz parte de",
+			"NO_PARENT": "Nenhum outro motivo",
+			"DESCRIPTION": "Descrição (opcional)"
+		},
+		"NOTICE": {
+			"OFF": "As devoluções estão desativadas aqui. Um administrador pode ativá-las em Funcionalidades, nas definições.",
+			"PERMISSION": "Não tem acesso a esta página. Peça-o a um administrador.",
+			"NOT_FOUND": "Este registo não existe na organização selecionada.",
+			"FAILED": "Não foi possível carregar."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Alguém alterou esta devolução entretanto. A página mostra agora o estado mais recente. Verifique-o e tente de novo.",
+			"IN_PROGRESS": "Esta alteração ainda está a ser feita. Aguarde um momento e tente de novo.",
+			"REFUND_PERMISSION": "Não tem permissão para fazer reembolsos. Peça-a a um administrador.",
+			"REFUND_UNAVAILABLE": "Os pagamentos não estão configurados aqui, por isso não foi devolvido dinheiro.",
+			"SHIPPING_UNAVAILABLE": "O envio não está configurado aqui, por isso não foi criado nenhum envio.",
+			"STOCK_UNAVAILABLE": "O inventário não está configurado aqui, por isso os artigos não foram recebidos.",
+			"NOT_SAVED": "A alteração não foi feita.",
+			"NO_ANSWER": "Não houve resposta, por isso a alteração pode ter sido feita ou não. Verifique antes de tentar de novo."
+		}
 	}
 }

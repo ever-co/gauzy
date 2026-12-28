@@ -7855,5 +7855,282 @@
 		"VERSION_1_2_0": {
 			"SUMMARY": "They name security incidents in the warranty and liability sections."
 		}
+	},
+	"RETURNS": {
+		"TITLE": "Returns",
+		"LOADING": "Loading",
+		"LIST": {
+			"EMPTY": "No returns yet. A return appears here when a customer asks to send goods back.",
+			"PROGRESS": "{{ received }} of {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "State",
+			"ANY": "Any state",
+			"NO_MATCH": "Nothing in this state"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Open",
+			"REQUESTED": "Requested",
+			"APPROVED": "Approved",
+			"PARTIALLY_RECEIVED": "Partly received",
+			"RECEIVED": "Received",
+			"CLOSED": "Closed",
+			"REJECTED": "Rejected",
+			"CANCELED": "Canceled"
+		},
+		"FIELDS": {
+			"RETURN": "Return",
+			"CLAIM": "Claim",
+			"EXCHANGE": "Exchange",
+			"STATE": "State",
+			"ORDER": "Order",
+			"CUSTOMER": "Customer",
+			"REASON": "Reason",
+			"RECEIVED": "Received",
+			"REFUND": "Refund",
+			"LOCATION": "Location",
+			"EXPLANATION": "Explanation",
+			"NOTE": "Note",
+			"REQUESTED_ON": "Requested on",
+			"APPROVED_ON": "Approved on",
+			"RECEIVED_ON": "Received on",
+			"CANCELED_ON": "Canceled on",
+			"CLOSED_ON": "Closed on",
+			"CREATED_ON": "Created on",
+			"ITEM": "Item",
+			"ASKED_BACK": "To come back",
+			"RECEIVED_SOUND": "Arrived sound",
+			"RECEIVED_DAMAGED": "Arrived damaged",
+			"OUTSTANDING": "Still expected",
+			"PROBLEM": "Problem",
+			"ASKS_FOR": "Asks for",
+			"QUANTITY": "Quantity",
+			"UNIT_PRICE": "Unit price",
+			"GOING_OUT": "Going out",
+			"COMING_BACK": "Comes back with",
+			"DIFFERENCE": "Price difference",
+			"BACKORDER": "When out of stock",
+			"CODE": "Code",
+			"ACTIONS": "Actions"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Approve",
+				"TITLE": "Approve {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Reject",
+				"TITLE": "Reject {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Cancel",
+				"TITLE": "Cancel {{ number }}",
+				"CONFIRM": "Yes, cancel it"
+			},
+			"CLOSE": {
+				"BUTTON": "Close",
+				"TITLE": "Close {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Receive goods",
+				"TITLE": "Receive goods of {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Refund",
+				"TITLE": "Refund {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Create return shipment",
+				"TITLE": "Return shipment for {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "All returns",
+			"ITEMS": "Items",
+			"ITEM_NUMBER": "Item {{ number }}",
+			"OPEN_CLAIM": "Open the claim",
+			"OPEN_EXCHANGE": "Open the exchange",
+			"TRACKING": "Tracking number: {{ number }}.",
+			"LABEL": "Open the shipping label",
+			"APPROVE": {
+				"MESSAGE": "The customer may send the goods back, and you can receive them here.",
+				"DONE": "The return is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The goods are not taken back. This cannot be undone.",
+				"DONE": "The return is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The goods are no longer expected. This cannot be undone.",
+				"DONE": "The return is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "Everything came back. A refund is still possible after closing.",
+				"MESSAGE_SHORT": "Not everything came back (missing: {{ missing }}). After closing, nothing more can be received. A refund is still possible.",
+				"DONE": "The return is closed."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Count what arrived and choose what happens to it.",
+				"DONE": "The goods are received."
+			},
+			"REFUND": {
+				"MESSAGE": "The customer gets this amount back. It is added to the refund on the return, now {{ recorded }}.",
+				"DONE": "The refund is recorded."
+			},
+			"SHIPPING": {
+				"MESSAGE": "This creates the shipment that brings the goods back to you.",
+				"DONE": "The return shipment is created."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Amount",
+			"AMOUNT_REQUIRED": "Enter an amount above zero, without thousands separators",
+			"NOTE": "Note (optional)",
+			"REASON": "Reason",
+			"REASON_OPTIONAL": "Reason (optional)",
+			"REASON_REQUIRED": "Enter a reason",
+			"BACK": "Go back",
+			"WORKING": "Saving…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Still expected: {{ quantity }}",
+			"QUANTITY": "Arrived",
+			"GOODS": "What happens to it",
+			"TOO_MANY": "At most {{ quantity }} can be received",
+			"NOT_A_QUANTITY": "Enter a quantity, such as 2",
+			"MIXED_HINT": "If only some of an item arrived damaged, receive the sound ones first and the damaged ones in a second step.",
+			"CHOOSE_LOCATION": "Choose a location",
+			"LOCATION_REQUIRED": "Choose where the goods arrived",
+			"NO_LOCATION": "The return names no location, and there is none for you to choose. Ask a colleague who manages the inventory.",
+			"NOTHING_ARRIVED": "Enter at least one item that arrived",
+			"ALL_RECEIVED": "Nothing more is expected.",
+			"OUTCOME": {
+				"STOCK": "Return to stock",
+				"WRITE_OFF": "Write off",
+				"DAMAGED": "Damaged"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Shipping option",
+			"CHOOSE_OPTION": "Choose an option",
+			"TO": "Goes back to",
+			"TRACKING": "Tracking number (optional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Claims",
+			"ALL_CLAIMS": "All claims",
+			"EMPTY": "No claims yet. A claim appears here when a customer reports a problem with an order.",
+			"REPLACEMENT": "Sent as a replacement",
+			"REFUND_UNFINISHED": "The refund was started but not confirmed. Finishing it does not pay twice.",
+			"FINISH_REFUND": "Finish refund",
+			"TYPE": {
+				"REFUND": "Money back",
+				"REPLACE": "Replacement"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Missing item",
+				"WRONG_ITEM": "Wrong item",
+				"PRODUCTION_FAILURE": "Production fault",
+				"DAMAGED": "Damaged",
+				"OTHER": "Other"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "The customer gets this amount back and the claim is closed.",
+				"DONE": "The claim is approved and the refund is recorded."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "The customer gets a replacement. Close the claim once it is sent.",
+				"DONE": "The claim is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The customer gets nothing for this claim. This cannot be undone.",
+				"DONE": "The claim is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The claim is withdrawn. This cannot be undone.",
+				"DONE": "The claim is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "The replacement is sent and nothing is left to do.",
+				"DONE": "The claim is closed."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Exchanges",
+			"ALL_EXCHANGES": "All exchanges",
+			"EMPTY": "No exchanges yet. An exchange appears here when a customer swaps goods for others.",
+			"GOODS_OUT": "Goods going out",
+			"NO_GOODS_OUT": "No goods listed yet",
+			"NEEDS_ITEMS": "It can be approved once it lists the goods going out.",
+			"NEEDS_RETURN": "It can be approved once it is linked to the return that brings the goods back.",
+			"BACKORDER_YES": "Send it later",
+			"BACKORDER_NO": "Do not wait for it",
+			"DIFFERENCE": {
+				"UNKNOWN": "Known once approved",
+				"NONE": "None",
+				"PAYS": "Customer pays {{ amount }}",
+				"GETS_BACK": "Customer gets back {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "This works out the price difference. Collecting it or paying it back is a separate step.",
+				"DONE": "The exchange is approved."
+			},
+			"REJECT": {
+				"MESSAGE": "The goods are not exchanged. This cannot be undone.",
+				"DONE": "The exchange is rejected."
+			},
+			"CANCEL": {
+				"MESSAGE": "The exchange is withdrawn. This cannot be undone.",
+				"DONE": "The exchange is canceled."
+			},
+			"CLOSE": {
+				"MESSAGE": "The goods came back, the new ones are sent, and nothing is left to do.",
+				"DONE": "The exchange is closed."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Return reasons",
+			"HINT": "The reasons a return can be filed under. An inactive reason stays on the returns that already name it.",
+			"ADD": "Add reason",
+			"EMPTY": "No reasons yet. Start with the ones customers give most often.",
+			"OFFERED": "Active",
+			"NOT_OFFERED": "Inactive",
+			"EDIT_ONE": "Edit {{ label }}",
+			"ACTIVATE_ONE": "Activate {{ label }}",
+			"DEACTIVATE_ONE": "Deactivate {{ label }}",
+			"ACTIVATED": "{{ label }}: now active.",
+			"DEACTIVATED": "{{ label }}: now inactive.",
+			"ADDED": "{{ label }}: added.",
+			"SAVED": "{{ label }}: saved.",
+			"DIALOG_ADD": "Add return reason",
+			"DIALOG_EDIT": "Edit return reason",
+			"LABEL": "Name",
+			"LABEL_REQUIRED": "Enter a name",
+			"CODE_REQUIRED": "Enter a code",
+			"CODE_HINT": "Reports group returns by this code. It cannot be changed later.",
+			"PARENT": "Part of",
+			"NO_PARENT": "No other reason",
+			"DESCRIPTION": "Description (optional)"
+		},
+		"NOTICE": {
+			"OFF": "Returns are switched off here. An administrator can switch them on under Features in the settings.",
+			"PERMISSION": "You do not have access to this page. Ask an administrator for it.",
+			"NOT_FOUND": "This record does not exist in the selected organization.",
+			"FAILED": "This could not be loaded."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Somebody changed this return in the meantime. The page now shows its latest state. Check it and try again.",
+			"IN_PROGRESS": "This change is still being made. Wait a moment and try again.",
+			"REFUND_PERMISSION": "You are not allowed to give refunds. Ask an administrator for that permission.",
+			"REFUND_UNAVAILABLE": "Payments are not set up here, so no money was given back.",
+			"SHIPPING_UNAVAILABLE": "Shipping is not set up here, so no shipment was created.",
+			"STOCK_UNAVAILABLE": "The inventory is not set up here, so the goods were not received.",
+			"NOT_SAVED": "The change was not made.",
+			"NO_ANSWER": "There was no answer, so the change may or may not have been made. Check before you try again."
+		}
 	}
 }
