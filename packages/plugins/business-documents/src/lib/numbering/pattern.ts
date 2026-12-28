@@ -43,8 +43,8 @@ export const NUMBER_COUNTER_KEY_MAX_LENGTH = 160;
 export const NUMBER_COUNTER_KEY_SEPARATOR = '@';
 
 /**
- * What stands for the counter in the key of a pattern with text after it. Fixed text holds no brace, so no other
- * pattern writes the same key.
+ * What stands for the counter in the key of a pattern with text after it. Fixed text holds no brace, and one in a short
+ * code or a fiscal year label is doubled in the key (see {@link inCounterKey}), so no other pattern writes the same key.
  */
 const COUNTER_MARK = '{#}';
 
@@ -345,6 +345,11 @@ export function resolveNumberPattern(pattern: string, context: INumberPatternCon
 	return { prefix: textOf(before), padding, suffix: textOf(after) };
 }
 
+/** Text around the counter as its key holds it: with each `{` doubled, it never reads as the counter's mark. */
+function inCounterKey(text: string): string {
+	return text.replace(/\{/g, '{{');
+}
+
 /**
  * The key of the counter a resolved pattern counts on: `<seriesKeyBase>@<prefix>`, the core sequence row of that name.
  *
@@ -356,8 +361,8 @@ export function resolveNumberPattern(pattern: string, context: INumberPatternCon
  * @throws RangeError when the key is longer than a number record stores.
  */
 export function numberCounterKey(seriesKeyBase: string, resolved: IResolvedNumberPattern): string {
-	const afterCounter = resolved.suffix ? `${COUNTER_MARK}${resolved.suffix}` : '';
-	const key = `${seriesKeyBase}${NUMBER_COUNTER_KEY_SEPARATOR}${resolved.prefix}${afterCounter}`;
+	const afterCounter = resolved.suffix ? `${COUNTER_MARK}${inCounterKey(resolved.suffix)}` : '';
+	const key = `${seriesKeyBase}${NUMBER_COUNTER_KEY_SEPARATOR}${inCounterKey(resolved.prefix)}${afterCounter}`;
 	if (key.length > NUMBER_COUNTER_KEY_MAX_LENGTH) {
 		throw new RangeError(
 			`The counter key "${key}" is ${key.length} characters long; it holds at most ${NUMBER_COUNTER_KEY_MAX_LENGTH}.`

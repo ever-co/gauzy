@@ -32,6 +32,11 @@ const TYPE_KEY_MAX_LENGTH = 64;
 
 const REQUIRED_ADAPTER_METHODS = ['snapshot', 'apply', 'perform'] as const;
 
+const SOURCE_CHECKS = ['sameParty', 'sameCurrency', 'priceTolerance', 'notBeforeSource'] as const;
+
+/** The parts of a registration that may be left out and hold members of their own. */
+const OPTIONAL_PARTS = ['returns', 'changeSet', 'totals', 'recurrence', 'counterpart', 'background'] as const;
+
 type Problems = string[];
 
 /** Whether a value is a text that says something. */
@@ -65,6 +70,16 @@ function flagProblems(member: string, value: unknown): Problems {
 	return typeof value === 'boolean' ? [] : [`${member} is neither true nor false`];
 }
 
+/** {@link flagProblems} for a member that may be left out. */
+function optionalFlagProblems(member: string, value: unknown): Problems {
+	return isLeftOut(value) ? [] : flagProblems(member, value);
+}
+
+/** A problem when a part that may be left out holds something that has no members. */
+function optionalPartProblems(member: string, value: unknown): Problems {
+	return isLeftOut(value) || typeof value === 'object' ? [] : [`${member} is not an object`];
+}
+
 function listProblems(member: string, value: unknown): Problems {
 	if (isLeftOut(value)) {
 		return [`${member} is missing`];
@@ -82,7 +97,8 @@ function optionalListProblems(member: string, value: unknown): Problems {
  * the checks of its items must not fail on it with a reason nobody can read.
  */
 function itemsOf<T>(value: T[] | null | undefined): T[] {
-	return Array.isArray(value) ? value : [];
+	// A copy without holes: a place nobody filled is an item that is missing, and flatMap skips it in a sparse list.
+	return Array.isArray(value) ? Array.from(value) : [];
 }
 
 /** A problem per item of a list that is no text. */
@@ -171,7 +187,12 @@ function sourceProblems({ sources }: IBusinessDocumentTypeRegistration): Problem
 				...optionalEnumProblems(`${at}.tolerance`, 'tolerance mode', source?.tolerance, DocumentToleranceMode),
 				...optionalEnumProblems(`${at}.merge`, 'merge policy', source?.merge, DocumentMergePolicy),
 				...optionalListProblems(`${at}.copy`, source?.copy),
-				...itemsOf(source?.copy).flatMap((part) => enumProblems(`${at}.copy`, 'part', part, DocumentCopyPart))
+				...itemsOf(source?.copy).flatMap((part) => enumProblems(`${at}.copy`, 'part', part, DocumentCopyPart)),
+				...optionalFlagProblems(`${at}.bulk`, source?.bulk),
+				...optionalPartProblems(`${at}.checks`, source?.checks),
+				...SOURCE_CHECKS.flatMap((check) =>
+					optionalFlagProblems(`${at}.checks.${check}`, source?.checks?.[check])
+				)
 			];
 		})
 	];
@@ -207,7 +228,8 @@ function changeSetProblems({ changeSet }: IBusinessDocumentTypeRegistration): Pr
 		...itemsOf(changeSet.fields).flatMap((field, index) => [
 			...textProblems(`changeSet.fields[${index}].path`, field?.path),
 			...textProblems(`changeSet.fields[${index}].labelKey`, field?.labelKey),
-			...enumProblems(`changeSet.fields[${index}].kind`, 'field kind', field?.kind, ChangeSetFieldKind)
+			...enumProblems(`changeSet.fields[${index}].kind`, 'field kind', field?.kind, ChangeSetFieldKind),
+			...optionalFlagProblems(`changeSet.fields[${index}].accounting`, field?.accounting)
 		]),
 		...listProblems('changeSet.lineFields', changeSet.lineFields),
 		...textItemProblems('changeSet.lineFields', changeSet.lineFields),
@@ -304,6 +326,13 @@ export function registrationProblems(registration: IBusinessDocumentTypeRegistra
 		...flagProblems('amendable', registration.amendable),
 		...flagProblems('closable', registration.closable),
 		...flagProblems('holdable', registration.holdable),
+		...optionalFlagProblems('preexisting', registration.preexisting),
+		...optionalFlagProblems('postingType', registration.postingType),
+		...OPTIONAL_PARTS.flatMap((part) => optionalPartProblems(part, registration[part])),
+		...optionalListProblems('partyTypes', registration.partyTypes),
+		...textItemProblems('partyTypes', registration.partyTypes),
+		...optionalListProblems('referenceFields', registration.referenceFields),
+		...textItemProblems('referenceFields', registration.referenceFields),
 		...stateProblems(registration),
 		...sourceProblems(registration),
 		...returnProblems(registration),

@@ -122,6 +122,14 @@ describe('number pattern', () => {
 			expect(counterOn('PO#26-{##}', '2026-07-01')).not.toBe(counterOn('PO{##}26-', '2026-07-01'));
 		});
 
+		it('never reads a short code as the counter of another pattern', () => {
+			const day = '2026-07-01';
+			const shortCode = resolveNumberPattern('{ORG}{#}', { day, organizationCode: 'A{#}B' });
+
+			expect(numberCounterKey('INVOICE', shortCode)).toBe('INVOICE@A{{#}B');
+			expect(numberCounterKey('INVOICE', resolveNumberPattern('A{#}B', { day }))).toBe('INVOICE@A{#}B');
+		});
+
 		it('keeps one counter while the resolved prefix stays the same', () => {
 			expect(counterOn('{YYYY}-{###}', '2026-01-01')).toBe(counterOn('{YYYY}-{###}', '2026-12-31'));
 			expect(counterOn('{FISCAL_YEAR}-{###}', '2026-07-01')).toBe(counterOn('{FISCAL_YEAR}-{###}', '2027-06-30'));

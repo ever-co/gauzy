@@ -53,6 +53,10 @@ function quotation(changes: object = {}): IBusinessDocumentTypeRegistration {
 function order(changes: object = {}): IBusinessDocumentTypeRegistration {
 	return quotation({
 		type: 'acme_order',
+		preexisting: true,
+		postingType: true,
+		partyTypes: ['CONTACT'],
+		referenceFields: ['quotationId'],
 		permissions: {
 			view: 'ACME_VIEW',
 			create: 'ACME_CREATE',
@@ -71,11 +75,12 @@ function order(changes: object = {}): IBusinessDocumentTypeRegistration {
 				tolerance: DocumentToleranceMode.APPLY,
 				merge: DocumentMergePolicy.BY_PARTY_CURRENCY,
 				bulk: true,
-				copy: [DocumentCopyPart.TERMS, DocumentCopyPart.NOTES]
+				copy: [DocumentCopyPart.TERMS, DocumentCopyPart.NOTES],
+				checks: { sameParty: true, notBeforeSource: false }
 			}
 		],
 		changeSet: {
-			fields: [{ path: 'notes', labelKey: 'ACME.NOTES', kind: ChangeSetFieldKind.FREE }],
+			fields: [{ path: 'notes', labelKey: 'ACME.NOTES', kind: ChangeSetFieldKind.FREE, accounting: false }],
 			lineFields: ['quantity'],
 			addLines: true,
 			removeLines: true,
@@ -168,6 +173,10 @@ describe('BusinessDocumentTypeRegistry', () => {
 
 	it('takes optional parts left out as null', () => {
 		const optional = {
+			preexisting: null,
+			postingType: null,
+			partyTypes: null,
+			referenceFields: null,
 			states: null,
 			sources: null,
 			returns: null,
@@ -269,6 +278,28 @@ describe('BusinessDocumentTypeRegistry', () => {
 		['changeSet.fields[0].path is missing', order(changeSet({ fields: [null] }))],
 		['totals.stages is not a list', order({ totals: { stages: 'LINES' } })],
 		['effects is not a list', order({ effects: 'STOCK' })],
+		['partyTypes is not a list', order({ partyTypes: 'CONTACT' })],
+		['partyTypes[0] is missing', order({ partyTypes: [''] })],
+		['referenceFields is not a list', order({ referenceFields: 'quotationId' })],
+		['referenceFields[0] is missing', order({ referenceFields: [null] })],
+		// A list with a place nobody filled.
+		['sources[0].from is missing', order({ sources: new Array(1) })],
+		// A part that holds no members, and an optional flag that is a text.
+		['returns is not an object', order({ returns: false })],
+		['changeSet is not an object', order({ changeSet: false })],
+		['totals is not an object', order({ totals: 0 })],
+		['recurrence is not an object', order({ recurrence: false })],
+		['counterpart is not an object', order({ counterpart: '' })],
+		['background is not an object', order({ background: 'ALWAYS' })],
+		['preexisting is neither true nor false', order({ preexisting: 'false' })],
+		['postingType is neither true nor false', order({ postingType: 'false' })],
+		['sources[0].bulk is neither true nor false', order(source({ bulk: 'false' }))],
+		['sources[0].checks is not an object', order(source({ checks: true }))],
+		['sources[0].checks.sameParty is neither', order(source({ checks: { sameParty: 'no' } }))],
+		[
+			'changeSet.fields[0].accounting is neither true nor false',
+			order(changeSet({ fields: [{ path: 'a', labelKey: 'A', kind: 'FREE', accounting: 'no' }] }))
+		],
 		['counterpart.type is missing', order({ counterpart: {} })],
 		['background.confirm is neither ALWAYS nor', order({ background: { confirm: { aboveLines: -1 } } })],
 		['background.cancel is neither ALWAYS nor', order({ background: { cancel: 'NEVER' } })],
