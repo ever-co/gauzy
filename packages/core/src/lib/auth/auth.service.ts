@@ -155,6 +155,7 @@ import {
 	narrowRolesToOAuthAppScopes
 } from './oauth-app-scope';
 import { proveAddressForSession, sessionProvesAddress } from './user-session/session-address-proof';
+import { isIssuedForCurrentPassword, passwordFingerprintOf } from './workspace-signin-password';
 import {
 	IUserSessionClaims,
 	keepSessionForRequest,
@@ -188,6 +189,7 @@ interface IWorkspaceSigninClaims {
 	email: string;
 	tenantId?: string | null;
 	holdsAddress?: boolean;
+	passwordFingerprint?: string;
 }
 
 @Injectable()
@@ -1133,6 +1135,8 @@ export class AuthService extends SocialAuthService {
 						try {
 							const newHash = await this.passwordHashService.hash(password);
 							await this.userService.changePassword(user.id, newHash);
+							// The workspace token issued below names the password as it is stored now
+							user.hash = newHash;
 						} catch (rehashError) {
 							this.logger.warn(`Failed to rehash password for user ${user.id}: ${rehashError.message}`);
 						}
@@ -1412,6 +1416,7 @@ export class AuthService extends SocialAuthService {
 				email: user.email,
 				tenantId: user.tenant ? user.tenantId : null,
 				code,
+				passwordFingerprint: passwordFingerprintOf(user),
 				...(holdsAddress && { holdsAddress })
 			},
 			{ expiresIn: `${environment.JWT_TOKEN_EXPIRATION_TIME}s` }
@@ -3033,6 +3038,10 @@ export class AuthService extends SocialAuthService {
 			// The magic code was already consumed by signinWorkspacesByMagicCode.
 			// The signed JWT is the proof of auth — verify identity and account status only.
 			const { user, employee } = await this.findSigninAccount(userId, payload.email, tenantId);
+
+			if (!isIssuedForCurrentPassword(payload.passwordFingerprint, user)) {
+				throw new UnauthorizedException();
+			}
 
 			// Two-factor authentication on: the first factor is proven (this token), and the session waits for a code
 			// (`POST /auth/two-factor/verify`), which issues it here with the same organization and team.
