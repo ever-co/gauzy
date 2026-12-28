@@ -1,37 +1,24 @@
+import type {
+	FormulaScalarKind,
+	FormulaType,
+	IFormulaListType,
+	IFormulaNullType,
+	IFormulaRecordType,
+	IFormulaScalarType
+} from '@gauzy/contracts';
+
 /**
- * The types a formula computes with.
- *
- * `number` is an exact decimal; `date` is a calendar day; `datetime` an instant in UTC; `duration` a length of time.
- * `null` is the type of the literal `null` alone: an empty value of any field keeps its field's type.
+ * The types a formula computes with, declared in `@gauzy/contracts` so that an API answer or an SDK names them without
+ * the engine.
  */
-
-/** The kinds of a single value. */
-export type FormulaScalarKind = 'number' | 'text' | 'boolean' | 'date' | 'datetime' | 'duration';
-
-/** A single value. */
-export interface IFormulaScalarType {
-	kind: FormulaScalarKind;
-}
-
-/** The type of the literal `null`. */
-export interface IFormulaNullType {
-	kind: 'null';
-}
-
-/** Several values of one type: a multi-value field, or one field read across the rows of a lines field. */
-export interface IFormulaListType {
-	kind: 'list';
-	element: FormulaType;
-}
-
-/** A record and its fields: the record a formula runs on, a referenced record, or a row of a lines field. */
-export interface IFormulaRecordType {
-	kind: 'record';
-	fields: Readonly<Record<string, FormulaType>>;
-}
-
-/** Any type a formula may compute with. */
-export type FormulaType = IFormulaScalarType | IFormulaNullType | IFormulaListType | IFormulaRecordType;
+export type {
+	FormulaScalarKind,
+	FormulaType,
+	IFormulaListType,
+	IFormulaNullType,
+	IFormulaRecordType,
+	IFormulaScalarType
+};
 
 /** The kinds of a single value, which a formula can compare and join into a text. */
 export const FORMULA_SCALAR_KINDS: readonly FormulaScalarKind[] = [
