@@ -346,7 +346,7 @@ describe('AddResourceLinkRecordTarget on PostgreSQL and MySQL, by its statements
 	const UP = {
 		postgres: [
 			`ALTER TABLE "resource_link" ALTER COLUMN "url" DROP NOT NULL`,
-			`ALTER TABLE "resource_link" ADD COLUMN "targetEntity" character varying(50)`,
+			`ALTER TABLE "resource_link" ADD COLUMN "targetEntity" character varying(64)`,
 			`ALTER TABLE "resource_link" ADD COLUMN "targetEntityId" uuid`,
 			`ALTER TABLE "resource_link" ADD COLUMN "role" character varying(32)`,
 			`ALTER TABLE "resource_link" ADD COLUMN "linkedBy" character varying(16)`,
@@ -356,7 +356,7 @@ describe('AddResourceLinkRecordTarget on PostgreSQL and MySQL, by its statements
 		// No filtered index: the key stays unique, and the rows without a target hold NULL in it.
 		mysql: [
 			`ALTER TABLE \`resource_link\` MODIFY COLUMN \`url\` text NULL`,
-			`ALTER TABLE \`resource_link\` ADD COLUMN \`targetEntity\` varchar(50) NULL`,
+			`ALTER TABLE \`resource_link\` ADD COLUMN \`targetEntity\` varchar(64) NULL`,
 			`ALTER TABLE \`resource_link\` ADD COLUMN \`targetEntityId\` varchar(36) NULL`,
 			`ALTER TABLE \`resource_link\` ADD COLUMN \`role\` varchar(32) NULL`,
 			`ALTER TABLE \`resource_link\` ADD COLUMN \`linkedBy\` varchar(16) NULL`,

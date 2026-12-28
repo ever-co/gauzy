@@ -15,8 +15,8 @@ import {
 } from '../core/decorators/entity';
 import { MikroOrmResourceLinkRepository } from './repository/mikro-orm-resource-link.repository';
 
-/** The longest record type key and role a link to a record can hold. */
-export const RECORD_LINK_TYPE_MAX_LENGTH = 50;
+/** The longest record type key (as the record type registry takes them) and role a link to a record can hold. */
+export const RECORD_LINK_TYPE_MAX_LENGTH = 64;
 export const RECORD_LINK_ROLE_MAX_LENGTH = 32;
 
 /**

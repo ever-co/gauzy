@@ -99,9 +99,11 @@
   answering only rows with a `url`. Files:
   `packages/core/src/lib/database/migrations/1791000201500-AddResourceLinkRecordTarget.ts`,
   `packages/core/src/lib/resource-link/resource-link.entity.ts`,
-  `packages/core/src/lib/resource-link/resource-link.service.ts`. Test:
-  `packages/core/src/lib/resource-link/resource-link.record-target.spec.ts`: migration twice is a no-op on
-  the three dialects; a link to a record the viewer cannot read is hidden; existing URL links unchanged.
+  `packages/core/src/lib/resource-link/resource-link.service.ts`. Tests:
+  `packages/core/src/lib/database/resource-link-record-target-migration.spec.ts`: migration twice is a no-op, on a real
+  SQLite database and by the statements issued for PostgreSQL and MySQL;
+  `packages/core/src/lib/resource-link/resource-link.record-target.spec.ts`: a link to a record the viewer cannot read
+  is hidden; existing URL links unchanged.
 
 ## Phase 2 — Services, endpoints, events
 

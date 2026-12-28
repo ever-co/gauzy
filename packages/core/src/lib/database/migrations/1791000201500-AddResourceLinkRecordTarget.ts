@@ -18,7 +18,7 @@ const TABLE = 'resource_link';
 
 /** The columns this migration adds, all empty on the links that exist. */
 const COLUMNS: Array<[string, MigrationColumnType]> = [
-	['targetEntity', { postgres: 'character varying(50)', mysql: 'varchar(50) NULL', sqlite: 'varchar(50)' }],
+	['targetEntity', { postgres: 'character varying(64)', mysql: 'varchar(64) NULL', sqlite: 'varchar(64)' }],
 	['targetEntityId', { postgres: 'uuid', mysql: 'varchar(36) NULL', sqlite: 'varchar' }],
 	['role', { postgres: 'character varying(32)', mysql: 'varchar(32) NULL', sqlite: 'varchar(32)' }],
 	['linkedBy', { postgres: 'character varying(16)', mysql: 'varchar(16) NULL', sqlite: 'varchar(16)' }]

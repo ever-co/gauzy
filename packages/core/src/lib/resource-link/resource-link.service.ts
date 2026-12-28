@@ -305,6 +305,9 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 	 * any two records of the tenant, also without a signed-in user when it states the tenant. Whether the caller may
 	 * make links at all is for the calling feature to check.
 	 *
+	 * A background job calls this, and {@link unlink}, inside `runInMikroOrmContext`, as it does every service: only a
+	 * request brings a MikroORM context of its own.
+	 *
 	 * @param input The two records, how they are linked and who links them.
 	 * @returns The link.
 	 * @throws BadRequestException when the input is not a link between two records, or a person links records of a type

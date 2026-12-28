@@ -10,6 +10,7 @@ import {
 	PermissionsEnum,
 	RecordLinkDirectionEnum,
 	RecordLinkedByEnum,
+	RecordTypeScopeEnum,
 	RolesEnum
 } from '@gauzy/contracts';
 
@@ -61,9 +62,8 @@ describe('Links between two records', () => {
 	const recordReader = (em = orm.em.fork(), registry = new loaded.RecordTypeRegistry()) =>
 		new loaded.RecordReaderService(registry, dataSource, { em, getMetadata: () => orm.getMetadata() });
 
-	/** The service of one request: MikroORM reads and writes through a context of its own. */
-	const service = () => {
-		const em = orm.em.fork();
+	/** The service of one request: MikroORM reads and writes through a context of its own, unless one is given. */
+	const service = (em = orm.em.fork()) => {
 		const links = new loaded.ResourceLinkService(
 			new loaded.TypeOrmResourceLinkRepository(dataSource.getRepository(loaded.ResourceLink)),
 			new loaded.MikroOrmResourceLinkRepository(em, loaded.ResourceLink),
@@ -137,6 +137,22 @@ describe('Links between two records', () => {
 		jest.spyOn(context, 'currentEmployeeId').mockReturnValue(null);
 	};
 
+	const runInJobContext = (work: () => Promise<any>) => loaded.runInMikroOrmContext(orm, work);
+
+	/**
+	 * Runs a background job as the API does: the service holds the global entity manager, which MikroORM refuses
+	 * outside a context (these tests allow it everywhere else).
+	 */
+	const inBackground = async (job: (links: any) => Promise<unknown>) => {
+		signOut();
+		orm.config.set('allowGlobalContext', false);
+		try {
+			return await job(service(orm.em as never));
+		} finally {
+			orm.config.set('allowGlobalContext', true);
+		}
+	};
+
 	/** What a record's links answer, without what differs per run. */
 	const seenFrom = async (recordId: string, direction?: RecordLinkDirectionEnum) =>
 		(await service().linksOf(ref(recordId), { direction })).map((link: IRecordLinkView) => [
@@ -169,6 +185,7 @@ describe('Links between two records', () => {
 				ResourceLink,
 				RequestContext: require('../core/context/request-context').RequestContext,
 				ResourceLinkService: require('./resource-link.service').ResourceLinkService,
+				runInMikroOrmContext: require('../core/context/mikro-orm-context').runInMikroOrmContext,
 				...require('./repository/type-orm-resource-link.repository'),
 				...require('./repository/mikro-orm-resource-link.repository'),
 				...require('../record-type/record-reader.service'),
@@ -331,6 +348,33 @@ describe('Links between two records', () => {
 				expect(await rows()).toEqual([]);
 			});
 
+			it('links to a record whose type has the longest key a plugin can register', async () => {
+				const longest = `T${ormType === 'typeorm' ? 'a' : 'b'}`.padEnd(64, 'x');
+				loaded.registerRecordTypes([
+					{
+						key: longest,
+						entity: OrganizationContact,
+						labels: { singular: 'Partner', plural: 'Partners' },
+						scope: RecordTypeScopeEnum.ORGANIZATION,
+						permissions: { view: [], edit: [] }
+					}
+				]);
+				const [offer, acme] = [await task('Prepare the offer'), await contact('Acme')];
+
+				const link = await service().link({
+					source: ref(offer),
+					target: ref(acme, longest),
+					linkedBy: RecordLinkedByEnum.SYSTEM
+				});
+
+				expect(link.target).toEqual(ref(acme, longest));
+				expect(
+					dataSource.getMetadata(loaded.ResourceLink).findColumnWithPropertyName('targetEntity')
+				).toMatchObject({
+					length: '64'
+				});
+			});
+
 			it('refuses what is no link between two records', async () => {
 				const [offer, order] = [await task('Prepare the offer'), await task('Ship the order')];
 				const [source, target] = [ref(offer), ref(order)];
@@ -345,6 +389,29 @@ describe('Links between two records', () => {
 				);
 				await expect(service().link({ source, target: ref('not-an-id') })).rejects.toMatchObject(NOT_FOUND);
 				expect(await rows()).toEqual([]);
+			});
+
+			it('links and unlinks from a background job, in the context the job opens', async () => {
+				const [offer, order] = [await task('Prepare the offer'), await task('Ship the order')];
+				const input = {
+					source: ref(offer),
+					target: ref(order),
+					linkedBy: RecordLinkedByEnum.SYSTEM,
+					tenantId: TENANT
+				};
+
+				await inBackground(async (links) => {
+					if (ormType === 'mikro-orm') {
+						await expect(links.link(input)).rejects.toThrow('global EntityManager');
+					}
+					const link = await runInJobContext(() => links.link(input));
+					expect(await rows()).toEqual([expect.objectContaining({ id: link.id, linkedBy: 'SYSTEM' })]);
+
+					await runInJobContext(() =>
+						links.unlink(link.id, { unlinkedBy: RecordLinkedByEnum.SYSTEM, tenantId: TENANT })
+					);
+					expect(await rows()).toEqual([]);
+				});
 			});
 
 			it('links any two records of the tenant for the platform’s own work, without a signed-in user', async () => {
