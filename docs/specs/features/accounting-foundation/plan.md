@@ -313,9 +313,9 @@ per-organization lock (PostgreSQL advisory lock, MySQL `GET_LOCK`, in-process on
 ## 9. Security & Permissions
 
 New permission values in `accounting.permissions.ts` (`PluginPermissionContribution`, group `GENERAL`), granted to
-`SUPER_ADMIN` and `ADMIN` through each contribution's `defaultFor` (no seed migration). `defaultFor` reaches new tenants only and the permission
-reload reads the platform's own defaults: existing tenants get the grants from a grant step (the core
-`grantDefaultRolePermissions`) that ships with the first route checking one of these keys:
+`SUPER_ADMIN` and `ADMIN` through each contribution's `defaultFor` (no seed migration). `defaultFor` reaches new
+tenants only, and the permission reload reads the platform's own defaults: existing tenants get the grants from a grant
+step (the core `grantDefaultRolePermissions`) that ships with the first route checking one of these keys:
 
 `ACCOUNTING_CHART_VIEW`, `ACCOUNTING_CHART_EDIT`, `ACCOUNTING_CHART_IMPORT`, `ACCOUNTING_CHART_MERGE`,
 `ACCOUNTING_SETTINGS_EDIT`, `ACCOUNTING_FISCAL_YEAR_VIEW`, `ACCOUNTING_FISCAL_YEAR_EDIT`,
