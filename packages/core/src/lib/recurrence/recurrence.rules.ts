@@ -4,6 +4,15 @@ import {
 	RECURRENCE_LAST_DAY_OF_MONTH,
 	RecurrenceFrequency
 } from '@gauzy/contracts';
+import {
+	ICalendarMonth,
+	listedWeekdayIndexUpTo,
+	listedWeekdayOffset,
+	mayMissWeekdayOfMonth,
+	weekdayOfMonthIn,
+	weekdayOfUtc,
+	weekdayRuleProblem
+} from './recurrence-weekday.rules';
 
 /**
  * The rules of a recurrence, on calendar days (`YYYY-MM-DD`) of the organization's time zone. A day is not an
@@ -11,11 +20,20 @@ import {
  *
  * Occurrence `n` is counted from `startOn` each time, never from the occurrence before it, so a monthly
  * recurrence started on the 31st falls on the 28th, 29th, 30th or 31st its month has and never drifts.
+ *
+ * A skipped day (`skipDates`) keeps its rank, so it counts towards `maxOccurrences`: the lists leave it out,
+ * the functions that answer one rank or one period do not look at it.
  */
 
 const DAY_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MONTHS_PER_YEAR = 12;
+
+/** Every month has at least this many days, so a day of the month up to it is never missing. */
+const SHORTEST_MONTH_DAYS = 28;
+
+/** The last year a day key can name. */
+const LAST_YEAR = 9999;
 
 const DAYS_PER_STEP: Readonly<Partial<Record<RecurrenceFrequency, number>>> = {
 	[RecurrenceFrequency.DAILY]: 1,
@@ -72,14 +90,23 @@ function daysInMonth(year: number, monthIndex: number): number {
 	return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
 
-/** A day of the month `months` months after the month of `dayKey`, chosen by `dayOf(daysInThatMonth)`. */
-function dayOfShiftedMonth(dayKey: string, months: number, dayOf: (monthLength: number) => number): string {
-	const [year, month] = dayKey.split('-').map(Number);
-	const monthIndex = year * MONTHS_PER_YEAR + (month - 1) + months;
-	const targetYear = Math.floor(monthIndex / MONTHS_PER_YEAR);
-	const targetMonth = monthIndex % MONTHS_PER_YEAR;
-	const monthLength = daysInMonth(targetYear, targetMonth);
-	return dayKeyOfUtc(Date.UTC(targetYear, targetMonth, dayOf(monthLength)));
+/** The month `months` months after the month of `dayKey`. */
+function monthAfter(dayKey: string, months: number): ICalendarMonth {
+	const [startYear, startMonth] = dayKey.split('-').map(Number);
+	const monthCount = startYear * MONTHS_PER_YEAR + (startMonth - 1) + months;
+	const year = Math.floor(monthCount / MONTHS_PER_YEAR);
+	const monthIndex = monthCount % MONTHS_PER_YEAR;
+	return { year, monthIndex, length: daysInMonth(year, monthIndex) };
+}
+
+/** The day key of a day of a month. */
+function dayKeyIn(month: ICalendarMonth, day: number): string {
+	return dayKeyOfUtc(Date.UTC(month.year, month.monthIndex, day));
+}
+
+/** The number of a day in its month. */
+function dayOfMonthOf(dayKey: string): number {
+	return Number(dayKey.split('-')[2]);
 }
 
 /**
@@ -87,8 +114,8 @@ function dayOfShiftedMonth(dayKey: string, months: number, dayOf: (monthLength: 
  * is 2026-02-28.
  */
 export function addMonthsToDay(dayKey: string, months: number): string {
-	const day = Number(dayKey.split('-')[2]);
-	return dayOfShiftedMonth(dayKey, months, (monthLength) => Math.min(day, monthLength));
+	const month = monthAfter(dayKey, months);
+	return dayKeyIn(month, Math.min(dayOfMonthOf(dayKey), month.length));
 }
 
 /** What is wrong with a rule, or `null` when every occurrence of it can be counted. */
@@ -125,37 +152,59 @@ export function recurrenceRuleProblem(rule: IRecurrenceRule): string | null {
 			return `The number of occurrences is a whole number from 0: ${String(maxOccurrences)}.`;
 		}
 	}
-	return null;
+	const skipDates = rule.skipDates;
+	if (isStated(skipDates) && !(Array.isArray(skipDates) && skipDates.every(isRealDay))) {
+		return `A skipped day is not a day: ${String(skipDates)}.`;
+	}
+	return weekdayRuleProblem(rule);
 }
 
-function assertRule(rule: IRecurrenceRule): void {
+/** Refuses a rule that cannot be counted, with a RangeError that says why (see {@link recurrenceRuleProblem}). */
+export function assertRecurrenceRule(rule: IRecurrenceRule): void {
 	const problem = recurrenceRuleProblem(rule);
 	if (problem) {
 		throw new RangeError(problem);
 	}
 }
 
-/** The day of the month a month-based rule lands on, in a month of `monthLength` days. */
-function ruleDayIn(rule: IRecurrenceRule, monthLength: number): number {
-	const dayOfMonth = rule.dayOfMonth;
-	if (dayOfMonth === RECURRENCE_LAST_DAY_OF_MONTH) {
-		return monthLength;
-	}
-	if (!isStated(dayOfMonth)) {
-		return Math.min(Number(rule.startOn.split('-')[2]), monthLength);
-	}
-	return Math.min(dayOfMonth, monthLength);
+/** How many months one step of a month-based rule takes; `null` for a rule that counts days or weeks. */
+export function monthsPerRecurrenceStep(rule: IRecurrenceRule): number | null {
+	const monthsPerStep = MONTHS_PER_STEP[rule.frequency];
+	return monthsPerStep === undefined ? null : monthsPerStep * (rule.interval ?? 1);
 }
 
-/** The `k`-th step of the rule counted from the month of `startOn`, ignoring its start, end and count. */
-function stepDay(rule: IRecurrenceRule, k: number): string {
-	const interval = rule.interval ?? 1;
-	const daysPerStep = DAYS_PER_STEP[rule.frequency];
-	if (daysPerStep !== undefined) {
-		return addDaysToDay(rule.startOn, k * interval * daysPerStep);
+/** The day of the month a month-based rule asks for: a number, or -1 for the last day. */
+export function recurrenceDayOfMonth(rule: IRecurrenceRule): number {
+	return rule.dayOfMonth ?? dayOfMonthOf(rule.startOn);
+}
+
+/** The day of the month a month-based rule lands on in `month`, or `null` when it leaves the month out. */
+function ruleDayIn(rule: IRecurrenceRule, month: ICalendarMonth): number | null {
+	if (isStated(rule.weekdayOfMonth)) {
+		return weekdayOfMonthIn(month, rule.weekdayOfMonth);
 	}
-	const months = k * interval * MONTHS_PER_STEP[rule.frequency];
-	return dayOfShiftedMonth(rule.startOn, months, (monthLength) => ruleDayIn(rule, monthLength));
+	const dayOfMonth = recurrenceDayOfMonth(rule);
+	if (dayOfMonth === RECURRENCE_LAST_DAY_OF_MONTH) {
+		return month.length;
+	}
+	if (rule.skipMissingDay && dayOfMonth > month.length) {
+		return null;
+	}
+	return Math.min(dayOfMonth, month.length);
+}
+
+/**
+ * The `k`-th step of the rule counted from the month of `startOn`, ignoring its start, end and count; `null` when
+ * the month of the step is left out.
+ */
+function stepDay(rule: IRecurrenceRule, k: number): string | null {
+	const monthsPerStep = monthsPerRecurrenceStep(rule);
+	if (monthsPerStep === null) {
+		return addDaysToDay(rule.startOn, k * (rule.interval ?? 1) * DAYS_PER_STEP[rule.frequency]);
+	}
+	const month = monthAfter(rule.startOn, k * monthsPerStep);
+	const day = ruleDayIn(rule, month);
+	return day === null ? null : dayKeyIn(month, day);
 }
 
 /**
@@ -169,9 +218,60 @@ function leadingSteps(rule: IRecurrenceRule): number {
 	return 0;
 }
 
-/** The day of occurrence `index`, ignoring the rule's end day and count. */
-function unboundedOccurrence(rule: IRecurrenceRule, index: number): string {
-	return stepDay(rule, index + leadingSteps(rule));
+/** Whether the rule may leave a month out, so that its occurrences are not one per step. */
+function mayLeaveMonthsOut(rule: IRecurrenceRule): boolean {
+	if (monthsPerRecurrenceStep(rule) === null) {
+		return false;
+	}
+	if (isStated(rule.weekdayOfMonth)) {
+		return mayMissWeekdayOfMonth(rule.weekdayOfMonth);
+	}
+	return !!rule.skipMissingDay && recurrenceDayOfMonth(rule) > SHORTEST_MONTH_DAYS;
+}
+
+/**
+ * The days of a rule that may leave months out, found month by month. A rule whose day never comes, such as every
+ * 30 February, ends with the last year and has none.
+ */
+function* daysOfMonthsWithTheDay(rule: IRecurrenceRule): Generator<string> {
+	const monthsPerStep = monthsPerRecurrenceStep(rule);
+	for (let k = 0; monthAfter(rule.startOn, k * monthsPerStep).year <= LAST_YEAR; k += 1) {
+		const day = stepDay(rule, k);
+		if (day !== null && day >= rule.startOn) {
+			yield day;
+		}
+	}
+}
+
+/** The days of the rule from rank `firstIndex` on, ignoring its end day, its count and its skipped days. */
+function* unboundedOccurrencesFrom(rule: IRecurrenceRule, firstIndex: number): Generator<string> {
+	if (mayLeaveMonthsOut(rule)) {
+		let index = 0;
+		for (const day of daysOfMonthsWithTheDay(rule)) {
+			if (index >= firstIndex) {
+				yield day;
+			}
+			index += 1;
+		}
+		return;
+	}
+	const isWeekdayList = isStated(rule.weekdays);
+	const startWeekday = weekdayOfUtc(utcOf(rule.startOn));
+	const stepsBefore = isWeekdayList ? 0 : leadingSteps(rule);
+	for (let index = firstIndex; ; index += 1) {
+		yield isWeekdayList
+			? addDaysToDay(rule.startOn, listedWeekdayOffset(rule, startWeekday, index))
+			: stepDay(rule, index + stepsBefore);
+	}
+}
+
+/** The day of occurrence `index`, ignoring the rule's end day and count; `null` when the rule never comes to it. */
+function unboundedOccurrence(rule: IRecurrenceRule, index: number): string | null {
+	if (index < 0 && mayLeaveMonthsOut(rule)) {
+		return null;
+	}
+	const next = unboundedOccurrencesFrom(rule, index).next();
+	return next.done ? null : next.value;
 }
 
 /** Whether occurrence `index` on `day` is within the rule's count and end day. */
@@ -185,19 +285,32 @@ function isWithinLimits(rule: IRecurrenceRule, index: number, day: string): bool
 
 /**
  * The day of occurrence `index` (0 for the first), or `null` when the rule's end day or count is reached before it.
+ * A skipped day keeps its rank, so it is answered here.
  *
  * @throws RangeError when the rule cannot be counted (see {@link recurrenceRuleProblem}).
  */
 export function occurrenceAt(rule: IRecurrenceRule, index: number): string | null {
-	assertRule(rule);
+	assertRecurrenceRule(rule);
 	if (index < 0) {
 		return null;
 	}
 	const day = unboundedOccurrence(rule, index);
-	if (!isWithinLimits(rule, index, day)) {
+	if (day === null || !isWithinLimits(rule, index, day)) {
 		return null;
 	}
 	return day;
+}
+
+/** The rank of the last occurrence on or before `day` of a rule that may leave months out. */
+function lastIndexMonthByMonth(rule: IRecurrenceRule, day: string): number {
+	let index = -1;
+	for (const occurrence of daysOfMonthsWithTheDay(rule)) {
+		if (occurrence > day) {
+			break;
+		}
+		index += 1;
+	}
+	return index;
 }
 
 /**
@@ -207,7 +320,13 @@ export function occurrenceAt(rule: IRecurrenceRule, index: number): string | nul
  * @throws RangeError when the rule cannot be counted.
  */
 export function lastOccurrenceIndexOnOrBefore(rule: IRecurrenceRule, day: string): number {
-	assertRule(rule);
+	assertRecurrenceRule(rule);
+	if (isStated(rule.weekdays)) {
+		return listedWeekdayIndexUpTo(rule, weekdayOfUtc(utcOf(rule.startOn)), daysBetween(rule.startOn, day));
+	}
+	if (mayLeaveMonthsOut(rule)) {
+		return lastIndexMonthByMonth(rule, day);
+	}
 	const first = unboundedOccurrence(rule, 0);
 	if (day < first) {
 		return -1;
@@ -231,38 +350,60 @@ export function lastOccurrenceIndexOnOrBefore(rule: IRecurrenceRule, day: string
 	return index;
 }
 
+/** Whether a day is after the last year a day key can name: it is written `+010000-01-01` and sorts first. */
+function isPastLastYear(day: string): boolean {
+	return day.startsWith('+');
+}
+
+/** The occurrences from rank `firstIndex` on, within the rule's end day and count, without its skipped days. */
+function* occurrencesFrom(rule: IRecurrenceRule, firstIndex: number): Generator<string> {
+	const skippedDays = new Set(rule.skipDates ?? []);
+	let index = firstIndex;
+	for (const day of unboundedOccurrencesFrom(rule, firstIndex)) {
+		if (!isWithinLimits(rule, index, day) || isPastLastYear(day)) {
+			return;
+		}
+		if (!skippedDays.has(day)) {
+			yield day;
+		}
+		index += 1;
+	}
+}
+
 /**
- * The occurrences from `fromDay` to `toDay`, both included, within the rule's end day and count.
+ * The occurrences from `fromDay` to `toDay`, both included, within the rule's end day and count, without its
+ * skipped days.
  *
  * @throws RangeError when the rule cannot be counted.
  */
 export function occurrencesBetween(rule: IRecurrenceRule, fromDay: string, toDay: string): string[] {
 	const days: string[] = [];
-	let index = Math.max(lastOccurrenceIndexOnOrBefore(rule, addDaysToDay(fromDay, -1)) + 1, 0);
-	let day = occurrenceAt(rule, index);
-	while (day !== null && day <= toDay) {
+	const firstIndex = lastOccurrenceIndexOnOrBefore(rule, addDaysToDay(fromDay, -1)) + 1;
+	for (const day of occurrencesFrom(rule, firstIndex)) {
+		if (day > toDay) {
+			break;
+		}
 		days.push(day);
-		index += 1;
-		day = occurrenceAt(rule, index);
 	}
 	return days;
 }
 
 /**
- * The next `count` occurrences after `afterDay`, within the rule's end day and count: what a preview shows.
+ * The next `count` occurrences after `afterDay`, within the rule's end day and count and without its skipped days:
+ * what a preview shows.
  *
  * @throws RangeError when the rule cannot be counted.
  */
 export function nextOccurrences(rule: IRecurrenceRule, afterDay: string, count: number): string[] {
 	const days: string[] = [];
-	let index = Math.max(lastOccurrenceIndexOnOrBefore(rule, afterDay) + 1, 0);
+	const firstIndex = lastOccurrenceIndexOnOrBefore(rule, afterDay) + 1;
+	const following = occurrencesFrom(rule, firstIndex);
 	while (days.length < count) {
-		const day = occurrenceAt(rule, index);
-		if (day === null) {
+		const next = following.next();
+		if (next.done) {
 			break;
 		}
-		days.push(day);
-		index += 1;
+		days.push(next.value);
 	}
 	return days;
 }
@@ -272,11 +413,14 @@ export function nextOccurrences(rule: IRecurrenceRule, afterDay: string, count: 
  * day and count of the rule bound occurrences, not periods: the last period still ends where the next step would
  * have started.
  *
- * @throws RangeError when the rule cannot be counted.
+ * @throws RangeError when the rule cannot be counted, or never comes to the occurrence or to the one after it.
  */
 export function recurrencePeriodAt(rule: IRecurrenceRule, index: number): IRecurrencePeriod {
-	assertRule(rule);
+	assertRecurrenceRule(rule);
 	const startDay = unboundedOccurrence(rule, index);
 	const runDay = unboundedOccurrence(rule, index + 1);
+	if (startDay === null || runDay === null) {
+		throw new RangeError(`The recurrence never comes to the period of occurrence ${index}.`);
+	}
 	return { index, startDay, endDay: addDaysToDay(runDay, -1), runDay };
 }
