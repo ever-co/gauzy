@@ -1,4 +1,6 @@
-/** PDFs of a few kilobytes that show one page or one line of text many times. */
+import { deflateSync } from 'zlib';
+
+/** PDFs of a few kilobytes that take a lot of work: they repeat one page, one line of text or one command. */
 
 const FONT = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
 const CATALOG = '<< /Type /Catalog /Pages 2 0 R >>';
@@ -35,6 +37,24 @@ export const createRepeatedPagePdf = (times: number, text: string): Buffer =>
 		stream('', show(text)),
 		FONT
 	]);
+
+/**
+ * Two pages with the same line of text. On the second one it comes after megabytes of commands that show nothing, or
+ * of white space, which are a thousand times smaller in the file.
+ */
+export function createPackedPagePdf(megabytes: number, text: string, filler: 'q Q ' | ' ' = 'q Q '): Buffer {
+	const packed = Buffer.alloc(megabytes * 1024 * 1024, filler);
+	const content = deflateSync(Buffer.concat([packed, Buffer.from(show(text))])).toString('latin1');
+	return pdf([
+		CATALOG,
+		'<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>',
+		page(4, '/Font << /F 5 0 R >>'),
+		stream('', show(text)),
+		FONT,
+		page(7, '/Font << /F 5 0 R >>'),
+		stream('/Filter /FlateDecode', content)
+	]);
+}
 
 /** One page whose graphics hold the next graphics five times, down to a line of text. */
 export function createNestedGraphicsPdf(depth: number): Buffer {

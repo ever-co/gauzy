@@ -1,5 +1,5 @@
 import { DocsPermanentError } from '../errors';
-import { createNestedGraphicsPdf } from './__fixtures__';
+import { createNestedGraphicsPdf, createPackedPagePdf } from './__fixtures__';
 import { PdfRasterizerService } from './pdf-rasterizer.service';
 
 jest.setTimeout(300_000);
@@ -28,6 +28,19 @@ describeWithCanvas('PdfRasterizerService: a page whose graphics contain themselv
 
 		await expect(drawing).rejects.toThrow(DocsPermanentError);
 		expect(turns).toBeGreaterThan(0);
+	});
+
+	it('gives the process its turns while it draws a page that unpacks to a thousand times its size', async () => {
+		await service.renderPages(createNestedGraphicsPdf(1), 1);
+		let turns = 0;
+		const timer = setInterval(() => turns++, 10);
+
+		const result = await service
+			.renderPages(createPackedPagePdf(64, 'hello there', ' '), 2)
+			.finally(() => clearInterval(timer));
+
+		expect(result?.pages).toHaveLength(2);
+		expect(turns).toBeGreaterThan(20);
 	});
 
 	it('CONTROL: draws such a page whole when there is time', async () => {

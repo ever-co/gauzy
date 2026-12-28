@@ -2,7 +2,12 @@ jest.mock('./document-ocr.service', () => ({ DocumentOcrService: class {} }));
 
 import { PDFParse } from 'pdf-parse';
 import { DocsPermanentError } from '../errors';
-import { createNestedGraphicsPdf, createRepeatedPagePdf, createTextLayerPdf } from './__fixtures__';
+import {
+	createNestedGraphicsPdf,
+	createPackedPagePdf,
+	createRepeatedPagePdf,
+	createTextLayerPdf
+} from './__fixtures__';
 import { capMarkdown } from './extractor.interface';
 import { PDF_PARTLY_READ_WARNING, PDF_TIMED_OUT_MESSAGE, PdfExtractor } from './pdf.extractor';
 import * as reader from './pdf-text.reader';
@@ -37,6 +42,17 @@ describe('PdfExtractor: the limits on what is read', () => {
 		await extract(undefined, createNestedGraphicsPdf(6)).finally(() => clearInterval(timer));
 
 		expect(turns).toBeGreaterThan(5);
+	});
+
+	it('gives the process its turns while it reads a page that unpacks to a thousand times its size', async () => {
+		const line = 'x'.repeat(70);
+		let turns = 0;
+		const timer = setInterval(() => turns++, 10);
+
+		const { markdown } = await extract(undefined, createPackedPagePdf(8, line)).finally(() => clearInterval(timer));
+
+		expect(markdown).toBe(`## Page 1\n\n${line}\n\n## Page 2\n\n${line}`);
+		expect(turns).toBeGreaterThan(20);
 	});
 
 	it.each([[900], [2_500], [5_000_000]])('CONTROL: keeps the same %d characters', async (maxChars) => {

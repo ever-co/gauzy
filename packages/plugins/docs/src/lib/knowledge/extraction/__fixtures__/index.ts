@@ -10,6 +10,7 @@
  * | `application/pdf` (no text layer) | {@link createScannedPdf} |
  * | `application/pdf` (raster image + vector + text, for the rasterizer) | {@link createImagePdf} |
  * | `application/pdf` (one page or line shown many times) | {@link createRepeatedPagePdf}, {@link createNestedGraphicsPdf} |
+ * | `application/pdf` (a page of many packed commands) | {@link createPackedPagePdf} |
  * | `application/pdf` (unreadable) | {@link createEncryptedPdf}, {@link createCorruptPdf} |
  * | `…wordprocessingml.document` | {@link createDocxFixture} |
  * | legacy `.doc` / corrupt docx | {@link createLegacyDocFixture}, {@link createCorruptDocxFixture} |

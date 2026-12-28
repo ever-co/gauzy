@@ -7,6 +7,7 @@ import { ImageExtractor } from './image.extractor';
 import { OdfExtractor } from './odf.extractor';
 import { PdfExtractor } from './pdf.extractor';
 import { PdfRasterizerService } from './pdf-rasterizer.service';
+import { PdfThreadsService } from './pdf-threads.service';
 import { PptxExtractor } from './pptx.extractor';
 import { TextExtractor } from './text.extractor';
 import { XlsxExtractor } from './xlsx.extractor';
@@ -15,6 +16,7 @@ export * from './extractor.interface';
 export * from './extraction-registry.service';
 export * from './pdf.extractor';
 export * from './pdf-rasterizer.service';
+export * from './pdf-threads.service';
 export * from './docx.extractor';
 export * from './xlsx.extractor';
 export * from './pptx.extractor';
@@ -40,6 +42,7 @@ export * from './ocr.prompt';
  * job, which injects it from this same container.)
  */
 export const ExtractionProviders = [
+	PdfThreadsService,
 	PdfRasterizerService,
 	DocumentOcrService,
 	PdfExtractor,

@@ -10,6 +10,7 @@ import {
 	normalizeMarkdown
 } from './extractor.interface';
 import { IPdfPageTexts, readPdfPages } from './pdf-text.reader';
+import { PdfThreadsService } from './pdf-threads.service';
 
 /** Below this average of meaningful chars per page the PDF is considered scanned. */
 export const PDF_SCANNED_CHARS_PER_PAGE = 50;
@@ -45,7 +46,10 @@ export const PDF_PARTLY_READ_WARNING = 'Reading this PDF took too long: the text
 export class PdfExtractor implements IDocumentExtractor {
 	// `@Optional()` so the extractor is still constructible on its own — the extraction specs
 	// build the providers directly, and a `new PdfExtractor()` must keep the pre-OCR behavior.
-	constructor(@Optional() private readonly ocrService?: DocumentOcrService) {}
+	constructor(
+		@Optional() private readonly ocrService?: DocumentOcrService,
+		@Optional() private readonly threads: PdfThreadsService = new PdfThreadsService()
+	) {}
 
 	/**
 	 * @inheritdoc
@@ -72,7 +76,7 @@ export class PdfExtractor implements IDocumentExtractor {
 			// pool, so a parse of the pooled view read from the pool base and died with "bad XRef entry" —
 			// non-deterministically, depending on the pool's fill level (seen with pdf-parse 1's loopback worker).
 			const bytes = new Uint8Array(buffer);
-			text = await readPdfPages(bytes, { maxChars: ctx.maxChars });
+			text = await readPdfPages(bytes, { maxChars: ctx.maxChars }, this.threads);
 		} catch (error) {
 			if (isTransientError(error)) {
 				throw new DocsTransientError('Temporary failure while reading the PDF.', error);
