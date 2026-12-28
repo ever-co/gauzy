@@ -1,9 +1,11 @@
 import { CrudController, BaseQueryDTO } from './../core/crud';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Controller, UseGuards, HttpStatus, Get, Put, Param, Body, Query, Post, Delete, HttpCode, UsePipes } from '@nestjs/common';
+import { FindOptionsWhere } from 'typeorm';
 import { IEquipment, IPagination, ID, PermissionsEnum } from '@gauzy/contracts';
 import { Equipment } from './equipment.entity';
 import { EquipmentService } from './equipment.service';
+import { EQUIPMENT_READ_PERMISSIONS } from './equipment-read-permissions';
 import { TenantPermissionGuard, PermissionGuard } from './../shared/guards';
 import { ParseJsonPipe, UUIDValidationPipe, UseValidationPipe, AbstractValidationPipe } from './../shared/pipes';
 import { CreateEquipmentDTO, UpdateEquipmentDTO } from './dto';
@@ -18,6 +20,19 @@ export class EquipmentController extends CrudController<Equipment> {
 		super(equipmentService);
 	}
 
+	/**
+	 * Counts the equipment. Overrides the inherited route, as `findById` does, only to state the read grants.
+	 *
+	 * @param options The inherited conditions.
+	 * @returns The count.
+	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
+	@Get('count')
+	async getCount(@Query() options?: FindOptionsWhere<Equipment>): Promise<number> {
+		return await this.equipmentService.countBy(options);
+	}
+
 	@ApiOperation({
 		summary: 'Find all equipment sharings by pagination'
 	})
@@ -30,6 +45,8 @@ export class EquipmentController extends CrudController<Equipment> {
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
 	@Get('pagination')
 	@UseValidationPipe({ transform: true })
 	async pagination(@Query() filter: BaseQueryDTO<Equipment>): Promise<IPagination<IEquipment>> {
@@ -48,6 +65,8 @@ export class EquipmentController extends CrudController<Equipment> {
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
 	@Get()
 	async findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IEquipment>> {
 		const { relations, findInput } = data;
@@ -57,6 +76,19 @@ export class EquipmentController extends CrudController<Equipment> {
 			},
 			relations
 		});
+	}
+
+	/**
+	 * One piece of equipment.
+	 *
+	 * @param id The equipment.
+	 * @returns The record.
+	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
+	@Get(':id')
+	async findById(@Param('id', UUIDValidationPipe) id: ID): Promise<Equipment> {
+		return await super.findById(id);
 	}
 
 	@ApiOperation({ summary: 'New equipment record' })
