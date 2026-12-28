@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CommandBus } from '@nestjs/cqrs';
 import { GraphQLModule, GraphQLTypesLoader } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
@@ -16,6 +17,7 @@ import { GraphQLApiConfigurationOptions } from '@gauzy/common';
 import { ConfigService } from '@gauzy/config';
 import { ID } from '@gauzy/contracts';
 import { BulkExecutor } from '../../api/bulk-executor.service';
+import { TransformInterceptor } from '../../core/interceptors/transform.interceptor';
 import { createGraphqlModuleOptions } from '../../graphql/graphql-helper';
 import { CORE_SCALARS } from '../../graphql/scalars';
 import { OrganizationProjectService } from '../../organization-project/organization-project.service';
@@ -116,7 +118,9 @@ describe('the project budget report over GraphQL and hidden projects', () => {
 						{ provide: OrganizationProjectService, useValue: { hiddenProjects } },
 						{ provide: CommandBus, useValue: {} },
 						{ provide: BulkExecutor, useValue: {} },
-						{ provide: OrganizationPermissionGuard, useValue: { canActivate: () => true } }
+						{ provide: OrganizationPermissionGuard, useValue: { canActivate: () => true } },
+						// As in the application: it serializes the answer after the hidden projects were withheld from it
+						{ provide: APP_INTERCEPTOR, useClass: TransformInterceptor }
 					]
 				},
 				GraphQLModule.forRootAsync<ApolloDriverConfig>({
