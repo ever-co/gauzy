@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from './testing/table-columns';
 
 /**
  * Both ORMs map every entity of the plugin onto the table its migration creates: the same table name, columns,
- * required columns and text lengths, and the same indexes and unique rules.
+ * required columns, text lengths and decimal digits, and the same indexes and unique rules.
  *
  * Under `DB_ORM=mikro-orm` both ORMs run on one database whose tables the migrations created, so a mapping that names
  * another column stops a statement or the boot. The entities are decorated here by the platform's own decorators,
@@ -15,7 +15,8 @@ import { BASE_COLUMNS } from './testing/table-columns';
 interface IMappedColumn {
 	readonly name: string;
 	readonly required: boolean;
-	readonly length?: number;
+	/** The length of a text, or the precision and the scale of a decimal. */
+	readonly size?: string;
 }
 
 interface IMapping {
@@ -40,11 +41,19 @@ function byName(left: { name: string }, right: { name: string }): number {
 	return left.name.localeCompare(right.name);
 }
 
-function mapped(name: string, required: boolean, length: number): IMappedColumn {
-	if (length > 0) {
-		return { name, required, length };
+function mapped(name: string, required: boolean, size: string): IMappedColumn {
+	if (size) {
+		return { name, required, size };
 	}
 	return { name, required };
+}
+
+/** The size an ORM declares: the digits of a decimal, the length of anything else that has one. */
+function sizeOf(declared: { length?: number | string; precision?: number | null; scale?: number }): string {
+	if (declared.precision) {
+		return `${declared.precision},${declared.scale}`;
+	}
+	return String(declared.length ?? '');
 }
 
 function described(name: string, columns: readonly string[], kind: string): string {
@@ -54,8 +63,8 @@ function described(name: string, columns: readonly string[], kind: string): stri
 /** The own columns a migration creates, as both ORMs should map them. */
 function migratedColumns(table: IManufacturingTable): IMappedColumn[] {
 	const columns = table.columns.map((column) => {
-		const length = Number(/^varchar\((\d+)\)$/.exec(column.type.sqlite)?.[1] ?? 0);
-		return mapped(column.name, column.nullable !== true, length);
+		const size = /^(?:varchar|numeric)\(([\d,]+)\)$/.exec(column.type.sqlite)?.[1] ?? '';
+		return mapped(column.name, column.nullable !== true, size);
 	});
 	return columns.sort(byName);
 }
@@ -72,9 +81,7 @@ function migratedIndexes(table: IManufacturingTable): string[] {
 }
 
 function typeOrmMapping(metadata: TypeOrmEntityMetadata): IMapping {
-	const columns = metadata.columns.map((column) =>
-		mapped(column.databaseName, !column.isNullable, Number(column.length))
-	);
+	const columns = metadata.columns.map((column) => mapped(column.databaseName, !column.isNullable, sizeOf(column)));
 	const indexes = metadata.indices.map((index) => {
 		const names = index.columns.map((column) => column.databaseName);
 		const kind = [index.isUnique ? 'unique' : 'plain', index.where ?? ''].join(' ').trim();
@@ -101,9 +108,9 @@ function mikroOrmMapping(metadata: MikroOrmEntityMetadata): IMapping {
 	const scalars = properties.filter((property) => property.kind === 'scalar');
 	for (const property of [...references, ...scalars]) {
 		// An id has the length of its type, not one the entity declares.
-		const length = property.type === 'uuid' ? 0 : Number(property.length ?? 0);
+		const size = property.type === 'uuid' ? '' : sizeOf(property);
 		for (const name of property.fieldNames ?? []) {
-			columns.set(name, mapped(name, property.nullable !== true, length));
+			columns.set(name, mapped(name, property.nullable !== true, size));
 		}
 	}
 	// MikroORM moves an index declared on one property to that property.
@@ -198,7 +205,7 @@ describe('manufacturing entities under both ORMs', () => {
 	});
 
 	it.each(['typeOrm', 'mikroOrm'] as const)(
-		'%s maps the base columns and each column of the migrated table, with its nullability and length',
+		'%s maps the base columns and each column of the migrated table, with its nullability and size',
 		(orm) => {
 			for (const table of measurement.tables) {
 				const mapping = mappingOf(orm, table);
