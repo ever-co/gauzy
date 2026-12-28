@@ -4412,7 +4412,7 @@
 			"STATE": "State",
 			"QUANTITY": "Quantity",
 			"NEXT_BILL": "Next bill",
-			"PERIODS_BILLED": "Bills so far",
+			"PERIODS_BILLED": "Bills settled",
 			"CREATED_ON": "Created on",
 			"CANCELED_ON": "Canceled on",
 			"CURRENT_PERIOD": "Current period",

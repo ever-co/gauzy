@@ -4609,7 +4609,7 @@
 			"STATE": "מצב",
 			"QUANTITY": "כמות",
 			"NEXT_BILL": "החיוב הבא",
-			"PERIODS_BILLED": "חיובים עד כה",
+			"PERIODS_BILLED": "חיובים שהוסדרו",
 			"CREATED_ON": "נוצר ב",
 			"CANCELED_ON": "בוטל ב",
 			"CURRENT_PERIOD": "התקופה הנוכחית",

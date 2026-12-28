@@ -4582,7 +4582,7 @@
 			"STATE": "Stan",
 			"QUANTITY": "Ilość",
 			"NEXT_BILL": "Następny rachunek",
-			"PERIODS_BILLED": "Dotychczasowe rachunki",
+			"PERIODS_BILLED": "Rozliczone rachunki",
 			"CREATED_ON": "Utworzono",
 			"CANCELED_ON": "Anulowano",
 			"CURRENT_PERIOD": "Bieżący okres",

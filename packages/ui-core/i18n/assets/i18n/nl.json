@@ -4583,7 +4583,7 @@
 			"STATE": "Status",
 			"QUANTITY": "Aantal",
 			"NEXT_BILL": "Volgende rekening",
-			"PERIODS_BILLED": "Rekeningen tot nu toe",
+			"PERIODS_BILLED": "Afgehandelde rekeningen",
 			"CREATED_ON": "Aangemaakt op",
 			"CANCELED_ON": "Geannuleerd op",
 			"CURRENT_PERIOD": "Huidige periode",

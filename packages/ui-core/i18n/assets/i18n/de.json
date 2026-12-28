@@ -4579,7 +4579,7 @@
 			"STATE": "Status",
 			"QUANTITY": "Menge",
 			"NEXT_BILL": "Nächste Abrechnung",
-			"PERIODS_BILLED": "Bisherige Abrechnungen",
+			"PERIODS_BILLED": "Erledigte Abrechnungen",
 			"CREATED_ON": "Erstellt am",
 			"CANCELED_ON": "Gekündigt am",
 			"CURRENT_PERIOD": "Aktueller Zeitraum",

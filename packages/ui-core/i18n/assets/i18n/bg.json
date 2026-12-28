@@ -4641,7 +4641,7 @@
 			"STATE": "Състояние",
 			"QUANTITY": "Количество",
 			"NEXT_BILL": "Следваща сметка",
-			"PERIODS_BILLED": "Сметки досега",
+			"PERIODS_BILLED": "Уредени сметки",
 			"CREATED_ON": "Създаден на",
 			"CANCELED_ON": "Анулиран на",
 			"CURRENT_PERIOD": "Текущ период",

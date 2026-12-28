@@ -4616,7 +4616,7 @@
 			"STATE": "Состояние",
 			"QUANTITY": "Количество",
 			"NEXT_BILL": "Следующий счёт",
-			"PERIODS_BILLED": "Счетов выставлено",
+			"PERIODS_BILLED": "Закрыто счетов",
 			"CREATED_ON": "Создана",
 			"CANCELED_ON": "Отменена",
 			"CURRENT_PERIOD": "Текущий период",

@@ -4583,7 +4583,7 @@
 			"STATE": "Stato",
 			"QUANTITY": "Quantità",
 			"NEXT_BILL": "Prossima fattura",
-			"PERIODS_BILLED": "Fatture finora",
+			"PERIODS_BILLED": "Fatture saldate",
 			"CREATED_ON": "Creato il",
 			"CANCELED_ON": "Annullato il",
 			"CURRENT_PERIOD": "Periodo attuale",

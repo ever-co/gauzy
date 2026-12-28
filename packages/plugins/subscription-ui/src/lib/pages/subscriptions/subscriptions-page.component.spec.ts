@@ -9,6 +9,7 @@ import {
 	renderPage,
 	storeWith,
 	subscription,
+	textOf,
 	VIEW_PERMISSIONS
 } from '../../testing/subscription-fixtures';
 import { SubscriptionsPageComponent } from './subscriptions-page.component';
@@ -36,7 +37,10 @@ describe('SubscriptionsPageComponent', () => {
 		renderPage(SubscriptionsPageComponent, { api, ...setup });
 
 	it('lists who is on which plan, with the state and the next bill', () => {
-		const [first, second] = open().rows('subscriptions');
+		const { find, rows } = open();
+		const [first, second] = rows('subscriptions');
+		// The API counts a bill once it is paid, waived or refunded, and not when it is sent.
+		expect(textOf(find('subscriptions')?.querySelector('thead'))).toContain('Bills settled');
 		expect(first).toContain('Ada Lovelace');
 		expect(first).toContain('Coffee club');
 		expect(first).toContain('Active Ends on Jan 1, 2027');

@@ -5107,7 +5107,7 @@
 			"STATE": "Situação",
 			"QUANTITY": "Quantidade",
 			"NEXT_BILL": "Próxima cobrança",
-			"PERIODS_BILLED": "Cobranças até agora",
+			"PERIODS_BILLED": "Cobranças quitadas",
 			"CREATED_ON": "Criada em",
 			"CANCELED_ON": "Cancelada em",
 			"CURRENT_PERIOD": "Período atual",

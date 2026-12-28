@@ -4584,7 +4584,7 @@
 			"STATE": "État",
 			"QUANTITY": "Quantité",
 			"NEXT_BILL": "Prochaine facture",
-			"PERIODS_BILLED": "Factures à ce jour",
+			"PERIODS_BILLED": "Factures réglées",
 			"CREATED_ON": "Créé le",
 			"CANCELED_ON": "Résilié le",
 			"CURRENT_PERIOD": "Période en cours",

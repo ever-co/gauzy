@@ -5110,7 +5110,7 @@
 			"STATE": "状态",
 			"QUANTITY": "数量",
 			"NEXT_BILL": "下次账单",
-			"PERIODS_BILLED": "已出账单数",
+			"PERIODS_BILLED": "已结清账单数",
 			"CREATED_ON": "创建日期",
 			"CANCELED_ON": "取消日期",
 			"CURRENT_PERIOD": "当前周期",
