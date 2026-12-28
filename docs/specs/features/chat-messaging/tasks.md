@@ -75,7 +75,8 @@
 
 - [ ] **T38**. Rollout phase 1 screens: `search-page` over the existing route, link preview icon in `link-cards`, presence in every list and card, notification level in the list menu, permalink route. Test: component rendering specs; `chat-ui.plugin.spec.ts` routes.
   Search page (tab Messages), permalink route and notification level in the list done in PR #12575; the lists already
-  showed presence. Still open: the link preview icon in `link-cards`.
+  showed presence. Still open: the link preview icon in `link-cards`; presence on the cards (a task card's assignees,
+  FR-113); the search tabs Files, Links and Polls (FR-96), which need the search API of T34 first.
 - [ ] **T39**. Navigation rail, organization badges in the header slot, phone-width bottom bar, last place restore. Files: `chat-ui/src/lib/components/nav-rail/nav-rail.component.ts`, `chat-ui/src/lib/components/org-switch-badges/org-switch-badges.component.ts`, `chat-ui/src/lib/components/chat-page/chat-page.component.ts`, `chat-ui/src/lib/chat-ui.plugin.ts`. Test: rail counts, phone layout spec.
 - [ ] **T40**. Conversation list: sections dialog, sort and filters, icons per mode, draft and mute markers. Files: `chat-ui/src/lib/components/conversation-list/conversation-list.component.ts`, `chat-ui/src/lib/components/list-filters/list-filters.component.ts`, `chat-ui/src/lib/dialogs/sections-dialog.component.ts`. Test: filters never hide favourites or mentions.
 - [ ] **T41**. Channel panel (info, description, members with bulk add from teams, files, links, pins, threads), create dialog with members and policies, delete and restore dialogs. Files: `chat-ui/src/lib/components/channel-panel/channel-panel.component.ts`, `chat-ui/src/lib/dialogs/chat-dialogs.component.ts`. Test: buttons follow the caller's rights.

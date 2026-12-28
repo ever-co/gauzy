@@ -16,7 +16,8 @@ import {
 	ChatConversationKindEnum,
 	ChatNotifyLevelEnum,
 	IChatConversationWithState,
-	IChatMemberState
+	IChatMemberState,
+	IChatMessageWithRelations
 } from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { CHAT_VIEW_ROUTES } from '../../chat-ui.plugin';
@@ -40,6 +41,7 @@ class ConversationStubComponent {
 	readonly conversation = input.required<IChatConversationWithState>();
 	readonly highlightId = input<string | null>(null);
 	readonly anchored = output<ChatMessageAnchor>();
+	readonly openThread = output<Pick<IChatMessageWithRelations, 'id'>>();
 	readonly linkGone = output<void>();
 }
 
@@ -189,6 +191,24 @@ describe('ChatPageComponent, its views and permalinks', () => {
 		// Another thread does not hold it.
 		await open('/pages/chat/c1/m/r1?thread=m9');
 		expect(thread()?.highlightId()).toBeNull();
+	});
+
+	it('keeps a thread opened beside the linked reply, also when that address is opened again', async () => {
+		const found: ChatMessageAnchor = { messageId: 'r1', threadRootId: 'm1', threadOnly: true };
+		await open('/pages/chat/c1/m/r1');
+		conversation()?.anchored.emit(found);
+		await settle();
+		conversation()?.openThread.emit({ id: 'm9' });
+		await settle();
+		expect(router.url).toBe('/pages/chat/c1/m/r1?thread=m9');
+
+		// A reload, or Back from another page: the thread of the address is the one the person had open.
+		await open('/pages/chat/threads');
+		await open('/pages/chat/c1/m/r1?thread=m9');
+		conversation()?.anchored.emit(found);
+		await settle();
+		expect(router.url).toBe('/pages/chat/c1/m/r1?thread=m9');
+		expect(thread()?.rootMessageId()).toBe('m9');
 	});
 
 	it('leaves the link of a message that is gone, and the thread a search hit opened for it', async () => {
