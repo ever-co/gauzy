@@ -56,6 +56,8 @@ describe('BillingHeatMapComponent', () => {
 		expect(press('ArrowLeft')).toBe('2026-11');
 		expect(press('ArrowDown')).toBe('2025-11');
 		expect(press('ArrowRight')).toBe('2025-12');
+		expect(press('ArrowUp')).toBe('2026-12');
+		expect(press('ArrowDown')).toBe('2025-12');
 		expect(press('ArrowRight')).toBe('2026-01');
 		expect(press('End')).toBe('2026-12');
 		expect(press('Home')).toBe('2026-01');
