@@ -124,7 +124,9 @@ test('the cookie domain and the map center are the ones the container was starte
 
 // `.env.docker` lists both with no value, and a map cannot be drawn around NaN.
 test('an empty or malformed coordinate keeps the map center of the build', () => {
-	const read = settings({ DEFAULT_LATITUDE: '', DEFAULT_LONGITUDE: 'east' });
-	assert.equal(read.DEFAULT_LATITUDE, Number(buildDefault('DEFAULT_LATITUDE')));
-	assert.equal(read.DEFAULT_LONGITUDE, Number(buildDefault('DEFAULT_LONGITUDE')));
+	for (const value of ['', ' ', 'east', '42,6459136']) {
+		const read = settings({ DEFAULT_LATITUDE: value, DEFAULT_LONGITUDE: value });
+		assert.equal(read.DEFAULT_LATITUDE, Number(buildDefault('DEFAULT_LATITUDE')), `latitude "${value}"`);
+		assert.equal(read.DEFAULT_LONGITUDE, Number(buildDefault('DEFAULT_LONGITUDE')), `longitude "${value}"`);
+	}
 });

@@ -287,7 +287,8 @@ if (!isDocker) {
 	}
 
 	// A coordinate the container was started with; an empty or malformed one keeps the one the image was built with.
-	const finiteOr = (value: number, fallback: number): number => (Number.isFinite(value) ? value : fallback);
+	const coordinateOr = (value: string, fallback: number): number =>
+		value.trim() && Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 	export const environment: Environment =
 	{
@@ -352,8 +353,8 @@ if (!isDocker) {
 		// @ts-ignore
 		GOOGLE_PLACE_AUTOCOMPLETE: String('DOCKER_GOOGLE_PLACE_AUTOCOMPLETE').toLowerCase() === 'true',
 
-		DEFAULT_LATITUDE: finiteOr(parseFloat('DOCKER_DEFAULT_LATITUDE'), ${env.DEFAULT_LATITUDE}),
-		DEFAULT_LONGITUDE: finiteOr(parseFloat('DOCKER_DEFAULT_LONGITUDE'), ${env.DEFAULT_LONGITUDE}),
+		DEFAULT_LATITUDE: coordinateOr('DOCKER_DEFAULT_LATITUDE', ${env.DEFAULT_LATITUDE}),
+		DEFAULT_LONGITUDE: coordinateOr('DOCKER_DEFAULT_LONGITUDE', ${env.DEFAULT_LONGITUDE}),
 		DEFAULT_CURRENCY: 'DOCKER_DEFAULT_CURRENCY',
 		DEFAULT_COUNTRY: 'DOCKER_DEFAULT_COUNTRY',
 
