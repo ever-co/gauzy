@@ -1,4 +1,5 @@
 import type { SetStateAction } from 'react';
+import type { Observable } from 'rxjs';
 import { Chat } from '@ai-sdk/react';
 import type { ChatInit, UIMessage } from 'ai';
 import type { IPreviewableAttachment } from './AttachmentPreview';
@@ -85,6 +86,19 @@ export function chatSessionScope(store: ChatIdentity): string | null {
 	if (!store.tenantId || !member || (store.userId && member !== store.userId)) return null;
 	if ((store.selectedOrganization?.id ?? null) !== organization) return null;
 	return JSON.stringify([store.tenantId, member, organization]);
+}
+
+type IdentityChanges = Record<`${keyof ChatIdentity}$`, Observable<unknown>>;
+
+/** The Angular app and persisted identities update independently, including while the organization stays the same. */
+export function watchChatIdentity(store: ChatIdentity & IdentityChanges, notify: () => void): () => void {
+	const refresh = () => {
+		releaseChangedSession(chatSessionScope(store));
+		notify();
+	};
+	const sources = [store.user$, store.userId$, store.tenantId$, store.selectedOrganization$, store.organizationId$];
+	const subscriptions = sources.map((source) => source.subscribe(refresh));
+	return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
 }
 
 /** Release in-flight work as soon as the store changes, including while a selection is incomplete. */

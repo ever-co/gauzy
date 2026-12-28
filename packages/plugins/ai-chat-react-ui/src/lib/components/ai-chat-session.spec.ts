@@ -1,5 +1,6 @@
 /** @jest-environment node */
-import { acquireAiChatSession, chatSessionScope, releaseChangedSession } from './ai-chat-session';
+import { Subject } from 'rxjs';
+import { acquireAiChatSession, chatSessionScope, releaseChangedSession, watchChatIdentity } from './ai-chat-session';
 import { activeChatHeaders, ChatSessionChanged } from './chat-request';
 
 jest.mock('@ai-sdk/react', () => ({
@@ -15,6 +16,17 @@ function open(store: Parameters<typeof chatSessionScope>[0]) {
 	const scope = chatSessionScope(store);
 	if (!scope) throw new Error('Expected a stable identity');
 	return acquireAiChatSession(scope, () => ({}));
+}
+
+function observableIdentity() {
+	return {
+		...organization('A'),
+		user$: new Subject<void>(),
+		userId$: new Subject<void>(),
+		tenantId$: new Subject<void>(),
+		selectedOrganization$: new Subject<void>(),
+		organizationId$: new Subject<void>()
+	};
 }
 
 describe('AI chat session scope', () => {
@@ -71,6 +83,48 @@ describe('AI chat session scope', () => {
 		releaseChangedSession(pending);
 		expect(first.chat.stop).toHaveBeenCalledTimes(1);
 		expect(open(organization('A'))).not.toBe(first);
+	});
+
+	it('drops a mismatched persisted member and resumes when the current user catches up', () => {
+		const store = observableIdentity();
+		const prior = open(store);
+		const observed: (string | null)[] = [];
+		const stop = watchChatIdentity(store, () => observed.push(chatSessionScope(store)));
+		store.userId = 'next';
+		store.userId$.next();
+		expect(prior.chat.stop).toHaveBeenCalledTimes(1);
+		expect(observed).toEqual([null]);
+		store.user = { id: 'next' };
+		store.user$.next();
+		expect(observed).toEqual([null, chatSessionScope(store)]);
+		stop();
+	});
+
+	it('resumes when the persisted member catches up, observes tenant changes and releases each subscription', () => {
+		const store = observableIdentity();
+		const notify = jest.fn();
+		const stop = watchChatIdentity(store, notify);
+		store.user = { id: 'next' };
+		store.user$.next();
+		expect(chatSessionScope(store)).toBeNull();
+		store.userId = 'next';
+		store.userId$.next();
+		expect(notify).toHaveBeenCalledTimes(2);
+		const prior = open(store);
+		store.tenantId = 'another';
+		store.tenantId$.next();
+		expect(prior.chat.stop).toHaveBeenCalledTimes(1);
+		expect(notify).toHaveBeenCalledTimes(3);
+		stop();
+		for (const source of [
+			store.user$,
+			store.userId$,
+			store.tenantId$,
+			store.selectedOrganization$,
+			store.organizationId$
+		]) {
+			expect(source.observed).toBe(false);
+		}
 	});
 
 	it('holds no session while a user selection is incomplete', () => {

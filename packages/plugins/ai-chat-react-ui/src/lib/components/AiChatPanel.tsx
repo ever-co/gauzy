@@ -45,7 +45,7 @@ import { buildAttachmentPreamble, type IStagedAttachment } from './attachment-pr
 import { useChatTooltips } from '../use-chat-tooltips';
 import { chatTheme } from '../chat-theme';
 import { chatMarkdownCss } from '../chat-markdown-css';
-import { acquireAiChatSession, chatSessionScope, newConversationId, releaseChangedSession } from './ai-chat-session';
+import { acquireAiChatSession, chatSessionScope, newConversationId, watchChatIdentity } from './ai-chat-session';
 import { activeChatHeaders, ChatSessionChanged } from './chat-request';
 
 /**
@@ -113,23 +113,7 @@ const FULL_PAGE_COLUMN = 768;
 export function AiChatPanel() {
 	const injector = useInjector();
 	const store = useMemo(() => injector.get(Store), [injector]);
-	const subscribe = useCallback(
-		(notify: () => void) => {
-			const refresh = () => {
-				releaseChangedSession(chatSessionScope(store));
-				notify();
-			};
-			const selected = store.selectedOrganization$.subscribe(refresh);
-			const persisted = store.organizationId$.subscribe(refresh);
-			const user = store.user$.subscribe(refresh);
-			return () => {
-				selected.unsubscribe();
-				persisted.unsubscribe();
-				user.unsubscribe();
-			};
-		},
-		[store]
-	);
+	const subscribe = useCallback((notify: () => void) => watchChatIdentity(store, notify), [store]);
 	const scope = useSyncExternalStore(
 		subscribe,
 		() => chatSessionScope(store),
