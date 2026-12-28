@@ -80,10 +80,8 @@ describe('the setup routes', () => {
 				{ provide: RatingCriterionService, useValue: services.criteria },
 				{ provide: RatingScaleService, useValue: services.scales }
 			]
-		})
-			.setLogger(false)
-			.compile();
-		app = module.createNestApplication();
+		}).compile();
+		app = module.createNestApplication({ logger: false });
 		RequestContext.setClsService(ClsServiceManager.getClsService());
 		app.use((req: { user: unknown }, _res: unknown, next: () => void) => {
 			req.user = userOf(caller);
@@ -219,7 +217,7 @@ describe('the setup routes', () => {
 			'a band without a score'
 		],
 		['scales', { name: 'Three', points: POINTS, isDefault: 'yes' }, 'a default that is neither yes nor no']
-	])('answer 400 to a new record of %s with %j: %s', async (path, body) => {
+	])('answer 400 to a new record of %s with %j: %s', async (path, body, _fault) => {
 		const response = await send('post', `/performance/${path}`, { ...body, tenantId: ACME.tenantId });
 
 		expect(response.status).toBe(400);
