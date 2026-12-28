@@ -10,6 +10,7 @@ import {
 	TRACKED_DATA_SENSITIVE_RELATION_NAMES,
 	TRACKED_DATA_SENSITIVE_RELATIONS
 } from './tracked-data-sensitive-relations.config';
+import { assertRelationsStayInTenant } from './unowned-row-relations.helper';
 
 /**
  * Key a {@link SensitiveRelationConfig} node uses to declare the permission required to load the
@@ -232,7 +233,8 @@ function configForReachedEntity(
  *
  * @param metadata - Entity metadata of the repository the read is issued against.
  * @param relations - The requested `relations` option, in ANY representation.
- * @throws ForbiddenException when a requested relation requires a permission the caller lacks.
+ * @throws ForbiddenException when a requested relation requires a permission the caller lacks, or leads from a row
+ * no tenant owns to the rows of other tenants (see `assertRelationsStayInTenant`).
  */
 export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undefined, relations: unknown): void {
 	// No metadata means we cannot tell which entity a relation is loaded from; there is nothing to
@@ -245,6 +247,9 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 	if (!RequestContext.currentRequestContext()) {
 		return;
 	}
+
+	// Not a matter of permission, so it comes before the pre-filter and the table below
+	assertRelationsStayInTenant(metadata, relations);
 
 	const paths = normalizeRelationsToPaths(relations);
 	if (paths.length === 0) {

@@ -62,6 +62,7 @@ import {
 import { collapseRelationMirrors, stateRelationsFromMirrors } from './mikro-orm-scope-column.helper';
 import { withoutUnloadedReferences } from './mikro-orm-serialize.helper';
 import { assertSensitiveRelationsAllowed } from '../util/sensitive-relations.helper';
+import { assertConditionsStayInTenant } from '../util/unowned-row-relations.helper';
 import { assertCallerColumnsAllowed, CallerColumnCheckOptions } from '../util/caller-restricted-columns.helper';
 import { redactDatabaseError, safeErrorMessage, toClientSafeError } from '../errors/database-error';
 import {
@@ -167,13 +168,18 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 *
 	 * @param options - The find-options about to be issued; ignored when it carries neither `relations`
 	 *                  nor `loadRelationIds`.
-	 * @throws ForbiddenException when a requested relation requires a permission the caller lacks.
+	 * The conditions of the read are checked with them: a filter, a sort or a select that reaches the rows of other
+	 * tenants through a row no tenant owns is refused like the relation itself (see `assertConditionsStayInTenant`).
+	 *
+	 * @throws ForbiddenException when a requested relation requires a permission the caller lacks, or when a relation
+	 * or a condition leaves the caller's tenant.
 	 */
 	protected assertRelationsPermitted(options?: unknown): void {
 		if (!options || typeof options !== 'object') {
 			return;
 		}
 		const metadata = this.typeOrmRepository?.metadata;
+		assertConditionsStayInTenant(metadata, options);
 
 		// `relations` is carried by both the TypeORM and the MikroORM option shapes; the union itself
 		// does not declare it, hence the read through a widened type.
@@ -207,6 +213,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * @param options - Set `queryIsWhere` when the read takes a bare `where`.
 	 */
 	protected assertCallerColumnsPermitted(read?: unknown, options?: CallerColumnCheckOptions): void {
+		// Also here, for the counts and the reads by a bare `where`, which take no relations
+		assertConditionsStayInTenant(this.typeOrmRepository?.metadata, read);
 		assertCallerColumnsAllowed(this.typeOrmRepository?.metadata, read, options);
 	}
 

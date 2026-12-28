@@ -23,17 +23,20 @@ function lineageOf(entity: Function): Function[] {
  * Import `core/entities/internal` before the entity, as every spec that loads one does.
  *
  * @param entity The entity class.
- * @returns Its name and its relations, each leading to the same view of the entity it lands on.
+ * @returns Its name, its columns by property name and its relations, each leading to the same view of the entity it
+ * lands on.
  */
 export function relationGraphOf(entity: Function): EntityMetadata {
 	const lineage = lineageOf(entity);
 	const relations = getMetadataArgsStorage().relations.filter((relation) =>
 		lineage.includes(relation.target as Function)
 	);
+	const columns = getMetadataArgsStorage().columns.filter((column) => lineage.includes(column.target as Function));
 
 	return {
 		name: entity.name,
 		tableName: entity.name.toLowerCase(),
+		columns: columns.map(({ propertyName }) => ({ propertyName })),
 		findRelationWithPropertyPath: (propertyPath: string) => {
 			const relation = relations.find(({ propertyName }) => propertyName === propertyPath);
 			const target = targetOf(relation?.type);
