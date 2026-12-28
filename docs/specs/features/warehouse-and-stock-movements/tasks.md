@@ -69,8 +69,9 @@
   `INV/stock-document/stock-document-additional-cost.entity.ts`, `INV/stock-document/stock-issue-reason.entity.ts` with
   MikroORM repositories; `INV/database/migrations/1791000085120-AddStockMovementReferenceLine.ts` and
   `INV/stock-movement/stock-movement.entity.ts` (`referenceLineId`). Test: `INV/database/stock-document-migrations.spec.ts`
-  (SQLite); `INV/stock-document/stock-document.repository.spec.ts`. Done with T9: `referenceLineId`, its migration and
-  its SQLite spec; the document tables are open.
+  (SQLite); `INV/stock-document/stock-document.repository.spec.ts`.
+  Done with T9: `referenceLineId`, its migration and its SQLite spec.
+  The document tables are open.
 - [ ] **T6** (parallel). Inventory migrations `AddStockReorderTables` (reorder rule without a stored level for
   stock-holding locations, proposal with run key, internal price policy) and `ExtendStockReservationTransferAndAlert`
   (`stock_alert.threshold` nullable). Files: `INV/database/migrations/1791000085130-AddStockReorderTables.ts`,

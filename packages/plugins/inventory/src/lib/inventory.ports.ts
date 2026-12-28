@@ -11,6 +11,11 @@
  *
  * **A provider refuses by throwing.** The ledger does not wrap or translate the exception, so a provider throws the
  * error its caller should read. Inside `StockLevelService.applyMovement` the throw rolls back the whole movement.
+ *
+ * **A binding holds for one process.** The API and the worker build a container each, and both write movements: the
+ * sweep that releases expired holds runs in the worker. A port of the write path is therefore bound in both, or the
+ * movements of the other process pass it by. Work in the background has no request either, so a provider takes the
+ * tenant and the organization from what it is asked about, never from the request.
  */
 import { EntityManager } from 'typeorm';
 import { DecimalString, ID, IStockValuationPreview } from '@gauzy/contracts';

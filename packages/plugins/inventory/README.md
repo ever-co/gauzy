@@ -56,8 +56,11 @@ with none bound the ledger behaves as described above.
 
 All three run inside the movement's transaction and receive its entity manager.
 One that throws rolls back the level, the ledger row and what the others wrote.
-The other tokens in the file are for documents, picking and reordering. Binding one
-has no effect before the feature that reads it is there.
+Bind them in the API and in the worker: both write movements, and a binding
+holds for its own process only.
+
+The other tokens in the file are for documents, picking and reordering. Binding
+one has no effect before the feature that reads it is there.
 
 ## Building
 
