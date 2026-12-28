@@ -745,6 +745,22 @@ describe('SellerPayoutService — the run (doc 20 §7.5, MK-12, MK-21)', () => {
 		expect(fixture.tables.seller_payout).toEqual([]);
 	});
 
+	it.each([SellerVerificationStatus.PENDING, SellerVerificationStatus.EXPIRED])(
+		'holds the rows of a seller whose payout account is %s, on a dry run too',
+		async (payoutAccountStatus) => {
+			const fixture = payoutFixture({
+				sellers: [sellerRow({ payoutAccountStatus })],
+				transactions: [transactionRow('t1')]
+			});
+			const held = { skippedReason: 'PAYOUT_ACCOUNT_NOT_VERIFIED' };
+
+			expect((await fixture.service.run({ dryRun: true }))[0]).toMatchObject(held);
+			expect((await fixture.service.run())[0]).toMatchObject(held);
+			expect(fixture.tables.seller_payout).toEqual([]);
+			expect(fixture.rows()[0].status).toBe(SellerTransactionStatus.SETTLEABLE);
+		}
+	);
+
 	it('creates nothing on a dry run and reports what it would have paid', async () => {
 		const fixture = payoutFixture({ transactions: [transactionRow('t1', { netAmount: '80.000000' })] });
 

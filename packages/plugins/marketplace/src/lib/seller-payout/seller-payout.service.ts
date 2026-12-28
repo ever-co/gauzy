@@ -274,6 +274,19 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 				continue;
 			}
 
+			if (!this.hasVerifiedAccount(seller)) {
+				// The rows stay settleable, so the first pass after the account is verified pays them.
+				results.push({
+					sellerId: seller.id as ID,
+					currency,
+					balance: balance.toStorageString(),
+					reserveAmount: reserve.toStorageString(),
+					payable: payable.toStorageString(),
+					skippedReason: 'PAYOUT_ACCOUNT_NOT_VERIFIED'
+				} as ISellerPayoutRunResult);
+				continue;
+			}
+
 			if (await this.hasPayoutForPeriod(seller, currency, { periodStart: input.periodStart, periodEnd: input.periodEnd })) {
 				// The pass already covered this window for this seller and currency. Reporting it is what
 				// makes a double-fired scheduler visible instead of silent — and it is reported before the
@@ -910,13 +923,21 @@ export class SellerPayoutService extends MarketplaceCrudService<SellerPayout> {
 			throw new ForbiddenException(`Seller '${seller.code}' is ${seller.status}, so it is not paid.`);
 		}
 
-		if (seller.payoutAccountStatus !== SellerVerificationStatus.VERIFIED) {
+		if (!this.hasVerifiedAccount(seller)) {
 			// Money must never be sent to an account the platform has not verified: a payout requires a
 			// verified destination, and an expired verification holds payouts rather than forfeiting them.
 			throw new ForbiddenException(
 				`Seller '${seller.code}' requires payout account verification before it can be paid.`
 			);
 		}
+	}
+
+	/**
+	 * @param seller The seller.
+	 * @returns True when the platform has verified the account the seller is paid on.
+	 */
+	private hasVerifiedAccount(seller: Seller): boolean {
+		return seller.payoutAccountStatus === SellerVerificationStatus.VERIFIED;
 	}
 
 	/**
