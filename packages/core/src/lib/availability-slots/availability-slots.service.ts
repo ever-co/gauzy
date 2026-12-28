@@ -88,10 +88,14 @@ export class AvailabilitySlotsService extends TenantAwareCrudService<Availabilit
 	 * @param conflictIds The slots the new one replaces.
 	 * @param slot The new slot, with its window, tenant and employee already decided.
 	 * @returns The stored slot.
+	 * @throws ForbiddenException when the employee or the organization is another tenant's.
 	 */
 	public async replaceSlots(conflictIds: ID[], slot: IAvailabilitySlotWrite): Promise<AvailabilitySlot> {
 		const target = this.typeOrmRepository.target;
 		const { startTime, endTime, allDay, type, organizationId, tenantId, employeeId } = slot;
+
+		// The slot is written through the transaction's manager, past the check the base service's writes make
+		await this.assertNestedGraphNotForeign([{ organizationId, employeeId }], tenantId);
 
 		return await this.typeOrmRepository.manager.transaction(async (manager) => {
 			if (conflictIds.length > 0) {
