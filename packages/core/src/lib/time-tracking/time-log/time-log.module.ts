@@ -17,7 +17,7 @@ import { TimeLog } from './time-log.entity';
 import { TimeLogController } from './time-log.controller';
 import { TimeLogService } from './time-log.service';
 import { TimeLogHistoryService } from './time-log-history.service';
-import { TimeLogResolver } from './time-log.resolver';
+import { ProjectBudgetLimitFieldResolver, TimeLogResolver } from './time-log.resolver';
 import { TimeSlotModule } from './../time-slot/time-slot.module';
 import { TypeOrmTimeLogRepository } from './repository/type-orm-time-log.repository';
 import { MikroOrmTimeLogRepository } from './repository/mikro-orm-time-log.repository';
@@ -50,6 +50,8 @@ import { TimeLogFactsService } from './time-log-facts.service';
 		// services its own module can reach, and this module is what reaches them — the service every
 		// field calls, and the command bus the conflict read and the three writes dispatch through.
 		TimeLogResolver,
+		// The member of the project budget report that is read off the line rather than answered with it.
+		ProjectBudgetLimitFieldResolver,
 		// Both surfaces apply a batch of manual time with the platform's executor, which authorises it
 		// through the platform's field visibility. The organization-policy guard is also a provider, because
 		// the batch route asks it about every item as the single route asks it about its body.
