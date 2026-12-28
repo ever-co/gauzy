@@ -90,9 +90,15 @@ export class EditOrganizationOtherSettingsComponent
 		return isEEAOrUKRegion(this.location);
 	}
 
-	/** Whether the time tracking controls are offered: with the feature off they are neither shown nor saved. */
+	/**
+	 * Whether the time tracking controls are offered: with the feature off they are neither shown nor saved. Answered
+	 * for the organization being edited, as the API does, when the user may read its toggles.
+	 */
 	public get hasTimeTrackingControls(): boolean {
-		return this._store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		return this._store.hasFeatureEnabled(
+			FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS,
+			this.organization?.featureOrganizations
+		);
 	}
 
 	/** Where the organization is, with the form's pending region and time zone applied. */

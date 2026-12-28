@@ -4,7 +4,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@a
 import { ActivatedRoute, Router } from '@angular/router';
 import { NbDialogService, NbToggleModule } from '@nebular/theme';
 import { BehaviorSubject, of } from 'rxjs';
-import { FeatureEnum, IOrganization } from '@gauzy/contracts';
+import { FeatureEnum, IFeatureOrganization, IOrganization } from '@gauzy/contracts';
 import {
 	AccountingTemplateService,
 	OrganizationEditStore,
@@ -72,8 +72,10 @@ describe('EditOrganizationOtherSettingsComponent — the time tracking controls'
 				{
 					provide: Store,
 					useValue: {
-						hasFeatureEnabled: (feature: FeatureEnum) =>
-							feature === FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS && controlsEnabled
+						// The toggle of the organization asked for, or else what the app has loaded
+						hasFeatureEnabled: (feature: FeatureEnum, toggles: IFeatureOrganization[] = []) =>
+							feature === FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS &&
+							(toggles.find((toggle) => toggle.feature.code === feature)?.isEnabled ?? controlsEnabled)
 					}
 				}
 			],
@@ -160,5 +162,23 @@ describe('EditOrganizationOtherSettingsComponent — the time tracking controls'
 			expect(sent).not.toHaveProperty(control);
 		}
 		expect(sent).toHaveProperty('trackAllDisplays');
+	});
+
+	it.each([
+		{ own: true, elsewhere: false },
+		{ own: false, elsewhere: true }
+	])('goes by the toggle of the organization being edited: $own there, $elsewhere elsewhere', async (state) => {
+		controlsEnabled = state.elsewhere;
+		const toggleOfItsOwn = {
+			isEnabled: state.own,
+			feature: { code: FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS }
+		} as IFeatureOrganization;
+		await open({ featureOrganizations: [toggleOfItsOwn] });
+
+		const sent = await save();
+		for (const control of CONTROLS) {
+			expect(!!toggle(control)).toBe(state.own);
+			expect(control in sent).toBe(state.own);
+		}
 	});
 });

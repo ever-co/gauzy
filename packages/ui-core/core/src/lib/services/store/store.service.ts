@@ -405,12 +405,16 @@ export class Store {
 		});
 	}
 
-	/*
+	/**
 	 * Check features are enabled/disabled for tenant organization
+	 *
+	 * @param feature The feature.
+	 * @param organizationToggles The toggles of the organization to answer for, on a page about one organization. By
+	 *        default those of the organization selected in the header.
 	 */
-	hasFeatureEnabled(feature: FeatureEnum) {
+	hasFeatureEnabled(feature: FeatureEnum, organizationToggles?: IFeatureOrganization[]) {
 		const { featureTenant = [], featureOrganizations = [], featureToggles = [] } = this.appQuery.getValue();
-		const filtered = uniq([...featureOrganizations, ...featureTenant], (x) => x.featureId);
+		const filtered = uniq([...(organizationToggles ?? featureOrganizations), ...featureTenant], (x) => x.featureId);
 
 		const unleashToggle = featureToggles.find((toggle) => toggle.name === feature && toggle.enabled === false);
 		if (unleashToggle) {

@@ -44,6 +44,8 @@ interface IMeasured {
 	afterSameValues: { log: number; outbox: number };
 	/** The rows of the other organization, whose controls are off. */
 	otherOrganization: { log: ILogRow[]; outbox: IOutboxRow[] };
+	/** The feature toggles the settings page reads with each organization: its own only. */
+	togglesOf: { first: unknown[]; other: unknown[] };
 	/** The settings as the database holds them. */
 	stored: { allowWebTimer: number; requireProject: number; screenshotFrequency: number };
 }
@@ -180,6 +182,26 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				const repository = <T>(typeOrmRepository: new (r: unknown) => T, entity: unknown): T =>
 					new typeOrmRepository(dataSource.getRepository(entity));
 
+				const organizationService = (em: unknown) =>
+					new OrganizationService(
+						repository(TypeOrmOrganizationRepository, Organization),
+						em ? new MikroOrmOrganizationRepository(em, Organization) : {}
+					);
+				const togglesOf = async (id: string) => {
+					const { featureOrganizations } = await organizationService(mikroOrm?.em.fork()).findOneByIdString(
+						id,
+						{
+							relations: ['featureOrganizations', 'featureOrganizations.feature']
+						}
+					);
+					return featureOrganizations.map(
+						({ isEnabled, feature }: { isEnabled: boolean; feature: { code: string } }) => ({
+							code: feature.code,
+							isEnabled: !!isEnabled
+						})
+					);
+				};
+
 				// One save, as one request: its own services over its own MikroORM context
 				const save = async (id: string, input: Record<string, unknown>) => {
 					const em = mikroOrm?.em.fork();
@@ -189,10 +211,7 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 						{ publish: () => undefined }
 					);
 					const handler = new OrganizationUpdateHandler(
-						new OrganizationService(
-							repository(TypeOrmOrganizationRepository, Organization),
-							em ? new MikroOrmOrganizationRepository(em, Organization) : {}
-						),
+						organizationService(em),
 						activityLog,
 						{ get: () => undefined },
 						{ findOneOrFailByIdString: async () => ({ success: false }) },
@@ -240,6 +259,11 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 
 				await save(ORGANIZATION_WITHOUT_CONTROLS, { allowWebTimer: false });
 				measured.otherOrganization = await rowsOf(ORGANIZATION_WITHOUT_CONTROLS);
+
+				measured.togglesOf = {
+					first: await togglesOf(ORGANIZATION),
+					other: await togglesOf(ORGANIZATION_WITHOUT_CONTROLS)
+				};
 
 				[measured.stored] = await dataSource.query(
 					`SELECT "allowWebTimer", "requireProject", "screenshotFrequency" FROM "organization" WHERE "id" = ?`,
@@ -317,5 +341,10 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 
 	it('writes no event for an organization whose controls are off', () => {
 		expect(measured.otherOrganization.outbox).toEqual([]);
+	});
+
+	it('reads the feature toggles of an organization with it, as its settings page does', () => {
+		expect(measured.togglesOf.first).toEqual([{ code: 'FEATURE_TIME_TRACKING_CONTROLS', isEnabled: true }]);
+		expect(measured.togglesOf.other).toEqual([]);
 	});
 });
