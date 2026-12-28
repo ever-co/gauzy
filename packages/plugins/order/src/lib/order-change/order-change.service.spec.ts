@@ -174,6 +174,8 @@ jest.mock('@gauzy/core', () => {
 		// Added when the change service began reading the order through the configured ORM: the double has to
 		// carry the probe, or the code under test calls nothing. `order-change.line-counters.spec.ts` drives
 		// the MikroORM answer; this suite is the TypeORM one.
+		// Whose row an action names is pinned in order-plain-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		getORMType: () => 'typeorm'
 		// Added when core grew this export: the double has to carry it, or the code under
 		// test calls nothing and the suite fails for a reason that is not its own.

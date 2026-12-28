@@ -16,6 +16,7 @@ import {
 	MultiORMEnum,
 	RequestContext,
 	addDecimalStrings,
+	assertPlainReferencesNotForeign,
 	compareDecimalStrings,
 	getORMType,
 	matchesExpectation,
@@ -53,6 +54,7 @@ import { MikroOrmOrderRepository } from '../order/repository/mikro-orm-order.rep
 import { TypeOrmOrderRepository } from '../order/repository/type-orm-order.repository';
 import { ORDER_CHANGE_ACTION_TYPES, ORDER_CHANGE_TYPES, assertEnumMember } from '../graphql/filters';
 import { OrderCrudService } from '../order-crud.service';
+import { ORDER_ADDRESS_REFERENCES, ORDER_LINE_REFERENCES, ORDER_SHIPPING_METHOD_REFERENCES } from '../order.references';
 
 /**
  * How many stale changes one read of the staleness sweep returns, and how many one run examines.
@@ -357,6 +359,7 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 		const actions = (entity as { actions?: DeepPartial<OrderChangeAction>[] }).actions ?? [];
 
 		this.validateActions(actions as OrderChangeAction[]);
+		await this.assertActionReferences(actions as OrderChangeAction[]);
 
 		// A return, a claim, an exchange and a credit ask for a decision; a plain edit by a staff member
 		// who holds the permission does not.
@@ -434,6 +437,7 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 		// authority, but it runs once everything has been applied, so a caller whose expectation no
 		// longer holds would otherwise be refused with its change already applied.
 		await this.assertOrderExpectationHolds(change.orderId, expectation);
+		await this.assertActionReferences(actions);
 		await this.assertActionsApplicable(change, actions);
 
 		for (const action of actions) {
@@ -1139,6 +1143,51 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 
 			if (lineId) {
 				touchedEarlier.add(lineId);
+			}
+		}
+	}
+
+	/**
+	 * Refuses, before any action is applied, one that would write a row naming a product, a variant, a location or any
+	 * other row of another tenant. The services that write those rows refuse it too, but by then the earlier actions
+	 * of the change are on the order.
+	 *
+	 * @param actions The actions, in application order.
+	 * @throws ForbiddenException when a reference names a row of another tenant.
+	 */
+	private async assertActionReferences(actions: readonly OrderChangeAction[]): Promise<void> {
+		const { manager } = this.typeOrmOrderChangeRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		for (const action of actions) {
+			const details = (action.details ?? {}) as Record<string, any>;
+
+			switch (action.action) {
+				case OrderChangeActionType.ITEM_ADD:
+					await assertPlainReferencesNotForeign(manager, details, ORDER_LINE_REFERENCES, tenantId);
+					break;
+
+				case OrderChangeActionType.ITEM_UPDATE:
+					await assertPlainReferencesNotForeign(
+						manager,
+						{ warehouseId: details['warehouseId'] },
+						ORDER_LINE_REFERENCES,
+						tenantId
+					);
+					break;
+
+				case OrderChangeActionType.SHIPPING_ADD:
+					await assertPlainReferencesNotForeign(manager, details, ORDER_SHIPPING_METHOD_REFERENCES, tenantId);
+					break;
+
+				case OrderChangeActionType.ADDRESS_UPDATE:
+					await assertPlainReferencesNotForeign(
+						manager,
+						statedAddressOf(details['address']),
+						ORDER_ADDRESS_REFERENCES,
+						tenantId
+					);
+					break;
 			}
 		}
 	}
