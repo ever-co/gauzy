@@ -15,6 +15,7 @@ import {
 	lockMigrations,
 	migrationDialect,
 	quoteIdentifierFor,
+	rebuildSqliteTable,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
@@ -622,6 +623,39 @@ describe('migration helpers', () => {
 			const ruleOf = (table: string) => rules.find((rule) => rule.table === table);
 			expect(ruleOf('tenant')).toMatchObject({ on_update: 'NO ACTION', on_delete: 'CASCADE' });
 			expect(ruleOf('organization')).toMatchObject({ on_update: 'CASCADE', on_delete: 'CASCADE' });
+		});
+
+		it('rebuilds a table with a changed definition, and keeps its rows, indexes and references', async () => {
+			await dataSource.query('PRAGMA foreign_keys = OFF');
+			await dataSource.query(
+				'CREATE TABLE "vendor" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "slug" varchar AS (lower("name")) STORED)'
+			);
+			await dataSource.query('CREATE UNIQUE INDEX "UQ_vendor_name" ON "vendor" ("name")');
+			await dataSource.query('CREATE TABLE "vendor_bill" ("vendorId" varchar REFERENCES "vendor" ("id"))');
+			await dataSource.query(`INSERT INTO "vendor" ("id", "name") VALUES ('v1', 'Acme')`);
+
+			await rebuildSqliteTable(queryRunner, 'vendor', (definition) =>
+				definition.replace('"name" varchar NOT NULL', '"name" varchar')
+			);
+
+			await dataSource.query(`INSERT INTO "vendor" ("id") VALUES ('v2')`);
+			expect(await dataSource.query('SELECT * FROM "vendor" ORDER BY "id"')).toEqual([
+				{ id: 'v1', name: 'Acme', slug: 'acme' },
+				{ id: 'v2', name: null, slug: null }
+			]);
+			expect(await hasIndex(queryRunner, 'vendor', 'UQ_vendor_name')).toBe(true);
+			const [reference] = await dataSource.query('PRAGMA foreign_key_list("vendor_bill")');
+			expect(reference).toMatchObject({ table: 'vendor' });
+			expect(await tableNames()).toEqual(['organization', 'tenant', 'vendor', 'vendor_bill', 'vendor_note']);
+		});
+
+		it('refuses to rebuild a missing table, or one whose definition stays the same', async () => {
+			await expect(
+				rebuildSqliteTable(queryRunner, 'vendor', (definition) => `${definition} STRICT`)
+			).rejects.toThrow('Cannot rebuild vendor: the table was not found.');
+			await expect(rebuildSqliteTable(queryRunner, 'vendor_note', (definition) => definition)).rejects.toThrow(
+				/Cannot rebuild vendor_note: its definition holds nothing to change/
+			);
 		});
 
 		it('adds no foreign key and reports none, since SQLite declares them in CREATE TABLE only', async () => {
