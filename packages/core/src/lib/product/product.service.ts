@@ -306,6 +306,7 @@ export class ProductService extends TenantAwareCrudService<Product> {
 			...(translations ? { translations } : {})
 		};
 		const repository: Repository<Product> = manager ? manager.getRepository(Product) : this.typeOrmProductRepository;
+		const tenantId = RequestContext.currentTenantId();
 
 		if (op === 'delete') {
 			return await repository.softRemove(await this.findOneByIdString(item.id));
@@ -313,6 +314,8 @@ export class ProductService extends TenantAwareCrudService<Product> {
 
 		if (op === 'update' || (op === 'upsert' && item.id)) {
 			const product = await this.findOneByIdString(item.id);
+			// The repository is written directly, so the tags and translations are checked here as save() checks them.
+			await this.assertNestedGraphNotForeign([payload], tenantId);
 
 			return await repository.save(Object.assign(product, payload) as Product);
 		}
@@ -320,9 +323,10 @@ export class ProductService extends TenantAwareCrudService<Product> {
 		// A row without an identifier is a row being written, so the tenant is stamped from the
 		// credential; an identifier the item did state is refused when it names another tenant's row,
 		// which is the guard the delivered create path applies for the same reason.
-		const tenantId = RequestContext.currentTenantId();
 		const organizationId = this.bulkOrganizationId(item);
 		await this.assertNotForeignRow(payload, tenantId);
+		await this.assertNestedGraphNotForeign([payload], tenantId);
+		await this.assertInsideOrganizationBoundary([payload]);
 
 		return await repository.save(
 			Object.assign(new Product(), {

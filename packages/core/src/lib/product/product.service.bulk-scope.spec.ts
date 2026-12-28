@@ -4,7 +4,7 @@
  */
 import '../core/entities/internal';
 
-import { HttpStatus } from '@nestjs/common';
+import { ForbiddenException, HttpStatus } from '@nestjs/common';
 import { RequestContext } from '../core/context/request-context';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException } from '../core/errors/api-exception';
@@ -114,6 +114,52 @@ describe('ProductService.applyBulkItem — an item writes only its declared memb
 		expect(refusal).toBeInstanceOf(ApiException);
 		expect((refusal as ApiException).getStatus()).toBe(HttpStatus.FORBIDDEN);
 		expect((refusal as ApiException).code).toBe(ApiErrorCode.ORGANIZATION_MISMATCH);
+		expect(repository.save).not.toHaveBeenCalled();
+	});
+});
+
+describe('ProductService.applyBulkItem — the rows an item names are the ones the caller owns', () => {
+	const TRANSLATION = '00000000-0000-4000-8000-000000000020';
+	const TAG = '00000000-0000-4000-8000-000000000030';
+
+	function itemOf(op: 'create' | 'update' | 'upsert'): IBulkProductItem {
+		return {
+			op,
+			id: PRODUCT,
+			tagIds: [TAG],
+			translations: [{ id: TRANSLATION, languageCode: 'en', name: 'Widget' }]
+		} as unknown as IBulkProductItem;
+	}
+
+	it.each(['create', 'update', 'upsert'] as const)('writes nothing on %s when a nested row is refused', async (op) => {
+		const { service, repository, manager } = harness();
+		const refusal = new ForbiddenException();
+		const check = jest
+			.spyOn(service as never, 'assertNestedGraphNotForeign' as never)
+			.mockRejectedValue(refusal as never);
+
+		await expect(service.applyBulkItem(itemOf(op), manager as never)).rejects.toBe(refusal);
+
+		expect(check).toHaveBeenCalledWith(
+			[
+				expect.objectContaining({
+					id: PRODUCT,
+					tags: [{ id: TAG }],
+					translations: [expect.objectContaining({ id: TRANSLATION })]
+				})
+			],
+			TENANT
+		);
+		expect(repository.save).not.toHaveBeenCalled();
+	});
+
+	it('writes nothing on create when the stated row lies outside the organization of the caller', async () => {
+		const { service, repository, manager } = harness();
+		const refusal = new ForbiddenException();
+		jest.spyOn(service as never, 'assertInsideOrganizationBoundary' as never).mockRejectedValue(refusal as never);
+
+		await expect(service.applyBulkItem(itemOf('create'), manager as never)).rejects.toBe(refusal);
+
 		expect(repository.save).not.toHaveBeenCalled();
 	});
 });
