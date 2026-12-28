@@ -18,6 +18,7 @@ The plugin can be configured using the following environment variables:
 -   `POSTHOG_HOST`: PostHog server URL (default: https://app.posthog.com)
 -   `POSTHOG_ENABLED`: Enable/disable the plugin (default: false)
 -   `POSTHOG_FLUSH_INTERVAL`: Interval for flushing events in milliseconds (default: 10000)
+-   `GAUZY_POSTHOG_ALLOW_PRIVATE_NETWORK`: Let the PostHog host a tenant sets in its monitoring settings be on a private network (default: false)
 
 ## Building
 

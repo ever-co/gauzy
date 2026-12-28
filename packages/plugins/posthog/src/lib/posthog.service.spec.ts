@@ -10,8 +10,11 @@ jest.mock('posthog-node', () => ({
 }));
 
 jest.mock('@gauzy/core', () => ({
-	RequestContext: { currentRequest: jest.fn().mockReturnValue(null) }
+	RequestContext: { currentRequest: jest.fn().mockReturnValue(null) },
+	...jest.requireActual('@gauzy/core/src/lib/core/util/ssrf-safe-agent')
 }));
+
+jest.mock('@gauzy/utils', () => jest.requireActual('@gauzy/utils/src/lib/ssrf-url'));
 
 // The service reads only the default host from `@gauzy/common`, whose barrel would load the contracts under this
 // package's strict compiler settings.
