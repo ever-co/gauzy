@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { EntityMetadata, FindOptionsRelations, FindOptionsSelect } from "typeorm";
 import { isEmpty, isNotEmpty } from "@gauzy/utils";
 import { ID, IShareRule } from "@gauzy/contracts";
+import { isHiddenColumn } from "../core/util/hidden-columns.helper";
 
 /**
  * Field names that must never be exposed through a shared-entity link, regardless of the
@@ -96,6 +97,70 @@ export function assertShareRulesAreSafe(metadata: EntityMetadata, rules: IShareR
 }
 
 /**
+ * Refuses rules that name a column no link may publish, on the shared record or on any relation: a credential, a token,
+ * a rate that only its own route answers (see {@link isHiddenColumn}). For new and edited rules; a link stored before
+ * this check still opens, without those columns (see {@link publishableFields}).
+ *
+ * @param metadata - Metadata of the entity the rules apply to (root, then each hop's target).
+ * @param rules - The share rules, already validated by {@link assertShareRulesAreSafe}.
+ * @throws BadRequestException when a field is not a column name, or names a hidden column.
+ */
+export function assertShareFieldsArePublishable(metadata: EntityMetadata, rules: IShareRule): void {
+    for (const field of rules.fields as unknown[]) {
+        if (typeof field !== 'string') {
+            throw new BadRequestException(`shareRules.fields of ${metadata.name} must be a list of field names`);
+        }
+        if (isHiddenColumn(metadata, field)) {
+            throw new BadRequestException(
+                `"${field}" of ${metadata.name} cannot be shared through a link. Remove it from shareRules.fields.`
+            );
+        }
+    }
+    for (const [relationName, subRules] of Object.entries(rules.relations ?? {})) {
+        const target = metadata.findRelationWithPropertyPath(relationName).inverseEntityMetadata;
+        assertShareFieldsArePublishable(target, subRules as IShareRule);
+    }
+}
+
+/**
+ * The fields of the rules a link publishes. The others are left out, so a link stored before a field was refused keeps
+ * showing the rest. A field that is not a string would name a column once used as a key, past every check by name.
+ *
+ * @param rules - The share rules for the shared entity.
+ * @param metadata - Metadata of the entity the rules apply to.
+ */
+function publishableFields(rules: IShareRule, metadata?: EntityMetadata): string[] {
+    return (rules.fields as unknown[]).filter((field: unknown): field is string => {
+        if (typeof field !== 'string' || SHARED_ENTITY_FORBIDDEN_FIELDS.has(field)) {
+            return false;
+        }
+        return !metadata || !isHiddenColumn(metadata, field);
+    });
+}
+
+/**
+ * A related record that a field names (an image the shared record is always read with), without its hidden columns.
+ * It is answered as a plain object, so the rules of its entity on what an answer leaves out do not apply by themselves.
+ *
+ * @param related - The related record, or records, as read.
+ * @param metadata - Metadata of the related entity.
+ */
+function withoutHiddenColumns(related: any, metadata: EntityMetadata): any {
+    if (Array.isArray(related)) {
+        return related.map((row: any) => withoutHiddenColumns(row, metadata));
+    }
+    if (!related || typeof related !== 'object') {
+        return related;
+    }
+    const kept: any = {};
+    for (const key of publishableFields({ fields: Object.keys(related) }, metadata)) {
+        const nested = metadata.findRelationWithPropertyPath(key)?.inverseEntityMetadata;
+        kept[key] = nested ? withoutHiddenColumns(related[key], nested) : related[key];
+    }
+    return kept;
+}
+
+/**
  * Builds the select for the shared entity.
  *
  * @param rules - The share rules for the shared entity.
@@ -113,8 +178,7 @@ export function buildSharedEntitySelect(rules: IShareRule, metadata?: EntityMeta
     if (metadata?.findColumnWithPropertyPath('organizationId')) select['organizationId'] = true;
 
     // Add the fields to the select (never expose forbidden/sensitive columns)
-    for (const field of rules.fields) {
-        if (SHARED_ENTITY_FORBIDDEN_FIELDS.has(field)) continue;
+    for (const field of publishableFields(rules, metadata)) {
         select[field] = true;
     }
 
@@ -207,9 +271,14 @@ export function filterSharedEntity(
 ): any {
     const result: any = {};
 
-    for (const field of rules.fields) {
-        if (SHARED_ENTITY_FORBIDDEN_FIELDS.has(field)) continue;
-        result[field] = entity[field];
+    for (const field of publishableFields(rules, metadata)) {
+        const related = metadata?.findRelationWithPropertyPath(field)?.inverseEntityMetadata;
+        if (!related) {
+            result[field] = entity[field];
+        } else if (!rules.relations?.[field]) {
+            // A relation with rules of its own is answered by them alone, below
+            result[field] = withoutHiddenColumns(entity[field], related);
+        }
     }
 
     if (rules.relations) {
