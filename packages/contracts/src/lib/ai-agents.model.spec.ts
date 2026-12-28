@@ -136,6 +136,12 @@ describe('validateAgentDocument', () => {
 			]);
 		});
 
+		it('refuses names with a character PostgreSQL cannot store', () => {
+			expect(problemsWith({ model: { providerId: 'open\u0000ai', modelId: 'a-model' } })).toEqual([
+				{ path: 'model.providerId', code: INVALID_TYPE }
+			]);
+		});
+
 		it('refuses a preset outside the list', () => {
 			expect(problemsWith({ preset: 'WILD' })).toEqual([{ path: 'preset', code: UNKNOWN_VALUE }]);
 		});
@@ -177,6 +183,7 @@ describe('validateAgentDocument', () => {
 			[['invoice_delete'], 'tools.0', INVALID_TYPE],
 			[[{ mode: 'OFF' }], 'tools.0.tool', REQUIRED],
 			[[{ tool: 't'.repeat(129), mode: 'OFF' }], 'tools.0.tool', OUT_OF_RANGE],
+			[[{ tool: 'invoice\u0000_delete', mode: 'OFF' }], 'tools.0.tool', INVALID_TYPE],
 			[[{ tool: 'invoice_delete' }], 'tools.0.mode', REQUIRED],
 			[[{ tool: 'invoice_delete', mode: 'ASK' }], 'tools.0.mode', UNKNOWN_VALUE]
 		])('refuses %p', (tools, path, code) => {
@@ -213,6 +220,7 @@ describe('validateAgentDocument', () => {
 			[[1], '.0', INVALID_TYPE],
 			[[' '], '.0', REQUIRED],
 			[['k'.repeat(97)], '.0', OUT_OF_RANGE],
+			[['one\u0000'], '.0', INVALID_TYPE],
 			[['one', 'two', 'one'], '.2', DUPLICATE_KEY]
 		])('refuses %p', (keys, suffix, code) => {
 			expect(problemsWith({ [member]: keys })).toEqual([{ path: `${member}${suffix}`, code }]);

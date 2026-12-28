@@ -20,6 +20,9 @@ const COST = /^\d{1,14}(?:\.\d{1,9})?$/;
 
 const CURRENCY = /^[A-Z]{3}$/;
 
+/** A character PostgreSQL cannot store in a text column, so no name or key holds one. */
+const NUL = '\u0000';
+
 /** The limits that are whole numbers and have no upper bound of their own. */
 const UNBOUNDED_LIMITS = ['tokens', 'minutes', 'toolCalls'] as const;
 
@@ -94,8 +97,8 @@ class AgentDocumentChecker {
 		if (!members) {
 			return;
 		}
-		this.checkText(`${path}.providerId`, members['providerId'], AI_AGENT_LIMITS.providerIdLength);
-		this.checkText(`${path}.modelId`, members['modelId'], AI_AGENT_LIMITS.modelIdLength);
+		this.checkName(`${path}.providerId`, members['providerId'], AI_AGENT_LIMITS.providerIdLength);
+		this.checkName(`${path}.modelId`, members['modelId'], AI_AGENT_LIMITS.modelIdLength);
 	}
 
 	private checkResponseLanguage(responseLanguage: unknown): void {
@@ -157,7 +160,7 @@ class AgentDocumentChecker {
 			this.report(path, AgentDocumentProblemCode.INVALID_TYPE);
 			return;
 		}
-		if (this.checkText(`${path}.tool`, setting['tool'], AI_AGENT_LIMITS.toolNameLength)) {
+		if (this.checkName(`${path}.tool`, setting['tool'], AI_AGENT_LIMITS.toolNameLength)) {
 			this.checkUnique(`${path}.tool`, String(setting['tool']), named);
 		}
 		this.checkEnum(`${path}.mode`, setting['mode'], AgentToolMode);
@@ -189,7 +192,7 @@ class AgentDocumentChecker {
 		}
 		const named = new Set<string>();
 		keys.forEach((key, index) => {
-			if (this.checkText(`${path}.${index}`, key, AI_AGENT_LIMITS.keyLength)) {
+			if (this.checkName(`${path}.${index}`, key, AI_AGENT_LIMITS.keyLength)) {
 				this.checkUnique(`${path}.${index}`, String(key), named);
 			}
 		});
@@ -225,8 +228,21 @@ class AgentDocumentChecker {
 		return value;
 	}
 
-	/** @returns Whether the value is a text that says something and is no longer than its cap. */
-	private checkText(path: string, value: unknown, maxLength = Number.POSITIVE_INFINITY): boolean {
+	/** @returns Whether the value is a name or a key the records of a run can store, no longer than its cap. */
+	private checkName(path: string, value: unknown, maxLength: number): boolean {
+		if (!this.checkText(path, value)) {
+			return false;
+		}
+		const name = String(value);
+		if (!this.checkType(path, !name.includes(NUL))) {
+			return false;
+		}
+		// Counted in characters, as a `varchar` column counts them.
+		return this.checkRange(path, Array.from(name).length <= maxLength);
+	}
+
+	/** @returns Whether the value is a text that says something. */
+	private checkText(path: string, value: unknown): boolean {
 		if (value === undefined) {
 			this.report(path, AgentDocumentProblemCode.REQUIRED);
 			return false;
@@ -239,8 +255,7 @@ class AgentDocumentChecker {
 			this.report(path, AgentDocumentProblemCode.REQUIRED);
 			return false;
 		}
-		// Counted in characters, as a `varchar` column counts them.
-		return this.checkRange(path, Array.from(value).length <= maxLength);
+		return true;
 	}
 
 	/** @returns Whether the value is a positive whole number; an absent optional one is not reported. */
