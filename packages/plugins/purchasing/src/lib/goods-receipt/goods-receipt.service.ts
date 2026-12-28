@@ -16,7 +16,8 @@ import {
 	readAffectedRows,
 	RequestContext,
 	SequenceService,
-	TenantSettingService
+	TenantSettingService,
+	User
 } from '@gauzy/core';
 import {
 	GoodsReceiptStatus,
@@ -217,6 +218,7 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	 * @returns The update result, as the base class answers it.
 	 * @throws BadRequestException with `GOODS_RECEIPT_IMMUTABLE` when the correction would move a receipt's
 	 * status, cancellation, order or location, or a posted receipt's number, arrival or receiver.
+	 * @throws NotFoundException when the correction names a receiver who is not a user of the caller's tenant.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<GoodsReceipt>,
@@ -244,10 +246,38 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 						{ goodsReceiptId: receipt.id, fields: moved }
 					);
 				}
+
+				const stored = receipt as unknown as Record<string, unknown>;
+				const changesReceiver = movedMembers(stored, patch, ['receivedByUserId']).length > 0;
+
+				if (changesReceiver && patch.receivedByUserId) {
+					await this.assertReceiverInTenant(patch.receivedByUserId as ID);
+				}
 			}
 		}
 
 		return super.update(id as any, partialEntity);
+	}
+
+	/**
+	 * Refuses a receiver who is not a user of the caller's tenant.
+	 *
+	 * `receivedByUserId` is a plain column, so the platform's cross-tenant check, which reads the join columns of
+	 * relations, does not see it.
+	 *
+	 * @param receivedByUserId The user the receipt would name.
+	 * @throws NotFoundException when no user of the tenant has that id.
+	 */
+	private async assertReceiverInTenant(receivedByUserId: ID): Promise<void> {
+		const found = await this.typeOrmGoodsReceiptRepository.manager.count(User, {
+			where: { id: receivedByUserId, tenantId: RequestContext.currentTenantId() } as never
+		});
+
+		if (!found) {
+			throw new NotFoundException(
+				`GOODS_RECEIPT_RECEIVER_NOT_FOUND: user '${receivedByUserId}' could not be found in this tenant.`
+			);
+		}
 	}
 
 	/**

@@ -114,6 +114,7 @@ jest.mock('@gauzy/core', () => {
 		ProductVariantPrice: class ProductVariantPrice {},
 		SequenceService: class SequenceService {},
 		TenantSettingService: class TenantSettingService {},
+		User: class User {},
 		Warehouse: class Warehouse {},
 		RequestContext: {
 			currentUser: () => null,
@@ -1850,6 +1851,33 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 			await fixture.service.update(receipt.id, corrected as never);
 
 			expect(fixture.tables.goods_receipt[0]).toMatchObject(corrected);
+		});
+
+		it('names only a user of the caller’s tenant as the receiver of a reversed receipt', async () => {
+			const { fixture, receipt } = await postedReceipt();
+			await fixture.service.reverse(receipt.id, 'wrong delivery');
+			const colleague = '00000000-0000-4000-8000-0000000000e1';
+			const outsider = '00000000-0000-4000-8000-0000000000e2';
+			const users = [
+				{ id: colleague, tenantId: TENANT },
+				{ id: outsider, tenantId: '00000000-0000-4000-8000-0000000000e9' }
+			];
+			jest.spyOn(fixture.service.typeOrmGoodsReceiptRepository.manager, 'count').mockImplementation(
+				async (_entity: unknown, options: any) =>
+					users.filter((user) => user.id === options.where.id && user.tenantId === options.where.tenantId).length
+			);
+
+			await expect(fixture.service.update(receipt.id, { receivedByUserId: outsider } as never)).rejects.toThrow(
+				/GOODS_RECEIPT_RECEIVER_NOT_FOUND/
+			);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: RECEIVER });
+
+			await fixture.service.update(receipt.id, { receivedByUserId: colleague } as never);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: colleague });
+
+			// Clearing the receiver names nobody.
+			await fixture.service.update(receipt.id, { receivedByUserId: null } as never);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: null });
 		});
 
 		it('leaves reverse() free to cancel the receipt, writing the movement that takes the stock back', async () => {
