@@ -149,7 +149,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'PollController.findOne',
 	// ProfileActivityController: the caller's own numbers, or those of someone whose profile the caller may see, else 403
 	// (statistic.service.ts assertProfileActivityAccess)
-	'ProfileActivityController.getProfileActivity'
+	'ProfileActivityController.getProfileActivity',
+	// MentionController: the mentions of the caller's own employee, or those a caller with no employee record recorded; every one
+	// for an administrator or a CHANGE_SELECTED_EMPLOYEE holder (mention.service.ts findConditionsWithoutOwnEmployee)
+	'MentionController.findAll',
+	'MentionController.findById',
+	'MentionController.getCount',
+	'MentionController.pagination'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -251,10 +257,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'KeyResultController.getAll',
 	'KeyResultController.getCount',
 	'KeyResultController.pagination',
-	'MentionController.findAll',
-	'MentionController.findById',
-	'MentionController.getCount',
-	'MentionController.pagination',
 	'OrganizationAwardController.findAll',
 	'OrganizationAwardController.findById',
 	'OrganizationAwardController.getCount',
