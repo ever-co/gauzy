@@ -320,6 +320,30 @@ describe('the preview of every writing tool that predates the write conventions'
 		expect(unlike).toEqual([]);
 	});
 
+	it('warns of what the route does besides the request, for each tool known to do more', async () => {
+		const warned: string[] = [];
+		for (const name of legacyWrites) {
+			const { warnings } = await answerTo(name, { ...samplesOf(name), preview: true });
+			if (warnings.some((warning: string) => warning.includes('derives further records'))) {
+				warned.push(name);
+			}
+		}
+
+		// Every name of the set is a tool of today: one that is not would warn nobody
+		expect(warned.sort()).toEqual([...LEGACY_DERIVED_EFFECT_TOOLS].sort());
+		expect(warned).toEqual(
+			expect.arrayContaining([
+				'approve_time_off_request',
+				'create_candidate',
+				'create_project',
+				'create_time_off_request',
+				'request_equipment_sharing',
+				'send_invoice_email',
+				'start_timer'
+			])
+		);
+	});
+
 	it('hides the password a sign-in is called with', async () => {
 		const args = { email: 'marie@example.com', password: 'correct horse battery staple' };
 
@@ -328,6 +352,27 @@ describe('the preview of every writing tool that predates the write conventions'
 		expect(answer.request).toEqual({ email: args.email, password: '[REDACTED]' });
 		expect(JSON.stringify(answer)).not.toContain(args.password);
 		expect(previewTokenRefusal(answer.previewToken, 'login', args, args)).toBeUndefined();
+	});
+
+	it('hides the secrets inside the records a call carries, and still sends them on a write', async () => {
+		const password = 'correct horse battery staple';
+		const person = { userId: RECORD, password, user: { firstName: 'Marie', hash: password } };
+		const shown = { userId: RECORD, password: '[REDACTED]', user: { firstName: 'Marie', hash: '[REDACTED]' } };
+		const calls: Array<[string, ToolArgs, ToolArgs]> = [
+			['create_employee', { employee_data: person }, { employee_data: shown }],
+			['bulk_create_employees', { employees: [person, person] }, { employees: [shown, shown] }],
+			['create_candidate', { candidate_data: person }, { candidate_data: shown }]
+		];
+
+		for (const [name, args, request] of calls) {
+			const answer = await answerTo(name, { ...args, preview: true });
+			const written = await outcomeOf(() => answerTo(name, args));
+
+			expect(answer.request).toEqual(request);
+			expect(JSON.stringify(answer)).not.toContain(password);
+			expect(previewTokenRefusal(answer.previewToken, name, args, args)).toBeUndefined();
+			expect(JSON.stringify(writesOf(written))).toContain(password);
+		}
 	});
 
 	it('changes nothing of a call without it, or with preview: false', async () => {

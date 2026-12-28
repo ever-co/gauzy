@@ -260,13 +260,15 @@ Every tool above that writes takes an optional `preview`:
 A preview answers `preview: true`, `generic: true`, the `request` (the arguments
 of the call), `warnings` and a `previewToken`. It is generic: it does not show
 the records the route would change, nor check that the route would accept the
-call. Where the route derives further records on the server or sends something
-(`start_timer`, `stop_timer`, `create_key_result_update`,
-`update_candidate_status`, `invite_organization_contact`,
-`send_invoice_email`), a second warning says so. `route` is `null`: these tools
-do not state theirs. The password of `login` is answered as `[REDACTED]`. These
-tools do not take the token back: to write, make the same call without
-`preview`.
+call. A second warning says so for the tools whose route derives further records
+or sends something: `start_timer`, `stop_timer`, `create_key_result_update`,
+`create_candidate`, `update_candidate_status`, `invite_organization_contact`,
+`send_invoice_email`, `create_project`, `bulk_create_projects`,
+`request_equipment_sharing`, and the tools that create, update, approve, deny or
+delete a time-off request. `route` is `null`: these tools do not state theirs.
+A password, a token or another secret in the arguments is answered as
+`[REDACTED]`. These tools do not take the token back: to write, make the same
+call without `preview`.
 
 The tools that only read do not take it. The writing tools of the groups below
 that are off by default, other than chat, docs and inbox, have a preview of

@@ -446,13 +446,16 @@ export function previewsLegacyCall(args: WriteConventionArgs, settings: McpToolS
 	return previewsByDefault && previewOmitted;
 }
 
-/** An argument whose value is a secret, such as the password of `login`: a preview is shown and kept, so it hides it. */
-const SECRET_ARGUMENT = /password|secret|token|credential/i;
+/**
+ * A name whose value is a secret, such as the password of `login` or the one in the data of `create_employee`: a
+ * preview is shown and kept, so it hides it.
+ */
+const SECRET_NAME = /password|secret|token|credential|api[-_]?key|private[-_]?key|^hash$/i;
 
-/** The request as a preview shows it: a secret hidden, everything else as it would be sent. */
+/** The request as a preview shows it: the secrets hidden at any depth, everything else as it would be sent. */
 function shownRequestOf(request: ToolArgs): ToolArgs {
-	const shown = ([name, value]: [string, unknown]) => [name, SECRET_ARGUMENT.test(name) ? '[REDACTED]' : value];
-	return Object.fromEntries(Object.entries(request).map(shown));
+	const hideSecret = (name: string, value: unknown) => (SECRET_NAME.test(name) ? '[REDACTED]' : value);
+	return JSON.parse(JSON.stringify(request, hideSecret));
 }
 
 function answerGenericPreview(name: string, metadata: McpToolMetadata, args: ToolArgs): ToolResult {
