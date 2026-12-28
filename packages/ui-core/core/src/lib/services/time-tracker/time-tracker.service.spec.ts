@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FeatureEnum, IFeatureOrganization, IOrganization, WEB_TIMER_DISABLED } from '@gauzy/contracts';
+import { FeatureEnum, IFeatureOrganization, IOrganization, IUser, WEB_TIMER_DISABLED } from '@gauzy/contracts';
 import { ToastrService } from '../notification/toastr.service';
 import { Store } from '../store/store.service';
 import { TimeTrackerService } from './time-tracker.service';
@@ -26,6 +26,10 @@ const controls = (isEnabled: boolean, organizationId?: string) =>
 
 const organization = (allowWebTimer?: boolean, id = 'org-1') =>
 	({ id, tenantId: 'tenant', allowWebTimer }) as IOrganization;
+
+/** A person as their profile brings them: with every toggle of their tenant, its organizations' own included. */
+const member = (...featureOrganizations: IFeatureOrganization[]) =>
+	({ id: 'user', tenant: { id: 'tenant', featureOrganizations } }) as unknown as IUser;
 
 const REFUSAL = {
 	code: WEB_TIMER_DISABLED,
@@ -81,6 +85,37 @@ describe('TimeTrackerService', () => {
 			expect(service.webTimerAllowed).toBe(true);
 		});
 
+		// -- `Store.featureOrganizations` stays empty for whoever may not view every organization
+		it.each([
+			['on for the organization only', false, true, false],
+			['on for the tenant and off for the organization', true, false, true]
+		])("reads the organization's own toggle from the profile: %s", (_case, tenantWide, own, allowed) => {
+			store.featureTenant = [controls(tenantWide)];
+			store.user = member(controls(tenantWide), controls(own, 'org-1'));
+
+			store.selectedOrganization = organization(false);
+			expect(service.webTimerAllowed).toBe(allowed);
+			store.selectedOrganization = organization(false, 'org-2');
+			expect(service.webTimerAllowed).toBe(!tenantWide);
+		});
+
+		it("takes the selected organization's loaded toggle before the profile's, which may be older", () => {
+			store.user = member(controls(true, 'org-1'));
+			store.selectedOrganization = organization(false);
+			store.featureOrganizations = [controls(false, 'org-1')];
+			expect(service.webTimerAllowed).toBe(true);
+		});
+
+		it('keeps the toggles when a change of organization brings a profile without them', () => {
+			store.user = member(controls(true, 'org-2'));
+			store.selectedOrganization = organization(false);
+			expect(service.webTimerAllowed).toBe(true);
+
+			store.user = { id: 'user' } as IUser;
+			store.selectedOrganization = organization(false, 'org-2');
+			expect(service.webTimerAllowed).toBe(false);
+		});
+
 		it('tells each change of the selected organization or its features once, without a reload', () => {
 			const seen: boolean[] = [];
 			const subscription = service.webTimerAllowed$.subscribe((allowed) => seen.push(allowed));
@@ -97,6 +132,10 @@ describe('TimeTrackerService', () => {
 
 			store.featureTenant = [controls(false)];
 			expect(seen).toEqual([true, false, true]);
+
+			// -- the profile arrives, with the organization's own toggle
+			store.user = member(controls(true, 'org-3'));
+			expect(seen).toEqual([true, false, true, false]);
 			subscription.unsubscribe();
 		});
 	});

@@ -9,6 +9,7 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { environment } from '@gauzy/ui-config';
 import {
 	FeatureEnum,
+	IFeatureOrganization,
 	ITimeLog,
 	ITimerToggleInput,
 	TimeLogType,
@@ -113,8 +114,16 @@ export class TimeTrackerService implements OnDestroy {
 	private _timerSynced: ITimerSynced;
 	public timer$: Observable<number> = timer(BACKGROUND_SYNC_INTERVAL);
 
+	/**
+	 * Every feature toggle of the signed-in person's tenant, its organizations' own included, as their profile brings
+	 * them. `Store.featureOrganizations` holds the selected organization's only for people who may view every
+	 * organization. Kept while the profile comes without them, as it does right after a change of organization.
+	 */
+	private _tenantToggles: ReadonlyArray<IFeatureOrganization> = [];
+
 	/** {@link webTimerAllowed}, again whenever the selected organization or its features change it. */
 	public readonly webTimerAllowed$: Observable<boolean> = combineLatest([
+		this.store.user$,
 		this.store.selectedOrganization$,
 		this.store.featureOrganizations$,
 		this.store.featureTenant$,
@@ -132,6 +141,13 @@ export class TimeTrackerService implements OnDestroy {
 		private readonly errorHandlingService: ErrorHandlingService
 	) {
 		this._runWorker();
+		this.store.user$
+			.pipe(
+				map((user) => user?.tenant?.featureOrganizations),
+				filter((toggles) => !!toggles),
+				untilDestroyed(this)
+			)
+			.subscribe((toggles) => (this._tenantToggles = toggles));
 		this.store.selectedOrganization$
 			.pipe(
 				filter((organization: IOrganization) => !!organization),
@@ -179,8 +195,14 @@ export class TimeTrackerService implements OnDestroy {
 	 * none.
 	 */
 	public get webTimerAllowed(): boolean {
-		const turnedOff = this.store.selectedOrganization?.allowWebTimer === false;
-		return !(turnedOff && this.store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS));
+		const { selectedOrganization: organization, featureOrganizations } = this.store;
+		if (organization?.allowWebTimer !== false) return true;
+
+		// The organization's own toggle counts before the tenant's, as in the server's check of a start
+		const toggles = [...(featureOrganizations ?? []), ...this._tenantToggles].filter(
+			({ organizationId }) => organizationId === organization.id
+		);
+		return !this.store.hasFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, toggles);
 	}
 
 	/**
