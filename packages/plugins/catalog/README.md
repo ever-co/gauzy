@@ -27,6 +27,8 @@ take a `language` and answer in the default language where a word is missing:
 - `/item-variant-attributes`: the number or text a variant has, and under
   `/by-variant/:variantId` everything it is, its list values included
 
+GraphQL serves the same reads and writes, under the same features and permissions.
+
 The product, variant, category, tag and image tables themselves are **platform**
 tables: this plugin extends them through the kernel migration set and never
 declares a parallel copy of any of them.

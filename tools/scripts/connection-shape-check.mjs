@@ -154,6 +154,8 @@ const COMPUTED_ANSWERS = new Set([
 	// The components of one parent row, bounded by that row's own composition.
 	'taxRateParts',
 	'taxRegimeRates',
+	// What one variant is by its attributes: its numbers and texts together with its options, one per attribute.
+	'itemVariantAttributesByVariant',
 	// A resolution: which delivery options a cart may choose, each with its reason.
 	'shippingOptionsForContext',
 	// An aggregation over a search: the ranked completions for a prefix, and the bucket counts.

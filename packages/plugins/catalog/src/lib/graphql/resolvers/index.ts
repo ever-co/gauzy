@@ -6,6 +6,11 @@ import { ProductPublicationResolver } from './product-publication.resolver';
 import { ProductRelationResolver } from './product-relation.resolver';
 import { ProductVariantMediaResolver } from './product-variant-media.resolver';
 import { TagProductVariantResolver } from './tag-product-variant.resolver';
+import { BrandResolver } from './brand.resolver';
+import { ManufacturerResolver } from './manufacturer.resolver';
+import { ItemAttributeResolver } from './item-attribute.resolver';
+import { ItemAttributeValueResolver } from './item-attribute-value.resolver';
+import { ItemVariantAttributeResolver } from './item-variant-attribute.resolver';
 
 /**
  * The resolver classes this plugin contributes.
@@ -23,7 +28,12 @@ export const resolvers = [
 	ProductPublicationResolver,
 	ProductRelationResolver,
 	ProductVariantMediaResolver,
-	TagProductVariantResolver
+	TagProductVariantResolver,
+	BrandResolver,
+	ManufacturerResolver,
+	ItemAttributeResolver,
+	ItemAttributeValueResolver,
+	ItemVariantAttributeResolver
 ];
 
 export {
@@ -34,5 +44,10 @@ export {
 	ProductPublicationResolver,
 	ProductRelationResolver,
 	ProductVariantMediaResolver,
-	TagProductVariantResolver
+	TagProductVariantResolver,
+	BrandResolver,
+	ManufacturerResolver,
+	ItemAttributeResolver,
+	ItemAttributeValueResolver,
+	ItemVariantAttributeResolver
 };

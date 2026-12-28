@@ -17,7 +17,14 @@ import { Cache } from 'cache-manager';
 import { FEATURE_GRAPHQL, FeatureFlagGuard, FeatureService, PermissionGuard, TenantPermissionGuard } from '@gauzy/core';
 import { CatalogFeatures } from './catalog.features';
 import { CatalogModule } from './catalog.module';
-import { resolvers } from './graphql/resolvers';
+import {
+	BrandResolver,
+	ItemAttributeResolver,
+	ItemAttributeValueResolver,
+	ItemVariantAttributeResolver,
+	ManufacturerResolver,
+	resolvers
+} from './graphql/resolvers';
 import { CollectionController } from './collection/collection.controller';
 import { CollectionChannelController } from './collection-channel/collection-channel.controller';
 import { CollectionProductController } from './collection-product/collection-product.controller';
@@ -63,8 +70,23 @@ const ITEM_MASTER_CONTROLLERS: Array<Type<unknown>> = [
 /** Each item master controller under its name, for the case titles. */
 const ITEM_MASTER_CASES = ITEM_MASTER_CONTROLLERS.map((controller) => [controller.name, controller] as const);
 
-/** Each catalogue resolver under its name, for the case titles. */
-const RESOLVER_CASES = resolvers.map((resolver) => [resolver.name, resolver as Type<unknown>] as const);
+/** The resolvers of the item master, which need its own code as well. */
+const ITEM_MASTER_RESOLVERS: Array<Type<unknown>> = [
+	BrandResolver,
+	ManufacturerResolver,
+	ItemAttributeResolver,
+	ItemAttributeValueResolver,
+	ItemVariantAttributeResolver
+];
+
+/** Each item master resolver under its name, for the case titles. */
+const ITEM_MASTER_RESOLVER_CASES = ITEM_MASTER_RESOLVERS.map((resolver) => [resolver.name, resolver] as const);
+
+/** Each other catalogue resolver under its name, for the case titles. */
+const RESOLVER_CASES = resolvers
+	.map((resolver) => resolver as Type<unknown>)
+	.filter((resolver) => !ITEM_MASTER_RESOLVERS.includes(resolver))
+	.map((resolver) => [resolver.name, resolver] as const);
 
 /** The operation kinds the guard runs on; a field resolver runs no guard. */
 const GRAPHQL_OPERATIONS = ['Query', 'Mutation', 'Subscription'];
@@ -220,10 +242,36 @@ describe('the catalogue feature gate', () => {
 		expect([...new Set(asked)].sort()).toEqual(['FEATURE_CATALOG', 'FEATURE_GRAPHQL']);
 	});
 
+	describe.each(ITEM_MASTER_RESOLVER_CASES)('over GraphQL, on %s', (_name, resolver) => {
+		it.each([
+			['FEATURE_ITEM_MASTER is off', [FEATURE_GRAPHQL, CatalogFeatures.CATALOG]],
+			['FEATURE_CATALOG is off', [FEATURE_GRAPHQL, CatalogFeatures.ITEM_MASTER]],
+			['FEATURE_GRAPHQL is off', [CatalogFeatures.CATALOG, CatalogFeatures.ITEM_MASTER]]
+		])('refuses every operation while %s', async (_case, codes) => {
+			const { guard } = guardEnabling(codes);
+			const operations = operationsOf(resolver);
+
+			expect(operations.length).toBeGreaterThan(0);
+			for (const { fieldName, handler } of operations) {
+				await expect(guard.canActivate(operationOf(resolver, fieldName, handler))).rejects.toBeInstanceOf(
+					NotFoundException
+				);
+			}
+		});
+
+		it('serves every operation while all three codes are on', async () => {
+			const { guard } = guardEnabling([FEATURE_GRAPHQL, CatalogFeatures.CATALOG, CatalogFeatures.ITEM_MASTER]);
+
+			for (const { fieldName, handler } of operationsOf(resolver)) {
+				await expect(guard.canActivate(operationOf(resolver, fieldName, handler))).resolves.toBe(true);
+			}
+		});
+	});
+
 	it('covers every resolver the catalogue module provides', () => {
 		const providers: unknown[] = Reflect.getMetadata('providers', CatalogModule);
 
 		expect(providers).toEqual(expect.arrayContaining(resolvers));
-		expect(resolvers).toHaveLength(8);
+		expect(resolvers).toHaveLength(13);
 	});
 });
