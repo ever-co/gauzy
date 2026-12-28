@@ -181,9 +181,13 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * lead time the same resolution carried is snapshotted beside the price, so the order can be dated
 	 * from the instant it is actually sent without ever re-reading the term.
 	 *
+	 * Every line is checked and priced before the first row changes, so a set that is refused leaves the
+	 * order with the lines it had.
+	 *
 	 * @param purchaseOrderId The order to write the lines of.
 	 * @param inputs The ordered lines.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @param pricings What {@link priceLines} answered for the same inputs, when the caller asked first.
 	 * @returns The written lines.
 	 * @throws BadRequestException when no line was given, a line's quantity is not positive, the same
 	 * variant is ordered twice for one expected date, or nothing prices a line that states no cost.
@@ -191,42 +195,17 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	public async replaceLines(
 		purchaseOrderId: ID,
 		inputs: IPurchaseOrderLineInput[],
-		context: IPurchaseOrderLineContext = {}
+		context: IPurchaseOrderLineContext = {},
+		pricings?: IVendorTermLinePricing[]
 	): Promise<PurchaseOrderLine[]> {
-		if (!Array.isArray(inputs) || inputs.length === 0) {
-			throw new BadRequestException('A purchase order needs at least one line.');
-		}
-
-		const seen = new Set<string>();
-
-		for (const input of inputs) {
-			if (!input?.variantId) {
-				throw new BadRequestException('Every purchase-order line must name the variant being bought.');
-			}
-
-			// One line per variant **and expected date**: a split commitment is two lines, and the same
-			// variant on the same date twice is a double entry.
-			const identity = `${input.variantId}@${input.expectedAt ? new Date(input.expectedAt).toISOString() : ''}`;
-
-			if (seen.has(identity)) {
-				throw new BadRequestException(
-					`Variant ${input.variantId} is ordered twice on one purchase order for the same expected date; a line is one variant per date.`
-				);
-			}
-
-			seen.add(identity);
-
-			if (!isPositiveQuantity(input.quantity)) {
-				throw new BadRequestException(`Variant ${input.variantId} is ordered in a non-positive quantity.`);
-			}
-		}
+		const resolved = pricings ?? (await this.priceLines(inputs, context));
 
 		await this.typeOrmPurchaseOrderLineRepository.softDelete({ purchaseOrderId });
 
 		const lines: PurchaseOrderLine[] = [];
 
-		for (const input of inputs) {
-			const pricing = await this.priceLine(input, context);
+		for (const [index, input] of inputs.entries()) {
+			const pricing = resolved[index];
 
 			lines.push(
 				await super.create({
@@ -261,6 +240,59 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 		}
 
 		return lines;
+	}
+
+	/**
+	 * Checks a line set and resolves the price of each of its lines, and writes nothing.
+	 *
+	 * An order that is being raised asks this before its header is written: a line nothing prices then
+	 * refuses the order while there is still no number taken and no row left behind.
+	 *
+	 * @param inputs The ordered lines.
+	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @returns The pricing of each line, in the order of the inputs.
+	 * @throws BadRequestException when no line was given, a line's quantity is not positive, the same
+	 * variant is ordered twice for one expected date, or nothing prices a line that states no cost.
+	 */
+	public async priceLines(
+		inputs: IPurchaseOrderLineInput[],
+		context: IPurchaseOrderLineContext = {}
+	): Promise<IVendorTermLinePricing[]> {
+		if (!Array.isArray(inputs) || inputs.length === 0) {
+			throw new BadRequestException('A purchase order needs at least one line.');
+		}
+
+		const seen = new Set<string>();
+
+		for (const input of inputs) {
+			if (!input?.variantId) {
+				throw new BadRequestException('Every purchase-order line must name the variant being bought.');
+			}
+
+			// One line per variant **and expected date**: a split commitment is two lines, and the same
+			// variant on the same date twice is a double entry.
+			const identity = `${input.variantId}@${input.expectedAt ? new Date(input.expectedAt).toISOString() : ''}`;
+
+			if (seen.has(identity)) {
+				throw new BadRequestException(
+					`Variant ${input.variantId} is ordered twice on one purchase order for the same expected date; a line is one variant per date.`
+				);
+			}
+
+			seen.add(identity);
+
+			if (!isPositiveQuantity(input.quantity)) {
+				throw new BadRequestException(`Variant ${input.variantId} is ordered in a non-positive quantity.`);
+			}
+		}
+
+		const pricings: IVendorTermLinePricing[] = [];
+
+		for (const input of inputs) {
+			pricings.push(await this.priceLine(input, context));
+		}
+
+		return pricings;
 	}
 
 	/**
