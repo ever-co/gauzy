@@ -1,4 +1,4 @@
-import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import * as jwt from 'jsonwebtoken';
@@ -110,6 +110,12 @@ export class ApiCallLogMiddleware implements NestMiddleware {
 			// Redact sensitive data from response body
 			responseBody = this.redactSensitiveData(responseBody, ['password']);
 
+			// This runs before any guard or rate limit, so a call nobody signed in for is recorded too. Its body is
+			// whatever an anonymous caller chose to send, up to the body limit, and is not kept once it was refused.
+			const isAnonymous = !req['user'];
+			const isRefused = res.statusCode >= HttpStatus.BAD_REQUEST;
+			const bodiesLogged = !(isAnonymous && isRefused);
+
 			const entity = new ApiCallLog({
 				correlationId,
 				organizationId,
@@ -121,9 +127,10 @@ export class ApiCallLogMiddleware implements NestMiddleware {
 				origin: req.headers['origin'] || null,
 				userAgent: req.headers['user-agent'] || '',
 				requestHeaders,
-				requestBody,
+				requestBody: bodiesLogged ? requestBody : {},
 				statusCode: res.statusCode,
-				responseBody: responseBody || {},
+				responseBody: (bodiesLogged && responseBody) || {},
+				bodiesLogged,
 				requestTime: new Date(startTime),
 				responseTime: new Date(),
 				userId: userId || null

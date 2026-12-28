@@ -123,6 +123,29 @@ describe('ApiCallLogMiddleware', () => {
 		// The control: a header that is not sensitive is kept as it came.
 		expect(entity.requestHeaders['user-agent']).toBe('jest');
 	});
+
+	it('keeps the row of a refused call nobody signed in for, without the body it sent', async () => {
+		const req = createRequest('POST', '/api/timesheet/time-log', { description: 'x'.repeat(1000) });
+
+		const entity = await logCall(req, 401, '{"statusCode":401,"message":"Unauthorized"}');
+
+		expect(entity.statusCode).toBe(401);
+		expect(entity.url).toBe('/api/timesheet/time-log');
+		expect(entity.requestBody).toEqual({});
+		expect(entity.responseBody).toEqual({});
+		expect(entity.bodiesLogged).toBe(false);
+	});
+
+	it('keeps both bodies of a refused call when its caller is signed in', async () => {
+		const req = createRequest('POST', '/api/timesheet/time-log', { description: 'work' });
+		(req as unknown as { user: unknown }).user = { id: 'user-1' };
+
+		const entity = await logCall(req, 400, '{"message":"startedAt must be a date"}');
+
+		expect(entity.requestBody).toEqual({ description: 'work' });
+		expect(entity.responseBody).toEqual({ message: 'startedAt must be a date' });
+		expect(entity.bodiesLogged).toBe(true);
+	});
 });
 
 describe('API_CALL_LOG_ENABLED', () => {
