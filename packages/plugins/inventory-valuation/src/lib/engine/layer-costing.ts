@@ -32,10 +32,10 @@ export function layerCosting(
 	return {
 		inflow(key, movement, options) {
 			const draft = new ValuationDraft(key, options);
-			const { inLayerId } = draft.receive(movement);
+			const { inLayerId, unitCost } = draft.receive(movement);
 			draft.settle(inLayerId, movement.costOrigin);
 
-			return draft.finish(plus(key.quantity, movement.quantity), costOfOpen(draft.openLayers, movement.unitCost));
+			return draft.finish(plus(key.quantity, movement.quantity), costOfOpen(draft.openLayers, unitCost));
 		},
 
 		outflow(key, movement, options) {

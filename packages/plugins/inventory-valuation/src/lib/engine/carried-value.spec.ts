@@ -1,0 +1,118 @@
+// The core barrel boots the whole application graph; the engine calls only the money arithmetic.
+jest.mock('@gauzy/core', () => ({
+	...jest.requireActual('@gauzy/core/src/lib/money/decimal'),
+	...jest.requireActual('@gauzy/core/src/lib/money/rounding')
+}));
+
+import { StockValuationLayerKind, StockValuationMethod } from '@gauzy/contracts';
+import { COSTING_METHODS, StockInflowKind, incomingCostOf } from './index';
+import { CostingLedger, SEEDS, decimalsOf, movementsFrom, negated } from './testing/costing-ledger';
+
+const { MOVEMENT, CORRECTION, ROUNDING } = StockValuationLayerKind;
+const CARRYING_METHODS = [StockValuationMethod.FIFO, StockValuationMethod.LIFO, StockValuationMethod.MOVING_AVERAGE];
+
+/** Moves the stock of a source's outflow into another key, the way a transfer does. */
+function transfer(quantity: string, source: CostingLedger, target: CostingLedger): void {
+	const [out] = source.issue(quantity).layers;
+	const cost = incomingCostOf({
+		kind: StockInflowKind.TRANSFER_IN,
+		quantity,
+		outflow: { quantity, unitCost: out.unitCost, value: negated(out.value) },
+		keyUnitCost: target.key.unitCost,
+		decimals: target.decimals
+	});
+
+	const [layer] = target.receive(quantity, cost.unitCost, cost).layers;
+	expect(layer.value).toBe(negated(out.value));
+}
+
+describe('stock that carries the exact value of its source', () => {
+	it.each(CARRYING_METHODS)('leaves no value behind after a transfer of many small receipts (%s)', (method) => {
+		const source = new CostingLedger(COSTING_METHODS[StockValuationMethod.FIFO]);
+		const target = new CostingLedger(COSTING_METHODS[method]);
+		// Each receipt is worth 1.00, so 100 units leave at 100.00 and not at 100.40.
+		for (let received = 0; received < 100; received++) {
+			source.receive('1', '1.004');
+		}
+
+		transfer('100', source, target);
+		expect(target.key).toMatchObject({ quantity: '100', value: '100', unitCost: '1' });
+
+		target.issue('40');
+		expect(target.key).toMatchObject({ quantity: '60', value: '60' });
+		target.issue('60');
+		expect(target.key).toMatchObject({ quantity: '0', value: '0' });
+		target.expectToAddUp();
+	});
+
+	it.each(CARRYING_METHODS)('settles an outflow at the unit cost and books the rest as rounding (%s)', (method) => {
+		const ledger = new CostingLedger(COSTING_METHODS[method], 2, { unitCost: '0.67' });
+		ledger.issue('1');
+		// Three million units carry 2,000,000, and would be worth 2,000,001 at the unit cost.
+		ledger.receive('3000000', '0.666667', { value: '2000000' });
+
+		expect(ledger.consumptions[0]).toMatchObject({ quantity: '1', unitCost: '0.666667', value: '0.67' });
+		expect(ledger.rows).toEqual([
+			[MOVEMENT, '-1', '0.67', '-0.67'],
+			[MOVEMENT, '3000000', '0.666667', '2000000'],
+			[ROUNDING, '0', '0', '1']
+		]);
+		ledger.expectToAddUp();
+	});
+
+	it.each(CARRYING_METHODS)('leaves nothing in a receipt that outflows below zero used up (%s)', (method) => {
+		const ledger = new CostingLedger(COSTING_METHODS[method], 2, { unitCost: '1' });
+		ledger.issue('29999');
+		ledger.issue('1');
+		ledger.receive('30000', '1.066667', { value: '32000' });
+
+		expect(ledger.consumedBy('L2')).toEqual([expect.objectContaining({ quantity: '1', value: '1.07' })]);
+		expect(ledger.rows.slice(3)).toEqual([
+			[CORRECTION, '0', '0', '-1999.94'],
+			[CORRECTION, '0', '0', '-0.07'],
+			[ROUNDING, '0', '0', '0.01']
+		]);
+		expect(ledger.key).toMatchObject({ quantity: '0', value: '0', uncovered: [] });
+		ledger.expectToAddUp();
+	});
+
+	describe.each(CARRYING_METHODS)('%s', (method) => {
+		it.each(SEEDS)('adds up over generated transfers and issues (seed %i)', (seed) => {
+			const source = new CostingLedger(COSTING_METHODS[StockValuationMethod.FIFO], decimalsOf(seed));
+			const target = new CostingLedger(COSTING_METHODS[method], decimalsOf(seed));
+			const minorUnit = 10 ** -target.decimals;
+			const issues = movementsFrom(seed + 1000);
+
+			movementsFrom(seed).forEach(({ direction, quantity, unitCost }, index) => {
+				if (direction === 'IN') {
+					source.receive(quantity, unitCost);
+				} else {
+					transfer(quantity, source, target);
+				}
+				if (issues[index].direction === 'OUT') {
+					target.issue(issues[index].quantity);
+				}
+
+				if (target.layers.length === 0) {
+					return;
+				}
+
+				target.expectToAddUp();
+
+				const { quantity: onHand, value, unitCost: cost } = target.key;
+				if (onHand === '0') {
+					expect(value).toBe('0');
+				}
+				if (method === StockValuationMethod.MOVING_AVERAGE && Number(onHand) > 0) {
+					const limit = minorUnit * 0.5 + Number(onHand) * 0.5e-6;
+					expect(Math.abs(Number(value) - Number(onHand) * Number(cost))).toBeLessThanOrEqual(limit + 1e-9);
+				}
+			});
+
+			for (const { quantity, unitCost, value } of target.consumptions.filter((c) => c.quantity !== '0')) {
+				const worth = Number(quantity) * Number(unitCost);
+				expect(Math.abs(Number(value) - worth)).toBeLessThanOrEqual(minorUnit + 1e-9);
+			}
+		});
+	});
+});

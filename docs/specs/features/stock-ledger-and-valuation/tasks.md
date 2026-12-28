@@ -77,7 +77,9 @@
   `iv/engine/index.ts` is what the hook of T8 calls: `COSTING_METHODS` by method and `incomingCostOf`. Each movement
   is taken as the latest of its key, so a backdated one is replayed (T11). A rounding or price variance layer takes
   its value out of the incoming layer through a consumption with quantity zero, and the uncovered part of an outflow
-  below zero is the outflow (with its corrections) less its consumptions.
+  below zero is the outflow (with its corrections) less its consumptions. Stock that comes in with an exact value
+  (a transfer, a return) keeps that value: where rounding cannot explain its unit cost, its layer takes the value
+  divided by the quantity.
 - [ ] **T8**. `ValuationMovementHook` bound to `STOCK_MOVEMENT_HOOKS`: layer, consumption and key value update in the
   movement transaction, the key quantity read from the movement's `quantityAfter` (item and location keys), the
   organization's level rows (organization keys), the lot and serial bundle entries, or, for a key with a dimension set,

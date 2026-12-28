@@ -4,7 +4,7 @@ jest.mock('@gauzy/core', () => ({
 	...jest.requireActual('@gauzy/core/src/lib/money/rounding')
 }));
 
-import { roundingDifference, shareOf, splitValue, times, unitCostOf, valueOf } from './rounding';
+import { heldUnitCostOf, roundingDifference, shareOf, splitValue, times, unitCostOf, valueOf } from './rounding';
 
 describe('the rounding of the costing engine', () => {
 	it.each([
@@ -37,6 +37,17 @@ describe('the rounding of the costing engine', () => {
 	it('gives a part of a quantity its share of the value, and the whole quantity all of it', () => {
 		expect(shareOf('80', '5', '15', 2)).toBe('26.67');
 		expect(shareOf('79.99', '15', '15', 2)).toBe('79.99');
+	});
+
+	it.each([
+		['53.33', '10', '5.333333', '5.333333'],
+		['32000', '30000', '1.066667', '1.066667'],
+		['0', '1', '0.004', '0.004'],
+		['100', '100', '1.004', '1'],
+		['0.68', '2', '0.335', '0.34'],
+		['10', '3', '0', '3.333333']
+	])('holds a value of %s for %s units that came at %s at %s', (value, quantity, unitCost, held) => {
+		expect(heldUnitCostOf(value, quantity, unitCost, 2)).toBe(held);
 	});
 
 	describe('roundingDifference', () => {

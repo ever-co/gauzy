@@ -1,6 +1,6 @@
 import { StockCostOrigin } from '@gauzy/contracts';
 import { ICostingMethod } from './costing.types';
-import { isPositive, plus, roundUnitCost, unitCostOf } from './rounding';
+import { isPositive, plus, unitCostOf } from './rounding';
 import { pooledOutflow } from './pooled-outflow';
 import { ValuationDraft } from './valuation-draft';
 
@@ -12,14 +12,12 @@ import { ValuationDraft } from './valuation-draft';
 export const movingAverage: ICostingMethod = {
 	inflow(key, movement, options) {
 		const draft = new ValuationDraft(key, options);
-		draft.settle(draft.receive(movement).inLayerId, movement.costOrigin);
+		const { inLayerId, unitCost } = draft.receive(movement);
+		draft.settle(inLayerId, movement.costOrigin);
 
 		const quantity = plus(key.quantity, movement.quantity);
-		const unitCost = isPositive(key.quantity)
-			? unitCostOf(draft.value, quantity)
-			: roundUnitCost(movement.unitCost);
 
-		return draft.finish(quantity, unitCost);
+		return draft.finish(quantity, isPositive(key.quantity) ? unitCostOf(draft.value, quantity) : unitCost);
 	},
 
 	outflow: (key, movement, options) =>

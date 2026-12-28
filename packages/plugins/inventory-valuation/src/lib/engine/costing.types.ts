@@ -62,7 +62,10 @@ interface IStockFlow {
 /** Stock coming in, with the cost `incomingCostOf` picked for it. */
 export interface IStockInflow extends IStockFlow {
 	unitCost: DecimalString;
-	/** The exact value carried over from the source; the quantity at the unit cost when omitted. */
+	/**
+	 * The exact value carried over from the source; the quantity at the unit cost when omitted. It wins over the unit
+	 * cost: where rounding cannot explain the difference, the stock is held at the value divided by the quantity.
+	 */
 	value?: DecimalString | null;
 	costOrigin: StockCostOrigin;
 }

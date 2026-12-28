@@ -81,6 +81,35 @@ export const valueOf = (quantity: DecimalString, unitCost: DecimalString, decima
 export const unitCostOf = (value: DecimalString, quantity: DecimalString): DecimalString =>
 	roundUnitCost(dividedBy(value, quantity));
 
+const sizeOf = (value: DecimalString): DecimalString => (isNegative(value) ? negate(value) : value);
+
+/** What rounding can be off by: half minor units for the rounded values, half of the unit cost's last digit for each unit. */
+const roundingLimit = (quantity: DecimalString, roundedValues: number, decimals: number): DecimalString =>
+	plus(
+		formatDecimalUnits(BigInt(5 * roundedValues), decimals + 1),
+		times(quantity, formatDecimalUnits(5n, STORAGE_SCALE + 1))
+	);
+
+/**
+ * The unit cost at which stock that came in with an exact value is held.
+ *
+ * That is the one it came with, unless the value is further from it than one rounding explains. An outflow of many
+ * small layers adds up a rounded value for each, so its value can be cents away from its quantity at its unit cost;
+ * held at that cost, the cents would stay behind in the key's value after the last unit has left.
+ */
+export function heldUnitCostOf(
+	value: DecimalString,
+	quantity: DecimalString,
+	unitCost: DecimalString,
+	decimals: number
+): DecimalString {
+	const difference = sizeOf(minus(value, times(quantity, unitCost)));
+
+	return compareDecimalStrings(difference, roundingLimit(quantity, 1, decimals)) <= 0
+		? unitCost
+		: unitCostOf(value, quantity);
+}
+
 /** The share of a value that belongs to a part of its quantity, in whole minor units. */
 export const shareOf = (
 	value: DecimalString,
@@ -109,17 +138,13 @@ export interface IHeldStock {
 /**
  * The value rounding left on stock beyond what its quantity is worth at its unit cost, for a rounding layer to take.
  *
- * Only what rounding can explain counts: one and a half minor units for the three rounded values involved, and half of
- * the unit cost's last digit for each unit. A larger difference is a disagreement between quantity and value. It is
- * answered as zero, so it stays in the key's value, where the integrity checks find it, and is not booked as rounding.
+ * Only what rounding can explain counts, with three rounded values involved: what the stock came in at, what left and
+ * what the rest is worth. A larger difference is a disagreement between quantity and value. It is answered as zero, so
+ * it stays in the key's value, where the integrity checks find it, and is not booked as rounding.
  */
 export function roundingDifference(stock: IHeldStock, decimals: number): DecimalString {
 	const difference = minus(stock.value, valueOf(stock.quantity, stock.unitCost, decimals));
-	const limit = plus(
-		formatDecimalUnits(15n, decimals + 1),
-		times(stock.quantityBefore, formatDecimalUnits(5n, STORAGE_SCALE + 1))
-	);
-	const size = isNegative(difference) ? negate(difference) : difference;
+	const limit = roundingLimit(stock.quantityBefore, 3, decimals);
 
-	return compareDecimalStrings(size, limit) <= 0 ? difference : '0';
+	return compareDecimalStrings(sizeOf(difference), limit) <= 0 ? difference : '0';
 }

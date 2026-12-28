@@ -12,12 +12,14 @@ import {
 	IUncoveredOutflow
 } from './costing.types';
 import {
+	heldUnitCostOf,
 	isNegative,
 	isPositive,
 	isZero,
 	minus,
 	negate,
 	plus,
+	roundingDifference,
 	roundUnitCost,
 	roundValue,
 	shareOf,
@@ -113,14 +115,16 @@ export class ValuationDraft {
 	 *
 	 * @param heldUnitCost What its units cost once they are in stock, where the method holds them at another cost.
 	 */
-	receive(movement: IStockInflow, heldUnitCost = roundUnitCost(movement.unitCost)): IOpenLayer {
+	receive(movement: IStockInflow, heldUnitCost?: DecimalString): IOpenLayer {
+		const { decimals } = this.options;
 		const quantity = quantityOf(movement);
-		const unitCost = roundUnitCost(movement.unitCost);
-		const value = roundValue(movement.value ?? times(quantity, unitCost), this.options.decimals);
+		const statedUnitCost = roundUnitCost(movement.unitCost);
+		const value = roundValue(movement.value ?? times(quantity, statedUnitCost), decimals);
+		const unitCost = heldUnitCostOf(value, quantity, statedUnitCost, decimals);
 
-		if (isNegative(unitCost) || isNegative(value)) {
+		if (isNegative(statedUnitCost) || isNegative(value)) {
 			throw new Error(
-				`STOCK_COSTING_NEGATIVE_COST: stock cannot come in at ${unitCost} a unit, ${value} in all.`
+				`STOCK_COSTING_NEGATIVE_COST: stock cannot come in at ${statedUnitCost} a unit, ${value} in all.`
 			);
 		}
 
@@ -131,7 +135,12 @@ export class ValuationDraft {
 			value,
 			costOrigin: movement.costOrigin
 		});
-		const row = { inLayerId, remainingQuantity: quantity, remainingValue: value, unitCost: heldUnitCost };
+		const row = {
+			inLayerId,
+			remainingQuantity: quantity,
+			remainingValue: value,
+			unitCost: heldUnitCost ?? unitCost
+		};
 
 		this.open.set(inLayerId, row);
 		this.changed.add(inLayerId);
@@ -186,10 +195,13 @@ export class ValuationDraft {
 
 	/**
 	 * Covers earlier negative outflows from an inflow, oldest first. Each one consumes the units that came in at their
-	 * own cost, and a correction layer moves the difference to its provisional value out of the key.
+	 * own cost, and a correction layer moves the difference to its provisional value out of the key. What the exact
+	 * value of the inflow is off from that cost goes to a rounding layer, never to an outflow.
 	 */
 	settle(inLayerId: ID, costOrigin: StockCostOrigin): void {
 		const { decimals } = this.options;
+		const received = this.openLayer(inLayerId);
+		const { unitCost } = received;
 		const waiting: IUncoveredOutflow[] = [];
 
 		for (const outflow of this.uncovered) {
@@ -201,12 +213,12 @@ export class ValuationDraft {
 				continue;
 			}
 
-			const rowValueLeft = valueOf(minus(row.remainingQuantity, quantity), row.unitCost, decimals);
-			const cost = minus(row.remainingValue, rowValueLeft);
+			const worthLeft = valueOf(minus(row.remainingQuantity, quantity), unitCost, decimals);
+			const cost = minus(valueOf(row.remainingQuantity, unitCost, decimals), worthLeft);
 			const provisional = shareOf(outflow.value, quantity, outflow.quantity, decimals);
 			const difference = minus(provisional, cost);
 
-			this.take(outflow.outLayerId, inLayerId, { quantity, unitCost: row.unitCost, value: cost });
+			this.take(outflow.outLayerId, inLayerId, { quantity, unitCost, value: cost });
 
 			if (!isZero(difference)) {
 				this.append({
@@ -230,6 +242,15 @@ export class ValuationDraft {
 		}
 
 		this.uncovered = waiting;
+
+		const { remainingQuantity: quantity, remainingValue: value } = this.openLayer(inLayerId);
+		const quantityBefore = received.remainingQuantity;
+
+		if (quantity !== quantityBefore) {
+			this.takeValue({ kind: StockValuationLayerKind.ROUNDING, costOrigin }, [
+				{ inLayerId, value: roundingDifference({ value, quantity, quantityBefore, unitCost }, decimals) }
+			]);
+		}
 	}
 
 	/** The rows and the key, given the quantity and the unit cost the key has after the whole movement. */
