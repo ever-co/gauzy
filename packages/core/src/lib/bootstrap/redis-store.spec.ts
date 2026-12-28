@@ -59,3 +59,80 @@ describe('configureRedisSession boot logging', () => {
 		expect(logs.lines.join('\n')).not.toContain(SECRET);
 	});
 });
+
+/**
+ * The URL used to be put together from the raw user name and password, so a password with a character that means
+ * something in a URL (`@`, `/`, `#`, `%`) broke it: the sessions silently fell back to the memory of one process.
+ */
+describe('configureRedisSession credentials', () => {
+	const PASSWORD = 'p@ss:w/rd#1%';
+	const ENCODED_PASSWORD = 'p%40ss%3Aw%2Frd%231%25';
+	const logs = captureBootLogs(REDIS_ENV_KEYS);
+
+	beforeEach(() => {
+		(createClient as jest.Mock).mockReset().mockReturnValue({
+			on: jest.fn().mockReturnThis(),
+			connect: jest.fn().mockResolvedValue(undefined),
+			ping: jest.fn().mockResolvedValue('PONG')
+		});
+		process.env.REDIS_ENABLED = 'true';
+	});
+
+	/** Configures the sessions and returns the options the Redis client was created with. */
+	const clientOptions = async () => {
+		await configureRedisSession({ use: jest.fn() });
+		expect(createClient).toHaveBeenCalledTimes(1);
+		return (createClient as jest.Mock).mock.calls[0][0];
+	};
+
+	const useHost = () => {
+		process.env.REDIS_HOST = 'cache.internal';
+		process.env.REDIS_PORT = '6379';
+	};
+
+	it('sends credentials with special characters as they are, and never logs the password', async () => {
+		useHost();
+		process.env.REDIS_USER = 'app@team';
+		process.env.REDIS_PASSWORD = PASSWORD;
+
+		// The client decodes the credentials of the URL, and takes the separate options as they are.
+		expect(await clientOptions()).toMatchObject({
+			url: `redis://app%40team:${ENCODED_PASSWORD}@cache.internal:6379`,
+			username: 'app@team',
+			password: PASSWORD,
+			socket: { host: 'cache.internal', port: 6379 }
+		});
+		expect(logs.lines).toContain('REDIS_URL:  redis://app%40team:***@cache.internal:6379');
+		expect(logs.lines.join('\n')).not.toContain(PASSWORD);
+		expect(logs.lines.join('\n')).not.toContain(ENCODED_PASSWORD);
+	});
+
+	it('sends a password without a user name for the default user', async () => {
+		useHost();
+		process.env.REDIS_USER = '';
+		process.env.REDIS_PASSWORD = PASSWORD;
+
+		expect(await clientOptions()).toMatchObject({
+			url: `redis://:${ENCODED_PASSWORD}@cache.internal:6379`,
+			username: undefined,
+			password: PASSWORD
+		});
+	});
+
+	it('decodes the credentials of REDIS_URL and passes the URL on as given', async () => {
+		const url = `redis://app:${ENCODED_PASSWORD}@cache.internal:6380`;
+		process.env.REDIS_URL = url;
+
+		expect(await clientOptions()).toMatchObject({ url, username: 'app', password: PASSWORD });
+	});
+
+	it('falls back to the in-memory store when neither a URL nor a host and a port are configured', async () => {
+		const app = { use: jest.fn() };
+
+		await configureRedisSession(app);
+
+		expect(createClient).not.toHaveBeenCalled();
+		expect(app.use).toHaveBeenCalledTimes(1);
+		expect(logs.lines.some((line) => line.startsWith('Failed to initialize Redis session store:'))).toBe(true);
+	});
+});

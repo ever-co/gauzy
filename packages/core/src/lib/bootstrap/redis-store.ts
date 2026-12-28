@@ -2,6 +2,7 @@ import * as expressSession from 'express-session';
 import { createClient } from 'redis';
 import { RedisStore } from 'connect-redis';
 import { environment } from '@gauzy/config';
+import { buildRedisUrl, resolveRedisCredentials } from '@gauzy/utils';
 import { redactUrlCredentials, redactUrlErrorInput } from '../core/util/redact-credentials';
 import { resolveSessionStoreTimeout, withSessionStoreDeadline } from './session-store-deadline';
 
@@ -81,23 +82,19 @@ export async function configureRedisSession(app: any): Promise<void> {
 
 	if (process.env.REDIS_ENABLED === 'true') {
 		try {
-			const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } = process.env;
+			const { REDIS_HOST, REDIS_PORT } = process.env;
 
-			const url =
-				REDIS_URL ||
-				(() => {
-					const redisProtocol = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-					const auth = REDIS_USER && REDIS_PASSWORD ? `${REDIS_USER}:${REDIS_PASSWORD}@` : '';
-					return `${redisProtocol}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
-				})();
+			const url = buildRedisUrl(process.env);
+			if (!url) {
+				throw new Error('neither REDIS_URL nor REDIS_HOST/REDIS_PORT are configured');
+			}
 
 			// Never log the raw URL: it carries the Redis password in its userinfo section.
 			console.log('REDIS_URL: ', redactUrlCredentials(url));
 
 			const parsedUrl = new URL(url);
 			const isTls = parsedUrl.protocol === 'rediss:';
-			const username = parsedUrl.username || REDIS_USER;
-			const password = parsedUrl.password || REDIS_PASSWORD || undefined;
+			const { username, password } = resolveRedisCredentials(parsedUrl, process.env);
 			const host = parsedUrl.hostname || REDIS_HOST;
 			const port = parseInt(parsedUrl.port || REDIS_PORT || '6379', 10);
 

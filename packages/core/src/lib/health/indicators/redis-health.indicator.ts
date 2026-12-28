@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HealthIndicatorResult } from '@nestjs/terminus';
 import { v4 as uuid } from 'uuid';
 import { createClient, type RedisClientOptions } from 'redis';
+import { buildRedisUrl, resolveRedisCredentials } from '@gauzy/utils';
 import { redactUrlCredentials, redactUrlErrorInput } from '../../core/util/redact-credentials';
 
 @Injectable()
@@ -87,9 +88,9 @@ export class RedisHealthIndicator {
 		}
 
 		// Build Redis URL from environment variables
-		const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } = process.env;
+		const redisUrl = buildRedisUrl(process.env);
 
-		if (!REDIS_URL && (!REDIS_HOST || !REDIS_PORT)) {
+		if (!redisUrl) {
 			console.warn(
 				'Redis is enabled but neither REDIS_URL nor REDIS_HOST/REDIS_PORT are configured. Redis Health Client is not enabled.'
 			);
@@ -98,24 +99,16 @@ export class RedisHealthIndicator {
 		}
 		console.log('Starting Redis for Health Check...');
 
-		// Construct Redis URL
-		const redisUrl =
-			REDIS_URL ||
-			(() => {
-				const redisProtocol = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-				const auth = REDIS_USER && REDIS_PASSWORD ? `${REDIS_USER}:${REDIS_PASSWORD}@` : '';
-				return `${redisProtocol}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
-			})();
-
 		// Never log the raw URL: it carries the Redis password in its userinfo section.
 		console.log('REDIS_URL:', redactUrlCredentials(redisUrl));
 
 		try {
+			const { REDIS_HOST, REDIS_PORT } = process.env;
+
 			// Parse Redis URL
 			const parsedUrl = new URL(redisUrl);
 			const isTls = parsedUrl.protocol === 'rediss:';
-			const username = parsedUrl.username || REDIS_USER;
-			const password = parsedUrl.password || REDIS_PASSWORD || undefined;
+			const { username, password } = resolveRedisCredentials(parsedUrl, process.env);
 			const host = parsedUrl.hostname || REDIS_HOST;
 			const port = parseInt(parsedUrl.port || REDIS_PORT || '6379', 10);
 
