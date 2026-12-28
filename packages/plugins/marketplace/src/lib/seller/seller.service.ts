@@ -23,6 +23,7 @@ import { TypeOrmSellerPayoutRepository } from '../seller-payout/repository/type-
 import { TypeOrmSellerSettlementRepository } from '../seller-settlement/repository/type-orm-seller-settlement.repository';
 import { ISellerScope, assertSellerScope } from '../seller-scope/seller-scope';
 import { MarketplaceCrudService } from '../marketplace-crud.service';
+import { assertReferencesNotForeign } from '../marketplace.references';
 
 /**
  * The transitions the seller lifecycle permits, and the only ones.
@@ -110,6 +111,8 @@ export class SellerService extends MarketplaceCrudService<Seller> {
 		if (!input.code) {
 			throw new BadRequestException('A seller must have a code.');
 		}
+
+		await assertReferencesNotForeign(this.typeOrmSellerRepository, input);
 
 		const organizationId = RequestContext.currentOrganizationId();
 		const tenantId = RequestContext.currentTenantId();
@@ -203,6 +206,8 @@ export class SellerService extends MarketplaceCrudService<Seller> {
 		for (const field of immutable) {
 			delete values[field];
 		}
+
+		await assertReferencesNotForeign(this.typeOrmSellerRepository, values);
 
 		Object.assign(seller, values);
 

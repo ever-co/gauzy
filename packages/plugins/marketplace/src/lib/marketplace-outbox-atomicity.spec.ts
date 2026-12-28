@@ -42,6 +42,9 @@ jest.mock('@gauzy/core', () => {
 		},
 		TenantAwareCrudService,
 		CrudService: class {},
+		// Whose rows the ids name is decided against real rows, in `marketplace-references.db.spec.ts`.
+		assertGraphNotForeign: async () => undefined,
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
