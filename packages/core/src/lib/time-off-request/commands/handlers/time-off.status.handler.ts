@@ -10,6 +10,7 @@ import {
 	StatusTypesMapRequestApprovalEnum
 } from '@gauzy/contracts';
 import { RequestContext } from '../../../core/context';
+import { isWithinOrganizationBoundary } from '../../../core/crud/organization-boundary';
 import { RequestApproval } from '../../../core/entities/internal';
 import { TimeOffStatusCommand } from '../time-off.status.command';
 import { TimeOffRequest } from '../../time-off-request.entity';
@@ -43,7 +44,7 @@ export class TimeOffStatusHandler implements ICommandHandler<TimeOffStatusComman
 	 *
 	 * @param command The request and the decision.
 	 * @returns The request, as decided.
-	 * @throws NotFoundException when the request is not one of the caller's tenant.
+	 * @throws NotFoundException when the request is not one of the caller's tenant, or of an organization they reach.
 	 */
 	public async execute(command?: TimeOffStatusCommand): Promise<TimeOffRequest> {
 		const { id, status } = command;
@@ -57,7 +58,7 @@ export class TimeOffStatusHandler implements ICommandHandler<TimeOffStatusComman
 
 		// The read that answers an unknown (or withdrawn) request with 404, as before.
 		const timeOffRequest = await this.typeOrmTimeOffRequestRepository.findOneBy({ id, tenantId });
-		if (!timeOffRequest) {
+		if (!timeOffRequest || !isWithinOrganizationBoundary(timeOffRequest.organizationId)) {
 			throw new NotFoundException('Request time off not found');
 		}
 
