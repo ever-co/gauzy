@@ -62,7 +62,8 @@ describe('ImageAssetController: the size of an uploaded image', () => {
 
 	it('stops an upload larger than the route can read back, with 413', async () => {
 		await expect(upload(MAX_BUFFERED_FILE_BYTES + 2 * MB)).rejects.toThrow(PayloadTooLargeException);
-		expect(stored).toBeLessThanOrEqual(MAX_BUFFERED_FILE_BYTES);
+		// The parser reads one byte past the limit to tell a file that is too large from one of exactly that size
+		expect(stored).toBeLessThanOrEqual(MAX_BUFFERED_FILE_BYTES + 1);
 	});
 
 	it('takes a large photo as before', async () => {
