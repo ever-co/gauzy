@@ -1,5 +1,7 @@
 import '../../../../core/entities/internal';
 
+import { ForbiddenException } from '@nestjs/common';
+import { DataSource, EntitySchema } from 'typeorm';
 import { PermissionsEnum, TimeLogType } from '@gauzy/contracts';
 import { RequestContext } from '../../../../core/context';
 import { CreateTimeSlotCommand } from '../create-time-slot.command';
@@ -141,5 +143,73 @@ describe('CreateTimeSlotHandler new slot', () => {
 
 		await expect(upload).rejects.toThrow('A break holds no time slots.');
 		expect(saved).toEqual([]);
+	});
+
+	describe('the organization the body names', () => {
+		const FOREIGN_ORGANIZATION = 'org-foreign';
+		let dataSource: DataSource;
+
+		const OrganizationSchema = new EntitySchema<any>({
+			name: 'OrganizationSpecRow',
+			tableName: 'organization_spec_row',
+			columns: { id: { primary: true, type: 'varchar' }, tenantId: { type: 'varchar', nullable: true } }
+		});
+		const TimeSlotSchema = new EntitySchema<any>({
+			name: 'TimeSlotSpecRow',
+			tableName: 'time_slot_spec_row',
+			columns: { id: { primary: true, type: 'varchar' }, organizationId: { type: 'varchar', nullable: true } },
+			relations: {
+				organization: {
+					type: 'many-to-one',
+					target: 'OrganizationSpecRow',
+					joinColumn: { name: 'organizationId' }
+				}
+			}
+		});
+
+		beforeAll(async () => {
+			dataSource = new DataSource({
+				type: 'better-sqlite3',
+				database: ':memory:',
+				entities: [OrganizationSchema, TimeSlotSchema],
+				synchronize: true,
+				logging: false
+			});
+			await dataSource.initialize();
+			await dataSource.getRepository('OrganizationSpecRow').insert([
+				{ id: ORGANIZATION, tenantId: TENANT },
+				{ id: FOREIGN_ORGANIZATION, tenantId: 'tenant-foreign' }
+			]);
+		});
+
+		afterAll(async () => {
+			await dataSource?.destroy();
+		});
+
+		beforeEach(() => {
+			const { manager, metadata } = dataSource.getRepository('TimeSlotSpecRow');
+			Object.assign((handler as any).typeOrmTimeSlotRepository, { manager, metadata });
+		});
+
+		const upload = (organizationId: string) =>
+			handler.execute(
+				new CreateTimeSlotCommand({
+					organizationId,
+					startedAt: '2026-10-22T03:10:00.000Z',
+					duration: 600
+				} as any)
+			);
+
+		it('refuses one of another tenant, and saves nothing', async () => {
+			await expect(upload(FOREIGN_ORGANIZATION)).rejects.toBeInstanceOf(ForbiddenException);
+			expect(saved).toEqual([]);
+			expect((handler as any)._commandBus.execute).not.toHaveBeenCalled();
+		});
+
+		it('still files the slot under one of the tenant', async () => {
+			await upload(ORGANIZATION);
+
+			expect(saved).toEqual([expect.objectContaining({ organizationId: ORGANIZATION })]);
+		});
 	});
 });

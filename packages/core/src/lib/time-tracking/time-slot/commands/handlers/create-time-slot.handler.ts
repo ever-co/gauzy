@@ -8,6 +8,7 @@ import { isEmpty, isNotEmpty } from '@gauzy/utils';
 import { prepareSQLQuery as p } from './../../../../database/database.helper';
 import { MultiORM, MultiORMEnum, getORMType } from './../../../../core/utils';
 import { RequestContext } from '../../../../core/context';
+import { assertGraphNotForeign } from '../../../../core/crud/nested-graph-ownership.helper';
 import { CreateTimeSlotCommand } from '../create-time-slot.command';
 import { BulkActivitiesSaveCommand } from '../../../activity/commands';
 import { TimeSlotMergeCommand } from './../time-slot-merge.command';
@@ -107,6 +108,10 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 				throw new NotFoundException('Employee not found or not in tenant');
 			}
 			organizationId = employee.organizationId || RequestContext.currentOrganizationId();
+		} else {
+			// The slot is written through the repository, past the check the base service's writes make
+			const { manager, metadata } = this.typeOrmTimeSlotRepository;
+			await assertGraphNotForeign(manager, metadata, [{ organizationId }], tenantId);
 		}
 
 		// Input.startedAt is a string, so convert it to a Date object
