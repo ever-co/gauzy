@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MikroORM } from '@mikro-orm/core';
 import type { DataSource, DataSourceOptions, MigrationInterface } from 'typeorm';
-import type { IUser } from '@gauzy/contracts';
+import { IActivityLog, ID, IUser, RolesEnum } from '@gauzy/contracts';
 import type { BusinessDocumentTypeRegistry } from '../registry/business-document-type.registry';
 import type { BusinessDocumentIndexService } from '../index/business-document-index.service';
 import type { DocumentHistoryReader } from '../history/document-history.reader';
@@ -31,7 +31,13 @@ export const OTHER_TENANT_ID = '6d000000-0000-4000-8000-000000000011';
 export const ORGANIZATION_ID = '6d000000-0000-4000-8000-000000000002';
 export const OTHER_ORGANIZATION_ID = '6d000000-0000-4000-8000-000000000012';
 export const USER_ID = '6d000000-0000-4000-8000-000000000003';
+export const OTHER_USER_ID = '6d000000-0000-4000-8000-000000000013';
 export const EMPLOYEE_ID = '6d000000-0000-4000-8000-000000000004';
+
+/** Somebody signed in to the organization, which is the only one the platform lets them reach. */
+export const MEMBER: Partial<IUser> = { id: USER_ID, tenantId: TENANT_ID, lastOrganizationId: ORGANIZATION_ID };
+/** Somebody who reaches every organization of the tenant. */
+export const TENANT_ADMIN: Partial<IUser> = { ...MEMBER, role: { name: RolesEnum.ADMIN, isSystem: true } };
 
 export interface IEngineDatabase {
 	readonly dataSource: DataSource;
@@ -42,6 +48,8 @@ export interface IEngineDatabase {
 	readonly reader: DocumentHistoryReader;
 	/** Runs work in a transaction of one ORM, on a manager of its own, as an owner's service does. */
 	transaction<T>(orm: OrmName, work: (manager: DocumentManager) => Promise<T>): Promise<T>;
+	/** What the platform's activity log answers about a record to anybody in its organization, read by one ORM. */
+	generalActivity(orm: OrmName, organizationId: ID, entityId: ID): Promise<IActivityLog[]>;
 	/** Makes `user` the signed-in user of what follows; null for work outside a request. */
 	signIn(user: Partial<IUser> | null): void;
 	/** The rows of a table as SQLite holds them. */
@@ -57,6 +65,7 @@ function corePersistence() {
 		...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity'),
 		...jest.requireActual('@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'),
 		...jest.requireActual('@gauzy/core/src/lib/core/context/request-context'),
+		...jest.requireActual('@gauzy/core/src/lib/core/crud/organization-boundary'),
 		...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-decimal-string-transformer.pipe'),
 		...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'),
 		...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
@@ -78,6 +87,7 @@ function loadModules(databasePath: string) {
 	const { coreEntities } = require('@gauzy/core/src/lib/core/entities');
 	const { coreSubscribers } = require('@gauzy/core/src/lib/core/entities/subscribers');
 	const { BUSINESS_DOCUMENTS_ENTITIES } = require('../entities');
+	const activityLog = '@gauzy/core/src/lib/activity-log';
 	return {
 		requestContext: core.RequestContext,
 		config: require('@gauzy/config'),
@@ -90,7 +100,13 @@ function loadModules(databasePath: string) {
 		registry: require('../registry/business-document-type.registry').BusinessDocumentTypeRegistry,
 		index: require('../index/business-document-index.service').BusinessDocumentIndexService,
 		writer: require('../history/document-history.writer').DocumentHistoryWriter,
-		reader: require('../history/document-history.reader').DocumentHistoryReader
+		reader: require('../history/document-history.reader').DocumentHistoryReader,
+		activityLog: {
+			...require(`${activityLog}/activity-log.entity`),
+			...require(`${activityLog}/activity-log.service`),
+			...require(`${activityLog}/repository/type-orm-activity-log.repository`),
+			...require(`${activityLog}/repository/mikro-orm-activity-log.repository`)
+		}
 	};
 }
 
@@ -139,6 +155,24 @@ function openMikroOrm({ mikroOrm, config, entities, coreSubscribers }: EngineMod
 	});
 }
 
+/** The platform's activity log service, working through one ORM. */
+function activityLogServiceOf(
+	{ activityLog }: EngineModules,
+	dataSource: DataSource,
+	mikroOrm: MikroORM,
+	orm: OrmName
+) {
+	const { ActivityLog, ActivityLogService, TypeOrmActivityLogRepository, MikroOrmActivityLogRepository } =
+		activityLog;
+	const service = new ActivityLogService(
+		new TypeOrmActivityLogRepository(dataSource.getRepository(ActivityLog)),
+		new MikroOrmActivityLogRepository(mikroOrm.em, ActivityLog),
+		{ publish: () => undefined }
+	);
+	Object.defineProperty(service, 'ormType', { get: () => (orm === 'TypeORM' ? 'typeorm' : 'mikro-orm') });
+	return service;
+}
+
 /** The tenants, organizations and people the rows of a spec refer to. */
 async function insertPlatformRows(insert: IEngineDatabase['insert']): Promise<void> {
 	for (const [tenantId, organizationId] of [
@@ -149,6 +183,7 @@ async function insertPlatformRows(insert: IEngineDatabase['insert']): Promise<vo
 		await insert('organization', { id: organizationId, tenantId, name: 'Acme', currency: 'EUR' });
 	}
 	await insert('user', { id: USER_ID, tenantId: TENANT_ID });
+	await insert('user', { id: OTHER_USER_ID, tenantId: TENANT_ID });
 	await insert('employee', {
 		id: EMPLOYEE_ID,
 		tenantId: TENANT_ID,
@@ -185,6 +220,12 @@ export async function openEngineDatabase(): Promise<IEngineDatabase> {
 		reader: new modules.reader(registry, index),
 		transaction: (orm, work) =>
 			orm === 'TypeORM' ? dataSource.transaction(work) : mikroOrm.em.fork().transactional(work),
+		generalActivity: (orm, organizationId, entityId) =>
+			modules.mikroOrm.RequestContext.create(mikroOrm.em, async () => {
+				const service = activityLogServiceOf(modules, dataSource, mikroOrm, orm);
+				const { items } = await service.findActivityLogs({ organizationId, entityId });
+				return items;
+			}),
 		signIn: (user) => {
 			jest.spyOn(modules.requestContext, 'currentUser').mockReturnValue(user);
 		},

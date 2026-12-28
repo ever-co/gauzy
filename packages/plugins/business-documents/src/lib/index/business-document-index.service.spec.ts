@@ -6,12 +6,15 @@ import { ACME_ORDER, AcmeOrders, orderLine } from '../testing/acme-orders';
 import {
 	DATABASE_TIMEOUT,
 	IEngineDatabase,
+	MEMBER,
 	ORGANIZATION_ID,
 	ORMS,
 	OTHER_ORGANIZATION_ID,
 	OTHER_TENANT_ID,
+	OTHER_USER_ID,
 	OrmName,
 	Row,
+	TENANT_ADMIN,
 	TENANT_ID,
 	USER_ID,
 	openEngineDatabase
@@ -46,7 +49,7 @@ describe('BusinessDocumentIndexService', () => {
 
 	afterAll(() => database?.close());
 
-	beforeEach(() => database.signIn({ id: USER_ID, tenantId: TENANT_ID }));
+	beforeEach(() => database.signIn(MEMBER));
 
 	function newOrder(): IDocumentRef {
 		return { type: ACME_ORDER, id: randomUUID(), organizationId: ORGANIZATION_ID };
@@ -161,6 +164,24 @@ describe('BusinessDocumentIndexService', () => {
 			expect(await database.rows('business_document_line_rollup', { lineId: changedRow['id'] })).toHaveLength(1);
 		});
 
+		it('names who changed an entry and its lines, and who added them', async () => {
+			const ref = newOrder();
+			const line = orderLine();
+			orders.save(ref, { lines: [line] });
+			await track(ref);
+			expect(await entriesOf(ref)).toEqual([
+				expect.objectContaining({ createdByUserId: USER_ID, updatedByUserId: null })
+			]);
+
+			database.signIn({ ...MEMBER, id: OTHER_USER_ID });
+			orders.save(ref, { version: 2, lines: [{ ...line, quantity: '5' }] });
+			await track(ref);
+
+			const changed = expect.objectContaining({ createdByUserId: USER_ID, updatedByUserId: OTHER_USER_ID });
+			expect(await entriesOf(ref)).toEqual([changed]);
+			expect(await linesOf(ref)).toEqual([changed]);
+		});
+
 		it('leaves what the engine decides about a document as it is', async () => {
 			const ref = newOrder();
 			orders.save(ref, { lines: [orderLine()] });
@@ -222,6 +243,7 @@ describe('BusinessDocumentIndexService', () => {
 		});
 
 		it("answers 404 for another organization's document, and leaves its entry alone", async () => {
+			database.signIn(TENANT_ADMIN);
 			const ref = newOrder();
 			orders.save(ref, { title: 'Ours' });
 			await track(ref);
@@ -238,6 +260,24 @@ describe('BusinessDocumentIndexService', () => {
 			expect(await entriesOf(ref)).toEqual([
 				expect.objectContaining({ organizationId: ORGANIZATION_ID, title: 'Ours' })
 			]);
+		});
+
+		it('keeps everybody but a tenant admin inside the organization they are signed in to', async () => {
+			const elsewhere = { ...newOrder(), organizationId: OTHER_ORGANIZATION_ID };
+			const snapshot = orders.save(elsewhere, { title: 'Theirs' });
+			database.signIn(TENANT_ADMIN);
+			await track(elsewhere);
+
+			database.signIn(MEMBER);
+			expect(await refusalOf(track(elsewhere))).toEqual(NOT_FOUND);
+			await database.transaction(orm, async (manager) => {
+				const renamed = { ...snapshot, title: 'Ours' };
+				expect(await refusalOf(database.index.trackSnapshot(manager, renamed))).toEqual(NOT_FOUND);
+				expect(await refusalOf(database.index.get(manager, elsewhere))).toEqual(NOT_FOUND);
+				expect(await refusalOf(database.index.getForAction(manager, elsewhere, 1))).toEqual(NOT_FOUND);
+			});
+
+			expect(await entriesOf(elsewhere)).toEqual([expect.objectContaining({ title: 'Theirs' })]);
 		});
 
 		it('indexes nothing when the owner answers with a document of another organization or tenant', async () => {
@@ -258,7 +298,7 @@ describe('BusinessDocumentIndexService', () => {
 			orders.save(ref);
 			await track(ref);
 
-			database.signIn({ id: USER_ID, tenantId: OTHER_TENANT_ID });
+			database.signIn({ ...TENANT_ADMIN, tenantId: OTHER_TENANT_ID });
 			await database.transaction(orm, async (manager) => {
 				expect(await refusalOf(database.index.get(manager, ref))).toEqual(NOT_FOUND);
 				expect(await refusalOf(database.index.get(manager, { ...ref, tenantId: TENANT_ID }))).toEqual(
@@ -279,6 +319,17 @@ describe('BusinessDocumentIndexService', () => {
 			expect(await entriesOf(ref)).toEqual([
 				expect.objectContaining({ tenantId: TENANT_ID, createdByUserId: null })
 			]);
+		});
+
+		it('names the tenant to the owner it reads the document from', async () => {
+			const ref = newOrder();
+			orders.save(ref);
+			const readOrder = jest.spyOn(registration.adapter, 'snapshot');
+			await track(ref);
+			const [[, asked]] = readOrder.mock.calls;
+			readOrder.mockRestore();
+
+			expect(asked).toEqual({ ...ref, tenantId: TENANT_ID });
 		});
 
 		it('answers 404 for a type no loaded feature owns', async () => {

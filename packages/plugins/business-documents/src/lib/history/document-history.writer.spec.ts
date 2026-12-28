@@ -13,11 +13,13 @@ import {
 	DATABASE_TIMEOUT,
 	EMPLOYEE_ID,
 	IEngineDatabase,
+	MEMBER,
 	ORGANIZATION_ID,
 	ORMS,
 	OTHER_ORGANIZATION_ID,
 	OrmName,
 	Row,
+	TENANT_ADMIN,
 	TENANT_ID,
 	USER_ID,
 	openEngineDatabase
@@ -42,7 +44,7 @@ describe('the history of a document', () => {
 
 	afterAll(() => database?.close());
 
-	beforeEach(() => database.signIn({ id: USER_ID, tenantId: TENANT_ID, employeeId: EMPLOYEE_ID }));
+	beforeEach(() => database.signIn({ ...MEMBER, employeeId: EMPLOYEE_ID }));
 
 	afterEach(() => jest.useRealTimers());
 
@@ -99,7 +101,7 @@ describe('the history of a document', () => {
 			expect(row).toMatchObject({
 				tenantId: TENANT_ID,
 				organizationId: ORGANIZATION_ID,
-				entity: ACME_ORDER,
+				entity: `document.${ACME_ORDER}`,
 				action: 'Updated',
 				actorType: 1,
 				employeeId: EMPLOYEE_ID,
@@ -169,6 +171,24 @@ describe('the history of a document', () => {
 			expect(await activityOf(ref)).toEqual([]);
 		});
 
+		it('stays out of the general activity log, which checks no permission', async () => {
+			const ref = await newOrder();
+			await record({ ref, action: DocumentAction.CONFIRM, actor: BY_USER, before: DRAFT, after: CONFIRMED });
+			await database.insert('activity_log', {
+				tenantId: TENANT_ID,
+				organizationId: ORGANIZATION_ID,
+				employeeId: EMPLOYEE_ID,
+				entity: 'Task',
+				entityId: ref.id,
+				action: 'Created'
+			});
+
+			expect(await activityOf(ref)).toHaveLength(2);
+			const general = await database.generalActivity(orm, ORGANIZATION_ID, ref.id);
+			expect(general.map((row) => row.entity)).toEqual(['Task']);
+			expect(await historyOf(ref)).toHaveLength(1);
+		});
+
 		it("reads together with the owner's own log, in the order things happened", async () => {
 			const ref = await newOrder();
 			const placed: IDocumentHistoryEntry = {
@@ -221,10 +241,29 @@ describe('the history of a document', () => {
 			await record({ ref, action: DocumentAction.CONFIRM, actor: BY_USER, before: DRAFT, after: CONFIRMED });
 			const reads = orders.logReads.length;
 
+			database.signIn(TENANT_ADMIN);
 			await expect(historyOf({ ...ref, organizationId: OTHER_ORGANIZATION_ID })).rejects.toBeInstanceOf(
 				NotFoundException
 			);
 			expect(orders.logReads).toHaveLength(reads);
+		});
+
+		it('keeps the history of another organization from everybody but a tenant admin', async () => {
+			const elsewhere = { ...(await newOrder()), organizationId: OTHER_ORGANIZATION_ID };
+			const confirmed = {
+				ref: elsewhere,
+				action: DocumentAction.CONFIRM,
+				actor: BY_USER,
+				before: DRAFT,
+				after: CONFIRMED
+			};
+
+			await expect(record(confirmed)).rejects.toBeInstanceOf(NotFoundException);
+			expect(await activityOf(elsewhere)).toEqual([]);
+
+			database.signIn(TENANT_ADMIN);
+			await record(confirmed);
+			expect(await activityOf(elsewhere)).toHaveLength(1);
 		});
 
 		it('names the tenant to the owner whose log it reads', async () => {

@@ -2,6 +2,7 @@ import { EntityManager as MikroOrmEntityManager, LockMode } from '@mikro-orm/cor
 import { SOFT_DELETABLE_FILTER } from 'mikro-orm-soft-delete';
 import { EntityManager as TypeOrmEntityManager, In, LessThanOrEqual } from 'typeorm';
 import { IBusinessDocument, IBusinessDocumentLine, ID } from '@gauzy/contracts';
+import { RequestContext } from '@gauzy/core';
 import { BusinessDocument } from '../entities/business-document.entity';
 import { BusinessDocumentLine } from '../entities/business-document-line.entity';
 import { DocumentManager, isMikroOrmManager } from '../persistence/document-manager';
@@ -113,7 +114,8 @@ const WITH_RETIRED = { filters: { [SOFT_DELETABLE_FILTER]: false } };
 
 /**
  * MikroORM's statements are native ones: they write `tenantId`, `organizationId` and `documentId` by those names, which
- * its mapping leaves to the relations beside them, and they fill in no id, creation or update time by themselves.
+ * its mapping leaves to the relations beside them. They fill in no id, creation or update time by themselves, and run no
+ * subscriber, which is what names the person who changed a row on TypeORM.
  */
 class MikroOrmIndexStore implements IBusinessDocumentIndexStore {
 	private readonly manager: MikroOrmEntityManager;
@@ -144,7 +146,7 @@ class MikroOrmIndexStore implements IBusinessDocumentIndexStore {
 		const written = await this.manager.nativeUpdate(
 			BusinessDocument,
 			{ id, tenantId, version: { $lte: values.version } },
-			{ ...values, deletedAt: null, updatedAt: new Date() } as object,
+			{ ...values, deletedAt: null, ...updatedNow() } as object,
 			WITH_RETIRED
 		);
 		return written > 0;
@@ -165,7 +167,7 @@ class MikroOrmIndexStore implements IBusinessDocumentIndexStore {
 	}
 
 	async updateLine({ id, tenantId }: IBusinessDocumentLine, values: DocumentLineValues): Promise<void> {
-		const written = { ...values, deletedAt: null, updatedAt: new Date() };
+		const written = { ...values, deletedAt: null, ...updatedNow() };
 		await this.manager.nativeUpdate(BusinessDocumentLine, { id, tenantId }, written as object, WITH_RETIRED);
 	}
 
@@ -188,4 +190,8 @@ class MikroOrmIndexStore implements IBusinessDocumentIndexStore {
 function createdNow(): { createdAt: Date; updatedAt: Date } {
 	const now = new Date();
 	return { createdAt: now, updatedAt: now };
+}
+
+function updatedNow(): { updatedAt: Date; updatedByUserId: ID | null } {
+	return { updatedAt: new Date(), updatedByUserId: RequestContext.currentUserId() };
 }

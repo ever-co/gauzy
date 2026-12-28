@@ -57,7 +57,10 @@ export class BusinessDocumentIndexService {
 	 */
 	async track(manager: DocumentManager, ref: IDocumentRef): Promise<IBusinessDocument> {
 		const tracking = await this.startTracking(manager, ref);
-		const snapshot = await tracking.registration.adapter.snapshot(manager, ref);
+		const snapshot = await tracking.registration.adapter.snapshot(manager, {
+			...ref,
+			tenantId: tracking.scope.tenantId
+		});
 		if (!isSnapshotOf(snapshot, tracking.scope)) {
 			throw documentNotFound(ref);
 		}

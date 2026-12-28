@@ -150,7 +150,12 @@
   twice); an older one answers `409` with `DOCUMENT_VERSION_STALE`. A new entry starts in the state its type declares
   for the owner's status, a draft when it declares none. A line keeps its id as long as the owner reports it, so links
   and roll-ups stay with it. `getForAction` hands an action the entry of the version it names, held until the
-  transaction ends. In `activity_log` the entity is the type key and the entity id the owner's document id.
+  transaction ends. In `activity_log` the entity is `document.<type>` and the entity id the owner's document id. The
+  general activity log checks no permission, so it leaves these rows out: a history is read through this feature, under
+  the view permission of its type (T16).
+  The index and the history keep the platform's organization boundary: a signed-in user who is no tenant admin reaches
+  their current organization only, and any other document answers `404`. A flow that writes in two organizations by
+  design checks the user's right itself and runs its call through `runOutsideOrganizationBoundary`.
   The specs open one SQLite database of the whole platform with both ORMs (`bd/testing/engine-database.ts`), so they
   compile without `strictNullChecks`, as the platform's entities do.
   Left for later tasks: `trackSnapshot` stores no links (T18), a number that is already taken answers the platform's
