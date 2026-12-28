@@ -32,6 +32,19 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 	}
 
 	/**
+	 * A caller with no employee record (a viewer, a candidate) who may not act for others reads the links they
+	 * recorded, and an administrator every one. The CRUD base keeps a member to those of their own employee, and
+	 * answered such a caller the ones of the whole organization.
+	 */
+	protected override findConditionsWithoutOwnEmployee(): FindOptionsWhere<ResourceLink> {
+		if (isCallerTenantAdmin()) {
+			return super.findConditionsWithoutOwnEmployee();
+		}
+		const userId = RequestContext.currentUserId();
+		return userId ? { createdByUserId: userId } : this.neverMatchingEmployeeCondition();
+	}
+
+	/**
 	 * @description Create a new Resource Link
 	 * @param {IResourceLinkCreateInput} input - The data required to create a resource link.
 	 * @returns A promise that resolves to the created resource link entity.
@@ -97,7 +110,7 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 	async update(id: ID, input: IResourceLinkUpdateInput): Promise<IResourceLink | UpdateResult> {
 		try {
 			// Retrieve the existing resource link by ID
-			const resourceLink = await this.findOneByIdString(id);
+			const resourceLink = await this.readToCheckAuthor(id, false);
 
 			if (!resourceLink) {
 				// If the resource link is not found, throw an exception
@@ -217,9 +230,19 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 			return;
 		}
 
-		this.assertCallerMayChangeLink(
-			await this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined)
-		);
+		this.assertCallerMayChangeLink(await this.readToCheckAuthor(id, withDeleted));
+	}
+
+	/**
+	 * The link an ownership check is made on. One that a caller with no employee record does not read
+	 * ({@link findConditionsWithoutOwnEmployee}) is still refused as somebody else's, not answered as missing.
+	 */
+	private async readToCheckAuthor(id: ID, withDeleted: boolean): Promise<ResourceLink> {
+		const read = () => this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined);
+		if (RequestContext.currentEmployeeId()) {
+			return await read();
+		}
+		return await this.withoutEmployeeFilter(read);
 	}
 
 	/**

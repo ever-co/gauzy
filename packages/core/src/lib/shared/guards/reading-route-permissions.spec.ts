@@ -155,7 +155,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'MentionController.findAll',
 	'MentionController.findById',
 	'MentionController.getCount',
-	'MentionController.pagination'
+	'MentionController.pagination',
+	// ResourceLinkController: the links of the caller's own employee, or those a caller with no employee record recorded; every one
+	// for an administrator or a CHANGE_SELECTED_EMPLOYEE holder (resource-link.service.ts findConditionsWithoutOwnEmployee)
+	'ResourceLinkController.findAll',
+	'ResourceLinkController.findById',
+	'ResourceLinkController.getCount',
+	'ResourceLinkController.pagination'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -296,10 +302,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'ReactionController.findCommentReactions',
 	'ReactionController.getCount',
 	'ReactionController.pagination',
-	'ResourceLinkController.findAll',
-	'ResourceLinkController.findById',
-	'ResourceLinkController.getCount',
-	'ResourceLinkController.pagination',
 	'SkillController.findAll',
 	'SkillController.findById',
 	'SkillController.findByName',
