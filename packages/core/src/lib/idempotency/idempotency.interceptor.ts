@@ -8,6 +8,7 @@ import { executionRequest, executionResponse, readRequestHeader, setResponseHead
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException, reasonPhrase } from '../core/errors/api-exception';
 import { serializeAnswer } from '../core/interceptors/transform.interceptor';
+import { openSecretFields, sealSecretFields } from './idempotency-secret-fields';
 import { IdempotencyService } from './idempotency.service';
 import {
 	IDEMPOTENT_METADATA_KEY,
@@ -37,6 +38,11 @@ export interface IIdempotentOptions {
 	ttlSeconds?: number;
 	/** What the operation creates, recorded on the row for operators. */
 	resourceType?: string;
+	/**
+	 * Members of the answer that hold a credential shown once, for example `plaintextKey`. They are recorded sealed, so
+	 * the record alone does not yield them, and a retry is still answered with them.
+	 */
+	secretFields?: readonly string[];
 }
 
 /**
@@ -184,7 +190,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 					response.status(settled.status);
 				}
 
-				return settled.body ?? undefined;
+				return openSecretFields(settled.body, options.secretFields, claim.record.id) ?? undefined;
 			}
 
 			case 'IN_FLIGHT': {
@@ -279,7 +285,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 		await this.settleQuietly(() =>
 			this.idempotencyService.complete(recordId, {
 				responseStatus,
-				responseBody: stored,
+				responseBody: sealSecretFields(stored, options.secretFields, recordId),
 				resourceType: options.resourceType,
 				resourceId: extractResourceId(result)
 			})
