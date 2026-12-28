@@ -3,7 +3,7 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsGuard: class PermissionsGuard {}
+	PermissionsService: class PermissionsService {}
 }));
 
 import { By } from '@angular/platform-browser';

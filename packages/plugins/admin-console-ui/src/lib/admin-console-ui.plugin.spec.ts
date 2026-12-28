@@ -3,7 +3,7 @@
 jest.mock('@gauzy/ui-core/core', () => ({
 	Store: class Store {},
 	ToastrService: class ToastrService {},
-	PermissionsGuard: class PermissionsGuard {}
+	PermissionsService: class PermissionsService {}
 }));
 
 import { readdirSync } from 'node:fs';
@@ -11,10 +11,11 @@ import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Route, Router, UrlTree } from '@angular/router';
 import { FeatureEnum } from '@gauzy/contracts';
-import { PermissionsGuard, Store } from '@gauzy/ui-core/core';
+import { Store } from '@gauzy/ui-core/core';
 import { ADMIN_CONSOLE_NAV_ITEM, ADMIN_CONSOLE_ROUTE, AdminConsoleUiPlugin } from './admin-console-ui.plugin';
 import { ADMIN_CONSOLE_ROUTES } from './admin-console-ui.routes';
 import { adminConsoleFeatureGuard } from './guards/admin-console-feature.guard';
+import { adminConsolePermissionGuard } from './guards/admin-console-permission.guard';
 import { appTexts } from './testing/console-fixtures';
 
 const VIEW = 'ADMIN_CONSOLE_VIEW';
@@ -28,7 +29,7 @@ describe('AdminConsoleUiPlugin', () => {
 		expect(ADMIN_CONSOLE_ROUTE).toMatchObject({
 			location: 'settings-sections',
 			path: 'administration',
-			canActivate: [adminConsoleFeatureGuard, PermissionsGuard],
+			canActivate: [adminConsoleFeatureGuard, adminConsolePermissionGuard],
 			data: { permissions: { only: [VIEW, JOBS_VIEW, JOBS_MANAGE], redirectTo: '/pages/settings' } }
 		});
 		expect(AdminConsoleUiPlugin.navMenu).toEqual([

@@ -1,5 +1,4 @@
 import { defineDeclarativePlugin, PluginNavItemInput, PluginRouteInput } from '@gauzy/plugin-ui';
-import { PermissionsGuard } from '@gauzy/ui-core/core';
 import {
 	ADMIN_CONSOLE_FEATURE,
 	ADMIN_CONSOLE_LINK,
@@ -9,6 +8,7 @@ import {
 	ADMIN_CONSOLE_PERMISSIONS
 } from './admin-console-ui.constants';
 import { adminConsoleFeatureGuard } from './guards/admin-console-feature.guard';
+import { adminConsolePermissionGuard } from './guards/admin-console-permission.guard';
 
 /**
  * Settings → Administration (`/pages/settings/administration`) and its pages, loaded on the first visit. It opens
@@ -18,7 +18,7 @@ export const ADMIN_CONSOLE_ROUTE: PluginRouteInput = {
 	location: 'settings-sections',
 	path: ADMIN_CONSOLE_PATH,
 	loadChildren: () => import('./admin-console-ui.routes').then((m) => m.ADMIN_CONSOLE_ROUTES),
-	canActivate: [adminConsoleFeatureGuard, PermissionsGuard],
+	canActivate: [adminConsoleFeatureGuard, adminConsolePermissionGuard],
 	data: {
 		permissions: { only: ADMIN_CONSOLE_PERMISSIONS, redirectTo: '/pages/settings' }
 	}

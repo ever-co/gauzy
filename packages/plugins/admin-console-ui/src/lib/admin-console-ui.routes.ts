@@ -1,6 +1,5 @@
 import { Route, Routes } from '@angular/router';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { PermissionsGuard } from '@gauzy/ui-core/core';
 import {
 	ADMIN_CONSOLE_LINK,
 	ADMIN_DEAD_LETTERS_PATH,
@@ -9,6 +8,7 @@ import {
 	ADMIN_WORKERS_PATH,
 	AdminConsolePermission
 } from './admin-console-ui.constants';
+import { adminConsolePermissionGuard } from './guards/admin-console-permission.guard';
 
 /** The console shows an installation, not an organization's day: the header offers none of its selectors. */
 const SELECTORS = { project: false, team: false, employee: false, date: false, organization: false };
@@ -16,7 +16,7 @@ const SELECTORS = { project: false, team: false, employee: false, date: false, o
 /** What only an operator may open also asks for its own permission; without it the link leads to the console home. */
 function gatedBy(permission: PermissionsEnum): Pick<Route, 'canActivate' | 'data'> {
 	return {
-		canActivate: [PermissionsGuard],
+		canActivate: [adminConsolePermissionGuard],
 		data: { selectors: SELECTORS, permissions: { only: [permission], redirectTo: ADMIN_CONSOLE_LINK } }
 	};
 }
