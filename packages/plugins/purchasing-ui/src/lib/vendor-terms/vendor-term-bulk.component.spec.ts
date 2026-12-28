@@ -34,6 +34,19 @@ describe('VendorTermBulkComponent', () => {
 		expect(navigateByUrl).toHaveBeenCalledWith('/pages/purchasing/vendor-terms');
 	});
 
+	it('takes the currency of the vendor, but not over one the user chose', () => {
+		const { page } = render();
+		expect(page.currency()).toBe('EUR');
+		page.pickVendor('vendor-1');
+		expect(page.currency()).toBe('USD');
+		// A vendor without a currency of its own does not inherit the one of the vendor before.
+		page.pickVendor('vendor-2');
+		expect(page.currency()).toBe('EUR');
+		page.currency.set('CHF');
+		page.pickVendor('vendor-1');
+		expect(page.currency()).toBe('CHF');
+	});
+
 	it('says what is missing before anything is sent', () => {
 		const { api, click, text } = render();
 		click('bulk-save');

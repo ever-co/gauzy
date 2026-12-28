@@ -98,9 +98,17 @@ export function newTermInput(values: TermValues): VendorProductTermInput {
 	});
 }
 
-/** The body of a change: a field that was emptied is sent as null, which clears it. */
-export function changedTermInput(values: TermValues): VendorProductTermInput {
-	return { unitCost: toDecimal(values.price) as string, ...sharedInput(values) };
+/**
+ * The body of a change: a field that was emptied is sent as null, which clears it. Only what the user changed is sent, so
+ * a price someone else wrote in the meantime is not put back.
+ */
+export function changedTermInput(values: TermValues, term: VendorProductTerm): VendorProductTermInput {
+	const inputOf = (from: TermValues): VendorProductTermInput => ({
+		unitCost: toDecimal(from.price) as string,
+		...sharedInput(from)
+	});
+	const before = new Map<string, unknown>(Object.entries(inputOf(valuesOf(term))));
+	return Object.fromEntries(Object.entries(inputOf(values)).filter(([field, value]) => value !== before.get(field)));
 }
 
 function sharedInput(values: TermValues): VendorProductTermInput {

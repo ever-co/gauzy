@@ -1,9 +1,10 @@
 import { PermissionsEnum } from '@gauzy/contracts';
-import { purchaseOrder, refusal } from '../testing/fixtures';
+import { NO_ANSWER, purchaseOrder, refusal } from '../testing/fixtures';
 import {
 	canCancelReceipt,
 	formatDecimal,
 	fractionToPercent,
+	isOutcomeUnknown,
 	isPositive,
 	newIdempotencyKey,
 	orderActions,
@@ -16,7 +17,8 @@ import {
 	shareOf,
 	sumDecimals,
 	toDecimal,
-	viewOfLoadError
+	viewOfLoadError,
+	WriteAttempt
 } from './purchasing-ui.helpers';
 import { PURCHASE_ORDER_STATUSES } from './purchasing-ui.types';
 
@@ -32,6 +34,9 @@ describe('exact decimals', () => {
 		['7', '7'],
 		['07.50', '7.5'],
 		['7,25', '7.25'],
+		['0,125', '0.125'],
+		['1234,125', '1234.125'],
+		['1,2345', '1.2345'],
 		['.5', '0.5'],
 		['3.', '3'],
 		['1.0000000', '1'],
@@ -42,6 +47,10 @@ describe('exact decimals', () => {
 
 	it.each(['', ' ', '-1', '+1', '1e3', '1.1234567', '1,234.5', '1.2.3', 'abc', '.'])('does not read %p', (typed) => {
 		expect(parseDecimal(typed)).toBeNull();
+		expect(toDecimal(typed)).toBeNull();
+	});
+
+	it.each(['1,200', '12,500', '999,999'])('does not guess whether the comma of %s separates thousands', (typed) => {
 		expect(toDecimal(typed)).toBeNull();
 	});
 
@@ -144,6 +153,15 @@ describe('what the API answered', () => {
 		});
 	});
 
+	it('explains a line nothing prices, and tells it from a term that does not exist', () => {
+		expect(purchasingError(refusal(400, 'VENDOR_TERM_NOT_FOUND: no term prices this unit')).key).toBe(
+			'PURCHASING.ERRORS.PURCHASE_ORDER_LINE_COST_REQUIRED'
+		);
+		expect(purchasingError(refusal(404, 'VENDOR_TERM_NOT_FOUND: no term with this id')).key).toBe(
+			'PURCHASING.ERRORS.ACTION'
+		);
+	});
+
 	it('shows an unknown refusal as the API worded it', () => {
 		expect(purchasingError(refusal(400, ['lines must be an array', 'vendorId must be a UUID']))).toEqual({
 			key: 'PURCHASING.ERRORS.ACTION',
@@ -164,6 +182,22 @@ describe('what the API answered', () => {
 			'error',
 			'error'
 		]);
+	});
+
+	it.each([
+		['no answer', NO_ANSWER, true],
+		['a gateway that gave up', refusal(504), true],
+		['a first try that still runs', { status: 409, error: { code: 'IDEMPOTENCY_IN_PROGRESS' } }, true],
+		['a refusal', refusal(409, 'PURCHASE_ORDER_VENDOR_INACTIVE: no'), false],
+		['a failure of the API', refusal(500), false]
+	])('knows after %s whether the write may have been carried out', (_, error, isUnknown) => {
+		expect(isOutcomeUnknown(error)).toBe(isUnknown);
+
+		const attempt = new WriteAttempt();
+		const key = attempt.keyFor({ note: 'x' });
+		attempt.failed(error);
+		expect(attempt.keyFor({ note: 'x' }) === key).toBe(isUnknown);
+		expect(attempt.keyFor({ note: 'y' })).not.toBe(key);
 	});
 
 	it('makes a new key for every attempt, also where randomUUID does not exist', () => {

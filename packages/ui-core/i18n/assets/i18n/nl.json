@@ -4935,7 +4935,7 @@
 			"FROM_VENDOR": "Zoals ingesteld bij de leverancier",
 			"PRICE_HINT": "Laat kosten per eenheid en korting leeg om de leveranciersvoorwaarden of de kostprijs van het product te gebruiken. De totalen worden bij het opslaan berekend.",
 			"EDIT_WITHDRAWS_APPROVAL": "Deze order is goedgekeurd. Een wijziging opslaan trekt de goedkeuring in, en de order heeft dan een nieuwe nodig.",
-			"LINES_CLEAR_DATE": "Gewijzigde regels opslaan wist de verwachte datum. Die wordt op basis van de levertijden opnieuw bepaald wanneer de order als verzonden wordt gemarkeerd.",
+			"LINES_CLEAR_DATES": "Gewijzigde regels opslaan verwijdert de verwachte datums van afzonderlijke regels. Die worden op basis van de levertijden opnieuw bepaald wanneer de order als verzonden wordt gemarkeerd.",
 			"NOT_A_DRAFT": "Alleen een concept kan worden bewerkt. Deze order is al verder."
 		},
 		"RECEIPTS": {
@@ -4985,15 +4985,15 @@
 		"VALIDATION": {
 			"HEADER": "Kies een leverancier, een magazijn en een valuta.",
 			"PAYMENT_DAYS": "Vul de betaaltermijn in als een heel getal.",
-			"SHIPPING": "Vul de verzendkosten in als een getal.",
+			"SHIPPING": "Vul de verzendkosten in als een getal. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
 			"NO_LINE": "Vul minstens één regel in.",
-			"LINES": "Elke regel heeft een product en een aantal boven nul nodig. Kosten, kortingen en belastingen zijn getallen met hoogstens zes decimalen.",
+			"LINES": "Elke regel heeft een product en een aantal boven nul nodig. Kosten, kortingen en belastingen zijn getallen met hoogstens zes decimalen. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
 			"DUPLICATE": "Een product staat op meer dan één regel. Zet het hele aantal op één regel.",
-			"QUANTITY": "Aantallen zijn getallen met hoogstens zes decimalen.",
+			"QUANTITY": "Aantallen zijn getallen met hoogstens zes decimalen. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
 			"CHOICES": "Sommige lijsten konden niet worden geladen. Voor producten en magazijnen is toestemming nodig om de voorraad te bekijken.",
-			"TERM": "Controleer de gemarkeerde velden. Een prijs per verpakking heeft de eenheden per verpakking nodig.",
+			"TERM": "Controleer de gemarkeerde velden. Een prijs per verpakking heeft de eenheden per verpakking nodig. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
 			"BULK_HEADER": "Kies een leverancier en een valuta.",
-			"BULK_LINES": "Elke regel heeft een product en kosten per eenheid nodig.",
+			"BULK_LINES": "Elke regel heeft een product en kosten per eenheid nodig. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
 			"BULK_DUPLICATE": "Een product staat met hetzelfde aantal op meer dan één regel."
 		},
 		"ERRORS": {

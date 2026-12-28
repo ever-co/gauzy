@@ -4931,7 +4931,7 @@
 			"FROM_VENDOR": "Wie beim Lieferanten hinterlegt",
 			"PRICE_HINT": "Lassen Sie Stückkosten und Rabatt leer, um die Lieferantenkonditionen oder den Einstandspreis des Produkts zu verwenden. Die Summen werden beim Speichern berechnet.",
 			"EDIT_WITHDRAWS_APPROVAL": "Diese Bestellung ist freigegeben. Eine gespeicherte Änderung hebt die Freigabe auf, und die Bestellung braucht eine neue.",
-			"LINES_CLEAR_DATE": "Geänderte Positionen löschen beim Speichern das erwartete Datum. Es wird anhand der Lieferzeiten neu gesetzt, sobald die Bestellung als gesendet markiert wird.",
+			"LINES_CLEAR_DATES": "Beim Speichern geänderter Positionen entfallen die erwarteten Termine der einzelnen Positionen. Sie werden anhand der Lieferzeiten neu gesetzt, sobald die Bestellung als gesendet markiert wird.",
 			"NOT_A_DRAFT": "Nur ein Entwurf kann bearbeitet werden. Diese Bestellung ist schon weiter."
 		},
 		"RECEIPTS": {
@@ -4981,15 +4981,15 @@
 		"VALIDATION": {
 			"HEADER": "Wählen Sie einen Lieferanten, ein Lager und eine Währung.",
 			"PAYMENT_DAYS": "Geben Sie das Zahlungsziel als ganze Zahl ein.",
-			"SHIPPING": "Geben Sie die Versandkosten als Zahl ein.",
+			"SHIPPING": "Geben Sie die Versandkosten als Zahl ein. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
 			"NO_LINE": "Füllen Sie mindestens eine Position aus.",
-			"LINES": "Jede Position braucht ein Produkt und eine Menge über null. Kosten, Rabatte und Steuern sind Zahlen mit bis zu sechs Nachkommastellen.",
+			"LINES": "Jede Position braucht ein Produkt und eine Menge über null. Kosten, Rabatte und Steuern sind Zahlen mit bis zu sechs Nachkommastellen. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
 			"DUPLICATE": "Ein Produkt steht in mehreren Positionen. Fassen Sie seine Menge in einer Position zusammen.",
-			"QUANTITY": "Mengen sind Zahlen mit bis zu sechs Nachkommastellen.",
+			"QUANTITY": "Mengen sind Zahlen mit bis zu sechs Nachkommastellen. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
 			"CHOICES": "Einige Listen konnten nicht geladen werden. Für Produkte und Lager ist die Berechtigung nötig, das Inventar anzusehen.",
-			"TERM": "Prüfen Sie die markierten Felder. Ein Packungspreis braucht die Einheiten pro Packung.",
+			"TERM": "Prüfen Sie die markierten Felder. Ein Packungspreis braucht die Einheiten pro Packung. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
 			"BULK_HEADER": "Wählen Sie einen Lieferanten und eine Währung.",
-			"BULK_LINES": "Jede Zeile braucht ein Produkt und Stückkosten.",
+			"BULK_LINES": "Jede Zeile braucht ein Produkt und Stückkosten. Schreiben Sie Zahlen ohne Tausendertrennzeichen, zum Beispiel 1234.5.",
 			"BULK_DUPLICATE": "Ein Produkt steht mit derselben Menge in mehreren Zeilen."
 		},
 		"ERRORS": {

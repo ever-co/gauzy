@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NbDialogRef } from '@nebular/theme';
 import { of, throwError } from 'rxjs';
-import { orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
+import { NO_ANSWER, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { queries } from '../../testing/page';
 import { PurchasingApiService } from '../services/purchasing-api.service';
 import { ReceiveDialogComponent } from './receive-dialog.component';
@@ -96,7 +96,7 @@ describe('ReceiveDialogComponent', () => {
 		]);
 	});
 
-	it.each(['-1', 'ten', '1.1234567'])('does not send the quantity %s', (quantity) => {
+	it.each(['-1', 'ten', '1.1234567', '1,200'])('does not send the quantity %s', (quantity) => {
 		const { api, type, click, find } = open();
 		type('quantity-a', quantity);
 		click('receive-save');
@@ -113,7 +113,7 @@ describe('ReceiveDialogComponent', () => {
 		expect(find('nothing-received')).not.toBeNull();
 	});
 
-	it('shows a refusal and keeps the count; the same delivery goes out again under the same key', () => {
+	it('shows a refusal, keeps the count, and asks anew: the API repeats a refusal under its key', () => {
 		const { api, type, click, text, ref } = open([orderLine('a')]);
 		api.receiveOrder.mockReturnValue(
 			throwError(() => refusal(409, 'RECEIPT_OVER_TOLERANCE: 12 is more than ordered'))
@@ -124,13 +124,22 @@ describe('ReceiveDialogComponent', () => {
 		expect(ref.close).not.toHaveBeenCalled();
 
 		click('receive-save');
-		type('quantity-a', '10');
+		const keys = api.receiveOrder.mock.calls.map((call) => call[3]);
+		expect(keys[1]).not.toBe(keys[0]);
+
+		click('receive-dismiss');
+		expect(ref.close).toHaveBeenCalledWith('refused');
+	});
+
+	it('sends a delivery no answer came back for again under its key, so it is not counted in twice', () => {
+		const { api, type, click } = open([orderLine('a')]);
+		api.receiveOrder.mockReturnValue(throwError(() => NO_ANSWER));
+		click('receive-save');
+		click('receive-save');
+		type('quantity-a', '9');
 		click('receive-save');
 		const keys = api.receiveOrder.mock.calls.map((call) => call[3]);
 		expect(keys[1]).toBe(keys[0]);
 		expect(keys[2]).not.toBe(keys[0]);
-
-		click('receive-dismiss');
-		expect(ref.close).toHaveBeenCalledWith('refused');
 	});
 });

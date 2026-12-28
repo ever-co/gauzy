@@ -17,7 +17,12 @@ const NAMES = new Map([
 /** What the pickers offer in the specs. */
 export function catalogOf() {
 	return {
-		vendors: jest.fn(() => of([{ value: 'vendor-1', label: 'Acme Paper', currency: 'USD' }])),
+		vendors: jest.fn(() =>
+			of([
+				{ value: 'vendor-1', label: 'Acme Paper', currency: 'USD' },
+				{ value: 'vendor-2', label: 'Basel Boxes' }
+			])
+		),
 		warehouses: jest.fn(() => of([{ value: 'warehouse-1', label: 'Main warehouse' }])),
 		currencies: jest.fn(() =>
 			of([

@@ -88,7 +88,7 @@
 									<td class="number">{{ plain(line.quantity) }}</td>
 									<td class="number">{{ plain(line.damagedQuantity) }}</td>
 									<td>{{ line.batchNumber }}</td>
-									<td>{{ line.expiresAt | dateFormat }}</td>
+									<td>{{ dayShown(line.expiresAt) | dateFormat }}</td>
 									<td class="number">
 										@if (order(); as order) {
 											{{ line.unitCost | purchasingMoney: order.currency : 6 }}

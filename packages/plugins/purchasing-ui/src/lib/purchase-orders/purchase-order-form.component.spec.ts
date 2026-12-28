@@ -1,6 +1,7 @@
 import { of, throwError } from 'rxjs';
-import { orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
+import { NO_ANSWER, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { catalogOf, renderPage } from '../../testing/page';
+import { inZone, WEST } from '../../testing/zone';
 import { PurchaseOrder } from '../purchasing-ui.types';
 import { PurchaseOrderFormComponent } from './purchase-order-form.component';
 
@@ -106,6 +107,7 @@ describe('PurchaseOrderFormComponent', () => {
 			['line-quantity', '0'],
 			['line-quantity', '1.1234567'],
 			['line-cost', 'four'],
+			['line-cost', '1,200'],
 			['line-discount', '-1'],
 			['line-tax', '7%']
 		])('does not send a line with %s %s', (field, value) => {
@@ -137,16 +139,27 @@ describe('PurchaseOrderFormComponent', () => {
 			]);
 		});
 
-		it('shows a refusal and keeps what was typed; the same order goes out again under the same key', () => {
-			const { api, fillIn, type, click, text, page } = writeNew();
+		it('shows a refusal, keeps what was typed, and asks anew: the API repeats a refusal under its key', () => {
+			const { api, fillIn, click, text, page } = writeNew();
 			api.createOrder.mockReturnValue(
-				throwError(() => refusal(400, 'PURCHASE_ORDER_LINE_COST_REQUIRED: no price for the variant'))
+				throwError(() => refusal(400, 'VENDOR_TERM_NOT_FOUND: no price for the variant'))
 			);
 			fillIn();
 			click('save');
 			expect(text('error')).toBe('PURCHASING.ERRORS.PURCHASE_ORDER_LINE_COST_REQUIRED no price for the variant');
 			expect(page.rows()[0].quantity).toBe('2,5');
 
+			// The price was entered on another page in the meantime.
+			click('save');
+			const keys = api.createOrder.mock.calls.map(([, key]) => key);
+			expect(keys[1]).not.toBe(keys[0]);
+		});
+
+		it('sends an order no answer came back for again under its key, so it is not raised twice', () => {
+			const { api, fillIn, type, click } = writeNew();
+			api.createOrder.mockReturnValue(throwError(() => NO_ANSWER));
+			fillIn();
+			click('save');
 			click('save');
 			type('line-cost', '4');
 			click('save');
@@ -165,7 +178,7 @@ describe('PurchaseOrderFormComponent', () => {
 
 	describe('a draft', () => {
 		it('sends only what changed, on the version it was read at', () => {
-			const { api, type, click } = edit({ note: 'Old' });
+			const { api, type, click } = edit({ note: 'Old', vendorReference: 'Q-77 ' });
 			type('note', 'New');
 			click('save');
 			expect(api.updateOrder).toHaveBeenCalledWith('order-1', 3, { note: 'New' });
@@ -215,15 +228,57 @@ describe('PurchaseOrderFormComponent', () => {
 			});
 		});
 
-		it('warns that saving withdraws the approval, and that changed lines clear the expected date', () => {
+		it('leaves a discount from the terms to the API again once the quantity is another one', () => {
+			const { api, find, type, click } = edit({
+				lines: [orderLine('a', { discountTotal: '5.000000', metadata: { pricing: { source: 'TERM' } } })]
+			});
+			const discount = () => (find('line-discount') as HTMLInputElement).value;
+			expect(discount()).toBe('5');
+			type('line-quantity', '100');
+			expect(discount()).toBe('');
+			click('save');
+			expect(api.updateOrder.mock.calls[0][2]).toEqual({
+				lines: [{ variantId: 'variant-a', quantity: '100' }]
+			});
+			type('line-quantity', '10');
+			expect(discount()).toBe('5');
+		});
+
+		it.each([
+			['typed on the page', 'TERM', '7'],
+			['stated with the price of the line', 'MANUAL', '5']
+		] as const)('keeps a discount %s, whatever the quantity', (_, source, discount) => {
+			const { api, type, click } = edit({
+				lines: [orderLine('a', { discountTotal: '5.000000', metadata: { pricing: { source } } })]
+			});
+			type('line-discount', discount);
+			type('line-quantity', '100');
+			click('save');
+			expect(api.updateOrder.mock.calls[0][2].lines[0]).toMatchObject({
+				quantity: '100',
+				discountTotal: discount
+			});
+		});
+
+		it('warns that saving withdraws the approval, and that changed lines lose their own dates', () => {
 			const { find, type } = edit({
 				approvedAt: '2026-12-20T00:00:00.000Z',
-				expectedAt: '2027-01-05T00:00:00.000Z'
+				lines: [orderLine('a', { expectedAt: '2027-01-05T00:00:00.000Z' })]
 			});
 			expect(find('approval-notice')).not.toBeNull();
-			expect(find('date-cleared')).toBeNull();
+			expect(find('dates-cleared')).toBeNull();
 			type('line-quantity', '11');
-			expect(find('date-cleared')).not.toBeNull();
+			expect(find('dates-cleared')).not.toBeNull();
+		});
+
+		it('shows the expected date as the day it names, also west of UTC, and does not call it lost', () => {
+			inZone(WEST, () => {
+				const { fixture, find, type } = edit({ expectedAt: '2027-01-05T00:00:00.000Z' });
+				const shown = fixture.nativeElement.querySelector('#order-expected') as HTMLInputElement;
+				expect(shown.value).toBe('2027-01-05');
+				type('line-quantity', '11');
+				expect(find('dates-cleared')).toBeNull();
+			});
 		});
 
 		it('keeps the vendor, the warehouse and the currency of the order', () => {

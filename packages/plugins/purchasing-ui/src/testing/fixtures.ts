@@ -120,6 +120,9 @@ export function vendorTerm(overrides: Partial<VendorProductTerm> = {}): VendorPr
 	};
 }
 
+/** A request no answer came back for, as Angular's `HttpClient` hands it over. */
+export const NO_ANSWER = { status: 0, error: { type: 'error' } };
+
 /** A request the API refused, as Angular's `HttpClient` hands it over. */
 export function refusal(status: number, message?: string | string[]) {
 	return { status, error: { statusCode: status, message } };

@@ -5,12 +5,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ID } from '@gauzy/contracts';
 import {
 	isPositive,
-	newIdempotencyKey,
 	plainDecimal,
 	PurchasingError,
 	purchasingError,
 	remainingOf,
-	toDecimal
+	toDecimal,
+	WriteAttempt
 } from '../purchasing-ui.helpers';
 import { PurchaseOrder, ReceiptLineInput, ReceivePurchaseOrderInput } from '../purchasing-ui.types';
 import { PurchasingApiService } from '../services/purchasing-api.service';
@@ -70,8 +70,7 @@ export class ReceiveDialogComponent implements OnInit {
 	);
 	readonly hasNone = computed(() => !this.rows().some((row) => isPositive(row.quantity) || isPositive(row.damaged)));
 
-	/** The last body sent and its key: the same delivery sent again is written once, a corrected one is a new one. */
-	private attempt?: { body: string; key: string };
+	private readonly attempt = new WriteAttempt();
 
 	constructor() {
 		focusFirstField();
@@ -101,15 +100,12 @@ export class ReceiveDialogComponent implements OnInit {
 		}
 		const { order } = this.context;
 		const input = this.input();
-		const body = JSON.stringify(input);
-		if (this.attempt?.body !== body) {
-			this.attempt = { body, key: newIdempotencyKey() };
-		}
 		this.busy.set(true);
 		this.error.set(null);
-		this.api.receiveOrder(order.id, order.version, input, this.attempt.key).subscribe({
+		this.api.receiveOrder(order.id, order.version, input, this.attempt.keyFor(input)).subscribe({
 			next: () => this.ref.close('done' satisfies PurchasingActionResult),
 			error: (error: unknown) => {
+				this.attempt.failed(error);
 				this.busy.set(false);
 				this.error.set(purchasingError(error));
 			}

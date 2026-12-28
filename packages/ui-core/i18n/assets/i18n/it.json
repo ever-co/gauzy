@@ -4935,7 +4935,7 @@
 			"FROM_VENDOR": "Come impostato per il fornitore",
 			"PRICE_HINT": "Lasci vuoti costo unitario e sconto per usare le condizioni del fornitore o il prezzo di costo del prodotto. I totali vengono calcolati al salvataggio.",
 			"EDIT_WITHDRAWS_APPROVAL": "Questo ordine è approvato. Salvare una modifica ritira l'approvazione e l'ordine ne richiederà una nuova.",
-			"LINES_CLEAR_DATE": "Il salvataggio di righe modificate cancella la data prevista. Viene fissata di nuovo in base ai tempi di consegna quando l'ordine è segnato come inviato.",
+			"LINES_CLEAR_DATES": "Il salvataggio di righe modificate rimuove le date previste delle singole righe. Vengono fissate di nuovo in base ai tempi di consegna quando l'ordine è segnato come inviato.",
 			"NOT_A_DRAFT": "Si può modificare solo una bozza. Questo ordine è già andato avanti."
 		},
 		"RECEIPTS": {
@@ -4985,15 +4985,15 @@
 		"VALIDATION": {
 			"HEADER": "Scelga un fornitore, un magazzino e una valuta.",
 			"PAYMENT_DAYS": "Indichi i giorni per il pagamento con un numero intero.",
-			"SHIPPING": "Indichi le spese di spedizione con un numero.",
+			"SHIPPING": "Indichi le spese di spedizione con un numero. Scriva i numeri senza separatore delle migliaia, per esempio 1234.5.",
 			"NO_LINE": "Compili almeno una riga.",
-			"LINES": "Ogni riga richiede un prodotto e una quantità superiore a zero. Costi, sconti e imposte sono numeri con al massimo sei decimali.",
+			"LINES": "Ogni riga richiede un prodotto e una quantità superiore a zero. Costi, sconti e imposte sono numeri con al massimo sei decimali. Scriva i numeri senza separatore delle migliaia, per esempio 1234.5.",
 			"DUPLICATE": "Un prodotto è su più righe. Metta tutta la sua quantità su una sola riga.",
-			"QUANTITY": "Le quantità sono numeri con al massimo sei decimali.",
+			"QUANTITY": "Le quantità sono numeri con al massimo sei decimali. Scriva i numeri senza separatore delle migliaia, per esempio 1234.5.",
 			"CHOICES": "Non è stato possibile caricare alcuni elenchi. Prodotti e magazzini richiedono il permesso di vedere l'inventario.",
-			"TERM": "Controlli i campi evidenziati. Il prezzo della confezione richiede le unità per confezione.",
+			"TERM": "Controlli i campi evidenziati. Il prezzo della confezione richiede le unità per confezione. Scriva i numeri senza separatore delle migliaia, per esempio 1234.5.",
 			"BULK_HEADER": "Scelga un fornitore e una valuta.",
-			"BULK_LINES": "Ogni riga richiede un prodotto e un costo unitario.",
+			"BULK_LINES": "Ogni riga richiede un prodotto e un costo unitario. Scriva i numeri senza separatore delle migliaia, per esempio 1234.5.",
 			"BULK_DUPLICATE": "Un prodotto ha la stessa quantità su più righe."
 		},
 		"ERRORS": {

@@ -2,6 +2,7 @@ import { of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
+import { inZone, WEST } from '../../testing/zone';
 import { PurchaseOrderListComponent } from './purchase-order-list.component';
 
 jest.mock('@gauzy/ui-core/core', () => require('../../testing/ui-core-core.mock'));
@@ -31,6 +32,13 @@ describe('PurchaseOrderListComponent', () => {
 		expect(find('order-order-1')?.querySelector('a')?.getAttribute('href')).toBe(
 			'/pages/purchasing/purchase-orders/order-1'
 		);
+	});
+
+	it('shows the expected date as the day it names, also west of UTC', () => {
+		inZone(WEST, () => {
+			const { text } = renderPage(PurchaseOrderListComponent, { permissions: view, api: { orders: orders() } });
+			expect(text('order-order-1')).toContain('2027-01-05');
+		});
 	});
 
 	it('offers a new order only with the permission to create one', () => {

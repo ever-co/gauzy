@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { combineLatest, EMPTY, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, distinctUntilChanged, map, startWith, switchMap, tap } from 'rxjs/operators';
 import { ID } from '@gauzy/contracts';
+import { dueDateShown } from '@gauzy/ui-core/common';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { DateFormatPipe } from '@gauzy/ui-core/shared';
 import { PURCHASE_ORDERS_LINK } from '../purchasing-ui.constants';
@@ -13,7 +14,6 @@ import {
 	fractionToPercent,
 	isPositive,
 	isPricedByApi,
-	newIdempotencyKey,
 	percentToFraction,
 	plainDecimal,
 	PurchasingError,
@@ -21,7 +21,8 @@ import {
 	PurchasingView,
 	sameDecimal,
 	toDecimal,
-	viewOfLoadError
+	viewOfLoadError,
+	WriteAttempt
 } from '../purchasing-ui.helpers';
 import {
 	PurchaseOrder,
@@ -98,6 +99,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 
 	readonly link = PURCHASE_ORDERS_LINK;
 	readonly vendorReferenceLength = VENDOR_REFERENCE_LENGTH;
+	readonly dayShown = dueDateShown;
 
 	readonly vendors = signal<PurchasingChoice[]>([]);
 	readonly warehouses = signal<PurchasingChoice[]>([]);
@@ -164,6 +166,10 @@ export class PurchaseOrderFormComponent implements OnInit {
 	);
 	readonly hasNoLine = computed(() => !this.filled().length);
 	readonly linesChanged = computed(() => !this.order() || describe(this.filled()) !== this.savedLines);
+	/** Whether saving the lines drops dates that were set on single ones: the API takes none back. */
+	readonly dropsLineDates = computed(
+		() => this.linesChanged() && !!this.order()?.lines?.some((line) => line.expectedAt)
+	);
 
 	readonly retry$ = new Subject<void>();
 	private scope?: PurchasingScope;
@@ -171,8 +177,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 	private nextKey = 0;
 	/** The currency the form chose itself, which another vendor may still replace. */
 	private suggestedCurrency: string | null = null;
-	/** The last body sent and its key: the same order sent again is written once. */
-	private attempt?: { body: string; key: string };
+	private attempt = new WriteAttempt();
 
 	ngOnInit(): void {
 		const id$ = this.route.paramMap.pipe(
@@ -214,6 +219,27 @@ export class PurchaseOrderFormComponent implements OnInit {
 		this.rows.update((rows) => rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
 	}
 
+	/**
+	 * A discount from the vendor's terms is an amount worked out for one quantity. Another quantity leaves it to the API
+	 * again; the quantity it was worked out for brings it back.
+	 */
+	changeQuantity(key: number, quantity: string): void {
+		this.rows.update((rows) =>
+			rows.map((row) => {
+				if (row.key !== key) {
+					return row;
+				}
+				const discount = discountFromTerms(row);
+				const isKept = !discount || (row.discount !== '' && row.discount !== discount);
+				return {
+					...row,
+					quantity,
+					discount: isKept ? row.discount : sameDecimal(quantity, row.original?.quantity) ? discount : ''
+				};
+			})
+		);
+	}
+
 	/** Another product is another line: the unit and the price of the one before say nothing about it. */
 	pickVariant(key: number, variantId: ID | null): void {
 		this.change(key, { variantId, original: undefined });
@@ -245,6 +271,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 				this.leave(saved.id);
 			},
 			error: (error: unknown) => {
+				this.attempt.failed(error);
 				this.busy.set(false);
 				this.error.set(purchasingError(error));
 			}
@@ -269,11 +296,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 			...(this.note().trim() ? { note: this.note().trim() } : {}),
 			lines: this.filled().map(toLineInput)
 		};
-		const body = JSON.stringify(input);
-		if (this.attempt?.body !== body) {
-			this.attempt = { body, key: newIdempotencyKey() };
-		}
-		return this.api.createOrder(input, this.attempt.key);
+		return this.api.createOrder(input, this.attempt.keyFor(input));
 	}
 
 	private update(order: PurchaseOrder): Observable<PurchaseOrder> {
@@ -289,7 +312,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 		const note = this.note().trim();
 		const days = Number(this.paymentDays());
 		return {
-			...(vendorReference !== (order.vendorReference ?? '') ? { vendorReference } : {}),
+			...(vendorReference !== (order.vendorReference ?? '').trim() ? { vendorReference } : {}),
 			...(this.paymentDays().trim() && days !== order.paymentTermsDaysSnapshot
 				? { paymentTermsDaysSnapshot: days }
 				: {}),
@@ -308,7 +331,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 		this.error.set(null);
 		this.checked.set(false);
 		this.choicesFailed.set(false);
-		this.attempt = undefined;
+		this.attempt = new WriteAttempt();
 		for (const choices of [this.vendors, this.warehouses, this.variants]) {
 			choices.set([]);
 		}
@@ -366,7 +389,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 			quantity: plainDecimal(line.quantity),
 			// A price the API found is left for it to find again; one a person stated is kept.
 			unitCost: isPricedByApi(line) ? '' : plainDecimal(line.unitCost),
-			discount: isPositive(line.discountTotal) ? plainDecimal(line.discountTotal) : '',
+			discount: discountOf(line),
 			taxPercent: isPositive(line.taxRate) ? fractionToPercent(line.taxRate) : '',
 			note: line.note ?? '',
 			original: line
@@ -414,6 +437,15 @@ function problemsOf(row: LineRow, uses: ReadonlyMap<ID, number>): LineProblems {
 		discount: !!row.discount.trim() && toDecimal(row.discount) === null,
 		tax: !!row.taxPercent.trim() && percentToFraction(row.taxPercent) === null
 	};
+}
+
+function discountOf(line: PurchaseOrderLine): string {
+	return isPositive(line.discountTotal) ? plainDecimal(line.discountTotal) : '';
+}
+
+/** The discount a row was loaded with, while the vendor's terms still price it; empty when there is none. */
+function discountFromTerms(row: LineRow): string {
+	return row.original?.metadata?.pricing?.source === 'TERM' && !row.unitCost.trim() ? discountOf(row.original) : '';
 }
 
 /** Two sets of rows that would be saved as the same lines read the same. */

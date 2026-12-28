@@ -55,12 +55,16 @@ export class VendorTermFormComponent {
 	readonly checked = signal(false);
 	readonly problems = computed(() => termProblems(this.values()));
 
+	/** The currency the form chose itself, which another vendor may still replace. */
+	private suggestedCurrency: string | null = null;
+
 	constructor() {
 		effect(() => {
 			const term = this.term();
 			const { currency } = this.scope();
 			untracked(() => {
-				this.values.set(term ? valuesOf(term) : { ...emptyTerm(), currency: currency ?? null });
+				this.suggestedCurrency = currency ?? null;
+				this.values.set(term ? valuesOf(term) : { ...emptyTerm(), currency: this.suggestedCurrency });
 				this.checked.set(false);
 				this.error.set(null);
 			});
@@ -72,8 +76,12 @@ export class VendorTermFormComponent {
 	}
 
 	pickVendor(vendorId: ID | null): void {
-		const currency = this.vendors().find((vendor) => vendor.value === vendorId)?.currency;
-		this.change({ vendorId, ...(currency ? { currency } : {}) });
+		let { currency } = this.values();
+		if (!currency || currency === this.suggestedCurrency) {
+			const vendor = this.vendors().find((choice) => choice.value === vendorId);
+			currency = this.suggestedCurrency = vendor?.currency ?? this.scope().currency ?? null;
+		}
+		this.change({ vendorId, currency });
 	}
 
 	save(): void {
@@ -82,16 +90,22 @@ export class VendorTermFormComponent {
 			return;
 		}
 		const term = this.term();
+		const changes = term ? changedTermInput(this.values(), term) : null;
+		if (changes && !Object.keys(changes).length) {
+			this.dismissed.emit();
+			return;
+		}
 		const { organizationId, tenantId } = this.scope();
 		this.busy.set(true);
 		this.error.set(null);
-		const request = term
-			? this.api.updateTerm(term.id, changedTermInput(this.values()))
-			: this.api.createTerm({
-					organizationId,
-					...(tenantId ? { tenantId } : {}),
-					...newTermInput(this.values())
-				});
+		const request =
+			term && changes
+				? this.api.updateTerm(term.id, changes)
+				: this.api.createTerm({
+						organizationId,
+						...(tenantId ? { tenantId } : {}),
+						...newTermInput(this.values())
+					});
 		request.subscribe({
 			next: () => {
 				this.busy.set(false);

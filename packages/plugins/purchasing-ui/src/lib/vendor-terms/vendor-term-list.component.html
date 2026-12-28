@@ -119,7 +119,8 @@
 									<td class="number">{{ term.leadTimeDays }}</td>
 									<td>
 										@if (term.startsAt || term.endsAt) {
-											{{ term.startsAt | dateFormat }} – {{ term.endsAt | dateFormat }}
+											{{ dayShown(term.startsAt) | dateFormat }} –
+											{{ dayShown(term.endsAt) | dateFormat }}
 										}
 									</td>
 									<td>

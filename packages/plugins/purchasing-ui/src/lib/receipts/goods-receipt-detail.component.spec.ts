@@ -2,6 +2,7 @@ import { of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { goodsReceipt, purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
+import { inZone, WEST } from '../../testing/zone';
 import { PurchasingActionContext } from '../components/purchasing-action-dialog.component';
 import { GoodsReceipt } from '../purchasing-ui.types';
 import { GoodsReceiptDetailComponent } from './goods-receipt-detail.component';
@@ -28,6 +29,14 @@ describe('GoodsReceiptDetailComponent', () => {
 		const { text, find } = render();
 		expect(text('receipt-line-receipt-line-1')).toBe('Paper A4 4 1 B-7 €4.20');
 		expect(find('order-link')?.getAttribute('href')).toBe('/pages/purchasing/purchase-orders/order-1');
+	});
+
+	it('shows the expiry date as the day it names, also west of UTC', () => {
+		inZone(WEST, () => {
+			const [line] = goodsReceipt().lines ?? [];
+			const { text } = render({ lines: [{ ...line, expiresAt: '2027-06-30T00:00:00.000Z' }] });
+			expect(text('receipt-line-receipt-line-1')).toContain('2027-06-30');
+		});
 	});
 
 	it('does not read the order for a user who may not view it', () => {

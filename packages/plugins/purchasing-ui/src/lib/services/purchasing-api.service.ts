@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ID, IPagination } from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import {
@@ -64,7 +65,7 @@ export class PurchasingApiService {
 	}
 
 	order(id: ID): Observable<PurchaseOrder> {
-		return this.http.get<PurchaseOrder>(`${this.ordersUrl}/${id}`);
+		return this.http.get<PurchaseOrder>(`${this.ordersUrl}/${id}`).pipe(map(inWrittenOrder));
 	}
 
 	orderFlow(id: ID): Observable<PurchaseOrderFlow> {
@@ -109,7 +110,7 @@ export class PurchasingApiService {
 	}
 
 	receipt(id: ID): Observable<GoodsReceipt> {
-		return this.http.get<GoodsReceipt>(`${this.receiptsUrl}/${id}`);
+		return this.http.get<GoodsReceipt>(`${this.receiptsUrl}/${id}`).pipe(map(inWrittenOrder));
 	}
 
 	cancelReceipt(id: ID, reason?: string): Observable<GoodsReceipt> {
@@ -137,6 +138,12 @@ export class PurchasingApiService {
 	saveTerms(terms: VendorProductTermInput[]): Observable<VendorProductTerm[]> {
 		return this.http.post<VendorProductTerm[]>(`${this.termsUrl}/bulk`, { terms });
 	}
+}
+
+/** The API answers the lines of a record in no order of its own, so a line would change its place once it is updated. */
+function inWrittenOrder<T extends { lines?: { createdAt?: Date | string }[] }>(record: T): T {
+	const writtenAt = (line: { createdAt?: Date | string }) => new Date(line.createdAt ?? 0).getTime();
+	return record.lines ? { ...record, lines: [...record.lines].sort((a, b) => writtenAt(a) - writtenAt(b)) } : record;
 }
 
 /** The version of the record the user is looking at: the API refuses a write to a record that changed since. */

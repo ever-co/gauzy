@@ -152,7 +152,7 @@
 				@if (order.expectedAt) {
 					<div>
 						<dt>{{ 'PURCHASING.FIELDS.EXPECTED_AT' | translate }}</dt>
-						<dd>{{ order.expectedAt | dateFormat }}</dd>
+						<dd>{{ dayShown(order.expectedAt) | dateFormat }}</dd>
 					</div>
 				}
 				@if (order.paymentTermsDaysSnapshot !== null && order.paymentTermsDaysSnapshot !== undefined) {

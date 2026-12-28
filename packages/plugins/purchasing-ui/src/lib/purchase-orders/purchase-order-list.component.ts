@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { catchError, switchMap, tap } from 'rxjs/operators';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
+import { dueDateShown } from '@gauzy/ui-core/common';
 import { DateFormatPipe } from '@gauzy/ui-core/shared';
 import { PURCHASE_ORDERS_LINK } from '../purchasing-ui.constants';
 import { PURCHASE_ORDER_STATUSES, PurchaseOrder, PurchasingChoice } from '../purchasing-ui.types';
@@ -51,6 +52,7 @@ export class PurchaseOrderListComponent implements OnInit {
 
 	readonly link = PURCHASE_ORDERS_LINK;
 	readonly statuses = PURCHASE_ORDER_STATUSES;
+	readonly dayShown = dueDateShown;
 	readonly canCreate = computed(() => this.context.can(PermissionsEnum.PURCHASE_ORDERS_CREATE));
 	readonly vendors = signal<PurchasingChoice[]>([]);
 

@@ -59,6 +59,19 @@ describe('PurchasingApiService', () => {
 		expect(request.headers.get('Idempotency-Key')).toBe('key-1');
 	});
 
+	it.each(['order', 'receipt'] as const)('hands over the lines of the %s in the order they were written', (read) => {
+		let lines: unknown[] | undefined;
+		api[read]('record-1').subscribe((record) => (lines = record.lines?.map((line) => line.id)));
+		http.expectOne((request) => request.url.endsWith('/record-1')).flush({
+			lines: [
+				{ id: 'third', createdAt: '2026-12-20T10:00:00.030Z' },
+				{ id: 'first', createdAt: '2026-12-20T10:00:00.010Z' },
+				{ id: 'second', createdAt: '2026-12-20T10:00:00.020Z' }
+			]
+		});
+		expect(lines).toEqual(['first', 'second', 'third']);
+	});
+
 	it('writes orders and vendor terms where the API serves them', () => {
 		api.createOrder({ lines: [] } as never, 'key-2').subscribe();
 		expect(sent('POST', '/purchase-orders').headers.get('Idempotency-Key')).toBe('key-2');

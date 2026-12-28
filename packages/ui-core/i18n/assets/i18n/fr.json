@@ -4936,7 +4936,7 @@
 			"FROM_VENDOR": "Comme défini pour le fournisseur",
 			"PRICE_HINT": "Laissez le coût unitaire et la remise vides pour utiliser les conditions du fournisseur ou le prix de revient du produit. Les totaux sont calculés à l'enregistrement.",
 			"EDIT_WITHDRAWS_APPROVAL": "Cette commande est approuvée. Enregistrer une modification retire l'approbation, et la commande devra être approuvée de nouveau.",
-			"LINES_CLEAR_DATE": "Enregistrer des lignes modifiées efface la date attendue. Elle est fixée à nouveau d'après les délais de livraison quand la commande est marquée comme envoyée.",
+			"LINES_CLEAR_DATES": "Enregistrer des lignes modifiées supprime les dates attendues propres à chaque ligne. Elles sont fixées à nouveau d'après les délais de livraison quand la commande est marquée comme envoyée.",
 			"NOT_A_DRAFT": "Seul un brouillon peut être modifié. Cette commande a déjà avancé."
 		},
 		"RECEIPTS": {
@@ -4986,15 +4986,15 @@
 		"VALIDATION": {
 			"HEADER": "Choisissez un fournisseur, un entrepôt et une devise.",
 			"PAYMENT_DAYS": "Indiquez le délai de paiement en nombre entier de jours.",
-			"SHIPPING": "Indiquez les frais de livraison sous forme de nombre.",
+			"SHIPPING": "Indiquez les frais de livraison sous forme de nombre. Écrivez les nombres sans séparateur de milliers, par exemple 1234.5.",
 			"NO_LINE": "Remplissez au moins une ligne.",
-			"LINES": "Chaque ligne demande un produit et une quantité supérieure à zéro. Les coûts, remises et taxes sont des nombres avec six décimales au plus.",
+			"LINES": "Chaque ligne demande un produit et une quantité supérieure à zéro. Les coûts, remises et taxes sont des nombres avec six décimales au plus. Écrivez les nombres sans séparateur de milliers, par exemple 1234.5.",
 			"DUPLICATE": "Un produit figure sur plusieurs lignes. Mettez toute sa quantité sur une seule ligne.",
-			"QUANTITY": "Les quantités sont des nombres avec six décimales au plus.",
+			"QUANTITY": "Les quantités sont des nombres avec six décimales au plus. Écrivez les nombres sans séparateur de milliers, par exemple 1234.5.",
 			"CHOICES": "Certaines listes n'ont pas pu être chargées. Les produits et les entrepôts demandent l'autorisation de voir l'inventaire.",
-			"TERM": "Vérifiez les champs marqués. Un prix par paquet demande le nombre d'unités par paquet.",
+			"TERM": "Vérifiez les champs marqués. Un prix par paquet demande le nombre d'unités par paquet. Écrivez les nombres sans séparateur de milliers, par exemple 1234.5.",
 			"BULK_HEADER": "Choisissez un fournisseur et une devise.",
-			"BULK_LINES": "Chaque ligne demande un produit et un coût unitaire.",
+			"BULK_LINES": "Chaque ligne demande un produit et un coût unitaire. Écrivez les nombres sans séparateur de milliers, par exemple 1234.5.",
 			"BULK_DUPLICATE": "Un produit a la même quantité sur plusieurs lignes."
 		},
 		"ERRORS": {

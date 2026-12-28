@@ -3,6 +3,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { orderFlow, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
+import { inZone, WEST } from '../../testing/zone';
 import {
 	PurchasingActionContext,
 	PurchasingActionDialogComponent
@@ -65,6 +66,13 @@ describe('PurchaseOrderDetailComponent', () => {
 		expect(text('draft-notice')).toBe('PURCHASING.ORDERS.READY_TO_SEND');
 		click('send');
 		expect(asked()).toMatchObject({ text: 'PURCHASING.STEPS.SEND', confirm: 'PURCHASING.ACTIONS.SEND' });
+	});
+
+	it('shows the expected date as the day it names, also west of UTC', () => {
+		inZone(WEST, () => {
+			const { fixture } = render({ expectedAt: '2027-01-05T00:00:00.000Z' });
+			expect(fixture.nativeElement.textContent).toContain('2027-01-05');
+		});
 	});
 
 	it('says that a draft needs an approval first', () => {

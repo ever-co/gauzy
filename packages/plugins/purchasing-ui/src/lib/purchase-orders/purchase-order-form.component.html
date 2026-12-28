@@ -73,7 +73,7 @@
 								fullWidth
 								disabled
 								id="order-expected"
-								[value]="order.expectedAt | dateFormat"
+								[value]="dayShown(order.expectedAt) | dateFormat"
 							/>
 						</div>
 					}
@@ -193,7 +193,7 @@
 											[attr.aria-invalid]="!!wrong?.quantity"
 											[status]="wrong?.quantity ? 'danger' : 'basic'"
 											[value]="row.quantity"
-											(input)="change(row.key, { quantity: $any($event.target).value })"
+											(input)="changeQuantity(row.key, $any($event.target).value)"
 										/>
 									</td>
 									<td>
@@ -218,7 +218,9 @@
 											fieldSize="small"
 											inputmode="decimal"
 											data-test="line-discount"
-											[placeholder]="'PURCHASING.ORDERS.AUTOMATIC' | translate"
+											[placeholder]="
+												row.unitCost.trim() ? '0' : ('PURCHASING.ORDERS.AUTOMATIC' | translate)
+											"
 											[attr.aria-label]="'PURCHASING.FIELDS.DISCOUNT' | translate"
 											[attr.aria-invalid]="!!wrong?.discount"
 											[status]="wrong?.discount ? 'danger' : 'basic'"
@@ -274,8 +276,10 @@
 				<button nbButton ghost size="small" type="button" data-test="add-line" (click)="addRow()">
 					<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.ACTIONS.ADD_LINE' | translate }}
 				</button>
-				@if (order()?.expectedAt && linesChanged()) {
-					<p class="hint" data-test="date-cleared">{{ 'PURCHASING.ORDERS.LINES_CLEAR_DATE' | translate }}</p>
+				@if (dropsLineDates()) {
+					<p class="hint" data-test="dates-cleared">
+						{{ 'PURCHASING.ORDERS.LINES_CLEAR_DATES' | translate }}
+					</p>
 				}
 			</section>
 

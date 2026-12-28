@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { switchMap, tap } from 'rxjs/operators';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
+import { dueDateShown } from '@gauzy/ui-core/common';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { DateFormatPipe } from '@gauzy/ui-core/shared';
 import { VENDOR_TERMS_LINK } from '../purchasing-ui.constants';
@@ -67,6 +68,7 @@ export class VendorTermListComponent implements OnInit {
 	readonly bulkLink = `${VENDOR_TERMS_LINK}/bulk`;
 	readonly statuses = VENDOR_TERM_STATUSES;
 	readonly plain = plainDecimal;
+	readonly dayShown = dueDateShown;
 	readonly canEdit = computed(() => this.context.can(PermissionsEnum.VENDOR_TERMS_EDIT));
 
 	readonly scope = signal<PurchasingScope | null>(null);

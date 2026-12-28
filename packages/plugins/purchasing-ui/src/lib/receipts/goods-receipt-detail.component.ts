@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { combineLatest, EMPTY, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
+import { dueDateShown } from '@gauzy/ui-core/common';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { DateFormatPipe } from '@gauzy/ui-core/shared';
 import { GOODS_RECEIPTS_LINK, PURCHASE_ORDERS_LINK } from '../purchasing-ui.constants';
@@ -53,6 +54,7 @@ export class GoodsReceiptDetailComponent implements OnInit {
 	readonly link = GOODS_RECEIPTS_LINK;
 	readonly ordersLink = PURCHASE_ORDERS_LINK;
 	readonly plain = plainDecimal;
+	readonly dayShown = dueDateShown;
 
 	readonly view = signal<PurchasingView>('loading');
 	readonly receipt = signal<GoodsReceipt | null>(null);

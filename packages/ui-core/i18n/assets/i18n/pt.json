@@ -5463,7 +5463,7 @@
 			"FROM_VENDOR": "Como definido no fornecedor",
 			"PRICE_HINT": "Deixe o custo unitário e o desconto vazios para usar as condições do fornecedor ou o preço de custo do produto. Os totais são calculados ao guardar.",
 			"EDIT_WITHDRAWS_APPROVAL": "Esta ordem está aprovada. Guardar uma alteração retira a aprovação, e a ordem precisará de outra.",
-			"LINES_CLEAR_DATE": "Guardar linhas alteradas limpa a data prevista. Esta volta a ser definida pelos prazos de entrega quando a ordem é marcada como enviada.",
+			"LINES_CLEAR_DATES": "Guardar linhas alteradas remove as datas previstas de cada linha. Estas voltam a ser definidas pelos prazos de entrega quando a ordem é marcada como enviada.",
 			"NOT_A_DRAFT": "Só um rascunho pode ser editado. Esta ordem já avançou."
 		},
 		"RECEIPTS": {
@@ -5513,15 +5513,15 @@
 		"VALIDATION": {
 			"HEADER": "Escolha um fornecedor, um armazém e uma moeda.",
 			"PAYMENT_DAYS": "Indique os dias para pagar com um número inteiro.",
-			"SHIPPING": "Indique os custos de envio com um número.",
+			"SHIPPING": "Indique os custos de envio com um número. Escreva os números sem separador de milhares, por exemplo 1234.5.",
 			"NO_LINE": "Preencha pelo menos uma linha.",
-			"LINES": "Cada linha precisa de um produto e de uma quantidade acima de zero. Custos, descontos e impostos são números com até seis casas decimais.",
+			"LINES": "Cada linha precisa de um produto e de uma quantidade acima de zero. Custos, descontos e impostos são números com até seis casas decimais. Escreva os números sem separador de milhares, por exemplo 1234.5.",
 			"DUPLICATE": "Um produto está em mais do que uma linha. Ponha toda a quantidade numa só linha.",
-			"QUANTITY": "As quantidades são números com até seis casas decimais.",
+			"QUANTITY": "As quantidades são números com até seis casas decimais. Escreva os números sem separador de milhares, por exemplo 1234.5.",
 			"CHOICES": "Não foi possível carregar algumas listas. Os produtos e os armazéns exigem permissão para ver o inventário.",
-			"TERM": "Verifique os campos assinalados. O preço por embalagem precisa das unidades por embalagem.",
+			"TERM": "Verifique os campos assinalados. O preço por embalagem precisa das unidades por embalagem. Escreva os números sem separador de milhares, por exemplo 1234.5.",
 			"BULK_HEADER": "Escolha um fornecedor e uma moeda.",
-			"BULK_LINES": "Cada linha precisa de um produto e de um custo unitário.",
+			"BULK_LINES": "Cada linha precisa de um produto e de um custo unitário. Escreva os números sem separador de milhares, por exemplo 1234.5.",
 			"BULK_DUPLICATE": "Um produto tem a mesma quantidade em mais do que uma linha."
 		},
 		"ERRORS": {

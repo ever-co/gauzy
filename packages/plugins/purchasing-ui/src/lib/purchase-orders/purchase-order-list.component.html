@@ -87,7 +87,7 @@
 										></ngx-purchasing-status>
 									</td>
 									<td>{{ order.orderedAt | dateFormat }}</td>
-									<td>{{ order.expectedAt | dateFormat }}</td>
+									<td>{{ dayShown(order.expectedAt) | dateFormat }}</td>
 									<td class="number">{{ order.grandTotal | purchasingMoney: order.currency }}</td>
 								</tr>
 							}

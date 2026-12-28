@@ -2,6 +2,7 @@ import { of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { refusal, vendorTerm } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
+import { inZone, WEST } from '../../testing/zone';
 import { PurchasingActionContext } from '../components/purchasing-action-dialog.component';
 import { VendorTermListComponent } from './vendor-term-list.component';
 
@@ -64,16 +65,45 @@ describe('VendorTermListComponent', () => {
 		expect(api.terms).toHaveBeenCalledTimes(2);
 	});
 
-	it('changes a term, and clears a field that was emptied', () => {
+	it('changes a term, clears a field that was emptied, and leaves the others to whoever changes them', () => {
 		const { api, click, type } = render();
 		click('edit-term');
 		type('term-discount', '');
 		type('term-pack-label', '');
 		click('term-save');
-		expect(api.updateTerm).toHaveBeenCalledWith(
-			'term-1',
-			expect.objectContaining({ unitCost: '0.9', discountPercent: null, packLabel: null })
-		);
+		expect(api.updateTerm).toHaveBeenCalledWith('term-1', { discountPercent: null, packLabel: null });
+	});
+
+	it('sends nothing when nothing was changed', () => {
+		const { api, click, find } = render();
+		click('edit-term');
+		click('term-save');
+		expect(api.updateTerm).not.toHaveBeenCalled();
+		expect(find('term-form')).toBeNull();
+	});
+
+	it('takes the currency of the vendor, but not over one the user chose', () => {
+		const { fixture, click } = render();
+		click('new-term');
+		const form = fixture.debugElement.query((node) => node.name === 'ngx-vendor-term-form').componentInstance;
+		expect(form.values().currency).toBe('EUR');
+		form.pickVendor('vendor-1');
+		expect(form.values().currency).toBe('USD');
+		// A vendor without a currency of its own does not inherit the one of the vendor before.
+		form.pickVendor('vendor-2');
+		expect(form.values().currency).toBe('EUR');
+		form.change({ currency: 'CHF' });
+		form.pickVendor('vendor-1');
+		expect(form.values().currency).toBe('CHF');
+	});
+
+	it('shows the validity dates as the days they name, also west of UTC', () => {
+		inZone(WEST, () => {
+			const { text } = render(undefined, [
+				vendorTerm({ startsAt: '2027-01-01T00:00:00.000Z', endsAt: '2027-12-31T00:00:00.000Z' })
+			]);
+			expect(text('term-term-1')).toContain('2027-01-01 – 2027-12-31');
+		});
 	});
 
 	it('sends no incomplete term, and says what is missing', () => {
@@ -86,9 +116,10 @@ describe('VendorTermListComponent', () => {
 	});
 
 	it('shows a refusal in the form, which stays open', () => {
-		const { api, click, text } = render();
+		const { api, click, type, text } = render();
 		api.updateTerm.mockReturnValue(throwError(() => refusal(409, 'VENDOR_TERM_OVERLAP: the band is taken')));
 		click('edit-term');
+		type('term-min', '50');
 		click('term-save');
 		expect(text('error')).toBe('PURCHASING.ERRORS.VENDOR_TERM_OVERLAP the band is taken');
 	});

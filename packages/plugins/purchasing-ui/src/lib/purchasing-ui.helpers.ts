@@ -13,16 +13,22 @@ import { GoodsReceipt, PurchaseOrder, PurchaseOrderLine } from './purchasing-ui.
 const UNIT = BigInt(10) ** BigInt(PURCHASING_SCALE);
 const ZERO = BigInt(0);
 
+/** `1,200`: twelve hundred to one reader, one and a fifth to another. */
+const COMMA_OF_THOUSANDS = /^[1-9]\d{0,2},\d{3}$/;
+
 /**
  * Reads what a person typed, or what the API answered, as a number of millionths. A comma is accepted as the decimal
- * separator; a sign, a thousands separator, an exponent or more digits than the API keeps is not.
+ * separator, except where it may as well separate thousands: an amount is never guessed. A sign, an exponent or more
+ * digits than the API keeps is not accepted.
  *
  * @returns The value, or null when it is not a plain decimal.
  */
 export function parseDecimal(value: string | number | null | undefined): bigint | null {
-	const text = String(value ?? '')
-		.trim()
-		.replace(',', '.');
+	const typed = String(value ?? '').trim();
+	if (COMMA_OF_THOUSANDS.test(typed)) {
+		return null;
+	}
+	const text = typed.replace(',', '.');
 	const match = /^(\d+)(?:\.(\d*))?$/.exec(text) ?? /^()\.(\d+)$/.exec(text);
 	if (!match) {
 		return null;
@@ -228,6 +234,10 @@ export function purchasingError(error: unknown, fallback = 'PURCHASING.ERRORS.AC
 	const text = messages.join('; ');
 	const code = /^([A-Z][A-Z0-9_]{4,}):\s*/.exec(text);
 	const detail = code ? text.slice(code[0].length) : text;
+	if (code?.[1] === 'VENDOR_TERM_NOT_FOUND' && response?.status === 400) {
+		// No term priced a line of an order. The same code with a 404 names a term that does not exist.
+		return { key: 'PURCHASING.ERRORS.PURCHASE_ORDER_LINE_COST_REQUIRED', detail };
+	}
 	if (code && EXPLAINED_CODES.includes(code[1])) {
 		return { key: `PURCHASING.ERRORS.${code[1]}`, detail };
 	}
@@ -235,6 +245,43 @@ export function purchasingError(error: unknown, fallback = 'PURCHASING.ERRORS.AC
 		return { key: 'PURCHASING.ERRORS.FORBIDDEN', detail };
 	}
 	return { key: fallback, detail };
+}
+
+/**
+ * Whether a failed write may still have been carried out: no answer came back, a gateway answered in place of the API,
+ * or the API is still busy with the first try.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+	const response = error as { status?: number; error?: { code?: unknown } | string | null } | null;
+	const body = response?.error;
+	return (
+		!response?.status ||
+		[408, 502, 503, 504].includes(response.status) ||
+		(typeof body === 'object' && body?.code === 'IDEMPOTENCY_IN_PROGRESS')
+	);
+}
+
+/**
+ * The key of one write. The same body sent again after an unknown outcome goes out under the same key, so it is written
+ * once. The API remembers a refusal under its key and repeats it, also after its cause is gone: the next try after a
+ * refusal is a new write.
+ */
+export class WriteAttempt {
+	private sent?: { body: string; key: string };
+
+	keyFor(input: unknown): string {
+		const body = JSON.stringify(input);
+		if (this.sent?.body !== body) {
+			this.sent = { body, key: newIdempotencyKey() };
+		}
+		return this.sent.key;
+	}
+
+	failed(error: unknown): void {
+		if (!isOutcomeUnknown(error)) {
+			this.sent = undefined;
+		}
+	}
 }
 
 /** A key that names one attempt to write, so the API writes a repeated request once. */

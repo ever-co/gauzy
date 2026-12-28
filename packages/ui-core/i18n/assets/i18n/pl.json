@@ -4934,7 +4934,7 @@
 			"FROM_VENDOR": "Jak ustawiono u dostawcy",
 			"PRICE_HINT": "Pozostaw koszt jednostkowy i rabat puste, aby użyć warunków dostawcy albo ceny zakupu produktu. Sumy są obliczane przy zapisie.",
 			"EDIT_WITHDRAWS_APPROVAL": "To zamówienie jest zatwierdzone. Zapisanie zmiany cofa zatwierdzenie i zamówienie będzie wymagało nowego.",
-			"LINES_CLEAR_DATE": "Zapisanie zmienionych pozycji usuwa oczekiwaną datę. Zostanie ustawiona ponownie według czasów dostawy, gdy zamówienie zostanie oznaczone jako wysłane.",
+			"LINES_CLEAR_DATES": "Zapisanie zmienionych pozycji usuwa oczekiwane daty poszczególnych pozycji. Zostaną ustawione ponownie według czasów dostawy, gdy zamówienie zostanie oznaczone jako wysłane.",
 			"NOT_A_DRAFT": "Edytować można tylko szkic. To zamówienie jest już na dalszym etapie."
 		},
 		"RECEIPTS": {
@@ -4984,15 +4984,15 @@
 		"VALIDATION": {
 			"HEADER": "Wybierz dostawcę, magazyn i walutę.",
 			"PAYMENT_DAYS": "Wpisz liczbę dni na płatność jako liczbę całkowitą.",
-			"SHIPPING": "Wpisz koszt dostawy jako liczbę.",
+			"SHIPPING": "Wpisz koszt dostawy jako liczbę. Liczby należy wpisywać bez separatora tysięcy, na przykład 1234.5.",
 			"NO_LINE": "Wypełnij co najmniej jedną pozycję.",
-			"LINES": "Każda pozycja wymaga produktu i ilości większej od zera. Koszty, rabaty i podatki to liczby z najwyżej sześcioma miejscami po przecinku.",
+			"LINES": "Każda pozycja wymaga produktu i ilości większej od zera. Koszty, rabaty i podatki to liczby z najwyżej sześcioma miejscami po przecinku. Liczby należy wpisywać bez separatora tysięcy, na przykład 1234.5.",
 			"DUPLICATE": "Produkt występuje w więcej niż jednej pozycji. Wpisz całą jego ilość w jednej.",
-			"QUANTITY": "Ilości to liczby z najwyżej sześcioma miejscami po przecinku.",
+			"QUANTITY": "Ilości to liczby z najwyżej sześcioma miejscami po przecinku. Liczby należy wpisywać bez separatora tysięcy, na przykład 1234.5.",
 			"CHOICES": "Nie udało się wczytać niektórych list. Produkty i magazyny wymagają uprawnienia do przeglądania zapasów.",
-			"TERM": "Sprawdź zaznaczone pola. Cena opakowania wymaga liczby sztuk w opakowaniu.",
+			"TERM": "Sprawdź zaznaczone pola. Cena opakowania wymaga liczby sztuk w opakowaniu. Liczby należy wpisywać bez separatora tysięcy, na przykład 1234.5.",
 			"BULK_HEADER": "Wybierz dostawcę i walutę.",
-			"BULK_LINES": "Każda pozycja wymaga produktu i kosztu jednostkowego.",
+			"BULK_LINES": "Każda pozycja wymaga produktu i kosztu jednostkowego. Liczby należy wpisywać bez separatora tysięcy, na przykład 1234.5.",
 			"BULK_DUPLICATE": "Produkt ma tę samą ilość w więcej niż jednej pozycji."
 		},
 		"ERRORS": {

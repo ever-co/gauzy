@@ -102,6 +102,8 @@ export class VendorTermBulkComponent implements OnInit {
 	private readonly explain = () => this.choicesFailed.set(true);
 	private scope?: PurchasingScope;
 	private nextKey = 0;
+	/** The currency the page chose itself, which another vendor may still replace. */
+	private suggestedCurrency: string | null = null;
 
 	ngOnInit(): void {
 		this.context.scope$
@@ -109,7 +111,8 @@ export class VendorTermBulkComponent implements OnInit {
 				tap((scope) => {
 					this.scope = scope;
 					this.vendorId.set(null);
-					this.currency.set(scope.currency ?? null);
+					this.suggestedCurrency = scope.currency ?? null;
+					this.currency.set(this.suggestedCurrency);
 					this.vendors.set([]);
 					this.variants.set([]);
 					this.choicesFailed.set(false);
@@ -131,9 +134,10 @@ export class VendorTermBulkComponent implements OnInit {
 
 	pickVendor(vendorId: ID | null): void {
 		this.vendorId.set(vendorId);
-		const currency = this.vendors().find((vendor) => vendor.value === vendorId)?.currency;
-		if (currency) {
-			this.currency.set(currency);
+		if (!this.currency() || this.currency() === this.suggestedCurrency) {
+			const vendor = this.vendors().find((choice) => choice.value === vendorId);
+			this.suggestedCurrency = vendor?.currency ?? this.scope?.currency ?? null;
+			this.currency.set(this.suggestedCurrency);
 		}
 	}
 

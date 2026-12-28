@@ -11,8 +11,9 @@ const values = (change: Partial<TermValues> = {}): TermValues => ({
 });
 
 describe('vendor term values', () => {
-	it('reads a term the way people write it, and writes the same values back', () => {
-		const read = valuesOf(vendorTerm({ overReceiptTolerancePercent: '0.100000' }));
+	it('reads a term the way people write it, and has nothing to send while nothing changed', () => {
+		const term = vendorTerm({ overReceiptTolerancePercent: '0.100000' });
+		const read = valuesOf(term);
 		expect(read).toMatchObject({
 			price: '0.9',
 			minQuantity: '100',
@@ -20,18 +21,19 @@ describe('vendor term values', () => {
 			discountPercent: '5',
 			tolerancePercent: '10'
 		});
-		expect(changedTermInput(read)).toEqual({
-			unitCost: '0.9',
-			minQuantity: '100',
-			packSize: '12',
-			packLabel: 'case',
-			discountPercent: '0.05',
-			leadTimeDays: 5,
-			overReceiptTolerancePercent: '0.1',
-			priority: 100,
-			vendorProductCode: null,
-			vendorProductName: null,
-			status: 'ACTIVE'
+		expect(changedTermInput(read, term)).toEqual({});
+		// The same value, spelled another way.
+		expect(changedTermInput({ ...read, price: '0,90', priority: ' 100' }, term)).toEqual({});
+	});
+
+	it('sends of a changed term only what changed, and null for a field that was emptied', () => {
+		const term = vendorTerm();
+		const typed = { ...valuesOf(term), price: '0,95', packLabel: '', leadTimeDays: '7', code: 'A-4' };
+		expect(changedTermInput(typed, term)).toEqual({
+			unitCost: '0.95',
+			packLabel: null,
+			leadTimeDays: 7,
+			vendorProductCode: 'A-4'
 		});
 	});
 

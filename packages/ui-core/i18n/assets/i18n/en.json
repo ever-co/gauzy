@@ -5463,7 +5463,7 @@
 			"FROM_VENDOR": "As set for the vendor",
 			"PRICE_HINT": "Leave unit cost and discount empty to use the vendor terms, or the cost price of the product. Totals are worked out when the order is saved.",
 			"EDIT_WITHDRAWS_APPROVAL": "This order is approved. Saving a change withdraws the approval, and the order needs a new one.",
-			"LINES_CLEAR_DATE": "Saving changed lines clears the expected date. It is set again from the delivery times when the order is marked as sent.",
+			"LINES_CLEAR_DATES": "Saving changed lines removes the expected dates set on single lines. They are set again from the delivery times when the order is marked as sent.",
 			"NOT_A_DRAFT": "Only a draft can be edited. This order has moved on."
 		},
 		"RECEIPTS": {
@@ -5513,15 +5513,15 @@
 		"VALIDATION": {
 			"HEADER": "Choose a vendor, a warehouse and a currency.",
 			"PAYMENT_DAYS": "Enter the days to pay as a whole number.",
-			"SHIPPING": "Enter the shipping cost as a number.",
+			"SHIPPING": "Enter the shipping cost as a number. Write numbers without a thousands separator, such as 1234.5.",
 			"NO_LINE": "Fill in at least one line.",
-			"LINES": "Every line needs a product and a quantity above zero. Costs, discounts and taxes are numbers with up to six decimals.",
+			"LINES": "Every line needs a product and a quantity above zero. Costs, discounts and taxes are numbers with up to six decimals. Write numbers without a thousands separator, such as 1234.5.",
 			"DUPLICATE": "A product is on more than one line. Put its whole quantity on one line.",
-			"QUANTITY": "Quantities are numbers with up to six decimals.",
+			"QUANTITY": "Quantities are numbers with up to six decimals. Write numbers without a thousands separator, such as 1234.5.",
 			"CHOICES": "Some lists could not be loaded. Products and warehouses need permission to view the inventory.",
-			"TERM": "Check the marked fields. A pack price needs the units per pack.",
+			"TERM": "Check the marked fields. A pack price needs the units per pack. Write numbers without a thousands separator, such as 1234.5.",
 			"BULK_HEADER": "Choose a vendor and a currency.",
-			"BULK_LINES": "Every line needs a product and a unit cost.",
+			"BULK_LINES": "Every line needs a product and a unit cost. Write numbers without a thousands separator, such as 1234.5.",
 			"BULK_DUPLICATE": "A product has the same quantity on more than one line."
 		},
 		"ERRORS": {
