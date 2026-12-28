@@ -11,6 +11,7 @@ export * from './lib/utils/date-only';
 export * from './lib/utils/desktop-auth-tokens';
 export * from './lib/utils/download-file';
 export * from './lib/utils/ever-app-links';
+export * from './lib/utils/inert-html';
 export * from './lib/utils/latest-request';
 export * from './lib/utils/placeholder-image';
 export * from './lib/utils/redact-url-secrets';

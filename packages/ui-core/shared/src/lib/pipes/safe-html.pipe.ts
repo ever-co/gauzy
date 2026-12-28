@@ -1,5 +1,6 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { toInertHtml } from '@gauzy/ui-core/common';
 
 @Pipe({
 	name: 'safeHtml',
@@ -9,17 +10,16 @@ export class SafeHtmlPipe implements PipeTransform {
 	private readonly sanitizer = inject(DomSanitizer);
 
 	/**
-	 * Transforms a string into SafeHtml, bypassing Angular's security trust for HTML.
+	 * Transforms a string into SafeHtml that keeps its styles, which Angular's own sanitizer would remove.
 	 *
-	 * @warning This pipe disables Angular's built-in sanitization. Ensure that the `value` is trusted HTML.
-	 * Using this with untrusted user input can lead to XSS vulnerabilities.
+	 * Scripts, event handlers, embedded pages and script links are left out first, see `toInertHtml`.
 	 *
 	 * @param value should be a string
 	 * @returns is safe string
 	 */
 	transform(value: string) {
 		if (value) {
-			return this.sanitizer.bypassSecurityTrustHtml(value);
+			return this.sanitizer.bypassSecurityTrustHtml(toInertHtml(value));
 		}
 	}
 }
