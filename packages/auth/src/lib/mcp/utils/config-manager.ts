@@ -5,6 +5,7 @@
  * Provides consistent configuration parsing and validation
  */
 
+import { buildRedisUrl } from '@gauzy/utils';
 import { AuthorizationConfig, DEFAULT_AUTHORIZATION_CONFIG, AUTH_ENV_KEYS } from '../interfaces/authorization-config';
 import { OAuth2ServerConfig } from '../server/oauth-authorization-server';
 import { SecurityLogger } from './security-logger';
@@ -169,18 +170,9 @@ export class ConfigManager {
 					return undefined;
 				}
 
-				const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } = process.env;
-
-				// If REDIS_URL is provided, use it directly
-				if (REDIS_URL) {
-					return REDIS_URL;
-				}
-
-				// If individual parameters are provided, construct the URL
-				if (REDIS_HOST && REDIS_PORT) {
-					const redisProtocol = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-					const auth = REDIS_USER && REDIS_PASSWORD ? `${REDIS_USER}:${REDIS_PASSWORD}@` : '';
-					return `${redisProtocol}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
+				const url = buildRedisUrl(process.env);
+				if (url) {
+					return url;
 				}
 
 				// If neither REDIS_URL nor required individual parameters are provided, log warning
