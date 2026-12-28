@@ -10,6 +10,7 @@
  */
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Exclude } from 'class-transformer';
 import { from, lastValueFrom } from 'rxjs';
 import { ApiException } from '../core/errors/api-exception';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
@@ -268,5 +269,37 @@ describe('a GraphQL retry of a mutation that was refused', () => {
 
 		expect(attempts).toBe(1);
 		expect(retry).toEqual({ thrown: false, value: { id: 'invoice-1', total: '10.00' } });
+	});
+});
+
+describe('an answer that leaves a column out', () => {
+	class LicenceRow {
+		id = 'row-1';
+		prefix = 'ABCD';
+		issuedAt = new Date('2026-01-02T03:04:05.000Z');
+
+		@Exclude({ toPlainOnly: true })
+		digest = 'digest-of-the-row';
+	}
+
+	it('is recorded and replayed without that column, wherever the row sits in it', async () => {
+		const { send, store } = surface(async () => ({ key: new LicenceRow(), others: [new LicenceRow()] }));
+
+		await send(request(KEY));
+		const replayed = await send(request(KEY));
+
+		const row = { id: 'row-1', prefix: 'ABCD', issuedAt: '2026-01-02T03:04:05.000Z' };
+		const recorded = [...store.rows.values()][0].responseBody;
+
+		expect(recorded).toEqual({ key: row, others: [row] });
+		expect(replayed.body).toEqual(recorded);
+	});
+
+	it('still records the row it created', async () => {
+		const { send, store } = surface(async () => new LicenceRow());
+
+		await send(request(KEY));
+
+		expect(store.complete).toHaveBeenCalledWith('key-1', expect.objectContaining({ resourceId: 'row-1' }));
 	});
 });

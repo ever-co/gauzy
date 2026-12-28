@@ -7,6 +7,7 @@ import type { ID, JsonData } from '@gauzy/contracts';
 import { executionRequest, executionResponse, readRequestHeader, setResponseHeader } from '../core/context/execution-context.util';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException, reasonPhrase } from '../core/errors/api-exception';
+import { serializeAnswer } from '../core/interceptors/transform.interceptor';
 import { IdempotencyService } from './idempotency.service';
 import {
 	IDEMPOTENT_METADATA_KEY,
@@ -265,7 +266,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 			throw error;
 		}
 
-		const { stored, dropped } = serializeResponseForStorage(result);
+		const { stored, dropped } = storedAnswer(context, result);
 
 		if (dropped) {
 			// Over the storage cap. The row keeps the status, so a retry still learns the outcome
@@ -329,6 +330,26 @@ function resolveResponseStatus(reflector: Reflector, context: ExecutionContext, 
 	}
 
 	return method === 'POST' ? HttpStatus.CREATED : HttpStatus.OK;
+}
+
+/**
+ * The answer to record, as the caller receives it.
+ *
+ * The handler answers entities, and what an entity leaves out of an answer (`@Exclude`) is left out by its class. The
+ * record is plain JSON without that class, so it has to be written without those columns: they would be stored, and
+ * the retry would be answered with them.
+ *
+ * @param context The execution context.
+ * @param result What the handler answered.
+ * @returns The answer to store, and whether it was dropped.
+ */
+function storedAnswer(context: ExecutionContext, result: unknown): { stored?: JsonData; dropped: boolean } {
+	try {
+		return serializeResponseForStorage(serializeAnswer(context, result));
+	} catch {
+		// As for a body that is no JSON: the work succeeded, so the status alone is recorded.
+		return { dropped: true };
+	}
 }
 
 /**
