@@ -506,3 +506,66 @@ describe('OrderExchangeLineService — valuing a set of lines (doc 10 §12.5)', 
 		expect(fixture.service.valueOf([line('8.115', '3.000000')] as never, 'USD')).toMatch(/^\d+\.\d{6}$/);
 	});
 });
+
+/**
+ * `POST /order-exchange-lines` and `PUT /order-exchange-lines/:id` write one line, under the rules the whole
+ * set is written with: an approval freezes the difference computed from these lines.
+ */
+describe('OrderExchangeLineService — writing one line', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const approvedExchange = () => exchangeRow('exchange-1', { status: OrderExchangeStatus.APPROVED });
+	const storedLine = () => ({
+		id: 'line-1',
+		tenantId: TENANT,
+		organizationId: ORG,
+		exchangeId: 'exchange-1',
+		variantId: VARIANT,
+		quantity: '1.000000',
+		unitPrice: '19.990000'
+	});
+
+	it('adds a priced line to an open exchange, with the tenancy of the exchange', async () => {
+		const fixture = exchangeLineFixture();
+
+		const created = await fixture.service.create({
+			exchangeId: 'exchange-1',
+			variantId: VARIANT,
+			quantity: '1',
+			unitPrice: '12.3456',
+			organizationId: 'another-organization'
+		});
+
+		expect(created).toMatchObject({ quantity: '1.000000', unitPrice: '12.350000', organizationId: ORG });
+	});
+
+	it('adds no line to an exchange that was approved, and none the set would refuse', async () => {
+		const line = { exchangeId: 'exchange-1', variantId: VARIANT, quantity: '1', unitPrice: '5' };
+		const approved = exchangeLineFixture({ exchanges: [approvedExchange()] });
+		const open = exchangeLineFixture();
+
+		await expect(approved.service.create(line)).rejects.toThrow(/cannot be changed/);
+		await expect(open.service.create({ ...line, exchangeId: undefined })).rejects.toThrow(/must name the exchange/);
+		await expect(open.service.create({ ...line, quantity: '-1' })).rejects.toThrow(/positive quantity/);
+
+		expect([...approved.live(), ...open.live()]).toEqual([]);
+	});
+
+	it('changes what a line ships only while its exchange is undecided, and its note at any time', async () => {
+		const approved = exchangeLineFixture({ exchanges: [approvedExchange()], lines: [storedLine()] });
+		const open = exchangeLineFixture({ lines: [storedLine()] });
+
+		await expect(approved.service.update('line-1', { quantity: '9' })).rejects.toThrow(/cannot be changed/);
+		await expect(approved.service.update('line-1', { unitPrice: '1' })).rejects.toThrow(/cannot be changed/);
+		await approved.service.update('line-1', { quantity: '1', unitPrice: '19.99', note: 'gift wrap' });
+		await open.service.update('line-1', { quantity: '2' });
+
+		expect(approved.line('line-1')).toMatchObject({ quantity: '1', note: 'gift wrap' });
+		expect(open.line('line-1')).toMatchObject({ quantity: '2.000000', unitPrice: '19.990000' });
+	});
+});
