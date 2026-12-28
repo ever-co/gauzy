@@ -127,6 +127,7 @@ describe('document access predicate — visibility + share composition (spec 08 
 
 				expect(isDocumentReadable(alone, reader)).toBe(false);
 				expect(isDocumentWritable(alone, reader)).toBe(false);
+				expect(effectiveShareAccess(alone, reader)).toBeNull();
 				expect(effectiveShareAccess(besideView, reader)).toBe(DocumentShareAccessEnum.VIEW);
 			}
 		);
