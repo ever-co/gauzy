@@ -28,6 +28,7 @@ import { LanguagesService, PageRouteRegistryService, SkillsService } from '@gauz
 import {
 	AppointmentCalendarModule,
 	CurrencyModule,
+	CurrentPasswordFormFieldModule,
 	ImageUploaderModule,
 	InvoiceViewInnerModule,
 	LanguageSelectorModule,
@@ -84,6 +85,7 @@ const THIRD_PARTY_MODULES = [
 const FEATURE_MODULES = [
 	AppointmentCalendarModule,
 	CurrencyModule,
+	CurrentPasswordFormFieldModule,
 	ImageUploaderModule,
 	InvoiceViewInnerModule,
 	LanguageSelectorModule,
