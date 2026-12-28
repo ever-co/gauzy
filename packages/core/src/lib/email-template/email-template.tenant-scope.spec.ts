@@ -1,5 +1,6 @@
 import '../core/entities/internal';
 
+import { NotFoundException } from '@nestjs/common';
 import {
 	Brackets,
 	DataSource,
@@ -175,6 +176,58 @@ describe('EmailTemplateService tenant scoping', () => {
 		expect(tenantsOf(items)).toEqual([TENANT_A, 'global']);
 	});
 
+	describe('for a caller confined to one organization', () => {
+		const OTHER = 'template-of-another-organization';
+		const OWN = 'template-of-the-own-organization';
+		const where = { tenantId: TENANT_A };
+		let isAdmin: boolean;
+
+		beforeEach(async () => {
+			const row = { name: 'task/html', languageCode: 'en', tenantId: TENANT_A };
+			await templates.save([
+				{ ...row, id: OWN, organizationId: ORGANIZATION_A },
+				{ ...row, id: OTHER, organizationId: ORGANIZATION_B }
+			]);
+			isAdmin = false;
+			jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'member' } as any);
+			jest.spyOn(RequestContext, 'hasRoles').mockImplementation(() => isAdmin);
+			jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORGANIZATION_A);
+		});
+
+		afterEach(async () => {
+			await templates.delete([OWN, OTHER]);
+		});
+
+		const pageOf = async (filter: object) => {
+			const { items } = await service.paginate({ where: { name: 'task/html', ...filter } } as any);
+			return items.map((item) => item.id).sort();
+		};
+
+		it('finds a template of the own organization, not of another one', async () => {
+			await expect(service.findOneByIdString(OWN, { where } as any)).resolves.toMatchObject({ id: OWN });
+			await expect(service.findOneByIdString(OTHER, { where } as any)).rejects.toThrow(NotFoundException);
+		});
+
+		it('pages the templates of the own organization only', async () => {
+			expect(await pageOf({})).toEqual([OWN]);
+			expect(await pageOf({ organizationId: ORGANIZATION_A })).toEqual([OWN]);
+			expect(await pageOf({ organizationId: ORGANIZATION_B })).toEqual([]);
+		});
+
+		it('still pages the templates the tenant stored without an organization', async () => {
+			const { items } = await service.paginate({ where: { name: 'invite/html' } } as any);
+
+			expect(items).toHaveLength(1);
+		});
+
+		it('leaves an admin the whole tenant', async () => {
+			isAdmin = true;
+
+			await expect(service.findOneByIdString(OTHER, { where } as any)).resolves.toMatchObject({ id: OTHER });
+			expect(await pageOf({})).toEqual([OTHER, OWN]);
+		});
+	});
+
 	it('drops an organization relation filter instead of joining it', async () => {
 		// `where[organization][isActive]=true` was the shape that cleared the membership validator; it
 		// must not survive into the query either.
@@ -187,6 +240,21 @@ describe('EmailTemplateService tenant scoping', () => {
 });
 
 describe('scopeEmailTemplateWhere', () => {
+	it('drops the tenant part when a confined caller names another organization (MikroORM)', () => {
+		const boundary = { organizationId: ORGANIZATION_A };
+		const scope = (where: object) => scopeEmailTemplateWhere(where, TENANT_A, MultiORMEnum.MikroORM, boundary);
+		const globals = { tenantId: null, organizationId: null };
+
+		expect(scope({ organizationId: ORGANIZATION_B })).toEqual({ $or: [globals] });
+		expect(scope({})).toEqual({
+			$or: [
+				{ tenantId: TENANT_A, organizationId: ORGANIZATION_A },
+				{ tenantId: TENANT_A, organizationId: null },
+				globals
+			]
+		});
+	});
+
 	it('keeps the client filters, pins the tenant and ORs the global defaults (TypeORM)', () => {
 		const where = scopeEmailTemplateWhere(
 			{ languageCode: 'en', tenantId: TENANT_B, organizationId: ORGANIZATION_A },

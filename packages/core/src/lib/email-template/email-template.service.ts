@@ -8,6 +8,8 @@ import {
 	andWithinOrganizationBoundary,
 	BaseQueryDTO,
 	CrudService,
+	currentOrganizationBoundary,
+	isWithinOrganizationBoundary,
 	mikroOrmOrganizationBoundary
 } from './../core/crud';
 import { IFindManyOptions, IFindOneOptions } from './../core/crud/icrud.service';
@@ -198,6 +200,25 @@ export class EmailTemplateService extends CrudService<EmailTemplate> {
 	}
 
 	/**
+	 * Finds one template by its id, inside the caller's organization boundary.
+	 *
+	 * This plain `CrudService` does not add the boundary itself. Every read, update, removal and recovery of one
+	 * template goes through here first.
+	 *
+	 * @param id - The template id.
+	 * @param options - Find options.
+	 * @returns The template.
+	 * @throws NotFoundException when the template belongs to an organization the caller may not reach.
+	 */
+	public async findOneByIdString(id: ID, options?: IFindOneOptions<EmailTemplate>): Promise<EmailTemplate> {
+		const template = await super.findOneByIdString(id, options);
+		if (!isWithinOrganizationBoundary(template.organizationId)) {
+			throw new NotFoundException('The requested record was not found');
+		}
+		return template;
+	}
+
+	/**
 	 * Paginates email templates of the caller's tenant plus the global (NULL-tenant) defaults.
 	 *
 	 * Inherited `GET /email-template/pagination` used to hand the client `where` straight to
@@ -211,7 +232,8 @@ export class EmailTemplateService extends CrudService<EmailTemplate> {
 		const where = scopeEmailTemplateWhere(
 			(options as { where?: unknown } | undefined)?.where,
 			RequestContext.currentTenantId(),
-			this.ormType
+			this.ormType,
+			currentOrganizationBoundary()
 		);
 		return await super.paginate({ ...options, where } as IFindManyOptions<EmailTemplate>);
 	}
