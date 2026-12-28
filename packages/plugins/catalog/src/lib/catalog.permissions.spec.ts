@@ -18,7 +18,7 @@ const CORE_SOURCE = join(__dirname, '../../../../core/src/lib');
 /** The `/products` and `/product-variants` controllers, with the permissions their routes carry today. */
 const CORE_ITEM_CONTROLLERS: Array<[string, string[]]> = [
 	['product/product.controller.ts', ['ORG_INVENTORY_PRODUCT_EDIT', 'ORG_INVENTORY_VIEW', 'PRODUCTS_BULK_IMPORT']],
-	['product-variant/product-variant.controller.ts', ['ORG_INVENTORY_PRODUCT_EDIT']]
+	['product-variant/product-variant.controller.ts', ['ORG_INVENTORY_PRODUCT_EDIT', 'ORG_INVENTORY_VIEW']]
 ];
 
 /** The contribution of one feature code. */
