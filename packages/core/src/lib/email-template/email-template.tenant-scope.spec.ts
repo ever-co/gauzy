@@ -98,7 +98,7 @@ describe('EmailTemplateService tenant scoping', () => {
 	});
 
 	beforeEach(() => {
-		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({} as any);
+		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({ _req: {} } as any);
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT_A);
 		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
 
