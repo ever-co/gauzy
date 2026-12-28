@@ -259,6 +259,10 @@ describe('DeploymentSwitchesService', () => {
 			{ code: 'FEATURE_INTEGRATION_HUB', inCatalogue: true },
 			{ code: 'FEATURE_INTEGRATION_HUB_TARGETS', inCatalogue: false }
 		]);
+		expect(switchOf(views, 'GAUZY_CUSTOM_FIELDS_ENABLED').features).toEqual([
+			{ code: 'FEATURE_CUSTOM_FIELDS', inCatalogue: false },
+			{ code: 'FEATURE_CUSTOM_RECORD_TYPES', inCatalogue: false }
+		]);
 		expect(switchOf(views, 'GAUZY_ADVANCED_ACCESS_ENABLED').features).toEqual([
 			{ code: 'FEATURE_ADVANCED_ACCESS', inCatalogue: false },
 			{ code: 'FEATURE_ACCESS_RECORD_RULES', inCatalogue: false },

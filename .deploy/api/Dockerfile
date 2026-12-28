@@ -119,6 +119,7 @@ COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins
 COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
 COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
 COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
+COPY --chown=node:node packages/plugins/custom-fields/package.json ./packages/plugins/custom-fields/
 COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
@@ -289,6 +290,7 @@ COPY --chown=node:node packages/plugins/realtime/package.json ./packages/plugins
 COPY --chown=node:node packages/plugins/task-automations/package.json ./packages/plugins/task-automations/
 COPY --chown=node:node packages/plugins/report-builder/package.json ./packages/plugins/report-builder/
 COPY --chown=node:node packages/plugins/integration-hub/package.json ./packages/plugins/integration-hub/
+COPY --chown=node:node packages/plugins/custom-fields/package.json ./packages/plugins/custom-fields/
 COPY --chown=node:node packages/plugins/advanced-access/package.json ./packages/plugins/advanced-access/
 COPY --chown=node:node packages/plugins/changelog/package.json ./packages/plugins/changelog/
 COPY --chown=node:node packages/plugins/job-search/package.json ./packages/plugins/job-search/
@@ -595,6 +597,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
     if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
     if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
+    if [ -d /mnt/packages/plugins/custom-fields/node_modules ]; then cp -r /mnt/packages/plugins/custom-fields/node_modules ./node_modules/@gauzy/plugin-custom-fields/; fi && \
     if [ -d /mnt/packages/plugins/advanced-access/node_modules ]; then cp -r /mnt/packages/plugins/advanced-access/node_modules ./node_modules/@gauzy/plugin-advanced-access/; fi && \
     if [ -d /mnt/packages/plugins/organization-structure/node_modules ]; then cp -r /mnt/packages/plugins/organization-structure/node_modules ./node_modules/@gauzy/plugin-organization-structure/; fi
 

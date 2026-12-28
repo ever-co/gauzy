@@ -5725,6 +5725,7 @@
 		"BUSINESS_DOCUMENTS": "Dokumenty biznesowe",
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
+		"CUSTOM_FIELDS_AND_FORMS": "Pola i formularze niestandardowe",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
 		"MULTI-REGION_PRICING": "Ceny w wielu regionach",
@@ -5745,6 +5746,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Zaplanowane wypłaty dla sprzedawców",
 		"ITEM_MASTER": "Kartoteka towarów",
 		"PRICING_RULES": "Reguły cenowe",
+		"CUSTOM_RECORD_TYPES": "Niestandardowe typy rekordów",
 		"RECORD_ACCESS_RULES": "Reguły dostępu do rekordów",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Logowanie przez katalog i aprowizacja",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Wnioski o dane osobowe i retencja",
@@ -5917,6 +5919,9 @@
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importy z Hubstaff działające w tle, z opcjami dla każdego połączenia, postępem, problemami i podglądem."
 		},
+		"CUSTOM_FIELDS_AND_FORMS": {
+			"YOUR_OWN_FIELDS_ON_ANY_RECORD_TYPE_WITH_RULES_FORM_LAYOUTS_FORM_ACTIONS_AND_RECORD_TEMPLATES.": "Własne pola w dowolnym typie rekordu, z regułami, układami formularzy, akcjami formularzy i szablonami rekordów."
+		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pakiety ról, profile dostępu, reguły pól, udostępnianie, typy użytkowników, zasady logowania i kluczy oraz dziennik audytu."
 		},
@@ -5976,6 +5981,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Reguły cenowe, łańcuchy cenników, kontrole cen i wycena koszyka w dokumentach sprzedaży i zakupu."
+		},
+		"CUSTOM_RECORD_TYPES": {
+			"RECORD_TYPES_YOU_CREATE_EACH_WITH_ITS_OWN_FIELDS_ACCESS_LIST_FORMS_AND_MENU_ENTRY.": "Tworzone przez Ciebie typy rekordów, każdy z własnymi polami, dostępem, listą, formularzami i pozycją w menu."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Reguły określające, które rekordy danego typu każda grupa odbiorców odczytuje i zmienia, oraz ograniczenia użytkowników."

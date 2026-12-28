@@ -42,6 +42,7 @@
 				"./packages/plugins/ai-provider-openai-compatible/src/index.ts"
 			],
 			"@gauzy/plugin-changelog": ["./packages/plugins/changelog/src/index.ts"],
+			"@gauzy/plugin-custom-fields": ["./packages/plugins/custom-fields/src/index.ts"],
 			"@gauzy/plugin-docs": ["./packages/plugins/docs/src/index.ts"],
 			"@gauzy/plugin-docs-ui": ["./packages/plugins/docs-ui/src/index.ts"],
 			"@gauzy/plugin-chat-ui": ["./packages/plugins/chat-ui/src/index.ts"],

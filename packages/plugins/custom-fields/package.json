@@ -1,0 +1,57 @@
+{
+	"name": "@gauzy/plugin-custom-fields",
+	"version": "0.1.0",
+	"description": "Ever Gauzy Platform Custom Fields Plugin: fields an administrator adds to any registered record type, record types of their own, rules, form layouts and actions; off unless GAUZY_CUSTOM_FIELDS_ENABLED=true",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"license": "AGPL-3.0",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/custom-fields"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/custom-fields",
+	"private": true,
+	"type": "commonjs",
+	"main": "./src/index.js",
+	"typings": "./src/index.d.ts",
+	"scripts": {
+		"lib:build": "yarn nx build plugin-custom-fields",
+		"lib:build:prod": "yarn nx build plugin-custom-fields",
+		"lib:watch": "yarn nx build plugin-custom-fields --watch"
+	},
+	"peerDependencies": {
+		"@nestjs/common": "^12.0.0"
+	},
+	"dependencies": {
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/core": "^0.1.0",
+		"@gauzy/plugin": "^0.1.0",
+		"tslib": "^2.8.1",
+		"typeorm": "^1.1.2"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"typescript": "~6.0.3"
+	},
+	"keywords": [
+		"custom fields",
+		"record types",
+		"form layouts",
+		"plugin",
+		"Ever Gauzy",
+		"NestJS",
+		"typescript"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}
