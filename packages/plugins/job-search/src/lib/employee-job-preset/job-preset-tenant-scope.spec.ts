@@ -109,6 +109,31 @@ describe('CreateJobPresetHandler', () => {
 		expect(saved).toMatchObject({ keyword: 'angular', tenantId: 'tenant-1', organizationId: 'organization-1' });
 	});
 
+	it('keeps a criterion on the preset being saved, whatever relation objects the request carries', async () => {
+		const { handler, criteria } = build(null);
+
+		await handler.execute(
+			new CreateJobPresetCommand({
+				name: 'x',
+				organizationId: 'organization-1',
+				jobPresetCriterions: [
+					{
+						keyword: 'angular',
+						jobPreset: { id: 'foreign-preset' },
+						tenant: { id: 'tenant-2' },
+						organization: { id: 'foreign-organization' }
+					}
+				]
+			} as any)
+		);
+
+		const [saved] = criteria.save.mock.calls[0][0];
+		expect(saved).toMatchObject({ tenantId: 'tenant-1', organizationId: 'organization-1' });
+		expect(saved.jobPreset).toBeUndefined();
+		expect(saved.tenant).toBeUndefined();
+		expect(saved.organization).toBeUndefined();
+	});
+
 	it('links the employees it is given by id, and writes nothing else onto them', async () => {
 		const { handler, presets, employees } = build(null, [{ id: 'employee-1' }]);
 
@@ -231,6 +256,24 @@ describe('SavePresetCriterionHandler', () => {
 		expect(criteria.save).toHaveBeenCalledWith(
 			expect.objectContaining({ jobPresetId: 'own-preset', tenantId: 'tenant-1' })
 		);
+	});
+
+	it('does not let a relation object of the request replace the preset or the tenant it checked', async () => {
+		const { handler, criteria } = build({ id: 'own-preset', organizationId: 'organization-1' });
+
+		await handler.execute(
+			new SavePresetCriterionCommand({
+				jobPresetId: 'own-preset',
+				organizationId: 'organization-1',
+				jobPreset: { id: 'foreign-preset' },
+				tenant: { id: 'tenant-2' }
+			} as any)
+		);
+
+		const [saved] = criteria.save.mock.calls[0];
+		expect(saved).toMatchObject({ jobPresetId: 'own-preset', tenantId: 'tenant-1' });
+		expect(saved.jobPreset).toBeUndefined();
+		expect(saved.tenant).toBeUndefined();
 	});
 });
 

@@ -69,7 +69,8 @@ export class SavePresetCriterionHandler implements ICommandHandler<SavePresetCri
 		}
 
 		// Create a new JobPresetUpworkJobSearchCriterion instance with the input data
-		const creation = new JobPresetUpworkJobSearchCriterion(input);
+		// (a relation object from the request would be stored in preference to the preset and tenant checked above)
+		const creation = new JobPresetUpworkJobSearchCriterion({ ...input, jobPreset: undefined, tenant: undefined });
 
 		// Save the created instance to the database
 		await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.save(creation);

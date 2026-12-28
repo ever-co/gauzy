@@ -52,14 +52,18 @@ export class CreateJobPresetHandler implements ICommandHandler<CreateJobPresetCo
 		let jobPresetCriterion: JobPresetUpworkJobSearchCriterion[] = [];
 		if (input.jobPresetCriterions && input.jobPresetCriterions.length > 0) {
 			// New rows of this preset: the preset's criteria are replaced below, so a criterion id from the request
-			// would only update a row of another preset (or tenant) through the raw `save`
+			// would only update a row of another preset (or tenant) through the raw `save`, and a relation object
+			// from the request would be stored in preference to the id stated beside it
 			jobPresetCriterion = input.jobPresetCriterions.map(
 				(criterion) =>
 					new JobPresetUpworkJobSearchCriterion({
 						...criterion,
 						id: undefined,
+						jobPreset: undefined,
 						jobPresetId: jobPreset.id,
+						tenant: undefined,
 						tenantId,
+						organization: undefined,
 						organizationId: jobPreset.organizationId
 					})
 			);
