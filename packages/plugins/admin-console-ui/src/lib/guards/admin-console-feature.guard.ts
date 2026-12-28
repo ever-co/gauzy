@@ -7,15 +7,24 @@ import { ADMIN_CONSOLE_FEATURE } from '../admin-console-ui.constants';
 const USER_RELATIONS = ['role', 'tenant', 'tenant.featureOrganizations', 'tenant.featureOrganizations.feature'];
 
 /**
- * The features of the tenant, which the app loads as it starts or with its first page: a link to the console that was
- * opened signed out is followed right after signing in, before either.
+ * Whether the app has the features yet. It loads those of the tenant as it starts or with its first page, and those of
+ * the organization with the header around the page: a reload, and a link followed right after signing in, come before.
  */
-async function loadTenantFeatures(store: Store, usersService: UsersService): Promise<void> {
+function hasFeatures(store: Store): boolean {
+	return !!store.featureTenant?.length && !!store.selectedOrganization?.featureOrganizations;
+}
+
+/** The features of the tenant, and of the organization the API answers the person for. */
+async function loadFeatures(store: Store, usersService: UsersService): Promise<void> {
 	try {
-		const { tenant } = await usersService.getMe(USER_RELATIONS, true);
-		store.featureTenant = (tenant?.featureOrganizations ?? []).filter((row) => !row.organizationId);
+		const { tenant, lastOrganizationId } = await usersService.getMe(USER_RELATIONS, true);
+		const rows = tenant?.featureOrganizations ?? [];
+		store.featureTenant = rows.filter((row) => !row.organizationId);
+		store.featureOrganizations = rows.filter(
+			(row) => row.organizationId && row.organizationId === lastOrganizationId
+		);
 	} catch {
-		// Nothing is known of the features then, which reads as off.
+		// What the app has already decides then, and nothing at all reads as off.
 	}
 }
 
@@ -27,6 +36,6 @@ export const adminConsoleFeatureGuard: CanActivateFn = async (): Promise<boolean
 	const store = inject(Store);
 	const router = inject(Router);
 	const usersService = inject(UsersService);
-	if (!store.featureTenant?.length) await loadTenantFeatures(store, usersService);
+	if (!hasFeatures(store)) await loadFeatures(store, usersService);
 	return store.hasFeatureEnabled(ADMIN_CONSOLE_FEATURE) || router.parseUrl('/pages/settings');
 };

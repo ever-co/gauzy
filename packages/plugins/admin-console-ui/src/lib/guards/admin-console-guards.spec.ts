@@ -57,18 +57,25 @@ describe('The guards of the console', () => {
 		/** The features of the tenant; `null` while the app has not loaded them. */
 		features?: IFeatureRow[] | null;
 		/** Reads the signed-in user, with the features of the tenant. */
-		getMe?: () => Promise<{ tenant?: { featureOrganizations: IFeatureRow[] } }>;
+		getMe?: () => Promise<{ lastOrganizationId?: string; tenant?: { featureOrganizations: IFeatureRow[] } }>;
+		/** The header has not loaded the organization of the person yet. */
+		isBeforeHeader?: boolean;
 	}
 
 	/** Opens an address as a person, and says where that led. */
-	async function open(url: string, { loaded, onLoad = [], features = [ON], getMe }: IPerson) {
+	async function open(url: string, person: IPerson) {
+		const { loaded, onLoad = [], features = [ON], getMe, isBeforeHeader = features === null } = person;
 		const store = {
 			featureTenant: features ?? [],
+			featureOrganizations: [] as IFeatureRow[],
+			selectedOrganization: isBeforeHeader ? undefined : { featureOrganizations: [] },
 			userRolePermissions: (loaded ?? []).map((permission) => ({ permission, enabled: true })),
 			hasAnyPermission: (...asked: PermissionsEnum[]) =>
 				store.userRolePermissions.some((row) => asked.includes(row.permission) && row.enabled),
+			// As the store of the app: the organization's own row counts before the one of the tenant.
 			hasFeatureEnabled: (code: string) =>
-				store.featureTenant.some((row) => row.feature.code === code && row.isEnabled)
+				!![...store.featureOrganizations, ...store.featureTenant].find((row) => row.feature.code === code)
+					?.isEnabled
 		};
 		const loadPermissions = jest.fn(async () => {
 			store.userRolePermissions = onLoad.map((permission) => ({ permission, enabled: true }));
@@ -146,7 +153,7 @@ describe('The guards of the console', () => {
 		const me = (...featureOrganizations: IFeatureRow[]) => ({
 			loaded,
 			features: null,
-			getMe: async () => ({ tenant: { featureOrganizations } })
+			getMe: async () => ({ lastOrganizationId: 'organization-1', tenant: { featureOrganizations } })
 		});
 
 		it('read them, and open the page of the link where the feature is on', async () => {
@@ -157,11 +164,25 @@ describe('The guards of the console', () => {
 
 		it.each([
 			['is off', me(OFF)],
-			['is on for one organization only', me({ ...ON, organizationId: 'organization-1' })],
+			['is on for another organization only', me(OFF, { ...ON, organizationId: 'organization-2' })],
+			['is off for the organization of the person', me(ON, { ...OFF, organizationId: 'organization-1' })],
 			['is not known', me()],
 			['could not be read', { ...me(), getMe: () => Promise.reject(new Error('offline')) }]
 		])('lead to the settings where the feature %s', async (_name, person) => {
 			await expect(open(url, person)).resolves.toMatchObject({ led: '/pages/settings' });
+		});
+
+		it('go by the organization of the person when the page is reloaded, before the header has it', async () => {
+			const own = me(OFF, { ...ON, organizationId: 'organization-1' });
+			await expect(open(url, { ...own, features: [OFF], isBeforeHeader: true })).resolves.toMatchObject({
+				led: url
+			});
+		});
+
+		it('go by what the app has when the reload cannot read more', async () => {
+			const getMe = () => Promise.reject(new Error('offline'));
+			const person = { loaded, features: [ON], isBeforeHeader: true, getMe };
+			await expect(open(url, person)).resolves.toMatchObject({ led: url });
 		});
 	});
 });
