@@ -15,6 +15,9 @@ import { assertOfficeArchiveSize } from './office-archive.util';
 /** Row cap per sheet of the XLSX → markdown conversion (spec: 500 rows/sheet). */
 export const XLSX_MAX_ROWS_PER_SHEET = 500;
 
+/** What stands between two cells of a rendered row. */
+const CELL_SEPARATOR = ' | ';
+
 /** The last row the format has; a row numbered past it is not one a spreadsheet can hold. */
 const XLSX_LAST_ROW = 1_048_576;
 
@@ -79,7 +82,13 @@ export class XlsxExtractor implements IDocumentExtractor {
 		const warnings: string[] = [];
 		let nonEmptySheets = 0;
 
+		// Many cells can show one long text, and each showing is a copy of it. Twice the text that is kept is always
+		// past the cut below, so what comes after it is counted and no longer converted.
+		const convertedLimit = ctx.maxChars ? 2 * ctx.maxChars : Number.POSITIVE_INFINITY;
+		let convertedChars = 0;
+
 		workbook.eachSheet((worksheet: ExcelJS.Worksheet) => {
+			const startsPastLimit = convertedChars > convertedLimit;
 			const rows: string[][] = [];
 			let capped = false;
 			const totalRows = worksheet.actualRowCount ?? worksheet.rowCount ?? 0;
@@ -93,7 +102,12 @@ export class XlsxExtractor implements IDocumentExtractor {
 				// row.values is 1-based; index 0 is always empty.
 				const values = Array.isArray(row.values) ? row.values.slice(1) : [];
 				for (const value of values) {
-					cells.push(escapeTableCell(this.cellToString(value)));
+					if (convertedChars > convertedLimit) {
+						break;
+					}
+					const cell = escapeTableCell(this.cellToString(value));
+					convertedChars += cell.length + CELL_SEPARATOR.length;
+					cells.push(cell);
 				}
 				rows.push(cells);
 			});
@@ -102,6 +116,13 @@ export class XlsxExtractor implements IDocumentExtractor {
 				return; // empty sheet — not counted, not rendered
 			}
 			nonEmptySheets++;
+
+			if (capped) {
+				warnings.push(`Sheet "${worksheet.name}" row cap applied (${XLSX_MAX_ROWS_PER_SHEET})`);
+			}
+			if (startsPastLimit) {
+				return;
+			}
 
 			const width = Math.max(...rows.map((row) => row.length), 1);
 			const pad = (row: string[]) => {
@@ -116,13 +137,12 @@ export class XlsxExtractor implements IDocumentExtractor {
 			const lines = [
 				`## Sheet: ${worksheet.name}`,
 				'',
-				`| ${header.join(' | ')} |`,
-				`| ${header.map(() => '---').join(' | ')} |`,
-				...rows.slice(1).map((row) => `| ${pad(row).join(' | ')} |`)
+				`| ${header.join(CELL_SEPARATOR)} |`,
+				`| ${header.map(() => '---').join(CELL_SEPARATOR)} |`,
+				...rows.slice(1).map((row) => `| ${pad(row).join(CELL_SEPARATOR)} |`)
 			];
 			if (capped) {
 				lines.push('', `_Truncated: only the first ${XLSX_MAX_ROWS_PER_SHEET} of ${totalRows} rows are shown._`);
-				warnings.push(`Sheet "${worksheet.name}" row cap applied (${XLSX_MAX_ROWS_PER_SHEET})`);
 			}
 			sections.push(lines.join('\n'));
 		});
