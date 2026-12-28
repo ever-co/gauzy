@@ -1,5 +1,6 @@
 import { resolvePluginLoadOrder } from '@gauzy/plugin';
 import { AdminConsoleSchedulePlugin } from '@gauzy/plugin-admin-console';
+import { AiAgentsSchedulePlugin, isAiAgentsEnabled } from '@gauzy/plugin-ai-agents';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { CatalogPlugin } from '@gauzy/plugin-catalog';
 import { DocsPlugin } from '@gauzy/plugin-docs';
@@ -214,6 +215,14 @@ export const plugins = resolvePluginLoadOrder([
 	 * 🛑 Off unless `GAUZY_TASK_AUTOMATIONS_ENABLED` is exactly `true` — the same switch as the API's list.
 	 */
 	...(isTaskAutomationsEnabled(process.env, (message) => console.warn(message)) ? [TaskAutomationsSchedulePlugin] : []),
+	/**
+	 * AI agents — hosted here, behind their switch, for the schedules they will own. Only that half is hosted
+	 * (`AiAgentsSchedulePlugin`: no route, no migration, no permission and no setting, which are the API's), and it
+	 * has no schedule yet, so it registers nothing in this process.
+	 *
+	 * 🛑 Off unless `GAUZY_AI_AGENTS_ENABLED` is exactly `true` — the same switch as the API's list.
+	 */
+	...(isAiAgentsEnabled(process.env, (message) => console.warn(message)) ? [AiAgentsSchedulePlugin] : []),
 	/**
 	 * Email delivery of the Inbox's notifications (immediate or digest per kind, the Inbox spec FR-10–FR-12): the
 	 * sweep that decides and sends runs here, on the worker's queue root, every minute.
