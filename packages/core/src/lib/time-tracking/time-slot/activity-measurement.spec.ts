@@ -7,7 +7,8 @@ import { RequestContext } from '../../core/context';
 import { IntegrationMapSyncTimeSlotCommand } from '../../integration-map/commands/integration-map.sync-time-slot.command';
 import { IntegrationMapSyncTimeSlotHandler } from '../../integration-map/commands/handlers/integration-map.sync-time-slot.handler';
 import { BulkActivitiesSaveCommand } from '../activity/commands';
-import { ActivityMeasurement, countActivityValues, mergedActivityMark } from './activity-measurement';
+import { BulkActivitiesSaveHandler } from '../activity/commands/handlers/bulk-activities-save.handler';
+import { ActivityMeasurement, countActivityValues, isInputRecord, mergedActivityMark } from './activity-measurement';
 import { CreateTimeSlotCommand } from './commands/create-time-slot.command';
 import { TimeSlotBulkCreateCommand } from './commands/time-slot-bulk-create.command';
 import { TimeSlotBulkCreateOrUpdateCommand } from './commands/time-slot-bulk-create-or-update.command';
@@ -36,6 +37,20 @@ const SCOPE = { tenantId: TENANT, organizationId: ORGANIZATION };
 const COUNTS = { keyboard: 120, mouse: 300, overall: 420 };
 const RAW_ACTIVITY = { keyboard: [7], mouse: [8] };
 const NOT_MEASURED = { keyboard: 0, mouse: 0, overall: 0, activityMeasured: false };
+
+/** What the agent app sends beside the apps used: the keys and the clicks of the slot, as an activity of its own. */
+const INPUT_RECORD: any = {
+	title: 'Keyboard and Mouse',
+	type: 'APP',
+	duration: 420,
+	metaData: [{ kbPressCount: 2, kbSequence: [30, 48], mouseLeftClickCount: 1, mouseEvents: [{ x: 7, y: 8 }] }]
+};
+const APP_USED: any = {
+	title: 'Editor',
+	type: 'APP',
+	duration: 60,
+	metaData: { title: 'notes.txt', platform: 'linux' }
+};
 
 const sentSlot = (minute = '00'): any => ({
 	startedAt: `2026-10-12T10:${minute}:00.000Z`,
@@ -197,6 +212,40 @@ async function bulkCreateOrUpdateSlots(measurement: ActivityMeasurement, existin
 	return stored;
 }
 
+/** Fake activities that keep what they are asked to store. */
+function activityStore() {
+	const stored: any[] = [];
+	const repository = {
+		find: async (): Promise<unknown[]> => [],
+		save: async (activities: any[]) => {
+			stored.push(...activities);
+			return activities;
+		},
+		metadata: { findRelationWithPropertyPath: (): undefined => undefined },
+		manager: {}
+	};
+	return { stored, repository };
+}
+
+/** The activities of `POST /timesheet/time-slot` and `POST /timesheet/activity/bulk`. */
+async function saveActivities(measurement: ActivityMeasurement, activities: any[]) {
+	const { stored, repository } = activityStore();
+	const employees = { findOneBy: async () => ({ id: EMPLOYEE, ...SCOPE }) };
+	const handler = new BulkActivitiesSaveHandler(repository as never, employees as never, measurement);
+	// The organization sent is another one: the activities are filed under the employee's
+	await handler.execute(new BulkActivitiesSaveCommand({ organizationId: 'organization-sent', activities } as never));
+	return stored;
+}
+
+/** The activities of `PUT /timesheet/time-slot/:id`. */
+async function updateActivities(measurement: ActivityMeasurement, activities: any[]) {
+	const { stored, repository } = activityStore();
+	const timeSlots = { findOne: async () => ({ id: 'slot-1', employeeId: EMPLOYEE, ...SCOPE }) };
+	const handler = new UpdateTimeSlotHandler(timeSlots as never, repository as never, measurement);
+	await handler.execute(new UpdateTimeSlotCommand('slot-1', { activities } as never));
+	return stored;
+}
+
 const WRITES: Array<[string, number, (measurement: ActivityMeasurement) => Promise<Array<Partial<ITimeSlot>>>]> = [
 	['create', 1, createSlot],
 	['single create', 1, createSingleSlot],
@@ -299,6 +348,36 @@ describe('time slot activity in an organization that does not measure it', () =>
 			activities: saved,
 			locationActivity: { moves: 3 },
 			customActivity: { focus: 4 }
+		});
+	});
+
+	describe.each([
+		['sent with a slot or on their own', saveActivities],
+		['sent with an edit of a slot', updateActivities]
+	])('activities %s', (_name, save) => {
+		it("leave out the agent app's record of the keyboard and the mouse, and keep the apps used", async () => {
+			const { measurement, findOne } = measurementOf(NOT_MEASURING);
+
+			const stored = await save(measurement, [INPUT_RECORD, APP_USED]);
+
+			expect(stored).toHaveLength(1);
+			expect(stored[0]).toMatchObject(APP_USED);
+			expect(findOne).toHaveBeenCalledTimes(1);
+			expect(findOne.mock.calls[0][0].where).toEqual({ id: ORGANIZATION, tenantId: TENANT });
+			expect(log).toHaveBeenCalledTimes(1);
+			expect(log.mock.calls[0][0]).toContain('Discarded 1 ');
+		});
+
+		it.each(MEASURING)('are all stored as sent when %s', async (_when, state) => {
+			const stored = await save(measurementOf(state).measurement, [INPUT_RECORD, APP_USED]);
+			expect(stored).toEqual([expect.objectContaining(INPUT_RECORD), expect.objectContaining(APP_USED)]);
+			expect(log).not.toHaveBeenCalled();
+		});
+
+		it('ask nothing about the organization without such a record', async () => {
+			const { measurement, findOne } = measurementOf(NOT_MEASURING);
+			expect(await save(measurement, [APP_USED])).toHaveLength(1);
+			expect(findOne).not.toHaveBeenCalled();
 		});
 	});
 
@@ -407,5 +486,32 @@ describe('countActivityValues', () => {
 		expect(countActivityValues({ ...COUNTS, kbMouseActivity: RAW_ACTIVITY })).toBe(4);
 		expect(countActivityValues({ keyboard: 0, mouse: 2 })).toBe(1);
 		expect(countActivityValues({ kbMouseActivity: null })).toBe(0);
+	});
+});
+
+describe('isInputRecord', () => {
+	it('tells the record of the keyboard and the mouse by what it holds, however it is sent', () => {
+		const [fields] = INPUT_RECORD.metaData;
+		for (const metaData of [[fields], fields, JSON.stringify([fields]), JSON.stringify(fields)]) {
+			expect(isInputRecord({ metaData })).toBe(true);
+		}
+		// A client that counted nothing still sent its record
+		expect(isInputRecord({ metaData: { kbPressCount: 0 } as never })).toBe(true);
+	});
+
+	it('does not take an app or a page used for one', () => {
+		const used = [
+			{ url: 'https://example.test', title: 'Mouse' },
+			'{"title":"Keyboard"}',
+			'not json',
+			'',
+			null,
+			undefined,
+			[]
+		];
+		for (const metaData of used) {
+			expect(isInputRecord({ metaData: metaData as never })).toBe(false);
+		}
+		expect(isInputRecord(undefined)).toBe(false);
 	});
 });

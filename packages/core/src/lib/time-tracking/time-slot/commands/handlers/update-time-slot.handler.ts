@@ -158,8 +158,9 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 	 * @param tenantId - The caller's tenant.
 	 */
 	private async saveActivities(activities: ITimeSlot['activities'], timeSlot: TimeSlot, tenantId: ID): Promise<void> {
+		const kept = await this.activityMeasurement.withoutInputRecords(activities, timeSlot);
 		const scoped = await scopeActivitiesForWrite(
-			activities.map((activity) => ({ ...activity })),
+			kept.map((activity) => ({ ...activity })),
 			this.typeOrmActivityRepository,
 			{ tenantId, employeeId: timeSlot.employeeId }
 		);

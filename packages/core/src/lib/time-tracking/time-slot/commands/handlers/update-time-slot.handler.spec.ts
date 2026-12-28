@@ -56,7 +56,8 @@ function createHandler() {
 		manager: {}
 	};
 	const handler = new UpdateTimeSlotHandler(timeSlotRepository as any, activityRepository as any, {
-		discardUnmeasured: jest.fn()
+		discardUnmeasured: jest.fn(),
+		withoutInputRecords: jest.fn(async (activities: any[]) => activities)
 	} as any);
 	return { handler, timeSlotRepository, activityRepository };
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { FeatureEnum, ID, ITimeSlot } from '@gauzy/contracts';
+import { FeatureEnum, IActivity, ID, ITimeSlot } from '@gauzy/contracts';
 import { getORMType, MultiORM, MultiORMEnum } from '../../core/utils';
 import { FeatureService } from '../../feature/feature.service';
 import { MikroOrmOrganizationRepository } from '../../organization/repository/mikro-orm-organization.repository';
@@ -26,8 +26,44 @@ const NOT_MEASURED: Readonly<ITimeSlotActivityValues & Pick<ITimeSlot, 'activity
  * @param slot The slot, as sent.
  */
 export function countActivityValues(slot: Partial<ITimeSlotActivityValues>): number {
-	const counts = [slot.keyboard, slot.mouse, slot.overall].filter((count) => Boolean(Number(count)));
+	const counts = [slot.keyboard, slot.mouse, slot.overall].filter((count) => Number(count) > 0);
 	return counts.length + (slot.kbMouseActivity ? 1 : 0);
+}
+
+/**
+ * What the agent app records of the keyboard and the mouse: the keys pressed, the clicks and the movements. It sends
+ * them beside the apps and pages used, as an activity of their own whose `metaData` holds these fields.
+ */
+const INPUT_RECORD_FIELDS = [
+	'kbPressCount',
+	'kbSequence',
+	'mouseLeftClickCount',
+	'mouseRightClickCount',
+	'mouseMovementsCount',
+	'mouseEvents'
+] as const;
+
+/**
+ * Whether an activity is a record of the keyboard and the mouse, not an app or a page used. Told by what it holds, as
+ * its title is the client's to choose.
+ *
+ * @param activity The activity, as sent: its `metaData` is an object, a list of them, or either as JSON text.
+ */
+export function isInputRecord(activity: Pick<IActivity, 'metaData'> | null | undefined): boolean {
+	const records = [parseMetaData(activity?.metaData)].flat() as Array<Record<string, unknown> | null | undefined>;
+	return records.some((record) => INPUT_RECORD_FIELDS.some((field) => record?.[field] !== undefined));
+}
+
+/** An activity's `metaData` as sent, read from its text when it is one; nothing for a text that is not JSON. */
+function parseMetaData(metaData: IActivity['metaData']): unknown {
+	if (typeof metaData !== 'string') {
+		return metaData;
+	}
+	try {
+		return JSON.parse(metaData);
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -81,7 +117,32 @@ export class ActivityMeasurement {
 			discarded += countActivityValues(slot);
 			Object.assign(slot, NOT_MEASURED);
 		}
-		// How many values, never the values or whose they are
+		this.logDiscarded(discarded, organizationId);
+	}
+
+	/**
+	 * The activities of one write without the records of the keyboard and the mouse, when their organization does not
+	 * measure activity levels; all of them in every other organization. The apps and pages used are always kept. The
+	 * organization is read only when there is such a record.
+	 *
+	 * @param activities The activities, as sent, all of one organization.
+	 * @param organization The organization they are filed under, not the one the request works in.
+	 */
+	public async withoutInputRecords<T extends Pick<IActivity, 'metaData'>>(
+		activities: T[],
+		{ tenantId, organizationId }: ITimeSlotOrganization
+	): Promise<T[]> {
+		const kept = activities.filter((activity) => !isInputRecord(activity));
+		const discarded = activities.length - kept.length;
+		if (discarded === 0 || (await this.isMeasuredIn(tenantId, organizationId))) {
+			return activities;
+		}
+		this.logDiscarded(discarded, organizationId);
+		return kept;
+	}
+
+	/** Says how many values were discarded for an organization, never the values or whose they are. */
+	private logDiscarded(discarded: number, organizationId: ID | undefined): void {
 		if (discarded > 0) {
 			this.logger.log(
 				`Discarded ${discarded} keyboard and mouse activity value(s) sent for organization ${organizationId}, which does not measure activity levels`
