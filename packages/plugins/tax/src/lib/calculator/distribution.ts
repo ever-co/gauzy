@@ -115,8 +115,9 @@ export function roundApart(whole: bigint, shares: readonly IExactFraction[]): bi
  * Spreads a lump sum over the taxable lines in proportion to what they weigh.
  *
  * Every line's part is rounded on its own and the last line that has one takes the remainder, so the parts add up to
- * the lump sum exactly. A line that weighs less than nothing, such as a discount entered as a line, takes no part unless
- * every line does, as on a credit. Lines that all weigh nothing share equally, because the lump sum is owed anyway.
+ * the lump sum exactly. A line below zero, such as a discount entered as a line, takes no part while another line is
+ * above zero; on a credit, where none is, the lines share by their size. Lines that all weigh nothing share equally,
+ * because the lump sum is owed anyway.
  *
  * @param lumpSum The amount, in units.
  * @param weights What each line weighs: its net, its quantity or its weight.
