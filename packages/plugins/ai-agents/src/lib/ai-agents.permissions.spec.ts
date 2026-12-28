@@ -63,7 +63,7 @@ afterAll(() => {
 });
 
 describe('AI agents permissions', () => {
-	it('contributes the eight keys through the plugin, each labelled, grouped and described', () => {
+	it('contributes the eight keys through the plugin, each labeled, grouped and described', () => {
 		const contributions = getPermissionsFromPlugins([AiAgentsPlugin]);
 
 		expect(contributions.map(({ value }) => value)).toEqual(KEYS);
