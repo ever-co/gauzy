@@ -1584,8 +1584,8 @@ export class StockLevelService {
 	 * sellable, and an uncounted level has no floor to speak of.
 	 *
 	 * **A bound negative stock policy lifts the quantity rule for the movement it allows, and no other.** The
-	 * hold rule then reads a level below zero as having nothing on hand: a movement without a hold passes it,
-	 * and units held for another document are still not taken.
+	 * hold rule then reads a level below zero as having nothing on hand: a level without a hold passes it, and
+	 * units on hold are still not taken where the level allows no backorder.
 	 */
 	private assertInvariants(
 		type: StockMovementType,

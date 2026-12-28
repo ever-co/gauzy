@@ -109,8 +109,9 @@ export const STOCK_MOVEMENT_HOOKS = Symbol('STOCK_MOVEMENT_HOOKS');
  * What a negative stock policy answers for one movement.
  *
  * - `DEFAULT`: the engine's own rule. A counted level never goes below zero, an unlimited one may.
- * - `ALLOW`: this movement may take the level below zero, or leave it there. Units held for others stay protected: a
- *   hold may still not exceed what is on hand, and a level below zero has nothing on hand.
+ * - `ALLOW`: this movement may take the level below zero, or leave it there. The rules for holds stay as they are: units
+ *   on hold may not exceed what is on hand, or, where backorders are allowed, not by more than the level's backorder
+ *   limit. A level below zero has nothing on hand.
  */
 export type StockNegativeVerdict = 'DEFAULT' | 'ALLOW';
 
