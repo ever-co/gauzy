@@ -46,7 +46,9 @@ export enum RuleOwnerType {
 	/** The regime and place conditions under which an item tax override applies. */
 	TAX_ITEM_OVERRIDE = 'TAX_ITEM_OVERRIDE',
 	/** Conditions on an event's payload that a webhook subscription receives the event under. */
-	WEBHOOK_SUBSCRIPTION = 'WEBHOOK_SUBSCRIPTION'
+	WEBHOOK_SUBSCRIPTION = 'WEBHOOK_SUBSCRIPTION',
+	/** Conditions under which a scoring rule gives a lead its points. */
+	CRM_SCORE = 'CRM_SCORE'
 }
 
 /**
