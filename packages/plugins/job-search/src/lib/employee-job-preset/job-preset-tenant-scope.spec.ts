@@ -34,7 +34,7 @@ jest.mock('@gauzy/core', () => {
 jest.mock('@gauzy/plugin-integration-ai', () => ({ GauzyAIService: class GauzyAIService {} }));
 
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Equal, IsNull, Or } from 'typeorm';
+import { Equal, In, IsNull, Or } from 'typeorm';
 import { CreateJobPresetCommand } from './commands/create-job-preset.command';
 import { SaveEmployeeCriterionCommand } from './commands/save-employee-criterion.command';
 import { SavePresetCriterionCommand } from './commands/save-preset-criterion.command';
@@ -64,10 +64,13 @@ beforeEach(() => {
 });
 
 describe('CreateJobPresetHandler', () => {
-	const build = (existingPreset: unknown) => {
+	const build = (existingPreset: unknown, foundEmployees: unknown[] = []) => {
 		const presets = repository(existingPreset);
 		const criteria = repository();
-		return { handler: new CreateJobPresetHandler(presets as any, criteria as any), presets, criteria };
+		const employees = repository();
+		employees.find.mockResolvedValue(foundEmployees);
+		const handler = new CreateJobPresetHandler(presets as any, criteria as any, employees as any);
+		return { handler, presets, criteria, employees };
 	};
 
 	it("refuses an id that names another tenant's preset, and saves nothing", async () => {
@@ -104,6 +107,69 @@ describe('CreateJobPresetHandler', () => {
 		const [saved] = criteria.save.mock.calls[0][0];
 		expect(saved.id).toBeUndefined();
 		expect(saved).toMatchObject({ keyword: 'angular', tenantId: 'tenant-1', organizationId: 'organization-1' });
+	});
+
+	it('links the employees it is given by id, and writes nothing else onto them', async () => {
+		const { handler, presets, employees } = build(null, [{ id: 'employee-1' }]);
+
+		await handler.execute(
+			new CreateJobPresetCommand({
+				name: 'x',
+				organizationId: 'organization-1',
+				employees: [{ id: 'employee-1', tenantId: 'tenant-1', billRateValue: 1, userId: 'another-user' }]
+			} as any)
+		);
+
+		expect(employees.find).toHaveBeenCalledWith({
+			where: { id: In(['employee-1']), tenantId: 'tenant-1', organizationId: 'organization-1' },
+			select: { id: true }
+		});
+		expect(presets.save.mock.calls[0][0].employees).toEqual([{ id: 'employee-1' }]);
+	});
+
+	it.each([
+		['is not one of the organization', { id: 'foreign-employee' }],
+		['has no id', { userId: 'another-user' }]
+	])('refuses an employee who %s, and saves nothing', async (_case, employee) => {
+		const { handler, presets } = build(null, []);
+
+		await expect(
+			handler.execute(new CreateJobPresetCommand({ name: 'x', employees: [employee] } as any))
+		).rejects.toBeInstanceOf(NotFoundException);
+		expect(presets.save).not.toHaveBeenCalled();
+	});
+
+	it('leaves the employees of a preset alone when an update names none', async () => {
+		const { handler, presets, employees } = build({ id: 'own-preset', tenantId: 'tenant-1' });
+
+		await handler.execute(new CreateJobPresetCommand({ id: 'own-preset' } as any));
+
+		expect(presets.save.mock.calls[0][0].employees).toBeUndefined();
+		expect(employees.find).not.toHaveBeenCalled();
+	});
+
+	it('links the own employee of a caller who may not select another, and refuses a colleague', async () => {
+		mockContext.hasPermission = false;
+		const own = build(null, [{ id: 'employee-own' }]);
+
+		await own.handler.execute(new CreateJobPresetCommand({ name: 'x' } as any));
+		expect(own.presets.save.mock.calls[0][0].employees).toEqual([{ id: 'employee-own' }]);
+
+		const colleague = build(null, [{ id: 'employee-2' }]);
+		await expect(
+			colleague.handler.execute(new CreateJobPresetCommand({ name: 'x', employees: [{ id: 'employee-2' }] } as any))
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(colleague.presets.save).not.toHaveBeenCalled();
+	});
+
+	it('does not move employee criteria onto the preset', async () => {
+		const { handler, presets } = build(null);
+
+		await handler.execute(
+			new CreateJobPresetCommand({ name: 'x', employeeCriterions: [{ id: 'foreign-criterion' }] } as any)
+		);
+
+		expect(presets.save.mock.calls[0][0]).not.toHaveProperty('employeeCriterions');
 	});
 
 	it('fails closed without a tenant', async () => {
