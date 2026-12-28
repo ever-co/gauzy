@@ -10,6 +10,7 @@ jest.mock('@gauzy/core', () => ({
 }));
 jest.mock('../../domain/entities/plugin-tag.entity', () => ({ PluginTag: class PluginTag {} }));
 jest.mock('../../domain/services/plugin-tag.service', () => ({ PluginTagService: class PluginTagService {} }));
+jest.mock('../../domain/services/plugin.service', () => ({ PluginService: class PluginService {} }));
 jest.mock('../../shared/dto/plugin-tag.dto', () => new Proxy({}, { get: () => class {} }));
 
 import { FindOperator } from 'typeorm';
@@ -21,7 +22,7 @@ function publicController() {
 		findAll: jest.fn(async () => ({ items: [], total: 0 })),
 		count: jest.fn(async () => 0)
 	};
-	return { controller: new PluginTagController(service as any), service };
+	return { controller: new PluginTagController(service as any, {} as any), service };
 }
 
 /**

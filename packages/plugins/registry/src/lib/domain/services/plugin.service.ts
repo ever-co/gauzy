@@ -1,4 +1,6 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ID } from '@gauzy/contracts';
+import { RequestContext } from '@gauzy/core';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { AutoTagPluginCommand } from '../../application';
 import { IPlugin } from '../../shared';
@@ -71,5 +73,22 @@ export class PluginService extends RegistryCrudService<Plugin> {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Refuses a plugin that nobody of the caller's tenant published. A tag shows on the plugin's public page, whatever
+	 * tenant the tag is stored for, so only the publisher and their colleagues put one there.
+	 *
+	 * @param pluginId - The plugin about to be tagged.
+	 * @throws ForbiddenException if the publisher is no user of the caller's tenant.
+	 */
+	public async assertPublishedInCallerTenant(pluginId: ID): Promise<void> {
+		const { record: plugin } = await this.findOneOrFailByIdString(pluginId, { relations: { uploadedBy: true } });
+		const publisher = plugin?.uploadedBy;
+		const isPublishedHere = Boolean(publisher) && publisher.tenantId === RequestContext.currentTenantId();
+
+		if (!isPublishedHere) {
+			throw new ForbiddenException('You do not have permission to access this plugin.');
+		}
 	}
 }

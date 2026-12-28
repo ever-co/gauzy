@@ -12,6 +12,7 @@ import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from 
 import { DeleteResult, UpdateResult } from 'typeorm';
 import { PluginTag } from '../../domain/entities/plugin-tag.entity';
 import { PluginTagService } from '../../domain/services/plugin-tag.service';
+import { PluginService } from '../../domain/services/plugin.service';
 import {
 	BulkCreatePluginTagDTO,
 	BulkDeletePluginTagDTO,
@@ -51,11 +52,24 @@ import {
  * all, so any member of the tenant could tag or untag any plugin. Tagging a plugin edits it, so every write now
  * states `PLUGIN_UPDATE`, the grant `PUT /plugins/:id` states.
  */
+/**
+ * A tag as the request describes it, on the plugin it names by id: the store would write a `plugin` object of the body
+ * over that id.
+ */
+function withoutPluginRelation<T extends object>(described: T): T {
+	const row: T & { plugin?: unknown } = { ...described };
+	delete row.plugin;
+	return row;
+}
+
 @ApiTags('Plugin Tags')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
 @Controller('plugin-tags')
 export class PluginTagController {
-	constructor(private readonly pluginTagService: PluginTagService) {}
+	constructor(
+		private readonly pluginTagService: PluginTagService,
+		private readonly pluginService: PluginService
+	) {}
 
 	/**
 	 * Get all plugin-tag relationships with optional filtering
@@ -168,7 +182,8 @@ export class PluginTagController {
 	async create(
 		@Body(new ReservedKeyValidationPipe({ transform: true })) createDto: CreatePluginTagDTO
 	): Promise<IPluginTag> {
-		return this.pluginTagService.create(createDto);
+		await this.pluginService.assertPublishedInCallerTenant(createDto.pluginId);
+		return this.pluginTagService.create(withoutPluginRelation(createDto));
 	}
 
 	/**
@@ -199,7 +214,9 @@ export class PluginTagController {
 		@Param('id', UUIDValidationPipe) id: ID,
 		@Body(new ReservedKeyValidationPipe({ transform: true })) updateDto: UpdatePluginTagDTO
 	): Promise<IPluginTag | UpdateResult> {
-		return this.pluginTagService.update(id, updateDto);
+		const stored = await this.pluginTagService.findOneByIdString(id);
+		await this.pluginService.assertPublishedInCallerTenant(updateDto.pluginId ?? stored.pluginId);
+		return this.pluginTagService.update(id, withoutPluginRelation(updateDto));
 	}
 
 	/**
@@ -283,6 +300,7 @@ export class PluginTagController {
 	async batchCreate(
 		@Body(new ReservedKeyValidationPipe({ transform: true })) bulkCreateDto: BulkCreatePluginTagDTO
 	): Promise<IPluginTagBulkCreateResponse> {
+		await this.pluginService.assertPublishedInCallerTenant(bulkCreateDto.pluginId);
 		return this.pluginTagService.bulkCreate(bulkCreateDto);
 	}
 
