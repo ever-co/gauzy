@@ -5721,6 +5721,7 @@
 		"ADMINISTRATION_CONSOLE": "Beheerconsole",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Gebruiksrechten, activeringen en licentiesleutels",
 		"REPORT_BUILDER": "Rapportbouwer",
+		"MANUFACTURING": "Productie",
 		"MARKETPLACE": "Marktplaats",
 		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
@@ -5900,6 +5901,9 @@
 		},
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Rapportdefinities over elke dataset, rapportkaarten op dashboards, planningen en exports."
+		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Stuklijsten, bewerkingen, routings en wat het maken van elk artikel kost."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Verkopers, aanbiedingen, commissies, uitbetalingen en afrekeningen."
