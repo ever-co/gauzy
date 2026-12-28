@@ -5776,6 +5776,8 @@
 		"GLOBAL_SEARCH": "Глобално търсене",
 		"BUSINESS_DOCUMENTS": "Бизнес документи",
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
+		"ATTENDANCE": "Присъствие",
+		"SHIFTS": "Смени",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
@@ -5797,6 +5799,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Планирани изплащания към продавачи",
 		"ITEM_MASTER": "Номенклатура на артикулите",
 		"PRICING_RULES": "Ценови правила",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Самообслужване на служителите в Ever Teams",
 		"RECORD_ACCESS_RULES": "Правила за достъп до записи",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход чрез директория и осигуряване",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Заявки за лични данни и съхранение",
@@ -5966,6 +5969,12 @@
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили на компании, дървета на групи, наследени стойности по подразбиране и записи, споделени между организациите."
 		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Отбелязвания, дни на присъствие, изключения, дистанционна работа, корекции и извънреден труд."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Шаблони и модели на смени, графикът, свободни смени и размени, правила за работното време и търсене."
+		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорти от Hubstaff, които се изпълняват във фонов режим, с настройки за всяка връзка, напредък, проблеми и преглед."
 		},
@@ -6028,6 +6037,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Ценови правила, вериги от ценови листи, ценови проверки и офертата за кошница в документите за продажба и покупка."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "Екраните за време, присъствие и отпуски, които служителите използват в Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Правила кои записи от даден тип всяка аудитория чете и променя, и ограничения на потребители."

@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 46 codes the programme introduces, each exactly once', () => {
+	it('is the 49 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-four module capabilities and twenty-two detail capabilities. The
+		// standing as a bare total: twenty-six module capabilities and twenty-three detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -169,10 +169,12 @@ describe('the commerce feature catalogue', () => {
 		// access and its three areas (record rules, directories, privacy), all off. The forty-sixth is the
 		// Hubstaff sync runs module the Hubstaff plugin contributes, the twenty-fourth module capability, off by
 		// default too.
-		expect(MODULE_FEATURES).toHaveLength(24);
-		expect(DETAIL_FEATURES).toHaveLength(22);
-		expect(COMMERCE_CATALOGUE).toHaveLength(46);
-		expect(new Set(catalogueCodes).size).toBe(46);
+		// The forty-seventh and the forty-eighth are the attendance and the shifts modules, and the forty-ninth is
+		// the switch of the self-service screens of Ever Teams, a detail capability; all three are off by default.
+		expect(MODULE_FEATURES).toHaveLength(26);
+		expect(DETAIL_FEATURES).toHaveLength(23);
+		expect(COMMERCE_CATALOGUE).toHaveLength(49);
+		expect(new Set(catalogueCodes).size).toBe(49);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -306,6 +308,9 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ACCESS_DIRECTORY');
 		expect(laterCodes).toContain('FEATURE_ACCESS_PRIVACY');
 		expect(laterCodes).toContain('FEATURE_HUBSTAFF_SYNC_RUNS');
+		expect(laterCodes).toContain('FEATURE_ATTENDANCE');
+		expect(laterCodes).toContain('FEATURE_SHIFTS');
+		expect(laterCodes).toContain('FEATURE_TEAMS_PEOPLE_SELF_SERVICE');
 	});
 
 	it.each(SQL_DIALECTS)('leaves the rows and toggles of a code the catalogue gained later on %s', async (type) => {

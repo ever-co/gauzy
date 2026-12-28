@@ -301,6 +301,26 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Attendance',
+		code: 'FEATURE_ATTENDANCE',
+		description: 'Check-ins, attendance days, exceptions, remote work, corrections and overtime.',
+		image: null,
+		link: 'pages/attendance',
+		status: 'info',
+		icon: 'clock-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Shifts',
+		code: 'FEATURE_SHIFTS',
+		description: 'Shift templates and patterns, the roster, open shifts and trades, working-time rules and demand.',
+		image: null,
+		link: 'pages/shifts/roster',
+		status: 'info',
+		icon: 'calendar-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Hubstaff sync runs',
 		code: 'FEATURE_HUBSTAFF_SYNC_RUNS',
 		description:
@@ -523,6 +543,16 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'People self-service in Ever Teams',
+		code: 'FEATURE_TEAMS_PEOPLE_SELF_SERVICE',
+		description: 'The time, attendance and leave screens employees use in Ever Teams.',
+		image: null,
+		link: 'settings/features',
+		status: 'info',
+		icon: 'person-done-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Record access rules',
 		code: 'FEATURE_ACCESS_RECORD_RULES',
 		description: 'Rules on which records of a type each audience reads and changes, and user restrictions.',
@@ -554,7 +584,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 49 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */
