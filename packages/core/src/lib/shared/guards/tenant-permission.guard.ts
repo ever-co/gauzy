@@ -13,7 +13,7 @@ import {
 	oauthAppScopesOf
 } from '../../auth/oauth-app-scope';
 import { reachableByEmbedToken } from '../../embed/embed-session';
-import { withinCeiling } from '../../role/authorization-state-contributor';
+import { contributedVerdict } from '../../role/authorization-state-contributor';
 import { TenantBaseGuard } from './tenant-base.guard';
 import { isMutatingOperation } from './mutating-operation';
 import { RolePermissionService } from '../../role-permission/role-permission.service';
@@ -120,8 +120,8 @@ export class TenantPermissionGuard extends TenantBaseGuard implements CanActivat
 		// The query below is asked about the permissions within the contributed ceiling alone, and not at all about one a
 		// contributor added.
 		if (contribution && isNotEmpty(permissions)) {
-			const reachable = withinCeiling(permissions, contribution.ceiling);
-			if (isEmpty(reachable)) {
+			const verdict = contributedVerdict(permissions, contribution);
+			if (verdict === false) {
 				console.log(
 					`Unauthorized access blocked: the caller is narrowed to none of the permissions. Tenant ID: ${tenantId}, Role ID: ${roleId}, Permissions Checked: ${permissions.join(
 						', '
@@ -129,10 +129,10 @@ export class TenantPermissionGuard extends TenantBaseGuard implements CanActivat
 				);
 				return false;
 			}
-			if (reachable.some((permission) => contribution.added.includes(permission))) {
+			if (verdict === true) {
 				return true;
 			}
-			permissions = reachable;
+			permissions = verdict;
 		}
 
 		// Check if permissions are not empty

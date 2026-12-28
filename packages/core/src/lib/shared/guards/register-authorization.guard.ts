@@ -1,17 +1,19 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { environment as env } from '@gauzy/config';
-import { ID, IRole, IUser, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { ICredentialRef, ID, IRole, IUser, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { Request } from 'express';
 import { verify } from 'jsonwebtoken';
 import { ExtractJwt } from 'passport-jwt';
 import { RequestContext } from '../../core/context';
+import { IAuthenticatedUser } from '../../core/context/types';
 import { TypeOrmRoleRepository } from '../../role/repository/type-orm-role.repository';
 import { MikroOrmRoleRepository } from '../../role/repository/mikro-orm-role.repository';
 import { IRoleAuthorizationState, RoleAuthorizationService } from '../../role/role-authorization.service';
 import { TypeOrmOrganizationRepository } from '../../organization/repository/type-orm-organization.repository';
 import { MikroOrmOrganizationRepository } from '../../organization/repository/mikro-orm-organization.repository';
 import { getORMType, MultiORMEnum } from '../../core/utils';
+import { credentialOfAccessToken } from '../../auth/access-token-credential';
 import { isAccessTokenPayload, JWT_ALGORITHMS } from '../../auth/purpose-token';
 import { isOAuthAppTokenScopeEnforcementEnabled, readOAuthAppTokenGrant } from '../../auth/oauth-app-scope';
 // A dependency-free helper file (no entity imports), so this does not close the `user/` import cycle
@@ -39,6 +41,8 @@ interface AuthenticatedAdministrator {
 	authorization: IRoleAuthorizationState;
 	callerUserId: ID;
 	callerTenantId: ID;
+	/** The credential their token stands for; absent for their own session. */
+	credential?: ICredentialRef;
 }
 
 /**
@@ -198,7 +202,7 @@ export class RegisterAuthorizationGuard implements CanActivate {
 			);
 		}
 
-		return { caller, authorization, callerUserId, callerTenantId };
+		return { caller, authorization, callerUserId, callerTenantId, credential: credentialOfAccessToken(jwtPayload) };
 	}
 
 	/**
@@ -254,9 +258,8 @@ export class RegisterAuthorizationGuard implements CanActivate {
 		}
 
 		// --- Privileged fields detected: require authenticated ADMIN/SUPER_ADMIN ---
-		const { caller, authorization, callerUserId, callerTenantId } = await this.authenticateAdministrator(
-			RequestContext.currentToken()
-		);
+		const { caller, authorization, callerUserId, callerTenantId, credential } =
+			await this.authenticateAdministrator(RequestContext.currentToken());
 
 		// Get ORM type from request context
 		const ormType = getORMType();
@@ -335,13 +338,21 @@ export class RegisterAuthorizationGuard implements CanActivate {
 		// Set request.user so RequestContext.currentTenantId() is available for the rest of the request.
 		// The register route is @Public(), so the JWT strategy never runs and never sets req.user.
 		// Without this, RoleShouldExistConstraint (and anything else using RequestContext) sees no tenant.
-		(request as { user?: RegisterRequestUser }).user = {
+		const user: RegisterRequestUser = {
 			id: caller.id,
 			tenantId: callerTenantId,
 			roleId: caller.roleId,
 			role: authorization.role,
 			permissions: authorization.permissions
 		};
+
+		// What JwtStrategy does on every other route: the handler asks `RequestContext.hasPermission` before it creates a
+		// SUPER_ADMIN, and a caller held to fewer permissions than their role grants must not pass that here.
+		if (this.roleAuthorizationService.hasContributors) {
+			await this.roleAuthorizationService.attachAuthorizationState(user as IAuthenticatedUser, credential);
+		}
+
+		(request as { user?: RegisterRequestUser }).user = user;
 
 		return true;
 	}

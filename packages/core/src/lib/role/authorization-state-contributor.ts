@@ -58,6 +58,26 @@ export function withinCeiling<T extends string>(permissions: readonly T[], ceili
 }
 
 /**
+ * Answers "does this user hold any one of these permissions?" as far as the contributions to them decide it, for a
+ * check that asks the stored rows of the role: those know nothing of a contribution.
+ *
+ * @param permissions The permissions, any one of which suffices.
+ * @param contribution What the contributors made of the user's permissions.
+ * @returns `true` when a contributor added one of them, `false` when the ceiling leaves none of them, otherwise the
+ * permissions the role decides about.
+ */
+export function contributedVerdict<T extends string>(
+	permissions: readonly T[],
+	{ added, ceiling }: IPermissionContribution
+): boolean | T[] {
+	const reachable = withinCeiling(permissions, ceiling);
+	if (reachable.length === 0) {
+		return false;
+	}
+	return reachable.some((permission) => added.includes(permission)) || reachable;
+}
+
+/**
  * Asks every contributor about a user and applies what they answer to the role's permissions.
  *
  * Every contributor is given the role's own state, not what another one made of it, and every addition is applied
