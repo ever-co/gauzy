@@ -29,7 +29,11 @@ export function isRateOnBase(rate: ITaxCalculatorRate): rate is TaxRateOnBase {
  * @returns The net and every earlier tax for a rate on the running total, the taxes it names for a rate on earlier
  * taxes, and the net for every other rate.
  */
-export function taxBase(rate: ITaxCalculatorRate, net: IExactFraction, earlier: readonly IEarlierTax[]): IExactFraction {
+export function taxBase(
+	rate: ITaxCalculatorRate,
+	net: IExactFraction,
+	earlier: readonly IEarlierTax[]
+): IExactFraction {
 	switch (rate.basis) {
 		case TaxCalculationBasisEnum.RUNNING_TOTAL:
 			return addFractions(net, sumFractions(earlier.map((tax) => tax.amount)));

@@ -9,15 +9,9 @@ const sixth: IExactFraction = { numerator: 1n, denominator: 6n };
 
 describe('rounding an exact value to units', () => {
 	it('rounds half away from zero, and only an exact half is a half', () => {
-		expect(exact('2.5', '2.4999999999', '2.5000000001', '-2.5', '-2.4999999999', '7', '0').map(roundToUnits)).toEqual([
-			3n,
-			2n,
-			3n,
-			-3n,
-			-2n,
-			7n,
-			0n
-		]);
+		expect(
+			exact('2.5', '2.4999999999', '2.5000000001', '-2.5', '-2.4999999999', '7', '0').map(roundToUnits)
+		).toEqual([3n, 2n, 3n, -3n, -2n, 7n, 0n]);
 	});
 
 	it('sees a half that no decimal could have added up to', () => {

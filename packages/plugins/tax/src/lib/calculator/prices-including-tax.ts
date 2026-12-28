@@ -46,7 +46,7 @@ export function assertCanBeIncluded(rate: ITaxCalculatorRate): void {
 
 	if (!isShareOfNet || rate.costTreatment === TaxCostTreatmentEnum.COST_ONLY) {
 		throw new BadRequestException(
-			`TAX_RATE_NOT_INCLUDABLE: the rate ${describeRate(rate)} cannot be included in a price: a lump sum, an ` +
+			`TAX_RATE_CANNOT_BE_INCLUDED: the rate ${describeRate(rate)} cannot be included in a price: a lump sum, an ` +
 				'amount per unit, a cost-only amount and a deduction are always added.'
 		);
 	}

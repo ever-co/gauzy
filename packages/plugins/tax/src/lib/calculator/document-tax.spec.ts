@@ -160,7 +160,11 @@ describe('rounding', () => {
 
 		// 0.0247 a line: 0.02 three times, or 0.0741 once.
 		expect(calculate({ rates: [vat], lines }).taxTotal).toBe('0.06');
-		expect(amounts(calculate({ rates: [vat], lines, rounding: 'DOCUMENT' }))).toEqual([['0.03'], ['0.02'], ['0.02']]);
+		expect(amounts(calculate({ rates: [vat], lines, rounding: 'DOCUMENT' }))).toEqual([
+			['0.03'],
+			['0.02'],
+			['0.02']
+		]);
 	});
 
 	it('lets the next rate see the rounded tax per line, and the unrounded one per document', () => {
@@ -312,7 +316,7 @@ describe('what is refused', () => {
 	])('refuses %s as part of a price', (_, values) => {
 		const rates = [rate({ code: 'IN', isInclusive: true, ...values } as RateCase)];
 
-		expect(() => calculate({ rates })).toThrow(/^TAX_RATE_NOT_INCLUDABLE: the rate "IN"/);
+		expect(() => calculate({ rates })).toThrow(/^TAX_RATE_CANNOT_BE_INCLUDED: the rate "IN"/);
 	});
 
 	it('refuses a rate that depends on a later one, also when no line uses it', () => {
@@ -324,7 +328,9 @@ describe('what is refused', () => {
 	it('refuses an amount in another currency', () => {
 		const rates = [rate({ code: 'FEE', basis: LUMP_SUM, amount: '1', amountCurrency: 'USD' })];
 
-		expect(() => calculate({ rates })).toThrow(/^TAX_RATE_CURRENCY_MISMATCH: the rate "FEE" states its amount in USD/);
+		expect(() => calculate({ rates })).toThrow(
+			/^TAX_RATE_CURRENCY_MISMATCH: the rate "FEE" states its amount in USD/
+		);
 	});
 
 	it('refuses a line that does not state the weight its rate counts', () => {

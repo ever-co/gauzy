@@ -151,7 +151,8 @@ const approximateTaxes = (document: ITaxCalculatorDocument, decimals: number): A
 			if (!line.rateKeys.includes(rate.key) || rate.basis === LUMP_SUM || !('rate' in rate)) {
 				continue;
 			}
-			const named = rate.basis === PRIOR_TAX ? (applied.get(`rate-${rate.basisRateCodes[0].slice(1)}`) ?? 0n) : 0n;
+			const named =
+				rate.basis === PRIOR_TAX ? (applied.get(`rate-${rate.basisRateCodes[0].slice(1)}`) ?? 0n) : 0n;
 			const base = rate.basis === NET ? PRECISION : rate.basis === RUNNING_TOTAL ? total : named;
 			const { units: factor, scale } = parseDecimalString(rate.rate);
 			const tax = (base * factor) / 10n ** BigInt(scale);

@@ -54,7 +54,7 @@ export type ITaxCalculatorRate = ITaxCalculatorRateBase &
 		  }
 		| {
 				basis: TaxCalculationBasisEnum.LUMP_SUM;
-				/** The amount per document. */
+				/** The amount per document; below zero on a credit, whose lines are below zero too. */
 				amount: DecimalString;
 				amountCurrency: CurrencyCode;
 				/** The net when omitted. */
@@ -65,7 +65,10 @@ export type ITaxCalculatorRate = ITaxCalculatorRateBase &
 /** One line of a document, or one charge taxed like a line. */
 export interface ITaxCalculatorLine {
 	key: string;
-	/** What the line is taxed on, after its discounts: the price including tax when its rates are included. */
+	/**
+	 * What the line is taxed on, after its discounts: the price including tax when its rates are included. It is
+	 * rounded to the currency's scale before anything is computed from it.
+	 */
 	amount: DecimalString;
 	/** One when omitted. */
 	quantity?: DecimalString;

@@ -159,7 +159,9 @@ export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, 
 	}
 
 	const charges = nets.some((net) => net.isPositive());
-	const weights = nets.map((net) => (charges && net.isNegative() ? Money.zero(net.currency, net.decimals) : net.abs()));
+	const weights = nets.map((net) =>
+		charges && net.isNegative() ? Money.zero(net.currency, net.decimals) : net.abs()
+	);
 	const shares = documentDiscount.allocateBy(weights);
 
 	return nets.map((net, index) => net.subtract(shares[index]));

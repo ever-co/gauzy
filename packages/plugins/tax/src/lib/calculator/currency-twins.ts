@@ -47,7 +47,10 @@ export function organizationCurrencyTwins(
 	document: ICalculatedDocumentTax,
 	conversion: IOrganizationCurrencyConversion
 ): IDocumentTaxTwins {
-	const { currency: organizationCurrency, decimals } = Money.zero(conversion.organizationCurrency, conversion.decimals);
+	const { currency: organizationCurrency, decimals } = Money.zero(
+		conversion.organizationCurrency,
+		conversion.decimals
+	);
 	const exchangeRate = toFraction(conversion.exchangeRate);
 
 	if (exchangeRate.numerator <= 0n) {
