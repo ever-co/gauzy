@@ -4609,7 +4609,7 @@
 			"DISCOUNT": "Sconto",
 			"DISCOUNT_PERCENT": "Sconto (%)",
 			"OFFERED": "Offerto",
-			"DUE_BY": "Scadenza entro il",
+			"DUE_BY": "Da fatturare entro il",
 			"DECISION": "Cosa succede",
 			"STARTED_ON": "Inizio",
 			"BILLED": "Addebitati",
@@ -4635,7 +4635,7 @@
 			"ACTIVATE": {
 				"BUTTON": "Attiva",
 				"TITLE": "Attiva l’abbonamento",
-				"MESSAGE": "Inizia adesso. Un ciclo di fatturazione lo addebita alla scadenza.",
+				"MESSAGE": "Inizia adesso. Un ciclo di fatturazione lo addebita quando è il momento.",
 				"DONE": "L’abbonamento è attivo."
 			},
 			"PAUSE": {
@@ -4729,12 +4729,12 @@
 		"RUNS": {
 			"TITLE": "Cicli di fatturazione",
 			"NEW": "Nuovo ciclo di fatturazione",
-			"HINT": "Un ciclo addebita tutti gli abbonamenti in scadenza. Guarda prima che cosa farebbe, poi avvialo.",
+			"HINT": "Un ciclo addebita tutti gli abbonamenti da fatturare. Guarda prima che cosa farebbe, poi avvialo.",
 			"PREVIEW": "Anteprima",
-			"PREVIEW_OF": "In scadenza entro il {{ date }}",
+			"PREVIEW_OF": "Da fatturare entro il {{ date }}",
 			"SUMMARY": "Da addebitare o terminare: {{ count }}. Totale: {{ totals }}.",
 			"NOTHING_TO_DO": "Qui al momento non si può addebitare nulla.",
-			"NOTHING_DUE": "Nessun abbonamento è in scadenza.",
+			"NOTHING_DUE": "Nessun abbonamento è da fatturare.",
 			"MORE": "Sono mostrati solo i primi {{ count }}. Avvia un altro ciclo per gli altri.",
 			"START": {
 				"BUTTON": "Avvia il ciclo",
@@ -4766,7 +4766,7 @@
 			"SUBSCRIPTION_ENDED": "L’abbonamento è terminato",
 			"SUBSCRIPTION_INVOICE_OPEN": "Una fattura precedente è ancora aperta",
 			"SUBSCRIPTION_ITEMS_REQUIRED": "L’abbonamento non ha righe da addebitare",
-			"SUBSCRIPTION_NOT_DUE": "Non ancora in scadenza",
+			"SUBSCRIPTION_NOT_DUE": "Non ancora da fatturare",
 			"SUBSCRIPTION_NOT_FOUND": "L’abbonamento non esiste più",
 			"SUBSCRIPTION_NOT_STARTED": "L’abbonamento non è iniziato",
 			"SUBSCRIPTION_PAUSED": "L’abbonamento è sospeso",

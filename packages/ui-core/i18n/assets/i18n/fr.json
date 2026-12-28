@@ -4610,7 +4610,7 @@
 			"DISCOUNT": "Remise",
 			"DISCOUNT_PERCENT": "Remise (%)",
 			"OFFERED": "Proposée",
-			"DUE_BY": "Échéance au plus tard le",
+			"DUE_BY": "À facturer au plus tard le",
 			"DECISION": "Ce qui se passe",
 			"STARTED_ON": "Début",
 			"BILLED": "Facturés",
@@ -4636,7 +4636,7 @@
 			"ACTIVATE": {
 				"BUTTON": "Activer",
 				"TITLE": "Activer l’abonnement",
-				"MESSAGE": "Il commence maintenant. Une session de facturation le facture à son échéance.",
+				"MESSAGE": "Il commence maintenant. Une session de facturation le facture le moment venu.",
 				"DONE": "L’abonnement est actif."
 			},
 			"PAUSE": {
@@ -4730,12 +4730,12 @@
 		"RUNS": {
 			"TITLE": "Sessions de facturation",
 			"NEW": "Nouvelle session de facturation",
-			"HINT": "Une session facture tous les abonnements arrivés à échéance. Regardez d’abord ce qu’elle ferait, puis lancez-la.",
+			"HINT": "Une session traite tous les abonnements à facturer. Regardez d’abord ce qu’elle ferait, puis lancez-la.",
 			"PREVIEW": "Aperçu",
-			"PREVIEW_OF": "À échéance au {{ date }}",
+			"PREVIEW_OF": "À facturer au {{ date }}",
 			"SUMMARY": "À facturer ou à terminer : {{ count }}. Total : {{ totals }}.",
 			"NOTHING_TO_DO": "Rien ici ne peut être facturé pour le moment.",
-			"NOTHING_DUE": "Aucun abonnement n’est arrivé à échéance.",
+			"NOTHING_DUE": "Aucun abonnement n’est à facturer.",
 			"MORE": "Seuls les {{ count }} premiers sont affichés. Lancez une autre session pour les suivants.",
 			"START": {
 				"BUTTON": "Lancer la session",
@@ -4767,7 +4767,7 @@
 			"SUBSCRIPTION_ENDED": "L’abonnement est terminé",
 			"SUBSCRIPTION_INVOICE_OPEN": "Une facture précédente est encore ouverte",
 			"SUBSCRIPTION_ITEMS_REQUIRED": "L’abonnement n’a aucune ligne à facturer",
-			"SUBSCRIPTION_NOT_DUE": "Pas encore à échéance",
+			"SUBSCRIPTION_NOT_DUE": "Pas encore à facturer",
 			"SUBSCRIPTION_NOT_FOUND": "L’abonnement n’existe plus",
 			"SUBSCRIPTION_NOT_STARTED": "L’abonnement n’a pas commencé",
 			"SUBSCRIPTION_PAUSED": "L’abonnement est suspendu",

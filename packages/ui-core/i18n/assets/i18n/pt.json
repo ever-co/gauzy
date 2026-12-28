@@ -5133,7 +5133,7 @@
 			"DISCOUNT": "Desconto",
 			"DISCOUNT_PERCENT": "Desconto (%)",
 			"OFFERED": "Oferecido",
-			"DUE_BY": "Vence até",
+			"DUE_BY": "Cobranças pendentes até",
 			"DECISION": "O que acontece",
 			"STARTED_ON": "Início",
 			"BILLED": "Cobradas",
@@ -5159,7 +5159,7 @@
 			"ACTIVATE": {
 				"BUTTON": "Ativar",
 				"TITLE": "Ativar a assinatura",
-				"MESSAGE": "Ela começa agora. Uma rodada de cobrança a cobra no vencimento.",
+				"MESSAGE": "Ela começa agora. Uma rodada de cobrança a cobra quando chega a data.",
 				"DONE": "A assinatura está ativa."
 			},
 			"PAUSE": {
@@ -5253,12 +5253,12 @@
 		"RUNS": {
 			"TITLE": "Rodadas de cobrança",
 			"NEW": "Nova rodada de cobrança",
-			"HINT": "Uma rodada cobra todas as assinaturas vencidas. Veja primeiro o que ela faria e depois inicie.",
+			"HINT": "Uma rodada cobra todas as assinaturas com cobrança pendente. Veja primeiro o que ela faria e depois inicie.",
 			"PREVIEW": "Prévia",
-			"PREVIEW_OF": "Vencidas até {{ date }}",
+			"PREVIEW_OF": "Cobranças pendentes até {{ date }}",
 			"SUMMARY": "A cobrar ou encerrar: {{ count }}. Total: {{ totals }}.",
 			"NOTHING_TO_DO": "Nada aqui pode ser cobrado agora.",
-			"NOTHING_DUE": "Nenhuma assinatura está vencida.",
+			"NOTHING_DUE": "Nenhuma assinatura tem cobrança pendente.",
 			"MORE": "Somente as primeiras {{ count }} são mostradas. Inicie outra rodada para as demais.",
 			"START": {
 				"BUTTON": "Iniciar a rodada",
@@ -5290,7 +5290,7 @@
 			"SUBSCRIPTION_ENDED": "A assinatura terminou",
 			"SUBSCRIPTION_INVOICE_OPEN": "Uma fatura anterior ainda está em aberto",
 			"SUBSCRIPTION_ITEMS_REQUIRED": "A assinatura não tem linhas a cobrar",
-			"SUBSCRIPTION_NOT_DUE": "Ainda não venceu",
+			"SUBSCRIPTION_NOT_DUE": "Ainda não é hora de cobrar",
 			"SUBSCRIPTION_NOT_FOUND": "A assinatura não existe mais",
 			"SUBSCRIPTION_NOT_STARTED": "A assinatura não começou",
 			"SUBSCRIPTION_PAUSED": "A assinatura está pausada",

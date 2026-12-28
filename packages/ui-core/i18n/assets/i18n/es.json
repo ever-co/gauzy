@@ -4611,7 +4611,7 @@
 			"DISCOUNT": "Descuento",
 			"DISCOUNT_PERCENT": "Descuento (%)",
 			"OFFERED": "Ofrecido",
-			"DUE_BY": "Vence hasta el",
+			"DUE_BY": "Cobros pendientes hasta el",
 			"DECISION": "Qué ocurre",
 			"STARTED_ON": "Inicio",
 			"BILLED": "Cobradas",
@@ -4637,7 +4637,7 @@
 			"ACTIVATE": {
 				"BUTTON": "Activar",
 				"TITLE": "Activar la suscripción",
-				"MESSAGE": "Empieza ahora. Un proceso de cobro la cobra cuando vence.",
+				"MESSAGE": "Empieza ahora. Un proceso de cobro la cobra cuando toca.",
 				"DONE": "La suscripción está activa."
 			},
 			"PAUSE": {
@@ -4731,12 +4731,12 @@
 		"RUNS": {
 			"TITLE": "Procesos de cobro",
 			"NEW": "Nuevo proceso de cobro",
-			"HINT": "Un proceso cobra todas las suscripciones vencidas. Mire primero qué haría y luego inícielo.",
+			"HINT": "Un proceso cobra todas las suscripciones con un cobro pendiente. Mire primero qué haría y luego inícielo.",
 			"PREVIEW": "Vista previa",
-			"PREVIEW_OF": "Vencidas hasta el {{ date }}",
+			"PREVIEW_OF": "Cobros pendientes hasta el {{ date }}",
 			"SUMMARY": "Por cobrar o terminar: {{ count }}. Total: {{ totals }}.",
 			"NOTHING_TO_DO": "Aquí no se puede cobrar nada por ahora.",
-			"NOTHING_DUE": "No hay suscripciones vencidas.",
+			"NOTHING_DUE": "No hay suscripciones con un cobro pendiente.",
 			"MORE": "Solo se muestran las primeras {{ count }}. Inicie otro proceso para las demás.",
 			"START": {
 				"BUTTON": "Iniciar el proceso",
@@ -4768,7 +4768,7 @@
 			"SUBSCRIPTION_ENDED": "La suscripción ha terminado",
 			"SUBSCRIPTION_INVOICE_OPEN": "Una factura anterior sigue abierta",
 			"SUBSCRIPTION_ITEMS_REQUIRED": "La suscripción no tiene líneas que cobrar",
-			"SUBSCRIPTION_NOT_DUE": "Todavía no vence",
+			"SUBSCRIPTION_NOT_DUE": "Todavía no toca cobrarla",
 			"SUBSCRIPTION_NOT_FOUND": "La suscripción ya no existe",
 			"SUBSCRIPTION_NOT_STARTED": "La suscripción no ha empezado",
 			"SUBSCRIPTION_PAUSED": "La suscripción está en pausa",
