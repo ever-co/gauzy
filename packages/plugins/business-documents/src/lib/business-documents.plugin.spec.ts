@@ -1,15 +1,4 @@
-// The core barrel boots the whole application graph; these are the parts of it the plugin reaches. No row is written
-// here, so the platform's own entities are plain classes.
-jest.mock('@gauzy/core', () => ({
-	...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
-	...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity'),
-	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-decimal-string-transformer.pipe'),
-	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'),
-	ActivityLog: class {},
-	MikroOrmBaseEntityRepository: class {},
-	RequestContext: class {},
-	TenantOrganizationBaseEntity: class {}
-}));
+jest.mock('@gauzy/core', () => jest.requireActual('./testing/core-declarations'));
 
 import 'reflect-metadata';
 import type { Provider } from '@nestjs/common';
