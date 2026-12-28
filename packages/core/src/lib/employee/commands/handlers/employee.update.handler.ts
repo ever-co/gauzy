@@ -12,6 +12,7 @@ import { EmployeeService } from './../../employee.service';
 import { RequestContext } from './../../../core/context';
 import { ActivityLogService } from './../../../activity-log/activity-log.service';
 import { ownContactPatch } from './../../../contact/profile-contact.helper';
+import { assertNotAnotherSuperAdmin, isCallerKeptFromSuperAdmins } from './../../../user/super-admin-access';
 import {
 	employeeAgentRestrictionLocations,
 	recordAgentRestrictionAcknowledgement
@@ -149,6 +150,54 @@ function withWorkDatesAllowed(employee: IEmployee, input: EmployeeUpdateWithTrac
 }
 
 /**
+ * The two flags sign-in reads, as the record holds them once the input is saved. A changed work date decides them over
+ * the flags the input states, as the employee subscriber does: a start date, or a cleared end date, opens the record,
+ * and an end date closes it.
+ */
+function accessAfterUpdate(
+	employee: IEmployee,
+	input: EmployeeUpdateWithTracking
+): Pick<IEmployee, 'isActive' | 'isArchived'> {
+	const sendsStart = input.startedWorkOn !== undefined;
+	const sendsEnd = input.endWork !== undefined;
+	const startChanged = sendsStart && !isSameWorkDate(input.startedWorkOn, employee.startedWorkOn);
+	const endChanged = sendsEnd && !isSameWorkDate(input.endWork, employee.endWork);
+	const startsWork = startChanged && !!input.startedWorkOn;
+	const resumesWork = endChanged && input.endWork === null;
+	const opensRecord = startsWork || resumesWork;
+	const closesRecord = endChanged && !!input.endWork;
+	if (opensRecord || closesRecord) {
+		return { isActive: opensRecord, isArchived: closesRecord };
+	}
+	const { isActive = employee.isActive, isArchived = employee.isArchived } = input;
+	return { isActive, isArchived };
+}
+
+/**
+ * Refuses to switch the employee record of a Super Admin off or on where the caller may not remove it either: a person
+ * whose employee records are all inactive or archived cannot sign in. Flags and dates sent back as stored, as edit
+ * forms do, and every other field are left to the caller as before.
+ *
+ * @param employee The employee as stored, with their user's role.
+ * @param input The changes the save writes.
+ * @throws ForbiddenException When the save would switch the record of a Super Admin other than the caller.
+ */
+function assertMaySwitchRecord(employee: IEmployee, input: EmployeeUpdateWithTracking): void {
+	if (!isCallerKeptFromSuperAdmins()) {
+		return;
+	}
+	const { isActive, isArchived } = accessAfterUpdate(employee, input);
+	const switchesActive = Boolean(isActive) !== Boolean(employee.isActive);
+	const switchesArchived = Boolean(isArchived) !== Boolean(employee.isArchived);
+	if (switchesActive || switchesArchived) {
+		assertNotAnotherSuperAdmin(
+			employee.user,
+			'Only a Super Admin can switch the employee record of a Super Admin off or on.'
+		);
+	}
+}
+
+/**
  * Whether the caller may turn the employee's time tracking on or off: anyone who may edit the employee, unless their
  * organization restricts the switch to higher roles (`restrictTrackingSwitchToHigherRoles`).
  *
@@ -199,6 +248,8 @@ export class EmployeeUpdateHandler implements ICommandHandler<EmployeeUpdateComm
 		const employee: IEmployee = await this._employeeService.findOneByIdString(id, {
 			relations: { organization: { contact: true }, user: { role: true }, contact: true }
 		});
+
+		assertMaySwitchRecord(employee, input);
 
 		// A save from a screen whose tracking switch is no longer the stored one would act on a state that is gone,
 		// for example stop a timer started since: refused before anything is written (ever-co/ever-gauzy#11830)
