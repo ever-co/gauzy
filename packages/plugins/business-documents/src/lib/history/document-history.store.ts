@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { EntityManager as MikroOrmEntityManager } from '@mikro-orm/core';
 import { isBetterSqlite3, isSqlite } from '@gauzy/config';
-import { ActionTypeEnum, ActorTypeEnum, IActivityLogUpdatedValues, ID } from '@gauzy/contracts';
+import {
+	ActionTypeEnum,
+	ActorTypeEnum,
+	DOCUMENT_HISTORY_ENTITY_PREFIX,
+	IActivityLogUpdatedValues,
+	ID
+} from '@gauzy/contracts';
 import { ActivityLog, RequestContext } from '@gauzy/core';
 import { DocumentManager, isMikroOrmManager } from '../persistence/document-manager';
 import { IDocumentScope } from '../persistence/document-scope';
@@ -46,9 +52,13 @@ function parsed<TData>(data: unknown): TData {
 	return typeof data === 'string' ? JSON.parse(data) : (data as TData);
 }
 
-/** The activity rows of one document: the type key is the entity, the owner's id the entity id. */
+/**
+ * The activity rows of one document: `document.<type>` is the entity, the owner's id the entity id. The prefix keeps
+ * them out of the general activity log, and apart from the rows the platform writes for a record of the same name:
+ * MySQL compares names without case, so the type `invoice` alone would also find the rows of `Invoice`.
+ */
 function rowsOfDocument({ tenantId, organizationId, type, sourceId }: IDocumentScope) {
-	return { tenantId, organizationId, entity: type, entityId: sourceId };
+	return { tenantId, organizationId, entity: `${DOCUMENT_HISTORY_ENTITY_PREFIX}${type}`, entityId: sourceId };
 }
 
 /**
