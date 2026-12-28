@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { RolesEnum } from '@gauzy/contracts';
+import { IUser, RolesEnum } from '@gauzy/contracts';
+import { holdsProvenAddress } from '@gauzy/core';
 import { EVER_INSTANCE_ENV, EverInstanceService } from './ever-instance.service';
 import { parseInstallSource } from './install-source';
 import { boolLiteral, dialectOf, placeholder, quote, runSql, SqlDialect, toBool, toNumber } from './sql';
@@ -224,7 +225,7 @@ export class EverOperatorService {
 		const q = (name: string) => quote(d, name);
 		const { rows } = await runSql<Record<string, unknown>>(
 			this.dataSource,
-			`SELECT u.${q('id')} AS ${q('id')}, u.${q('tenantId')} AS ${q('tenantId')}, u.${q('email')} AS ${q('email')}, u.${q('emailVerifiedAt')} AS ${q('emailVerifiedAt')}, ` +
+			`SELECT u.${q('id')} AS ${q('id')}, u.${q('tenantId')} AS ${q('tenantId')}, u.${q('email')} AS ${q('email')}, u.${q('emailVerifiedAt')} AS ${q('emailVerifiedAt')}, u.${q('emailToken')} AS ${q('emailToken')}, ` +
 				`CASE WHEN ${this.usableUser(d, 'u')} THEN 1 ELSE 0 END AS ${q('usable')}, r.${q('name')} AS ${q('roleName')} ` +
 				`FROM ${q('user')} u LEFT JOIN ${q('role')} r ON r.${q('id')} = u.${q('roleId')} WHERE u.${q('id')} = ${placeholder(d, 1)}`,
 			[id]
@@ -237,7 +238,7 @@ export class EverOperatorService {
 			id: String(row['id']),
 			tenantId: row['tenantId'] ? String(row['tenantId']) : null,
 			email: typeof row['email'] === 'string' ? row['email'] : null,
-			emailVerified: row['emailVerifiedAt'] !== null && row['emailVerifiedAt'] !== undefined,
+			emailVerified: holdsProvenAddress(row as Pick<IUser, 'emailVerifiedAt' | 'emailToken'>),
 			usable: toBool(row['usable']),
 			superAdmin: row['roleName'] === RolesEnum.SUPER_ADMIN
 		};
