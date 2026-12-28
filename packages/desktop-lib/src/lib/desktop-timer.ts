@@ -8,6 +8,7 @@ import {
 } from '@gauzy/contracts';
 import { app, screen } from 'electron';
 import * as moment from 'moment';
+import { isActivityLevelMeasured } from './activity-level';
 import { DesktopActiveWindow } from './desktop-active-window';
 import { DesktopEventCounter } from '@gauzy/desktop-activity';
 import NotificationDesktop from './desktop-notifier';
@@ -91,6 +92,15 @@ export default class TimerHandler {
 	private _fallbackDeadlineAudited = false;
 	private _deferredSyncs = 0;
 	private _randomSyncPeriod: number = 1;
+	// From `startTimer` until `stopTimerIntervalPeriod`: a time slot still being built when the timer stops ends after
+	// that, and must not start the input counter again.
+	private _isTracking = false;
+	// Whether the time slot under way measures activity levels: the organization's setting as it was when the slot began.
+	private _measuresActivity = true;
+	// Since when the app activity held for the next time slot is collected, and whether the input counter counted all of
+	// that time: not when it is off, or was started or stopped since by a change of the setting.
+	private _activitiesSince = moment();
+	private _isCountedThroughout = true;
 	private readonly _activityWatchService: ActivityWatchService;
 	private readonly _userService: UserService;
 	private readonly _auditLogHandler: AuditLogHandler;
@@ -117,7 +127,9 @@ export default class TimerHandler {
 
 		await this.clearActivityEvents(knex);
 
-		this._eventCounter.start();
+		this._isTracking = true;
+		this.measureActivity(isActivityLevelMeasured());
+		this.beginCollecting(moment());
 		this._activeWindow.start();
 
 		const appSetting = LocalStore.getStore('appSetting');
@@ -155,6 +167,35 @@ export default class TimerHandler {
 			isStarted: true,
 			lastTimer
 		};
+	}
+
+	/*
+	 * Begins a time slot at `startedAt`, with the organization's activity level setting as it is now. A slot keeps the
+	 * setting it began with, so a change read while the timer runs applies from the next slot, and the timer goes on.
+	 */
+	public beginTimeSlot(startedAt = moment()): void {
+		this.timeSlotStart = startedAt;
+		const measured = isActivityLevelMeasured();
+		if (this._isTracking && measured !== this._measuresActivity) {
+			this.measureActivity(measured);
+			this._isCountedThroughout = false;
+		}
+	}
+
+	/* Counts keyboard and mouse input from now on, or stops counting it. */
+	private measureActivity(measured: boolean): void {
+		this._measuresActivity = measured;
+		if (measured) {
+			this._eventCounter.start();
+		} else {
+			this._eventCounter.stop();
+		}
+	}
+
+	/* App activity is collected anew from `since`: what was held before is in the time slots already. */
+	private beginCollecting(since: moment.Moment): void {
+		this._activitiesSince = since;
+		this._isCountedThroughout = this._measuresActivity;
 	}
 
 	/*
@@ -207,7 +248,9 @@ export default class TimerHandler {
 						timerId: this.lastTimer?.id
 					};
 
-					ActivityWatchEventManager.collectActivities(data, timeTrackerWindow);
+					ActivityWatchEventManager.collectActivities(data, timeTrackerWindow, {
+						input: this._measuresActivity
+					});
 				}
 
 				this.calculateTimeRecord();
@@ -247,7 +290,7 @@ export default class TimerHandler {
 			timeTrackerWindow.webContents.send('prepare_activities_screenshot', activities);
 			this.nextTickScreenshot();
 			console.log('Timeslot Start Time', this.timeSlotStart);
-			this.timeSlotStart = moment();
+			this.beginTimeSlot();
 		} catch (err) {
 			console.error('Error on randomScreenshotUpdate', err);
 		}
@@ -288,7 +331,7 @@ export default class TimerHandler {
 					console.log('Activities loaded');
 					timeTrackerWindow.webContents.send('prepare_activities_screenshot', activities);
 					console.log('Timeslot Start Time', this.timeSlotStart);
-					this.timeSlotStart = moment();
+					this.beginTimeSlot();
 				} catch (error) {
 					await this._auditLogHandler.timerAuditError(
 						`[startTimerIntervalPeriod] Failed to collect activities/screenshot for timer (id: ${this.lastTimer ? this.lastTimer.id : null}): ${error?.message ?? error}`
@@ -326,6 +369,7 @@ export default class TimerHandler {
 	 */
 	async stopTimerIntervalPeriod() {
 		try {
+			this._isTracking = false;
 			this._eventCounter.stop();
 
 			if (this._activeWindow?.active) await this._activeWindow.stop();
@@ -490,6 +534,7 @@ export default class TimerHandler {
 		console.log('Take Screenshot Activities Start:', lastTimeSlot);
 
 		const now = moment();
+		const measuresActivity = this._measuresActivity;
 		const nowUtcFormat = now.utc().format();
 		const start = lastTimeSlot.utc().format();
 		const startedAt = now.utc().toDate();
@@ -514,25 +559,10 @@ export default class TimerHandler {
 		const durationNow = now.diff(moment(lastTimeSlot), 'seconds');
 		console.log('Duration Now:', durationNow);
 
-		const activityWatch = await this._activityWatchService.activityPercentage(lastTimerId);
-
-		const activityPercentages = {
-			keyboard: Math.round(
-				(this._activityWatchService.isConnected
-					? activityWatch.keyboardPercentage
-					: this._eventCounter.keyboardPercentage) * durationNow
-			),
-			mouse: Math.round(
-				(this._activityWatchService.isConnected
-					? activityWatch.mousePercentage
-					: this._eventCounter.mousePercentage) * durationNow
-			),
-			system: Math.round(
-				(this._activityWatchService.isConnected
-					? activityWatch.systemPercentage
-					: this._eventCounter.systemPercentage) * durationNow
-			)
-		};
+		// A slot that measures no activity levels carries none, from the input counter or from ActivityWatch, and says so
+		const activityPercentages = measuresActivity
+			? await this.activityLevels(lastTimerId, durationNow)
+			: { activityMeasured: false };
 
 		let preparedActivities = null;
 
@@ -615,9 +645,16 @@ export default class TimerHandler {
 				break;
 		}
 
-		if (this._eventCounter.intervalDuration >= updatePeriod) {
+		// The input counter also counts how long the activity held here was collected for. Without it the clock tells, so
+		// the app activity of a full slot is reset all the same and does not come back in the next one.
+		const collectedFor = this._isCountedThroughout
+			? this._eventCounter.intervalDuration
+			: Math.round(now.diff(this._activitiesSince, 'seconds', true));
+
+		if (collectedFor >= updatePeriod) {
 			console.log('Resetting Event Counter');
 			this._eventCounter.reset();
+			this.beginCollecting(now);
 			console.log('Event Counter Reset');
 
 			await this.clearActivityEvents(knex);
@@ -627,6 +664,23 @@ export default class TimerHandler {
 		}
 
 		return preparedActivities;
+	}
+
+	/* The seconds of the time slot with keyboard, mouse and overall activity, from ActivityWatch or the input counter. */
+	private async activityLevels(
+		timerId: number,
+		duration: number
+	): Promise<{ keyboard: number; mouse: number; system: number }> {
+		const activityWatch = await this._activityWatchService.activityPercentage(timerId);
+		const { keyboardPercentage, mousePercentage, systemPercentage } = this._activityWatchService.isConnected
+			? activityWatch
+			: this._eventCounter;
+
+		return {
+			keyboard: Math.round(keyboardPercentage * duration),
+			mouse: Math.round(mousePercentage * duration),
+			system: Math.round(systemPercentage * duration)
+		};
 	}
 
 	async stopTimer(setupWindow, timeTrackerWindow, knex, quitApp) {

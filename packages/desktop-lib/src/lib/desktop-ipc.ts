@@ -1571,7 +1571,7 @@ export function ipcTimer(
 			LocalStore.updateConfigProject(config);
 
 			// Update last timeslot moment
-			getTimerHandler().timeSlotStart = moment(startedAt);
+			getTimerHandler().beginTimeSlot(moment(startedAt));
 
 			// Update timer with new config
 			await getTimerService().update(new Timer({ id: timerId, description, startedAt, ...config }));

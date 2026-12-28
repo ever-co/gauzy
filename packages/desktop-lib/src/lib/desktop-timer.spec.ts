@@ -22,12 +22,16 @@ import * as path from 'path';
 
 let userData = '';
 let appSetting: Record<string, any> = {};
+/** What the timer window last sent with `update_timer_auth_config`. */
+let auth: Record<string, unknown> = {};
 
 jest.mock(
 	'electron',
 	() => ({
 		app: { getPath: () => userData, getName: () => 'gauzy-test', getVersion: () => '1.0.0' },
-		screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1920, height: 1080 } }) }
+		screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1920, height: 1080 } }) },
+		// Somebody is using the computer all the time
+		powerMonitor: { getSystemIdleTime: () => 0 }
 	}),
 	{ virtual: true }
 );
@@ -51,6 +55,7 @@ jest.mock('./desktop-store', () => ({
 	LocalStore: {
 		getStore: (key: string) => {
 			if (key === 'appSetting') return appSetting;
+			if (key === 'auth') return auth;
 			if (key === 'project') return { aw: { host: 'http://localhost:5600', isAw: true } };
 			return {};
 		},
@@ -103,6 +108,7 @@ jest.mock('./desktop-screenshot', () => ({
 jest.mock('./desktop-wakatime', () => ({ metaData: { getActivity: jest.fn(async () => []), removeActivity: jest.fn() } }));
 
 /** Stands in for the ActivityWatch event tables: saved by queue jobs, read and reset when a time slot is built. */
+const collectActivities = jest.fn();
 const activityTable = {
 	rows: [] as Array<{ eventId: number; timerId: number; table?: string }>,
 	held: null as Promise<void> | null
@@ -131,7 +137,7 @@ jest.mock('./integrations', () => {
 		ActivityWatchChromeService: service('chrome_events'),
 		ActivityWatchFirefoxService: service('firefox_events'),
 		ActivityWatchEdgeService: service('edge_events'),
-		ActivityWatchEventManager: { collectActivities: jest.fn() },
+		ActivityWatchEventManager: { collectActivities: (...args: unknown[]) => collectActivities(...args) },
 		ActivityWatchService: class {
 			isConnected = true;
 			clearAllEvents = jest.fn(async () => {
@@ -253,6 +259,7 @@ describe('TimerHandler', () => {
 	beforeEach(() => {
 		userData = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-timer-'));
 		appSetting = {};
+		auth = {};
 		offlineMode.enabled = false;
 		timerService = fakeTimerService();
 		activityTable.rows = [];
@@ -270,6 +277,7 @@ describe('TimerHandler', () => {
 		audit.timerAuditInfo.mockClear();
 		audit.timerAuditError.mockClear();
 		window.webContents.send.mockClear();
+		collectActivities.mockClear();
 		jest.spyOn(console, 'log').mockImplementation(() => undefined);
 		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 	});
@@ -796,6 +804,149 @@ describe('TimerHandler', () => {
 			screenshots.allowed = true;
 			expect((await timeSlot('ElectronDesktopCapturer')).allowScreenshotCapture).toBe(true);
 			expect(screenshots.getScreenshot).not.toHaveBeenCalled();
+		});
+	});
+
+	/** The organization's activity level setting: whether keyboard and mouse input is counted while the timer runs. */
+	describe('activity levels', () => {
+		const PERIOD = 60;
+		const { DesktopEventCounter } = jest.requireActual('@gauzy/desktop-activity');
+
+		/** A running timer with the real input counter, a time slot every minute and one window event per slot. */
+		const startedTimer = async () => {
+			jest.useFakeTimers();
+			appSetting = { SCREENSHOTS_ENGINE_METHOD: 'ElectronDesktopCapturer', timer: { updatePeriod: PERIOD / 60 } };
+			const handler = newHandler();
+			const internals = handler as any;
+			internals._eventCounter = new DesktopEventCounter();
+			internals._activityWatchService.isConnected = false;
+			const counter = {
+				start: jest.spyOn(internals._eventCounter, 'start'),
+				stop: jest.spyOn(internals._eventCounter, 'stop')
+			};
+			jest.spyOn(handler, 'createTimer').mockImplementation(async () => {
+				handler.lastTimer = { id: 7 };
+			});
+			await handler.startTimer(null, knex, window, null);
+			return { handler, counter, activityWatch: internals._activityWatchService };
+		};
+		const slots = (): any[] =>
+			window.webContents.send.mock.calls
+				.filter(([channel]) => channel === 'prepare_activities_screenshot')
+				.map(([, slot]) => slot);
+		/** Lets the time slot under way run to its end, with `eventId` seen in the active window. */
+		const nextSlot = async (handler: TimerHandler, eventId = 1) => {
+			await handler.processWithQueue('gauzy-queue', windowEvents(7, eventId), knex);
+			await jest.advanceTimersByTimeAsync(PERIOD * 1_000);
+			return slots().at(-1);
+		};
+		const COUNTS = { keyboard: 0, mouse: 0, system: PERIOD };
+
+		it.each([
+			['was never read', {}],
+			['is on', { measureActivityLevel: true }]
+		])('counts input as before when the setting %s', async (_label, stored) => {
+			auth = stored;
+			const { handler, counter } = await startedTimer();
+
+			const slot = await nextSlot(handler);
+
+			expect(counter.start).toHaveBeenCalledTimes(1);
+			expect(slot).toMatchObject({ ...COUNTS, duration: PERIOD, activities: [{ eventId: 1 }] });
+			expect(slot).not.toHaveProperty('activityMeasured');
+		});
+
+		it('starts no input counter and sends no counts when the organization does not measure them', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler, counter } = await startedTimer();
+
+			const slot = await nextSlot(handler);
+
+			expect(counter.start).not.toHaveBeenCalled();
+			expect(slot).toMatchObject({ activityMeasured: false, duration: PERIOD, activities: [{ eventId: 1 }] });
+			for (const count of Object.keys(COUNTS)) {
+				expect(slot).not.toHaveProperty(count);
+			}
+		});
+
+		it('takes no counts from ActivityWatch either, and does not ask it when the keyboard or mouse was in use', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler, activityWatch } = await startedTimer();
+			activityWatch.isConnected = true;
+			activityWatch.activityPercentage.mockResolvedValue({
+				keyboardPercentage: 1,
+				mousePercentage: 1,
+				systemPercentage: 1
+			});
+
+			const slot = await nextSlot(handler);
+
+			expect(activityWatch.activityPercentage).not.toHaveBeenCalled();
+			expect(slot).not.toHaveProperty('system');
+			expect(collectActivities).toHaveBeenCalledTimes(PERIOD);
+			expect(collectActivities).toHaveBeenLastCalledWith(expect.anything(), window, { input: false });
+		});
+
+		it('sends the app activity of a time slot once, with or without counts', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler } = await startedTimer();
+
+			expect((await nextSlot(handler, 1)).activities).toEqual([{ eventId: 1 }]);
+			expect((await nextSlot(handler, 2)).activities).toEqual([{ eventId: 2 }]);
+			auth = { measureActivityLevel: true };
+			expect((await nextSlot(handler, 3)).activities).toEqual([{ eventId: 3 }]);
+			expect((await nextSlot(handler, 4)).activities).toEqual([{ eventId: 4 }]);
+			expect((await nextSlot(handler, 5)).activities).toEqual([{ eventId: 5 }]);
+		});
+
+		it('applies a change from the next time slot, both ways, with the timer still running', async () => {
+			auth = { measureActivityLevel: true };
+			const { handler, counter } = await startedTimer();
+			const stopped = jest.spyOn(handler, 'stopTimerIntervalPeriod');
+
+			await jest.advanceTimersByTimeAsync((PERIOD / 2) * 1_000);
+			auth = { measureActivityLevel: false };
+			await jest.advanceTimersByTimeAsync((PERIOD / 2) * 1_000);
+			// The slot under way keeps the setting it began with
+			expect(slots()).toEqual([expect.objectContaining(COUNTS)]);
+			expect(counter.stop).toHaveBeenCalledTimes(1);
+
+			await jest.advanceTimersByTimeAsync((PERIOD / 2) * 1_000);
+			auth = { measureActivityLevel: true };
+			await jest.advanceTimersByTimeAsync((PERIOD / 2) * 1_000);
+			expect(slots()).toHaveLength(2);
+			expect(slots().at(-1)).toMatchObject({ activityMeasured: false, duration: PERIOD });
+			expect(slots().at(-1)).not.toHaveProperty('system');
+			expect(counter.start).toHaveBeenCalledTimes(2);
+
+			await jest.advanceTimersByTimeAsync(PERIOD * 1_000);
+			expect(slots()).toHaveLength(3);
+			expect(slots().at(-1)).toMatchObject(COUNTS);
+			expect(stopped).not.toHaveBeenCalled();
+		});
+
+		it('applies a change to the time slot that begins when the timer switches to another task', async () => {
+			auth = { measureActivityLevel: true };
+			const { handler, counter } = await startedTimer();
+			const switchedAt = moment();
+
+			auth = { measureActivityLevel: false };
+			handler.beginTimeSlot(switchedAt);
+
+			expect(handler.timeSlotStart).toBe(switchedAt);
+			expect(counter.stop).toHaveBeenCalledTimes(1);
+			expect(await nextSlot(handler)).toMatchObject({ activityMeasured: false });
+		});
+
+		it('does not start the counter again when a time slot ends after the timer stopped', async () => {
+			auth = { measureActivityLevel: false };
+			const { handler, counter } = await startedTimer();
+			auth = { measureActivityLevel: true };
+
+			await handler.stopTimerIntervalPeriod();
+			handler.beginTimeSlot();
+
+			expect(counter.start).not.toHaveBeenCalled();
 		});
 	});
 
