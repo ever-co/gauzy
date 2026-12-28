@@ -6,7 +6,7 @@
 **Feature ID**: `custom-fields-and-forms`
 **Plan**: `./plan.md`
 **Status**: `Draft`
-**Last updated**: 2026-11-23
+**Last updated**: 2026-12-28
 
 ---
 
@@ -24,9 +24,12 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/record-type.model.ts`, `custom-field.model.ts` (enums, definitions,
+- [x] **T1**. Contracts `packages/contracts/src/lib/record-type.model.ts`, `custom-field.model.ts` (enums, definitions,
   overrides, rules, layouts, actions, values, record types, access, templates, ports, error codes) and
-  `formula.model.ts`; export from `packages/contracts/src/index.ts`. Test: contract compile spec.
+  `formula.model.ts`; export from `packages/contracts/src/index.ts`. Test: contract compile spec. (changed 2026-12-28:
+  the syntax tree, types and errors of the formula language are declared in `formula.model.ts` and the engine in utils
+  uses them as types only, so it still loads nothing but its own files; a definition's switches are its `behavior`; the
+  values of `RuleOwnerType` come with T6)
 - [x] **T2**. Core record type registry `packages/core/src/lib/record-type/` (`record-type.registry.ts` with
   `registerRecordTypes`, `RecordTypeRegistry`, `RECORD_TYPE_SOURCE` binding, the `recordType.<key>` setting family) and
   `core-record-types.ts` keyed by `BaseEntityEnum`, reading permissions from the comment parent access policies, standard
@@ -38,14 +41,16 @@
   `type-checker.ts`, `evaluator.ts` with `BigInt` decimals, `functions.ts` catalogue, step budget) and the isomorphic
   condition evaluator `condition-evaluator.ts`. Test: unit specs per function and operator; conformance spec
   `formula.conformance.spec.ts` replaying `packages/core/src/lib/rule/rule.evaluator.spec.ts` cases. (PR #12234, e4452ac132; changed 2026-11-29: the `MATCHES` pattern safety analysis moved from `core/rule` to `packages/utils/src/lib/pattern-safety.ts` with core re-exports, so the browser screens patterns as the server does; the syntax tree and value types are in utils, which T1 reuses)
-- [ ] **T4**. Plugin scaffold `packages/plugins/custom-fields` (package, project, tsconfig, jest, eslint),
+- [x] **T4**. Plugin scaffold `packages/plugins/custom-fields` (package, project, tsconfig, jest, eslint),
   `cf/custom-fields-enabled.ts` (exact `true`), path mapping, `.env.sample`; `cf/custom-fields.features.ts`
   (`FEATURE_CUSTOM_FIELDS`, `FEATURE_CUSTOM_RECORD_TYPES` default off); `cf/custom-fields.permissions.ts` (eight values
   with `defaultFor`).
   Test: flag and contribution specs.
-- [ ] **T5**. Plugin migration set `cf/database/custom-fields-migrations.ts` and folder `cf/database/migrations/` on the
+- [x] **T5**. Plugin migration set `cf/database/custom-fields-migrations.ts` and folder `cf/database/migrations/` on the
   shared core migration helpers (`@gauzy/core`, `procurement` T4), no copy in the plugin.
   Test: an empty migration run on SQLite. Migration timestamps: `1791000030100` to `1791000030199` (`packages/plugins/custom-fields`).
+  (changed 2026-12-28: the set starts with `1791000030190-SeedCustomFieldsFeatures`, the catalogue rows of both features
+  for an existing installation, through the new core helper `seedDefaultOffFeatures`)
 - [ ] **T6**. Entities `cf/entities/custom-field-definition.entity.ts`, `custom-field-override.entity.ts` and
   `custom-field-rule.entity.ts` (conditions as core `rule` rows with the new `RuleOwnerType` values in
   `packages/contracts/src/lib/rule.model.ts`) + MikroORM repositories
@@ -64,10 +69,13 @@
 - [ ] **T10** (parallel). Entities `cf/entities/record-template.entity.ts` and `customization-package-import.entity.ts`
   with their repositories; migrations `cf/database/migrations/1791000030140-CreateRecordTemplateTables.ts`,
   `cf/database/migrations/1791000030150-CreateCustomizationAuditTables.ts`. Test: migration specs.
-- [ ] **T11**. Default role grants through the permission contributions' `defaultFor` (no migration);
+- [x] **T11**. Default role grants through the permission contributions' `defaultFor` (no migration);
   `cf/custom-fields.plugin.ts` and `cf/custom-fields.module.ts` registering entities, migrations, permissions, features;
   `apps/api/src/plugins.ts` entry behind the flag; `CustomFieldsSchedulePlugin` (`cf/schedule/custom-fields-schedule.plugin.ts`)
   in `apps/worker/src/plugins.ts`. Test: plugin list specs of API and worker (absent when the flag is off).
+  (changed 2026-12-28: the worker loads only plugins that own a schedule or a queue, so `CustomFieldsSchedulePlugin` and
+  its entry in the worker's list come with the first schedule, T44; entities are registered with T6 to T10; an existing
+  tenant gets the default grants from the grant step that ships with the first route reading a permission, T12)
 - [x] **T62**. Dynamic-field hook in core `packages/core/src/lib/api/` (`registerDynamicQueryFields(prefix, resolver)` read
   by the filter parser, the sort parser and the query translator), no dependency on this plugin or its flag. Files:
   `packages/core/src/lib/api/dynamic-query-fields.ts`, `packages/core/src/lib/api/filter-parser.ts`,
@@ -291,7 +299,9 @@
   within a minute, newer value never overwritten).
 - [ ] **T44**. Roll-up fields: source relations from the registry, dirty capture after commit, aggregate queries,
   nightly `custom-fields.rollup.reconcile`. Files: `cf/computed/rollup.service.ts`, `cf/computed/rollup-dirty.capture.ts`,
-  `cf/schedule/custom-fields-rollup-reconcile.scheduler.ts`. Test: specs per aggregate; drift repaired by the reconcile.
+  `cf/schedule/custom-fields-rollup-reconcile.scheduler.ts`, `cf/schedule/custom-fields-schedule.plugin.ts` and its entry
+  in `apps/worker/src/plugins.ts` (from T11). Test: specs per aggregate; drift repaired by the reconcile; plugin list spec
+  of the worker (absent when the flag is off).
 - [ ] **T45**. Tracked-time roll-ups (hours and cost over periods, rate source port). Files:
   `cf/computed/tracked-time-rollup.ts`, `cf/computed/rate-source.port.ts`. Test: spec with time logs.
 - [ ] **T46**. Field health view and computed-field errors. Files: `cf/definitions/field-health.service.ts`,
