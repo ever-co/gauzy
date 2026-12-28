@@ -1,7 +1,11 @@
 import 'reflect-metadata';
 
-/** Options the upload interceptor handed to `FileStorage.storage()` when the controller was defined. */
+/** Options the upload interceptor handed to `FileStorage.storage()`, with the tenant they were asked for. */
 const mockStorageOptions: any[] = [];
+/** Where the interceptor stored each upload. */
+const mockStoredIn: string[] = [];
+/** The tenant of the current request; empty while the application starts. */
+let mockTenant = '';
 
 jest.mock('../../shared/guards', () => ({
 	PermissionGuard: class PermissionGuard {},
@@ -12,12 +16,22 @@ jest.mock('../../core/context', () => ({
 	RequestContext: { currentTenantId: () => 'a0000000-0000-4000-8000-00000000000a' }
 }));
 jest.mock('../../core/file-storage', () => ({
-	archiveUploadFileFilter: jest.fn(),
+	archiveUploadFileFilter: (_request: unknown, _file: unknown, accept: (error: unknown, take: boolean) => void) => {
+		accept(null, true);
+	},
 	UploadedFileStorage: () => () => undefined,
 	FileStorage: class FileStorage {
 		storage(options: unknown) {
 			mockStorageOptions.push(options);
-			return {};
+			const storage = `storage of ${mockTenant || 'the installation'}`;
+			return {
+				_handleFile: (_request: unknown, file: any, callback: (error: unknown, info?: unknown) => void) => {
+					mockStoredIn.push(storage);
+					file.stream.on('end', () => callback(null, {}));
+					file.stream.resume();
+				},
+				_removeFile: (_request: unknown, _file: unknown, callback: (error: unknown) => void) => callback(null)
+			};
 		}
 	}
 }));
@@ -32,6 +46,10 @@ jest.mock('./import-archive-file-name', () => ({
 }));
 
 import { ImportStatusEnum, ImportTypeEnum } from '@gauzy/contracts';
+import { ExecutionContext, NestInterceptor } from '@nestjs/common';
+import { INTERCEPTORS_METADATA } from '@nestjs/common/constants';
+import { Readable } from 'node:stream';
+import { of } from 'rxjs';
 import { ImportController } from './import.controller';
 
 const EXTRACT_PATH = '/tmp/gauzy-import-abc123';
@@ -53,7 +71,37 @@ describe('ImportController', () => {
 
 	const file = { key: KEY, originalname: 'archive.zip', size: 2048 } as any;
 
-	it('stores the upload under an unguessable, unserved name instead of the provider default', () => {
+	/** Sends an archive through the upload interceptor of the route, as a request of the tenant. */
+	async function upload(tenant: string): Promise<void> {
+		mockTenant = tenant;
+		const boundary = 'archive-boundary';
+		const headers = 'Content-Disposition: form-data; name="file"; filename="archive.zip"\r\n';
+		const request: any = Readable.from([Buffer.from(`--${boundary}\r\n${headers}\r\nPK\r\n--${boundary}--\r\n`)]);
+		request.headers = {
+			'content-type': `multipart/form-data; boundary=${boundary}`,
+			'transfer-encoding': 'chunked'
+		};
+		const context = {
+			switchToHttp: () => ({ getRequest: () => request, getResponse: () => ({}) })
+		} as unknown as ExecutionContext;
+		const [Interceptor] = Reflect.getMetadata(INTERCEPTORS_METADATA, ImportController.prototype.parse);
+		await (new Interceptor() as NestInterceptor).intercept(context, { handle: () => of(undefined) });
+	}
+
+	beforeEach(() => {
+		mockStoredIn.length = 0;
+	});
+
+	it('stores each upload in the storage of its tenant, where the import reads it', async () => {
+		await upload('tenant-a');
+		await upload('tenant-b');
+
+		expect(mockStoredIn).toEqual(['storage of tenant-a', 'storage of tenant-b']);
+	});
+
+	it('stores the upload under an unguessable, unserved name instead of the provider default', async () => {
+		await upload('tenant-a');
+
 		// The default `import-<unix-seconds>-<0..999>.zip` under `/public/import/` is enumerable.
 		const [options] = mockStorageOptions;
 		expect(options.dest).toBe('import');
