@@ -140,7 +140,7 @@ async function createCoreFixture(dataSource: DataSource): Promise<void> {
 		`CREATE TABLE "role_permission" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "roleId" varchar, "permission" varchar, "enabled" boolean, "createdByUserId" varchar, "updatedByUserId" varchar, "deletedAt" datetime)`
 	);
 	await dataSource.query(
-		`CREATE TABLE "user_organization" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "organizationId" varchar, "userId" varchar, "isActive" boolean DEFAULT (1), "deletedAt" datetime)`
+		`CREATE TABLE "user_organization" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "organizationId" varchar, "userId" varchar, "isActive" boolean DEFAULT (1), "isArchived" boolean DEFAULT (0), "deletedAt" datetime)`
 	);
 	await dataSource.query(`INSERT INTO "tenant" ("id") VALUES (?), (?)`, [TENANT, OTHER_TENANT]);
 	await dataSource.query(`INSERT INTO "organization" ("id", "tenantId") VALUES (?, ?), (?, ?), (?, ?)`, [
@@ -381,6 +381,10 @@ describe('Inbox on SQLite', () => {
 			// A question addressed to Ada personally stays hers, also when it names a mailbox.
 			await expect(service.get(personal.item.id as string)).rejects.toBeInstanceOf(NotFoundException);
 			await expect(service.get(linkedQuestion.item.id as string)).rejects.toBeInstanceOf(NotFoundException);
+			// Nor once the membership is archived.
+			await dataSource.query(`UPDATE "user_organization" SET "isArchived" = 1 WHERE "userId" = ?`, [BOB]);
+			await expect(service.get(shared.item.id as string)).rejects.toBeInstanceOf(NotFoundException);
+			await dataSource.query(`UPDATE "user_organization" SET "isArchived" = 0 WHERE "userId" = ?`, [BOB]);
 
 			// Without the permission, not even the mailbox item.
 			as(BOB);

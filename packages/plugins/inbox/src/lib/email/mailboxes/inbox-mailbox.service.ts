@@ -187,6 +187,7 @@ export class InboxMailboxService implements IInboundAddressNamespace {
 						.where('uo.tenantId = :tenantId', { tenantId })
 						.andWhere('uo.userId = :userId', { userId })
 						.andWhere('uo.isActive = :active', { active: true })
+						.andWhere('(uo.isArchived IS NULL OR uo.isArchived = :archived)', { archived: false })
 						.getRawMany<{ organizationId: ID }>()
 				).map((row) => row.organizationId)
 			: [];
@@ -507,6 +508,7 @@ export class InboxMailboxService implements IInboundAddressNamespace {
 							.andWhere('uo.organizationId = :organizationId', { organizationId: row.organizationId })
 							.andWhere('uo.userId IN (:...ids)', { ids })
 							.andWhere('uo.isActive = :active', { active: true })
+							.andWhere('(uo.isArchived IS NULL OR uo.isArchived = :archived)', { archived: false })
 							.getRawMany<{ userId: ID }>()
 					).map((entry) => entry.userId)
 		);

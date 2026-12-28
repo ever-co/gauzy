@@ -717,6 +717,25 @@ describe('Mailbox management on SQLite', () => {
 			);
 		});
 
+		it('counts nobody whose membership of the organization is archived', async () => {
+			const support = await service.create({
+				ownerType: InboxMailboxOwnerTypeEnum.ORGANIZATION,
+				localPart: 'support'
+			});
+			await service.setMembers(support.id as string, [{ userId: ADA }, { userId: BOB }]);
+			await dataSource.query(`UPDATE "user_organization" SET "isArchived" = 1 WHERE "userId" = ?`, [BOB]);
+
+			const mailbox = await dataSource
+				.getRepository(InboxMailbox)
+				.findOneByOrFail({ id: support.id as string });
+			const recipients = await new InboxMailboxAccessService(dataSource).recipientsOf(mailbox);
+			expect(recipients).toContain(ADA);
+			expect(recipients).not.toContain(BOB);
+			await expect(service.setMembers(support.id as string, [{ userId: BOB }])).rejects.toBeInstanceOf(
+				BadRequestException
+			);
+		});
+
 		it('rotates a relay secret: answered once, stored as a digest', async () => {
 			const support = await service.create({
 				ownerType: InboxMailboxOwnerTypeEnum.ORGANIZATION,
