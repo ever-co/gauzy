@@ -564,6 +564,16 @@ describe('PickListLineService — recording a pick (doc 09 §14.5, INV-21)', () 
 		expect(fixture.capability.movements).toEqual([]);
 	});
 
+	it('refuses a negative pick, which would write off more than the line asks for', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantityRequested: '5.000000' })] });
+
+		await expect(fixture.service.recordPick('line-1', { pickedQuantity: '-100' })).rejects.toThrow(
+			/cannot record a negative quantity/
+		);
+		expect(fixture.store('line-1')).toMatchObject({ status: PickListLineStatus.PENDING });
+		expect(fixture.capability.movements).toEqual([]);
+	});
+
 	it('conserves the request over a range of picks: what was taken plus what was short is what was asked for', async () => {
 		// The arithmetic the whole picking flow rests on (INV-21), and the one the package validation
 		// downstream reads.

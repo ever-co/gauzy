@@ -238,6 +238,10 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 		const picked = toQuantityUnits(input.pickedQuantity);
 		const requested = toQuantityUnits(line.quantityRequested);
 
+		if (picked < 0n) {
+			throw new BadRequestException('A pick cannot record a negative quantity.');
+		}
+
 		if (picked > requested) {
 			throw new BadRequestException(
 				`PICK_OVER_QUANTITY: ${fromQuantityUnits(picked)} was recorded against a line that asks for ${fromQuantityUnits(requested)}.`
