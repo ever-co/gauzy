@@ -104,6 +104,7 @@ export * from './lib/favorite.model';
 export * from './lib/fulfillment.model';
 export * from './lib/feature.model';
 export * from './lib/file-provider';
+export * from './lib/fixed-asset.model';
 export * from './lib/geo-location.model';
 export * from './lib/github.model';
 export * from './lib/github-sync-label';
