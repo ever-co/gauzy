@@ -72,8 +72,8 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 
 /**
  * The left pane, laid out as chat apps do: the workspace header with its compose actions, a "Jump to…" filter
- * (Ctrl/⌘+K), Unreads, Threads and the message search, then the sections (favourites, the channels by category, the direct messages)
- * with an add button each. Every section collapses (its header then counts its unread conversations). Channels and
+ * (Ctrl/⌘+K), Unreads, Threads and the message search, then the sections (favourites, the channels by category, the
+ * direct messages) with an add button each. Every section collapses (its header then counts its unread conversations). Channels and
  * Direct messages always open expanded when the page loads; for favourites and channel categories, which are
  * collapsed is remembered per browser. Alt+↑ / Alt+↓ moves to the previous / next conversation. A conversation's row
  * has a menu with my notification level for it, the same setting as in the conversation's header.
