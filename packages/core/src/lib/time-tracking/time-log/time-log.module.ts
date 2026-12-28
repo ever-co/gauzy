@@ -17,6 +17,7 @@ import { TimeLog } from './time-log.entity';
 import { TimeLogController } from './time-log.controller';
 import { TimeLogService } from './time-log.service';
 import { TimeLogHistoryService } from './time-log-history.service';
+import { TimeLogProjectMismatchService } from './time-log-project-mismatch.service';
 import { TimeLogResolver } from './time-log.resolver';
 import { TimeSlotModule } from './../time-slot/time-slot.module';
 import { TypeOrmTimeLogRepository } from './repository/type-orm-time-log.repository';
@@ -46,6 +47,7 @@ import { TimeLogFactsService } from './time-log-facts.service';
 	providers: [
 		TimeLogService,
 		TimeLogHistoryService,
+		TimeLogProjectMismatchService,
 		// The GraphQL view of the same resource: declared here because a resolver can only inject
 		// services its own module can reach, and this module is what reaches them — the service every
 		// field calls, and the command bus the conflict read and the three writes dispatch through.
