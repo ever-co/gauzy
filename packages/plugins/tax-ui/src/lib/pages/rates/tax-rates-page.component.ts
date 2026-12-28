@@ -12,6 +12,7 @@ import { ITaxScope } from '../../services/tax-api.service';
 import { TaxPlacesService } from '../../services/tax-places.service';
 import {
 	clashes,
+	ITaxPartDraft,
 	ITaxRateDraft,
 	partsInput,
 	rateDraft,
@@ -72,9 +73,6 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 		);
 	});
 
-	/** The rate and its parts as they stand in the API: an edit writes what differs from them. */
-	private stored = rateDraft();
-
 	protected read(scope: ITaxScope): Observable<ITaxRate[]> {
 		this.places.load();
 		return forkJoin({
@@ -92,41 +90,39 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 
 	protected draftOf(rate?: ITaxRate): Observable<ITaxRateDraft> {
 		const parts$ = rate ? this.api.parts(rate.id as ID) : of([]);
-		return parts$.pipe(map((parts) => (this.stored = rateDraft(rate, parts))));
+		return parts$.pipe(map((parts) => rateDraft(rate, parts)));
 	}
 
 	/**
 	 * A rate and its parts are two requests, and the API checks one against the other: a rate that becomes a fixed one
 	 * needs its fixed part first, a rate that stops being one lets go of it after.
 	 */
-	protected write(draft: ITaxRateDraft): Observable<unknown> {
-		if (!draft.id) return this.create(draft);
+	protected write(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
+		if (!draft.id) return this.create(draft, scope);
 		const { id } = draft;
+		const { parts, ...rate } = draft;
 		const before = this.stored;
-		const rate$ = this.amend(id, rateInput(before), rateInput(draft)).pipe(
-			tap(() => (this.stored = { ...draft, parts: this.stored.parts }))
+		const rate$ = this.amend(id, scope, rateInput(before), rateInput(draft)).pipe(
+			tap(() => this.noteWritten(scope, rate))
 		);
-		const parts$ = samePartsInput(before.parts, draft.parts) ? EMPTY : this.writeParts(id, draft);
+		const parts$ = samePartsInput(before.parts, parts) ? EMPTY : this.writeParts(id, parts, scope);
 		const becomesFixed = draft.amountType === 'FIXED' && before.amountType !== 'FIXED';
 		return becomesFixed ? concat(parts$, rate$) : concat(rate$, parts$);
 	}
 
-	/** Once the rate exists the editor is about that rate, so a save repeated after its parts were refused edits it. */
-	private create(draft: ITaxRateDraft): Observable<unknown> {
-		return this.resource.create(this.scope, statedMembers(rateInput(draft))).pipe(
+	private create(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
+		return this.resource.create(scope, statedMembers(rateInput(draft))).pipe(
 			concatMap((created) => {
 				const id = created.id as ID;
-				this.stored = { ...draft, id, parts: [] };
-				if (!draft.parts.length) return of(created);
-				this.editing.set({ ...draft, id });
-				return this.writeParts(id, draft);
+				this.noteCreated(scope, { ...draft, id }, { ...draft, id, parts: [] });
+				return draft.parts.length ? this.writeParts(id, draft.parts, scope) : of(created);
 			})
 		);
 	}
 
-	private writeParts(id: ID, { parts }: ITaxRateDraft): Observable<unknown> {
-		return defer(() => this.api.setParts(id, this.scope, partsInput(parts))).pipe(
-			tap(() => (this.stored = { ...this.stored, parts }))
+	private writeParts(id: ID, parts: ITaxPartDraft[], scope: ITaxScope): Observable<unknown> {
+		return defer(() => this.api.setParts(id, scope, partsInput(parts))).pipe(
+			tap(() => this.noteWritten(scope, { parts }))
 		);
 	}
 

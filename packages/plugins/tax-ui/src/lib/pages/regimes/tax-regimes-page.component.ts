@@ -51,9 +51,6 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 		return names;
 	});
 
-	/** The regime and its rates as they stand in the API: an edit writes what differs from them. */
-	private stored = regimeDraft();
-
 	protected read(scope: ITaxScope): Observable<ITaxRegime[]> {
 		this.places.load();
 		return forkJoin({
@@ -72,37 +69,34 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 				const live = new Set(this.rates().map(({ id }) => id));
 				// Without the permission to read rates every member is kept as it is, unnamed.
 				const ids = members.map(({ taxRateId }) => taxRateId).filter((id) => !live.size || live.has(id));
-				return (this.stored = regimeDraft(regime, ids));
+				return regimeDraft(regime, ids);
 			})
 		);
 	}
 
-	protected write(draft: ITaxRegimeDraft): Observable<unknown> {
-		if (!draft.id) return this.create(draft);
+	protected write(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
+		if (!draft.id) return this.create(draft, scope);
 		const { id } = draft;
+		const { rateIds, ...regime } = draft;
 		const before = this.stored;
-		const regime$ = this.amend(id, regimeInput(before), regimeInput(draft)).pipe(
-			tap(() => (this.stored = { ...draft, rateIds: this.stored.rateIds }))
+		const regime$ = this.amend(id, scope, regimeInput(before), regimeInput(draft)).pipe(
+			tap(() => this.noteWritten(scope, regime))
 		);
-		return concat(regime$, sameIds(before.rateIds, draft.rateIds) ? EMPTY : this.writeRates(id, draft));
+		return concat(regime$, sameIds(before.rateIds, rateIds) ? EMPTY : this.writeRates(id, rateIds, scope));
 	}
 
-	/** Once the regime exists the editor is about that regime, so a repeated save does not create it twice. */
-	private create(draft: ITaxRegimeDraft): Observable<unknown> {
-		return this.resource.create(this.scope, statedMembers(regimeInput(draft))).pipe(
+	private create(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
+		return this.resource.create(scope, statedMembers(regimeInput(draft))).pipe(
 			concatMap((created) => {
 				const id = created.id as ID;
-				this.stored = { ...draft, id, rateIds: [] };
-				this.editing.set({ ...draft, id });
-				return this.writeRates(id, draft);
+				this.noteCreated(scope, { ...draft, id }, { ...draft, id, rateIds: [] });
+				return this.writeRates(id, draft.rateIds, scope);
 			})
 		);
 	}
 
-	private writeRates(id: ID, { rateIds }: ITaxRegimeDraft): Observable<unknown> {
-		return defer(() => this.api.setRegimeRates(id, rateIds)).pipe(
-			tap(() => (this.stored = { ...this.stored, rateIds }))
-		);
+	private writeRates(id: ID, rateIds: ID[], scope: ITaxScope): Observable<unknown> {
+		return defer(() => this.api.setRegimeRates(id, rateIds)).pipe(tap(() => this.noteWritten(scope, { rateIds })));
 	}
 
 	protected ratesOf({ id }: ITaxRegime): string {

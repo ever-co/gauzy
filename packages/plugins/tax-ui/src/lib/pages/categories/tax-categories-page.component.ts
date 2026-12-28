@@ -31,23 +31,20 @@ import { TaxCategoryEditorComponent } from './tax-category-editor.component';
 export class TaxCategoriesPageComponent extends TaxListPage<ITaxCategory, ITaxCategoryDraft> {
 	protected readonly resource = this.api.categories;
 	protected readonly editPermission = PermissionsEnum.TAX_CATEGORIES_EDIT;
-	/** The draft as it was opened: an edit writes what differs from it. */
-	private opened = categoryDraft();
 
 	protected read(scope: ITaxScope): Observable<ITaxCategory[]> {
 		return this.resource.all(scope);
 	}
 
 	protected draftOf(category?: ITaxCategory): Observable<ITaxCategoryDraft> {
-		this.opened = categoryDraft(category);
-		return of(this.opened);
+		return of(categoryDraft(category));
 	}
 
-	protected write(draft: ITaxCategoryDraft): Observable<unknown> {
+	protected write(draft: ITaxCategoryDraft, scope: ITaxScope): Observable<unknown> {
 		const input = categoryInput(draft);
 		return draft.id
-			? this.amend(draft.id, categoryInput(this.opened), input)
-			: this.resource.create(this.scope, statedMembers(input));
+			? this.amend(draft.id, scope, categoryInput(this.stored), input)
+			: this.resource.create(scope, statedMembers(input));
 	}
 
 	/** One default per organization, as one code: the default of today would have a rival. */

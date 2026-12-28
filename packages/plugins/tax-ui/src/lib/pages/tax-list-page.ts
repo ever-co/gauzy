@@ -67,6 +67,8 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 	});
 
 	protected scope!: ITaxScope;
+	/** The record in the editor as it stands in the API: an edit writes what differs from it. */
+	protected stored!: D;
 	/** Reads the page: with its loading state, or in place after a change. */
 	private readonly read$ = new Subject<{ inPlace: boolean }>();
 	private opening?: Subscription;
@@ -79,8 +81,8 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 	/** The editor's draft of a record, or of a new one. */
 	protected abstract draftOf(record?: T): Observable<D>;
 
-	/** Writes a draft, in as many requests as it takes. */
-	protected abstract write(draft: D): Observable<unknown>;
+	/** Writes a draft for the organization it was opened in, in as many requests as it takes. */
+	protected abstract write(draft: D, scope: ITaxScope): Observable<unknown>;
 
 	ngOnInit(): void {
 		this.read$
@@ -137,7 +139,10 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe({
-				next: (draft) => this.editing.set(draft),
+				next: (draft) => {
+					this.stored = draft;
+					this.editing.set(draft);
+				},
 				error: (error: unknown) => this.failure.set(refusalText(error, 'TAX_ENGINE.COMMON.LOAD_FAILED'))
 			});
 	}
@@ -152,10 +157,10 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 	/** Leaving the page does not cancel a save: a rate and its parts are two requests. */
 	save(draft: D): void {
 		if (this.saving() || !this.canEdit()) return;
-		const { organizationId } = this.scope;
+		const { scope } = this;
 		this.failure.set(null);
 		this.saving.set(true);
-		this.write(draft)
+		this.write(draft, scope)
 			.pipe(
 				last(undefined, null),
 				finalize(() => this.saving.set(false))
@@ -163,11 +168,12 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 			.subscribe({
 				next: () => {
 					this.toastr.success('TAX_ENGINE.COMMON.SAVED');
-					if (organizationId !== this.scope.organizationId) return;
+					if (scope !== this.scope) return;
 					this.stale = true;
 					this.close();
 				},
 				error: (error: unknown) => {
+					if (scope !== this.scope) return;
 					this.stale = true;
 					this.failure.set(refusalText(error, 'TAX_ENGINE.COMMON.SAVE_FAILED'));
 				}
@@ -191,9 +197,21 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 	}
 
 	/** Writes what an edit changed; nothing when it changed nothing. */
-	protected amend(id: ID, before: TaxInput<T>, after: TaxInput<T>): Observable<unknown> {
+	protected amend(id: ID, scope: ITaxScope, before: TaxInput<T>, after: TaxInput<T>): Observable<unknown> {
 		const changes = changedMembers(before, after);
-		return Object.keys(changes).length ? this.resource.update(id, this.scope, changes) : EMPTY;
+		return Object.keys(changes).length ? this.resource.update(id, scope, changes) : EMPTY;
+	}
+
+	/** Notes what a save has written so far, unless the user has moved on to another organization. */
+	protected noteWritten(scope: ITaxScope, written: Partial<D>): void {
+		if (scope === this.scope) this.stored = { ...this.stored, ...written };
+	}
+
+	/** Once a record exists the editor is about that record, so a repeated save does not create it twice. */
+	protected noteCreated(scope: ITaxScope, draft: D, stored: D): void {
+		if (scope !== this.scope) return;
+		this.stored = stored;
+		this.editing.set(draft);
 	}
 
 	private act(record: T, request: Observable<unknown>, done: string): void {
