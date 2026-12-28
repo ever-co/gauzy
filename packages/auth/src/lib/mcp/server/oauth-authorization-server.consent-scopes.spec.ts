@@ -61,7 +61,8 @@ describe('OAuth2AuthorizationServer consent — the scopes it asks the user to a
 
 		expect(listed).toEqual(['mcp.read', 'admin-console:read']);
 		expect(page).toContain(
-			'Read the jobs, dead letters, workers, queues and settings of the installation you operate'
+			'Read the jobs, dead letters, workers, queues, plugins, deployment switches and settings of the installation ' +
+				'you operate, and the settings hub'
 		);
 		expect(page).not.toContain('Run, pause and reschedule jobs');
 	});

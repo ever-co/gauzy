@@ -2104,7 +2104,7 @@ export class OAuth2AuthorizationServer {
 			'promotions:read': 'Read promotions, validate coupons and check gift card balances',
 			'subscriptions:read': 'Read subscriptions, their plans and their billing cycles',
 			'subscriptions:write': 'Create subscriptions and run billing, which charges your customers, in your name',
-			'admin-console:read': 'Read the jobs, dead letters, workers, queues and settings of the installation you operate',
+			'admin-console:read': 'Read the jobs, dead letters, workers, queues, plugins, deployment switches and settings of the installation you operate, and the settings hub',
 			'admin-console:write': 'Run, pause and reschedule jobs, replay or discard dead letters and change installation settings in your name',
 			'hubstaff-sync:read': 'Read the sync runs of your Hubstaff connections',
 			'hubstaff-sync:write': 'Start Hubstaff sync runs, which import time into your organization, in your name',
