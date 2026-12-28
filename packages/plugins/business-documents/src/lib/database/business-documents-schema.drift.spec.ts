@@ -95,18 +95,19 @@ describe('the tables of the engine', () => {
 	});
 
 	it('have the references of the entities, each with what a delete does', () => {
-		const describeKey = (columns: string[], references: string, onDelete = 'NO ACTION') =>
-			`${columns.join(', ')} -> ${references}, on delete ${onDelete}`;
+		const describeKey = (
+			key: { columnNames: string[]; referencedColumnNames: string[]; onDelete?: string },
+			table: string
+		) =>
+			`${key.columnNames.join(', ')} -> ${table} (${key.referencedColumnNames.join(', ')}), on delete ${
+				key.onDelete ?? 'NO ACTION'
+			}`;
 
-		expect(
-			ofTables((table) =>
-				table.foreignKeys.map((key) => describeKey(key.columnNames, key.referencedTableName, key.onDelete))
-			)
-		).toEqual(
+		expect(ofTables((table) => table.foreignKeys.map((key) => describeKey(key, key.referencedTableName)))).toEqual(
 			ofMappings((mapping) =>
 				mapping.foreignKeys
 					.filter((key) => !WITHOUT_INDEX_AND_KEY.includes(key.columnNames.join()))
-					.map((key) => describeKey(key.columnNames, key.referencedEntityMetadata.tableName, key.onDelete))
+					.map((key) => describeKey(key, key.referencedEntityMetadata.tableName))
 			)
 		);
 	});

@@ -83,6 +83,8 @@ function loadModules(databasePath: string) {
 	process.env['DB_ORM'] = 'mikro-orm';
 	process.env['DB_TYPE'] = 'better-sqlite3';
 	process.env['DB_PATH'] = databasePath;
+	// The migrations create the engine's tables, whatever the environment of the run says.
+	process.env['DB_SYNCHRONIZE'] = 'false';
 	jest.doMock('@gauzy/core', corePersistence);
 
 	const core = require('@gauzy/core');
