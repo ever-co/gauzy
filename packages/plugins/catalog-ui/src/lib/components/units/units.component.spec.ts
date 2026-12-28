@@ -172,6 +172,14 @@ describe('The form of a unit', () => {
 		});
 	});
 
+	it('sends no factor when only the name changes: the one it was given may be rounded', () => {
+		// 123456789.123456789012 as the API answers it: a number has no room for the last digits.
+		const { api, page, save } = open({ ...BAG, factor: 123456789.12345679 as unknown as string });
+		page.type('name', 'Bag');
+		save();
+		expect(api.update).toHaveBeenCalledWith('unit-bag', { name: 'Bag', symbol: '', decimalPlaces: 0 });
+	});
+
 	it('offers and sends no factor for the unit its family is measured in', () => {
 		const { api, page, save } = open(GRAM);
 		expect(page.find('factor')).toBeNull();

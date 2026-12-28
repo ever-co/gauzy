@@ -73,6 +73,18 @@ describe('The items an item leads to', () => {
 		]);
 	});
 
+	it('are shown as the API holds them when only some of the places were written', () => {
+		const lamp = relation('lamp', RELATED, 0);
+		const chair = relation('chair', RELATED, 1);
+		const { api, page, namesOf } = open([lamp, chair, relation('table', ACCESSORY, 0)]);
+		api.moveRelation.mockReturnValueOnce(of({})).mockReturnValueOnce(throwError(() => apiError(500, 'Not now.')));
+		api.relations.mockReturnValue(of([lamp, { ...chair, position: 0 }]));
+		page.click('down', page.find('relations-RELATED'));
+		expect(textOf(page.el)).toContain('The change was not saved. Not now.');
+		expect(namesOf(RELATED)).toEqual(['Desk lamp', 'Oak chair']);
+		expect(page.find('relations-ACCESSORY')).toBeNull();
+	});
+
 	it('are unlinked, and stay with the reason when the API refuses', () => {
 		const { api, page, namesOf } = open([relation('lamp', RELATED, 0)]);
 		api.deleteRelation.mockReturnValue(throwError(() => apiError(500, 'Not now.')));

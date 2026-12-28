@@ -3,7 +3,7 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Va
 import { NbButtonModule, NbCardModule, NbDialogRef, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { IUnit } from '@gauzy/contracts';
-import { CatalogChange } from '../../common/catalog-request';
+import { catalogChange } from '../../common/catalog-request';
 import type { ICatalogScope, IUnitChange, IUnitFamily } from '../../models/catalog.model';
 import { UnitApiService } from '../../services/unit-api.service';
 import { CatalogInactiveDirective } from '../shared/catalog-inactive.directive';
@@ -58,7 +58,7 @@ export class UnitFormDialogComponent implements OnInit, IUnitFormInput {
 	@Input() unit: IUnit | null = null;
 
 	protected readonly places = UNIT_DECIMAL_PLACES;
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 	protected readonly form = inject(FormBuilder).nonNullable.group({
 		code: ['', [filledIn, Validators.maxLength(32)]],
 		name: ['', [filledIn, Validators.maxLength(64)]],
@@ -102,7 +102,8 @@ export class UnitFormDialogComponent implements OnInit, IUnitFormInput {
 			name: name.trim(),
 			symbol: symbol.trim(),
 			decimalPlaces,
-			...(this.unit?.isReference ? {} : { factor: typedFactor(factor) })
+			// The API answers a long factor rounded, so one that was not typed is not sent back.
+			...(!this.unit || this.changesMeaning() ? { factor: typedFactor(factor) } : {})
 		};
 		const request = this.unit
 			? this.api.update(this.unit.id as string, values)

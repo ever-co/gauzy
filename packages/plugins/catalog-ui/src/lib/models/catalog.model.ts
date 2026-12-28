@@ -150,7 +150,7 @@ export interface IUnitFamily extends IBasePerTenantAndOrganizationEntityModel {
 /** What the unit form writes; the family and the code are stated once, when the unit is made. */
 export interface IUnitChange extends Pick<IUnit, 'name' | 'decimalPlaces'> {
 	symbol: string;
-	/** Left out for the unit its family is measured in, whose factor is always one. */
+	/** Left out where it stays the same, as it always does for the unit its family is measured in. */
 	factor?: string;
 }
 

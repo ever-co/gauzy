@@ -4,16 +4,18 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { ITag, PermissionsEnum } from '@gauzy/contracts';
+import { IVariantTag } from '../../models/catalog.model';
 import { ALL_PERMISSIONS, render } from '../../testing/catalog-fixtures';
 import { VariantTagsComponent } from './variant-tags.component';
 
 const RED = { id: 'red', name: 'Red' } as ITag;
 const NEW = { id: 'new', name: 'New' } as ITag;
+const SALE = { id: 'sale', name: 'Sale' } as ITag;
 
 describe('The tags of a variant', () => {
 	function open(permissions = ALL_PERMISSIONS) {
 		const api = {
-			variantTags: jest.fn(() => of([{ tagId: 'red', tag: RED }])),
+			variantTags: jest.fn(() => of([{ tagId: 'red', tag: RED }] as IVariantTag[])),
 			replaceVariantTags: jest.fn((_id: string, ids: string[]) =>
 				of(ids.map((tagId) => ({ tagId, tag: tagId === 'red' ? RED : NEW })))
 			)
@@ -35,6 +37,16 @@ describe('The tags of a variant', () => {
 		page.click('save-tags');
 		expect(api.replaceVariantTags).toHaveBeenCalledWith('mug-red', ['red', 'new']);
 		expect(page.find('save-tags')).toBeNull();
+	});
+
+	it('keep one that somebody else put in meanwhile, and one that has no name to show', () => {
+		const { api, page, pick } = open();
+		api.variantTags.mockReturnValue(
+			of([{ tagId: 'red', tag: RED }, { tagId: 'sale', tag: SALE }, { tagId: 'unnamed' }] as IVariantTag[])
+		);
+		pick([NEW]);
+		page.click('save-tags');
+		expect(api.replaceVariantTags).toHaveBeenCalledWith('mug-red', ['sale', 'unnamed', 'new']);
 	});
 
 	it('go back to the saved ones when the change is left', () => {

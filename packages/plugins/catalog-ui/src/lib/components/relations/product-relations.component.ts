@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { forkJoin, Observable, of, switchMap } from 'rxjs';
+import { forkJoin, Observable, of, switchMap, tap } from 'rxjs';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogItem, IProductRelation, ProductRelationType } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -68,7 +68,7 @@ export class ProductRelationsComponent {
 	protected readonly typeKeys = TYPE_KEYS;
 	protected readonly mayEdit = this.context.may(PermissionsEnum.PRODUCTS_EDIT);
 	protected readonly read = catalogRead<IProductRelation[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 	/** The kind of the next link. */
 	protected readonly type = signal(ProductRelationType.RELATED);
 
@@ -131,11 +131,15 @@ export class ProductRelationsComponent {
 		this.write(() => this.api.deleteRelation(relation.id));
 	}
 
-	/** Makes the change and shows what the API holds after it. */
+	/** Makes the change and shows what the API holds after it, also when only a part of it was made. */
 	private write(request: (productId: ID) => Observable<unknown>): void {
 		const productId = this.productId();
-		this.change.run(request(productId).pipe(switchMap(() => this.api.relations(productId))), (relations) => {
-			if (this.productId() === productId) this.read.answer.set(relations);
+		const relations = request(productId).pipe(
+			tap({ error: () => this.load() }),
+			switchMap(() => this.api.relations(productId))
+		);
+		this.change.run(relations, (rows) => {
+			if (this.productId() === productId) this.read.answer.set(rows);
 		});
 	}
 
