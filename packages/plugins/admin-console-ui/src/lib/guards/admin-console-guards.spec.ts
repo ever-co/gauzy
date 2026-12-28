@@ -58,6 +58,10 @@ describe('The guards of the console', () => {
 		features?: IFeatureRow[] | null;
 		/** Reads the signed-in user, with the features of the tenant. */
 		getMe?: () => Promise<{ lastOrganizationId?: string; tenant?: { featureOrganizations: IFeatureRow[] } }>;
+		/** The organization this browser had last. */
+		organizationId?: string;
+		/** The organization the person changes to while the user is being read. */
+		changesTo?: string;
 		/** The header has not loaded the organization of the person yet. */
 		isBeforeHeader?: boolean;
 	}
@@ -66,9 +70,11 @@ describe('The guards of the console', () => {
 	async function open(url: string, person: IPerson) {
 		const { loaded, onLoad = [], features = [ON], getMe, isBeforeHeader = features === null } = person;
 		const store = {
+			organizationId: person.organizationId ?? null,
 			featureTenant: features ?? [],
 			featureOrganizations: [] as IFeatureRow[],
-			selectedOrganization: isBeforeHeader ? undefined : { featureOrganizations: [] },
+			selectedOrganization: (isBeforeHeader ? undefined : { featureOrganizations: [] }) as
+				{ id?: string; featureOrganizations: IFeatureRow[] } | undefined,
 			userRolePermissions: (loaded ?? []).map((permission) => ({ permission, enabled: true })),
 			hasAnyPermission: (...asked: PermissionsEnum[]) =>
 				store.userRolePermissions.some((row) => asked.includes(row.permission) && row.enabled),
@@ -80,7 +86,12 @@ describe('The guards of the console', () => {
 		const loadPermissions = jest.fn(async () => {
 			store.userRolePermissions = onLoad.map((permission) => ({ permission, enabled: true }));
 		});
-		const usersService = { getMe: jest.fn(getMe ?? (async () => ({}))) };
+		const usersService = {
+			getMe: jest.fn(async (..._asked: unknown[]) => {
+				if (person.changesTo) store.selectedOrganization = { id: person.changesTo, featureOrganizations: [] };
+				return getMe ? getMe() : {};
+			})
+		};
 		TestBed.configureTestingModule({
 			providers: [
 				provideRouter(consoleRoutes()),
@@ -176,6 +187,26 @@ describe('The guards of the console', () => {
 			const own = me(OFF, { ...ON, organizationId: 'organization-1' });
 			await expect(open(url, { ...own, features: [OFF], isBeforeHeader: true })).resolves.toMatchObject({
 				led: url
+			});
+		});
+
+		it('go by the organization of this browser, not by one the person chose in another', async () => {
+			const own = me({ ...ON, organizationId: 'organization-2' }, { ...OFF, organizationId: 'organization-1' });
+			await expect(open(url, { ...own, organizationId: 'organization-2' })).resolves.toMatchObject({ led: url });
+			TestBed.resetTestingModule();
+			await expect(open(url, { ...own, organizationId: 'organization-1' })).resolves.toMatchObject({
+				led: '/pages/settings'
+			});
+		});
+
+		it('go by the organization the person changes to while they are read', async () => {
+			const rows = [
+				{ ...ON, organizationId: 'organization-1' },
+				{ ...OFF, organizationId: 'organization-2' }
+			];
+			const person = { ...me(...rows), organizationId: 'organization-1' };
+			await expect(open(url, { ...person, changesTo: 'organization-2' })).resolves.toMatchObject({
+				led: '/pages/settings'
 			});
 		});
 

@@ -14,15 +14,18 @@ function hasFeatures(store: Store): boolean {
 	return !!store.featureTenant?.length && !!store.selectedOrganization?.featureOrganizations;
 }
 
-/** The features of the tenant, and of the organization the API answers the person for. */
+/**
+ * The features of the tenant, and of the organization the app works in. That one is asked for once the answer is here, so
+ * that a change of organization in the meantime counts. Until the app has chosen one it is the one this browser had last,
+ * as for the header; the one stored with the person may come from another browser.
+ */
 async function loadFeatures(store: Store, usersService: UsersService): Promise<void> {
 	try {
 		const { tenant, lastOrganizationId } = await usersService.getMe(USER_RELATIONS, true);
 		const rows = tenant?.featureOrganizations ?? [];
 		store.featureTenant = rows.filter((row) => !row.organizationId);
-		store.featureOrganizations = rows.filter(
-			(row) => row.organizationId && row.organizationId === lastOrganizationId
-		);
+		const organizationId = store.selectedOrganization?.id ?? store.organizationId ?? lastOrganizationId;
+		store.featureOrganizations = rows.filter((row) => row.organizationId && row.organizationId === organizationId);
 	} catch {
 		// What the app has already decides then, and nothing at all reads as off.
 	}
