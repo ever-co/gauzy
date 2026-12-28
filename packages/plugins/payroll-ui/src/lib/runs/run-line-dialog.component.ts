@@ -1,9 +1,11 @@
 import {
+	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	ElementRef,
 	inject,
+	Injector,
 	OnInit,
 	Signal,
 	signal
@@ -94,6 +96,7 @@ const NEW_LINE: LineForm = {
 export class RunLineDialogComponent implements OnInit {
 	private readonly ref = inject<NbDialogRef<RunLineDialogComponent>>(NbDialogRef);
 	private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly injector = inject(Injector);
 
 	/** Set by `NbDialogService.open(…, { context })`. */
 	context!: RunLineDialogContext;
@@ -202,7 +205,10 @@ export class RunLineDialogComponent implements OnInit {
 				this.wasTried.set(false);
 				this.saved.update((saved) => saved + 1);
 				this.form.set({ ...NEW_LINE, employeeId: this.form().employeeId });
-				this.element.nativeElement.querySelector<HTMLElement>('input')?.focus();
+				// Once the fields take input again.
+				afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>('input')?.focus(), {
+					injector: this.injector
+				});
 			},
 			error: (error: unknown) => {
 				this.busy.set(false);

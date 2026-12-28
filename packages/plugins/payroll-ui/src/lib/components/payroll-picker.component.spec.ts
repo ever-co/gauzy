@@ -86,6 +86,24 @@ describe('PayrollPickerComponent', () => {
 		expect(picked).toEqual([]);
 	}));
 
+	it('keeps what is typed when the user is back in the field right after leaving it', fakeAsync(() => {
+		const { fixture, input, picked, write } = render('e1');
+		write('B');
+		input.dispatchEvent(new Event('blur'));
+		tick(100);
+		input.dispatchEvent(new Event('focus'));
+		tick(200);
+		fixture.detectChanges();
+		expect(input.value).toBe('B');
+		input.dispatchEvent(new Event('blur'));
+		tick(100);
+		write('Bruno');
+		tick(200);
+		fixture.detectChanges();
+		expect(input.value).toBe('Bruno');
+		expect(picked).toEqual([null]);
+	}));
+
 	it('renders no more rows than fit a list at once', () => {
 		const many = Array.from({ length: 500 }, (_, index) => ({ value: `e${index}`, label: `Employee ${index}` }));
 		expect(render(null, many).picker.matches()).toHaveLength(30);

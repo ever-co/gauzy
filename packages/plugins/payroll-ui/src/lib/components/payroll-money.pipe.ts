@@ -2,6 +2,7 @@ import { inject, Pipe, PipeTransform } from '@angular/core';
 import { Store } from '@gauzy/ui-core/core';
 import { AMOUNT_DIGITS, QUANTITY_DIGITS } from '../payroll-ui.helpers';
 
+/** Kept, because the pipes below run again with every change detection. */
 const formatters = new Map<string, Intl.NumberFormat | null>();
 
 /** Writes an amount of a currency in the user's language. */
@@ -28,8 +29,17 @@ function moneyFormatter(currency: string, locale: string): Intl.NumberFormat | n
 	}
 }
 
-/** `amount | payrollMoney: 'EUR'` */
-@Pipe({ name: 'payrollMoney', standalone: true })
+function formatQuantity(value: number, locale: string): string {
+	let formatter = formatters.get(locale);
+	if (!formatter) {
+		formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: QUANTITY_DIGITS });
+		formatters.set(locale, formatter);
+	}
+	return formatter.format(value);
+}
+
+/** `amount | payrollMoney: 'EUR'`. Not pure: the user can change the language while the page is open. */
+@Pipe({ name: 'payrollMoney', standalone: true, pure: false })
 export class PayrollMoneyPipe implements PipeTransform {
 	private readonly store = inject(Store);
 
@@ -38,16 +48,14 @@ export class PayrollMoneyPipe implements PipeTransform {
 	}
 }
 
-/** `quantity | payrollQuantity`: hours, days or pieces, with the digits they have. */
-@Pipe({ name: 'payrollQuantity', standalone: true })
+/** `quantity | payrollQuantity`: hours, days or pieces, with the digits they have. Not pure, as above. */
+@Pipe({ name: 'payrollQuantity', standalone: true, pure: false })
 export class PayrollQuantityPipe implements PipeTransform {
 	private readonly store = inject(Store);
 
 	transform(value: number | null | undefined): string {
 		return value === null || value === undefined
 			? ''
-			: Number(value).toLocaleString(this.store.preferredLanguage || 'en', {
-					maximumFractionDigits: QUANTITY_DIGITS
-				});
+			: formatQuantity(Number(value), this.store.preferredLanguage || 'en');
 	}
 }

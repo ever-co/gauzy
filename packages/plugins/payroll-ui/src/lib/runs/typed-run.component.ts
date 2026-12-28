@@ -31,7 +31,7 @@ import {
 	signedAmount,
 	viewOfLoadError
 } from '../payroll-ui.helpers';
-import { PayrollChoice, PayrollRunDetails } from '../payroll-ui.types';
+import { PayrollPerson, PayrollRunDetails } from '../payroll-ui.types';
 import { PayrollContextService, PayrollScope } from '../services/payroll-context.service';
 import { PayrollDirectoryService } from '../services/payroll-directory.service';
 import { PayrollRunApiService } from '../services/payroll-run-api.service';
@@ -103,7 +103,8 @@ export class TypedRunComponent implements OnInit {
 	readonly busy = signal(false);
 	readonly error = signal<PayrollError | null>(null);
 
-	readonly people = signal<PayrollChoice[]>([]);
+	/** Everyone a line may name, also who was deleted since. */
+	readonly people = signal<PayrollPerson[]>([]);
 	/** The names could not be read: the user may work with pay runs but not see the employees. */
 	readonly areNamesMissing = signal(false);
 	private readonly pay = signal<IPayrollSummary[]>([]);
@@ -138,7 +139,7 @@ export class TypedRunComponent implements OnInit {
 	}
 
 	reload(): void {
-		if (!this.run()) {
+		if (this.view() !== 'ready') {
 			this.view.set('loading');
 		}
 		this.reload$.next();
@@ -155,19 +156,25 @@ export class TypedRunComponent implements OnInit {
 
 	/** Writes the details of the new run, or those of the draft that is being edited. */
 	save(details: PayrollRunDetails): void {
-		const organizationId = this.scope()?.organizationId;
+		const scope = this.scope();
 		const run = this.run();
-		if (!organizationId || this.busy()) {
+		if (!scope || this.busy()) {
 			return;
 		}
+		const { organizationId } = scope;
+		// Another organization can be selected meanwhile: the page then shows something else.
+		const isLeft = () => this.scope() !== scope;
 		this.busy.set(true);
 		this.error.set(null);
 		(run ? this.api.updateRun(organizationId, run.id, details) : this.api.createRun(organizationId, details))
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (saved) => {
-					this.busy.set(false);
 					this.toastr.success(run ? 'PAYROLL.TOAST.SAVED' : 'PAYROLL.TOAST.CREATED');
+					if (isLeft()) {
+						return;
+					}
+					this.busy.set(false);
 					if (run) {
 						this.isEditing.set(false);
 						this.reload();
@@ -176,6 +183,9 @@ export class TypedRunComponent implements OnInit {
 					}
 				},
 				error: (error: unknown) => {
+					if (isLeft()) {
+						return;
+					}
 					this.busy.set(false);
 					this.error.set(payrollError(error));
 				}
@@ -221,7 +231,10 @@ export class TypedRunComponent implements OnInit {
 		}
 		const context: RunLineDialogContext = {
 			line,
-			people: this.people,
+			// The API pays nobody who was deleted; a line that did before still shows whom.
+			people: computed(() =>
+				this.people().filter(({ value, isDeleted }) => !isDeleted || value === line?.employeeId)
+			),
 			save: (input) =>
 				line
 					? this.api.updateLine(organizationId, run.id, line.id, input)
@@ -284,8 +297,12 @@ export class TypedRunComponent implements OnInit {
 					}),
 					catchError((error: unknown) =>
 						of(() => {
-							this.run.set(null);
-							this.view.set(viewOfLoadError(error));
+							const view = viewOfLoadError(error);
+							if (view !== 'error') {
+								this.run.set(null);
+							}
+							// A run that could not be read again stays, with what is being typed into its details.
+							this.view.set(view);
 						})
 					)
 				)

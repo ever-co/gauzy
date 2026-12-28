@@ -1,6 +1,7 @@
 <ngx-payroll-error [error]="error()"></ngx-payroll-error>
 <form novalidate data-test="details-form" (submit)="$event.preventDefault(); submit()">
-	<div class="fields">
+	<!-- What is typed while the details are being saved would be lost. -->
+	<fieldset class="fields" data-test="details-fields" [disabled]="busy()">
 		@for (day of days; track day.name) {
 			<div class="field">
 				<label [for]="'run-' + day.name">{{ day.label | translate }}</label>
@@ -62,7 +63,7 @@
 				(input)="set({ notes: $any($event.target).value })"
 			></textarea>
 		</div>
-	</div>
+	</fieldset>
 	<div class="form-actions">
 		<button nbButton ghost type="button" data-test="details-dismiss" [disabled]="busy()" (click)="dismiss.emit()">
 			{{ 'PAYROLL.ACTIONS.DISMISS' | translate }}

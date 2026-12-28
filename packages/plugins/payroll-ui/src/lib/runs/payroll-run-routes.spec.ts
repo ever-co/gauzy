@@ -28,12 +28,22 @@ function routesOfTheApi(): Map<string, string> {
 	const file = join(__dirname, '../../../../../core/src/lib/payroll-run/payroll-run.controller.ts');
 	const source = readFileSync(file, 'utf8');
 	const routes = new Map<string, string>();
-	let permission = '';
+	/** What the controller asks for where a handler names no permission of its own. */
+	let ofAll = '';
+	let own = '';
+	let route = '';
 	for (const line of source.split('\n')) {
-		permission = /@Permissions\(PermissionsEnum\.(\w+)\)/.exec(line)?.[1] ?? permission;
-		const route = /@(Get|Post|Put|Delete)\('([^']*)'\)/.exec(line);
-		if (route) {
-			routes.set(`${route[1].toUpperCase()} /payroll-run${route[2].replace(/\/$/, '')}`, permission);
+		own = /@Permissions\(PermissionsEnum\.(\w+)\)/.exec(line)?.[1] ?? own;
+		const [, method, path] = /@(Get|Post|Put|Delete)\('([^']*)'\)/.exec(line) ?? [];
+		if (method) {
+			route = `${method.toUpperCase()} /payroll-run${path.replace(/\/$/, '')}`;
+		}
+		if (/^export class /.test(line)) {
+			ofAll = own;
+			own = '';
+		} else if (/^\tasync \w+\(/.test(line)) {
+			routes.set(route, own || ofAll);
+			own = '';
 		}
 	}
 	return routes;

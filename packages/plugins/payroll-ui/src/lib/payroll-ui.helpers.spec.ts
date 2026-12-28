@@ -53,6 +53,7 @@ describe('amountOf', () => {
 		[1, 1.01, 1.01],
 		[1.005, 1, 1.01],
 		[0.3333, 100, 33.33],
+		[999999999998.0051, 0.97, 969999999998.06],
 		[0, 25, 0]
 	])('takes %p times %p as %p', (quantity, unitPrice, amount) => {
 		expect(amountOf(quantity, unitPrice)).toBe(amount);

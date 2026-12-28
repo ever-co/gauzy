@@ -235,6 +235,30 @@ describe('TypedRunComponent, the lines', () => {
 		expect(api.updateLine).toHaveBeenCalledWith('org-1', 'run-1', 'tax', { amount: 5 });
 	});
 
+	it('names who was deleted on the lines that paid them, and offers them for no other line', () => {
+		const people = [
+			{ value: 'employee-ada', label: 'Ada Keller', isDeleted: false },
+			{ value: 'employee-cleo', label: 'Cleo Marsh', isDeleted: true }
+		];
+		const lines = [
+			payrollLine('salary', { employeeId: 'employee-ada' }),
+			payrollLine('last', { employeeId: 'employee-cleo' })
+		];
+		const { all, click, context, text } = openRun(apiOf(payRun({ items: lines })), {
+			directory: { ...directoryOf(), people: jest.fn(() => of(people)) }
+		});
+		expect(text('line-last')).toContain('Cleo Marsh');
+		const offered = () =>
+			context<RunLineDialogContext>()
+				.people()
+				.map(({ label }) => label);
+		click('add-line');
+		expect(offered()).toEqual(['Ada Keller']);
+		const row = all('edit-line').findIndex((button) => !!button.closest('[data-test="line-last"]'));
+		click('edit-line', row);
+		expect(offered()).toEqual(['Ada Keller', 'Cleo Marsh']);
+	});
+
 	it('asks before a line is removed', () => {
 		const api = apiOf();
 		const { click, context, closed, toastr } = openRun(api);
@@ -286,6 +310,22 @@ describe('TypedRunComponent, the details', () => {
 		expect(find('submit')).not.toBeNull();
 	});
 
+	it('keeps what was typed when the run cannot be read again, and says so', () => {
+		const api = apiOf();
+		const { fixture, click, type, find, closed } = openRun(api);
+		click('edit');
+		type('payDate', '2027-01-02');
+		click('add-line');
+		api.run.mockReturnValue(throwError(() => refusal(500)));
+		closed.next('done');
+		fixture.detectChanges();
+		expect(find('load-error')).not.toBeNull();
+		api.run.mockReturnValue(of(payRun()));
+		click('retry');
+		expect(find('load-error')).toBeNull();
+		expect((find('payDate') as HTMLInputElement).value).toBe('2027-01-02');
+	});
+
 	it('leaves the draft as it was when the user goes back', () => {
 		const api = apiOf();
 		const { click, find, navigateByUrl } = openRun(api);
@@ -319,6 +359,23 @@ describe('TypedRunComponent, the details', () => {
 		expect(api.createRun).toHaveBeenCalledWith('org-1', expect.objectContaining({ currency: 'EUR' }));
 		expect(toastr.success).toHaveBeenCalledWith('PAYROLL.TOAST.CREATED');
 		expect(navigate).toHaveBeenCalledWith(['/pages/payroll/runs', 'run-9'], { replaceUrl: true });
+	});
+
+	it.each([
+		['was created', (answer: Subject<unknown>) => answer.next(payRun({ id: 'run-9' }))],
+		['was refused', (answer: Subject<unknown>) => answer.error(refusal(400, 'no'))]
+	])('leaves the page of another organization alone when the run %s after the switch', (_name, finish) => {
+		const api = apiOf();
+		const answer = new Subject<unknown>();
+		api.createRun.mockReturnValue(answer);
+		const { fixture, store, click, find, navigate } = renderPage(TypedRunComponent, { permissions: EDITOR, api });
+		click('details-save');
+		store.selectedOrganization$.next({ id: 'org-2', tenantId: 'tenant-1' });
+		finish(answer);
+		fixture.detectChanges();
+		expect(navigate).not.toHaveBeenCalled();
+		expect(find('error')).toBeNull();
+		expect((find('details-save') as HTMLButtonElement).disabled).toBe(false);
 	});
 
 	it('goes back to the list from a run that was not created', () => {

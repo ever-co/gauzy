@@ -160,6 +160,27 @@ describe('RunLineDialogComponent', () => {
 		expect(ref.close).toHaveBeenCalledWith('refused');
 	});
 
+	it('takes no input while a line is being saved, and goes on in its first field', () => {
+		const answer = new Subject<unknown>();
+		const { fixture, dialog, type, click, find } = open({ save: jest.fn(() => answer) });
+		document.body.appendChild(fixture.nativeElement);
+		const fields = find('line-fields') as HTMLFieldSetElement;
+		dialog.set({ employeeId: 'employee-ada' });
+		type('line-amount', '1');
+		click('line-save-next');
+		expect(fields.disabled).toBe(true);
+		for (const name of ['line-employee', 'line-type', 'line-category', 'line-amount', 'line-description']) {
+			expect(fields.contains(find(name))).toBe(true);
+		}
+		const focus = jest.spyOn(fields.querySelector('input') as HTMLInputElement, 'focus');
+		focus.mockImplementation(() => expect(fields.disabled).toBe(false));
+		answer.next({});
+		fixture.detectChanges();
+		expect(fields.disabled).toBe(false);
+		expect(focus).toHaveBeenCalledTimes(1);
+		fixture.nativeElement.remove();
+	});
+
 	it('saves a line once, and cannot be left meanwhile', () => {
 		const save = jest.fn(() => new Subject<unknown>());
 		const { dialog, type, ref } = open({ save });

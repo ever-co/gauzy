@@ -94,6 +94,13 @@
   margin-bottom: 1rem;
 }
 
+fieldset.fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 // In a dialog: two fields to a row, or three numbers that belong together.
 .dialog .fields {
   grid-template-columns: repeat(6, minmax(0, 1fr));

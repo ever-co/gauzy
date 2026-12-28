@@ -49,10 +49,15 @@ export function typedAmount(value: number | null | undefined): string {
 
 /** Quantity times unit price, to the cent. Counted in whole units, so no cent is lost to binary fractions. */
 export function amountOf(quantity: number, unitPrice: number): number {
-	const units = BigInt(Math.round(quantity * 10 ** QUANTITY_DIGITS));
-	const cents = BigInt(Math.round(unitPrice * 10 ** AMOUNT_DIGITS));
+	const units = wholeUnits(quantity, QUANTITY_DIGITS);
+	const cents = wholeUnits(unitPrice, AMOUNT_DIGITS);
 	const scale = BigInt(10 ** QUANTITY_DIGITS);
 	return Number((units * cents + scale / BigInt(2)) / scale) / 10 ** AMOUNT_DIGITS;
+}
+
+/** A number in units of its last digit, read from its text: multiplied, a large one would lose that digit. */
+function wholeUnits(value: number, digits: number): bigint {
+	return BigInt(value.toFixed(digits).replace('.', ''));
 }
 
 /*

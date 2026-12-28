@@ -24,6 +24,7 @@ const LEAVE_DELAY_MS = 200;
 			[value]="shown()"
 			[nbAutocomplete]="list"
 			(input)="type($any($event.target).value)"
+			(focus)="stay()"
 			(blur)="leave()"
 		/>
 		<nb-autocomplete #list [handleDisplayFn]="display" (selectedChange)="pick($event)">
@@ -86,6 +87,7 @@ export class PayrollPickerComponent {
 	 * right from here must not go out with the row that was chosen before.
 	 */
 	type(text: string): void {
+		this.stay();
 		if (this.typed() === null) {
 			this.before = this.value() || null;
 			if (this.before) {
@@ -96,15 +98,21 @@ export class PayrollPickerComponent {
 	}
 
 	pick(choice: PayrollChoice | null): void {
+		this.stay();
 		this.typed.set(null);
 		if (choice && choice.value !== this.value()) {
 			this.valueChange.emit(choice.value);
 		}
 	}
 
+	/** The user is back in the field before it was left for good, or has picked a row. */
+	stay(): void {
+		clearTimeout(this.leaving);
+	}
+
 	/** An emptied field stays without a choice; text that was not turned into one gives way to the choice before it. */
 	leave(): void {
-		clearTimeout(this.leaving);
+		this.stay();
 		this.leaving = setTimeout(() => {
 			const text = this.typed()?.trim();
 			this.typed.set(null);

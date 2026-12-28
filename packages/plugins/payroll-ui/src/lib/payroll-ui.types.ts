@@ -13,6 +13,12 @@ export interface PayrollChoice {
 	label: string;
 }
 
+/** A person of the organization, as a line names them. */
+export interface PayrollPerson extends PayrollChoice {
+	/** The employee was deleted: the name still belongs on the lines that paid them, but no new line may. */
+	isDeleted: boolean;
+}
+
 export const PAYROLL_RUN_STATUSES = Object.values(PayrollRunStatusEnum);
 export const PAYROLL_FREQUENCIES = Object.values(PayrollFrequencyEnum);
 export const PAYROLL_CATEGORIES = Object.values(PayrollItemCategoryEnum);
@@ -51,6 +57,6 @@ export type PayrollLineInput = Partial<
 /** A line with the name of the person it pays. */
 export interface PayrollLineRow {
 	line: IPayrollItem;
-	/** Null while the name is not known: the person left, or the user may not read the employees. */
+	/** Null while the name is not known: the user may not read the employees. */
 	name: string | null;
 }

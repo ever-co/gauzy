@@ -75,6 +75,17 @@ describe('RunDetailsFormComponent', () => {
 		expect(form.form()).toMatchObject({ payDate: '2027-01-04', notes: '', currency: 'EUR' });
 	});
 
+	it('takes no input while the details are being saved', () => {
+		const { find, set } = render({ run: payRun() });
+		const fields = find('details-fields') as HTMLFieldSetElement;
+		expect(fields.disabled).toBe(false);
+		set('busy', true);
+		expect(fields.disabled).toBe(true);
+		for (const name of ['periodStart', 'frequency', 'currency', 'notes']) {
+			expect(fields.contains(find(name))).toBe(true);
+		}
+	});
+
 	it('says what is wrong once the user tries to save, and sends nothing', () => {
 		const { type, click, text, find, saved } = render();
 		type('periodEnd', '2027-01-31');

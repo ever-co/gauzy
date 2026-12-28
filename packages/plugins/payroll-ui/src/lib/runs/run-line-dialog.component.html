@@ -6,7 +6,8 @@
 			<p class="notice" role="status" data-test="line-saved">{{ 'PAYROLL.LINES.SAVED_NEXT' | translate }}</p>
 		}
 		<form novalidate id="payroll-line-form" (submit)="$event.preventDefault(); submit(false)">
-			<div class="fields">
+			<!-- What is typed while the line is being saved would be lost. -->
+			<fieldset class="fields" data-test="line-fields" [disabled]="busy()">
 				<div class="field wide">
 					<label for="line-employee">{{ 'PAYROLL.FIELDS.EMPLOYEE' | translate }}</label>
 					<ngx-payroll-picker
@@ -100,7 +101,7 @@
 						>
 					</div>
 				}
-			</div>
+			</fieldset>
 		</form>
 	</nb-card-body>
 	<nb-card-footer>
