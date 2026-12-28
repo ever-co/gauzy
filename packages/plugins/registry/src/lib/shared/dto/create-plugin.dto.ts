@@ -9,9 +9,12 @@ import {
 	IsNotEmptyObject,
 	IsOptional,
 	IsString,
+	IsUrl,
 	IsUUID,
+	ValidateIf,
 	ValidateNested
 } from 'class-validator';
+import { isPluginLinkGiven, PLUGIN_LINK_OPTIONS } from '../utils/plugin-link.util';
 import { CreatePluginSubscriptionPlanDTO } from './plugin-subscription-plan.dto';
 import { PluginVersionDTO } from './plugin-version.dto';
 
@@ -56,12 +59,14 @@ export class CreatePluginDTO {
 
 	@ApiPropertyOptional({ type: String, description: 'Homepage URL' })
 	@IsOptional()
-	@IsString({ message: 'Homepage URL must be a string' })
+	@ValidateIf((_dto, link) => isPluginLinkGiven(link))
+	@IsUrl(PLUGIN_LINK_OPTIONS, { message: 'Homepage must be a valid http or https URL' })
 	homepage?: string;
 
 	@ApiProperty({ type: String, description: 'Repository URL', required: false })
 	@IsOptional()
-	@IsString({ message: 'Repository URL must be a string' })
+	@ValidateIf((_dto, link) => isPluginLinkGiven(link))
+	@IsUrl(PLUGIN_LINK_OPTIONS, { message: 'Repository must be a valid http or https URL' })
 	repository?: string;
 
 	@ValidateNested()
