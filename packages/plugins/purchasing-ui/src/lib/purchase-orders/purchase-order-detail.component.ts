@@ -106,6 +106,8 @@ export class PurchaseOrderDetailComponent implements OnInit {
 			tap(([scope]) => {
 				this.scope = scope;
 				this.order.set(null);
+				this.flow.set(null);
+				this.flowFailed.set(false);
 				this.view.set('loading');
 			})
 		);

@@ -1,4 +1,5 @@
-import { of, throwError } from 'rxjs';
+import { convertToParamMap } from '@angular/router';
+import { NEVER, of, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { orderFlow, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
@@ -214,6 +215,26 @@ describe('PurchaseOrderDetailComponent', () => {
 		];
 		const { find } = render({ status: 'SENT' }, [PURCHASE_ORDERS_VIEW], orderFlow({ receipts }));
 		expect(find('flow-receipt-receipt-1')?.querySelector('a')).toBeNull();
+	});
+
+	it('forgets the receipts of one order when another is opened', () => {
+		const receipts = [
+			{
+				goodsReceiptId: 'receipt-1',
+				number: 'GR-0001',
+				status: 'POSTED' as const,
+				receivedAt: '2026-12-20T00:00:00.000Z',
+				lines: []
+			}
+		];
+		const { fixture, api, find, paramMap } = render({ status: 'SENT' }, EVERYTHING, orderFlow({ receipts }));
+		expect(find('flow-receipt-receipt-1')).not.toBeNull();
+		api.order.mockReturnValue(of(purchaseOrder({ id: 'order-2' })));
+		api.orderFlow.mockReturnValue(NEVER);
+		paramMap.next(convertToParamMap({ id: 'order-2' }));
+		fixture.detectChanges();
+		expect(find('lines')).not.toBeNull();
+		expect(find('flow-receipt-receipt-1')).toBeNull();
 	});
 
 	it('still shows the order when its receipts and bills cannot be read', () => {
