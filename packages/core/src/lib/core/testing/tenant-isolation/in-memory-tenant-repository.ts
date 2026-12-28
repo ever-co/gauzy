@@ -36,10 +36,12 @@ export class InMemoryTenantRepository<T extends FakeRow = FakeRow> {
 	}
 
 	/** Mirrors `Repository.metadata` just enough for the `hasColumnWithPropertyPath` checks that
-	 *  `TenantAwareCrudService` uses to decide whether an entity is tenant/employee scoped at all. */
+	 *  `TenantAwareCrudService` uses to decide whether an entity is tenant/employee scoped at all. The rows of
+	 *  this store have no relations. */
 	readonly metadata = {
 		tableName: 'in_memory_fixture',
-		hasColumnWithPropertyPath: (path: string): boolean => this.columns.has(path)
+		hasColumnWithPropertyPath: (path: string): boolean => this.columns.has(path),
+		findRelationWithPropertyPath: (_path: string): undefined => undefined
 	};
 
 	/** Test-only helper: insert a row directly, bypassing all service-level scoping — this is how a
