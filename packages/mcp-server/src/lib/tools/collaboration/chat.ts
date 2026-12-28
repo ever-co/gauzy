@@ -197,8 +197,8 @@ export function registerChatTools(server: McpServer, access: { read: boolean; wr
 			hasFile: z.boolean().optional().describe('true: only messages that carry a file'),
 			pinned: z.boolean().optional().describe('true: only pinned messages'),
 			mentionsMe: z.boolean().optional().describe('true: only messages that mention me, by name or through @channel or @here'),
-			from: z.string().optional().describe('Only messages sent at or after this moment (ISO 8601 date or date and time, UTC unless an offset is given)'),
-			to: z.string().optional().describe('Only messages sent at or before this moment (ISO 8601; a date alone counts to the end of that day)'),
+			from: z.string().min(1).optional().describe('Only messages sent at or after this moment (ISO 8601 date or date and time, UTC unless an offset is given)'),
+			to: z.string().min(1).optional().describe('Only messages sent at or before this moment (ISO 8601; a date alone counts to the end of that day)'),
 			limit: z.number().int().min(1).max(100).optional().describe('How many (default 20)'),
 			skip: z.number().int().min(0).optional().describe('Skip the first N matches')
 		},

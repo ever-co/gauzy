@@ -125,7 +125,7 @@ they are `true`, and `false` is the same as leaving them out; `from` and `to` ar
 UTC unless they carry an offset, and a date alone is that whole day. A message indexed before the index held these
 fields passes none of them (`authorEmployeeId` and `conversationKind` excepted) until it changes or the index is
 rebuilt: `POST /api/search/reindex` with `{ "scope": "ENTITY", "entity": "chat_message" }`, once per tenant after the
-upgrade.
+upgrade. On a database connection that cannot read JSON values the same filters match nothing: never more than was asked.
 
 Mention tokens in a body: `<@employeeId>`, `<#conversationId>`, `<!channel>`,
 `<!here>` — rename-safe, rendered as chips by the clients. A task typed as

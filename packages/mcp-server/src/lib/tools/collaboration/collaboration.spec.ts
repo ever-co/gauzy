@@ -430,6 +430,9 @@ describe('discovery', () => {
 			);
 			expect(schemaOf('search_chat_messages').properties['conversationKind']).toEqual(expect.objectContaining({ enum: ['channel', 'direct', 'group'] }));
 			expect(schemaOf('search_chat_messages').required).toEqual(['q']);
+			// An empty date would be dropped with the parameters left out, and the search would answer without it.
+			expect(schemaOf('search_chat_messages').properties['from']).toEqual(expect.objectContaining({ minLength: 1 }));
+			expect(schemaOf('search_chat_messages').properties['to']).toEqual(expect.objectContaining({ minLength: 1 }));
 		} finally {
 			await client.close();
 			await server.close();

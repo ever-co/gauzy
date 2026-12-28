@@ -19,23 +19,35 @@ const SEARCH_MOMENT = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)
  * The first and the last moment a range reaches. The index compares dates as text, and an offset can carry the edge of
  * the calendar into a year that is written with a sign (`+010000-01-01`), which no longer sorts after the others.
  */
-const FIRST_MOMENT = '0000-01-01T00:00:00.000Z';
-const LAST_MOMENT = '9999-12-31T23:59:59.999Z';
+const FIRST_MOMENT = Date.parse('0000-01-01T00:00:00.000Z');
+const LAST_MOMENT = Date.parse('9999-12-31T23:59:59.999Z');
+
+/** A moment of a range: its whole milliseconds, and the nanoseconds a finer fraction stated beyond them. */
+interface ISearchMoment {
+	at: number;
+	beyond: number;
+}
 
 /**
- * One end of the date range, as the index holds a date (ISO 8601 in UTC). A day alone is the whole day: it starts the
- * range at its first moment and ends it at its last. A time without an offset is UTC, whatever zone the server runs in.
+ * One end of the date range. A day alone is the whole day: it starts the range at its first moment and ends it at its
+ * last. A time without an offset is UTC, whatever zone the server runs in.
  */
-function searchMoment(name: 'from' | 'to', value: string | undefined): string | undefined {
+function searchMoment(name: 'from' | 'to', value: string | undefined): ISearchMoment | undefined {
 	if (value === undefined || value === null) return undefined;
 	const [, day, time, offset] = SEARCH_MOMENT.exec(String(value).trim().toUpperCase()) ?? [];
 	const wholeDay = name === 'from' ? 'T00:00:00.000' : 'T23:59:59.999';
 	// An offset belongs to a time: a day followed by one is not a moment.
-	const at = new Date(day && (time || !offset) ? `${day}${time ?? wholeDay}${offset ?? 'Z'}` : NaN);
-	if (Number.isNaN(at.getTime())) throw new BadRequestException(`\`${name}\` must be a date, or a date and time, in ISO 8601.`);
-	const moment = at.toISOString();
-	if (moment.startsWith('-')) return FIRST_MOMENT;
-	return moment.startsWith('+') ? LAST_MOMENT : moment;
+	const at = day && (time || !offset) ? Date.parse(`${day}${time ?? wholeDay}${offset ?? 'Z'}`) : NaN;
+	// A day its month does not have (`2026-02-30`) is read as one of the next month: refused as well.
+	if (Number.isNaN(at) || !new Date(`${day}T00:00:00.000Z`).toISOString().startsWith(day)) {
+		throw new BadRequestException(`\`${name}\` must be a date, or a date and time, in ISO 8601.`);
+	}
+	return { at, beyond: Number((time?.split('.')[1] ?? '').padEnd(9, '0').slice(3)) };
+}
+
+/** A moment as the index holds a date: ISO 8601 in UTC, to the millisecond. */
+function indexedMoment(at: number): string {
+	return new Date(Math.min(Math.max(at, FIRST_MOMENT), LAST_MOMENT)).toISOString();
 }
 
 /**
@@ -48,7 +60,7 @@ function messageFilters(caller: IChatCaller, query: IChatSearchQuery): ISearchFi
 	const present = (attribute: string) => ({ attribute, operator: SearchFilterOperator.EXISTS, value: true, entity });
 	const from = searchMoment('from', query.from);
 	const to = searchMoment('to', query.to);
-	if (from && to && from > to) throw new BadRequestException('`from` must not be after `to`.');
+	if (from && to && (from.at - to.at || from.beyond - to.beyond) > 0) throw new BadRequestException('`from` must not be after `to`.');
 	const filters: ISearchFilter[] = [];
 	if (query.authorEmployeeId) filters.push(equals('authorEmployeeId', String(query.authorEmployeeId)));
 	if (query.inThread) filters.push(present('threadRootId'));
@@ -59,8 +71,9 @@ function messageFilters(caller: IChatCaller, query: IChatSearchQuery): ISearchFi
 		const byName = caller.employeeId ? [equals('mentionEmployeeIds', String(caller.employeeId))] : [];
 		filters.push({ ...equals('mentionsChannel', true), or: [equals('mentionsHere', true), ...byName] });
 	}
-	if (from) filters.push({ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: from, entity });
-	if (to) filters.push({ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: to, entity });
+	// A start between two milliseconds begins at the later one: a message sent before it does not pass.
+	if (from) filters.push({ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: indexedMoment(from.at + (from.beyond ? 1 : 0)), entity });
+	if (to) filters.push({ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: indexedMoment(to.at), entity });
 	return filters;
 }
 

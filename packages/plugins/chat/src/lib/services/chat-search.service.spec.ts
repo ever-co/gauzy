@@ -104,6 +104,8 @@ describe('ChatSearchService: the filters', () => {
 		['a first day, from its first moment', { from: '2026-12-28' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '2026-12-28T00:00:00.000Z', entity }]],
 		['a last day, to its last moment', { to: '2026-12-28' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '2026-12-28T23:59:59.999Z', entity }]],
 		['a moment with an offset, in UTC', { from: '2026-12-28T09:30:00+02:00' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '2026-12-28T07:30:00.000Z', entity }]],
+		['a first moment finer than the index holds, from the next one it does', { from: '2026-12-28T09:30:00.0001Z' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '2026-12-28T09:30:00.001Z', entity }]],
+		['a last moment finer than the index holds, to the one before it', { to: '2026-12-28T09:30:00.123999Z' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '2026-12-28T09:30:00.123Z', entity }]],
 		['a moment without one, as UTC', { to: '2026-12-28T09:30' }, [{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '2026-12-28T09:30:00.000Z', entity }]]
 	])('filters by %s, beside the conversations that are mine', async (_what, query, expected) => {
 		const { service, search } = searchOver();
@@ -120,6 +122,20 @@ describe('ChatSearchService: the filters', () => {
 					mine,
 					{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '0000-01-01T00:00:00.000Z', entity },
 					{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '9999-12-31T23:59:59.999Z', entity }
+				]
+			})
+		);
+	});
+
+	it('takes a range that lies between two milliseconds, and matches no message in it', async () => {
+		const { service, search } = searchOver();
+		await service.search(caller, { q: 'deploy', from: '2026-12-28T09:30:00.0001Z', to: '2026-12-28T09:30:00.0009Z' });
+		expect(search).toHaveBeenCalledWith(
+			expect.objectContaining({
+				filters: [
+					mine,
+					{ attribute: 'createdAt', operator: SearchFilterOperator.GTE, value: '2026-12-28T09:30:00.001Z', entity },
+					{ attribute: 'createdAt', operator: SearchFilterOperator.LTE, value: '2026-12-28T09:30:00.000Z', entity }
 				]
 			})
 		);
@@ -153,8 +169,15 @@ describe('ChatSearchService: the filters', () => {
 
 	it('refuses a range that ends before it starts, and a date the calendar or the format does not have', async () => {
 		const { service, search } = searchOver();
-		await expect(service.search(caller, { q: 'x', from: '2026-12-28', to: '2026-12-27' })).rejects.toThrow('`from` must not be after `to`.');
-		for (const bad of ['', 'yesterday', '2026', '2026-W52-1', '2026-12-28+02:00', '2026-13-01']) {
+		for (const [from, to] of [
+			['2026-12-28', '2026-12-27'],
+			// Compared as stated: neither the precision of the index nor the edge of the calendar makes the two ends equal.
+			['2026-12-28T09:30:00.0009Z', '2026-12-28T09:30:00.0001Z'],
+			['9999-12-31T23:00:00-05:00', '9999-12-31T22:00:00-05:00']
+		]) {
+			await expect(service.search(caller, { q: 'x', from, to })).rejects.toThrow('`from` must not be after `to`.');
+		}
+		for (const bad of ['', 'yesterday', '2026', '2026-W52-1', '2026-12-28+02:00', '2026-13-01', '2026-02-30']) {
 			await expect(service.search(caller, { q: 'x', to: bad })).rejects.toBeInstanceOf(BadRequestException);
 		}
 		expect(search).not.toHaveBeenCalled();
