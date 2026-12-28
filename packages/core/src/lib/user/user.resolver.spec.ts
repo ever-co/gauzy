@@ -715,6 +715,14 @@ describe('UserResolver — one concept, two protocols, the same operations', () 
 		);
 	});
 
+	it.each(['', 'seven77'])('refuses the new password %j, shorter than the REST route accepts', async (hash) => {
+		const { resolver, userService } = surfaces();
+
+		await expect(resolver.updateUser({ id: FIRST, hash })).rejects.toMatchObject({ status: 400 });
+
+		expect(userService.updateProfile).not.toHaveBeenCalled();
+	});
+
 	it('writes the caller’s own preference for the language, and reads the row back', async () => {
 		const { resolver, userService } = surfaces();
 

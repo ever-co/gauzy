@@ -29,6 +29,7 @@ import { Idempotent } from '../idempotency/idempotent.decorator';
 import { Permissions } from '../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
+import { PROFILE_PASSWORD_MIN_LENGTH, assertPasswordLength } from '../password-hash/password-length';
 import { UserController } from './user.controller';
 import { User } from './user.entity';
 import { UserService } from './user.service';
@@ -325,6 +326,8 @@ export class UserResolver {
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async updateUser(@Args('input') input: IUpdateUserInput): Promise<IUser> {
+		assertPasswordLength(input.hash, PROFILE_PASSWORD_MIN_LENGTH);
+
 		return await this.userService.updateProfile(input.id, { ...input, id: input.id } as unknown as User);
 	}
 

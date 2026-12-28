@@ -716,6 +716,18 @@ describe('InviteResolver — one concept, two protocols, the same operations', (
 		expect(command.languageCode).toBe(LanguagesEnum.ENGLISH);
 	});
 
+	it('accepts no invitation with a password shorter than the public REST routes accept', async () => {
+		const { resolver, commandBus } = surfaces();
+		const user = { firstName: 'Ada' };
+		const invited = { email: 'ada@example.com', token: 'a-token', user, password: 'abc' };
+		const contact = { inviteId: PENDING, contactOrganization: { name: 'Acme' }, user: {}, password: 'abc' };
+
+		await expect(resolver.acceptInvite(invited)).rejects.toMatchObject({ status: 400 });
+		await expect(resolver.acceptOrganizationContactInvite(contact)).rejects.toMatchObject({ status: 400 });
+
+		expect(commandBus.execute).not.toHaveBeenCalled();
+	});
+
 	it('invites an organization contact through the command the REST route dispatches', async () => {
 		const { resolver, commandBus } = surfaces();
 
