@@ -2574,6 +2574,37 @@ describe('CommerceCartService — the discount is the promotion engine’s (R3-0
 		expect(priced.grandTotal).toBe(36);
 	});
 
+	it('records a stated coupon only when it is one of the promotion granted', async () => {
+		const { service, tables, promotionService } = cartFixture({ promotions: { TENOFF: 4 } });
+		const cart = await service.create({ channelId: 'channel-1', currency: 'USD' });
+		await service.addLine(cart.id, { variantId: 'v1', title: 'A', quantity: 2, unitPrice: 20 });
+		await service.applyPromotion(cart.id, { code: 'TENOFF' } as any);
+		const [{ promotionId }] = tables.commerce_cart_promotion.splice(0);
+
+		const coupons = [
+			{ id: 'coupon-of-it', promotionId },
+			{ id: 'coupon-of-another', promotionId: 'another-promotion' }
+		];
+		Object.assign(promotionService.typeOrmCommerceCartPromotionRepository, {
+			manager: {
+				connection: { hasMetadata: () => true, getMetadata: () => ({ target: 'coupon' }) },
+				countBy: async (_target: unknown, where: any) =>
+					coupons.filter((row) => row.id === where.id && row.promotionId === where.promotionId).length
+			}
+		});
+		const version = () => Number(tables.commerce_cart.find((row: any) => row.id === cart.id).version);
+		const before = version();
+
+		await expect(
+			service.applyPromotion(cart.id, { code: 'TENOFF', couponId: 'coupon-of-another' } as any)
+		).rejects.toMatchObject({ response: { code: 'CART_PROMOTION_COUPON_MISMATCH' } });
+		expect(tables.commerce_cart_promotion).toHaveLength(0);
+		expect(version()).toBe(before);
+
+		await service.applyPromotion(cart.id, { code: 'TENOFF', couponId: 'coupon-of-it' } as any);
+		expect(tables.commerce_cart_promotion).toEqual([expect.objectContaining({ couponId: 'coupon-of-it', promotionId })]);
+	});
+
 	it('hands the engine the cart and every code it carries, and no amount', async () => {
 		const { service, promotionPort } = cartFixture({ promotions: { TENOFF: 4, FIVE: 5 } });
 		const cart = await service.create({ channelId: 'channel-1', currency: 'USD', customerId: 'customer-1' });

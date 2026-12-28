@@ -743,6 +743,8 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 
 		const { granted, amount, answerFor } = await this.grantedPromotion(cart, promotion);
 
+		await this.promotionService.assertCouponOfPromotion(promotion.couponId, granted.promotionId);
+
 		const existing = (await this.promotionService.findAll({
 			where: { cartId }
 		})) as IPagination<CommerceCartPromotion>;
