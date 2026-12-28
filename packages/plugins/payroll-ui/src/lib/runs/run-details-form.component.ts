@@ -78,10 +78,15 @@ export class RunDetailsFormComponent {
 	});
 
 	constructor() {
+		let shown: PayrollRunDetails | null = null;
 		effect(() => {
 			const run = this.run();
 			if (run) {
-				this.form.set(detailsOf(run));
+				// The run is read again whenever one of its lines changes: what the user typed meanwhile stays.
+				const before = shown;
+				const now = detailsOf(run);
+				this.form.update((typed) => (before ? keepTyped(typed, before, now) : now));
+				shown = now;
 			}
 		});
 		let suggested = '';
@@ -131,6 +136,12 @@ function newDetails(): PayrollRunDetails {
 		currency: '',
 		notes: ''
 	};
+}
+
+/** The details as they are now, except those the user changed since they were shown. */
+function keepTyped(typed: PayrollRunDetails, shown: PayrollRunDetails, now: PayrollRunDetails): PayrollRunDetails {
+	const changed = Object.entries(typed).filter(([name, value]) => value !== shown[name as keyof PayrollRunDetails]);
+	return { ...now, ...Object.fromEntries(changed) };
 }
 
 function detailsOf(run: IPayrollRun): PayrollRunDetails {

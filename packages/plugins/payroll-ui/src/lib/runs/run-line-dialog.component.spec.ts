@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NbDialogRef } from '@nebular/theme';
+import { NbDialogRef, NbOverlayContainerAdapter } from '@nebular/theme';
 import { of, Subject, throwError } from 'rxjs';
 import { PayrollItemCategoryEnum, PayrollItemTypeEnum } from '@gauzy/contracts';
 import { payrollLine, refusal } from '../../testing/fixtures';
@@ -92,6 +92,23 @@ describe('RunLineDialogComponent', () => {
 		expect(dialog.form()).toMatchObject({ employeeId: 'employee-ada', amount: '' });
 		click('line-dismiss');
 		expect(ref.close).toHaveBeenCalledWith('done');
+	});
+
+	it('never pays the person of the line before while the name of another one is typed', () => {
+		const { fixture, dialog, type, click, text, save } = open({});
+		// Where Nebular opens the list of the picker; in the app that is the layout.
+		TestBed.inject(NbOverlayContainerAdapter).setContainer(document.body);
+		dialog.set({ employeeId: 'employee-ada' });
+		type('line-amount', '3000');
+		click('line-save-next');
+		const person = (fixture.nativeElement as HTMLElement).querySelector('#line-employee') as HTMLInputElement;
+		person.value = 'Bruno';
+		person.dispatchEvent(new Event('input'));
+		type('line-amount', '2000');
+		dialog.submit(false);
+		fixture.detectChanges();
+		expect(save).toHaveBeenCalledTimes(1);
+		expect(text('employee-error')).toBe('PAYROLL.VALIDATION.REQUIRED');
 	});
 
 	it('changes a line, and can take its description away', () => {

@@ -23,7 +23,7 @@ const LEAVE_DELAY_MS = 200;
 			[attr.aria-invalid]="invalid()"
 			[value]="shown()"
 			[nbAutocomplete]="list"
-			(input)="typed.set($any($event.target).value)"
+			(input)="type($any($event.target).value)"
 			(blur)="leave()"
 		/>
 		<nb-autocomplete #list [handleDisplayFn]="display" (selectedChange)="pick($event)">
@@ -73,10 +73,26 @@ export class PayrollPickerComponent {
 	readonly display = (choice: PayrollChoice | string): string =>
 		typeof choice === 'string' ? choice : (choice?.label ?? '');
 
+	/** The row that was chosen when the user began to type. */
+	private before: string | null = null;
 	private leaving?: ReturnType<typeof setTimeout>;
 
 	constructor() {
 		inject(DestroyRef).onDestroy(() => clearTimeout(this.leaving));
+	}
+
+	/**
+	 * Takes the text as it is typed. It names nobody until a row is picked, so nothing is chosen meanwhile: a form sent
+	 * right from here must not go out with the row that was chosen before.
+	 */
+	type(text: string): void {
+		if (this.typed() === null) {
+			this.before = this.value() || null;
+			if (this.before) {
+				this.valueChange.emit(null);
+			}
+		}
+		this.typed.set(text);
 	}
 
 	pick(choice: PayrollChoice | null): void {
@@ -86,14 +102,15 @@ export class PayrollPickerComponent {
 		}
 	}
 
-	/** An emptied field clears the choice; text that was not turned into a choice is put back. */
+	/** An emptied field stays without a choice; text that was not turned into one gives way to the choice before it. */
 	leave(): void {
 		clearTimeout(this.leaving);
 		this.leaving = setTimeout(() => {
-			if (this.typed() !== null && !this.typed()?.trim() && this.value()) {
-				this.valueChange.emit(null);
-			}
+			const text = this.typed()?.trim();
 			this.typed.set(null);
+			if (text && this.before) {
+				this.valueChange.emit(this.before);
+			}
 		}, LEAVE_DELAY_MS);
 	}
 }

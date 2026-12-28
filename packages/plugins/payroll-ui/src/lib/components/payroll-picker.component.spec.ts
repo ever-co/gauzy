@@ -15,7 +15,11 @@ describe('PayrollPickerComponent', () => {
 		fixture.componentRef.setInput('choices', given);
 		fixture.componentRef.setInput('value', value);
 		const picked: (string | null)[] = [];
-		fixture.componentInstance.valueChange.subscribe((id) => picked.push(id));
+		// The form keeps what was picked and hands it back, as the screens do.
+		fixture.componentInstance.valueChange.subscribe((id) => {
+			picked.push(id);
+			fixture.componentRef.setInput('value', id);
+		});
 		fixture.detectChanges();
 		const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
 		const write = (text: string) => {
@@ -56,10 +60,29 @@ describe('PayrollPickerComponent', () => {
 	}));
 
 	it('puts the choice back when the text names no row', fakeAsync(() => {
-		const { input, picked, write, leave } = render('e1');
+		const { fixture, input, picked, write, leave } = render('e1');
 		write('Ad');
 		leave();
+		fixture.detectChanges();
 		expect(input.value).toBe('Ada Keller');
+		expect(picked).toEqual([null, 'e1']);
+	}));
+
+	it('has nothing chosen from the first letter on, until a row is picked', () => {
+		const { input, picked, write } = render('e1');
+		write('B');
+		write('Bruno');
+		expect(picked).toEqual([null]);
+		expect(input.value).toBe('Bruno');
+		document.querySelector<HTMLElement>('nb-option')?.click();
+		expect(picked).toEqual([null, 'e2']);
+	});
+
+	it('leaves an open choice open when the text names no row', fakeAsync(() => {
+		const { input, picked, write, leave } = render();
+		write('Nobody');
+		leave();
+		expect(input.value).toBe('');
 		expect(picked).toEqual([]);
 	}));
 

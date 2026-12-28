@@ -66,6 +66,15 @@ describe('RunDetailsFormComponent', () => {
 		});
 	});
 
+	it('keeps what was typed when the draft is read again, and shows what changed beside it', () => {
+		const { form, type, set } = render({ run: payRun({ notes: 'Year end' }) });
+		type('payDate', '2027-01-04');
+		set('run', payRun({ notes: 'Year end, corrected', currency: 'USD' }));
+		expect(form.form()).toMatchObject({ payDate: '2027-01-04', notes: 'Year end, corrected', currency: 'USD' });
+		set('run', payRun({ payDate: '2026-12-29' as unknown as Date }));
+		expect(form.form()).toMatchObject({ payDate: '2027-01-04', notes: '', currency: 'EUR' });
+	});
+
 	it('says what is wrong once the user tries to save, and sends nothing', () => {
 		const { type, click, text, find, saved } = render();
 		type('periodEnd', '2027-01-31');

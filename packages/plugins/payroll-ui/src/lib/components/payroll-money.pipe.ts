@@ -1,6 +1,6 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
 import { Store } from '@gauzy/ui-core/core';
-import { QUANTITY_DIGITS } from '../payroll-ui.helpers';
+import { AMOUNT_DIGITS, QUANTITY_DIGITS } from '../payroll-ui.helpers';
 
 const formatters = new Map<string, Intl.NumberFormat | null>();
 
@@ -16,7 +16,12 @@ export function formatMoney(value: number | null | undefined, currency: string, 
 
 function moneyFormatter(currency: string, locale: string): Intl.NumberFormat | null {
 	try {
-		return new Intl.NumberFormat(locale, { style: 'currency', currency });
+		const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
+		if ((formatter.resolvedOptions().maximumFractionDigits ?? AMOUNT_DIGITS) >= AMOUNT_DIGITS) {
+			return formatter;
+		}
+		// A currency without cents: the register keeps two digits all the same, and an amount is never shown rounded.
+		return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: AMOUNT_DIGITS });
 	} catch {
 		// Not a currency code this browser knows: the amount is shown with the code as it is.
 		return null;

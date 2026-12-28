@@ -33,7 +33,8 @@
 					</div>
 					@if (actions(); as can) {
 						<div class="actions">
-							@if (can.submit) {
+							<!-- Not while the details are open: what was typed there and not saved would be lost. -->
+							@if (can.submit && !isEditing()) {
 								<button
 									nbButton
 									size="small"

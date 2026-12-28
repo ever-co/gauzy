@@ -270,6 +270,22 @@ describe('TypedRunComponent, the details', () => {
 		expect(api.run).toHaveBeenCalledTimes(2);
 	});
 
+	it('keeps what was typed while a line is added, and cannot be submitted without it', () => {
+		const api = apiOf();
+		const { fixture, click, type, find, closed } = openRun(api);
+		click('edit');
+		type('payDate', '2027-01-02');
+		expect(find('submit')).toBeNull();
+		click('add-line');
+		api.run.mockReturnValue(of(payRun({ totalNet: 3000 })));
+		closed.next('done');
+		fixture.detectChanges();
+		expect(api.run).toHaveBeenCalledTimes(2);
+		expect((find('payDate') as HTMLInputElement).value).toBe('2027-01-02');
+		click('details-dismiss');
+		expect(find('submit')).not.toBeNull();
+	});
+
 	it('leaves the draft as it was when the user goes back', () => {
 		const api = apiOf();
 		const { click, find, navigateByUrl } = openRun(api);

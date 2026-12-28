@@ -28,11 +28,11 @@ const ADMINISTRATORS: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN];
 const EVERY_PAID_PERSON: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.EMPLOYEE];
 
 /**
- * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when the seed
- * provisions a tenant. The permission reload that runs on upgrade and the provisioning of a tenant created through
- * the API grant only the platform's own catalogue, so a tenant that exists when this package's migrations run
- * receives these keys from their grant step. The core `ORG_PAYROLL_VIEW`, `ORG_PAYROLL_EDIT` and
- * `ORG_PAYROLL_APPROVE` keep governing the payroll run register as today.
+ * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when its tenant is
+ * provisioned, by the seed or at sign-up. The permission reload that runs on upgrade grants only the platform's own
+ * catalogue, so a tenant that exists when this package's migrations run receives these keys from their grant step.
+ * The core `ORG_PAYROLL_VIEW`, `ORG_PAYROLL_EDIT` and `ORG_PAYROLL_APPROVE` keep governing the payroll run register
+ * as today.
  */
 export const PAYROLL_PERMISSION_CONTRIBUTIONS: PluginPermissionContribution[] = [
 	{
