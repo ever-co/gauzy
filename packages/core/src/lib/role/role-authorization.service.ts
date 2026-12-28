@@ -137,6 +137,26 @@ export class RoleAuthorizationService {
 	}
 
 	/**
+	 * Forgets the cached permission set of roles whose permissions were just edited, so that the edit counts from the
+	 * next request instead of when the cached state expires. A cache outage never fails the edit: the state then expires
+	 * by itself, as before.
+	 *
+	 * @param cacheManager - The cache the states are kept in.
+	 * @param roleIds - The roles whose permissions changed.
+	 */
+	static async forget(cacheManager: Cache | undefined, roleIds: ID[]): Promise<void> {
+		const keys = roleIds.filter(Boolean).map((roleId) => `${RoleAuthorizationService.CACHE_KEY_PREFIX}${roleId}`);
+
+		try {
+			await Promise.all(keys.map((key) => cacheManager?.del(key)));
+		} catch (error) {
+			new Logger(RoleAuthorizationService.name).warn(
+				`Could not forget the role authorization state: ${error?.message}`
+			);
+		}
+	}
+
+	/**
 	 * Pins the database-fresh role and permissions of a user onto the object that is about to become
 	 * `request.user`.
 	 *
