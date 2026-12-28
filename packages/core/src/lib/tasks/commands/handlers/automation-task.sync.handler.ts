@@ -24,6 +24,7 @@ import { EmployeeService } from '../../../employee/employee.service';
 import { ActivityLogService } from '../../../activity-log/activity-log.service';
 import { TaskService } from './../../task.service';
 import { Task } from './../../task.entity';
+import { isMappedRowOfAnotherTenant } from '../../../integration-map/mapped-row-ownership';
 import { TypeOrmIntegrationMapRepository } from '../../../integration-map/repository/type-orm-integration-map.repository';
 import { TypeOrmTaskStatusRepository } from '../../statuses/repository/type-orm-task-status.repository';
 import { TypeOrmTaskRepository } from '../../repository/type-orm-task.repository';
@@ -75,6 +76,16 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 					organizationId,
 					tenantId
 				});
+
+				const isForeign = await isMappedRowOfAnotherTenant(
+					this.typeOrmTaskRepository,
+					integrationMap.gauzyId,
+					tenantId
+				);
+				if (isForeign) {
+					console.log(chalk.red(`The task mapped to the issue belongs to another tenant: %s`), sourceId);
+					return integrationMap;
+				}
 
 				// Try to find the corresponding task
 				try {
