@@ -16868,17 +16868,17 @@ enum ContactBuyerRole {
   APPROVER
 
   """
-  Works for the company and is no buyer of its account: no order, no approval, no administration.
-  """
-  CONTACT
-
-  """
   May place orders on the account, inside its own per-order and rolling-period limits.
   """
   PURCHASER
 
   """May read the account's orders and invoices, and may not place one."""
   VIEWER
+
+  """
+  Works for the company and is no buyer of its account: no order, no approval, no administration.
+  """
+  CONTACT
 }
 
 """The boundary of one page of memberships."""
