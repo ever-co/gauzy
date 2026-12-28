@@ -24,7 +24,9 @@ export enum ProjectStatusEnum {
 	IN_PROGRESS = 'in-progress',
 	COMPLETED = 'completed',
 	CANCELLED = 'cancelled',
-	CUSTOM = 'custom'
+	CUSTOM = 'custom',
+	/** On hold: its time and tasks are kept, and capacity planning leaves it out. */
+	PAUSED = 'paused'
 }
 
 // Base interface with optional properties

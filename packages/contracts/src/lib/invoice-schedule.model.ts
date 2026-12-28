@@ -6,6 +6,7 @@
 
 import { IBasePerTenantAndOrganizationEntityModel, ID } from './base-entity.model';
 import { IInvoice } from './invoice.model';
+import { CurrencyCode, DecimalString } from './money.model';
 import { IOrganizationContact } from './organization-contact.model';
 import { IUser } from './user.model';
 
@@ -83,6 +84,10 @@ export interface IInvoiceSchedule extends IBasePerTenantAndOrganizationEntityMod
 	 * billed, so creating or resuming a schedule never bills the past.
 	 */
 	activeSince: Date;
+	/** The one project the schedule bills; absent on a schedule that bills the client's time of every project. */
+	organizationProjectId?: ID | null;
+	/** Whether only time of approved timesheets is billed; absent or false bills all billable time. */
+	approvedOnly?: boolean;
 	/** The user whose access the runs use: whoever created or last changed the schedule. */
 	authorId?: ID | null;
 	author?: IUser;
@@ -111,6 +116,50 @@ export interface IInvoiceScheduleRun extends IBasePerTenantAndOrganizationEntity
 	invoice?: IInvoice;
 	/** Billable time of the period the invoice does not bill (no rate, another currency), in seconds. */
 	leftOutSeconds?: number | null;
+	/** The file that shows the client what the invoice of a project schedule bills; absent when none was made. */
+	evidenceFileId?: ID | null;
+}
+
+/** The run an extra line is asked for: whose schedule, which project, and the period being billed. */
+export interface IInvoiceScheduleLineRequest {
+	tenantId: ID;
+	organizationId: ID;
+	invoiceScheduleId: ID;
+	organizationContactId: ID;
+	/** None: the run bills every project of the client. */
+	organizationProjectId?: ID | null;
+	/** `YYYY-MM-DD`, both days included. */
+	periodStart: string;
+	periodEnd: string;
+	/** The invoice's currency; a line in another one is left out. */
+	currency: CurrencyCode;
+}
+
+/** A line of a scheduled invoice that is not tracked time, for example a milestone that was reached. */
+export interface IInvoiceScheduleExtraLine {
+	/** What the line bills, so that nothing is billed twice. */
+	sourceType: string;
+	sourceId: ID;
+	description: string;
+	quantity: DecimalString;
+	/** Per unit, in the currency of the request. */
+	price: DecimalString;
+	organizationProjectId?: ID | null;
+	/** With an expense: the expense billed. */
+	expenseId?: ID | null;
+}
+
+/**
+ * Adds lines that are not tracked time to a scheduled invoice. An installation without one bills time only.
+ *
+ * `transaction` is the transaction the run saves its invoice in: what is claimed or marked billed in it is undone
+ * with the invoice when the run fails.
+ */
+export interface IInvoiceScheduleLineSource {
+	/** The lines due in the period, claimed for this run so that no other run bills them. */
+	claimLines(request: IInvoiceScheduleLineRequest, transaction?: unknown): Promise<IInvoiceScheduleExtraLine[]>;
+	/** Marks the claimed lines billed by the invoice the run made. */
+	markBilled(lines: IInvoiceScheduleExtraLine[], invoiceId: ID, transaction?: unknown): Promise<void>;
 }
 
 /** `POST /api/invoice-schedules` */

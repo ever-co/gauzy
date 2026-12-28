@@ -302,7 +302,9 @@ export enum DefaultValueDateTypeEnum {
 export enum ProjectBillingEnum {
 	RATE = 'RATE',
 	FLAT_FEE = 'FLAT_FEE',
-	MILESTONES = 'MILESTONES'
+	MILESTONES = 'MILESTONES',
+	/** Hours or an amount bought per period. The project form does not offer it on its own. */
+	RETAINER = 'RETAINER'
 }
 
 export enum AlignmentOptions {
