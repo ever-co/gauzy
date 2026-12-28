@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Opt
 import { EntityManager as TypeOrmEntityManager, FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DecimalString, ID } from '@gauzy/contracts';
-import { EventOutboxService, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventOutboxService, RequestContext } from '@gauzy/core';
 import { PickList } from '../pick-list/pick-list.entity';
 import { WarehouseBin } from '../warehouse-bin/warehouse-bin.entity';
 import { TypeOrmPickListRepository } from '../pick-list/repository/type-orm-pick-list.repository';
@@ -18,6 +18,7 @@ import {
 	WarehouseStockMovementKind
 } from '../warehouse.types';
 import { editByIdOnly, landEdit, warehouseEditOf } from '../warehouse.writable';
+import { PICK_LIST_LINE_REFERENCES } from '../warehouse.references';
 import {
 	fromQuantityUnits,
 	isPositiveQuantity,
@@ -209,6 +210,7 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	 *
 	 * @param entity The line to add.
 	 * @returns The created line.
+	 * @throws ForbiddenException when it names a variant or a line of another tenant.
 	 */
 	public async create(entity: Partial<PickListLine>): Promise<PickListLine> {
 		const tenantId = RequestContext.currentTenantId();
@@ -224,6 +226,13 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 		if (!isPositiveQuantity(entity.quantityRequested)) {
 			throw new BadRequestException('A pick line must request a positive quantity.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPickListLineRepository.manager,
+			entity,
+			PICK_LIST_LINE_REFERENCES,
+			tenantId
+		);
 
 		const requested = { ...entity };
 

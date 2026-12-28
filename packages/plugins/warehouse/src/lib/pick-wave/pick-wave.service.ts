@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { EventOutboxService, RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventOutboxService, RequestContext, SequenceService } from '@gauzy/core';
 import { PickList } from '../pick-list/pick-list.entity';
 import { TWarehouseTransactionRunner, movePickList } from '../pick-list/pick-list-moves';
 import { TypeOrmPickListRepository } from '../pick-list/repository/type-orm-pick-list.repository';
@@ -23,6 +23,7 @@ import { PickWave } from './pick-wave.entity';
 import { MikroOrmPickWaveRepository } from './repository/mikro-orm-pick-wave.repository';
 import { TypeOrmPickWaveRepository } from './repository/type-orm-pick-wave.repository';
 import { WarehouseCrudService } from '../warehouse-crud.service';
+import { PICK_WAVE_REFERENCES } from '../warehouse.references';
 
 /**
  * The release unit of warehouse work: the waves an operator releases, assigns, watches and closes.
@@ -85,6 +86,7 @@ export class PickWaveService extends WarehouseCrudService<PickWave> {
 	 * @param partialEntity The members to change.
 	 * @returns The update result, or the wave as stored when the edit changed nothing.
 	 * @throws BadRequestException with `PICK_WAVE_FIELD_NOT_WRITABLE`.
+	 * @throws ForbiddenException when the channel belongs to another tenant.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<PickWave>,
@@ -109,6 +111,13 @@ export class PickWaveService extends WarehouseCrudService<PickWave> {
 		if (!Object.keys(edit).length) {
 			return stored;
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPickWaveRepository.manager,
+			edit,
+			PICK_WAVE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 
 		// Predicated on the status the check read, so an operation that moved the document meanwhile is not overwritten.
 		return await landEdit(
@@ -138,6 +147,7 @@ export class PickWaveService extends WarehouseCrudService<PickWave> {
 	 *
 	 * @param entity The wave to create.
 	 * @returns The created wave.
+	 * @throws ForbiddenException when the channel belongs to another tenant.
 	 */
 	public async create(entity: Partial<PickWave>): Promise<PickWave> {
 		const tenantId = RequestContext.currentTenantId();
@@ -146,6 +156,13 @@ export class PickWaveService extends WarehouseCrudService<PickWave> {
 		if (!entity.warehouseId) {
 			throw new BadRequestException('A wave must name the location it is worked in.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPickWaveRepository.manager,
+			entity,
+			PICK_WAVE_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 

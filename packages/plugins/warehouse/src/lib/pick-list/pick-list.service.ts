@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException, Optional } 
 import { FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { EventOutboxService, RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventOutboxService, RequestContext, SequenceService } from '@gauzy/core';
 import { PickListLineService } from '../pick-list-line/pick-list-line.service';
 import { PickListLine } from '../pick-list-line/pick-list-line.entity';
 import { PickWaveService } from '../pick-wave/pick-wave.service';
@@ -31,6 +31,7 @@ import { TWarehouseTransactionRunner, movePickList, pickListFactOf } from './pic
 import { MikroOrmPickListRepository } from './repository/mikro-orm-pick-list.repository';
 import { TypeOrmPickListRepository } from './repository/type-orm-pick-list.repository';
 import { WarehouseCrudService } from '../warehouse-crud.service';
+import { SHIPMENT_REFERENCES } from '../warehouse.references';
 
 /**
  * The work, per picker: the lists, their derivation from shipments, and their lifecycle.
@@ -141,6 +142,7 @@ export class PickListService extends WarehouseCrudService<PickList> {
 	 *
 	 * @param entity The list to create, naming the location and the shipments.
 	 * @returns The created list, with its lines.
+	 * @throws ForbiddenException when the order or the shipment belongs to another tenant.
 	 */
 	public async create(entity: Partial<PickList> & { fulfillmentIds?: ID[] }): Promise<PickList> {
 		const tenantId = RequestContext.currentTenantId();
@@ -152,6 +154,14 @@ export class PickListService extends WarehouseCrudService<PickList> {
 		}
 
 		const warehouseId = header.warehouseId;
+		const fulfillmentId = fulfillmentIds.length === 1 ? fulfillmentIds[0] : header.fulfillmentId;
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPickListRepository.manager,
+			{ orderId: header.orderId, fulfillmentId },
+			SHIPMENT_REFERENCES,
+			tenantId
+		);
+
 		const wave = header.waveId ? await this.assertWaveAcceptsLists(header.waveId) : undefined;
 		const derived = await this.planLines(warehouseId, fulfillmentIds);
 		const number = await this.allocateNumber();
@@ -161,7 +171,7 @@ export class PickListService extends WarehouseCrudService<PickList> {
 			number,
 			status: PickListStatus.PENDING,
 			priority: header.priority ?? wave?.priority ?? 0,
-			fulfillmentId: fulfillmentIds.length === 1 ? fulfillmentIds[0] : header.fulfillmentId,
+			fulfillmentId,
 			tenantId,
 			organizationId
 		} as any);

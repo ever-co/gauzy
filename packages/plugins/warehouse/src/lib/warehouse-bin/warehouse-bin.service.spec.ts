@@ -116,6 +116,8 @@ jest.mock('@gauzy/core', () => {
 		// both ORMs are driven against real SQLite in `warehouse-delete.dual-orm.spec.ts`.
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in warehouse-plain-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
