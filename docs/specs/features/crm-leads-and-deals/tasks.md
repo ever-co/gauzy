@@ -32,11 +32,12 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/crm-lead.model.ts`, `crm-party.model.ts`, `crm-deal.model.ts`,
+- [x] **T1**. Contracts `packages/contracts/src/lib/crm-lead.model.ts`, `crm-party.model.ts`, `crm-deal.model.ts`,
   `crm-pipeline.model.ts`, `crm-duplicate.model.ts`, `crm-contract.model.ts`, `crm-settings.model.ts`,
   `crm-assist.model.ts`; additive optional fields on `organization-contact.model.ts`, `contact.model.ts`,
   `deal.model.ts`, `pipeline.model.ts`, `contact-buyer.model.ts` (`ContactBuyerRole.CONTACT`), `resource-link.model.ts`
-  (record target); `RuleOwnerType.CRM_SCORE` in `rule.model.ts`; exports in `packages/contracts/src/index.ts`. Test: enum and type guard specs.
+  (record target); `RuleOwnerType.CRM_SCORE` in `rule.model.ts`; exports in `packages/contracts/src/index.ts`. Test: enum and type guard specs. (The record target of
+  `resource-link.model.ts` comes with `record-views-and-search` T52.)
 - [ ] **T2**. Core entity columns in `packages/core/src/lib/organization-contact/organization-contact.entity.ts`,
   `contact/contact.entity.ts` (`middleName`, `salutationId`), `deal/deal.entity.ts` (client relation many-to-one, same
   column), `pipeline/pipeline.entity.ts`, `pipeline-stage/pipeline-stage.entity.ts`,
@@ -44,13 +45,18 @@
   `role`, `linkedBy`, nullable `url`; service accepts a record target instead of a URL and checks the caller may read
   both records); `phoneKey`, `websiteDomain`, `nameKey` kept by `organization-contact.subscriber.ts`. Test: subscriber
   spec, entity metadata spec for both ORMs, resource link with a URL unchanged and with a record target.
-- [ ] **T3**. Core migrations `1791000051100-AddCrmColumnsToContactsAndDeals` and
+  *Done except `resource_link`, which comes with `record-views-and-search` T52. The existing contact, deal and
+  pipeline routes drop the new columns (`packages/core/src/lib/shared/crm-fields.ts`): only the CRM services write
+  them. Contacts that existed before get their keys when they are next saved, so T14 has to fill the rest
+  before it compares by them.*
+- [x] **T3**. Core migrations `1791000051100-AddCrmColumnsToContactsAndDeals` and
   `1791000051110-AllowSeveralDealsPerContact` in `packages/core/src/lib/database/migrations/` (three dialects, `hasColumn`
   guards, `notes` widened to text, SQLite rebuild with a row-count check,
   backfills of `pipelineId`, `outcome`, `probabilityPercent`). Test: migration spec on SQLite; PostgreSQL and MySQL in
   the migration suite; two deals for one contact saved after it; with two deals for one contact the `down` stops
-  before any change and lists the contact, and after the operator relinks one deal it restores the unique key; existing resource links read back unchanged; record links come from `record-views-and-search` T52. Migration timestamps: `1791000051100` to `1791000051199` (`packages/core`); `1791000051200` to `1791000051299` (`packages/plugins/crm`).
-- [ ] **T4** (parallel). `BaseEntityEnum.Deal` and `CrmContract` in `packages/contracts/src/lib/base-entity.model.ts`;
+  before any change and lists the contact, and after the operator relinks one deal it restores the unique key; existing resource links read back unchanged; record links come from `record-views-and-search` T52. Migration timestamps: `1791000051100` to `1791000051199` (`packages/core`); `1791000051200` to `1791000051299` (`packages/plugins/crm`). (The second one is on develop as
+  `1791000094600-DropDealClientUniqueConstraint`.)
+- [x] **T4** (parallel). `BaseEntityEnum.Deal` and `CrmContract` in `packages/contracts/src/lib/base-entity.model.ts`;
   `packages/core/src/lib/deal/deal-comment-access.policy.ts` beside the contact policy. Test: policy spec (member may comment, outsider refused).
 - [ ] **T5**. Plugin scaffold `packages/plugins/crm` (`package.json`, `project.json`, `tsconfig.json`, `tsconfig.lib.json`,
   `tsconfig.spec.json`, `jest.config.ts`, `src/index.ts`), `crm/crm.plugin.ts`,
