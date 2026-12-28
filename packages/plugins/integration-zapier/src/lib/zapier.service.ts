@@ -1584,10 +1584,10 @@ export class ZapierService {
 	 * tenant-aware lookup alone would let a member of one organization act on another organization's integration.
 	 *
 	 * @param integrationId - The ID of the integration.
-	 * @throws NotFoundException - If the tenant has no Zapier integration with that ID (a malformed ID included).
+	 * @throws NotFoundException - If the tenant has no Zapier integration with that ID (a missing or malformed ID included).
 	 * @throws ForbiddenException - If the caller is not a member of the integration's organization.
 	 */
-	async findIntegrationForCurrentUser(integrationId: ID): Promise<IIntegrationTenant> {
+	async findIntegrationForCurrentUser(integrationId: ID | undefined): Promise<IIntegrationTenant> {
 		let integration: IIntegrationTenant | null = null;
 		// A malformed ID is a missing integration, not a lookup failure: PostgreSQL rejects it as a uuid
 		if (isUUID(integrationId)) {
