@@ -255,8 +255,11 @@ describe('The form of a collection', () => {
 		page.type('name', 'Winter sale');
 		page.find('collection-form')?.dispatchEvent(new Event('submit'));
 		page.type('description', 'Until the end of January');
-		saving.next({ ...WINTER, name: 'Winter sale' });
+		const saved = { ...WINTER, name: 'Winter sale' };
+		api.collections.mockReturnValue(of([{ ...saved }, HATS, SUMMER]));
+		saving.next(saved);
 		await settled();
+		expect(page.text('chosen')).toBe('Winter sale');
 		expect(description()).toBe('Until the end of January');
 		page.click('cancel');
 		expect(description()).toBe('');
