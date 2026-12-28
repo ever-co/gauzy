@@ -48,3 +48,13 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+// The browser draws the day picker and its icon: dark on dark unless it is told of the theme.
+:host-context(.nb-theme-dark),
+:host-context(.nb-theme-gauzy-dark),
+:host-context(.nb-theme-material-dark),
+:host-context(.nb-theme-cosmic) {
+  input[type='date'] {
+    color-scheme: dark;
+  }
+}
