@@ -124,7 +124,6 @@ export class OrganizationStrategicInitiativeController extends CrudController<Or
 	 */
 	@Permissions(PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ)
 	@Get('pagination')
-	@UseValidationPipe({ transform: true })
 	async pagination(
 		@Query() filter?: BaseQueryDTO<OrganizationStrategicInitiative>
 	): Promise<IPagination<OrganizationStrategicInitiative>> {
