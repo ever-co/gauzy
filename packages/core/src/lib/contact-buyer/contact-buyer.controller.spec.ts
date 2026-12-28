@@ -69,11 +69,13 @@ jest.mock('@gauzy/config', () => ({
  */
 import '../core/entities/internal';
 
-import { BadRequestException, HttpException } from '@nestjs/common';
-import { ContactBuyerRole, PermissionsEnum } from '@gauzy/contracts';
+import { BadRequestException, HttpException, PipeTransform } from '@nestjs/common';
+import { PIPES_METADATA } from '@nestjs/common/constants';
+import { CONTACT_BUYER_BUYING_ROLES, ContactBuyerRole, PermissionsEnum } from '@gauzy/contracts';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { ContactBuyerController } from './contact-buyer.controller';
+import { CreateContactBuyerDTO } from './dto';
 
 /** The tenant and organization a request runs in. Null is the "no credential" case below. */
 let mockTenantId: string | null = '00000000-0000-4000-8000-000000000001';
@@ -181,6 +183,20 @@ describe('ContactBuyerController — the routes (API specification §7.7)', () =
 			role: ContactBuyerRole.PURCHASER
 		});
 		expect(created).toBe(STORED);
+	});
+
+	it('takes the roles of a buyer, and refuses the role of a person who only works at the company', async () => {
+		const [pipe] = Reflect.getMetadata(PIPES_METADATA, ContactBuyerController.prototype.create) as PipeTransform[];
+		const attach = (role: ContactBuyerRole) =>
+			pipe.transform(
+				{ companyCustomerId: COMPANY, buyerCustomerId: BUYER, organizationId: ORGANIZATION, role },
+				{ type: 'body', metatype: CreateContactBuyerDTO }
+			);
+
+		for (const role of CONTACT_BUYER_BUYING_ROLES) {
+			await expect(attach(role)).resolves.toMatchObject({ role });
+		}
+		await expect(attach(ContactBuyerRole.CONTACT)).rejects.toBeInstanceOf(BadRequestException);
 	});
 
 	it('removes a membership softly, which is the only removal path there is', async () => {

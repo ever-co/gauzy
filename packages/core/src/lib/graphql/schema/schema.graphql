@@ -16868,6 +16868,11 @@ enum ContactBuyerRole {
   APPROVER
 
   """
+  Works for the company and is no buyer of its account: no order, no approval, no administration.
+  """
+  CONTACT
+
+  """
   May place orders on the account, inside its own per-order and rolling-period limits.
   """
   PURCHASER

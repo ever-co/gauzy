@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
 	IsDate,
 	IsEnum,
+	IsIn,
 	IsInt,
 	IsNumber,
 	IsObject,
@@ -12,7 +13,7 @@ import {
 	Min,
 	ValidateNested
 } from 'class-validator';
-import { ContactBuyerRole, ID, JsonData } from '@gauzy/contracts';
+import { CONTACT_BUYER_BUYING_ROLES, ContactBuyerRole, ID, JsonData } from '@gauzy/contracts';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
 
 /**
@@ -45,11 +46,12 @@ export class CreateContactBuyerDTO extends TenantOrganizationBaseDTO {
 	readonly buyerCustomerId: ID;
 
 	/**
-	 * What the buyer may do inside the account. Defaults to `PURCHASER`.
+	 * What the buyer may do inside the account. Defaults to `PURCHASER`. `CONTACT` is not one of them: a person
+	 * who only works at the company is no buyer of its account.
 	 */
-	@ApiPropertyOptional({ type: () => String, enum: ContactBuyerRole })
+	@ApiPropertyOptional({ type: () => String, enum: CONTACT_BUYER_BUYING_ROLES })
 	@IsOptional()
-	@IsEnum(ContactBuyerRole)
+	@IsIn(CONTACT_BUYER_BUYING_ROLES)
 	readonly role?: ContactBuyerRole;
 
 	/**
