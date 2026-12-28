@@ -27,7 +27,10 @@ export enum TimeLogChangeKindEnum {
 
 /** The reasons the platform gives in the history of an entry it changed itself; a person's reason is their own text. */
 export enum TimeLogHistoryReasonEnum {
-	/** A timer start's run filed under its task's project instead of the project it was sent with. */
+	/**
+	 * Filed under its task's project: a timer start's run, by the system, instead of the project it was sent with; or an
+	 * entry a person moved from another project with the refile action, which names that person.
+	 */
 	REFILED_TO_TASK_PROJECT = 'REFILED_TO_TASK_PROJECT'
 }
 
