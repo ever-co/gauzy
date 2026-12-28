@@ -74,7 +74,8 @@ const RACE = {
 	refusedByFeature: idOf('c', 6),
 	taskReplacedMeanwhile: idOf('c', 7),
 	projectReplacedMeanwhile: idOf('c', 8),
-	failingOnceSaved: idOf('c', 9)
+	failingOnceSaved: idOf('c', 9),
+	refiledMeanwhile: idOf('c', 10)
 };
 
 const TIMESHEETS = {
@@ -113,6 +114,7 @@ interface IMeasured {
 	givenAwayMeanwhile: Answer;
 	taskReplacedMeanwhile: Answer;
 	projectReplacedMeanwhile: Answer;
+	refiledMeanwhile: Answer;
 	failing: Answer;
 	failingOnceSaved: Answer;
 	refusedByFeature: Answer;
@@ -342,7 +344,8 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				[RACE.refusedByFeature, {}],
 				[RACE.taskReplacedMeanwhile, {}],
 				[RACE.projectReplacedMeanwhile, {}],
-				[RACE.failingOnceSaved, {}]
+				[RACE.failingOnceSaved, {}],
+				[RACE.refiledMeanwhile, {}]
 			];
 			for (const [index, [id, row]] of december.entries()) {
 				await log(id, `2026-12-${String(index + 1).padStart(2, '0')} 08:00:00`, row);
@@ -541,6 +544,13 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				]);
 			};
 			measured.projectReplacedMeanwhile = await refile([RACE.projectReplacedMeanwhile], false);
+			beforeWrite = async () => {
+				await dataSource.query(`UPDATE "time_log" SET "projectId" = ? WHERE "id" = ?`, [
+					WEBSITE,
+					RACE.refiledMeanwhile
+				]);
+			};
+			measured.refiledMeanwhile = await refile([RACE.refiledMeanwhile], false);
 			beforeWrite = async (id) => {
 				if (id === RACE.failing) throw new Error('The database went away');
 			};
@@ -756,6 +766,9 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 			expect(outcomes(projectReplacedMeanwhile)).toEqual({ [RACE.projectReplacedMeanwhile]: 'CHANGED' });
 			expect(projectsAfterRaces[RACE.taskReplacedMeanwhile]).toEqual({ projectId: MOBILE_APP, isEdited: false });
 			expect(projectsAfterRaces[RACE.projectReplacedMeanwhile]).toEqual({ projectId: null, isEdited: false });
+			// Also when it was put right: the answer names the project it was under
+			expect(outcomes(measured.refiledMeanwhile)).toEqual({ [RACE.refiledMeanwhile]: 'CHANGED' });
+			expect(projectsAfterRaces[RACE.refiledMeanwhile]).toEqual({ projectId: WEBSITE, isEdited: false });
 		});
 
 		it('answers an entry as refiled when it was saved and only what follows failed', () => {

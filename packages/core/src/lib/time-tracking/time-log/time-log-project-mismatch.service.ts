@@ -347,18 +347,18 @@ export class TimeLogProjectMismatchService {
 		const isInvoiced = (await readInvoicedIds(manager, [current], scope)).has(current.id);
 		const timesheet = await readTimesheetForChange(manager, current);
 		const task = tasks.get(current.taskId);
-		const refusal = skipReasonOf(current, { task, timesheet, isInvoiced });
-		if (refusal) {
-			throw new TimeLogRefileSkippedError(refusal);
-		}
 		// Its project, its task or the task's project is another one now: the answer would name what it no longer is,
 		// or the project about to be written is not the task's
 		const isAsPlanned =
 			(current.projectId ?? null) === (planned.projectId ?? null) &&
-			task.id === facts.task.id &&
-			task.project.id === facts.task.project.id;
+			task?.id === facts.task.id &&
+			task?.project?.id === facts.task.project.id;
 		if (!isAsPlanned) {
 			throw new TimeLogRefileSkippedError(TimeLogRefileSkipReasonEnum.CHANGED);
+		}
+		const refusal = skipReasonOf(current, { task, timesheet, isInvoiced });
+		if (refusal) {
+			throw new TimeLogRefileSkippedError(refusal);
 		}
 	}
 
