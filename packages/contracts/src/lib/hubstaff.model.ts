@@ -159,6 +159,9 @@ export enum HubstaffRunOutcome {
 	FAILED = 'FAILED'
 }
 
+/** The longest range one run imports, in days: about three months. */
+export const HUBSTAFF_RUN_MAX_DAYS = 92;
+
 /** What a run is asked to import. */
 export interface IHubstaffRunStartInput {
 	/** The Hubstaff organization whose records are imported. */
@@ -211,4 +214,11 @@ export interface IHubstaffRun {
 	issuesNotListed: number;
 	createdAt?: Date;
 	finishedAt?: Date | null;
+}
+
+/** A page of a connection's runs, newest first. */
+export interface IHubstaffRunPage {
+	items: IHubstaffRun[];
+	/** Passed back as `cursor`, it reads the next page; none on the last page. */
+	nextCursor?: string;
 }
