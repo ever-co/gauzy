@@ -6,6 +6,7 @@ import { TASK_AUTOMATION_ENTITIES } from './entities';
 import { TaskAutomationActivitySubscriber } from './events/task-automation-activity.subscriber';
 import { TaskAutomationResolver } from './graphql/task-automation.resolver';
 import { taskAutomationSchemaExtensions } from './graphql/task-automation.schema';
+import { AUTOMATIONS_FEATURE_CONTRIBUTIONS } from './task-automations.features';
 import { TaskAutomationsMaintenanceModule, TaskAutomationsModule, TaskAutomationsScheduleModule } from './task-automations.module';
 
 export { TASK_AUTOMATION_MIGRATIONS };
@@ -25,6 +26,8 @@ export { TASK_AUTOMATION_MIGRATIONS };
 	// Arrays, not factories: the platform resolves a factory for migrations but not for entities.
 	entities: [...TASK_AUTOMATION_ENTITIES],
 	migrations: [...TASK_AUTOMATION_MIGRATIONS],
+	// Off by default for every tenant: it opens `/api/reminders`, and gates nothing the task rules had before it.
+	features: [...AUTOMATIONS_FEATURE_CONTRIBUTIONS],
 	// The attribution of the activity rows a rule's changes write ("by automation <name>").
 	subscribers: [TaskAutomationActivitySubscriber],
 	extensions: {
