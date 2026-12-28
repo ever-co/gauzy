@@ -325,9 +325,9 @@ function registerItemLocationsTool(server: McpServer): void {
 		name: 'find_item_locations',
 		description:
 			'Where a product variant is held: every location (warehouse) of the tenant with units of it on hand, or that ' +
-			'sells it as unlimited, the most available first, with its quantities. locationsWithoutUnits counts the ' +
-			'locations that stock the variant and have none left. Reads GET /stock-levels under STOCK_VIEW, where ' +
-			'FEATURE_INVENTORY is on.',
+			'sells it as unlimited, with its quantities, the most available first (an unlimited one is placed by what it ' +
+			'has on hand). locationsWithoutUnits counts the locations that stock the variant and have none left. Reads ' +
+			'GET /stock-levels under STOCK_VIEW, where FEATURE_INVENTORY is on.',
 		schema: {
 			variantId: z.string().uuid().describe('The product variant to find')
 		},
