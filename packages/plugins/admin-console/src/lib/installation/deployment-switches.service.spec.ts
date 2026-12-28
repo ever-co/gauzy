@@ -254,7 +254,11 @@ describe('DeploymentSwitchesService', () => {
 
 		const views = await service.list();
 
-		expect(switchOf(views, 'GAUZY_CHAT_ENABLED').features).toEqual([{ code: 'FEATURE_CHAT', inCatalogue: true }]);
+		expect(switchOf(views, 'GAUZY_CHAT_ENABLED').features).toEqual([
+			{ code: 'FEATURE_CHAT', inCatalogue: true },
+			{ code: 'FEATURE_CHAT_ADMINISTRATION', inCatalogue: false },
+			{ code: 'FEATURE_TEAMS_COLLABORATION_CLIENTS', inCatalogue: false }
+		]);
 		expect(switchOf(views, 'GAUZY_INTEGRATION_HUB_ENABLED').features).toEqual([
 			{ code: 'FEATURE_INTEGRATION_HUB', inCatalogue: true },
 			{ code: 'FEATURE_INTEGRATION_HUB_TARGETS', inCatalogue: false }

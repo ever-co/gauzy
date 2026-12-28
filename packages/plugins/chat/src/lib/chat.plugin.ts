@@ -3,6 +3,7 @@ import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy } from 
 import { CHAT_MIGRATIONS } from './database/chat-migrations';
 import { ChatResolver } from './graphql/chat.resolver';
 import { chatSchemaExtensions } from './graphql/chat.schema';
+import { CHAT_FEATURE_CONTRIBUTIONS } from './chat.features';
 import { CHAT_ENTITIES, ChatModule } from './chat.module';
 
 export { CHAT_MIGRATIONS };
@@ -19,6 +20,8 @@ export { CHAT_MIGRATIONS };
 	// Arrays, not factories: the platform resolves a factory for migrations but not for entities.
 	entities: [...CHAT_ENTITIES],
 	migrations: [...CHAT_MIGRATIONS],
+	// Chat administration and the Ever Teams collaboration screens, both off until a tenant switches them on.
+	features: CHAT_FEATURE_CONTRIBUTIONS,
 	// The GraphQL twins of the read routes (the chat spec, T17), served only with the plugin.
 	extensions: {
 		schema: chatSchemaExtensions,

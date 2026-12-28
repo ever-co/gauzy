@@ -5735,6 +5735,8 @@
 		"ORDER_APPROVALS": "Approbations de commandes",
 		"GIFT_CARDS": "Cartes cadeaux",
 		"WEBHOOKS": "Webhooks",
+		"CHAT_ADMINISTRATION": "Administration du chat",
+		"EVER_TEAMS_COLLABORATION": "Collaboration dans Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "Moteur de recherche externe",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Servir les lectures depuis l'index de recherche",
 		"BACKORDERS": "Commandes en reliquat",
@@ -5942,6 +5944,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Abonnements aux webhooks sortants et leurs livraisons."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Paramètres du chat, personnes et canaux, droits dans les conversations, invités, conservation et exports."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "Les écrans de collaboration d'Ever Teams sur le web, sur ordinateur et sur téléphone."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Utiliser un moteur externe à la place du fournisseur de base de données intégré pour la recherche globale."

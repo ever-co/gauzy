@@ -5785,6 +5785,8 @@
 		"ORDER_APPROVALS": "Одобряване на поръчки",
 		"GIFT_CARDS": "Карти за подарък",
 		"WEBHOOKS": "Уебхукове",
+		"CHAT_ADMINISTRATION": "Администриране на чата",
+		"EVER_TEAMS_COLLABORATION": "Сътрудничество в Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "Външна търсачка",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Четене от индекса за търсене",
 		"BACKORDERS": "Поръчки без наличност",
@@ -5992,6 +5994,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Абонаменти за изходящи уебхукове и техните доставки."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Настройки на чата, хора и канали, права в разговорите, гости, съхранение и експорти."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "Екраните за сътрудничество на Ever Teams в уеб, на настолни компютри и на телефони."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Използване на външна търсачка вместо вградения доставчик на база данни за глобалното търсене."

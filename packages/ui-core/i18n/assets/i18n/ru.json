@@ -5759,6 +5759,8 @@
 		"ORDER_APPROVALS": "Согласование заказов",
 		"GIFT_CARDS": "Подарочные карты",
 		"WEBHOOKS": "Вебхуки",
+		"CHAT_ADMINISTRATION": "Администрирование чата",
+		"EVER_TEAMS_COLLABORATION": "Совместная работа в Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "Внешний поисковый движок",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Чтение из поискового индекса",
 		"BACKORDERS": "Заказы под поставку",
@@ -5966,6 +5968,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Исходящие подписки на вебхуки и их доставки."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Настройки чата, люди и каналы, права в беседах, гости, хранение и экспорт."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "Экраны совместной работы Ever Teams в браузере, на компьютерах и на телефонах."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Использование внешнего движка вместо встроенного провайдера базы данных для глобального поиска."

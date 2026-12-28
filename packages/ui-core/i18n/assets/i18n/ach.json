@@ -5497,6 +5497,8 @@
 		"ORDER_APPROVALS": "Order approvals",
 		"GIFT_CARDS": "Gift cards",
 		"WEBHOOKS": "Webhooks",
+		"CHAT_ADMINISTRATION": "Chat administration",
+		"EVER_TEAMS_COLLABORATION": "Ever Teams collaboration",
 		"EXTERNAL_SEARCH_ENGINE": "External search engine",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "Serve reads from the search index",
 		"BACKORDERS": "Backorders",
@@ -5704,6 +5706,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "Outbound webhook subscriptions and their deliveries."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "Chat settings, people and channels, rights in conversations, guests, retention and exports."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "The collaboration screens of Ever Teams on the web, on desktops and on phones."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "Using an external engine instead of the built-in database provider for global search."

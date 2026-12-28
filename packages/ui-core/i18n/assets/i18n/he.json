@@ -5752,6 +5752,8 @@
 		"ORDER_APPROVALS": "אישורי הזמנות",
 		"GIFT_CARDS": "כרטיסי מתנה",
 		"WEBHOOKS": "וובהוקים",
+		"CHAT_ADMINISTRATION": "ניהול הצ'אט",
+		"EVER_TEAMS_COLLABORATION": "שיתוף פעולה ב-Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "מנוע חיפוש חיצוני",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "הגשת קריאות מאינדקס החיפוש",
 		"BACKORDERS": "הזמנות בהמתנה למלאי",
@@ -5959,6 +5961,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "מינויי וובהוק יוצאים והמסירות שלהם."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "הגדרות הצ'אט, אנשים וערוצים, הרשאות בשיחות, אורחים, שמירה וייצוא."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "מסכי שיתוף הפעולה של Ever Teams באינטרנט, במחשבים ובטלפונים."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "שימוש במנוע חיצוני במקום ספק מסד הנתונים המובנה לחיפוש הגלובלי."

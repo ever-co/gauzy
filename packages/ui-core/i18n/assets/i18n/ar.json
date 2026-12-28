@@ -5732,6 +5732,8 @@
 		"ORDER_APPROVALS": "اعتمادات الطلبات",
 		"GIFT_CARDS": "بطاقات الهدايا",
 		"WEBHOOKS": "خطافات الويب",
+		"CHAT_ADMINISTRATION": "إدارة الدردشة",
+		"EVER_TEAMS_COLLABORATION": "التعاون في Ever Teams",
 		"EXTERNAL_SEARCH_ENGINE": "محرك بحث خارجي",
 		"SERVE_READS_FROM_THE_SEARCH_INDEX": "تقديم القراءات من فهرس البحث",
 		"BACKORDERS": "الطلبات المؤجلة",
@@ -5939,6 +5941,12 @@
 		},
 		"WEBHOOKS": {
 			"OUTBOUND_WEBHOOK_SUBSCRIPTIONS_AND_THEIR_DELIVERIES.": "اشتراكات خطافات الويب الصادرة وعمليات تسليمها."
+		},
+		"CHAT_ADMINISTRATION": {
+			"CHAT_SETTINGS_PEOPLE_AND_CHANNELS_RIGHTS_IN_CONVERSATIONS_GUESTS_RETENTION_AND_EXPORTS.": "إعدادات الدردشة والأشخاص والقنوات والصلاحيات في المحادثات والضيوف والاحتفاظ وعمليات التصدير."
+		},
+		"EVER_TEAMS_COLLABORATION": {
+			"THE_COLLABORATION_SCREENS_OF_EVER_TEAMS_ON_THE_WEB_ON_DESKTOPS_AND_ON_PHONES.": "شاشات التعاون في Ever Teams على الويب وأجهزة سطح المكتب والهواتف."
 		},
 		"EXTERNAL_SEARCH_ENGINE": {
 			"USING_AN_EXTERNAL_ENGINE_INSTEAD_OF_THE_BUILT-IN_DATABASE_PROVIDER_FOR_GLOBAL_SEARCH.": "استخدام محرك خارجي بدلاً من مزوّد قاعدة البيانات المدمج في البحث الشامل."

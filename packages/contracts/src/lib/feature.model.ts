@@ -146,6 +146,8 @@ export enum FeatureEnum {
 	FEATURE_OPEN_STATS = 'FEATURE_OPEN_STATS', // Enable/Disable Global Open Stats Endpoint Configuration
 	FEATURE_DOCUMENTS = 'FEATURE_DOCUMENTS', // Central hub for company documents: uploads, wiki pages, review, and AI knowledge
 	FEATURE_CHAT = 'FEATURE_CHAT', // Chat between employees: channels, direct and group messages, threads (@gauzy/plugin-chat)
+	FEATURE_CHAT_ADMINISTRATION = 'FEATURE_CHAT_ADMINISTRATION', // Chat administration, on top of FEATURE_CHAT (@gauzy/plugin-chat)
+	FEATURE_TEAMS_COLLABORATION_CLIENTS = 'FEATURE_TEAMS_COLLABORATION_CLIENTS', // The collaboration screens of Ever Teams
 	FEATURE_TIME_TRACKING_CONTROLS = 'FEATURE_TIME_TRACKING_CONTROLS', // The organization's time tracking controls
 
 	/** Defines feature flags and settings related to user authentication methods. */

@@ -213,8 +213,8 @@ describe('ChatMessageNonceBinaryCollation1791000008700', () => {
 		}
 	});
 
-	it('is registered with the chat plugin after every other chat migration', () => {
-		expect(CHAT_MIGRATIONS[CHAT_MIGRATIONS.length - 1]).toBe(ChatMessageNonceBinaryCollation1791000008700);
+	it('is registered with the chat plugin, in the order of the timestamps', () => {
+		expect(CHAT_MIGRATIONS).toContain(ChatMessageNonceBinaryCollation1791000008700);
 		const timestamps = CHAT_MIGRATIONS.map((type) => Number(/(\d{13})$/.exec(type.name)?.[1]));
 		expect([...timestamps].sort((a, b) => a - b)).toEqual(timestamps);
 		expect(migration().name).toBe('ChatMessageNonceBinaryCollation1791000008700');

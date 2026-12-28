@@ -72,7 +72,11 @@ export const DEPLOYMENT_SWITCHES: readonly IDeploymentSwitch[] = [
 	offByDefault('GAUZY_INBOX_NOTIFICATION_EMAIL_ENABLED', ['InboxDeliveryPlugin']),
 	offByDefault('GAUZY_INBOX_WEB_PUSH_ENABLED', ['InboxDeliveryPlugin']),
 	offByDefault('GAUZY_REALTIME_ENABLED', ['RealtimePlugin']),
-	offByDefault('GAUZY_CHAT_ENABLED', ['ChatPlugin'], ['FEATURE_CHAT']),
+	offByDefault(
+		'GAUZY_CHAT_ENABLED',
+		['ChatPlugin'],
+		['FEATURE_CHAT', 'FEATURE_CHAT_ADMINISTRATION', 'FEATURE_TEAMS_COLLABORATION_CLIENTS']
+	),
 	offByDefault('GAUZY_TASK_AUTOMATIONS_ENABLED', ['TaskAutomationsPlugin']),
 	offByDefault('GAUZY_REPORT_BUILDER_ENABLED', ['ReportBuilderPlugin'], ['FEATURE_REPORT_BUILDER']),
 	offByDefault('GAUZY_INTEGRATION_HUB_ENABLED', ['IntegrationHubPlugin'], ['FEATURE_INTEGRATION_HUB']),
