@@ -102,6 +102,16 @@ describe('OrganizationProjectService.findSyncedProjects under MikroORM, custom f
 		expect(linked(mikroOrm.items)).toEqual(linked(typeOrm.items));
 	});
 
+	it.each(['na"me', '$or', '$not', 'organization', 'customFields', 'budget'])(
+		'refuses the key %s of `where`, not a column of both the project and its repository, on both ORMs',
+		async (key) => {
+			const where = { organizationId: SYNCED_IDS.ORGANIZATION, [key]: 'x' };
+
+			await expect(store.typeOrm.findSyncedProjects({ where })).rejects.toMatchObject({ status: 400 });
+			await expect(store.mikroOrm.findSyncedProjects({ where })).rejects.toMatchObject({ status: 400 });
+		}
+	);
+
 	it('pages as the TypeORM branch does', async () => {
 		for (const page of [
 			{ take: 2, skip: 1 },
