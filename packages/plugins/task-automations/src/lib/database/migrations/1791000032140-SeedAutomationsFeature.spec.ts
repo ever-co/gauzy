@@ -138,7 +138,7 @@ describe('SeedAutomationsFeature1791000032140', () => {
 			const query = jest.spyOn(queryRunner, 'query');
 
 			await migration().up(queryRunner);
-			await migration().down(queryRunner);
+			await migration().down();
 
 			const written = query.mock.calls.filter(([sql]) => /^\s*(INSERT|UPDATE|DELETE)/i.test(String(sql)));
 			expect(written).toEqual([]);

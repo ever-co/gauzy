@@ -66,7 +66,7 @@ jest.setTimeout(180_000);
 
 describe('/api/reminders', () => {
 	const database = new ReminderDatabase();
-	const features = { isFeatureEnabled: jest.fn(async (_code: string) => true) };
+	const features = { isFeatureEnabled: jest.fn(async () => true) };
 	const dispatcher = new DispatcherDouble();
 	let dataSource: DataSource;
 	let app: INestApplication;
