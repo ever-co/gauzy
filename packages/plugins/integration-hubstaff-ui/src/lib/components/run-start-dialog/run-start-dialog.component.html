@@ -74,11 +74,11 @@
 					<p class="error" data-test="range-error">
 						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.RANGE.' + error | translate: { days: maxDays } }}
 					</p>
-				} @else if (lastRunEnd; as end) {
+				} @else if (lastDayRead; as day) {
 					<p class="hint" data-test="days-hint">
 						{{
 							'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.DAYS_OPTIONAL'
-								| translate: { date: end | dateFormat, days: maxDays }
+								| translate: { date: day | dateFormat, days: maxDays }
 						}}
 					</p>
 				} @else {
@@ -93,9 +93,9 @@
 			</nb-checkbox>
 			<p class="hint">
 				{{
-					(readsChanges
-						? 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.FULL_HINT'
-						: 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.ALWAYS_FULL'
+					(alwaysFull
+						? 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.ALWAYS_FULL'
+						: 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.FULL_HINT'
 					) | translate
 				}}
 			</p>

@@ -51,6 +51,7 @@ describe('HubstaffComponent', () => {
 	let hubstaff: Record<string, jest.Mock | Observable<unknown>>;
 	let open: jest.Mock;
 	let closed$: Subject<unknown>;
+	let mayHaveStarted: boolean;
 	let navigate: jest.Mock;
 	let toastr: Record<string, jest.Mock>;
 	let handleError: jest.Mock;
@@ -82,7 +83,8 @@ describe('HubstaffComponent', () => {
 		enabled = true;
 		toggles$ = new BehaviorSubject<unknown[]>([]);
 		closed$ = new Subject();
-		open = jest.fn(() => ({ onClose: closed$ }));
+		mayHaveStarted = false;
+		open = jest.fn(() => ({ onClose: closed$, componentRef: { instance: { mayHaveStarted } } }));
 		navigate = jest.fn();
 		toastr = { success: jest.fn(), info: jest.fn(), error: jest.fn() };
 		handleError = jest.fn();
@@ -222,13 +224,33 @@ describe('HubstaffComponent', () => {
 			expect(handleError).not.toHaveBeenCalled();
 		});
 
-		it('reads the runs again when the dialog closed without an answer', async () => {
+		it('looks for the run at once and a little later when the dialog closed before the start was answered', async () => {
+			jest.useFakeTimers();
+			await create();
+			mayHaveStarted = true;
+			click('start-run');
+
+			closed$.next(undefined);
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(2);
+
+			// The server had not started it yet at the first look
+			(hubstaff['getRuns'] as jest.Mock).mockReturnValue(of({ items: [LIVE] }));
+			jest.advanceTimersByTime(HUBSTAFF_RUN_POLL_MS);
+			fixture.detectChanges();
+
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(3);
+			expect(query('run-run-1')).not.toBeNull();
+		});
+
+		it('leaves the list as it is when the dialog closed without a start', async () => {
+			jest.useFakeTimers();
 			await create();
 			click('start-run');
 
 			closed$.next(undefined);
+			jest.advanceTimersByTime(HUBSTAFF_RUN_POLL_MS * 2);
 
-			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(2);
+			expect(hubstaff['getRuns']).toHaveBeenCalledTimes(1);
 		});
 
 		it('offers no start to a user who may not edit integrations, and still lists the runs', async () => {
@@ -320,6 +342,20 @@ describe('HubstaffComponent', () => {
 			expect(hubstaff['updateSyncOptions']).toHaveBeenCalledWith(CONNECTION, syncOptions);
 			expect(component.syncState).toMatchObject(syncOptions);
 			expect(toastr['success']).toHaveBeenCalledTimes(1);
+		});
+
+		it('keeps the saved options when a read of the state from before answers after them', async () => {
+			await create();
+			const late = new Subject<IHubstaffSyncState>();
+			(hubstaff['getSyncState'] as jest.Mock).mockReturnValue(late);
+			component.loadSyncState();
+
+			const saved = component.openSettingModal();
+			closed$.next({ syncOptions: { syncMode: HubstaffSyncMode.RANGE } });
+			await saved;
+			late.next(STATE);
+
+			expect(component.syncState?.syncMode).toBe(HubstaffSyncMode.RANGE);
 		});
 
 		it('says once that the settings were not saved when the options are refused', async () => {

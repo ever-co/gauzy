@@ -154,6 +154,33 @@ describe('HubstaffRunStartDialogComponent', () => {
 		expect(startRun).toHaveBeenCalledWith(CONNECTION, { hubstaffOrganizationId: '3' }, 'key-1');
 	});
 
+	it.each([
+		['a run of days gone by, whose reading stopped at the start of the next day', '2026-04-01T00:00:00Z', 31, 2],
+		['a run that read up to the moment it started', '2026-04-10T15:00:00Z', 10, 3]
+	])('names the last day read by %s', (_what, timeWatermark, day, month) => {
+		// The server answers JSON: its dates come as texts
+		open({ syncState: { ...CONTINUES, timeWatermark: timeWatermark as unknown as Date } });
+
+		expect([component.lastDayRead?.getDate(), component.lastDayRead?.getMonth()]).toEqual([day, month]);
+	});
+
+	it('does not say that every run is full while the options of the connection are not known', () => {
+		open({ syncState: null });
+
+		expect(component.alwaysFull).toBe(false);
+		expect(component.form.controls.full.enabled).toBe(true);
+		expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('ALWAYS_FULL');
+		component.form.controls.full.setValue(true);
+		setDays('2026-03-01', '2026-03-31');
+		submit();
+
+		expect(startRun).toHaveBeenCalledWith(
+			CONNECTION,
+			{ hubstaffOrganizationId: '3', start: '2026-03-01', end: '2026-03-31', full: true },
+			'key-1'
+		);
+	});
+
 	it('asks for a full run of the connection that reads changes when the person wants one', () => {
 		open({ syncState: CONTINUES });
 		component.form.controls.full.setValue(true);
@@ -175,13 +202,13 @@ describe('HubstaffRunStartDialogComponent', () => {
 
 	it('needs the days of the first run, and of another Hubstaff organization than the last run read', () => {
 		open({ syncState: stateOf({ syncMode: HubstaffSyncMode.CHANGES }) });
-		expect(component.lastRunEnd).toBeNull();
+		expect(component.lastDayRead).toBeNull();
 		expect(component.form.value.start).not.toBe('');
 
 		open({ organizations: TWO, syncState: CONTINUES });
 		expect(component.form.value).toMatchObject({ hubstaffOrganizationId: '3', start: '' });
 		component.form.controls.hubstaffOrganizationId.setValue('4');
-		expect(component.lastRunEnd).toBeNull();
+		expect(component.lastDayRead).toBeNull();
 		expect(component.form.value.start).not.toBe('');
 	});
 
@@ -256,6 +283,22 @@ describe('HubstaffRunStartDialogComponent', () => {
 
 		expect(startRun).toHaveBeenCalledTimes(1);
 		expect((query<HTMLButtonElement>('submit') as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it('knows whether the server may have started a run nobody was told of', () => {
+		const answer = new Subject<IHubstaffRun>();
+		startRun.mockReturnValueOnce(answer).mockReturnValueOnce(throwError(() => refusal(400)));
+		open();
+		expect(component.mayHaveStarted).toBe(false);
+
+		submit();
+		expect(component.mayHaveStarted).toBe(true);
+		answer.error(refusal(504));
+		fixture.detectChanges();
+		expect(component.mayHaveStarted).toBe(true);
+
+		submit();
+		expect(component.mayHaveStarted).toBe(false);
 	});
 
 	it('closes with nothing on cancel', () => {

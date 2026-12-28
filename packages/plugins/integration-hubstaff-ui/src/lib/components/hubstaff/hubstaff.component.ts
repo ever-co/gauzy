@@ -14,7 +14,8 @@ import {
 	map,
 	of,
 	switchMap,
-	tap
+	tap,
+	timer
 } from 'rxjs';
 import { NbDialogService } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
@@ -38,7 +39,7 @@ import {
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { HubstaffRunStartDialogComponent, IHubstaffRunStarted } from '../run-start-dialog/run-start-dialog.component';
 import { ISettingsDialogResult, SettingsDialogComponent } from '../settings-dialog/settings-dialog.component';
-import { isAuthorizationExpired } from '../sync-runs/hubstaff-run.model';
+import { HUBSTAFF_RUN_POLL_MS, isAuthorizationExpired } from '../sync-runs/hubstaff-run.model';
 import { HubstaffSyncRunsComponent } from '../sync-runs/sync-runs.component';
 
 /** The feature of Hubstaff sync runs, contributed by the integration's API plugin: the platform's enum does not list it. */
@@ -339,29 +340,39 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 	 * one.
 	 */
 	openRunStart(): void {
-		this._dialogService
-			.open(HubstaffRunStartDialogComponent, {
-				context: {
-					integrationId: this.integrationId,
-					organizations: this.organizations,
-					syncState: this.syncState
+		const dialog = this._dialogService.open(HubstaffRunStartDialogComponent, {
+			context: {
+				integrationId: this.integrationId,
+				organizations: this.organizations,
+				syncState: this.syncState
+			}
+		});
+		dialog.onClose.pipe(untilDestroyed(this)).subscribe((started?: IHubstaffRunStarted) => {
+			if (!started) {
+				if (dialog.componentRef.instance.mayHaveStarted) {
+					this._lookForStartedRun();
 				}
-			})
-			.onClose.pipe(untilDestroyed(this))
-			.subscribe((started?: IHubstaffRunStarted) => {
-				if (!started) {
-					// Closed before an answer came: the run may have been started all the same
-					this._runs?.reload();
-					return;
-				}
-				if (started.alreadyRunning) {
-					this._toastrService.info(
-						this.getTranslation('INTEGRATIONS.HUBSTAFF_PAGE.RUNS.ALREADY_RUNNING'),
-						this.getTranslation('INTEGRATIONS.HUBSTAFF_PAGE.RUNS.TITLE')
-					);
-				}
-				this._runs?.follow(started.run);
-			});
+				return;
+			}
+			if (started.alreadyRunning) {
+				this._toastrService.info(
+					this.getTranslation('INTEGRATIONS.HUBSTAFF_PAGE.RUNS.ALREADY_RUNNING'),
+					this.getTranslation('INTEGRATIONS.HUBSTAFF_PAGE.RUNS.TITLE')
+				);
+			}
+			this._runs?.follow(started.run);
+		});
+	}
+
+	/**
+	 * Lists the runs again after a start whose answer is not known: at once, and once more a little later, as the server
+	 * may still be starting the run.
+	 */
+	private _lookForStartedRun(): void {
+		this._runs?.reload();
+		timer(HUBSTAFF_RUN_POLL_MS)
+			.pipe(untilDestroyed(this))
+			.subscribe(() => this._runs?.reload());
 	}
 
 	/**
@@ -392,9 +403,13 @@ export class HubstaffComponent extends TranslationBaseComponent implements OnIni
 			.pipe(
 				switchMap((settings) =>
 					syncOptions
-						? this._hubstaffService
-								.updateSyncOptions(this.integrationId, syncOptions)
-								.pipe(tap((state) => (this.syncState = state)))
+						? this._hubstaffService.updateSyncOptions(this.integrationId, syncOptions).pipe(
+								tap((state) => {
+									// A read of the state still under way may answer with the options of before
+									this._readingState?.unsubscribe();
+									this.syncState = state;
+								})
+							)
 						: of(settings)
 				),
 				tap(() => {

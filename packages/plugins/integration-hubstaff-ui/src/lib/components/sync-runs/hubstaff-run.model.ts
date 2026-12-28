@@ -120,10 +120,13 @@ export function issueReasonKeyOf(reason: string): string | null {
 	return ISSUE_REASONS[reason] ? `${HUBSTAFF_I18N}.ISSUES.REASONS.${ISSUE_REASONS[reason]}` : null;
 }
 
-/** A day of a run, `YYYY-MM-DD`, as that day in the reader's time zone, for the date pipe. */
+/**
+ * A day of a run, `YYYY-MM-DD`, as that day in the reader's time zone, for the date pipe: its noon, so that it stays
+ * that day where the dates are written in a zone some hours away from the browser's.
+ */
 export function localDayOf(day: string | undefined): Date | null {
 	const [year, month, date] = (day ?? '').split('-').map(Number);
-	return year && month && date ? new Date(year, month - 1, date) : null;
+	return year && month && date ? new Date(year, month - 1, date, 12) : null;
 }
 
 /** A date as the day a run is asked with, `YYYY-MM-DD`, in the reader's time zone. */
@@ -138,13 +141,20 @@ export function isAuthorizationExpired(state: IHubstaffSyncState | null): boolea
 }
 
 /**
- * The end of the last run a new run may continue from, so that its days may be left out: the connection reads the
+ * The last day read by the run a new run may continue from, so that its days may be left out: the connection reads the
  * changes since the last run, and one succeeded for the same Hubstaff organization. None when the days are needed.
+ *
+ * The connection keeps where that run stopped reading: the moment it started, or, for a run of days gone by, the start
+ * of the day after its last one. The days of a run are UTC days, as the server reads them.
  */
 export function continuesFrom(state: IHubstaffSyncState | null, hubstaffOrganizationId: string | null): Date | null {
 	if (!state?.timeWatermark || state.syncMode !== HubstaffSyncMode.CHANGES) {
 		return null;
 	}
 	const read = state.hubstaffOrganizationId;
-	return !read || read === hubstaffOrganizationId ? new Date(state.timeWatermark) : null;
+	if (read && read !== hubstaffOrganizationId) {
+		return null;
+	}
+	const lastInstantRead = new Date(new Date(state.timeWatermark).getTime() - 1);
+	return localDayOf(lastInstantRead.toISOString().slice(0, 10));
 }

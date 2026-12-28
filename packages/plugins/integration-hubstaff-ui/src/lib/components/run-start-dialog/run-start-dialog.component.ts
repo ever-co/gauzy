@@ -112,7 +112,7 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 			.subscribe((organizationId) => this.offerDays(organizationId));
 
 		hubstaffOrganizationId.setValue(this.organizationToOffer());
-		if (!this.readsChanges) {
+		if (this.alwaysFull) {
 			full.setValue(true);
 			full.disable();
 		}
@@ -123,13 +123,13 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		return this.organizations.map(({ id, name }) => ({ id: String(id), name }));
 	}
 
-	/** Whether the connection reads the changes since the last run; every run of any other is full. */
-	get readsChanges(): boolean {
-		return this.syncState?.syncMode === HubstaffSyncMode.CHANGES;
+	/** Whether every run of the connection is full: it reads everything in the range. Not said while its mode is unknown. */
+	get alwaysFull(): boolean {
+		return this.syncState?.syncMode === HubstaffSyncMode.RANGE;
 	}
 
-	/** The end of the last run this one may continue from; none when its days are needed. */
-	get lastRunEnd(): Date | null {
+	/** The last day read by the run this one may continue from; none when its days are needed. */
+	get lastDayRead(): Date | null {
 		return continuesFrom(this.syncState, this.form.controls.hubstaffOrganizationId.value);
 	}
 
@@ -138,6 +138,11 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		const { start, end } = this.form.controls;
 		const visited = start.touched || end.touched || start.dirty || end.dirty;
 		return visited ? ((this.form.errors?.['range'] as string | undefined) ?? null) : null;
+	}
+
+	/** Whether a start was sent and its answer is not known: the server may have started the run. */
+	get mayHaveStarted(): boolean {
+		return this.sent !== null;
 	}
 
 	submit(): void {
@@ -191,7 +196,7 @@ export class HubstaffRunStartDialogComponent implements OnInit {
 		return {
 			hubstaffOrganizationId: hubstaffOrganizationId as string,
 			...(start && end ? { start, end } : {}),
-			...(this.readsChanges && full ? { full } : {})
+			...(!this.alwaysFull && full ? { full } : {})
 		};
 	}
 
