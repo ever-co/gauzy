@@ -25,6 +25,19 @@ import * as ts from 'typescript';
  */
 
 const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
+	// SharedEntityController: the tenant's share links. A row says which record is shared and which of its fields, never
+	// what they hold: the token that opens the link, and its hashes, are answered to its author or an ALL_ORG_EDIT holder
+	// only (shared-entity.service.ts withTokenForManager), and no caller may filter, sort or select on them
+	// (caller-restricted-columns.config.ts)
+	'SharedEntityController.findAll',
+	'SharedEntityController.findById',
+	'SharedEntityController.getCount',
+	'SharedEntityController.pagination',
+	// EmbedSiteGrantController: the caller's own site grants, without tokens. With an organizationId it answers every
+	// member's, and then asks for ALL_ORG_EDIT (embed-site-grant.service.ts listGrants)
+	'EmbedSiteGrantController.grants',
+	// BillingController: whether this deployment sells plans, and in live or test mode. Nothing of a tenant's
+	'BillingController.config',
 	// WakatimeController (integration-wakatime plugin): own heartbeats: WakatimeService sums the heartbeats of the
 	// caller's employee only, and refuses a caller with no employee (wakatime.service.ts getSummaries)
 	'WakatimeController.getData'
@@ -206,7 +219,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'UserSessionController.list',
 	'BroadcastController.getCount',
 	'BroadcastController.pagination',
-	'EmbedSiteGrantController.grants',
 	'InviteController.getCurrentUserInvites',
 	'PollController.findByHost',
 	'PollController.findOne',
@@ -234,11 +246,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'RequestApprovalController.getCount',
 	'RequestApprovalController.pagination',
 	'RolePermissionController.findMePermissions',
-	'SharedEntityController.findAll',
-	'SharedEntityController.findById',
-	'SharedEntityController.getCount',
-	'SharedEntityController.pagination',
-	'BillingController.config',
 	'IssueTypeController.findAll',
 	'IssueTypeController.findAllIssueTypes',
 	'IssueTypeController.findById',
