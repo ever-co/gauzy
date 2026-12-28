@@ -35,6 +35,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-business-documents' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
 		name !== '@gauzy/plugin-organization-structure' &&
+		name !== '@gauzy/plugin-fixed-assets' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -68,6 +69,7 @@ class BusinessDocumentsPlugin {}
 class InventoryValuationPlugin {}
 class OrganizationStructurePlugin {}
 class AdminConsolePlugin {}
+class FixedAssetsPlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -202,6 +204,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
+			jest.doMock('@gauzy/plugin-fixed-assets', () => ({ FixedAssetsPlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -631,6 +634,21 @@ describe('API plugin list: administration console', () => {
 		try {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === AdminConsolePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: fixed assets', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === FixedAssetsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}

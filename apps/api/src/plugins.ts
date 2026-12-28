@@ -88,6 +88,7 @@ import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
+import { FixedAssetsPlugin } from '@gauzy/plugin-fixed-assets';
 
 import { SentryTracing as SentryPlugin } from './sentry';
 import { PosthogAnalytics as PosthogPlugin } from './posthog';
@@ -392,6 +393,11 @@ export const plugins = [
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,
+
+	// Fixed assets (the register, depreciation, movements, repairs, disposals, maintenance, audits). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_FIXED_ASSETS toggle is on, off by default. Equipment
+	// and its lending stay as they are.
+	FixedAssetsPlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities
