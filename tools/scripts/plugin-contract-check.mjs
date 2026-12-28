@@ -586,14 +586,21 @@ for (const [table, owners] of declaredSomewhere) {
 	}
 }
 
-// The programme ships backend capability only. This repository does host user-interface plugin
-// packages for other features, so the rule is scoped to the packages declared above rather than to
-// everything that happens to sit under packages/plugins.
+// The programme ships backend capability only, except for the plugins whose specification plans their
+// screens. This repository does host user-interface plugin packages for other features, so the rule is
+// scoped to the packages declared above rather than to everything that happens to sit under
+// packages/plugins.
+const WITH_USER_INTERFACE = new Set([
+	'tax' // docs/specs/features/tax-engine/tasks.md, T30
+]);
+
 for (const plugin of Object.keys(PLUGINS)) {
+	const planned = WITH_USER_INTERFACE.has(plugin);
+	const exists = existsSync(join(pluginsDir, `${plugin}-ui`));
 	check(
-		`plugin-${plugin} has no user-interface package`,
-		!existsSync(join(pluginsDir, `${plugin}-ui`)),
-		`packages/plugins/${plugin}-ui exists`
+		`plugin-${plugin} has ${planned ? 'a' : 'no'} user-interface package`,
+		exists === planned,
+		`packages/plugins/${plugin}-ui ${exists ? 'exists' : 'is missing'}`
 	);
 }
 
