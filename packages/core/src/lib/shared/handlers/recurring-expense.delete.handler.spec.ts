@@ -83,12 +83,16 @@ describe('RecurringExpenseDeleteHandler — delete one month only', () => {
 		expect(crudService.create.mock.calls[0][0]).toMatchObject({ startDate: new Date(2025, 3, 1) });
 	});
 
-	it('keeps the expense when the rest of it cannot be created', async () => {
+	it.each([
+		['first', 0],
+		['a later', 2]
+	])('keeps the expense when the rest of it cannot be created: %s month', async (_, month) => {
 		crudService.create.mockRejectedValue(new Error('the database is gone'));
 
-		await expect(deleteMonth(2025, 0)).rejects.toThrow('the database is gone');
+		await expect(deleteMonth(2025, month)).rejects.toThrow('the database is gone');
 
 		expect(crudService.delete).not.toHaveBeenCalled();
+		expect(crudService.update).not.toHaveBeenCalled();
 	});
 
 	it('only deletes an expense that starts and ends within the deleted month', async () => {

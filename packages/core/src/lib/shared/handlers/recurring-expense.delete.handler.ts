@@ -59,8 +59,8 @@ export abstract class RecurringExpenseDeleteHandler<
 	 * 3. Check if this is the first month (start date = the one which needs to be deleted)
 	 * 3.a If true then delete entry but create for next months
 	 * 3.b If false then proceed to 4
-	 * 4. Update the end month of the original expense to one less than the month to be deleted
-	 * 5. Create a new record with start month as one more than the month to be deleted
+	 * 4. Create a new record with start month as one more than the month to be deleted
+	 * 5. Update the end month of the original expense to one less than the month to be deleted
 	 */
 	private async deleteOneMonthOnly(
 		id: string,
@@ -91,11 +91,13 @@ export abstract class RecurringExpenseDeleteHandler<
 			await this.crudService.delete(deleteId);
 			return remainingExpense;
 		} else {
-			await this.updateEndDateToLastMonth(id, deleteInput);
-			return await this.createExpenseFromNextMonth(
+			//The new expense first here too
+			const remainingExpense = await this.createExpenseFromNextMonth(
 				deleteInput,
 				originalExpense
 			);
+			await this.updateEndDateToLastMonth(id, deleteInput);
+			return remainingExpense;
 		}
 	}
 

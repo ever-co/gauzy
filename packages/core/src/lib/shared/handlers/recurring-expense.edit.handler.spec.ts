@@ -149,6 +149,17 @@ describe('RecurringExpenseEditHandler (shared base)', () => {
 	});
 
 	describe('a later-month edit that is safe to apply (INCREASE_SAFE_WITHIN_LIMIT)', () => {
+		it('leaves the original expense as it was when the new one cannot be created', async () => {
+			arrange();
+			crudService.create.mockRejectedValue(new Error('value too long for the column'));
+
+			await expect(
+				edit({ startMonth: 8, startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT })
+			).rejects.toThrow('value too long for the column');
+
+			expect(crudService.update).not.toHaveBeenCalled();
+		});
+
 		it('carries the organization onto the replacement expense', async () => {
 			arrange();
 

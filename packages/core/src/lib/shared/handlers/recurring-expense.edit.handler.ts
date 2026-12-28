@@ -112,8 +112,10 @@ export abstract class RecurringExpenseEditHandler<
 	 * i.e. it is not conflicting with any other expense with the same parentExpenseId
 	 *
 	 * To do this we
-	 * 1. Change the end date of the original expense so that old value is not modified for previous expense.
-	 * 2. Create a new expense to have new values for all future dates.
+	 * 1. Create a new expense to have new values for all future dates.
+	 * 2. Change the end date of the original expense so that old value is not modified for previous expense.
+	 *
+	 * In this order: if the new expense cannot be written, the original one stays as it was.
 	 */
 	private increaseSafe = async (
 		id: string,
@@ -131,7 +133,6 @@ export abstract class RecurringExpenseEditHandler<
 			input.startDay
 		);
 
-		//1. Change the end date of the original expense so that old value is not modified for previous expense.
 		const endMonth = input.startMonth > 0 ? input.startMonth - 1 : 11;
 		const endYear =
 			input.startMonth > 0 ? input.startYear : input.startYear - 1;
@@ -144,8 +145,6 @@ export abstract class RecurringExpenseEditHandler<
 			endYear,
 			endDate: new Date(endYear, endMonth, endDay)
 		};
-
-		await this.crudService.update(id, updateObject);
 
 		const createObject: any = {
 			startDay: input.startDay,
@@ -178,7 +177,11 @@ export abstract class RecurringExpenseEditHandler<
 			createObject.organizationId = originalExpense.organizationId;
 			createObject.splitExpense = originalExpense.splitExpense;
 		}
+		//1. Create the new expense
 		const newExpense = await this.crudService.create(createObject);
+
+		//2. Change the end date of the original expense so that old value is not modified for previous expense.
+		await this.crudService.update(id, updateObject);
 
 		return newExpense;
 	};
