@@ -1,4 +1,14 @@
-import { AfterViewInit, ChangeDetectorRef, Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+	AfterViewInit,
+	ChangeDetectorRef,
+	Component,
+	EventEmitter,
+	inject,
+	Input,
+	OnInit,
+	Output,
+	ChangeDetectionStrategy
+} from '@angular/core';
 import { filter, tap } from 'rxjs/operators';
 import { BehaviorSubject } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -10,9 +20,19 @@ import {
 	ReportGroupByFilter,
 	ReportGroupFilterEnum
 } from '@gauzy/contracts';
-import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
+import { distinctUntilChange, isEmpty, LatestRequest } from '@gauzy/ui-core/common';
 import { DateRangePickerBuilderService, ExpensesService, Store } from '@gauzy/ui-core/core';
 import { BaseSelectorFilterComponent, TimeZoneService } from '../../timesheet/gauzy-filters';
+import { buildReportExportFileName, ReportExportFormatEnum, ReportExportService } from '../export';
+import { buildExpensesReportExportTable, EXPENSES_REPORT_EXPORT_NAME } from './expenses-report-export';
+
+/** The expenses the grid shows, once the latest request has answered them, with that request. */
+export interface IExpensesReportGridEvent {
+	/** The request the expenses answer. */
+	request: IGetTimeLogReportInput;
+	/** The report as the grid holds it, in the grouping `request.groupBy` names. */
+	data: IExpenseReportData[];
+}
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -26,6 +46,23 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 	dailyData: IExpenseReportData[] = [];
 	loading: boolean = false;
 	groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
+
+	/**
+	 * The latest request has answered: the expenses the grid now shows. An older request that answers late, or a
+	 * request that fails, emits nothing.
+	 */
+	@Output() reportLoaded = new EventEmitter<IExpensesReportGridEvent>();
+
+	private readonly reportExportService = inject(ReportExportService);
+
+	/**
+	 * Keeps the report requests in order: every filter or grouping change starts one, and they can overlap. Only
+	 * the latest may show its rows and end the loading state; an older answer that lands later is dropped.
+	 */
+	private readonly reportRequests = new LatestRequest();
+
+	/** The request the rows on screen answer; `null` while the latest request is pending or failed. */
+	private loadedRequest: IGetTimeLogReportInput | null = null;
 
 	private _filters: ITimeLogFilters;
 	get filters(): ITimeLogFilters {
@@ -106,23 +143,73 @@ export class ExpensesReportGridComponent extends BaseSelectorFilterComponent imp
 			return;
 		}
 
-		// Clear previous data and set loading state to true
+		// The request to send (the latest payload), and its place in the sequence of requests
+		const payloads = this.payloads$.getValue() as IGetTimeLogReportInput;
+		const ticket = this.reportRequests.start();
+
+		// Clear previous data (it no longer answers the current filters) and set loading state to true
 		this.dailyData = [];
+		this.loadedRequest = null;
 		this.loading = true;
 
 		try {
-			// Get current payload values from the observable
-			const payloads = this.payloads$.getValue();
-
 			// Fetch the daily expenses report from the service
-			this.dailyData = await this.expensesService.getDailyExpensesReport(payloads);
+			const data = await this.expensesService.getDailyExpensesReport(payloads);
+
+			// A newer request started meanwhile: its answer, not this one, belongs on screen
+			if (!this.reportRequests.isLatest(ticket)) {
+				return;
+			}
+
+			this.dailyData = data;
+			this.loadedRequest = payloads;
+			this.reportLoaded.emit({ request: payloads, data });
 		} catch (error) {
-			// Log the error and optionally notify the user
-			console.error('Error while retrieving expense reports:', error);
-			// Optionally: this.notificationService.showError('Failed to load daily expense report.');
+			// Only the latest request's failure is the report's; a superseded one no longer matters
+			if (this.reportRequests.isLatest(ticket)) {
+				console.error('Error while retrieving expense reports:', error);
+				// Optionally: this.notificationService.showError('Failed to load daily expense report.');
+			}
 		} finally {
-			// Reset the loading state
-			this.loading = false;
+			// Only the latest request ends the loading state: while a newer one is pending, the grid is still loading
+			if (this.reportRequests.isLatest(ticket)) {
+				this.loading = false;
+			}
 		}
+	}
+
+	/**
+	 * Whether there is anything to export: the latest report request has answered with expenses, so the rows on
+	 * screen belong to the current filters, in the grouping the grid shows.
+	 */
+	get canExport(): boolean {
+		return !this.loading && this.dailyData?.length > 0 && this.loadedRequest?.groupBy === this.groupBy;
+	}
+
+	/**
+	 * Downloads the expenses the grid shows — for the current filters, in its current grouping — as a file named
+	 * after the report and the selected date range.
+	 *
+	 * It only serializes what the grid already fetched, so it exports exactly what the caller can see; it does
+	 * nothing while that is not the answer to the current filters and grouping (see `canExport`).
+	 *
+	 * @param format - The format to export to: CSV, or one a plugin registered through `REPORT_EXPORTERS`.
+	 */
+	exportReport(format: string = ReportExportFormatEnum.CSV): void {
+		if (!this.canExport) {
+			return;
+		}
+		// Read the rows in the grouping they were requested in: their shape depends on it
+		const table = buildExpensesReportExportTable(this.dailyData, this.loadedRequest.groupBy, (key) =>
+			this.getTranslation(key)
+		);
+		this.reportExportService.export(table, {
+			fileName: buildReportExportFileName(
+				EXPENSES_REPORT_EXPORT_NAME,
+				this.request?.startDate,
+				this.request?.endDate
+			),
+			format
+		});
 	}
 }

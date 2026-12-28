@@ -140,6 +140,67 @@ $report-budget-amount-width: 140px;
 	}
 }
 
+// The title row of a report page (`.report-head-row`), with the export action
+// in the top-right corner beside the title. Both stay in the flow, so a narrow
+// header wraps the action under the title rather than laying it over it. The
+// negative margins only pull the action into the corner's padding.
+@mixin report-export-action() {
+	.report-head-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.25rem 1rem;
+	}
+
+	.report-head-title {
+		min-width: 0;
+	}
+
+	// A quiet text action: small, no fill, not even on hover.
+	.export-csv-button[nbButton].appearance-ghost {
+		flex: 0 0 auto;
+		margin-top: -0.75rem;
+		margin-inline-end: -0.5rem;
+		margin-inline-start: auto;
+		gap: 0.25rem;
+		padding: 0.125rem 0.25rem;
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 1rem;
+		text-transform: none;
+		color: var(--gauzy-text-color-2);
+		background-color: transparent;
+		border-color: transparent;
+
+		nb-icon {
+			width: 12px;
+			height: 12px;
+			margin: 0;
+			font-size: 12px;
+		}
+
+		&:hover,
+		&:focus,
+		&:active {
+			color: var(--gauzy-text-color-1);
+			background-color: transparent;
+			border-color: transparent;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-primary-default);
+			outline-offset: 1px;
+		}
+
+		&[disabled] {
+			color: var(--gauzy-text-color-2);
+			background-color: transparent;
+			opacity: 0.5;
+		}
+	}
+}
+
 @mixin report-table($row-min-height: 36px) {
 	// ── Card ────────────────────────────────────────────────────────────────
 

@@ -8,6 +8,7 @@ import {
 	ReportGroupFilterEnum
 } from '@gauzy/contracts';
 import { DurationFormatPipe } from '../../pipes/duration-format.pipe';
+import { reportEmployeeName } from '../export/report-export-cells';
 import { IReportExportColumn, IReportExportTable } from '../export/report-export.model';
 
 /**
@@ -148,7 +149,7 @@ export function flattenDailyReport(
 function toRows({ date, employee, project, client, group }: IEntryContext): IDailyReportExportRow[] {
 	return (group.tasks ?? []).map((entry) => ({
 		date: date ?? '',
-		employee: employeeName(employee),
+		employee: reportEmployeeName(employee),
 		project: project?.name ?? '',
 		client: (client ?? entry.client)?.name ?? '',
 		task: entry.task?.title ?? '',
@@ -156,16 +157,6 @@ function toRows({ date, employee, project, client, group }: IEntryContext): IDai
 		duration: Number(entry.duration) || 0,
 		activity: Number(group.activity) || 0
 	}));
-}
-
-/**
- * The name the grid shows for an employee.
- *
- * @param employee - The employee, as the report loads it.
- */
-function employeeName(employee: IEmployee | null | undefined): string {
-	const user = employee?.user;
-	return employee?.fullName || user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || '';
 }
 
 const durationFormat = new DurationFormatPipe();
