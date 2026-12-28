@@ -14,6 +14,7 @@ import { TenantAwareCrudService } from './../core/crud/tenant-aware-crud.service
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context/request-context';
 import { LegacyFindManyOptions, LegacyFindOneOptions } from '../core/utils';
+import { isCallerTenantAdmin } from '../shared/ownership';
 import { EmployeeService } from '../employee/employee.service';
 import { CommentService } from '../comment/comment.service';
 import { Reaction } from './reaction.entity';
@@ -46,6 +47,16 @@ export class ReactionService extends TenantAwareCrudService<Reaction> {
 		private readonly _commentService: CommentService
 	) {
 		super(typeOrmReactionRepository, mikroOrmReactionRepository);
+	}
+
+	/**
+	 * A reaction is its employee's, so a caller with no employee record who may not act for others has none to list,
+	 * and an administrator reads every one. What a comment's readers see is {@link summarizeCommentReactions}.
+	 */
+	protected override findConditionsWithoutOwnEmployee(): FindOptionsWhere<Reaction> {
+		return isCallerTenantAdmin()
+			? super.findConditionsWithoutOwnEmployee()
+			: this.neverMatchingEmployeeCondition();
 	}
 
 	/**

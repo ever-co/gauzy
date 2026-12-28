@@ -167,7 +167,14 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'EntitySubscriptionController.findAll',
 	'EntitySubscriptionController.findById',
 	'EntitySubscriptionController.getCount',
-	'EntitySubscriptionController.pagination'
+	'EntitySubscriptionController.pagination',
+	// ReactionController: the reactions of the caller's own employee, none for a caller with no employee record, never a
+	// chat message's (reaction.service.ts). findCommentReactions answers counts and names on comments the caller may read
+	'ReactionController.findAll',
+	'ReactionController.findById',
+	'ReactionController.findCommentReactions',
+	'ReactionController.getCount',
+	'ReactionController.pagination'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -293,11 +300,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'OrganizationController.findById',
 	'CustomEmojiController.findAll',
 	'CustomEmojiController.findOne',
-	'ReactionController.findAll',
-	'ReactionController.findById',
-	'ReactionController.findCommentReactions',
-	'ReactionController.getCount',
-	'ReactionController.pagination',
 	'SkillController.findAll',
 	'SkillController.findById',
 	'SkillController.findByName',
