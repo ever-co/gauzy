@@ -4,11 +4,14 @@
  * in `time-tracking/time-log/time-log.service.spec.ts`.
  */
 import '../core/entities/internal';
+import { ValidationPipe } from '@nestjs/common';
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { LoginAttemptScope } from '../auth/login-attempt.service';
 import { RequestContext } from '../core/context';
+import { ResetEmailRequestDTO } from '../email-reset/dto';
 import { EmailResetService } from '../email-reset/email-reset.service';
 import { ACCOUNT_CHANGE_PASSWORD_ENV } from './current-password';
+import { UpdateUserDTO } from './dto';
 import { UserService } from './user.service';
 
 /**
@@ -163,5 +166,21 @@ describe('EmailResetService.requestChangeEmail: the same rule', () => {
 		await expect(service.requestChangeEmail({ email, currentPassword: 'a-guess' }, null)).rejects.toMatchObject(INVALID);
 
 		expect(commandBus.execute).not.toHaveBeenCalled();
+	});
+});
+
+describe('the request bodies', () => {
+	const throughPipe = (metatype: new () => object, body: Record<string, unknown>) =>
+		new ValidationPipe({ transform: true, whitelist: true }).transform(body, { type: 'body', metatype });
+
+	it.each([
+		['PUT /user/:id', UpdateUserDTO, { hash: 'the-next-password', currentPassword: 'the-current-one' }],
+		[
+			'POST /email-reset/request-change-email',
+			ResetEmailRequestDTO,
+			{ email: 'marie@example.com', currentPassword: 'the-current-one' }
+		]
+	])('of %s keeps the current password', async (_route, body, sent) => {
+		await expect(throughPipe(body, sent)).resolves.toMatchObject(sent);
 	});
 });
