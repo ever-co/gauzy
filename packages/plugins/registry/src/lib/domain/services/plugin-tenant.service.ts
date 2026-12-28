@@ -1,7 +1,7 @@
 import { IPagination, PluginScope } from '@gauzy/contracts';
 import { parseFindOptionsRelations, RequestContext } from '@gauzy/core';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { FindManyOptions, FindOptionsWhere } from 'typeorm';
+import { FindManyOptions, FindOneOptions, FindOptionsWhere } from 'typeorm';
 import { IPluginTenant } from '../../shared/models/plugin-tenant.model';
 import { PluginTenant } from '../entities/plugin-tenant.entity';
 import { MikroOrmPluginTenantRepository } from '../repositories/tenant/mikro-orm-plugin-tenant.repository';
@@ -113,6 +113,37 @@ export class PluginTenantService extends RegistryTenantAwareCrudService<PluginTe
 		} catch {
 			return null;
 		}
+	}
+
+	/**
+	 * A plugin tenant with its access lists (allowed roles, allowed and denied users), to ask `hasUserAccess()`.
+	 *
+	 * The lists are relations, absent from an ordinary read, and `hasUserAccess()` takes an absent list for an empty
+	 * one: asked on such a read, it lets a denied user in. The answer is a copy that holds only the ids of the listed
+	 * users and roles, so the row the callers return to the client carries no user data.
+	 *
+	 * @param pluginTenant - The plugin tenant, as read
+	 * @returns A copy of it with its access lists
+	 * @throws NotFoundException when the lists cannot be read: no access may be granted without them
+	 */
+	async withAccessLists(pluginTenant: IPluginTenant): Promise<PluginTenant> {
+		const { success, record } = await this.findOneOrFailByIdString(pluginTenant.id, {
+			select: {
+				id: true,
+				allowedRoles: { id: true },
+				allowedUsers: { id: true },
+				deniedUsers: { id: true }
+			},
+			relations: { allowedRoles: true, allowedUsers: true, deniedUsers: true }
+		} as FindOneOptions<PluginTenant>);
+		if (!success) {
+			throw new NotFoundException(`Plugin tenant with ID "${pluginTenant.id}" not found`);
+		}
+		return Object.assign(new PluginTenant(), pluginTenant, {
+			allowedRoles: record.allowedRoles ?? [],
+			allowedUsers: record.allowedUsers ?? [],
+			deniedUsers: record.deniedUsers ?? []
+		});
 	}
 
 	/**

@@ -40,7 +40,11 @@ import { PluginSubscriptionAccessService } from './plugin-subscription-access.se
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The access service over one stored plugin tenant and the caller's own subscription (none: a free plugin). */
-function accessTo(pluginTenant: PluginTenant, subscription?: Partial<PluginSubscription>) {
+function accessTo(
+	pluginTenant: PluginTenant,
+	subscription?: Partial<PluginSubscription>,
+	lists: Record<string, { id: string }[]> = {}
+) {
 	const own = subscription && Object.assign(new PluginSubscription(), subscription);
 	const subscriptions = {
 		findOneOrFailByWhereOptions: jest.fn(async () => ({ success: !!own, record: own }))
@@ -48,9 +52,22 @@ function accessTo(pluginTenant: PluginTenant, subscription?: Partial<PluginSubsc
 	const plans = { isSubscriptionRequired: jest.fn(async () => !!own) };
 	const pluginTenants = {
 		findByPluginAndTenant: jest.fn(async () => pluginTenant),
-		findOneOrFailByIdString: jest.fn(async () => ({ success: true, record: pluginTenant }))
+		// The lists are loaded by this read only: the row above answers without them, as the store does
+		withAccessLists: jest.fn(async () =>
+			Object.assign(new PluginTenant(), pluginTenant, {
+				allowedRoles: lists.allowedRoles ?? [],
+				allowedUsers: lists.allowedUsers ?? [],
+				deniedUsers: lists.deniedUsers ?? []
+			})
+		)
 	};
-	return new PluginSubscriptionAccessService(subscriptions as any, plans as any, pluginTenants as any);
+	const users = { findOneOrFailByIdString: jest.fn(async () => ({ success: true, record: { roleId: 'role-1' } })) };
+	return new PluginSubscriptionAccessService(
+		subscriptions as any,
+		plans as any,
+		pluginTenants as any,
+		users as any
+	);
 }
 
 const pluginTenant = (stored: Partial<PluginTenant> = {}) =>
@@ -79,6 +96,31 @@ describe('PluginSubscriptionAccessService', () => {
 			const service = accessTo(pluginTenant({ maxInstallations: 1, currentInstallations: 1 }), activeSubscription);
 
 			await expect(mayUse(service)).resolves.toBe(true);
+		});
+	});
+
+	describe('access lists of a free plugin', () => {
+		const freePlugin = (lists: Record<string, { id: string }[]>) => accessTo(pluginTenant(), undefined, lists);
+
+		it('refuses a denied user, whose list an ordinary read leaves out', async () => {
+			await expect(mayUse(freePlugin({ deniedUsers: [{ id: 'user-1' }] }))).resolves.toBe(false);
+			await expect(mayUse(freePlugin({ deniedUsers: [{ id: 'user-2' }] }))).resolves.toBe(true);
+		});
+
+		it('lets in only the users who hold an allowed role, when roles are listed', async () => {
+			await expect(mayUse(freePlugin({ allowedRoles: [{ id: 'role-1' }] }))).resolves.toBe(true);
+			await expect(mayUse(freePlugin({ allowedRoles: [{ id: 'role-2' }] }))).resolves.toBe(false);
+		});
+
+		it('does not send the lists back to the client', async () => {
+			const details = await freePlugin({ allowedUsers: [{ id: 'user-1' }] }).getSubscriptionDetails(
+				'plugin-1',
+				'tenant-1',
+				'organization-1',
+				'user-1'
+			);
+
+			expect((details as any).pluginTenant.allowedUsers).toBeUndefined();
 		});
 	});
 });
