@@ -62,6 +62,8 @@ class MessageItemStubComponent {
 describe('ConversationViewComponent, opened at a message', () => {
 	let fixture: ComponentFixture<ConversationViewComponent>;
 	let messages: jest.Mock;
+	let read: jest.Mock;
+	let catchUp: Subject<void>;
 	let toastr: { warning: jest.Mock; danger: jest.Mock };
 	let anchors: ChatMessageAnchor[];
 	let gone: jest.Mock;
@@ -72,7 +74,8 @@ describe('ConversationViewComponent, opened at a message', () => {
 	const at = (id: string, over: Partial<IChatMessageWithRelations> = {}) =>
 		({ id, conversationId: 'c1', body: id, createdAt: `2026-01-02T09:00:0${id.slice(1)}Z`, ...over }) as unknown as IChatMessageWithRelations;
 	const pageOf = (...list: IChatMessageWithRelations[]) => ({ messages: list, hasBefore: false, hasAfter: true }) as IChatMessagePage;
-	const conversation = (id: string) => ({ id, kind: ChatConversationKindEnum.CHANNEL, name: id, members: [], memberCount: 2, state: null }) as unknown as IChatConversationWithState;
+	const conversation = (id: string, mine: IChatMemberState | null = null) =>
+		({ id, kind: ChatConversationKindEnum.CHANNEL, name: id, members: [], memberCount: 2, state: mine }) as unknown as IChatConversationWithState;
 
 	beforeEach(async () => {
 		scrolledTo = [];
@@ -82,13 +85,15 @@ describe('ConversationViewComponent, opened at a message', () => {
 		};
 		Element.prototype.scrollTo = (() => undefined) as typeof Element.prototype.scrollTo;
 		messages = jest.fn(() => of(pageOf(at('m1'), at('m2'), at('m3'))));
+		read = jest.fn(() => of({ events: [] }));
+		catchUp = new Subject<void>();
 		toastr = { warning: jest.fn(), danger: jest.fn() };
 		await TestBed.configureTestingModule({
 			imports: [ConversationViewComponent, NbThemeModule.forRoot()],
 			providers: [
 				provideRouter([]),
-				{ provide: ChatUiService, useValue: { messages, members: () => of([]) } },
-				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: NEVER, ticks: () => NEVER } },
+				{ provide: ChatUiService, useValue: { messages, read, notifyChanged: jest.fn(), members: () => of([]) } },
+				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: catchUp, ticks: () => NEVER } },
 				{ provide: ChatFilesStore, useValue: { byDocument: signal(new Map()), ensureFor: jest.fn() } },
 				{ provide: ChatTasksService, useValue: { summaries: signal(new Map()), ensure: jest.fn() } },
 				{ provide: NbDialogService, useValue: {} },
@@ -144,6 +149,55 @@ describe('ConversationViewComponent, opened at a message', () => {
 		expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-message-id]')).toHaveLength(3);
 		expect(highlighted()).toEqual([]);
 		expect(anchors).toEqual([]);
+	});
+
+	it('says nothing of a message that is gone once its link went too, and opens the newest page', async () => {
+		const page = new Subject<IChatMessagePage>();
+		messages.mockReturnValueOnce(page);
+		await show('m7');
+		await show(null);
+		page.error(new HttpErrorResponse({ status: 404 }));
+		await show(null);
+		expect(toastr.warning).not.toHaveBeenCalled();
+		// The page would leave the address, and a thread opened since.
+		expect(gone).not.toHaveBeenCalled();
+		expect(messages).toHaveBeenLastCalledWith('c1', {});
+		expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-message-id]')).toHaveLength(3);
+	});
+
+	it("says nothing when the link went while its thread's root was being read", async () => {
+		const root = new Subject<IChatMessagePage>();
+		messages.mockReturnValueOnce(of(pageOf(at('m9', { threadRootId: 'm2', alsoInConversation: false })))).mockReturnValueOnce(root);
+		await show('m9');
+		await show(null);
+		root.error(new HttpErrorResponse({ status: 404 }));
+		await show(null);
+		expect(toastr.warning).not.toHaveBeenCalled();
+		expect(gone).not.toHaveBeenCalled();
+		expect(messages).toHaveBeenLastCalledWith('c1', {});
+	});
+
+	it('drops a catch-up of the newest messages when a link opens at an older one', async () => {
+		const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+		fixture.componentRef.setInput('conversation', conversation('c1', state(1, 'm1')));
+		messages.mockReturnValueOnce(of({ ...pageOf(at('m2'), at('m3')), hasAfter: false }));
+		await show(null);
+		expect(read.mock.calls).toEqual([['c1', 'm3']]);
+
+		const newest = new Subject<IChatMessagePage>();
+		const linked = new Subject<IChatMessagePage>();
+		messages.mockReturnValueOnce(newest).mockReturnValueOnce(linked);
+		catchUp.next();
+		await show('m1');
+		newest.next({ ...pageOf(at('m3'), at('m8')), hasAfter: false });
+		await show('m1');
+		// Nobody saw m8: the view is on its way to m1.
+		expect(read).toHaveBeenCalledTimes(1);
+		linked.next(pageOf(at('m1'), at('m2')));
+		await show('m1');
+		expect(highlighted()).toEqual(['m1']);
+		expect(read).toHaveBeenCalledTimes(1);
+		hidden.mockRestore();
 	});
 
 	it('goes to another message of the open conversation when the link changes, and only drops the mark when it goes', async () => {

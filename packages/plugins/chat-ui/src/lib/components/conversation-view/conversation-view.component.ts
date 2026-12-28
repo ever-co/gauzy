@@ -1130,6 +1130,8 @@ export class ConversationViewComponent {
 	private load(highlight: string | null): void {
 		const id = String(this.conversation().id);
 		const run = ++this.loadRun;
+		// A catch-up of the list shown until now has no place in the one read here.
+		this.catchUpRun += 1;
 		this.stopPolling();
 		this.loading.set(true);
 		this.error.set(false);
@@ -1170,7 +1172,10 @@ export class ConversationViewComponent {
 				error: (error: HttpErrorResponse) => {
 					if (!this.isCurrent(id) || run !== this.loadRun) return;
 					// Not a message of this conversation (404), or no message's id at all (400).
-					if (highlight && (error?.status === 404 || error?.status === 400)) return this.openWithoutLink();
+					if (highlight && (error?.status === 404 || error?.status === 400)) {
+						// The link went meanwhile (the plain conversation was opened): nothing is missing, the newest page opens.
+						return this.askedHighlight ? this.openWithoutLink() : this.load(null);
+					}
 					this.loading.set(false);
 					this.error.set(true);
 				}
