@@ -12,7 +12,7 @@ import {
 	UseGuards,
 	UsePipes
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import { ID, IPagination } from '@gauzy/contracts';
 import {
 	AbstractValidationPipe,
@@ -55,7 +55,17 @@ export class CollectionController extends CrudController<Collection> {
 	 * @returns The collections and how many there are.
 	 */
 	@ApiOperation({ summary: 'List collections' })
-	@ApiResponse({ status: HttpStatus.OK, description: 'Collections retrieved', type: Collection, isArray: true })
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'Collections retrieved',
+		schema: {
+			type: 'object',
+			properties: {
+				items: { type: 'array', items: { $ref: getSchemaPath(Collection) } },
+				total: { type: 'number' }
+			}
+		}
+	})
 	@Permissions(catalogPermission(CATALOG_PERMISSION_VALUES.COLLECTIONS_VIEW))
 	@Get()
 	@UseValidationPipe({ transform: true, skipMissingProperties: true })

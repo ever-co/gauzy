@@ -1,4 +1,5 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { useContainer } from 'class-validator';
 import * as request from 'supertest';
@@ -68,6 +69,19 @@ describe('GET /collections', () => {
 			.query({ where: { organizationId: OTHER_ORGANIZATION } })
 			.expect(400);
 		expect(findAll).not.toHaveBeenCalled();
+	});
+
+	it('is documented as the page it answers, not as a list', () => {
+		const { paths, components } = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+		const answer = paths['/collections'].get?.responses['200'] as { content: Record<string, { schema: object }> };
+		expect(answer.content['application/json'].schema).toEqual({
+			type: 'object',
+			properties: {
+				items: { type: 'array', items: { $ref: '#/components/schemas/Collection' } },
+				total: { type: 'number' }
+			}
+		});
+		expect(components?.schemas).toHaveProperty('Collection');
 	});
 
 	it('is read with the permission to see collections', () => {
