@@ -5752,6 +5752,7 @@
 			"FORBIDDEN": "You do not have access to the number series of this organization",
 			"LOAD_FAILED": "The number series could not be loaded",
 			"NO_MATCH": "No series key starts with “{{ text }}”",
+			"ONLY_ELSEWHERE": "There are no number series to show for this organization. If you expect some, select another organization in the header, then this one again.",
 			"EMPTY_TITLE": "No number series yet",
 			"EMPTY_HINT": "A series appears here once a feature numbers its documents, such as orders or returns"
 		}

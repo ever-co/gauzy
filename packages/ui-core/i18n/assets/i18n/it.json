@@ -5223,6 +5223,7 @@
 			"FORBIDDEN": "Non hai accesso alle serie di numerazione di questa organizzazione",
 			"LOAD_FAILED": "Impossibile caricare le serie di numerazione",
 			"NO_MATCH": "Nessuna chiave di serie inizia con «{{ text }}»",
+			"ONLY_ELSEWHERE": "Nessuna serie di numerazione da mostrare per questa organizzazione. Se te ne aspetti qualcuna, seleziona un’altra organizzazione nell’intestazione e poi di nuovo questa.",
 			"EMPTY_TITLE": "Ancora nessuna serie di numerazione",
 			"EMPTY_HINT": "Una serie compare qui quando una funzionalità numera i suoi documenti, come ordini o resi"
 		}

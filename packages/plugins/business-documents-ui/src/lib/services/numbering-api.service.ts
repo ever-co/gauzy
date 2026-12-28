@@ -19,14 +19,16 @@ function seriesUrl(seriesId: ID, action?: 'advance' | 'reset'): string {
 /**
  * The number series routes of the API (`/api/sequences`): reads need `SEQUENCES_VIEW`, writes `SEQUENCES_EDIT`.
  *
- * No call names an organization: the API works in the one the request's `Organization-Id` header states, which the
- * app's interceptor sets, and refuses a write whose body states a member it does not know.
+ * No call names an organization, because these routes take none: the API works in the organization of the access token.
+ * That is not always the one selected in the app (an administrator's token may name none, and then the list holds the
+ * series of every organization of the tenant), so a caller keeps the series of the organization it shows, by their
+ * `organizationId`. The API refuses a write whose body states a member it does not know.
  */
 @Injectable({ providedIn: 'root' })
 export class NumberingApiService {
 	private readonly http = inject(HttpClient);
 
-	/** Every number series of the organization, by key. */
+	/** Every number series the access token reaches, by key. */
 	list(): Observable<ISequence[]> {
 		return this.http.get<IPagination<ISequence>>(SEQUENCES).pipe(map(({ items }) => items));
 	}

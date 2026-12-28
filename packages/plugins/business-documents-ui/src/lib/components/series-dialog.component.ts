@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, Input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
 	NbAlertModule,
 	NbButtonModule,
@@ -12,7 +12,7 @@ import {
 	NbToggleModule
 } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { EMPTY, Observable } from 'rxjs';
+import { EMPTY, Observable, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { type ISequence, SequenceResetPolicy } from '@gauzy/contracts';
 import {
@@ -24,7 +24,8 @@ import {
 	nextValueOf,
 	refusalOf,
 	RESET_POLICIES,
-	SeriesChanges
+	SeriesChanges,
+	SeriesConfiguration
 } from '../numbering.helpers';
 import { NumberingApiService } from '../services/numbering-api.service';
 
@@ -49,13 +50,18 @@ const SUBMIT_KEYS: Readonly<Record<SeriesAction, string>> = {
  * Changes one number series: edits how its numbers look, moves its counter forward, or restarts it. Every action shows
  * the number the next document gets now and the one it gets afterwards, before it is saved.
  *
+ * The series is read again as the dialog opens: the list it comes from may be old, and the counter moves with every
+ * document.
+ *
  * What may be done is the API's decision: it refuses, for example, a move that is not ahead of the counter, a restart
  * that is not due and a move of a series that must stay without gaps. Its reason is shown here, what was typed stays,
- * and the series is read again, because its counter may have moved meanwhile. Closes with the stored series.
+ * and the series is read once more. Closes with the stored series; Cancel and Escape wait for a write under way.
  */
 @Component({
 	selector: 'ngx-numbering-series-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	// Escape closes through `cancel` (the page opens the dialog without Nebular's own closing).
+	host: { '(document:keyup.escape)': 'cancel()' },
 	imports: [
 		NbAlertModule,
 		NbButtonModule,
@@ -121,6 +127,8 @@ export class SeriesDialogComponent implements OnInit {
 	/** What the form changes and the value it moves the counter to; `null` while the form is not valid. */
 	private readonly changes = signal<SeriesChanges | null>(null);
 	private readonly target = signal<number | null>(null);
+	/** The read of the series under way: a later one replaces it, so that an older answer never arrives last. */
+	private reading?: Subscription;
 
 	/** What the next document gets if nothing is saved; for a restart, where the counter stands. */
 	readonly now = computed(() => {
@@ -158,10 +166,9 @@ export class SeriesDialogComponent implements OnInit {
 	}
 
 	ngOnInit(): void {
-		this.stored.set({ series: this.series, at: new Date() });
-		this.configuration.setValue(configurationOf(this.series));
-		this.readForm();
+		this.take(this.series);
 		this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.readForm());
+		this.readAgain();
 	}
 
 	submit(): void {
@@ -183,7 +190,7 @@ export class SeriesDialogComponent implements OnInit {
 	}
 
 	cancel(): void {
-		this.ref.close();
+		if (!this.saving()) this.ref.close();
 	}
 
 	private request(): Observable<ISequence> {
@@ -204,20 +211,33 @@ export class SeriesDialogComponent implements OnInit {
 		return this.changes() ? nextValueOf(this.saved(), this.stored()!.at) : null;
 	}
 
+	/** Takes the series as it is stored now: its numbers, and every setting nobody has edited in this dialog. */
+	private take(series: ISequence): void {
+		this.stored.set({ series, at: new Date() });
+		const configuration = configurationOf(series);
+		for (const member of Object.keys(configuration) as (keyof SeriesConfiguration)[]) {
+			const control: AbstractControl = this.configuration.controls[member];
+			if (control.pristine) control.setValue(configuration[member], { emitEvent: false });
+		}
+		this.readForm();
+	}
+
 	/** Takes what the form holds; nothing while it is not valid, so that no wrong number is announced. */
 	private readForm(): void {
-		this.changes.set(this.configuration.valid ? changesOf(this.series, this.configuration.getRawValue()) : null);
+		const { series } = this.stored()!;
+		this.changes.set(this.configuration.valid ? changesOf(series, this.configuration.getRawValue()) : null);
 		this.target.set(this.counter.valid ? this.counter.value : null);
 	}
 
 	private readAgain(): void {
-		this.api
+		this.reading?.unsubscribe();
+		this.reading = this.api
 			.find(this.series.id!)
 			.pipe(
-				// The reason of the refusal is what matters; without an answer the numbers stay as they were read before.
+				// Without an answer the numbers stay as they were read before, and the API still decides.
 				catchError(() => EMPTY),
 				takeUntilDestroyed(this.destroyRef)
 			)
-			.subscribe((series) => this.stored.set({ series, at: new Date() }));
+			.subscribe((series) => this.take(series));
 	}
 }

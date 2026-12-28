@@ -33,6 +33,9 @@ const NO_CHANNELS: ReadonlyMap<ID, string> = new Map();
  *   it. Each opens {@link SeriesDialogComponent}, which shows the next number before anything is saved.
  *
  * Only where `FEATURE_BUSINESS_DOCUMENTS` is on: elsewhere the page asks the API for nothing and says it is off.
+ *
+ * Only series of the organization selected in the header are listed and changed, whatever the access token reaches (see
+ * {@link NumberingApiService}).
  */
 @Component({
 	selector: 'ngx-numbering-page',
@@ -55,6 +58,8 @@ export class NumberingPageComponent {
 
 	readonly view = signal<NumberingView>('loading');
 	readonly series = signal<ISequence[]>([]);
+	/** The API answered series, all of them of other organizations: the access token may be for another one. */
+	readonly onlyElsewhere = signal(false);
 	readonly keyFilter = signal('');
 	private readonly channelNames = signal(NO_CHANNELS);
 	/** The moment the list was read: it decides which series restart with their next document. */
@@ -98,9 +103,12 @@ export class NumberingPageComponent {
 					this.channelNames.set(NO_CHANNELS);
 					this.view.set(enabled ? 'loading' : 'off');
 				}),
-				switchMap(({ enabled }) =>
+				switchMap(({ enabled, organizationId }) =>
 					enabled
-						? merge(this.load(false), this.reload$.pipe(switchMap(({ quiet }) => this.load(quiet))))
+						? merge(
+								this.load(organizationId, false),
+								this.reload$.pipe(switchMap(({ quiet }) => this.load(organizationId, quiet)))
+							)
 						: EMPTY
 				),
 				takeUntilDestroyed()
@@ -115,7 +123,12 @@ export class NumberingPageComponent {
 
 	open(series: ISequence, action: SeriesAction): void {
 		this.dialogs
-			.open(SeriesDialogComponent, { context: { series, action }, closeOnBackdropClick: false })
+			.open(SeriesDialogComponent, {
+				context: { series, action },
+				closeOnBackdropClick: false,
+				// The dialog closes on Escape by itself, but not while it saves.
+				closeOnEsc: false
+			})
 			.onClose.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe((saved?: ISequence) => {
 				if (saved) {
@@ -127,12 +140,15 @@ export class NumberingPageComponent {
 			});
 	}
 
-	private load(quiet: boolean) {
+	private load(organizationId: ID, quiet: boolean) {
 		return this.api.list().pipe(
-			tap((series) => {
+			map((reached) => {
+				const series = reached.filter((one) => one.organizationId === organizationId);
 				this.readAt.set(new Date());
 				this.series.set(series);
+				this.onlyElsewhere.set(!series.length && reached.length > 0);
 				this.view.set('ready');
+				return series;
 			}),
 			switchMap((series) => this.loadChannelNames(series)),
 			catchError((error) => {

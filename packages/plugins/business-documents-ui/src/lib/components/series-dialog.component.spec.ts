@@ -34,7 +34,51 @@ describe('SeriesDialogComponent', () => {
 		fixture.detectChanges();
 	}
 
+	/** The answer to the read a dialog makes as it opens, and again after a refusal. */
+	function answerRead(stored: ISequence): void {
+		TestBed.inject(HttpTestingController).expectOne({ method: 'GET', url: '/api/sequences/order' }).flush(stored);
+		fixture.detectChanges();
+	}
+
 	beforeEach(() => close.mockClear());
+
+	it('shows the counter as it stands when the dialog opens, not as an old list had it', () => {
+		open('advance');
+		answerRead({ ...series, nextValue: 90 });
+		expect(find('number-now')?.textContent).toBe('SO-000090');
+	});
+
+	it('takes the settings another person saved since the list was read, and keeps what was typed before they came', () => {
+		open('edit');
+		const prefix = fixture.nativeElement.querySelector('#series-prefix') as HTMLInputElement;
+		prefix.value = 'A-';
+		prefix.dispatchEvent(new Event('input'));
+		answerRead({ ...series, prefix: 'B-', padding: 4, step: 5 });
+
+		expect(dialog.configuration.getRawValue()).toMatchObject({ prefix: 'A-', padding: 4, step: 5 });
+		expect(dialog.afterwards()).toEqual({ next: 'A-0057', then: 'A-0062' });
+		dialog.submit();
+		const request = TestBed.inject(HttpTestingController).expectOne({ method: 'PUT', url: '/api/sequences/order' });
+		expect(request.request.body).toEqual({ prefix: 'A-' });
+	});
+
+	it('has nothing to save when another person already made the same change', () => {
+		open('edit');
+		dialog.configuration.controls.prefix.setValue('A-');
+		dialog.configuration.controls.prefix.markAsDirty();
+		expect(dialog.canSubmit()).toBe(true);
+		answerRead({ ...series, prefix: 'A-' });
+		expect(dialog.canSubmit()).toBe(false);
+	});
+
+	it('never lets an older read overwrite a newer one', () => {
+		open('restart', { ...series, resetPolicy: SequenceResetPolicy.YEARLY });
+		const http = TestBed.inject(HttpTestingController);
+		const older = http.expectOne({ method: 'GET', url: '/api/sequences/order' });
+		dialog.submit();
+		http.expectOne('/api/sequences/order/reset').flush({ message: 'not due' }, { status: 400, statusText: 'No' });
+		expect(older.cancelled).toBe(true);
+	});
 
 	it('warns that a new restart setting takes the counter back to 1 at once', () => {
 		open('edit', { ...series, lastResetAt: new Date('2001-01-01T00:00:00.000Z') });

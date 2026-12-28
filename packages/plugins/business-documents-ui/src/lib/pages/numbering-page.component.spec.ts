@@ -18,6 +18,7 @@ const SEQUENCES = '/api/sequences';
 
 const order: ISequence = {
 	id: 'order',
+	organizationId: 'org-1',
 	key: 'ORDER',
 	prefix: 'SO-',
 	padding: 6,
@@ -28,6 +29,7 @@ const order: ISequence = {
 };
 const invoice: ISequence = {
 	id: 'invoice',
+	organizationId: 'org-1',
 	key: 'INVOICE',
 	prefix: 'INV-',
 	padding: 4,
@@ -89,6 +91,13 @@ describe('NumberingPageComponent', () => {
 
 	function press(test: string): void {
 		find(test)!.click();
+		render();
+	}
+
+	/** Opens the dialog of the series on screen, which reads the series again. */
+	function openDialog(action: 'edit' | 'advance' | 'restart', stored: ISequence): void {
+		press(action);
+		http.expectOne({ method: 'GET', url: `${SEQUENCES}/${stored.id}` }).flush(stored);
 		render();
 	}
 
@@ -211,8 +220,21 @@ describe('NumberingPageComponent', () => {
 			const late = http.expectOne(SEQUENCES);
 			store.selectedOrganization$.next({ id: 'org-2' });
 			expect(late.cancelled).toBe(true);
-			answerList([invoice]);
+			answerList([{ ...invoice, organizationId: 'org-2' }]);
 			expect(all('next-number')).toEqual(['INV-0001']);
+		});
+
+		it('lists only the series of the selected organization, whatever the access token reaches', () => {
+			openWith(order, { ...order, id: 'other', organizationId: 'org-2', prefix: 'B-' });
+			expect(all('next-number')).toEqual(['SO-000057']);
+			expect(find('only-elsewhere')).toBeNull();
+		});
+
+		it('shows no series of another organization, and says how to get to its own', () => {
+			openWith({ ...order, organizationId: 'org-2' });
+			expect(find('series')).toBeNull();
+			expect(find('empty')).toBeNull();
+			expect(find('only-elsewhere')).not.toBeNull();
 		});
 	});
 
@@ -237,7 +259,7 @@ describe('NumberingPageComponent', () => {
 	describe('the actions', () => {
 		it('edit: shows the next number before saving, and states only the change', () => {
 			openWith(order);
-			press('edit');
+			openDialog('edit', order);
 			expect(find('submit')).toHaveProperty('disabled', true);
 
 			type('#series-prefix', 'SO-26-');
@@ -262,7 +284,7 @@ describe('NumberingPageComponent', () => {
 
 		it('move forward: shows the refusal of the API as it words it, and the counter as it is now', () => {
 			openWith(order);
-			press('advance');
+			openDialog('advance', order);
 			expect(find('number-afterwards')).toBeNull();
 			type('#series-counter', '60');
 			expect(find('number-afterwards')?.textContent).toBe('SO-000060');
@@ -293,7 +315,7 @@ describe('NumberingPageComponent', () => {
 
 		it('restart: shows the first number of the new period, and why a guarded series is refused', () => {
 			openWith(invoice);
-			press('restart');
+			openDialog('restart', invoice);
 			expect(find('number-now')?.textContent).toBe('INV-0310');
 			expect(find('number-afterwards')?.textContent).toBe('INV-0001');
 			expect(find('number-then')?.textContent).toBe('INV-0011');
@@ -313,6 +335,26 @@ describe('NumberingPageComponent', () => {
 			answerList([invoice]);
 		});
 
+		it('Escape closes the dialog, but not while it saves', () => {
+			const escape = () => {
+				document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', keyCode: 27 }));
+				render();
+			};
+			openWith(invoice);
+			openDialog('restart', invoice);
+			press('submit');
+			const request = http.expectOne({ method: 'POST', url: `${SEQUENCES}/invoice/reset` });
+			escape();
+			expect(request.cancelled).toBe(false);
+			expect(find('series-dialog')).not.toBeNull();
+
+			request.flush({ message: 'not due' }, { status: 400, statusText: 'Bad Request' });
+			http.expectOne(`${SEQUENCES}/invoice`).flush(invoice);
+			escape();
+			expect(find('series-dialog')).toBeNull();
+			answerList([invoice]);
+		});
+
 		it('offers no restart for a series that never restarts', () => {
 			openWith(order);
 			expect(find('restart')).toHaveProperty('disabled', true);
@@ -320,7 +362,7 @@ describe('NumberingPageComponent', () => {
 
 		it('keeps the list on screen when reading it again fails', () => {
 			openWith(order);
-			press('edit');
+			openDialog('edit', order);
 			press('cancel');
 			http.expectOne(SEQUENCES).flush(null, { status: 500, statusText: 'Failed' });
 			render();

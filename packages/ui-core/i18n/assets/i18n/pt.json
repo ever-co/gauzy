@@ -5752,6 +5752,7 @@
 			"FORBIDDEN": "Você não tem acesso às séries de numeração desta organização",
 			"LOAD_FAILED": "Não foi possível carregar as séries de numeração",
 			"NO_MATCH": "Nenhuma chave de série começa com “{{ text }}”",
+			"ONLY_ELSEWHERE": "Não há séries de numeração para mostrar nesta organização. Se você espera ver alguma, selecione outra organização no cabeçalho e depois esta novamente.",
 			"EMPTY_TITLE": "Ainda não há séries de numeração",
 			"EMPTY_HINT": "Uma série aparece aqui quando um recurso numera seus documentos, como pedidos ou devoluções"
 		}

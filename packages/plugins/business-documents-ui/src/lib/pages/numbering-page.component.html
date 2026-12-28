@@ -172,6 +172,10 @@
 					<p class="notice" data-test="no-match">
 						{{ 'BUSINESS_DOCUMENTS.NUMBERING.NO_MATCH' | translate: { text: keyFilter().trim() } }}
 					</p>
+				} @else if (onlyElsewhere()) {
+					<p class="notice" data-test="only-elsewhere">
+						{{ 'BUSINESS_DOCUMENTS.NUMBERING.ONLY_ELSEWHERE' | translate }}
+					</p>
 				} @else {
 					<div class="notice" data-test="empty">
 						<p class="notice-title">{{ 'BUSINESS_DOCUMENTS.NUMBERING.EMPTY_TITLE' | translate }}</p>
