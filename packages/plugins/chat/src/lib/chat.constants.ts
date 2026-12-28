@@ -25,3 +25,6 @@ export const CHAT_MAX_STATES = 2000;
 
 /** The most people `GET /chat/people` lists (an organization larger than this browses by search in a later slice). */
 export const CHAT_PEOPLE_MAX = 2000;
+
+/** The most public channels `GET /chat/conversations/browse` lists: its screens read them all, without pages. */
+export const CHAT_BROWSE_MAX = 2000;

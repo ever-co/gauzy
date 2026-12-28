@@ -260,3 +260,15 @@ describe('ChatConversationService.direct — one conversation per organization',
 		expect(dataSource.transaction).not.toHaveBeenCalled();
 	});
 });
+
+describe('ChatConversationService.browse', () => {
+	it('reads the channels up to a maximum, far above what an organization has', async () => {
+		const find = jest.fn(async (_options: { take?: number }) => []);
+		const dataSource = { getRepository: () => ({ find }) } as unknown as DataSource;
+		const service = new ChatConversationService(dataSource, {} as ChatAccessService, {} as ChatRealtime);
+		const caller = { tenantId: 'ten', organizationId: 'org-a' } as Parameters<typeof service.browse>[0];
+
+		expect(await service.browse(caller)).toEqual([]);
+		expect(find.mock.calls[0][0].take).toBe(2000);
+	});
+});
