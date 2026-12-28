@@ -173,8 +173,7 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 					this.close();
 				},
 				error: (error: unknown) => {
-					if (scope !== this.scope) return;
-					this.stale = true;
+					if (scope === this.scope) this.stale = true;
 					this.failure.set(refusalText(error, 'TAX_ENGINE.COMMON.SAVE_FAILED'));
 				}
 			});

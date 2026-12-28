@@ -198,7 +198,7 @@ describe('TaxRatesPageComponent', () => {
 			body: { parts: [written()] }
 		});
 		expect(page.has('editor')).toBe(false);
-		expect(page.has('action-error')).toBe(false);
+		expect(page.text('action-error')).toContain('A part is wrong.');
 	});
 
 	it('reads the list again when a half-made save is given up', () => {

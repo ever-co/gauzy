@@ -4,6 +4,7 @@ import { NbButtonModule, NbIconModule, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TaxPlacesService } from '../services/tax-places.service';
 import { ITaxPartDraft, newPart, partErrors, shareTotals } from '../tax-drafts';
+import { sumOf } from '../tax-numbers';
 import { TAX_LIMITS } from '../tax-ui.constants';
 import { TaxAmountType, TaxPartType } from '../tax-ui.models';
 import { TaxFieldComponent } from './tax-field.component';
@@ -56,7 +57,7 @@ export class TaxPartsEditorComponent {
 
 	/** A first part carries the whole rate; a later one starts with what the others leave open. */
 	add(): void {
-		const open = 100 - this.totals().positive;
+		const open = sumOf([100, -this.totals().positive]);
 		this.edit.emit([...this.parts(), newPart(open > 0 ? open : null)]);
 	}
 

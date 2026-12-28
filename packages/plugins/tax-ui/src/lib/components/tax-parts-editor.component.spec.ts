@@ -44,6 +44,8 @@ describe('TaxPartsEditorComponent', () => {
 		expect(parts.map(({ share }) => share)).toEqual([60, 40]);
 		editor.click('add-part');
 		expect(parts[2].share).toBeNull();
+		editor.type('part-0 share', '85.7').click('part-2 remove-part').click('part-1 remove-part').click('add-part');
+		expect(parts[1].share).toBe(14.3);
 	});
 
 	it('changes one part and leaves the others alone', () => {
