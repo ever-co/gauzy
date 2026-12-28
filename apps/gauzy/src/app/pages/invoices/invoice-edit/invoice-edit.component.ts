@@ -547,7 +547,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.invoice.amountDue
+				amountDue: this.leftToPay()
 			});
 
 			const invoiceItems: IInvoiceItemCreateInput[] = [];
@@ -708,7 +708,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tags: invoiceData.tags,
 				isEstimate: this.isEstimate,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.invoice.amountDue,
+				amountDue: this.leftToPay(),
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				invoiceItems: []
@@ -819,12 +819,17 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		this.total = calculateInvoiceFormTotals(this.form.value, tableData, this.subtotal, this.discountAfterTax).total;
 
 		this.alreadyPaid = +this.invoice.alreadyPaid;
-		this.amountDue = +this.total - +this.alreadyPaid;
+		this.amountDue = this.leftToPay();
 		this.setPagination({
 			...this.getPagination(),
 			totalItems: this.smartTableSource.count()
 		});
 		this.refreshPagination();
+	}
+
+	/** What is left to pay of the total being saved, never below zero, as the invoice's payments page stores it. */
+	private leftToPay(): number {
+		return +Math.max(0, +this.total.toFixed(2) - (+this.invoice.alreadyPaid || 0)).toFixed(2);
 	}
 
 	async onCurrencyChange($event) {
