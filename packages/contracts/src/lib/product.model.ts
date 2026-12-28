@@ -376,6 +376,18 @@ export interface IWarehouseProductVariant extends IBasePerTenantEntityModel {
 	 */
 	incomingQuantity: number;
 	/**
+	 * The part of `incomingQuantity` that has been dispatched and is on its way.
+	 */
+	inTransitQuantity?: number;
+	/**
+	 * Quantity asked for on open requisitions.
+	 */
+	requestedQuantity?: number;
+	/**
+	 * Quantity open work orders and the production plan are to add to this level.
+	 */
+	plannedQuantity?: number;
+	/**
 	 * How far a hold may exceed the quantity on hand. A null limit means no ceiling was set.
 	 */
 	backorderLimit: number;

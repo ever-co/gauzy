@@ -35,7 +35,8 @@
   needs none of the other contracts and can be built and merged first, on its
   own, before T59 and T61. That shared
   core part is delivered with T59 and T61 (PR #12243, 68309229e8); the rest of
-  T1 stays open. The tree, purpose and owner fields on `IWarehouse` are delivered with T3.
+  T1 stays open. The tree, purpose and owner fields on `IWarehouse` are
+  delivered with T3.
 - [x] **T2**. Feature wiring: `FeatureFlagGuard` +
   `@FeatureFlag(FEATURE_INVENTORY)` on every controller under
   `packages/plugins/inventory/src/lib/**/**.controller.ts` and resolvers; menu entries read the code; data step
