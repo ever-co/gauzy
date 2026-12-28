@@ -135,6 +135,13 @@ export class PersistQuery extends Query<PersistState> {
 
 @Injectable({ providedIn: 'root' })
 export class Store {
+	private signInGeneration = 0;
+
+	/** In-memory boundary for work that must not survive sign-out and a new login. */
+	get loginGeneration(): number {
+		return this.signInGeneration;
+	}
+
 	constructor(
 		protected readonly appStore: AppStore,
 		protected readonly appQuery: AppQuery,
@@ -301,6 +308,7 @@ export class Store {
 	}
 
 	set token(token: string) {
+		if (!token) this.signInGeneration++;
 		this.persistStore.update({
 			token: token,
 			// Without a token the sign-in is over, and with it everything that was put off "until the next sign-in".
@@ -631,6 +639,7 @@ export class Store {
 	}
 
 	clear() {
+		this.signInGeneration++;
 		this.appStore.reset();
 		this.persistStore.reset();
 	}

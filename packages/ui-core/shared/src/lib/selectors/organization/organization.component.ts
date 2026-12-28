@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, AfterViewInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, distinctUntilChanged, filter, map, of, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, map, of, skip, tap } from 'rxjs';
 import { Observable } from 'rxjs';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { uniq } from 'underscore';
@@ -69,12 +69,24 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		this.initializePermissions();
 		this.loadSelectedOrganization();
 
-		const { userId, tenantId } = this._store;
-		if (!(await this.loadOrganizations()) || this.destroyed) return;
+		await this.loadOrganizations();
+	}
+
+	private observeRoute(userId: ID, tenantId: ID): void {
+		const { loginGeneration } = this._store;
 		this._activatedRoute.queryParams
 			.pipe(
-				filter((query) => !!query.organizationId && this.isCurrentMember(userId, tenantId)),
-				tap(({ organizationId }) => this.selectOrganizationById(organizationId)),
+				map((query) => query.organizationId),
+				distinctUntilChanged(),
+				// Angular replays the current URL on subscription. Only a later change is a new selection.
+				skip(1),
+				filter(
+					(id) =>
+						!!id &&
+						this._store.loginGeneration === loginGeneration &&
+						this.isCurrentMember(userId, tenantId)
+				),
+				tap((id) => this.selectOrganizationById(id)),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -147,10 +159,10 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 	 * Retrieves organizations associated with the user, ensures uniqueness,
 	 * and sets the selected organization in the store based on predefined logic.
 	 */
-	private async loadOrganizations(): Promise<boolean> {
+	private async loadOrganizations(): Promise<void> {
 		try {
 			const { userId, tenantId } = this._store;
-			if (!this.isCurrentMember(userId, tenantId)) return false;
+			if (!this.isCurrentMember(userId, tenantId)) return;
 			const current = this._organizationContextService.captureContext();
 
 			// Define base relations
@@ -164,7 +176,7 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			// Fetch all organizations associated with the user
 			const { items = [] } = await this._userOrganizationService.getAll(relations, { userId, tenantId });
 
-			if (this.destroyed || !current()) return false;
+			if (this.destroyed || !current()) return;
 			const fetchedOrganizations: IOrganization[] = items
 				.map(({ organization }) => organization)
 				.filter((org) => !!org?.id && (!org.tenantId || org.tenantId === tenantId));
@@ -172,12 +184,12 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 			// Remove duplicate organizations based on their ID
 			this.organizations = uniq(fetchedOrganizations, 'id');
 
-			// Select and set the active organization
-			return await this.selectAndSetOrganization();
+			// A refused initial switch must not disable later route-driven choices.
+			if (this.organizations.length) this.observeRoute(userId, tenantId);
+			await this.selectAndSetOrganization();
 		} catch (error) {
 			// Handle errors during organization loading
 			console.error('Failed to load organizations:', error);
-			return false;
 		}
 	}
 

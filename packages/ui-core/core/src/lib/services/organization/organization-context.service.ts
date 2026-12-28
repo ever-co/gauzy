@@ -35,15 +35,26 @@ export class OrganizationContextService {
 
 	/** Discard a delayed membership list or switch result after a change of login or organization. */
 	captureContext(): () => boolean {
-		const { user, userId, tenantId, token, organizationId } = this.store;
+		const { user, userId, tenantId, token, organizationId, loginGeneration } = this.store;
+		const memberId = user?.id;
+		const memberTenant = user?.tenantId;
+		const lastOrganizationId = user?.lastOrganizationId;
 		const selectedId = this.store.selectedOrganization?.id;
-		return () =>
-			this.store.user === user &&
-			this.store.userId === userId &&
-			this.store.tenantId === tenantId &&
-			this.store.token === token &&
-			this.store.organizationId === organizationId &&
-			this.store.selectedOrganization?.id === selectedId;
+		return () => {
+			// A preferences save replaces the user object while the sign-in stays the same.
+			const current = this.store.user;
+			return (
+				this.store.loginGeneration === loginGeneration &&
+				current?.id === memberId &&
+				current?.tenantId === memberTenant &&
+				current?.lastOrganizationId === lastOrganizationId &&
+				this.store.userId === userId &&
+				this.store.tenantId === tenantId &&
+				this.store.token === token &&
+				this.store.organizationId === organizationId &&
+				this.store.selectedOrganization?.id === selectedId
+			);
+		};
 	}
 
 	/**

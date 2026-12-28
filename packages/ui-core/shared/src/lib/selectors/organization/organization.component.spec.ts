@@ -99,6 +99,44 @@ describe('Initial organization context', () => {
 		expect(store['organizationId']).toBeUndefined();
 	});
 
+	it('keeps the membership list while saving preferences for the same login', async () => {
+		getAll.mockImplementation(async () => {
+			store['user'] = { ...user, uiPreferences: { aiChat: {} } };
+			return memberships;
+		});
+		await component.ngOnInit();
+		expect(component.organizations).toEqual([first, preferred]);
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(store['organizationId']).toBe(preferred.id);
+	});
+
+	it('keeps later route changes after refusal without replaying the initial route', async () => {
+		await navigate({ organizationId: preferred.id });
+		navigate.mockClear();
+		switchOrganization.mockReturnValueOnce(of(null));
+		await component.ngOnInit();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(navigate).not.toHaveBeenCalled();
+		expect(store['organizationId']).toBeUndefined();
+		await navigate({ organizationId: preferred.id, page: 2 });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+
+		await component.selectOrganization(first as never);
+		expect(store['organizationId']).toBe(first.id);
+		await navigate({ organizationId: preferred.id });
+		await Promise.resolve();
+		expect(store['organizationId']).toBe(preferred.id);
+		expect(switchOrganization.mock.calls.map(([id]) => id)).toEqual([preferred.id, first.id, preferred.id]);
+	});
+
+	it('ignores later routes after signing out and back in as the same member', async () => {
+		store['loginGeneration'] = 1;
+		await component.ngOnInit();
+		store['loginGeneration'] = 2;
+		await navigate({ organizationId: first.id });
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+	});
+
 	it('ignores a stale login', async () => {
 		store['userId'] = 'another';
 		await component.ngOnInit();

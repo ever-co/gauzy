@@ -69,6 +69,44 @@ describe('OrganizationContextService', () => {
 		expect(toastr.danger).toHaveBeenCalledWith('WORKSPACES.SWITCH.ORGANIZATION_FAILED_TRY_AGAIN');
 	});
 
+	it('accepts a delayed switch after the same user saves preferences', async () => {
+		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'old' });
+		const pending = new Subject<unknown>();
+		authService.switchOrganization.mockReturnValue(pending);
+		const switching = service.switchOrganization(target);
+		store['user'] = { ...user, uiPreferences: { aiChat: {} } };
+		pending.next({ token: 'new', user: { ...user, lastOrganizationId: target.id } });
+		expect(await switching).toBe(true);
+		expect(store['organizationId']).toBe(target.id);
+	});
+
+	it.each([{ id: 'another' }, { tenantId: 'another' }, { lastOrganizationId: 'another' }])(
+		'discards a delayed switch when the user identity changes (%#)',
+		async (change) => {
+			const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+			Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'old' });
+			const pending = new Subject<unknown>();
+			authService.switchOrganization.mockReturnValue(pending);
+			const switching = service.switchOrganization(target);
+			store['user'] = { ...user, ...change };
+			pending.next({ token: 'new', user: { ...user, lastOrganizationId: target.id } });
+			expect(await switching).toBe(false);
+			expect(store['organizationId']).toBe('org-1');
+			expect(store['token']).toBe('old');
+		}
+	);
+
+	it('rejects a delayed switch after a new login with the same identifiers', async () => {
+		const user = { id: 'u', tenantId: 'tenant', lastOrganizationId: 'org-1' };
+		Object.assign(store, { user, userId: user.id, tenantId: user.tenantId, token: 'same', loginGeneration: 1 });
+		const current = service.captureContext();
+		store['user'] = { ...user };
+		expect(current()).toBe(true);
+		store['loginGeneration'] = 2;
+		expect(current()).toBe(false);
+	});
+
 	it('discards a late response and allows a later explicit retry', async () => {
 		const pending = new Subject<unknown>();
 		authService.switchOrganization.mockReturnValue(pending);
