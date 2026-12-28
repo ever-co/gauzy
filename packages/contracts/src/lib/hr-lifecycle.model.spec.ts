@@ -313,7 +313,7 @@ describe('HR lifecycle contracts', () => {
 				}))
 		};
 		const signatures: IHrSignatures = {
-			request: async ({ signers, ...input }) => ({
+			request: async (input) => ({
 				...input,
 				status: SignatureRequestStatusEnum.PENDING,
 				signers: []
