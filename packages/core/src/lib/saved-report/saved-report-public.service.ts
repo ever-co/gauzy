@@ -15,6 +15,7 @@ import { RequestContext } from '../core/context/request-context';
 import { MultiORMEnum, getORMType } from '../core/utils';
 import { Employee, Organization, OrganizationProject, Tag, UserOrganization } from '../core/entities/internal';
 import { isDeactivatedEmployee } from '../auth/deactivated-employee';
+import { mayReadMoneyOf } from '../employee/employee-money';
 import { ManagedEmployeeService } from '../employee/managed-employee.service';
 import { RoleAuthorizationService } from '../role/role-authorization.service';
 import { canViewTrackedData } from '../shared/guards/employee-tracked-data.guard';
@@ -297,6 +298,7 @@ export class SavedReportPublicService {
 	 * The rate of each member the report names, read now, when the author included amounts: a rate stated without a
 	 * currency is in the organization's, and a member without a rate of their own is priced at the organization's
 	 * default billing rate when it sets one (`billRateOf`), as on the report page. Null when amounts are left out.
+	 * As on the report page too, a member whose money the author may not read is stated without a current rate.
 	 */
 	private async ratesOf(
 		report: SavedReport,
@@ -307,7 +309,7 @@ export class SavedReportPublicService {
 		if (report.includeAmounts !== true) {
 			return null;
 		}
-		const memberIds = memberIdsOf(days);
+		const memberIds = memberIdsOf(days).filter((memberId) => mayReadMoneyOf(memberId));
 		if (memberIds.length === 0) {
 			return new Map();
 		}
