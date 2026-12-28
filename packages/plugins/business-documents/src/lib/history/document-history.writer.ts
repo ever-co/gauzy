@@ -10,6 +10,7 @@ import {
 } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import { DocumentManager } from '../persistence/document-manager';
+import { assertOrganizationOfTenant } from '../persistence/document-organization';
 import { documentScopeOf } from '../persistence/document-scope';
 import { IHistoryRowChanges, insertHistoryRow } from './document-history.store';
 import { DocumentActionData, IDocumentActionRecord, IDocumentStanding } from './document-history.types';
@@ -31,11 +32,13 @@ export class DocumentHistoryWriter {
 	 *
 	 * @param manager The manager of the transaction the action runs in.
 	 * @param record What was done, by whom and why.
-	 * @throws NotFoundException when the document is not in the caller's tenant.
+	 * @throws NotFoundException when the document's organization is not one the caller reaches, or not one of the tenant.
 	 */
 	async record(manager: DocumentManager, record: IDocumentActionRecord): Promise<void> {
 		const { ref, actor, ...action } = record;
-		await insertHistoryRow<DocumentActionData>(manager, documentScopeOf(ref), {
+		const scope = documentScopeOf(ref);
+		await assertOrganizationOfTenant(manager, ref, scope);
+		await insertHistoryRow<DocumentActionData>(manager, scope, {
 			action: activityActionOf(record),
 			actorType: ACTOR_TYPES[actor.kind],
 			employeeId: employeeOf(actor),

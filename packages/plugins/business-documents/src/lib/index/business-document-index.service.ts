@@ -11,6 +11,7 @@ import {
 } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import { DocumentManager } from '../persistence/document-manager';
+import { assertOrganizationOfTenant } from '../persistence/document-organization';
 import { IDocumentScope, documentNotFound, documentScopeOf } from '../persistence/document-scope';
 import { BusinessDocumentTypeRegistry } from '../registry/business-document-type.registry';
 import {
@@ -125,6 +126,7 @@ export class BusinessDocumentIndexService {
 	): Promise<IBusinessDocument> {
 		const store = indexStoreOf(manager);
 		if (!tracking.stored) {
+			await assertOrganizationOfTenant(manager, snapshot.ref, tracking.scope);
 			const created = await insertEntry(store, tracking, snapshot);
 			return { ...created, lines: await writeLines(store, created, snapshot.lines, []) };
 		}

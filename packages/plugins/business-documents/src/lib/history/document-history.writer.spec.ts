@@ -19,6 +19,7 @@ import {
 	OTHER_ORGANIZATION_ID,
 	OrmName,
 	Row,
+	SISTER_ORGANIZATION_ID,
 	TENANT_ADMIN,
 	TENANT_ID,
 	USER_ID,
@@ -249,7 +250,7 @@ describe('the history of a document', () => {
 		});
 
 		it('keeps the history of another organization from everybody but a tenant admin', async () => {
-			const elsewhere = { ...(await newOrder()), organizationId: OTHER_ORGANIZATION_ID };
+			const elsewhere = { ...(await newOrder()), organizationId: SISTER_ORGANIZATION_ID };
 			const confirmed = {
 				ref: elsewhere,
 				action: DocumentAction.CONFIRM,
@@ -263,6 +264,10 @@ describe('the history of a document', () => {
 
 			database.signIn(TENANT_ADMIN);
 			await record(confirmed);
+			expect(await activityOf(elsewhere)).toHaveLength(1);
+
+			const ofAnotherTenant = { ...confirmed, ref: { ...elsewhere, organizationId: OTHER_ORGANIZATION_ID } };
+			await expect(record(ofAnotherTenant)).rejects.toBeInstanceOf(NotFoundException);
 			expect(await activityOf(elsewhere)).toHaveLength(1);
 		});
 

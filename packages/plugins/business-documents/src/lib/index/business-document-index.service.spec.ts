@@ -14,6 +14,7 @@ import {
 	OTHER_USER_ID,
 	OrmName,
 	Row,
+	SISTER_ORGANIZATION_ID,
 	TENANT_ADMIN,
 	TENANT_ID,
 	USER_ID,
@@ -263,7 +264,7 @@ describe('BusinessDocumentIndexService', () => {
 		});
 
 		it('keeps everybody but a tenant admin inside the organization they are signed in to', async () => {
-			const elsewhere = { ...newOrder(), organizationId: OTHER_ORGANIZATION_ID };
+			const elsewhere = { ...newOrder(), organizationId: SISTER_ORGANIZATION_ID };
 			const snapshot = orders.save(elsewhere, { title: 'Theirs' });
 			database.signIn(TENANT_ADMIN);
 			await track(elsewhere);
@@ -278,6 +279,19 @@ describe('BusinessDocumentIndexService', () => {
 			});
 
 			expect(await entriesOf(elsewhere)).toEqual([expect.objectContaining({ title: 'Theirs' })]);
+		});
+
+		it('indexes no document in an organization of another tenant, not even for a tenant admin', async () => {
+			database.signIn(TENANT_ADMIN);
+			const foreign = { ...newOrder(), organizationId: OTHER_ORGANIZATION_ID };
+			const snapshot = orders.save(foreign);
+
+			expect(await refusalOf(track(foreign))).toEqual(NOT_FOUND);
+			await database.transaction(orm, async (manager) => {
+				expect(await refusalOf(database.index.trackSnapshot(manager, snapshot))).toEqual(NOT_FOUND);
+			});
+
+			expect(await entriesOf(foreign)).toEqual([]);
 		});
 
 		it('indexes nothing when the owner answers with a document of another organization or tenant', async () => {

@@ -30,6 +30,8 @@ export const TENANT_ID = '6d000000-0000-4000-8000-000000000001';
 export const OTHER_TENANT_ID = '6d000000-0000-4000-8000-000000000011';
 export const ORGANIZATION_ID = '6d000000-0000-4000-8000-000000000002';
 export const OTHER_ORGANIZATION_ID = '6d000000-0000-4000-8000-000000000012';
+/** Another organization of the first tenant. */
+export const SISTER_ORGANIZATION_ID = '6d000000-0000-4000-8000-000000000022';
 export const USER_ID = '6d000000-0000-4000-8000-000000000003';
 export const OTHER_USER_ID = '6d000000-0000-4000-8000-000000000013';
 export const EMPLOYEE_ID = '6d000000-0000-4000-8000-000000000004';
@@ -182,6 +184,7 @@ async function insertPlatformRows(insert: IEngineDatabase['insert']): Promise<vo
 		await insert('tenant', { id: tenantId, name: 'Acme' });
 		await insert('organization', { id: organizationId, tenantId, name: 'Acme', currency: 'EUR' });
 	}
+	await insert('organization', { id: SISTER_ORGANIZATION_ID, tenantId: TENANT_ID, name: 'Sister', currency: 'EUR' });
 	await insert('user', { id: USER_ID, tenantId: TENANT_ID });
 	await insert('user', { id: OTHER_USER_ID, tenantId: TENANT_ID });
 	await insert('employee', {
