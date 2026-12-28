@@ -81,6 +81,7 @@ export const DEPLOYMENT_SWITCHES: readonly IDeploymentSwitch[] = [
 		['AdvancedAccessPlugin'],
 		['FEATURE_ADVANCED_ACCESS', 'FEATURE_ACCESS_RECORD_RULES', 'FEATURE_ACCESS_DIRECTORY', 'FEATURE_ACCESS_PRIVACY']
 	),
+	offByDefault('GAUZY_AI_AGENTS_ENABLED', ['AiAgentsPlugin'], ['FEATURE_AI_AGENTS']),
 	// The live docs read their switch trimmed (`isDocsLiveEnabled`), unlike every other plugin here.
 	{ ...offByDefault('GAUZY_DOCS_LIVE_ENABLED', ['DocsLivePlugin']), rule: DeploymentSwitchRule.TRIMMED },
 	offByDefault('EMAIL_PROVIDER_RESEND_ENABLED', ['EmailProviderResendPlugin']),

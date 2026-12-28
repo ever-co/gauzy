@@ -30,6 +30,7 @@
 		"@gauzy/plugin": "^0.1.0",
 		"@gauzy/scheduler": "^0.1.0",
 		"@gauzy/plugin-admin-console": "^0.1.0",
+		"@gauzy/plugin-ai-agents": "^0.1.0",
 		"@gauzy/plugin-cart": "^0.1.0",
 		"@gauzy/plugin-catalog": "^0.1.0",
 		"@gauzy/plugin-changelog": "^0.1.0",

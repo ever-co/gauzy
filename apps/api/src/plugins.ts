@@ -1,5 +1,6 @@
 import { environment } from '@gauzy/config';
 
+import { AiAgentsPlugin, isAiAgentsEnabled } from '@gauzy/plugin-ai-agents';
 import { AiChatPlugin } from '@gauzy/plugin-ai-chat';
 import { AuthKeycloakPlugin, isKeycloakEnabled } from '@gauzy/plugin-auth-keycloak';
 import { AuthOidcPlugin, isOidcEnabled } from '@gauzy/plugin-auth-oidc';
@@ -117,6 +118,17 @@ function advancedAccessPlugins(): Array<typeof AdvancedAccessPlugin> {
 		return [];
 	}
 	return [AdvancedAccessPlugin];
+}
+
+/**
+ * AI agents where `GAUZY_AI_AGENTS_ENABLED` is exactly `true`, and nothing otherwise.
+ */
+function aiAgentsPlugins(): Array<typeof AiAgentsPlugin> {
+	const enabled = isAiAgentsEnabled(process.env, (message) => console.warn(message));
+	if (!enabled) {
+		return [];
+	}
+	return [AiAgentsPlugin];
 }
 
 /**
@@ -272,6 +284,12 @@ export const plugins = [
 	}),
 	// AI agent chat engine (streaming endpoint, tools, BYOK credentials).
 	AiChatPlugin,
+	// AI agents (agents with their own instructions, tools and knowledge, recorded runs, confirmations, budgets and
+	// evaluation), not usable yet: this release ships the feature row, permissions and settings only. Off unless
+	// GAUZY_AI_AGENTS_ENABLED=true; when off it is not loaded at all (no route, no table, no role grant). Loaded, it
+	// serves only tenants whose FEATURE_AI_AGENTS toggle is on, off by default. Any other value keeps it off and is
+	// logged once.
+	...aiAgentsPlugins(),
 	// AI providers for the chat engine — one plugin per provider.
 	AiProviderAnthropicPlugin,
 	AiProviderOpenAiPlugin,

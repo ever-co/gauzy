@@ -5726,6 +5726,7 @@
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
+		"AI_AGENTS": "Agenci AI",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
 		"MULTI-REGION_PRICING": "Ceny w wielu regionach",
 		"MULTI-LOCATION_ALLOCATION": "Alokacja w wielu lokalizacjach",
@@ -5919,6 +5920,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pakiety ról, profile dostępu, reguły pól, udostępnianie, typy użytkowników, zasady logowania i kluczy oraz dziennik audytu."
+		},
+		"AI_AGENTS": {
+			"AGENTS_WITH_THEIR_OWN_INSTRUCTIONS_TOOLS_AND_KNOWLEDGE_RECORDED_RUNS_CONFIRMATIONS_AND_BUDGETS.": "Agenci z własnymi instrukcjami, narzędziami i wiedzą, rejestrowane uruchomienia, potwierdzenia i budżety."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Więcej niż jedna waluta w kanale: kursy walut, nadpisania walut i przewalutowanie."

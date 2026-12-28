@@ -40,6 +40,12 @@ jest.mock('@gauzy/plugin-task-automations', () => ({
 	isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
 		.isTaskAutomationsEnabled
 }));
+// AI agents: their real switch, a stub class (the worker hosts the schedule half only).
+jest.mock('@gauzy/plugin-ai-agents', () => ({
+	AiAgentsSchedulePlugin: class AiAgentsSchedulePlugin {},
+	isAiAgentsEnabled: jest.requireActual('../../../packages/plugins/ai-agents/src/lib/ai-agents-enabled')
+		.isAiAgentsEnabled
+}));
 jest.mock('@gauzy/plugin-catalog', () => ({ CatalogPlugin: class CatalogPlugin {} }));
 jest.mock('@gauzy/plugin-pricing', () => ({ PricingPlugin: class PricingPlugin {} }));
 jest.mock('@gauzy/plugin-tax', () => ({ TaxPlugin: class TaxPlugin {} }));
@@ -262,6 +268,45 @@ describe('worker plugins', () => {
 			['TRUE', 'TRUE', false]
 		])('%s: hosted %s', (_name, value, hosted) => {
 			expect(hasSchedule(listWith(value))).toBe(hosted);
+		});
+	});
+
+	describe('the AI agents’ schedule half, hosted only when GAUZY_AI_AGENTS_ENABLED is exactly true', () => {
+		const namesWith = (value: string | undefined): string[] => {
+			const saved = process.env['GAUZY_AI_AGENTS_ENABLED'];
+			if (value === undefined) delete process.env['GAUZY_AI_AGENTS_ENABLED'];
+			else process.env['GAUZY_AI_AGENTS_ENABLED'] = value;
+			const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+			try {
+				let list: Array<{ name: string }> = [];
+				jest.isolateModules(() => {
+					// eslint-disable-next-line @typescript-eslint/no-var-requires
+					list = require('./plugins').plugins;
+				});
+				return list.map((plugin) => plugin.name);
+			} finally {
+				warn.mockRestore();
+				if (saved === undefined) delete process.env['GAUZY_AI_AGENTS_ENABLED'];
+				else process.env['GAUZY_AI_AGENTS_ENABLED'] = saved;
+			}
+		};
+
+		it.each([
+			['unset (the default)', undefined, false],
+			['empty', '', false],
+			['false', 'false', false],
+			['true', 'true', true],
+			['TRUE', 'TRUE', false],
+			['1', '1', false]
+		])('%s: hosted %s', (_name, value, hosted) => {
+			expect(namesWith(value).includes('AiAgentsSchedulePlugin')).toBe(hosted);
+		});
+
+		it('adds that half and nothing else to the list', () => {
+			const off = namesWith(undefined);
+			const on = namesWith('true');
+			expect(on.filter((name) => name !== 'AiAgentsSchedulePlugin')).toEqual(off);
+			expect(on).toHaveLength(off.length + 1);
 		});
 	});
 });

@@ -26,25 +26,25 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/ai-agents.model.ts` (agent document, tool modes, run, step, tool call,
+- [x] **T1**. Contracts `packages/contracts/src/lib/ai-agents.model.ts` (agent document, tool modes, run, step, tool call,
   confirmation, purpose, template, skill, budget, usage, evaluation, `IAgentRuntime`, `IAgentUsage`, error codes); export
   from `packages/contracts/src/index.ts`; `EmployeeAgentSourceEnum.GAUZY` in
   `packages/contracts/src/lib/employee-agent-profile.model.ts`. Test: agent document schema validation spec
-  (`packages/contracts/src/lib/ai-agents.model.spec.ts`).
+  (`packages/contracts/src/lib/ai-agents.model.spec.ts`). (PR #12541, 22526f8197)
 - [x] **T2**. `PluginContributions.ai` (`purposes`, `agentTemplates`, `skills`) in `packages/plugin/src/lib/plugin-contributions.ts`
   and `PluginAiRegistry` in `packages/core/src/lib/plugin-contributions/plugin-ai.registry.ts` beside the permission,
   feature and setting registries of `plugin-contribution.registry.ts`; helpers `registerAssistantPurposes`,
   `registerAgentTemplates`, `registerAgentSkills` in `packages/plugin/src/lib/ai-contributions.ts`; duplicates refused
   and listed in the contributions report. Test: registry spec (`plugin-ai.registry.spec.ts`); a plugin's declared
   purpose is listed without this plugin imported. (PR #12224, a9333eb943)
-- [ ] **T3**. Plugin scaffold `packages/plugins/ai-agents` (`package.json`, `project.json`, `tsconfig.json`,
+- [x] **T3**. Plugin scaffold `packages/plugins/ai-agents` (`package.json`, `project.json`, `tsconfig.json`,
   `tsconfig.lib.json`, `tsconfig.spec.json`, `jest.config.ts`, `src/index.ts`, `aa/ai-agents.plugin.ts`,
   `aa/ai-agents.module.ts`), `aa/ai-agents-enabled.ts` (exact `true`); `PluginContributions` on `@GauzyCorePlugin`:
   `aa/ai-agents.features.ts` (`FEATURE_AI_AGENTS`), `aa/ai-agents.permissions.ts` (with `defaultFor`),
   `aa/ai-agents.settings.ts` (`ai.maskedFields`, `ai.webToolsEnabled`, `ai.confirmationExpiryHours`, `ai.mcp.*`, tenant
   and organization scope); `apps/api/src/plugins.ts` after `AiChatPlugin`, `apps/worker/src/plugins.ts`; `.env.sample`.
   Test: flag spec; plugin list specs (`apps/api/src/plugins.matrix.spec.ts`); settings resolved per organization with
-  the tenant as fallback.
+  the tenant as fallback. (PR #12541, 1ca7fc2187)
 - [ ] **T4**. On the shared core migration helpers of `procurement` T4 (`@gauzy/core`), entities and migrations
   `1791000081100` to `1791000081140` (no passage, usage month, settings or MCP client table): entities
   `aa/agents/{ai-agent,ai-agent-version,ai-agent-trigger,ai-conversation-agent,ai-memory-note}.entity.ts`,

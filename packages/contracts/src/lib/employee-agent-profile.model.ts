@@ -15,9 +15,11 @@ export enum EmployeeAgentStatusEnum {
 	ARCHIVED = 'archived'
 }
 
-/** Where an agent profile comes from. Integrations add their own value; `ever_works` is the first one. */
+/** Where an agent profile comes from. Integrations add their own value. */
 export enum EmployeeAgentSourceEnum {
-	EVER_WORKS = 'ever_works'
+	EVER_WORKS = 'ever_works',
+	/** Defined here, as an agent of the agents layer. */
+	GAUZY = 'gauzy'
 }
 
 /**
