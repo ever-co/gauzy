@@ -23,6 +23,20 @@ function parseUrl(value: string | null | undefined): URL | null {
 	}
 }
 
+/**
+ * Opens a link in the user's browser or mail app. Any other scheme (`file:`, `smb:`, one an installed app registered)
+ * would start a program instead, so it is refused.
+ *
+ * @throws Error when `url` is not a web or mail link.
+ */
+export async function openInBrowser(url: string): Promise<void> {
+	const target = parseUrl(url);
+	if (!target || !EXTERNAL_PROTOCOLS.has(target.protocol)) {
+		throw new Error('Only web and mail links open in the browser');
+	}
+	await shell.openExternal(target.toString());
+}
+
 function isHttp(url: URL): boolean {
 	return url.protocol === 'http:' || url.protocol === 'https:';
 }

@@ -1,7 +1,6 @@
 import {
 	ipcMain,
 	nativeTheme,
-	shell,
 	app
 } from 'electron';
 import * as remoteMain from '@electron/remote/main';
@@ -17,6 +16,7 @@ import {
 	DesktopOfflineModeHandler,
 	registerScreenshotSoundHandlers,
 } from '@gauzy/desktop-lib';
+import { openInBrowser } from '@gauzy/desktop-window';
 import { getApiBaseUrl, delaySync, getAuthConfig, getAppSetting, updateProject } from '../util';
 import { startServer } from './app';
 import AppWindow, { WindowType } from '../window-manager';
@@ -154,7 +154,7 @@ export default function AppIpcMain() {
 
 	ipcMain.on('open_browser', async (_, arg) => {
 		try {
-			await shell.openExternal(arg.url);
+			await openInBrowser(arg.url);
 		} catch (error) {
 			throw new AppError('MAINOPENEXT', error);
 		}
