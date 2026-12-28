@@ -315,6 +315,13 @@ function metadataPart(metadata: unknown, owned: boolean): Record<string, unknown
 	);
 }
 
+/** The refusal of a refund of a cycle that holds no payment. */
+function notRefundable(billing: SubscriptionBilling): BadRequestException {
+	return new BadRequestException(
+		`A cycle in status "${billing.status}" cannot be refunded: only a paid cycle has money to give back.`
+	);
+}
+
 /** The refusal of a settling action from a status it may not start from. */
 function invalidTransition(
 	billing: SubscriptionBilling,
@@ -1440,15 +1447,18 @@ export class SubscriptionBillingService extends SubscriptionCrudService<Subscrip
 		const billing = await this.findOneScoped(id);
 
 		if (billing.status !== SubscriptionBillingStatus.PAID) {
-			throw new BadRequestException(
-				`A cycle in status "${billing.status}" cannot be refunded: only a paid cycle has money to give back.`
-			);
+			throw notRefundable(billing);
 		}
 
-		await super.update(id, {
-			status: SubscriptionBillingStatus.REFUNDED,
-			metadata: { ...(billing.metadata ?? {}), refundNote: note }
-		} as any);
+		await this.writeIf(
+			id,
+			{ status: SubscriptionBillingStatus.PAID },
+			async () => notRefundable(await this.findOneScoped(id)),
+			{
+				status: SubscriptionBillingStatus.REFUNDED,
+				metadata: { ...(billing.metadata ?? {}), refundNote: note }
+			}
+		);
 
 		return await this.findOneScoped(id);
 	}
