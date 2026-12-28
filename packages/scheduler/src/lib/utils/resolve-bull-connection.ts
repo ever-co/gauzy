@@ -1,3 +1,4 @@
+import { resolveRedisCredentials } from '@gauzy/utils';
 import { ConnectionOptions } from 'bullmq';
 
 export function resolveBullConnection(connection?: ConnectionOptions): ConnectionOptions {
@@ -29,8 +30,7 @@ function parseRedisUrl(redisUrl: string): ConnectionOptions {
 	return {
 		host: parsed.hostname,
 		port: parsePort(parsed.port, 6379),
-		username: parsed.username || undefined,
-		password: parsed.password || undefined,
+		...resolveRedisCredentials(parsed),
 		...(db !== undefined && Number.isFinite(db) && db >= 0 ? { db } : {}),
 		...(isTls ? { tls: {} } : {})
 	};

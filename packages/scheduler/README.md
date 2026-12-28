@@ -56,6 +56,8 @@ Notes:
 - If `queueConnection` is omitted, scheduler resolves Redis connection from:
   - `REDIS_URL`, or
   - `REDIS_HOST`, `REDIS_PORT`, `REDIS_USER`, `REDIS_PASSWORD`, `REDIS_TLS`.
+- Percent-encode special characters of the user name and password inside `REDIS_URL` only; `REDIS_USER` and
+  `REDIS_PASSWORD` hold the plain values.
 
 ## 2) Scheduled producer job
 
