@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { CatalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogChannel, IChannelPublication } from '../../models/catalog.model';
@@ -14,7 +13,7 @@ import { ChannelTableComponent } from './channel-table.component';
 @Component({
 	selector: 'ngx-product-publication',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [CatalogNoticeComponent, CatalogRefusedComponent, ChannelTableComponent, TranslatePipe],
+	imports: [CatalogNoticeComponent, CatalogRefusedComponent, ChannelTableComponent],
 	template: `
 		<ngx-catalog-notice
 			permissionKey="CATALOG.NOTICE.CHANNELS_PERMISSION"

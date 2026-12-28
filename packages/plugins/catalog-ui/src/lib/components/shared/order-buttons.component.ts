@@ -22,7 +22,7 @@ import { CatalogInactiveDirective } from './catalog-inactive.directive';
 			[attr.aria-label]="'CATALOG.ORDER.UP' | translate: { name: name() }"
 			(click)="move(-1)"
 		>
-			<nb-icon icon="arrow-up-outline"></nb-icon>
+			<nb-icon icon="arrow-upward-outline"></nb-icon>
 		</button>
 		<button
 			nbButton
@@ -34,7 +34,7 @@ import { CatalogInactiveDirective } from './catalog-inactive.directive';
 			[attr.aria-label]="'CATALOG.ORDER.DOWN' | translate: { name: name() }"
 			(click)="move(1)"
 		>
-			<nb-icon icon="arrow-down-outline"></nb-icon>
+			<nb-icon icon="arrow-downward-outline"></nb-icon>
 		</button>
 		<button
 			nbButton

@@ -204,6 +204,13 @@ li {
   overflow-wrap: anywhere;
 }
 
+// A name, a code and a symbol side by side keep their order when the page runs from right to left.
+.name,
+.mono,
+.sub {
+  unicode-bidi: isolate;
+}
+
 a.link {
   color: var(--text-basic-color);
   text-decoration: underline;
