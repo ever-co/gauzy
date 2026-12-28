@@ -5727,7 +5727,7 @@
 		"BUSINESS_DOCUMENTS": "Documents commerciaux",
 		"ORGANIZATION_STRUCTURE": "Structure des organisations",
 		"ATTENDANCE": "Présence",
-		"SHIFTS": "Équipes de travail",
+		"SHIFTS": "Quarts de travail",
 		"HUBSTAFF_SYNC_RUNS": "Synchronisations Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Contrôle d'accès avancé",
 		"MULTI-CURRENCY_PRICING": "Tarification multidevise",
@@ -5923,7 +5923,7 @@
 			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Pointages, jours de présence, exceptions, télétravail, corrections et heures supplémentaires."
 		},
 		"SHIFTS": {
-			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Modèles et cycles de postes, planning, postes ouverts et échanges, règles de temps de travail et besoins."
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Modèles et cycles de quarts de travail, planning, quarts ouverts et échanges, règles de temps de travail et besoins."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importations Hubstaff exécutées en arrière-plan, avec des options par connexion, la progression, les problèmes et un aperçu."

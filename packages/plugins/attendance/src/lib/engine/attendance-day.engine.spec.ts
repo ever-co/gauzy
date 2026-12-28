@@ -793,6 +793,43 @@ describe('buildAttendanceDay: a function of its input alone', () => {
 		expect(build(reversed)).toEqual(build(frozen));
 	});
 
+	const startOf = (id: string) => mark(IN, '09:00', { id, channel: TIMER, timeLogId: id });
+
+	it.each([
+		['when somebody comes', [mark(UNSPECIFIED, '09:00'), mark(IN, '09:00'), mark(OUT, '17:00')], 480],
+		[
+			'when somebody goes for lunch',
+			[
+				mark(IN, '08:00'),
+				mark(UNSPECIFIED, '12:00'),
+				mark(OUT, '12:00'),
+				mark(UNSPECIFIED, '13:00'),
+				mark(UNSPECIFIED, '17:00')
+			],
+			480
+		],
+		['twice over', [mark(IN, '09:00', { id: 'a' }), mark(IN, '09:00', { id: 'b' }), mark(OUT, '17:00')], 480],
+		['in two time logs that never stopped', ['a', 'b'].map(startOf), 0]
+	])(
+		'reads two marks at one instant alike in any order, the one that says its direction last: %s',
+		(_name, day, minutes) => {
+			const built = build(day);
+
+			expect(built.workedMinutes).toBe(minutes);
+			expect(build([...day].reverse())).toEqual(built);
+		}
+	);
+
+	it.each([
+		['open', { closed: false }],
+		['without overtime', { shift: shift('08:00', '17:00') }]
+	])('answers a day of its own each time, so changing one that is %s changes no other', (_name, more) => {
+		const first = build(marks, more);
+		first.overtime.dailyMinutes = 60;
+
+		expect(build(marks, more)).toMatchObject({ overtimeMinutes: 0, overtime: { dailyMinutes: 0 } });
+	});
+
 	it('refuses a zone it does not know instead of counting in another one', () => {
 		expect(() => build(marks, { timeZone: 'Europe/Nowhere' })).toThrow(RangeError);
 	});

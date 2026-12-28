@@ -16,7 +16,7 @@ import { IMinuteSpan, minuteOf, minutesIn } from './intervals';
 import { earlyMinutes, lateMinutes } from './lateness';
 import { nightSpans } from './night';
 import { NO_OVERTIME, splitOvertime } from './overtime-split';
-import { IPairedMarks, IResolvedMark, pairMarks } from './pairing';
+import { IPairedMarks, IResolvedMark, inReadingOrder, pairMarks } from './pairing';
 import { recordedBreakMinutes, uncountedMinutes, unpaidBreakLeft, workedSpans } from './summing';
 import { IDayHalves, bothHalves, halvesOfWorkingDay, measureDay, oneHalf } from './thresholds';
 
@@ -52,7 +52,7 @@ interface IDayVerdict extends IDayHalves {
 export function buildAttendanceDay(input: IAttendanceDayInput): IAttendanceDayResult {
 	const { dayKind = AttendanceDayKindEnum.WORKING, closed, timeZone, week } = input;
 	const expected = expectedDayOf(input);
-	const sources = pairSources(input.marks.filter(isCounted), expected.rules.pairing);
+	const sources = pairSources(input.marks.filter(isCounted).sort(inReadingOrder), expected.rules.pairing);
 	const time = workedTimeOf(sources, expected);
 	const night = nightSpans(time.spans, expected.rules, timeZone);
 	const marks = Object.values(sources).flatMap((source: IPairedMarks) => source.marks);
@@ -99,7 +99,8 @@ export function buildAttendanceDay(input: IAttendanceDayInput): IAttendanceDayRe
 		holidayWork: verdict.holidayWork,
 		sources: sourcesOf(marks),
 		reasons: reasons.filter((reason) => reason !== null),
-		overtime
+		// A copy: whoever changes this day must not change the next one.
+		overtime: { ...overtime }
 	};
 }
 

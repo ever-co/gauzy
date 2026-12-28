@@ -51,7 +51,7 @@ export function pairMarks(marks: readonly AttendanceMark[], pairing: ShiftPairin
 		openBreak: null,
 		result: { marks: [], pairs: [], breaks: [], unfinishedBreaks: [], unpaired: [] }
 	};
-	const waiting = [...marks].sort((left, right) => timeOf(left) - timeOf(right));
+	const waiting = [...marks].sort(inReadingOrder);
 	while (waiting.length > 0) {
 		const [mark] = waiting.splice(nextIndex(waiting, state), 1);
 		read({ mark, direction: directionOf(mark, state) }, state);
@@ -64,6 +64,18 @@ export function pairMarks(marks: readonly AttendanceMark[], pairing: ShiftPairin
 	}
 	result.unpaired.sort((left, right) => timeOf(left.mark) - timeOf(right.mark));
 	return result;
+}
+
+/**
+ * The order marks are read in, whatever order they arrive in. Of two at the same instant, the one that says no
+ * direction goes first, so the one that does has the last word; between equals, the id decides.
+ */
+export function inReadingOrder(left: AttendanceMark, right: AttendanceMark): number {
+	return (
+		timeOf(left) - timeOf(right) ||
+		Number(right.direction === UNSPECIFIED) - Number(left.direction === UNSPECIFIED) ||
+		Number(left.id > right.id) - Number(left.id < right.id)
+	);
 }
 
 function timeOf(mark: AttendanceMark): number {

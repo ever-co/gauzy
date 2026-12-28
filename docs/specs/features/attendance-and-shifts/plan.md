@@ -124,7 +124,8 @@ Settings (`attendance.settings.ts`, `ORGANIZATION` scope, `attendance.branchOver
 `attendance.sources`, `.manualTimeMode`, `.dayBoundaryHour`, `.defaultStart` / `.defaultEnd` /
 `.defaultBreakMinutes`, `.fullDayMinutes` (unset = `organization.standardWorkHoursPerDay` × 60, followed when it
 changes, and never more than the paid time of the day less its graces; a set value is never more than the paid time),
-`.halfDayMinutes` (unset = half of the full day; a set value is never more than the full day), `.absentDelayDays`,
+`.halfDayMinutes` (unset = half of the full day; a set value is never more than the full day, or than the paid time
+where the full day is set to 0), `.absentDelayDays`,
 `.channels`, `.locationMode` (`OFF`/`FLAG`/`REFUSE`), `.keepCoordinates`, `.coordinateRetentionDays`, `.deviceMaxWaitMinutes`,
 `.offlineMaxAgeDays`, `.conflictToleranceMinutes`, `.exceptionRules`, `.escalationHours`, `.presenceVisibility`,
 `.reminderMinutes`, `.allowSeveralShiftsPerDay`.
