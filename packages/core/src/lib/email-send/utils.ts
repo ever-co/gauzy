@@ -2,6 +2,7 @@ import * as nodemailer from 'nodemailer';
 import { ISMTPConfig } from '@gauzy/common';
 import { environment } from '@gauzy/config';
 import { IVerifySMTPTransport } from '@gauzy/contracts';
+import { MailSocketOpener } from './mail-server-policy';
 
 /** The longest delay a timer takes. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
@@ -65,9 +66,10 @@ export class SMTPUtils {
 	/**
 	 * Verifies the configuration of an SMTP transporter.
 	 * @param config The configuration object for the SMTP transporter.
+	 * @param getSocket How to connect, for a tenant's own server (`mailSocketFor`).
 	 * @returns A Promise that resolves to true if the configuration is valid, or false if there's an error.
 	 */
-	public static async verifyTransporter(config: IVerifySMTPTransport): Promise<boolean> {
+	public static async verifyTransporter(config: IVerifySMTPTransport, getSocket?: MailSocketOpener): Promise<boolean> {
 		try {
 			const port = config.port || 587;
 			// Port 465 => implicit TLS; otherwise respect provided secure value
@@ -82,7 +84,8 @@ export class SMTPUtils {
 					user: config.username,
 					pass: config.password
 				},
-				...mailServerTimeouts()
+				...mailServerTimeouts(),
+				...(getSocket ? { getSocket } : {})
 			},
 			// The sender is a message default (nodemailer 10 types it as such, not as a transport option).
 			{ from: config.fromAddress });
@@ -116,7 +119,7 @@ export class SMTPUtils {
 	}
 
 	/** Build Nodemailer transport options from ISMTPConfig with proper STARTTLS/TLS semantics */
-	public static buildTransportFromSMTPConfig(config: ISMTPConfig) {
+	public static buildTransportFromSMTPConfig(config: ISMTPConfig, getSocket?: MailSocketOpener) {
 		const port = config?.port ?? 587;
 		let secure = SMTPUtils.normalizeSecure(port, config?.secure);
 		if (port === 587 && secure === true) {
@@ -125,6 +128,7 @@ export class SMTPUtils {
 		return {
 			...mailServerTimeouts(),
 			...config,
+			...(getSocket ? { getSocket } : {}),
 			port,
 			secure,
 			requireTLS: port === 587 ? true : undefined,
