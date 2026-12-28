@@ -14,6 +14,7 @@ import { authManager } from '../common/auth-manager';
 import { createMcpServer } from '../mcp-server';
 import { registerTimerTools } from './timer';
 import {
+	acceptLegacyPreviews,
 	currentAssistedMark,
 	currentToolSettings,
 	DEFAULT_PREVIEW_TOKEN_TTL_MS,
@@ -27,7 +28,8 @@ import {
 	withLegacyWriteConventions,
 	WriteCommitContext
 } from './tool-conventions';
-import { ToolResult } from './tool-helper';
+import { registeredToolsOf } from './tool-groups';
+import { registerNoArgsTool, registerTool, ToolResult } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
 import {
 	declaredToolMetadata,
@@ -586,6 +588,93 @@ describe('an existing writing tool under the conventions', () => {
 
 		expect(await currentToolSettings()).toEqual({ aiAgentsFeature: false, previewByDefault: false });
 		expect(post).toHaveBeenCalledWith('/api/timesheet/timer/start', startBody);
+	});
+});
+
+describe('the tools of a group that predate the conventions', () => {
+	const GROUP = 'acme-notes';
+	const written = async () => ({ content: [{ type: 'text' as const, text: 'written' }] });
+	let server: McpServer;
+	let client: Client | undefined;
+
+	beforeEach(() => {
+		jest.spyOn(authManager, 'getDefaultParams').mockReturnValue({ tenantId: TENANT, organizationId: ORGANIZATION });
+		server = new McpServer({ name: 'conventions-spec', version: '0.0.0' }, { capabilities: { tools: {} } });
+	});
+
+	afterEach(async () => {
+		await client?.close();
+		client = undefined;
+		await server.close();
+		setToolSettingsResolver();
+		jest.restoreAllMocks();
+	});
+
+	const acceptAll = () => acceptLegacyPreviews(server, GROUP, Object.keys(registeredToolsOf(server)));
+	const inputsOf = async (name: string) => {
+		const { tools } = await client.listTools();
+		return Object.keys(tools.find((tool) => tool.name === name).inputSchema.properties ?? {});
+	};
+
+	it('accept preview when they write, with what the client says of the call handed on to a commit', async () => {
+		const callback = jest.fn(written);
+		registerTool(server, 'create_acme_note', 'Creates a note', { text: z.string() }, callback, TOOL_HINTS.write);
+		acceptAll();
+		client = await connectedClient(server);
+
+		const previewed = parsed(await call(client, 'create_acme_note', { text: 'Call Marie', preview: true }));
+		const callsPreviewing = callback.mock.calls.length;
+		await call(client, 'create_acme_note', { text: 'Call Marie' });
+
+		expect(await inputsOf('create_acme_note')).toEqual(['text', 'preview']);
+		expect(previewed).toEqual(expect.objectContaining({ generic: true, request: { text: 'Call Marie' } }));
+		expect(callsPreviewing).toBe(0);
+		expect(callback.mock.calls).toEqual([
+			[{ text: 'Call Marie' }, expect.objectContaining({ signal: expect.any(AbortSignal) })]
+		]);
+	});
+
+	it('accept it when they have no inputs, or a schema the SDK built', async () => {
+		const withoutInputs = jest.fn(written);
+		const withSdkSchema = jest.fn(written);
+		registerNoArgsTool(server, 'sweep_acme_notes', 'Sweeps', withoutInputs, TOOL_HINTS.idempotentDestructive);
+		server.tool('pin_acme_note', 'Pins a note', { id: z.string() }, TOOL_HINTS.write, withSdkSchema);
+		acceptAll();
+		client = await connectedClient(server);
+
+		const swept = parsed(await call(client, 'sweep_acme_notes', { preview: true }));
+		const pinned = parsed(await call(client, 'pin_acme_note', { id: 'note-1', preview: true }));
+		await call(client, 'sweep_acme_notes', {});
+		await call(client, 'pin_acme_note', { id: 'note-1' });
+
+		expect(swept.request).toEqual({});
+		expect(pinned.request).toEqual({ id: 'note-1' });
+		expect(await inputsOf('pin_acme_note')).toEqual(['id', 'preview']);
+		// The SDK hands a tool without inputs what it knows of the call as its only argument
+		expect(withoutInputs.mock.calls).toEqual([[expect.objectContaining({ signal: expect.any(AbortSignal) })]]);
+		expect(withSdkSchema.mock.calls).toEqual([[{ id: 'note-1' }, expect.anything()]]);
+	});
+
+	it('leave a tool that reads and a tool that declared its metadata as they are registered', async () => {
+		const ledger: Ledger = { balance: 50, commits: [] };
+		const deposit = uniqueName('create_acme_deposit');
+		registerTool(server, 'list_acme_notes', 'Lists notes', { page: z.number() }, written, TOOL_HINTS.readOnly);
+		registerDepositTool(server, deposit, ledger);
+		acceptAll();
+		client = await connectedClient(server);
+
+		const answer = parsed(await call(client, deposit, { amount: 25 }));
+
+		expect(await inputsOf('list_acme_notes')).toEqual(['page']);
+		expect(answer.effects).toEqual({ balanceBefore: 50, balanceAfter: 75 });
+		expect(answer).not.toHaveProperty('generic');
+	});
+
+	it('are refused with an input of their own under a name of the conventions, which would never be sent', () => {
+		const schema = { text: z.string(), idempotencyKey: z.string() };
+		registerTool(server, 'create_acme_note', 'Creates a note', schema, written, TOOL_HINTS.write);
+
+		expect(acceptAll).toThrow("MCP tool 'create_acme_note': idempotencyKey belong to the write conventions");
 	});
 });
 
