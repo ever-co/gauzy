@@ -7,6 +7,7 @@ import '../../../core/entities/internal';
 import { IOrganizationCreateInput } from '@gauzy/contracts';
 import { RequestContext } from '../../../core/context';
 import { ApiErrorCode } from '../../../core/errors/api-error-codes';
+import { CONTACT_CRM_FIELDS } from '../../../shared/crm-fields';
 import { OrganizationCreateCommand } from '../organization.create.command';
 import { OrganizationCreateHandler } from './organization.create.handler';
 
@@ -262,5 +263,18 @@ describe('OrganizationCreateHandler — screen capture', () => {
 
 			expect(contactService.findOneOrFailByIdString).not.toHaveBeenCalled();
 		});
+	});
+});
+
+describe('OrganizationCreateHandler — contact details', () => {
+	it('stores the details of the request without the columns only the CRM writes', async () => {
+		const { create, contactService } = setup();
+		const details = { firstName: 'Luz', city: 'Sofia' };
+		const crmColumns = Object.fromEntries(CONTACT_CRM_FIELDS.map((field) => [field, `the ${field}`]));
+
+		await create({ contact: { ...details, ...crmColumns } });
+
+		expect(contactService.create).toHaveBeenCalledTimes(1);
+		expect(contactService.create).toHaveBeenCalledWith({ ...details, organization: { id: 'org-1' } });
 	});
 });
