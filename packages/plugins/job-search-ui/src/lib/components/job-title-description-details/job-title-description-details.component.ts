@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { IVisibilityJobPostInput } from '@gauzy/contracts';
+import { toHttpUrl } from '@gauzy/ui-core/common';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 
 @Component({
@@ -33,8 +34,9 @@ export class JobTitleDescriptionDetailsComponent extends TranslationBaseComponen
 		if (!this.rowData) {
 			return;
 		}
-		if (this.rowData?.jobPost) {
-			window.open(this.rowData.jobPost.url, '_blank');
+		const url = toHttpUrl(this.rowData.jobPost?.url);
+		if (url) {
+			window.open(url.href, '_blank');
 		}
 	}
 
