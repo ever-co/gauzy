@@ -1,0 +1,111 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'RETURNS.REASONS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'RETURNS.REASONS.HINT' | translate }}</p>
+	</div>
+	@if (canEdit()) {
+		<button nbButton size="small" status="primary" type="button" data-test="add" (click)="add()">
+			{{ 'RETURNS.REASONS.ADD' | translate }}
+		</button>
+	}
+</div>
+
+<div role="status">
+	@if (outcome(); as made) {
+		<p class="outcome" data-test="outcome">{{ made.key | translate: { label: made.label } }}</p>
+	}
+</div>
+<ngx-returns-problem class="change-problem" [error]="problem()"></ngx-returns-problem>
+
+<ngx-returns-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-returns-notice>
+
+@if (read.answer()) {
+	@if (rows().length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="read.loading()"
+			[attr.aria-label]="'RETURNS.REASONS.TITLE' | translate"
+		>
+			<table class="returns-table" data-test="reasons">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'RETURNS.FIELDS.REASON' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.CODE' | translate }}</th>
+						<th scope="col">{{ 'RETURNS.FIELDS.STATE' | translate }}</th>
+						@if (canEdit()) {
+							<th scope="col">
+								<span class="visually-hidden">{{ 'RETURNS.FIELDS.ACTIONS' | translate }}</span>
+							</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of rows(); track row.reason.id) {
+						@let reason = row.reason;
+						<tr [attr.data-test]="'reason-' + reason.id" [class.off]="!isOffered(reason)">
+							<th scope="row" [class.variant]="row.isVariant">
+								<span class="name">{{ reason.label }}</span>
+								@if (reason.description) {
+									<span class="sub">{{ reason.description }}</span>
+								}
+							</th>
+							<td class="nowrap">{{ reason.code }}</td>
+							<td class="nowrap" data-test="state">
+								{{
+									(isOffered(reason) ? 'RETURNS.REASONS.OFFERED' : 'RETURNS.REASONS.NOT_OFFERED')
+										| translate
+								}}
+							</td>
+							@if (canEdit()) {
+								<td class="row-actions">
+									<button
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										type="button"
+										data-test="edit"
+										[attr.aria-label]="
+											'RETURNS.REASONS.EDIT_ONE' | translate: { label: reason.label }
+										"
+										(click)="edit(reason)"
+									>
+										{{ 'BUTTONS.EDIT' | translate }}
+									</button>
+									<button
+										nbButton
+										ghost
+										size="tiny"
+										status="basic"
+										type="button"
+										data-test="toggle"
+										[ngxReturnsInactive]="!!switching()"
+										[attr.aria-label]="
+											(isOffered(reason)
+												? 'RETURNS.REASONS.DEACTIVATE_ONE'
+												: 'RETURNS.REASONS.ACTIVATE_ONE'
+											) | translate: { label: reason.label }
+										"
+										(click)="toggle(reason)"
+									>
+										{{
+											(isOffered(reason) ? 'BUTTONS.DEACTIVATE' : 'BUTTONS.ACTIVATE') | translate
+										}}
+									</button>
+								</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">{{ 'RETURNS.REASONS.EMPTY' | translate }}</p>
+	}
+}

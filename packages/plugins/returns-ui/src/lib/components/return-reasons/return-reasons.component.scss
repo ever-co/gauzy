@@ -1,0 +1,24 @@
+@use '../../styles/returns';
+
+.returns-table {
+  // A variant stands under the reason it makes more exact.
+  .variant {
+    padding-inline-start: 2rem;
+
+    .name {
+      font-weight: 400;
+    }
+  }
+
+  .off {
+    color: var(--text-hint-color);
+  }
+}
+
+.change-problem {
+  display: block;
+
+  &:has([data-test='problem']) {
+    margin-bottom: 1rem;
+  }
+}
