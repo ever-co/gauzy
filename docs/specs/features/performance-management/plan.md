@@ -61,7 +61,7 @@ flowchart LR
 | Package | `packages/plugins/performance-reviews` (new), `performance-reviews-ui` (Angular); self review, feedback, one-to-one and check-in pages laid out for phone width | Principle I; one client |
 | Core changes | none to tables; `pages.routes.ts` goal reports child gains a plugin-provided page with the existing goal reports page as fallback; slot ids `GOAL_FORM_FIELDS` and `KEY_RESULT_FORM_FIELDS` placed in the goal dialogs (§6); `RuleOwnerType.REVIEW_CYCLE`; `ApprovalPolicyTypesStringEnum.BONUS_PROPOSAL` | goal modules stay in core |
 | Flag | tenant feature `FEATURE_PERFORMANCE_REVIEWS` in `performance-reviews.features.ts` (`defaultEnabled: false`), `@FeatureFlag` + `FeatureFlagGuard` on every controller | default off |
-| Permissions | `performance-reviews.permissions.ts` contributions with `defaultFor` (§9); existing `GOALS_EDIT` kept for goal writes | no seed migration |
+| Permissions | `performance-reviews.permissions.ts` contributions with `defaultFor` (§9); existing `GOALS_EDIT` kept for goal writes | only existing installations need the seed and grant steps of §3 |
 | Settings | organization-scoped keys of `performance-reviews.settings.ts` in the platform settings store (§3.1) | no settings table |
 | Persistence | MultiORM entities on `TenantOrganizationBaseEntity`; the shared core migration helpers of `@gauzy/core` | Principle III |
 | Formula | the platform formula language of `custom-fields-and-forms` (`packages/utils/src/lib/formula`), compiled on save, evaluated with a step budget | one language, no tenant code |
@@ -79,7 +79,8 @@ flowchart LR
 
 ## 3. Data Model
 
-All tables extend `TenantOrganizationBaseEntity`; JSON is `text` on SQLite and MySQL; scores are `numeric(8,4)`.
+All tables extend `TenantOrganizationBaseEntity`; JSON is `jsonb` on PostgreSQL, `json` on MySQL and `text` on SQLite;
+scores are `numeric(8,4)`.
 
 ```ts
 @MultiORMEntity('review', { mikroOrmRepository: () => MikroOrmReviewRepository })
@@ -90,7 +91,7 @@ export class Review extends TenantOrganizationBaseEntity implements IReview { /*
 | --- | --- | --- |
 | `focus_area` | `name` varchar(120), `description` text, `isActive` | unique `(organizationId, name)` |
 | `rating_criterion` | `name`, `description`, `kind` (`GENERAL`/`COMPETENCY`/`VALUE`), `skillId` uuid null (core `skill`), `examples` json, `isActive` | unique `(organizationId, name)` |
-| `rating_scale` | `name`, `points` json (`value`, `label`, `description`), `bands` json (`min`, `max`, `point`), `isDefault` | idx `(organizationId, isDefault)` |
+| `rating_scale` | `name`, `points` json (`value`, `label`, `description`), `bands` json (`min`, `max`, `point`), `isDefault`, `isActive` | idx `(organizationId, isDefault)`; one live default per organization |
 | `review_template` | `name`, `description`, `scaleId` fk, `focusAreas` json (`focusAreaId`, `weight`), `selfCriteria` json, `reviewerCriteria` json, `questions` json (question-set definition: `key`, labels, `type`, `required`, options or rating scale, response kind), `responseKinds` json, `includeCompetencies` bool, `version` | unique `(organizationId, name)` |
 | `review_template_position` | `templateId` fk cascade, `organizationPositionId`, `employeeLevelId` null, `matchKey` varchar(80) (`<position>:<level or *>`) | unique `(organizationId, matchKey)` |
 | `goal_performance` | `goalId` fk `goal` unique, `focusAreaId` null, `reviewCycleId` null, `state` (`NOT_STARTED`/`IN_PROGRESS`/`DONE`/`ARCHIVED`/`CLOSED`), `startDate` date null (null = start of the goal's time frame), `inAlignmentCycle` bool default false (set by the roll-up walk, FR-10); the end date is the goal's own `deadline` | idx `(organizationId, reviewCycleId, focusAreaId)` |
@@ -125,10 +126,11 @@ evidence through `PERFORMANCE_MEETINGS`.
 
 ### 3.1 Settings (`performance-reviews.settings.ts`, organization scope, settings store)
 
-`performance.defaultScaleId`, `performance.alignmentStrict` (false; when true, alignment cycles and cross-cycle or
-cross-focus-area alignments are refused), `performance.checkInReminderDays` (14),
+`performance.alignmentStrict` (false; when true, alignment cycles and cross-cycle or cross-focus-area alignments are
+refused), `performance.checkInReminderDays` (14),
 `performance.assistantEnabled` (false), `performance.minGroupSize` (5), `performance.bonusApprovers` (json: employees
-and teams deciding bonus proposals when `approval-workflows` is off).
+and teams deciding bonus proposals when `approval-workflows` is off). The default scale has no setting: it is
+`rating_scale.isDefault`, which the database holds to one live scale per organization.
 
 ### Migrations
 
@@ -139,9 +141,13 @@ and teams deciding bonus proposals when `approval-workflows` is off).
   participants, reviews, focus area scores, responses, ratings, development areas), `1791000027130-CreateCalibrationAndBonusTables`,
   `1791000027140-CreateFeedbackAndOneOnOneTables` (`feedback_note`, `feedback_request`, `one_on_one_note`; free-text
   notes on a record are core `comment` rows),
-  `1791000027150-CreatePerformanceAssistantTables` (drafts).
-- Additive and idempotent per dialect; nullable `liveKey` columns with plain unique indexes replace partial indexes on
-  MySQL and SQLite. No core table changes; foreign keys to `goal`, `key_result` and `goal_kpi` with `ON DELETE CASCADE`.
+  `1791000027150-CreatePerformanceAssistantTables` (drafts). For installations that exist already,
+  `1791000027190-SeedPerformanceReviewsFeature` writes the feature's catalogue row with a disabled toggle per tenant,
+  and `1791000027195-SeedPerformanceReviewsRolePermissions` gives existing roles the default grants.
+- Additive and idempotent per dialect. A rule among the rows that are not deleted is a partial unique index on
+  PostgreSQL and SQLite and a generated `deletedKey` (`isDefaultKey` for the default scale) in the unique index on
+  MySQL; the one-live-row rules of cycles are nullable `liveKey` columns with plain unique indexes on every dialect. No
+  core table changes; foreign keys to `goal`, `key_result` and `goal_kpi` with `ON DELETE CASCADE`.
 
 ### Contracts
 
