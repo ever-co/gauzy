@@ -64,8 +64,48 @@ describe('RecurringExpenseDeleteHandler — delete one month only', () => {
 		expect(crudService.create.mock.calls[0][0]).toMatchObject({
 			startMonth: 6,
 			startYear: 2025,
-			startDate: new Date(2025, 6, 1)
+			startDate: new Date(2025, 6, 1),
+			// The stored expense is open-ended, and so is the rest of it
+			endDay: null,
+			endDate: null
 		});
+	});
+
+	// The first month was recognised only when the expense started on its first day: otherwise the original was kept
+	// with an end date before its start date.
+	it('replaces an expense that started mid-month when its first month is deleted', async () => {
+		crudService.findOneByIdString.mockResolvedValue({ ...storedExpense, startDate: new Date(2025, 2, 15) });
+
+		await deleteMonth(2025, 2);
+
+		expect(crudService.delete).toHaveBeenCalledWith({ id: 'expense-1' });
+		expect(crudService.update).not.toHaveBeenCalled();
+		expect(crudService.create.mock.calls[0][0]).toMatchObject({ startDate: new Date(2025, 3, 1) });
+	});
+
+	it.each([
+		['first', 0],
+		['a later', 2]
+	])('keeps the expense when the rest of it cannot be created: %s month', async (_, month) => {
+		crudService.create.mockRejectedValue(new Error('the database is gone'));
+
+		await expect(deleteMonth(2025, month)).rejects.toThrow('the database is gone');
+
+		expect(crudService.delete).not.toHaveBeenCalled();
+		expect(crudService.update).not.toHaveBeenCalled();
+	});
+
+	it('only deletes an expense that starts and ends within the deleted month', async () => {
+		crudService.findOneByIdString.mockResolvedValue({
+			...storedExpense,
+			startDate: new Date(2025, 2, 1),
+			endDate: new Date(2025, 2, 31)
+		});
+
+		await deleteMonth(2025, 2);
+
+		expect(crudService.delete).toHaveBeenCalledWith({ id: 'expense-1' });
+		expect(crudService.create).not.toHaveBeenCalled();
 	});
 
 	it('ends the original expense the month before the deleted one', async () => {
