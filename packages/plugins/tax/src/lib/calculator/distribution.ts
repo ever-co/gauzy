@@ -150,7 +150,7 @@ export function distributeLumpSum(lumpSum: bigint, weights: readonly IExactFract
  * come after tax is taxed on the full nets, and the discount is taken off the total elsewhere.
  *
  * @param nets The net of each line after the line's own discounts.
- * @param documentDiscount The discount on the document as a whole.
+ * @param documentDiscount The discount on the document as a whole; below zero on a credit, whose nets are too.
  * @param discountAfterTax Whether the document discount leaves the taxed amounts as they are.
  * @returns The taxed amount of each line.
  */

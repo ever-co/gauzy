@@ -70,11 +70,20 @@ export interface ITaxCalculatorLine {
 	 * rounded to the currency's scale before anything is computed from it.
 	 */
 	amount: DecimalString;
-	/** One when omitted. */
+	/**
+	 * How many units the amount is for, with the sign of the amount: below zero on a credit, or a rate charged per unit
+	 * would add tax to it. One unit when omitted.
+	 */
 	quantity?: DecimalString;
-	/** Needed by a rate that counts or spreads by weight; `0` for a line that weighs nothing. */
+	/**
+	 * The weight of all the units, with the sign of the quantity. Needed by a rate that counts or spreads by weight; `0`
+	 * for a line that weighs nothing.
+	 */
 	weight?: DecimalString;
-	/** Needed by a rate that counts volume; `0` for a line that has none. */
+	/**
+	 * The volume of all the units, with the sign of the quantity. Needed by a rate that counts volume; `0` for a line
+	 * that has none.
+	 */
 	volume?: DecimalString;
 	/** The rates that apply to the line, in any order. None: the line is not taxed. */
 	rateKeys: string[];

@@ -81,7 +81,7 @@ export function unroundedTax(
 export function distributionWeight(
 	line: ITaxCalculatorLine,
 	net: IExactFraction,
-	key: TaxDistributionKey = 'NET'
+	key: TaxDistributionKey
 ): IExactFraction {
 	return key === 'NET' ? net : toFraction(measured(line, key));
 }
@@ -89,13 +89,13 @@ export function distributionWeight(
 /**
  * @param line The line.
  * @param measure What is counted.
- * @returns How much of it the line has; one for a quantity that is not stated.
+ * @returns How much of it the line has. A quantity that is not stated is one unit, credited when the line is a credit.
  * @throws BadRequestException when the line states no weight or volume: taking it as zero would leave the line untaxed
  * without anybody noticing.
  */
 function measured(line: ITaxCalculatorLine, measure: TaxUnitMeasure): DecimalString {
 	if (measure === 'QUANTITY') {
-		return line.quantity ?? '1';
+		return line.quantity ?? (toFraction(line.amount).numerator < 0n ? '-1' : '1');
 	}
 
 	const value = measure === 'WEIGHT' ? line.weight : line.volume;

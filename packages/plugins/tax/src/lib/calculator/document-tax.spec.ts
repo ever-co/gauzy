@@ -107,6 +107,40 @@ describe('the bases a rate is applied to', () => {
 		expect(spread('WEIGHT')).toEqual([['0.00', '20.00'], ['10.00', '62.00'], ['100.00']]);
 	});
 
+	it('spreads a lump sum by net when the rate has no key, as a column without one reads', () => {
+		const spread = (distributionKey: undefined | null) =>
+			amounts(
+				calculate({
+					rates: [rate({ code: 'FEE', basis: LUMP_SUM, amount: '10', distributionKey })],
+					lines: [line('1', '100', ['FEE']), line('2', '300', ['FEE'])]
+				})
+			);
+
+		expect(spread(undefined)).toEqual([['2.50'], ['7.50']]);
+		expect(spread(null)).toEqual([['2.50'], ['7.50']]);
+	});
+
+	it('credits a unit when a credit states no quantity, and leaves a discount line out of a sum spread by quantity', () => {
+		const rates = [
+			rate({ code: 'DEPOSIT', basis: PER_UNIT, amount: '0.25' }),
+			rate({ code: 'FEE', basis: LUMP_SUM, amount: '10', distributionKey: 'QUANTITY' })
+		];
+
+		expect(
+			amounts(
+				calculate({
+					rates,
+					lines: [
+						line('1', '-10', ['DEPOSIT']),
+						line('2', '-10', ['DEPOSIT'], { quantity: '-6' }),
+						line('3', '100', ['FEE']),
+						line('4', '-20', ['FEE'])
+					]
+				})
+			)
+		).toEqual([['-0.25'], ['-1.50'], ['10.00'], ['0.00']]);
+	});
+
 	it('leaves a line without rates untaxed', () => {
 		expect(calculate({ lines: [line('1', '12.345', [])] }).lines[0]).toEqual({
 			key: '1',
@@ -331,6 +365,17 @@ describe('what is refused', () => {
 		expect(() => calculate({ rates })).toThrow(
 			/^TAX_RATE_CURRENCY_MISMATCH: the rate "FEE" states its amount in USD/
 		);
+	});
+
+	it('takes a currency code in any case, for the document and for the rate', () => {
+		const rates = [rate({ code: 'FEE', basis: LUMP_SUM, amount: '1', amountCurrency: 'eur' })];
+
+		for (const currency of ['EUR', 'eur']) {
+			expect(calculate({ currency, rates, lines: [line('1', '10', ['FEE'])] })).toMatchObject({
+				currency: 'EUR',
+				taxTotal: '1.00'
+			});
+		}
 	});
 
 	it('refuses a line that does not state the weight its rate counts', () => {

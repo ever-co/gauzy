@@ -53,17 +53,17 @@ export function roundPayableTotal(
 	decimals?: number
 ): IRoundedPayableTotal {
 	const payable = Money.of(total, currency, decimals);
+	// An increment read from a column is padded with zeros (`0.050000`), and the money layer would answer in as many
+	// decimal places as it is written with.
+	const step = normalizeDecimalString(increment);
 
-	if (
-		compareDecimalStrings(increment, '0') <= 0 ||
-		parseDecimalString(normalizeDecimalString(increment)).scale > payable.decimals
-	) {
+	if (compareDecimalStrings(step, '0') <= 0 || parseDecimalString(step).scale > payable.decimals) {
 		throw new BadRequestException(
 			`TAX_ROUNDING_INCREMENT_INVALID: ${increment} is not an amount that can be paid in ${payable.currency}.`
 		);
 	}
 
-	const { rounded, difference } = payable.roundToIncrement(increment);
+	const { rounded, difference } = payable.roundToIncrement(step);
 
 	return {
 		payableTotal: formatDecimalUnits(rounded.toMinorUnits(), payable.decimals),

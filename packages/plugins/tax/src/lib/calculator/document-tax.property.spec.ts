@@ -2,6 +2,7 @@ import { TaxCalculationBasisEnum } from '@gauzy/contracts';
 import { formatDecimalUnits, parseDecimalString } from '@gauzy/core';
 import {
 	ICalculatedDocumentTax,
+	ICalculatedTax,
 	ITaxCalculatorDocument,
 	ITaxCalculatorLine,
 	ITaxCalculatorRate,
@@ -13,9 +14,12 @@ import { calculateDocumentTax } from './document-tax';
 /**
  * Generated documents, in currencies with no, two and three decimal places, checked against what has to hold for every
  * document rather than against amounts. The generator is seeded, so a failure names a document that fails again.
+ *
+ * Each document is compared in a few calls of `expect`, not in one for every amount: there are thousands of documents,
+ * and one call for every amount takes minutes.
  */
 
-const { NET, RUNNING_TOTAL, PRIOR_TAX, LUMP_SUM } = TaxCalculationBasisEnum;
+const { NET, RUNNING_TOTAL, PRIOR_TAX, PER_UNIT, LUMP_SUM } = TaxCalculationBasisEnum;
 const CURRENCIES = [
 	{ currency: 'JPY', decimals: 0 },
 	{ currency: 'EUR', decimals: 2 },
@@ -78,10 +82,19 @@ const generateDocument = (random: Random, currency: string, decimals: number, is
 	return { currency, rates, lines };
 };
 
+/** The line as a credit note states it. */
+const credited = (line: ITaxCalculatorLine): ITaxCalculatorLine => ({
+	...line,
+	amount: `-${line.amount}`,
+	quantity: `-${line.quantity}`
+});
+
 const units = (amount: string, decimals: number): bigint => {
 	const parsed = parseDecimalString(amount);
 
-	expect(parsed.scale).toBe(decimals);
+	if (parsed.scale !== decimals) {
+		throw new Error(`${amount} is not written with ${decimals} decimal places.`);
+	}
 
 	return parsed.units;
 };
@@ -118,21 +131,24 @@ const eachDocument = (
 
 /** What holds for every document: each total is the sum of the amounts it is made of. */
 const expectSums = (result: ICalculatedDocumentTax, toUnits: (amount: string) => bigint): void => {
-	for (const line of result.lines) {
-		expect(sum(line.taxes.map((tax) => toUnits(tax.amount)))).toBe(toUnits(line.taxAmount));
-		expect(toUnits(line.netAmount) + toUnits(line.taxAmount)).toBe(toUnits(line.grossAmount));
-	}
-	for (const rate of result.rates) {
-		const taxes = result.lines.flatMap((line) => line.taxes.filter((tax) => tax.rateKey === rate.rateKey));
+	const { lines, rates } = result;
+	const total = <Key extends string>(items: Array<Record<Key, string>>, key: Key) =>
+		sum(items.map((item) => toUnits(item[key])));
+	const taxesOf = ({ rateKey }: ICalculatedTax) =>
+		lines.flatMap((line) => line.taxes.filter((tax) => tax.rateKey === rateKey));
 
-		expect(sum(taxes.map((tax) => toUnits(tax.amount)))).toBe(toUnits(rate.amount));
-		expect(sum(taxes.map((tax) => toUnits(tax.baseAmount)))).toBe(toUnits(rate.baseAmount));
-	}
-
-	expect(sum(result.lines.map((line) => toUnits(line.netAmount)))).toBe(toUnits(result.netTotal));
-	expect(sum(result.lines.map((line) => toUnits(line.taxAmount)))).toBe(toUnits(result.taxTotal));
-	expect(sum(result.lines.map((line) => toUnits(line.grossAmount)))).toBe(toUnits(result.grossTotal));
-	expect(sum(result.rates.map((rate) => toUnits(rate.amount)))).toBe(toUnits(result.taxTotal));
+	expect(
+		lines.map((line) => [total(line.taxes, 'amount'), toUnits(line.netAmount) + toUnits(line.taxAmount)])
+	).toEqual(lines.map((line) => [toUnits(line.taxAmount), toUnits(line.grossAmount)]));
+	expect(rates.map((rate) => [total(taxesOf(rate), 'amount'), total(taxesOf(rate), 'baseAmount')])).toEqual(
+		rates.map((rate) => [toUnits(rate.amount), toUnits(rate.baseAmount)])
+	);
+	expect([
+		total(lines, 'netAmount'),
+		total(lines, 'taxAmount'),
+		total(lines, 'grossAmount'),
+		total(rates, 'amount')
+	]).toEqual([result.netTotal, result.taxTotal, result.grossTotal, result.taxTotal].map(toUnits));
 };
 
 /**
@@ -173,9 +189,7 @@ describe('prices that include tax, over generated documents', () => {
 	it('come apart into nets and taxes that add up to the entered prices', () => {
 		eachDocument(true, (document, result, toUnits) => {
 			expectSums(result, toUnits);
-			result.lines.forEach((line, index) => {
-				expect(line.grossAmount).toBe(document.lines[index].amount);
-			});
+			expect(result.lines.map((line) => line.grossAmount)).toEqual(document.lines.map((line) => line.amount));
 			expect(toUnits(result.netTotal) + toUnits(result.taxTotal)).toBe(
 				sum(document.lines.map((line) => toUnits(line.amount)))
 			);
@@ -184,11 +198,14 @@ describe('prices that include tax, over generated documents', () => {
 
 	it('never hold a tax below zero, nor taxes above the price', () => {
 		eachDocument(true, (_, result, toUnits) => {
-			for (const line of result.lines) {
-				expect(line.taxes.every((tax) => toUnits(tax.amount) >= 0n)).toBe(true);
-				expect(toUnits(line.netAmount) >= 0n).toBe(true);
-				expect(toUnits(line.taxAmount) <= toUnits(line.grossAmount)).toBe(true);
-			}
+			expect(
+				result.lines.filter(
+					(line) =>
+						line.taxes.some((tax) => toUnits(tax.amount) < 0n) ||
+						toUnits(line.netAmount) < 0n ||
+						toUnits(line.taxAmount) > toUnits(line.grossAmount)
+				)
+			).toEqual([]);
 		});
 	});
 
@@ -199,9 +216,11 @@ describe('prices that include tax, over generated documents', () => {
 				size(amount * PRECISION - value) <= PRECISION / 2n + SLACK;
 
 			if (document.rounding === 'LINE') {
-				result.lines.forEach((line, index) => {
-					expect(isRounded(toUnits(line.taxAmount), sum([...exact[index].values()]))).toBe(true);
-				});
+				expect(
+					result.lines.filter(
+						(line, index) => !isRounded(toUnits(line.taxAmount), sum([...exact[index].values()]))
+					)
+				).toEqual([]);
 				return;
 			}
 
@@ -255,13 +274,14 @@ describe('taxes added to prices, over generated documents', () => {
 
 				expect(size(toUnits(rate.amount) * PRECISION - value) <= PRECISION / 2n + SLACK).toBe(true);
 			}
-			result.lines.forEach((line, index) => {
-				for (const tax of line.taxes) {
-					const value = exact[index].get(tax.rateKey);
-
-					expect(size(toUnits(tax.amount) * PRECISION - value) < PRECISION + SLACK).toBe(true);
-				}
-			});
+			expect(
+				result.lines.filter((line, index) =>
+					line.taxes.some(
+						(tax) =>
+							size(toUnits(tax.amount) * PRECISION - exact[index].get(tax.rateKey)) >= PRECISION + SLACK
+					)
+				)
+			).toEqual([]);
 		});
 	});
 
@@ -292,6 +312,107 @@ describe('taxes added to prices, over generated documents', () => {
 			expect(sum(parts)).toBe(toUnits(lumpSum));
 			expect(parts.every((part) => part >= 0n)).toBe(true);
 			expectSums(result, toUnits);
+		});
+	});
+});
+
+describe('credits, over generated documents', () => {
+	it('mirror a charge that also owes an amount per unit and a lump sum', () => {
+		eachDocument(false, (document, _, toUnits, random) => {
+			const owed = (lumpSum: string): ITaxCalculatorRate[] => {
+				const common = { isInclusive: false, amountCurrency: document.currency };
+
+				return [
+					{
+						...common,
+						key: 'fee',
+						priority: -2,
+						basis: LUMP_SUM,
+						amount: lumpSum,
+						distributionKey: 'QUANTITY'
+					},
+					{ ...common, key: 'deposit', priority: -1, basis: PER_UNIT, amount: '0.0375' },
+					...document.rates
+				];
+			};
+			const lines = document.lines.map((line) => ({ ...line, rateKeys: ['fee', 'deposit', ...line.rateKeys] }));
+			const lumpSum = String(random(100));
+			const charge = calculateDocumentTax({ ...document, rates: owed(lumpSum), lines });
+			const credit = calculateDocumentTax({
+				...document,
+				rates: owed(`-${lumpSum}`),
+				lines: lines.map(credited)
+			});
+
+			expectSums(credit, toUnits);
+			expect(credit.lines.map((line) => line.taxes.map((tax) => -toUnits(tax.amount)))).toEqual(
+				charge.lines.map((line) => line.taxes.map((tax) => toUnits(tax.amount)))
+			);
+		});
+	});
+
+	it('beside charges keep every tax between nothing and the line’s own price, and every total a sum', () => {
+		eachDocument(true, (charges, _, toUnits, random) => {
+			const document = {
+				...charges,
+				lines: charges.lines.map((line) => (random(3) === 0 ? credited(line) : line))
+			};
+			const result = calculateDocumentTax(document);
+			const exact = approximateTaxes(document, result.decimals);
+
+			expectSums(result, toUnits);
+			expect(
+				result.lines.filter((line, index) => {
+					const price = toUnits(document.lines[index].amount);
+
+					return (
+						toUnits(line.grossAmount) !== price ||
+						line.taxes.some((tax) => toUnits(tax.amount) * price < 0n) ||
+						toUnits(line.netAmount) * price < 0n
+					);
+				})
+			).toEqual([]);
+
+			if (document.rounding === 'LINE') {
+				return;
+			}
+			for (const rate of result.rates) {
+				const value = sum(exact.map((taxes) => taxes.get(rate.rateKey) ?? 0n));
+				const isFull = (isCredit: boolean) =>
+					result.lines
+						.filter((_line, index) => {
+							const tax = exact[index].get(rate.rateKey) ?? 0n;
+
+							return isCredit ? tax < 0n : tax > 0n;
+						})
+						.every((line) => toUnits(line.netAmount) === 0n);
+
+				expect(
+					size(toUnits(rate.amount) * PRECISION - value) <= PRECISION / 2n + SLACK ||
+						isFull(true) ||
+						isFull(false)
+				).toBe(true);
+			}
+		});
+	});
+
+	it('beside charges convert to amounts that sum to the converted total', () => {
+		eachDocument(false, (charges, _, _toUnits, random) => {
+			const result = calculateDocumentTax({
+				...charges,
+				lines: charges.lines.map((line) => (random(3) === 0 ? credited(line) : line))
+			});
+
+			for (const { currency, decimals } of CURRENCIES) {
+				const twins = organizationCurrencyTwins(result, {
+					organizationCurrency: currency,
+					exchangeRate: formatDecimalUnits(BigInt(1 + random(2_000_000_000)), 10 - random(8))
+				});
+
+				expect(sum(twins.taxes.map((tax) => units(tax.organizationAmount, decimals)))).toBe(
+					units(twins.organizationTaxTotal, decimals)
+				);
+			}
 		});
 	});
 });

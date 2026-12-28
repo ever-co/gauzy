@@ -68,7 +68,8 @@ function applicableRates(document: ITaxCalculatorDocument, currency: CurrencyCod
 	for (const rate of rates) {
 		assertCanBeIncluded(rate);
 
-		if (!isRateOnBase(rate) && rate.amountCurrency !== currency) {
+		// The document's code is trimmed and in capitals by now, so the rate's is compared the same way.
+		if (!isRateOnBase(rate) && rate.amountCurrency?.trim().toUpperCase() !== currency) {
 			throw new BadRequestException(
 				`TAX_RATE_CURRENCY_MISMATCH: the rate ${describeRate(rate)} states its amount in ` +
 					`${rate.amountCurrency}, and the document is in ${currency}.`
@@ -136,7 +137,9 @@ function computeAddedTaxes(
 			const lumpSum = roundToUnits(multiplyFractions(toFraction(rate.amount), toFraction(unitsPerCurrency)));
 			const parts = distributeLumpSum(
 				lumpSum,
-				taxed.map(({ line, price }) => distributionWeight(line, toFraction(price), rate.distributionKey))
+				taxed.map(({ line, price }) =>
+					distributionWeight(line, toFraction(price), rate.distributionKey ?? 'NET')
+				)
 			);
 
 			taxed.forEach((line, index) => {

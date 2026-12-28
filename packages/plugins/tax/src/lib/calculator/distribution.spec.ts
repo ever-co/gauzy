@@ -117,6 +117,10 @@ describe('the amounts lines are taxed on after a document discount', () => {
 		expect(taxed(euros('100', '50'), '10', true)).toEqual(['100', '50']);
 	});
 
+	it('mirrors a credit, whose discount is below zero too', () => {
+		expect(taxed(euros('-100', '-50'), '-10', false)).toEqual(['-93.33', '-46.67']);
+	});
+
 	it('takes nothing off a line that is below zero already', () => {
 		expect(taxed(euros('100', '-20', '100'), '10', false)).toEqual(['95', '-20', '95']);
 	});
@@ -132,6 +136,17 @@ describe('rounding the payable total', () => {
 
 	it('adds no row when nothing was rounded', () => {
 		expect(roundPayableTotal('10.05', '0.05', 'CHF')).toEqual({ payableTotal: '10.05', roundingAmount: null });
+	});
+
+	it('reads an increment the way a column stores it, with zeros behind it', () => {
+		expect(roundPayableTotal('10.020000', '0.050000', 'CHF')).toEqual({
+			payableTotal: '10.00',
+			roundingAmount: '-0.02'
+		});
+		expect(roundPayableTotal('1234.000000', '10.000000', 'JPY')).toEqual({
+			payableTotal: '1230',
+			roundingAmount: '-4'
+		});
 	});
 
 	it('refuses an increment nobody can pay', () => {
