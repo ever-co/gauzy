@@ -28,6 +28,7 @@ import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
 import { trustProxySetting } from '../common/trust-proxy';
 import { authManager } from '../common/auth-manager';
+import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
 const logger = new Logger('HttpTransport');
 
@@ -916,7 +917,8 @@ export class HttpTransport {
 							serverInfo: {
 								name: 'gauzy-mcp-server',
 								version: '0.1.0'
-							}
+							},
+							instructions: SERVER_INSTRUCTIONS
 						}
 					});
 					break;

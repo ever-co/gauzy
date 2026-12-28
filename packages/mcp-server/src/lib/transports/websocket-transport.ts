@@ -23,6 +23,7 @@ import {
 	logAuthorizationSetup,
 	OAuthValidator
 } from '../common/auth-types';
+import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
 const logger = new Logger('WebSocketTransport');
 
@@ -652,7 +653,8 @@ export class WebSocketTransport {
 							serverInfo: {
 								name: 'gauzy-mcp-server',
 								version: '0.1.0'
-							}
+							},
+							instructions: SERVER_INSTRUCTIONS
 						}
 					});
 					break;
