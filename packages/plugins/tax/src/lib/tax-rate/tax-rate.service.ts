@@ -1042,7 +1042,9 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 						rateChainIndex: drafts.length,
 						matchLevel: rate.matchLevel,
 						partSequence: part.sequence,
-						baseFactor: part.baseFactor
+						baseFactor: part.baseFactor,
+						// `rate` is the percentage of the whole rate, which a fixed part does not charge.
+						amountType: part.amountType ?? TaxAmountType.PERCENT
 					}
 				});
 
