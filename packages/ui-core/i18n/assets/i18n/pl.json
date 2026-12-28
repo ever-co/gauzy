@@ -8991,6 +8991,7 @@
 			"PRIORITY_HINT": "Rozstrzyga między reżimami dla tego samego miejsca, wygrywa najwyższa liczba",
 			"RATES": "Stawki",
 			"RATES_HINT": "Stawki, które nie należą do żadnego reżimu, są brane pod uwagę także w dokumentach tego reżimu",
+			"CONFIRM_DELETE": "Usunąć? Stawki, które należą tylko do tego reżimu, nie będą wtedy obowiązywać w żadnym dokumencie",
 			"NARROWED": "Te stawki nie należą teraz do żadnego reżimu. Po zapisaniu będą obowiązywać tylko w dokumentach swoich reżimów: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Tylko dla klientów i dostawców z numerem identyfikacji podatkowej",
 			"REGISTERED_ONLY": "Z numerem identyfikacji podatkowej",

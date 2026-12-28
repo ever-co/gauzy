@@ -121,14 +121,50 @@ describe('TaxRegimesPageComponent', () => {
 		});
 		page.click('new').type('name', 'Export').type('code', 'EXPORT').choose('rates', ['one']).submit();
 		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
+		page.backend.routes['PUT /tax-regimes/new'] = regime('new');
 		page.backend.routes['PUT /tax-regimes/new/rates'] = [];
 		page.submit();
 		expect(page.backend.writes().map(({ route }) => route)).toEqual([
 			'POST /tax-regimes',
 			'PUT /tax-regimes/new/rates',
 			'DELETE /tax-regimes/new',
+			'PUT /tax-regimes/new',
 			'PUT /tax-regimes/new/rates'
 		]);
+	});
+
+	it('keeps a new regime when no answer came for its rates: deleted, it would hold them back everywhere', () => {
+		render({ 'POST /tax-regimes': regime('new'), 'PUT /tax-regimes/new/rates': new Refusal(504) });
+		page.click('new').type('name', 'Export').type('code', 'EXPORT').choose('rates', ['one']).submit();
+		expect(page.backend.writes().map(({ route }) => route)).toEqual([
+			'POST /tax-regimes',
+			'PUT /tax-regimes/new/rates'
+		]);
+		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
+		expect(page.text('editor')).toContain('TAX_ENGINE.REGIMES.EDIT_TITLE');
+	});
+
+	it('puts the rates of a regime back too when no answer came for them', () => {
+		let calls = 0;
+		render({
+			'GET /tax-regimes/a/rates': [member('a', 'one')],
+			'PUT /tax-regimes/a': regime('a'),
+			'PUT /tax-regimes/a/rates': () => (calls++ ? [] : new Refusal(504))
+		});
+		page.click('row-a open').type('priority', '3').choose('rates', ['two']).submit();
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-regimes/a', body: { priority: 3, ...owner } },
+			{ route: 'PUT /tax-regimes/a/rates', body: { taxRateIds: ['two'] } },
+			{ route: 'PUT /tax-regimes/a/rates', body: { taxRateIds: ['one'] } },
+			{ route: 'PUT /tax-regimes/a', body: { priority: 0, ...owner } }
+		]);
+		expect(page.text('save-error')).toBe('TAX_ENGINE.COMMON.SAVE_FAILED');
+	});
+
+	it('says what a delete does to the rates of a regime before it asks', () => {
+		render({});
+		page.click('row-a delete');
+		expect(page.text('row-a')).toContain('TAX_ENGINE.REGIMES.CONFIRM_DELETE');
 	});
 
 	it('opens a regime with its rates and writes only the part that changed', () => {

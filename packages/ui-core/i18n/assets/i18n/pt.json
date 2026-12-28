@@ -10201,6 +10201,7 @@
 			"PRIORITY_HINT": "Decide entre regimes do mesmo lugar, o número mais alto vence",
 			"RATES": "Alíquotas",
 			"RATES_HINT": "As alíquotas que não estão em nenhum regime também são consideradas para os documentos deste",
+			"CONFIRM_DELETE": "Excluir? As alíquotas que estão somente neste regime deixarão de se aplicar a qualquer documento",
 			"NARROWED": "Estas alíquotas não estão agora em nenhum regime. Depois de salvar, elas se aplicarão somente aos documentos dos seus regimes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Somente para clientes e fornecedores com número de registro fiscal",
 			"REGISTERED_ONLY": "Com número de registro fiscal",

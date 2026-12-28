@@ -8992,6 +8992,7 @@
 			"PRIORITY_HINT": "Beslist tussen regimes voor dezelfde plaats, het hoogste getal wint",
 			"RATES": "Tarieven",
 			"RATES_HINT": "Tarieven die in geen enkel regime zitten, tellen ook mee voor documenten in dit regime",
+			"CONFIRM_DELETE": "Verwijderen? Tarieven die alleen in dit regime zitten, gelden dan voor geen enkel document meer",
 			"NARROWED": "Deze tarieven zitten nu in geen enkel regime. Na het opslaan gelden ze alleen nog voor documenten van hun regimes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Alleen voor klanten en leveranciers met een belastingnummer",
 			"REGISTERED_ONLY": "Met een belastingnummer",

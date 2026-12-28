@@ -8992,6 +8992,7 @@
 			"PRIORITY_HINT": "Decide tra i regimi dello stesso luogo, vince il numero più alto",
 			"RATES": "Aliquote",
 			"RATES_HINT": "Le aliquote che non sono in alcun regime vengono considerate anche per i documenti di questo",
+			"CONFIRM_DELETE": "Eliminare? Le aliquote che sono solo in questo regime non si applicheranno più ad alcun documento",
 			"NARROWED": "Queste aliquote ora non sono in alcun regime. Dopo il salvataggio si applicheranno solo ai documenti dei loro regimi: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Solo per clienti e fornitori con un numero di identificazione fiscale",
 			"REGISTERED_ONLY": "Con un numero di identificazione fiscale",

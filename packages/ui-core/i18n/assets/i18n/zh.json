@@ -10197,6 +10197,7 @@
 			"PRIORITY_HINT": "在匹配同一地点的税制之间进行选择，数字最大的优先",
 			"RATES": "税率",
 			"RATES_HINT": "不属于任何税制的税率也会在此税制的单据中予以考虑",
+			"CONFIRM_DELETE": "确定删除？仅属于此税制的税率将不再适用于任何单据",
 			"NARROWED": "以下税率目前不属于任何税制。保存后将仅适用于其所属税制的单据：{{ rates }}",
 			"REQUIRES_REGISTRATION": "仅限有税务登记号的客户和供应商",
 			"REGISTERED_ONLY": "有税务登记号",

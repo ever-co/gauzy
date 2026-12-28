@@ -8989,6 +8989,7 @@
 			"PRIORITY_HINT": "Départage les régimes du même lieu, le nombre le plus élevé l’emporte",
 			"RATES": "Taux",
 			"RATES_HINT": "Les taux qui ne sont dans aucun régime sont aussi pris en compte pour les documents de celui-ci",
+			"CONFIRM_DELETE": "Supprimer ? Les taux qui ne sont que dans ce régime ne s’appliqueront alors à aucun document",
 			"NARROWED": "Ces taux ne sont actuellement dans aucun régime. Une fois enregistrés, ils ne s’appliqueront qu’aux documents de leurs régimes : {{ rates }}",
 			"REQUIRES_REGISTRATION": "Uniquement pour les clients et fournisseurs ayant un numéro d’identification fiscale",
 			"REGISTERED_ONLY": "Avec un numéro d’identification fiscale",

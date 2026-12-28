@@ -21,7 +21,7 @@ import { ID, IOrganization, PermissionsEnum } from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import { ITaxScope, TaxApiService, TaxInput, TaxResource } from '../services/tax-api.service';
 import { changedMembers } from '../tax-drafts';
-import { HalfSavedError, isForbidden, refusalText, TaxPageView, viewOfLoadError } from '../tax-errors';
+import { HalfSavedError, isForbidden, refusalText, TaxPageView, viewOfLoadError, wasRefused } from '../tax-errors';
 import { ITaxRecord } from '../tax-ui.models';
 
 /** The list a page can do without: empty when the user may not read it, any other failure is the page's. */
@@ -84,6 +84,8 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 	private opening?: Subscription;
 	/** A refused save may have written its first request, so the list is read again when the editor closes. */
 	private stale = false;
+	/** After a save that did not end in a clear refusal, nobody can say what the API holds: the next one states it all. */
+	protected unsure = false;
 
 	/** Every record of the page, the deleted ones too. */
 	protected abstract read(scope: ITaxScope): Observable<T[]>;
@@ -150,6 +152,7 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 			)
 			.subscribe({
 				next: (draft) => {
+					this.unsure = false;
 					this.stored = draft;
 					this.editing.set(draft);
 				},
@@ -183,7 +186,10 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 					this.close();
 				},
 				error: (error: unknown) => {
-					if (scope === this.scope) this.stale = true;
+					if (scope === this.scope) {
+						this.stale = true;
+						this.unsure ||= !wasRefused(error);
+					}
 					this.failure.set(refusalText(error, 'TAX_ENGINE.COMMON.SAVE_FAILED'));
 				}
 			});
@@ -207,38 +213,55 @@ export abstract class TaxListPage<T extends ITaxRecord, D extends { id: ID | nul
 
 	/** Writes what an edit changed; nothing when it changed nothing. */
 	protected amend(id: ID, scope: ITaxScope, before: TaxInput<T>, after: TaxInput<T>): Observable<unknown> {
-		const changes = changedMembers(before, after);
+		const changes = this.unsure ? after : changedMembers(before, after);
 		return Object.keys(changes).length ? this.resource.update(id, scope, changes) : EMPTY;
 	}
 
 	/**
-	 * A save may take two requests. When the later one is refused the earlier one is taken back, so that a refused save
+	 * A save may take several requests. When a later one fails the earlier ones are taken back, so that a failed save
 	 * changes nothing and nothing half made applies to documents. When that fails too, the user has to know.
+	 *
+	 * @param later The request that may fail.
+	 * @param back Takes the earlier requests back.
+	 * @param laterBack Takes the later one back, which the API may have written although no answer came.
 	 */
-	protected orTakeBack(later: Observable<unknown>, back: Observable<unknown>): Observable<unknown> {
-		const taken$ = back.pipe(
-			ignoreElements(),
-			catchError(() => throwError(() => new HalfSavedError()))
-		);
+	protected orTakeBack(
+		later: Observable<unknown>,
+		back: Observable<unknown>,
+		laterBack: Observable<unknown> = EMPTY
+	): Observable<unknown> {
 		return later.pipe(
-			catchError((refusal: unknown) =>
-				concat(
+			catchError((failure: unknown) => {
+				const taken$ = concat(wasRefused(failure) ? EMPTY : laterBack, back).pipe(
+					ignoreElements(),
+					catchError(() => throwError(() => new HalfSavedError()))
+				);
+				return concat(
 					taken$,
-					throwError(() => refusal)
-				)
-			)
+					throwError(() => failure)
+				);
+			})
 		);
 	}
 
 	/**
-	 * Writes the second request of a new record, and deletes the record again when that is refused. Where it cannot be
+	 * Writes the second request of a new record, and deletes the record again when that fails. Where it cannot be
 	 * deleted the editor stays on it, so that a repeated save does not create it twice.
 	 */
-	protected completeNew(scope: ITaxScope, later: Observable<unknown>, draft: D, stored: D): Observable<unknown> {
-		const delete$ = this.resource
-			.remove(stored.id as ID)
-			.pipe(tap({ error: () => this.noteCreated(scope, { ...draft, id: stored.id }, stored) }));
-		return this.orTakeBack(later, delete$);
+	protected completeNew(
+		scope: ITaxScope,
+		later: Observable<unknown>,
+		draft: D,
+		stored: D,
+		laterBack?: Observable<unknown>
+	): Observable<unknown> {
+		return this.orTakeBack(later, this.resource.remove(stored.id as ID), laterBack).pipe(
+			tap({
+				error: (error: unknown) => {
+					if (error instanceof HalfSavedError) this.noteCreated(scope, { ...draft, id: stored.id }, stored);
+				}
+			})
+		);
 	}
 
 	/** Notes what a save has written so far, unless the user has moved on to another organization. */

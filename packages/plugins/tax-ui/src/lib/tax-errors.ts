@@ -10,11 +10,20 @@ const REFUSAL_CODE = /^[A-Z][A-Z0-9_]+:\s*/;
 const FORBIDDEN = 'Forbidden resource';
 const NO_ROUTE = /^Cannot [A-Z]+ \//;
 
-/** A save whose second request was refused and whose first one could not be taken back either. */
+/** A save of which only a part is in the API: a later request failed and the earlier ones could not be taken back. */
 export class HalfSavedError extends Error {}
 
 function statusOf(error: unknown): number {
 	return (error as HttpErrorResponse | undefined)?.status ?? 0;
+}
+
+/**
+ * Whether the API refused a request, and so wrote nothing. After a lost connection, a timeout or a failure in the API
+ * nobody can say whether it did.
+ */
+export function wasRefused(error: unknown): boolean {
+	const status = statusOf(error);
+	return status >= 400 && status < 500 && status !== 408;
 }
 
 /** The feature gate answers 404 for every tax route while the feature is off. */

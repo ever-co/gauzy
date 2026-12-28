@@ -8994,6 +8994,7 @@
 			"PRIORITY_HINT": "Decide entre regímenes del mismo lugar, gana el número más alto",
 			"RATES": "Tipos",
 			"RATES_HINT": "Los tipos que no están en ningún régimen también se tienen en cuenta para los documentos de este",
+			"CONFIRM_DELETE": "¿Eliminar? Los tipos que solo están en este régimen dejarán de aplicarse a cualquier documento",
 			"NARROWED": "Estos tipos no están ahora en ningún régimen. Al guardar, se aplicarán solo a los documentos de sus regímenes: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Solo para clientes y proveedores con número de identificación fiscal",
 			"REGISTERED_ONLY": "Con número de identificación fiscal",

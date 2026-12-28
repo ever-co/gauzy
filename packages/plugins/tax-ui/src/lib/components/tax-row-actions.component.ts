@@ -24,7 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 				</button>
 			}
 		} @else if (confirming()) {
-			<span class="question">{{ 'TAX_ENGINE.COMMON.CONFIRM_DELETE' | translate }}</span>
+			<span class="question">{{ question() | translate }}</span>
 			<button
 				nbButton
 				size="tiny"
@@ -95,6 +95,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class TaxRowActionsComponent {
 	readonly name = input.required<string>();
+	/** What it asks before it deletes, as a translation key. */
+	readonly question = input('TAX_ENGINE.COMMON.CONFIRM_DELETE');
 	readonly deleted = input(false);
 	readonly canEdit = input(false);
 	readonly busy = input(false);

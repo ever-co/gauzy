@@ -97,6 +97,7 @@
 								<td class="actions">
 									<ngx-tax-row-actions
 										[name]="regime.name"
+										question="TAX_ENGINE.REGIMES.CONFIRM_DELETE"
 										[deleted]="!!regime.deletedAt"
 										[canEdit]="canEdit()"
 										[busy]="!!busyId()"

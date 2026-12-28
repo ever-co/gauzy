@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { NbAlertModule, NbButtonModule, NbCheckboxModule, NbIconModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap } from 'rxjs';
+import { concat, concatMap, defer, EMPTY, forkJoin, map, Observable, of, tap, throwError } from 'rxjs';
 import { TaxPageComponent } from '../../components/tax-page.component';
 import { TaxPeriodComponent } from '../../components/tax-period.component';
 import { TaxRowActionsComponent } from '../../components/tax-row-actions.component';
@@ -10,6 +10,7 @@ import { TaxZoneComponent } from '../../components/tax-zone.component';
 import { ITaxScope } from '../../services/tax-api.service';
 import { TaxPlacesService } from '../../services/tax-places.service';
 import { ITaxRegimeDraft, regimeDraft, regimeInput, sameIds, statedMembers } from '../../tax-drafts';
+import { HalfSavedError } from '../../tax-errors';
 import { ITaxRate, ITaxRegime } from '../../tax-ui.models';
 import { readable, TaxListPage } from '../tax-list-page';
 import { TaxRegimeEditorComponent } from './tax-regime-editor.component';
@@ -77,7 +78,7 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 		);
 	}
 
-	/** A regime and its rates are two requests: when the second one is refused, the first is taken back. */
+	/** A regime and its rates are two requests: when the second one fails, the first is taken back. */
 	protected write(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
 		if (!draft.id) return this.create(draft, scope);
 		const { id, rateIds } = draft;
@@ -86,8 +87,10 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 			this.amend(id, scope, regimeInput(was), regimeInput(now)).pipe(
 				tap(() => this.noteWritten(scope, { ...now, rateIds: this.stored.rateIds }))
 			);
-		const rates$ = sameIds(before.rateIds, rateIds) ? EMPTY : this.writeRates(id, rateIds, scope);
-		return concat(put(before, draft), this.orTakeBack(rates$, put(draft, before)));
+		const sameRates = !this.unsure && sameIds(before.rateIds, rateIds);
+		const rates$ = sameRates ? EMPTY : this.writeRates(id, rateIds, scope);
+		const ratesBack$ = sameRates ? EMPTY : this.writeRates(id, before.rateIds, scope);
+		return concat(put(before, draft), this.orTakeBack(rates$, put(draft, before), ratesBack$));
 	}
 
 	private create(draft: ITaxRegimeDraft, scope: ITaxScope): Observable<unknown> {
@@ -95,7 +98,10 @@ export class TaxRegimesPageComponent extends TaxListPage<ITaxRegime, ITaxRegimeD
 			concatMap((created) => {
 				const id = created.id as ID;
 				const rates$ = this.writeRates(id, draft.rateIds, scope);
-				return this.completeNew(scope, rates$, draft, { ...draft, id, rateIds: [] });
+				// The rates of a deleted regime stay limited to it and would apply nowhere, and the API takes no empty
+				// list. So when it may have written them, the regime is kept and its editor stays open.
+				const keep$ = throwError(() => new HalfSavedError());
+				return this.completeNew(scope, rates$, draft, { ...draft, id, rateIds: [] }, keep$);
 			})
 		);
 	}

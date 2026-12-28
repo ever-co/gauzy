@@ -8988,6 +8988,7 @@
 			"PRIORITY_HINT": "Entscheidet zwischen Regelungen für denselben Ort, die höchste Zahl gewinnt",
 			"RATES": "Sätze",
 			"RATES_HINT": "Sätze ohne Regelung werden auch für Belege in dieser Regelung berücksichtigt",
+			"CONFIRM_DELETE": "Wirklich löschen? Sätze, die nur zu dieser Regelung gehören, gelten dann für keinen Beleg mehr",
 			"NARROWED": "Diese Sätze gehören jetzt zu keiner Regelung. Nach dem Speichern gelten sie nur noch für Belege ihrer Regelungen: {{ rates }}",
 			"REQUIRES_REGISTRATION": "Nur für Kunden und Lieferanten mit Steuernummer",
 			"REGISTERED_ONLY": "Mit Steuernummer",

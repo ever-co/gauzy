@@ -99,8 +99,9 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 	 * A rate and its parts are two requests, and the API checks one against the other: a rate that becomes a fixed one
 	 * needs its fixed part first, a rate that stops being one lets go of it after.
 	 *
-	 * With the parts of the one kind and still the other kind, a rate charges what nobody asked for. So a refused request
-	 * takes the ones before it back, and what the API may refuse, such as a code that is in use, goes before the parts.
+	 * With the parts of the one kind and still the other kind, a rate charges what nobody asked for. So a request that
+	 * fails takes the ones before it back, and what the API may refuse, such as a code that is in use, goes before the
+	 * parts.
 	 */
 	protected write(draft: ITaxRateDraft, scope: ITaxScope): Observable<unknown> {
 		if (!draft.id) return this.create(draft, scope);
@@ -112,19 +113,25 @@ export class TaxRatesPageComponent extends TaxListPage<ITaxRate, ITaxRateDraft> 
 			this.amend(id, scope, was, now).pipe(
 				tap(() => this.noteWritten(scope, { ...written, parts: this.stored.parts }))
 			);
-		const sameParts = samePartsInput(before.parts, parts);
+		const sameParts = !this.unsure && samePartsInput(before.parts, parts);
 		const parts$ = sameParts ? EMPTY : this.writeParts(id, parts, scope);
+		const partsBack$ = sameParts ? EMPTY : this.writeParts(id, before.parts, scope);
 		if (draft.amountType !== 'FIXED' || before.amountType === 'FIXED') {
-			return concat(put(from, to, draft), this.orTakeBack(parts$, put(to, from, before)));
+			return concat(put(from, to, draft), this.orTakeBack(parts$, put(to, from, before), partsBack$));
 		}
 
 		const { amountType, percent } = before;
 		const others = { ...to, amountType: from.amountType, rate: from.rate };
-		const partsBack$ = sameParts ? EMPTY : this.writeParts(id, before.parts, scope);
-		const kind$ = this.orTakeBack(put(others, to, asStored(draft)), partsBack$);
+		const notFixed = { ...draft, amountType, percent };
+		const othersBack$ = put(others, from, before);
 		return concat(
-			put(from, others, { ...draft, amountType, percent }),
-			this.orTakeBack(concat(parts$, kind$), put(others, from, before))
+			put(from, others, notFixed),
+			this.orTakeBack(parts$, othersBack$, partsBack$),
+			this.orTakeBack(
+				put(others, to, asStored(draft)),
+				concat(partsBack$, othersBack$),
+				put(to, others, notFixed)
+			)
 		);
 	}
 

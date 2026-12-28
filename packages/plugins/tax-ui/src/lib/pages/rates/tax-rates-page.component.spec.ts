@@ -197,12 +197,14 @@ describe('TaxRatesPageComponent', () => {
 		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
 		expect(page.text('editor')).toContain('TAX_ENGINE.RATES.EDIT_TITLE');
 
+		page.backend.routes['PUT /tax-rates/new'] = rate('new');
 		page.backend.routes['PUT /tax-rates/new/parts'] = [];
 		page.submit();
 		expect(page.backend.writes().map(({ route }) => route)).toEqual([
 			'POST /tax-rates',
 			'PUT /tax-rates/new/parts',
 			'DELETE /tax-rates/new',
+			'PUT /tax-rates/new',
 			'PUT /tax-rates/new/parts'
 		]);
 		expect(page.has('editor')).toBe(false);
@@ -312,7 +314,7 @@ describe('TaxRatesPageComponent', () => {
 			'GET /tax-rates/pagination': listOf(rate('a')),
 			'GET /tax-rates/a/parts': [part()],
 			'PUT /tax-rates/a/parts': [],
-			'PUT /tax-rates/a': new Refusal(500)
+			'PUT /tax-rates/a': new Refusal(400, 'This rate stays as it is.')
 		});
 		page.click('row-a open').click('part-0 remove-part');
 		makeFixed().submit();
@@ -322,7 +324,32 @@ describe('TaxRatesPageComponent', () => {
 			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0, ...owner } },
 			{ route: 'PUT /tax-rates/a/parts', body: { parts: [written()] } }
 		]);
-		expect(page.text('editor')).toContain('TAX_ENGINE.COMMON.SAVE_FAILED');
+		expect(page.text('save-error')).toBe('This rate stays as it is.');
+	});
+
+	/** Answers a route once with a failure that does not say whether it wrote, and then well. */
+	const lostOnce = (answer: unknown) => {
+		let calls = 0;
+		return () => (calls++ ? answer : new Refusal(504));
+	};
+
+	it('puts everything back when no answer came for the last step of a rate that becomes a fixed one', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a')),
+			'GET /tax-rates/a/parts': [],
+			'PUT /tax-rates/a/parts': [],
+			'PUT /tax-rates/a': lostOnce(rate('a'))
+		});
+		page.click('row-a open');
+		makeFixed().submit();
+		const fixed = written({ amountType: 'FIXED', fixedAmount: 2, fixedCurrency: 'CAD' });
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [fixed] } },
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0, ...owner } },
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'PERCENT', rate: 0.2, ...owner } },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [] } }
+		]);
+		expect(page.text('save-error')).toBe('TAX_ENGINE.COMMON.SAVE_FAILED');
 	});
 
 	it('says that only a part was saved when the parts cannot be put back either', () => {
@@ -331,37 +358,66 @@ describe('TaxRatesPageComponent', () => {
 			'GET /tax-rates/pagination': listOf(rate('a')),
 			'GET /tax-rates/a/parts': [],
 			'PUT /tax-rates/a/parts': () => (writes++ ? new Refusal(500) : []),
-			'PUT /tax-rates/a': new Refusal(500)
+			'PUT /tax-rates/a': new Refusal(400, 'This rate stays as it is.')
 		});
 		page.click('row-a open');
 		makeFixed().submit();
 		expect(writes).toBe(2);
 		expect(page.text('save-error')).toBe('TAX_ENGINE.ERRORS.HALF_SAVED');
 
-		// What is left of the save is its last step.
+		// Nobody knows which parts the API holds now, so the next save states everything and compares nothing.
 		page.backend.calls.length = 0;
+		page.backend.routes['PUT /tax-rates/a/parts'] = [];
 		page.backend.routes['PUT /tax-rates/a'] = rate('a');
 		page.submit();
+		const whole = expect.objectContaining({ name: 'Rate a', amountType: 'PERCENT', rate: 0.2 });
+		const fixed = written({ amountType: 'FIXED', fixedAmount: 2, fixedCurrency: 'CAD' });
 		expect(page.backend.writes()).toEqual([
-			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0, ...owner } }
+			{ route: 'PUT /tax-rates/a', body: whole },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [fixed] } },
+			{ route: 'PUT /tax-rates/a', body: expect.objectContaining({ amountType: 'FIXED', rate: 0 }) }
 		]);
+		expect(page.has('editor')).toBe(false);
+
+		// And the save after that writes what changed again.
+		page.backend.calls.length = 0;
+		page.click('row-a open').type('name', 'Other').submit();
+		expect(page.backend.writes()).toEqual([{ route: 'PUT /tax-rates/a', body: { name: 'Other', ...owner } }]);
 	});
+
+	/** Opens the fixed rate of the list and makes it one of 20 % without parts. */
+	const makePercent = () =>
+		page.click('row-a open').choose('amount-type', 'PERCENT').type('percent', '20').click('part-0 remove-part');
 
 	it('gives a rate its kind and its percentage back when its new parts are refused', () => {
 		render({
 			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: '0.050000' })),
 			'GET /tax-rates/a/parts': [part({ amountType: 'FIXED', fixedAmount: '2.000000', fixedCurrency: 'CAD' })],
-			'PUT /tax-rates/a/parts': new Refusal(500),
+			'PUT /tax-rates/a/parts': new Refusal(400, 'These parts are wrong.'),
 			'PUT /tax-rates/a': rate('a')
 		});
-		page.click('row-a open')
-			.choose('amount-type', 'PERCENT')
-			.type('percent', '20')
-			.click('part-0 remove-part')
-			.submit();
+		makePercent().submit();
 		expect(page.backend.writes()).toEqual([
 			{ route: 'PUT /tax-rates/a', body: { amountType: 'PERCENT', rate: 0.2, ...owner } },
 			{ route: 'PUT /tax-rates/a/parts', body: { parts: [] } },
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0.05, ...owner } }
+		]);
+		expect(page.text('save-error')).toBe('These parts are wrong.');
+	});
+
+	it('puts the parts back too when no answer came for them, since the API may have written them', () => {
+		render({
+			'GET /tax-rates/pagination': listOf(rate('a', { amountType: 'FIXED', rate: '0.050000' })),
+			'GET /tax-rates/a/parts': [part({ amountType: 'FIXED', fixedAmount: '2.000000', fixedCurrency: 'CAD' })],
+			'PUT /tax-rates/a/parts': lostOnce([]),
+			'PUT /tax-rates/a': rate('a')
+		});
+		makePercent().submit();
+		const fixed = written({ amountType: 'FIXED', fixedAmount: 2, fixedCurrency: 'CAD' });
+		expect(page.backend.writes()).toEqual([
+			{ route: 'PUT /tax-rates/a', body: { amountType: 'PERCENT', rate: 0.2, ...owner } },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [] } },
+			{ route: 'PUT /tax-rates/a/parts', body: { parts: [fixed] } },
 			{ route: 'PUT /tax-rates/a', body: { amountType: 'FIXED', rate: 0.05, ...owner } }
 		]);
 		expect(page.text('save-error')).toBe('TAX_ENGINE.COMMON.SAVE_FAILED');
