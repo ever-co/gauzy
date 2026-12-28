@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { DeepPartial, DeleteResult, FindOptionsWhere } from 'typeorm';
 import { ID, IPagination } from '@gauzy/contracts';
-import { ImageAsset, RequestContext, TenantOrganizationBaseEntity } from '@gauzy/core';
+import { ImageAsset, LegacyFindOneOptions, RequestContext, TenantOrganizationBaseEntity } from '@gauzy/core';
 import { CatalogCrudService } from '../catalog-crud.service';
 import {
 	IOrganizationInput,
@@ -77,8 +77,8 @@ export abstract class OrganizationRecordService<
 	}
 
 	/** One record, in the default language or in the asked one. */
-	public async findOneInLanguage(id: ID, language?: string): Promise<T> {
-		const record = await this.findOneByIdString(id);
+	public async findOneInLanguage(id: ID, language?: string, options?: LegacyFindOneOptions<T>): Promise<T> {
+		const record = await this.findOneByIdString(id, options);
 		return this.translated ? inLanguage(record, language, this.translated) : record;
 	}
 

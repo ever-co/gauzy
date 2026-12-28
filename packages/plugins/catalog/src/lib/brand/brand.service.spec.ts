@@ -5,7 +5,7 @@
  */
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Product } from '@gauzy/core';
-import { ICaller, ItemMasterDatabase, signIn } from '../testing/item-master-database';
+import { ICaller, ItemMasterDatabase, OPEN_TIMEOUT, signIn } from '../testing/item-master-database';
 import { BrandTranslation } from './brand-translation.entity';
 import { Brand } from './brand.entity';
 import { BrandService } from './brand.service';
@@ -25,7 +25,7 @@ describe('BrandService', () => {
 
 	beforeAll(async () => {
 		database = await ItemMasterDatabase.open();
-	});
+	}, OPEN_TIMEOUT);
 
 	beforeEach(async () => {
 		await database.clear();
@@ -49,7 +49,7 @@ describe('BrandService', () => {
 			description: 'Tools',
 			website: 'https://acme.example.com',
 			logoId,
-			translations: [{ languageCode: 'fr', name: 'Acmé', description: 'Outils' }]
+			translations: [{ languageCode: 'fr', name: 'Acme (fr)', description: 'Tools (fr)' }]
 		});
 
 		const stored = await database.dataSource.manager.findOneByOrFail(Brand, { id });
@@ -62,15 +62,14 @@ describe('BrandService', () => {
 			website: 'https://acme.example.com',
 			logoId
 		});
-		expect(stored.translations).toEqual([
-			expect.objectContaining({
-				languageCode: 'fr',
-				name: 'Acmé',
-				description: 'Outils',
-				tenantId: TENANT,
-				organizationId: ORGANIZATION
-			})
-		]);
+		expect(stored.translations).toHaveLength(1);
+		expect(stored.translations[0]).toMatchObject({
+			languageCode: 'fr',
+			name: 'Acme (fr)',
+			description: 'Tools (fr)',
+			tenantId: TENANT,
+			organizationId: ORGANIZATION
+		});
 	});
 
 	describe('the code', () => {
@@ -179,11 +178,11 @@ describe('BrandService', () => {
 				code: 'ACM',
 				name: 'Acme',
 				description: 'Tools',
-				translations: [{ languageCode: 'fr', name: 'Acmé' }]
+				translations: [{ languageCode: 'fr', name: 'Acme (fr)' }]
 			});
 
 			await expect(brands.findOneInLanguage(id, 'fr')).resolves.toMatchObject({
-				name: 'Acmé',
+				name: 'Acme (fr)',
 				description: 'Tools'
 			});
 			await expect(brands.findOneInLanguage(id, 'de')).resolves.toMatchObject({
@@ -192,7 +191,7 @@ describe('BrandService', () => {
 			});
 			await expect(brands.findOneInLanguage(id)).resolves.toMatchObject({ name: 'Acme' });
 			const { items } = await brands.findAll({ language: 'fr' } as never);
-			expect(items.map(({ name }) => name)).toEqual(['Acmé']);
+			expect(items.map(({ name }) => name)).toEqual(['Acme (fr)']);
 		});
 
 		it('keeps the translations an update does not state, and replaces them by those it does', async () => {
@@ -200,8 +199,8 @@ describe('BrandService', () => {
 				code: 'ACM',
 				name: 'Acme',
 				translations: [
-					{ languageCode: 'fr', name: 'Acmé' },
-					{ languageCode: 'de', name: 'Akme' }
+					{ languageCode: 'fr', name: 'Acme (fr)' },
+					{ languageCode: 'de', name: 'Acme (de)' }
 				]
 			});
 
@@ -210,13 +209,13 @@ describe('BrandService', () => {
 
 			const { translations } = await brands.update(id, {
 				translations: [
-					{ languageCode: 'fr', name: 'Outils Acmé' },
-					{ languageCode: 'es', name: 'Acme ES' }
+					{ languageCode: 'fr', name: 'Acme Tools (fr)' },
+					{ languageCode: 'es', name: 'Acme (es)' }
 				]
 			});
 			expect(translations.map(({ languageCode, name }) => `${languageCode}: ${name}`).sort()).toEqual([
-				'es: Acme ES',
-				'fr: Outils Acmé'
+				'es: Acme (es)',
+				'fr: Acme Tools (fr)'
 			]);
 		});
 
@@ -226,8 +225,8 @@ describe('BrandService', () => {
 					code: 'ACM',
 					name: 'Acme',
 					translations: [
-						{ languageCode: 'fr', name: 'Acmé' },
-						{ languageCode: 'fr', name: 'Akme' }
+						{ languageCode: 'fr', name: 'Acme (fr)' },
+						{ languageCode: 'fr', name: 'Acme (de)' }
 					]
 				})
 			).rejects.toThrow(new BadRequestException('The translation in "fr" is listed twice.'));
@@ -262,7 +261,7 @@ describe('BrandService', () => {
 			const { id } = await brands.create({
 				code: 'ACM',
 				name: 'Acme',
-				translations: [{ languageCode: 'fr', name: 'Acmé' }]
+				translations: [{ languageCode: 'fr', name: 'Acme (fr)' }]
 			});
 			const productId = await database.addProduct(caller, { brandId: id });
 
@@ -271,7 +270,7 @@ describe('BrandService', () => {
 			await expect(brands.findAll()).resolves.toEqual({ items: [], total: 0 });
 
 			await brands.softRecover(id);
-			await expect(brands.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Acmé' });
+			await expect(brands.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Acme (fr)' });
 			expect(await database.dataSource.manager.findOneBy(Product, { id: productId })).toMatchObject({
 				brandId: id
 			});

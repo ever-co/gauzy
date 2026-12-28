@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EntityCaseNamingStrategy, MikroORM } from '@mikro-orm/core';
 import { BetterSqliteDriver } from '@mikro-orm/better-sqlite';
+import { SoftDeleteHandler } from 'mikro-orm-soft-delete';
 import { DataSource, EntityTarget, ObjectLiteral } from 'typeorm';
 import { TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR } from '@gauzy/config';
 import { ID } from '@gauzy/contracts';
@@ -58,6 +59,9 @@ const ENTITIES = [
 	ItemVariantAttribute
 ];
 
+/** How long a spec waits for the tables of the whole platform to be created. */
+export const OPEN_TIMEOUT = 120_000;
+
 /** Who asks, as the request context answers it. */
 export interface ICaller {
 	tenantId: ID;
@@ -100,6 +104,9 @@ export class ItemMasterDatabase {
 						dbName: database,
 						entities: ENTITIES as any,
 						namingStrategy: EntityCaseNamingStrategy,
+						// Retires rows instead of deleting them, as the platform's own configuration does.
+						extensions: [SoftDeleteHandler],
+						persistOnCreate: true,
 						allowGlobalContext: true
 					})
 				: undefined;

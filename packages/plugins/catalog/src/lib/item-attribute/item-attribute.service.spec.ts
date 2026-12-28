@@ -12,7 +12,7 @@ import { ItemAttributeValueService } from '../item-attribute-value/item-attribut
 import { ItemAttributeKind } from '../item-master.types';
 import { ItemVariantAttribute } from '../item-variant-attribute/item-variant-attribute.entity';
 import { ItemVariantAttributeService } from '../item-variant-attribute/item-variant-attribute.service';
-import { ICaller, ItemMasterDatabase, signIn } from '../testing/item-master-database';
+import { ICaller, ItemMasterDatabase, OPEN_TIMEOUT, signIn } from '../testing/item-master-database';
 import { ItemAttribute } from './item-attribute.entity';
 import { ItemAttributeService } from './item-attribute.service';
 import { OptionGroupLinkService } from './option-group-link.service';
@@ -35,7 +35,7 @@ describe('ItemAttributeService', () => {
 
 	beforeAll(async () => {
 		database = await ItemMasterDatabase.open();
-	});
+	}, OPEN_TIMEOUT);
 
 	beforeEach(async () => {
 		await database.clear();
@@ -183,15 +183,15 @@ describe('ItemAttributeService', () => {
 				code: 'COLOR',
 				name: 'Color',
 				kind: ItemAttributeKind.LIST,
-				translations: [{ languageCode: 'fr', name: 'Couleur' }]
+				translations: [{ languageCode: 'fr', name: 'Color (fr)' }]
 			});
-			await values.createOf(id, { value: 'Red', translations: [{ languageCode: 'fr', value: 'Rouge' }] });
+			await values.createOf(id, { value: 'Red', translations: [{ languageCode: 'fr', value: 'Red (fr)' }] });
 			await values.createOf(id, { value: 'Blue' });
 
-			await expect(attributes.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Couleur' });
+			await expect(attributes.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Color (fr)' });
 			await expect(attributes.findOneInLanguage(id, 'de')).resolves.toMatchObject({ name: 'Color' });
 			const page = await attributes.findAll({ language: 'fr', relations: { values: true } } as never);
-			expect(page.items[0].values.map(({ value }) => value).sort()).toEqual(['Blue', 'Rouge']);
+			expect(page.items[0].values.map(({ value }) => value).sort()).toEqual(['Blue', 'Red (fr)']);
 		});
 
 		it('stays while a variant has a value of it', async () => {
@@ -233,13 +233,13 @@ describe('ItemAttributeService', () => {
 				code: 'COLOR',
 				name: 'Color',
 				kind: ItemAttributeKind.LIST,
-				translations: [{ languageCode: 'fr', name: 'Couleur' }]
+				translations: [{ languageCode: 'fr', name: 'Color (fr)' }]
 			});
 
 			await attributes.softRemove(id);
 			await expect(attributes.findOneInLanguage(id)).rejects.toBeInstanceOf(NotFoundException);
 			await attributes.softRecover(id);
-			await expect(attributes.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Couleur' });
+			await expect(attributes.findOneInLanguage(id, 'fr')).resolves.toMatchObject({ name: 'Color (fr)' });
 		});
 	});
 
@@ -262,13 +262,13 @@ describe('ItemAttributeService', () => {
 			const { id } = await addList('COLOR', 'Blue');
 			const red = await values.createOf(id, {
 				value: 'Red',
-				translations: [{ languageCode: 'fr', value: 'Rouge' }]
+				translations: [{ languageCode: 'fr', value: 'Red (fr)' }]
 			});
 
-			await expect(values.findOneOf(id, red.id, 'fr')).resolves.toMatchObject({ value: 'Rouge' });
+			await expect(values.findOneOf(id, red.id, 'fr')).resolves.toMatchObject({ value: 'Red (fr)' });
 			await expect(values.findOneOf(id, red.id, 'de')).resolves.toMatchObject({ value: 'Red' });
 			const { items } = await values.findAllOf(id, { language: 'fr' });
-			expect(items.map(({ value }) => value)).toEqual(['Blue', 'Rouge']);
+			expect(items.map(({ value }) => value)).toEqual(['Blue', 'Red (fr)']);
 		});
 
 		it('are distinct, by the value and by the abbreviation', async () => {
@@ -308,13 +308,13 @@ describe('ItemAttributeService', () => {
 
 		it('are deleted with their translations, and restored with them after they were retired', async () => {
 			const { id } = await addList('COLOR');
-			const input = { value: 'Red', translations: [{ languageCode: 'fr', value: 'Rouge' }] };
+			const input = { value: 'Red', translations: [{ languageCode: 'fr', value: 'Red (fr)' }] };
 			const red = await values.createOf(id, input);
 
 			await values.softRemoveOf(id, red.id);
 			await expect(values.findOneOf(id, red.id)).rejects.toBeInstanceOf(NotFoundException);
 			await values.softRecoverOf(id, red.id);
-			await expect(values.findOneOf(id, red.id, 'fr')).resolves.toMatchObject({ value: 'Rouge' });
+			await expect(values.findOneOf(id, red.id, 'fr')).resolves.toMatchObject({ value: 'Red (fr)' });
 
 			await values.softRemoveOf(id, red.id);
 			await values.createOf(id, input);
@@ -441,13 +441,13 @@ describe('ItemAttributeService', () => {
 			await values.createOf(id, {
 				value: 'Green',
 				abbreviation: 'G',
-				translations: [{ languageCode: 'fr', value: 'Vert' }]
+				translations: [{ languageCode: 'fr', value: 'Green (fr)' }]
 			});
 			await values.updateOf(id, valueIds[0], { value: 'Dark red' });
 			await values.deleteOf(id, valueIds[1]);
 
 			expect(await optionNames(groupId)).toEqual(['Dark red', 'Green']);
-			expect(await optionWords(groupId)).toEqual(['en: Dark red', 'en: Green', 'fr: Vert']);
+			expect(await optionWords(groupId)).toEqual(['en: Dark red', 'en: Green', 'fr: Green (fr)']);
 			expect((await database.optionsOf(groupId))[1]).toMatchObject({ code: 'G', tenantId: TENANT });
 		});
 
@@ -625,16 +625,16 @@ describe('ItemAttributeService', () => {
 		});
 
 		it('is read in the asked language, or in the default one', async () => {
-			await attributes.update(color.id, { translations: [{ languageCode: 'fr', name: 'Couleur' }] });
+			await attributes.update(color.id, { translations: [{ languageCode: 'fr', name: 'Color (fr)' }] });
 			await values.updateOf(color.id, color.valueIds[0], {
-				translations: [{ languageCode: 'fr', value: 'Rouge' }]
+				translations: [{ languageCode: 'fr', value: 'Red (fr)' }]
 			});
 			await variantAttributes.setValues(variantId, [
 				{ attributeId: color.id, attributeValueId: color.valueIds[0] }
 			]);
 
 			await expect(variantAttributes.findByVariant(variantId, 'fr')).resolves.toMatchObject([
-				{ name: 'Couleur', value: 'Rouge' }
+				{ name: 'Color (fr)', value: 'Red (fr)' }
 			]);
 			await expect(variantAttributes.findByVariant(variantId, 'de')).resolves.toMatchObject([
 				{ name: 'COLOR', value: 'Red' }
