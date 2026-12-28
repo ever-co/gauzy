@@ -45,6 +45,7 @@ export const MEMBERSHIP_AUDIT_ACTION = 'membership.sync';
  * Applied, and audited: `added` (the user joined the linked organization), `removed` (left it), `role_granted`,
  * `role_revoked`, `unchanged`, `kept_for_other_link` (another linked organization of the tenant still makes them an
  * administrator), `changed_here` (the role was changed in Gauzy since the sync granted it: left as it is),
+ * `link_not_by_admin` (no ADMIN is granted through a link that someone who is no admin of the tenant made),
  * `super_admin_kept`, `not_a_member`, `account_missing`, `role_missing` (the tenant has no ADMIN role to grant; the
  * tenant: nothing changed, tried again on the next change).
  *
@@ -60,6 +61,7 @@ export type MembershipSyncOutcome =
 	| 'unchanged'
 	| 'kept_for_other_link'
 	| 'changed_here'
+	| 'link_not_by_admin'
 	| 'super_admin_kept'
 	| 'not_a_member'
 	| 'account_missing'
@@ -753,17 +755,17 @@ export class MembershipSyncHandler {
 					await this.join(tx, link, userId, membership.inactiveId);
 					added = true;
 				}
-				const step = await this.role(tx, target, account, position, holds, grant, other);
+				const step = await this.role(tx, link, target, account, position, holds, grant, other);
 				return added ? { ...step, outcome: 'added' } : step;
 			}
 			case 'role_changed': {
 				if (!membership.active) {
 					return { outcome: 'not_a_member', ...kept, from: account.role, to: account.role };
 				}
-				return this.role(tx, target, account, position, holds, grant, other);
+				return this.role(tx, link, target, account, position, holds, grant, other);
 			}
 			default: {
-				const step = await this.role(tx, null, account, position, holds, grant, other);
+				const step = await this.role(tx, link, null, account, position, holds, grant, other);
 				if (membership.active) {
 					await this.leave(tx, link, userId);
 					return { ...step, outcome: 'removed' };
@@ -783,6 +785,7 @@ export class MembershipSyncHandler {
 	 */
 	private async role(
 		tx: EverConnectSql,
+		link: LinkRecord,
 		target: typeof GAUZY_ADMIN | null,
 		account: Account,
 		position: MembershipPosition,
@@ -799,6 +802,9 @@ export class MembershipSyncHandler {
 				}
 				// An ADMIN given in Gauzy: not the sync's to take away later.
 				return { ...NO_HOLD, outcome: 'unchanged', ...same };
+			}
+			if (!(await this.isApprovedByAdmin(tx, link, account.roles))) {
+				return { ...NO_HOLD, outcome: 'link_not_by_admin', ...same };
 			}
 			const adminId = roleIdOf(account.roles, GAUZY_ADMIN);
 			if (!adminId) {
@@ -846,6 +852,29 @@ export class MembershipSyncHandler {
 			from: account.role,
 			to: restore === null ? null : (account.roles.get(restore) ?? null)
 		};
+	}
+
+	/**
+	 * Whether the link may make administrators: linking asks for INTEGRATION_ADD, which a tenant can give to any role,
+	 * and only an admin may agree to that. A link outlives the account of the admin who made it.
+	 */
+	private async isApprovedByAdmin(
+		tx: EverConnectSql,
+		link: LinkRecord,
+		roles: ReadonlyMap<string, string>
+	): Promise<boolean> {
+		const { tenantId, linkId } = link;
+		const [row] = await tx.select('ever_connect_link', { tenantId, linkId });
+		const madeBy = str(row?.['linkedByUserId']);
+		if (!madeBy) {
+			return true;
+		}
+		const maker = (await tx.select('user', { id: madeBy, tenantId })).find((user) => !user['deletedAt']);
+		if (!maker) {
+			return true;
+		}
+		const role = roles.get(str(maker['roleId']) ?? '');
+		return role === GAUZY_ADMIN || role === GAUZY_SUPER_ADMIN;
 	}
 
 	/** The user (not deleted) of the tenant with their role, and the tenant's roles; `null` when there is no user. */

@@ -134,7 +134,7 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 		return id;
 	};
 
-	const addLink = (organizationId: string, linkId: string, status = 'linked') =>
+	const addLink = (organizationId: string, linkId: string, status = 'linked', linkedByUserId: string | null = null) =>
 		store.insertLink({
 			tenantId: seeded.tenantId,
 			organizationId,
@@ -147,7 +147,8 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 			entitlementSeq: null,
 			entitlementIat: null,
 			entitlementExp: null,
-			entitlementFetchedAt: null
+			entitlementFetchedAt: null,
+			linkedByUserId
 		});
 
 	const addOrganization = async (): Promise<string> => {
@@ -259,6 +260,32 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 		expect(await handler().apply(envelope('01JD0000000000000000000001', 'role_changed', { role: 'owner' }))).toBe(
 			'role_granted'
 		);
+		expect(await roleOf(seeded.employeeId)).toBe(roles.admin);
+	});
+
+	it('makes nobody ADMIN through a link that someone who is no admin of the tenant made', async () => {
+		await linkEverId(seeded.employeeId, 'sub-bob');
+		const second = await addOrganization();
+		await addLink(second, LINK_B, 'linked', seeded.employeeId);
+		const data = { role: 'owner', tenant_link_id: LINK_B };
+		const sync = handler();
+
+		expect(await sync.apply(envelope('01JD0000000000000000000001', 'created', data))).toBe('added');
+		expect(await roleOf(seeded.employeeId)).toBe(roles.employee);
+		expect(
+			await sync.apply(envelope('01JD0000000000000000000002', 'role_changed', data, '2026-11-03T10:00:00Z'))
+		).toBe('link_not_by_admin');
+		expect(await roleOf(seeded.employeeId)).toBe(roles.employee);
+	});
+
+	it.each(['superAdminId', 'an account that is gone'])('makes an ADMIN through a link made by %s', async (maker) => {
+		await linkEverId(seeded.employeeId, 'sub-bob');
+		const second = await addOrganization();
+		const madeBy = maker === 'superAdminId' ? seeded.superAdminId : randomUUID();
+		await addLink(second, LINK_B, 'linked', madeBy);
+		const data = { role: 'admin', tenant_link_id: LINK_B };
+
+		await handler().apply(envelope('01JD0000000000000000000001', 'created', data));
 		expect(await roleOf(seeded.employeeId)).toBe(roles.admin);
 	});
 
