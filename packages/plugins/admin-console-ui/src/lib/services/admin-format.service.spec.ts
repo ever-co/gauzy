@@ -48,10 +48,9 @@ describe('AdminFormatService', () => {
 	});
 
 	it('never rounds a success rate up to all', () => {
-		expect(format.successRate(14, 0)).toBe('100%');
-		expect(format.successRate(5_000, 1)).toBe('99.9%');
-		expect(format.successRate(3, 1)).toBe('66.6%');
-		expect(format.successRate(0, 0)).toBeNull();
+		expect(format.failedRuns(5_000, 1)).toEqual({ failed: '1', runs: '5,000' });
+		expect(format.failedRuns(3, 0)).toEqual({ failed: '0', runs: '3' });
+		expect(format.failedRuns(0, 0)).toBeNull();
 	});
 
 	it('writes an interval in words and leaves a cron expression to be shown as it is', () => {

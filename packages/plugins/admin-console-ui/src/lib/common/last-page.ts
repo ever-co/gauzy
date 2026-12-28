@@ -1,5 +1,13 @@
-import { Observable, of, switchMap, tap } from 'rxjs';
+import { map, Observable, of, switchMap, tap } from 'rxjs';
 import { IPage } from '../models/admin-console.model';
+
+/**
+ * A page that knows where it starts. The page on screen is not always the page asked for: the one before it stays
+ * while the next is read, and when that fails.
+ */
+export interface IPageAt<T> extends IPage<T> {
+	offset: number;
+}
 
 /**
  * One page of a list, or its last page when the list became too short for the offset asked for: its last rows were
@@ -15,13 +23,14 @@ export function readPageOrLast<T>(
 	offset: number,
 	limit: number,
 	moved: (offset: number) => void
-): Observable<IPage<T>> {
-	return read(offset).pipe(
+): Observable<IPageAt<T>> {
+	const readAt = (start: number) => read(start).pipe(map((page) => ({ ...page, offset: start })));
+	return readAt(offset).pipe(
 		switchMap((page) => {
 			if (page.items.length || offset === 0) return of(page);
 			const last = Math.max(0, Math.ceil(page.total / limit) - 1) * limit;
 			// Nothing is left at all: the answer in hand says so.
-			return (page.total > 0 ? read(last) : of(page)).pipe(tap(() => moved(last)));
+			return (page.total > 0 ? readAt(last) : of({ ...page, offset: last })).pipe(tap(() => moved(last)));
 		})
 	);
 }

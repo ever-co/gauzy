@@ -82,7 +82,7 @@
 		<section class="section" [attr.data-test]="'backlog-' + backlog.key">
 			<h6 class="section-title">{{ backlog.titleKey | translate }}</h6>
 			<p class="hint">{{ backlog.hintKey | translate }}</p>
-			@if (backlog.total.pending || backlog.total.failing || backlog.rows.length) {
+			@if (backlog.overall.pending || backlog.overall.failing || backlog.rows.length) {
 				<div class="table-panel" role="region" tabindex="0" [attr.aria-label]="backlog.titleKey | translate">
 					<table class="console-table">
 						<thead>
@@ -105,12 +105,12 @@
 								</tr>
 							}
 							<tr class="total">
-								<th scope="row">{{ 'ADMIN_CONSOLE.QUEUES.TOTAL' | translate }}</th>
-								<td class="num">{{ format.number(backlog.total.pending) }}</td>
-								<td class="num" [class.failing]="backlog.total.failing > 0">
-									{{ format.number(backlog.total.failing) }}
+								<th scope="row">{{ backlog.overallKey | translate }}</th>
+								<td class="num">{{ format.number(backlog.overall.pending) }}</td>
+								<td class="num" [class.failing]="backlog.overall.failing > 0">
+									{{ format.number(backlog.overall.failing) }}
 								</td>
-								<td class="num">{{ ageAt(backlog.total.oldestAt, answer.readAt) }}</td>
+								<td class="num">{{ ageAt(backlog.overall.oldestAt, answer.readAt) }}</td>
 							</tr>
 						</tbody>
 					</table>

@@ -8930,7 +8930,8 @@
 			"LAST_RUN": "Laatste uitvoering",
 			"LAST_DURATION": "Laatste duur",
 			"NEXT_RUN": "Volgende uitvoering",
-			"SUCCESS_14D": "Geslaagd, 14 dagen",
+			"FAILED_14D": "Mislukt, 14 dagen",
+			"FAILED_OF_RUNS": "{{failed}} van {{runs}}",
 			"FAILURES_IN_A_ROW": "Fouten op rij",
 			"PAUSED": "Gepauzeerd",
 			"NEVER_RAN": "Nooit uitgevoerd",
@@ -9034,7 +9035,8 @@
 			"PENDING": "Openstaand",
 			"FAILING": "Met fouten",
 			"OLDEST": "Oudste",
-			"TOTAL": "Totaal",
+			"ALL_EVENTS": "Alle gebeurtenissen, elk één keer geteld",
+			"ALL_SUBSCRIPTIONS": "Alle abonnementen, met of zonder fouten",
 			"NOTHING_PENDING": "Er staat niets open"
 		},
 		"DEAD_LETTERS": {

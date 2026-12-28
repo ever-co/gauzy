@@ -75,8 +75,14 @@
 			<dd>{{ format.dateTime(job.summary?.lastRunAt) }}</dd>
 		</div>
 		<div>
-			<dt>{{ 'ADMIN_CONSOLE.JOBS.SUCCESS_14D' | translate }}</dt>
-			<dd>{{ successRate() ?? '–' }}</dd>
+			<dt>{{ 'ADMIN_CONSOLE.JOBS.FAILED_14D' | translate }}</dt>
+			<dd data-test="failed-runs">
+				@if (failed(); as runs) {
+					{{ 'ADMIN_CONSOLE.JOBS.FAILED_OF_RUNS' | translate: runs }}
+				} @else {
+					–
+				}
+			</dd>
 		</div>
 		<div>
 			<dt>{{ 'ADMIN_CONSOLE.JOBS.FAILURES_IN_A_ROW' | translate }}</dt>
@@ -274,7 +280,7 @@
 			}
 			<ngx-admin-pager
 				[total]="page.total"
-				[offset]="offset()"
+				[offset]="page.offset"
 				[limit]="pageSize"
 				(move)="goTo($event)"
 			></ngx-admin-pager>

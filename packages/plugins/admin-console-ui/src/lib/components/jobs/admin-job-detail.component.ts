@@ -18,7 +18,7 @@ import {
 import { consoleRead } from '../../common/console-read';
 import { runTone } from '../../common/console-status';
 import { endOfDay, startOfDay } from '../../common/day-range';
-import { readPageOrLast } from '../../common/last-page';
+import { IPageAt, readPageOrLast } from '../../common/last-page';
 import {
 	IConsoleJob,
 	IConsoleJobControl,
@@ -85,14 +85,15 @@ export class AdminJobDetailComponent implements OnInit {
 
 	protected readonly jobId = signal('');
 	protected readonly jobRead = consoleRead<IConsoleJob>();
-	protected readonly runsRead = consoleRead<IPage<IConsoleJobRun>>();
+	protected readonly runsRead = consoleRead<IPageAt<IConsoleJobRun>>();
 	protected readonly chartRead = consoleRead<IChartRead>();
 
 	protected readonly status = signal<JobExecutionStatus | ''>('');
 	protected readonly trigger = signal<JobTrigger | ''>('');
 	protected readonly from = signal('');
 	protected readonly to = signal('');
-	protected readonly offset = signal(0);
+	/** The page asked for; the one on screen says its own offset. */
+	private readonly offset = signal(0);
 	/** The attempt whose error and counters are open. */
 	protected readonly openRunId = signal<ID | null>(null);
 
@@ -100,9 +101,9 @@ export class AdminJobDetailComponent implements OnInit {
 		const read = this.chartRead.answer();
 		return read ? runChartOf(read.items, read.total, read.readAt) : null;
 	});
-	protected readonly successRate = computed(() => {
+	protected readonly failed = computed(() => {
 		const summary = this.jobRead.answer()?.summary;
-		return summary ? this.format.successRate(summary.runs14d, summary.failures14d) : null;
+		return summary ? this.format.failedRuns(summary.runs14d, summary.failures14d) : null;
 	});
 	protected readonly hasFilters = computed(() => !!(this.status() || this.trigger() || this.from() || this.to()));
 
@@ -123,7 +124,7 @@ export class AdminJobDetailComponent implements OnInit {
 	}
 
 	protected loadJob(): void {
-		this.jobRead.start(this.api.job(this.jobId()), this.access.noteRefusal);
+		this.jobRead.start(this.api.job(this.jobId()), this.access.noteOutcome);
 	}
 
 	protected loadRuns(): void {
@@ -142,7 +143,7 @@ export class AdminJobDetailComponent implements OnInit {
 				this.pageSize,
 				(offset) => this.offset.set(offset)
 			),
-			this.access.noteRefusal
+			this.access.noteOutcome
 		);
 	}
 

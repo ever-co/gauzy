@@ -16,7 +16,11 @@ export class ConsoleRead<T> {
 
 	private request?: Subscription;
 
-	start(source: Observable<T>, onRefused?: (refusal: ConsoleRefusal) => void): void {
+	/**
+	 * @param source The request.
+	 * @param onSettled Told why the API gave no answer, or `null` when it gave one.
+	 */
+	start(source: Observable<T>, onSettled?: (refusal: ConsoleRefusal | null) => void): void {
 		this.request?.unsubscribe();
 		this.loading.set(true);
 		this.request = source.subscribe({
@@ -24,6 +28,7 @@ export class ConsoleRead<T> {
 				this.answer.set(answer);
 				this.refusal.set(null);
 				this.loading.set(false);
+				onSettled?.(null);
 			},
 			error: (error: unknown) => {
 				const refusal = refusalOf(error);
@@ -31,7 +36,7 @@ export class ConsoleRead<T> {
 				if (refusal !== 'failed') this.answer.set(null);
 				this.refusal.set(refusal);
 				this.loading.set(false);
-				onRefused?.(refusal);
+				onSettled?.(refusal);
 			}
 		});
 	}

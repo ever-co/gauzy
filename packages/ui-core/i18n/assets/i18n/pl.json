@@ -8929,7 +8929,8 @@
 			"LAST_RUN": "Ostatnie uruchomienie",
 			"LAST_DURATION": "Ostatni czas trwania",
 			"NEXT_RUN": "Następne uruchomienie",
-			"SUCCESS_14D": "Powodzenie, 14 dni",
+			"FAILED_14D": "Nieudane, 14 dni",
+			"FAILED_OF_RUNS": "{{failed}} z {{runs}}",
 			"FAILURES_IN_A_ROW": "Błędy z rzędu",
 			"PAUSED": "Wstrzymane",
 			"NEVER_RAN": "Nigdy nieuruchomione",
@@ -9033,7 +9034,8 @@
 			"PENDING": "Oczekujące",
 			"FAILING": "Z błędami",
 			"OLDEST": "Najstarsze",
-			"TOTAL": "Razem",
+			"ALL_EVENTS": "Wszystkie zdarzenia, każde policzone raz",
+			"ALL_SUBSCRIPTIONS": "Wszystkie subskrypcje, z błędami i bez",
 			"NOTHING_PENDING": "Nic nie oczekuje"
 		},
 		"DEAD_LETTERS": {

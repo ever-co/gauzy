@@ -55,6 +55,7 @@ describe('AdminOverviewComponent', () => {
 		const { find, text } = renderPage(AdminOverviewComponent, { api, permissions: [AdminConsolePermission.VIEW] });
 		expect(text('operator-only')).toContain('open only to the operator of this installation');
 		expect(find('areas')).toBeNull();
+		expect(find('refresh')).toBeNull();
 		expect(api.jobs).not.toHaveBeenCalled();
 	});
 
@@ -76,6 +77,22 @@ describe('AdminOverviewComponent', () => {
 		expect(text('notice')).toContain('Name the operators in EVER_OPERATOR_USER_IDS on the server.');
 		expect(find('operator-only')).toBeNull();
 		expect(find('areas')).toBeNull();
+	});
+
+	it('asks again on refresh, for an operator who was named meanwhile', () => {
+		for (const read of Object.values(api)) {
+			read.mockReturnValue(throwError(() => apiError(403, 'ADMIN_OPERATOR_NOT_NAMED')));
+		}
+		const { click, find, text } = renderPage(AdminOverviewComponent, { api });
+		expect(find('areas')).toBeNull();
+		api.jobs.mockReturnValue(of([]));
+		api.workers.mockReturnValue(of([]));
+		api.queues.mockReturnValue(of(queues()));
+		api.deadLetters.mockReturnValue(of({ items: [], total: 0 }));
+		click('refresh');
+		expect(find('notice')).toBeNull();
+		expect(text('area-jobs')).toContain('Total: 0');
+		expect(text('area-dead-letters')).toContain('Waiting for a decision: 0');
 	});
 
 	it('says that the console is not turned on when its routes are not there', () => {

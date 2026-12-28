@@ -8930,7 +8930,8 @@
 			"LAST_RUN": "Ultima esecuzione",
 			"LAST_DURATION": "Ultima durata",
 			"NEXT_RUN": "Prossima esecuzione",
-			"SUCCESS_14D": "Riuscita, 14 giorni",
+			"FAILED_14D": "Non riuscite, 14 giorni",
+			"FAILED_OF_RUNS": "{{failed}} di {{runs}}",
 			"FAILURES_IN_A_ROW": "Errori consecutivi",
 			"PAUSED": "In pausa",
 			"NEVER_RAN": "Mai eseguito",
@@ -9034,7 +9035,8 @@
 			"PENDING": "In sospeso",
 			"FAILING": "Con errori",
 			"OLDEST": "Il più vecchio",
-			"TOTAL": "Totale",
+			"ALL_EVENTS": "Tutti gli eventi, ciascuno contato una volta",
+			"ALL_SUBSCRIPTIONS": "Tutte le sottoscrizioni, con o senza errori",
 			"NOTHING_PENDING": "Nulla in sospeso"
 		},
 		"DEAD_LETTERS": {

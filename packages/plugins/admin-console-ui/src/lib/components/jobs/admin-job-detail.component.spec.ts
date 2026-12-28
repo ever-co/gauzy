@@ -82,6 +82,7 @@ describe('AdminJobDetailComponent', () => {
 		expect(api.job).toHaveBeenCalledWith(JOB_ID);
 		expect(text('job-name')).toBe('Invoice reminders');
 		expect(text('facts')).toContain('0 6 * * *');
+		expect(text('failed-runs')).toBe('0 of 14');
 		expect(rows()).toHaveLength(2);
 		expect(text('run-run-2')).toContain('Failed Operator You 2 12.4 sec api-1');
 	});
@@ -137,6 +138,19 @@ describe('AdminJobDetailComponent', () => {
 		expect(historyReads().at(-1)?.offset).toBe(100);
 		expect(text('range')).toBe('101–120 of 120');
 		expect(find('next')?.getAttribute('aria-disabled')).toBe('true');
+	});
+
+	it('names the runs on screen when the next page could not be read, and asks for that page again', () => {
+		api.jobRuns.mockReturnValue(of({ items: [run()], total: 120 }));
+		const { click, text, find } = render();
+		api.jobRuns.mockReturnValue(throwError(() => apiError(500)));
+		click('next');
+		expect(find('run-run-1')).not.toBeNull();
+		expect(text('range')).toBe('1–50 of 120');
+		api.jobRuns.mockReturnValue(of({ items: [run()], total: 120 }));
+		click('next');
+		expect(historyReads().at(-1)?.offset).toBe(50);
+		expect(text('range')).toBe('51–100 of 120');
 	});
 
 	it('goes to the last page there is when the older runs were cleaned up meanwhile', () => {

@@ -9,7 +9,7 @@ import { runTone, StatusTone } from '../../common/console-status';
 import { IConsoleJob } from '../../models/admin-console.model';
 import { AdminConsoleAccessService } from '../../services/admin-console-access.service';
 import { AdminConsoleApiService } from '../../services/admin-console-api.service';
-import { AdminFormatService } from '../../services/admin-format.service';
+import { AdminFormatService, IFailedRuns } from '../../services/admin-format.service';
 import { AdminNoticeComponent } from '../shared/admin-notice.component';
 import { AdminStatusComponent } from '../shared/admin-status.component';
 import { runStatusKey } from './job-names';
@@ -35,7 +35,8 @@ interface IJobRow {
 	stateKey: string;
 	isFailing: boolean;
 	hasRun: boolean;
-	successRate: string | null;
+	/** How many of the runs of the last 14 days failed; none for a job without a run. */
+	failed: IFailedRuns | null;
 }
 
 /**
@@ -107,7 +108,7 @@ export class AdminJobsComponent implements OnInit {
 	}
 
 	load(): void {
-		this.read.start(this.api.jobs(), this.access.noteRefusal);
+		this.read.start(this.api.jobs(), this.access.noteOutcome);
 	}
 
 	protected clearFilters(): void {
@@ -131,7 +132,7 @@ export class AdminJobsComponent implements OnInit {
 					: 'ADMIN_CONSOLE.JOBS.NEVER_RAN',
 			isFailing: (summary?.consecutiveFailures ?? 0) > 0,
 			hasRun: !!summary?.lastRunAt,
-			successRate: summary ? this.format.successRate(summary.runs14d, summary.failures14d) : null
+			failed: summary ? this.format.failedRuns(summary.runs14d, summary.failures14d) : null
 		};
 	}
 }

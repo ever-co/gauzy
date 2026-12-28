@@ -41,6 +41,6 @@ export class AdminWorkersComponent implements OnInit {
 	}
 
 	load(): void {
-		this.read.start(this.api.workers(), this.access.noteRefusal);
+		this.read.start(this.api.workers(), this.access.noteOutcome);
 	}
 }

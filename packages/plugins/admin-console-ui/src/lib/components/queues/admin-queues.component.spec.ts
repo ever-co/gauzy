@@ -72,8 +72,40 @@ describe('AdminQueuesComponent', () => {
 
 	it('shows what waits outside the queues, with the age of the oldest when the counts were read', () => {
 		const { text } = render();
-		expect(text('backlog-outbox')).toContain('search-index 7 1 30 min Total 7 1 30 min');
+		expect(text('backlog-outbox')).toContain('search-index 7 1 30 min All events, each counted once 7 1 30 min');
 		expect(text('backlog-webhooks')).toContain('Nothing is pending');
+	});
+
+	it('does not call a total what is not the sum of the rows', () => {
+		const oldestAt = '2026-12-20T05:30:00.000Z';
+		const backlog = {
+			// Two events that wait for two consumers, and deliveries of a subscription without failures, not named.
+			outbox: {
+				pending: 2,
+				failing: 0,
+				oldestAt,
+				consumers: ['search-index', 'mail'].map((consumerKey) => ({
+					consumerKey,
+					pending: 2,
+					failing: 0,
+					oldestAt
+				}))
+			},
+			webhooks: {
+				pending: 9,
+				failing: 1,
+				oldestAt,
+				endpoints: [{ subscriptionId: 'crm', tenantId: 'tenant-1', pending: 3, failing: 1, oldestAt }]
+			}
+		};
+		api.queues.mockReturnValue(of(queues({ backlog })));
+		const { text } = render();
+		expect(text('backlog-outbox')).toContain(
+			'search-index 2 0 30 min mail 2 0 30 min All events, each counted once 2 0 30 min'
+		);
+		expect(text('backlog-webhooks')).toContain(
+			'crm 3 1 30 min All subscriptions, with or without failures 9 1 30 min'
+		);
 	});
 
 	it('says why when the API refuses, and offers to try again after a failure', () => {

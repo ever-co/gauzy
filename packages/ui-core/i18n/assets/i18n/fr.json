@@ -8927,7 +8927,8 @@
 			"LAST_RUN": "Dernière exécution",
 			"LAST_DURATION": "Dernière durée",
 			"NEXT_RUN": "Prochaine exécution",
-			"SUCCESS_14D": "Réussite, 14 jours",
+			"FAILED_14D": "Échecs, 14 jours",
+			"FAILED_OF_RUNS": "{{failed}} sur {{runs}}",
 			"FAILURES_IN_A_ROW": "Échecs consécutifs",
 			"PAUSED": "En pause",
 			"NEVER_RAN": "Jamais exécutée",
@@ -9031,7 +9032,8 @@
 			"PENDING": "À traiter",
 			"FAILING": "En échec",
 			"OLDEST": "Plus ancien",
-			"TOTAL": "Total",
+			"ALL_EVENTS": "Tous les événements, chacun compté une fois",
+			"ALL_SUBSCRIPTIONS": "Tous les abonnements, avec ou sans échec",
 			"NOTHING_PENDING": "Rien à traiter"
 		},
 		"DEAD_LETTERS": {

@@ -83,7 +83,7 @@
 						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.LAST_RUN' | translate }}</th>
 						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.LAST_DURATION' | translate }}</th>
 						<th scope="col">{{ 'ADMIN_CONSOLE.JOBS.NEXT_RUN' | translate }}</th>
-						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.SUCCESS_14D' | translate }}</th>
+						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.FAILED_14D' | translate }}</th>
 						<th scope="col" class="num">{{ 'ADMIN_CONSOLE.JOBS.FAILURES_IN_A_ROW' | translate }}</th>
 					</tr>
 				</thead>
@@ -114,7 +114,13 @@
 							<td class="nowrap">
 								{{ row.job.control.paused ? '–' : format.dateTime(row.job.summary?.nextRunAt) }}
 							</td>
-							<td class="num">{{ row.successRate ?? '–' }}</td>
+							<td class="num" [attr.data-test]="'failed-' + row.job.jobId">
+								@if (row.failed; as failed) {
+									{{ 'ADMIN_CONSOLE.JOBS.FAILED_OF_RUNS' | translate: failed }}
+								} @else {
+									–
+								}
+							</td>
 							<td class="num" [class.failing]="row.isFailing">
 								{{ format.number(row.job.summary?.consecutiveFailures) }}
 							</td>

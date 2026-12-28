@@ -29,9 +29,13 @@ export class AdminConsoleAccessService {
 	/** Pause, resume and run a job, and the failed jobs page. */
 	readonly canManageJobs = computed(() => this.holdsJobsManage() && !this.operatorRefusal());
 
-	/** Keeps an answer that says the person is not the operator; any other refusal is the page's own matter. */
-	readonly noteRefusal = (refusal: ConsoleRefusal): void => {
-		if (isOperatorRefusal(refusal)) this.operatorRefusal.set(refusal);
+	/**
+	 * What became of a request only the operator is answered: a refusal that says the person is not the operator is
+	 * kept until one is answered (they were named meanwhile). Any other refusal is the page's own matter.
+	 */
+	readonly noteOutcome = (refusal: ConsoleRefusal | null): void => {
+		if (refusal === null) this.operatorRefusal.set(null);
+		else if (isOperatorRefusal(refusal)) this.operatorRefusal.set(refusal);
 	};
 
 	/** The API names the operator by id only: the reader's own actions read as theirs, another's as an operator's. */

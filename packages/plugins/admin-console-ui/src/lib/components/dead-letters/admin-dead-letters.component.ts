@@ -9,13 +9,12 @@ import { consoleRead } from '../../common/console-read';
 import { changeRefusalKey } from '../../common/console-refusal';
 import { deadLetterTone } from '../../common/console-status';
 import { endOfDay, startOfDay } from '../../common/day-range';
-import { readPageOrLast } from '../../common/last-page';
+import { IPageAt, readPageOrLast } from '../../common/last-page';
 import {
 	IConsoleBulkResult,
 	IConsoleDeadLetter,
 	IConsoleDeadLetterDetail,
-	IConsoleDeadLettersQuery,
-	IPage
+	IConsoleDeadLettersQuery
 } from '../../models/admin-console.model';
 import { AdminConsoleAccessService } from '../../services/admin-console-access.service';
 import { AdminConsoleApiService } from '../../services/admin-console-api.service';
@@ -65,7 +64,7 @@ export class AdminDeadLettersComponent implements OnInit {
 	protected readonly statuses = Object.values(DeadLetterStatus);
 	protected readonly tone = deadLetterTone;
 
-	protected readonly read = consoleRead<IPage<IConsoleDeadLetter>>();
+	protected readonly read = consoleRead<IPageAt<IConsoleDeadLetter>>();
 	protected readonly detailRead = consoleRead<IConsoleDeadLetterDetail>();
 
 	/** The ones nobody decided on yet, until another state is asked for. */
@@ -76,7 +75,8 @@ export class AdminDeadLettersComponent implements OnInit {
 	protected readonly to = signal('');
 	/** The filters the list was last asked with: what is typed counts once it is applied, not on the next page. */
 	private readonly applied = signal(this.typedFilters());
-	protected readonly offset = signal(0);
+	/** The page asked for; the one on screen says its own offset. */
+	private readonly offset = signal(0);
 
 	protected readonly openId = signal<ID | null>(null);
 	protected readonly outcome = signal<IBulkOutcome | null>(null);
@@ -112,7 +112,7 @@ export class AdminDeadLettersComponent implements OnInit {
 				this.pageSize,
 				(offset) => this.offset.set(offset)
 			),
-			this.access.noteRefusal
+			this.access.noteOutcome
 		);
 	}
 
@@ -165,7 +165,7 @@ export class AdminDeadLettersComponent implements OnInit {
 	}
 
 	protected loadDetails(id: ID): void {
-		this.detailRead.start(this.api.deadLetter(id), this.access.noteRefusal);
+		this.detailRead.start(this.api.deadLetter(id), this.access.noteOutcome);
 	}
 
 	protected hasContent(value: IConsoleDeadLetterDetail['payload']): boolean {

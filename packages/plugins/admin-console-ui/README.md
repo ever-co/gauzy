@@ -3,14 +3,14 @@
 Settings > Administration of the Gauzy web app: the screens of the administration console, over the API of
 [`@gauzy/plugin-admin-console`](../admin-console/README.md).
 
-| Page        | Path (under `/pages/settings/administration`) | What it shows                                                                                                                | Permission           |
-| ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Overview    | `/`                                           | Each area the person may open with its counts, and links to the user, invitation and feature pages                           | any of the console's |
-| Jobs        | `/jobs`                                       | Every background job with its schedule, state, last and next run, and 14-day success rate; filters by text, state and plugin | `ADMIN_JOBS_VIEW`    |
-| Job         | `/jobs/:jobId`                                | One job: its attempts per day as a chart or a table, and its run history; pause, resume and run now with `ADMIN_JOBS_MANAGE` | `ADMIN_JOBS_VIEW`    |
-| Workers     | `/workers`                                    | The processes that report a heartbeat, the ones that stopped, and the jobs and queues each serves                            | `ADMIN_JOBS_VIEW`    |
-| Queues      | `/queues`                                     | The counts of each queue, and the events and webhook deliveries that wait                                                    | `ADMIN_JOBS_VIEW`    |
-| Failed jobs | `/dead-letters`                               | The jobs that used up their attempts, with their error and payload; replay, or discard with a reason                         | `ADMIN_JOBS_MANAGE`  |
+| Page        | Path (under `/pages/settings/administration`) | What it shows                                                                                                                            | Permission           |
+| ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Overview    | `/`                                           | Each area the person may open with its counts, and links to the user, invitation and feature pages                                       | any of the console's |
+| Jobs        | `/jobs`                                       | Every background job with its schedule, state, last and next run, and how many runs of 14 days failed; filters by text, state and plugin | `ADMIN_JOBS_VIEW`    |
+| Job         | `/jobs/:jobId`                                | One job: its attempts per day as a chart or a table, and its run history; pause, resume and run now with `ADMIN_JOBS_MANAGE`             | `ADMIN_JOBS_VIEW`    |
+| Workers     | `/workers`                                    | The processes that report a heartbeat, the ones that stopped, and the jobs and queues each serves                                        | `ADMIN_JOBS_VIEW`    |
+| Queues      | `/queues`                                     | The counts of each queue, and the events and webhook deliveries that wait                                                                | `ADMIN_JOBS_VIEW`    |
+| Failed jobs | `/dead-letters`                               | The jobs that used up their attempts, with their error and payload; replay, or discard with a reason                                     | `ADMIN_JOBS_MANAGE`  |
 
 ## When it is shown
 

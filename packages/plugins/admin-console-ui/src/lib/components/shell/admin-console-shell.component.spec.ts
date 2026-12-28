@@ -60,15 +60,21 @@ describe('AdminConsoleShellComponent', () => {
 		expect(current.map((link) => link.textContent?.trim())).toEqual(['Background jobs']);
 	});
 
-	it('drops the installation’s areas once the API said the person is not the operator', async () => {
+	it('drops the installation’s areas once the API said the person is not the operator, until it answers them', async () => {
 		const { harness, names } = await open();
 		const access = harness.routeDebugElement?.injector.get(AdminConsoleAccessService);
-		access?.noteRefusal('failed');
+		access?.noteOutcome('failed');
 		harness.detectChanges();
 		expect(names()).toHaveLength(5);
-		access?.noteRefusal('operator');
+		access?.noteOutcome('operator');
 		harness.detectChanges();
 		expect(names()).toEqual(['Overview']);
 		expect(TestBed.inject(Router).url).toBe('/pages/settings/administration');
+		access?.noteOutcome('failed');
+		harness.detectChanges();
+		expect(names()).toEqual(['Overview']);
+		access?.noteOutcome(null);
+		harness.detectChanges();
+		expect(names()).toHaveLength(5);
 	});
 });

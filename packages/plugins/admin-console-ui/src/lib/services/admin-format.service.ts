@@ -24,6 +24,12 @@ const DATE_STYLES = {
 	dayAndHour: { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/** The parameters of the text that says how many of a job's runs failed. */
+export interface IFailedRuns {
+	failed: string;
+	runs: string;
+}
+
 /** The prefix of an interval in the console's schedule notation, `every:<ms>`. */
 const INTERVAL = /^every:(\d+)$/;
 
@@ -97,13 +103,14 @@ export class AdminFormatService {
 		return value === null || value === undefined ? '–' : new Intl.NumberFormat(this.language).format(value);
 	}
 
-	/** The share of runs that did not fail, or nothing for a job that did not run. */
-	successRate(runs: number, failures: number): string | null {
-		if (runs <= 0) return null;
-		const rate = Math.max(0, runs - failures) / runs;
-		// Rounded down: a job with one failure in a thousand runs never reads 100 %.
-		const shown = Math.floor(rate * 1_000) / 1_000;
-		return new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 1 }).format(shown);
+	/**
+	 * How many of a job's runs failed, as the parameters of its text; nothing for a job without a run.
+	 *
+	 * Said as it is counted, not turned into a rate of success: the API counts a run that was cut short (its process
+	 * ended, or an operator stopped it) as a run and not as a failure, so what is left is not what succeeded.
+	 */
+	failedRuns(runs: number, failures: number): IFailedRuns | null {
+		return runs > 0 ? { failed: this.number(failures), runs: this.number(runs) } : null;
 	}
 
 	/** The interval of a schedule in words, or nothing for a cron expression (shown as it is written). */

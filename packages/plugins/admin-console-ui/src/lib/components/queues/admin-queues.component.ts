@@ -18,7 +18,9 @@ interface IBacklogTable {
 	titleKey: string;
 	hintKey: string;
 	nameKey: string;
-	total: IConsoleBacklogCount;
+	/** Everything that waits, and what it is called: it is not the sum of the rows. */
+	overall: IConsoleBacklogCount;
+	overallKey: string;
 	rows: IBacklogRow[];
 }
 
@@ -56,7 +58,9 @@ export class AdminQueuesComponent implements OnInit {
 				titleKey: 'ADMIN_CONSOLE.QUEUES.OUTBOX',
 				hintKey: 'ADMIN_CONSOLE.QUEUES.OUTBOX_HINT',
 				nameKey: 'ADMIN_CONSOLE.QUEUES.CONSUMER',
-				total: outbox,
+				overall: outbox,
+				// An event is counted here once, and in the row of each consumer that has not handled it.
+				overallKey: 'ADMIN_CONSOLE.QUEUES.ALL_EVENTS',
 				rows: outbox.consumers.map((consumer) => ({ ...consumer, id: consumer.consumerKey }))
 			},
 			{
@@ -64,7 +68,9 @@ export class AdminQueuesComponent implements OnInit {
 				titleKey: 'ADMIN_CONSOLE.QUEUES.WEBHOOKS',
 				hintKey: 'ADMIN_CONSOLE.QUEUES.WEBHOOKS_HINT',
 				nameKey: 'ADMIN_CONSOLE.QUEUES.SUBSCRIPTION',
-				total: webhooks,
+				overall: webhooks,
+				// The API names only the subscriptions with failed deliveries.
+				overallKey: 'ADMIN_CONSOLE.QUEUES.ALL_SUBSCRIPTIONS',
 				rows: webhooks.endpoints.map((endpoint) => ({ ...endpoint, id: endpoint.subscriptionId }))
 			}
 		];
@@ -75,7 +81,7 @@ export class AdminQueuesComponent implements OnInit {
 	}
 
 	load(): void {
-		this.read.start(this.api.queues(), this.access.noteRefusal);
+		this.read.start(this.api.queues(), this.access.noteOutcome);
 	}
 
 	/** Why a queue has no counts; none for one that was counted. */

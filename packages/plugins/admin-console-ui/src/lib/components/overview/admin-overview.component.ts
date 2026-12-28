@@ -119,20 +119,24 @@ export class AdminOverviewComponent implements OnInit {
 		)
 	);
 
+	/** Whether there is anything to read again; after a refusal too, for an operator who was named meanwhile. */
+	protected readonly canRefresh = computed(() => this.access.holdsJobsView() || this.access.holdsJobsManage());
+
 	ngOnInit(): void {
-		this.load();
+		// Refused on another page of the console already: asked again on Refresh only.
+		if (!this.access.operatorRefusal()) this.load();
 	}
 
 	load(): void {
-		const refused = this.access.noteRefusal;
-		if (this.access.canViewJobs()) {
-			this.jobs.start(this.api.jobs(), refused);
-			this.workers.start(this.api.workers(), refused);
-			this.queues.start(this.api.queues(), refused);
+		const settled = this.access.noteOutcome;
+		if (this.access.holdsJobsView()) {
+			this.jobs.start(this.api.jobs(), settled);
+			this.workers.start(this.api.workers(), settled);
+			this.queues.start(this.api.queues(), settled);
 		}
-		if (this.access.canManageJobs()) {
+		if (this.access.holdsJobsManage()) {
 			// One row is enough: the page carries the total.
-			this.deadLetters.start(this.api.deadLetters({ status: DeadLetterStatus.NEW, limit: 1 }), refused);
+			this.deadLetters.start(this.api.deadLetters({ status: DeadLetterStatus.NEW, limit: 1 }), settled);
 		}
 	}
 

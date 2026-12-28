@@ -7928,7 +7928,8 @@
 			"LAST_RUN": "Last run",
 			"LAST_DURATION": "Last duration",
 			"NEXT_RUN": "Next run",
-			"SUCCESS_14D": "Success, 14 days",
+			"FAILED_14D": "Failed, 14 days",
+			"FAILED_OF_RUNS": "{{failed}} of {{runs}}",
 			"FAILURES_IN_A_ROW": "Failures in a row",
 			"PAUSED": "Paused",
 			"NEVER_RAN": "Never ran",
@@ -8032,7 +8033,8 @@
 			"PENDING": "Pending",
 			"FAILING": "Failing",
 			"OLDEST": "Oldest",
-			"TOTAL": "Total",
+			"ALL_EVENTS": "All events, each counted once",
+			"ALL_SUBSCRIPTIONS": "All subscriptions, with or without failures",
 			"NOTHING_PENDING": "Nothing is pending"
 		},
 		"DEAD_LETTERS": {

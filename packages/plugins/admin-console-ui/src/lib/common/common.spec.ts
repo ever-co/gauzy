@@ -56,6 +56,8 @@ describe('ConsoleRead', () => {
 		);
 		expect([read.answer(), read.refusal()]).toEqual([null, 'permission']);
 		expect(told).toHaveBeenCalledWith('permission');
+		read.start(of('again'), told);
+		expect(told).toHaveBeenLastCalledWith(null);
 	});
 
 	it('ends with the component it was made in', () => {

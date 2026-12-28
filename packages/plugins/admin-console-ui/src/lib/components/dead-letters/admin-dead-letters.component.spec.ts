@@ -258,6 +258,24 @@ describe('AdminDeadLettersComponent', () => {
 		expect(find('clear-filters')).toBeNull();
 	});
 
+	it('names the rows on screen while the next page is read and when it fails, and tries that page again', () => {
+		api.deadLetters.mockReturnValue(of({ items: [letter('a')], total: 120 }));
+		const { click, text, find, lastQuery } = render();
+		const answer = new Subject<never>();
+		api.deadLetters.mockReturnValue(answer);
+		click('next');
+		expect(text('range')).toBe('1–50 of 120');
+		answer.error(apiError(500));
+		click('next');
+		expect(find('letter-a')).not.toBeNull();
+		expect(text('range')).toBe('1–50 of 120');
+		expect(lastQuery().offset).toBe(50);
+		api.deadLetters.mockReturnValue(of({ items: [letter('b')], total: 120 }));
+		click('refresh');
+		expect(lastQuery().offset).toBe(50);
+		expect(text('range')).toBe('51–100 of 120');
+	});
+
 	describe('on the last page of a list that became shorter', () => {
 		/** The list as the API answers it: a row of its own on every page, and none beyond its end. */
 		function listOf(total: number) {

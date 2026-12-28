@@ -294,7 +294,7 @@
 	}
 	<ngx-admin-pager
 		[total]="page.total"
-		[offset]="offset()"
+		[offset]="page.offset"
 		[limit]="pageSize"
 		(move)="goTo($event)"
 	></ngx-admin-pager>

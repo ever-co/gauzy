@@ -1,6 +1,6 @@
 import { of, throwError } from 'rxjs';
 import { IPage } from '../models/admin-console.model';
-import { readPageOrLast } from './last-page';
+import { IPageAt, readPageOrLast } from './last-page';
 
 describe('readPageOrLast', () => {
 	/** A list of the numbers up to a total, answered fifty at a time. */
@@ -11,7 +11,7 @@ describe('readPageOrLast', () => {
 		});
 		const moved = jest.fn();
 		const pageAt = (offset: number) => {
-			let page: IPage<number> | undefined;
+			let page: IPageAt<number> | undefined;
 			readPageOrLast(read, offset, 50, moved).subscribe((answer) => (page = answer));
 			return page;
 		};
@@ -20,7 +20,9 @@ describe('readPageOrLast', () => {
 
 	it('answers a page that has rows, with one request', () => {
 		const { read, moved, pageAt } = listOf(120);
-		expect(pageAt(100)?.items).toHaveLength(20);
+		const page = pageAt(100);
+		expect(page?.items).toHaveLength(20);
+		expect(page?.offset).toBe(100);
 		expect(read).toHaveBeenCalledTimes(1);
 		expect(moved).not.toHaveBeenCalled();
 	});
@@ -31,21 +33,23 @@ describe('readPageOrLast', () => {
 		[1, 0, 1]
 	])('answers the last page of a list that became %i rows long', (total, offset, rows) => {
 		const { read, moved, pageAt } = listOf(total);
-		expect(pageAt(150)?.items).toHaveLength(rows);
+		const page = pageAt(150);
+		expect(page?.items).toHaveLength(rows);
+		expect(page?.offset).toBe(offset);
 		expect(read.mock.calls).toEqual([[150], [offset]]);
 		expect(moved).toHaveBeenCalledWith(offset);
 	});
 
 	it('goes back to the start of a list with nothing left, and asks no second time', () => {
 		const { read, moved, pageAt } = listOf(0);
-		expect(pageAt(50)).toEqual({ items: [], total: 0 });
+		expect(pageAt(50)).toEqual({ items: [], total: 0, offset: 0 });
 		expect(read).toHaveBeenCalledTimes(1);
 		expect(moved).toHaveBeenCalledWith(0);
 	});
 
 	it('takes an empty list for what it is, and passes an error on', () => {
 		const { read, moved, pageAt } = listOf(0);
-		expect(pageAt(0)).toEqual({ items: [], total: 0 });
+		expect(pageAt(0)).toEqual({ items: [], total: 0, offset: 0 });
 		expect(read).toHaveBeenCalledTimes(1);
 		expect(moved).not.toHaveBeenCalled();
 

@@ -66,12 +66,24 @@ describe('AdminJobsComponent', () => {
 		expect(retry).toContain('Every 5 min');
 		expect(retry).toContain('Failed');
 		expect(retry).toContain('12.4 sec');
-		expect(retry).toContain('75%');
+		expect(text('failed-mail:retry')).toBe('250 of 1,000');
 		expect(text('job-invoices:reminders')).toContain('0 6 * * *');
 		expect(el.querySelector('[data-test="job-mail:retry"] a')?.getAttribute('href')).toBe(
 			'/pages/settings/administration/jobs/mail:retry'
 		);
 		expect(text('count')).toBe('4 of 4 jobs');
+	});
+
+	it('does not call a run a success because it did not fail, and says nothing of a job without a run', () => {
+		// The one run of this job was cut short: the API counts it as a run, and not as a failure.
+		const cutShort = { lastStatus: JobExecutionStatus.CANCELLED, runs14d: 1, failures14d: 0 };
+		api.jobs.mockReturnValue(
+			of([job({ jobId: 'cut', summary: cutShort }), job({ jobId: 'new', summary: { runs14d: 0 } }), jobs[3]])
+		);
+		const { text, el } = render();
+		expect(text('failed-cut')).toBe('0 of 1');
+		expect(textOf(el)).not.toContain('100%');
+		expect([text('failed-new'), text('failed-never:ran')]).toEqual(['–', '–']);
 	});
 
 	it('says that a paused job is paused and shows no next run for it', () => {

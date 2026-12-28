@@ -8922,7 +8922,8 @@
 			"LAST_RUN": "آخر تشغيل",
 			"LAST_DURATION": "آخر مدة",
 			"NEXT_RUN": "التشغيل التالي",
-			"SUCCESS_14D": "النجاح، 14 يومًا",
+			"FAILED_14D": "الفاشلة، 14 يومًا",
+			"FAILED_OF_RUNS": "{{failed}} من {{runs}}",
 			"FAILURES_IN_A_ROW": "حالات الفشل المتتالية",
 			"PAUSED": "موقوفة مؤقتًا",
 			"NEVER_RAN": "لم تعمل قط",
@@ -9026,7 +9027,8 @@
 			"PENDING": "معلّقة",
 			"FAILING": "متعثرة",
 			"OLDEST": "الأقدم",
-			"TOTAL": "الإجمالي",
+			"ALL_EVENTS": "كل الأحداث، يُحتسب كل حدث مرة واحدة",
+			"ALL_SUBSCRIPTIONS": "كل الاشتراكات، مع حالات فشل أو بدونها",
 			"NOTHING_PENDING": "لا شيء معلّق"
 		},
 		"DEAD_LETTERS": {

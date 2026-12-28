@@ -8938,7 +8938,8 @@
 			"LAST_RUN": "הרצה אחרונה",
 			"LAST_DURATION": "משך אחרון",
 			"NEXT_RUN": "הרצה הבאה",
-			"SUCCESS_14D": "הצלחה, 14 ימים",
+			"FAILED_14D": "נכשלו, 14 ימים",
+			"FAILED_OF_RUNS": "{{failed}} מתוך {{runs}}",
 			"FAILURES_IN_A_ROW": "כשלים ברצף",
 			"PAUSED": "מושהית",
 			"NEVER_RAN": "מעולם לא רצה",
@@ -9042,7 +9043,8 @@
 			"PENDING": "ממתינים",
 			"FAILING": "עם כשלים",
 			"OLDEST": "הישן ביותר",
-			"TOTAL": "סה\"כ",
+			"ALL_EVENTS": "כל האירועים, כל אחד נספר פעם אחת",
+			"ALL_SUBSCRIPTIONS": "כל המינויים, עם כשלים או בלעדיהם",
 			"NOTHING_PENDING": "אין דבר שממתין"
 		},
 		"DEAD_LETTERS": {
