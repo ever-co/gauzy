@@ -1,0 +1,105 @@
+<nb-card data-test="purchase-orders">
+	<nb-card-header>
+		<div class="head">
+			<h4>{{ 'PURCHASING.MENU.ORDERS' | translate }}</h4>
+			@if (canCreate()) {
+				<a nbButton size="small" status="primary" data-test="new-order" [routerLink]="[link, 'new']">
+					<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.ORDERS.NEW' | translate }}
+				</a>
+			}
+		</div>
+	</nb-card-header>
+	<nb-card-body>
+		<div class="filters">
+			<div class="field">
+				<label for="order-number">{{ 'PURCHASING.FIELDS.ORDER_NUMBER' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="order-number"
+					data-test="filter-number"
+					[placeholder]="'PURCHASING.FILTERS.FULL_NUMBER' | translate"
+					[value]="list.filter().number"
+					(change)="list.narrow({ number: $any($event.target).value.trim() })"
+				/>
+			</div>
+			<div class="field">
+				<label for="order-vendor">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="order-vendor"
+					data-test="filter-vendor"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[choices]="vendors()"
+					[value]="list.filter().vendorId"
+					(valueChange)="list.narrow({ vendorId: $event })"
+				></ngx-purchasing-picker>
+			</div>
+			<div class="field">
+				<label for="order-status">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</label>
+				<nb-select
+					id="order-status"
+					data-test="filter-status"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[selected]="list.filter().status"
+					(selectedChange)="list.narrow({ status: $event })"
+				>
+					<nb-option [value]="null">{{ 'PURCHASING.FILTERS.ALL' | translate }}</nb-option>
+					@for (status of statuses; track status) {
+						<nb-option [value]="status">{{ 'PURCHASING.STATUS.ORDER.' + status | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+		</div>
+
+		<ngx-purchasing-load-state [view]="list.view()" (retry)="list.reload()"></ngx-purchasing-load-state>
+
+		@if (list.view() === 'ready') {
+			@if (!list.rows().length) {
+				<p class="empty" data-test="empty">
+					{{ (list.isNarrowed() ? 'PURCHASING.FILTERS.NO_MATCH' : 'PURCHASING.ORDERS.EMPTY') | translate }}
+				</p>
+			} @else {
+				<div class="table-scroll">
+					<table data-test="orders">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.NUMBER' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.ORDERED_AT' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.EXPECTED_AT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.TOTAL' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (order of list.rows(); track order.id) {
+								<tr [attr.data-test]="'order-' + order.id">
+									<td>
+										<a [routerLink]="[link, order.id]">{{ order.number }}</a>
+									</td>
+									<td>{{ order.vendor?.name }}</td>
+									<td>{{ order.warehouse?.name }}</td>
+									<td>
+										<ngx-purchasing-status
+											kind="ORDER"
+											[status]="order.status"
+										></ngx-purchasing-status>
+									</td>
+									<td>{{ order.orderedAt | dateFormat }}</td>
+									<td>{{ order.expectedAt | dateFormat }}</td>
+									<td class="number">{{ order.grandTotal | purchasingMoney: order.currency }}</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<ngx-purchasing-pager
+					[total]="list.total()"
+					[skip]="list.skip()"
+					(go)="list.goTo($event)"
+				></ngx-purchasing-pager>
+			}
+		}
+	</nb-card-body>
+</nb-card>

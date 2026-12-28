@@ -1,0 +1,315 @@
+<nb-card data-test="purchase-order-form">
+	<nb-card-header>
+		@if (order(); as order) {
+			<a class="back" [routerLink]="[link, order.id]">{{ 'PURCHASING.ORDERS.BACK_TO_ORDER' | translate }}</a>
+			<h4>{{ 'PURCHASING.ORDERS.EDIT_TITLE' | translate: { number: order.number } }}</h4>
+		} @else {
+			<a class="back" [routerLink]="link">{{ 'PURCHASING.ORDERS.BACK' | translate }}</a>
+			<h4>{{ 'PURCHASING.ORDERS.NEW' | translate }}</h4>
+		}
+	</nb-card-header>
+	<nb-card-body>
+		<ngx-purchasing-load-state [view]="view()" (retry)="retry$.next()"></ngx-purchasing-load-state>
+
+		@if (view() === 'ready' && isClosed()) {
+			<p class="notice" data-test="not-a-draft">{{ 'PURCHASING.ORDERS.NOT_A_DRAFT' | translate }}</p>
+		} @else if (view() === 'ready') {
+			<ngx-purchasing-error [error]="error()"></ngx-purchasing-error>
+			@if (order()?.approvedAt) {
+				<p class="notice" data-test="approval-notice">
+					{{ 'PURCHASING.ORDERS.EDIT_WITHDRAWS_APPROVAL' | translate }}
+				</p>
+			}
+			@if (choicesFailed()) {
+				<p class="notice" data-test="choices-failed">{{ 'PURCHASING.VALIDATION.CHOICES' | translate }}</p>
+			}
+
+			<div class="fields">
+				<div class="field">
+					<label for="order-vendor">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</label>
+					<ngx-purchasing-picker
+						inputId="order-vendor"
+						data-test="vendor"
+						[choices]="vendors()"
+						[value]="vendorId()"
+						[fallback]="order()?.vendor?.name ?? ''"
+						[disabled]="!!order()"
+						[invalid]="checked() && !vendorId()"
+						(valueChange)="pickVendor($event)"
+					></ngx-purchasing-picker>
+				</div>
+				<div class="field">
+					<label for="order-warehouse">{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</label>
+					<ngx-purchasing-picker
+						inputId="order-warehouse"
+						data-test="warehouse"
+						[choices]="warehouses()"
+						[value]="warehouseId()"
+						[fallback]="order()?.warehouse?.name ?? ''"
+						[disabled]="!!order()"
+						[invalid]="checked() && !warehouseId()"
+						(valueChange)="warehouseId.set($event)"
+					></ngx-purchasing-picker>
+				</div>
+				<div class="field">
+					<label for="order-currency">{{ 'PURCHASING.FIELDS.CURRENCY' | translate }}</label>
+					<ngx-purchasing-picker
+						inputId="order-currency"
+						data-test="currency"
+						[choices]="currencies()"
+						[value]="currency()"
+						[fallback]="currency() ?? ''"
+						[disabled]="!!order()"
+						[invalid]="checked() && !currency()"
+						(valueChange)="currency.set($event)"
+					></ngx-purchasing-picker>
+				</div>
+				@if (order(); as order) {
+					@if (order.expectedAt) {
+						<div class="field">
+							<label for="order-expected">{{ 'PURCHASING.FIELDS.EXPECTED_AT' | translate }}</label>
+							<input
+								nbInput
+								fullWidth
+								disabled
+								id="order-expected"
+								[value]="order.expectedAt | dateFormat"
+							/>
+						</div>
+					}
+				} @else {
+					<div class="field">
+						<label for="order-expected">{{ 'PURCHASING.FIELDS.EXPECTED_AT' | translate }}</label>
+						<input
+							nbInput
+							fullWidth
+							type="date"
+							id="order-expected"
+							data-test="expected"
+							[value]="expectedAt()"
+							(change)="expectedAt.set($any($event.target).value)"
+						/>
+					</div>
+				}
+				<div class="field">
+					<label for="order-reference">{{ 'PURCHASING.FIELDS.VENDOR_REFERENCE' | translate }}</label>
+					<input
+						nbInput
+						fullWidth
+						id="order-reference"
+						data-test="reference"
+						[attr.maxlength]="vendorReferenceLength"
+						[value]="vendorReference()"
+						(input)="vendorReference.set($any($event.target).value)"
+					/>
+				</div>
+				<div class="field">
+					<label for="order-days">{{ 'PURCHASING.FIELDS.PAYMENT_DAYS' | translate }}</label>
+					<input
+						nbInput
+						fullWidth
+						inputmode="numeric"
+						id="order-days"
+						data-test="payment-days"
+						[placeholder]="order() ? '' : ('PURCHASING.ORDERS.FROM_VENDOR' | translate)"
+						[status]="checked() && paymentDaysWrong() ? 'danger' : 'basic'"
+						[attr.aria-invalid]="checked() && paymentDaysWrong()"
+						[value]="paymentDays()"
+						(input)="paymentDays.set($any($event.target).value)"
+					/>
+				</div>
+				<div class="field">
+					<label for="order-shipping">{{ 'PURCHASING.FIELDS.SHIPPING' | translate }}</label>
+					<input
+						nbInput
+						fullWidth
+						inputmode="decimal"
+						id="order-shipping"
+						data-test="shipping"
+						[status]="checked() && shippingWrong() ? 'danger' : 'basic'"
+						[attr.aria-invalid]="checked() && shippingWrong()"
+						[value]="shipping()"
+						(input)="shipping.set($any($event.target).value)"
+					/>
+				</div>
+				<div class="field wide">
+					<label for="order-note">{{ 'PURCHASING.FIELDS.NOTE' | translate }}</label>
+					<textarea
+						nbInput
+						fullWidth
+						rows="2"
+						id="order-note"
+						data-test="note"
+						[value]="note()"
+						(input)="note.set($any($event.target).value)"
+					></textarea>
+				</div>
+			</div>
+
+			<section class="section">
+				<div class="section-head">
+					<h5>{{ 'PURCHASING.ORDERS.LINES' | translate }}</h5>
+				</div>
+				<p class="hint">{{ 'PURCHASING.ORDERS.PRICE_HINT' | translate }}</p>
+				<div class="table-scroll">
+					<table class="entry">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.QUANTITY' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.UNIT_COST' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.DISCOUNT' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.TAX_PERCENT' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.NOTE' | translate }}</th>
+								<td></td>
+							</tr>
+						</thead>
+						<tbody>
+							@for (row of rows(); track row.key; let index = $index) {
+								@let wrong = checked() ? problems().get(row.key) : undefined;
+								<tr data-test="line">
+									<td class="product">
+										<ngx-purchasing-picker
+											size="small"
+											data-test="line-product"
+											[label]="'PURCHASING.FIELDS.PRODUCT' | translate"
+											[choices]="variants()"
+											[value]="row.variantId"
+											[fallback]="
+												names().get(row.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate)
+											"
+											[invalid]="!!wrong && (wrong.variant || wrong.duplicate)"
+											(valueChange)="pickVariant(row.key, $event)"
+										></ngx-purchasing-picker>
+									</td>
+									<td>
+										<input
+											nbInput
+											class="amount"
+											fieldSize="small"
+											inputmode="decimal"
+											data-test="line-quantity"
+											[attr.aria-label]="'PURCHASING.FIELDS.QUANTITY' | translate"
+											[attr.aria-invalid]="!!wrong?.quantity"
+											[status]="wrong?.quantity ? 'danger' : 'basic'"
+											[value]="row.quantity"
+											(input)="change(row.key, { quantity: $any($event.target).value })"
+										/>
+									</td>
+									<td>
+										<input
+											nbInput
+											class="amount"
+											fieldSize="small"
+											inputmode="decimal"
+											data-test="line-cost"
+											[placeholder]="costHint(row) || ('PURCHASING.ORDERS.AUTOMATIC' | translate)"
+											[attr.aria-label]="'PURCHASING.FIELDS.UNIT_COST' | translate"
+											[attr.aria-invalid]="!!wrong?.unitCost"
+											[status]="wrong?.unitCost ? 'danger' : 'basic'"
+											[value]="row.unitCost"
+											(input)="change(row.key, { unitCost: $any($event.target).value })"
+										/>
+									</td>
+									<td>
+										<input
+											nbInput
+											class="amount"
+											fieldSize="small"
+											inputmode="decimal"
+											data-test="line-discount"
+											[placeholder]="'PURCHASING.ORDERS.AUTOMATIC' | translate"
+											[attr.aria-label]="'PURCHASING.FIELDS.DISCOUNT' | translate"
+											[attr.aria-invalid]="!!wrong?.discount"
+											[status]="wrong?.discount ? 'danger' : 'basic'"
+											[value]="row.discount"
+											(input)="change(row.key, { discount: $any($event.target).value })"
+										/>
+									</td>
+									<td>
+										<input
+											nbInput
+											class="amount"
+											fieldSize="small"
+											inputmode="decimal"
+											data-test="line-tax"
+											[attr.aria-label]="'PURCHASING.FIELDS.TAX_PERCENT' | translate"
+											[attr.aria-invalid]="!!wrong?.tax"
+											[status]="wrong?.tax ? 'danger' : 'basic'"
+											[value]="row.taxPercent"
+											(input)="change(row.key, { taxPercent: $any($event.target).value })"
+										/>
+									</td>
+									<td>
+										<input
+											nbInput
+											class="text"
+											fieldSize="small"
+											data-test="line-note"
+											[attr.aria-label]="'PURCHASING.FIELDS.NOTE' | translate"
+											[value]="row.note"
+											(input)="change(row.key, { note: $any($event.target).value })"
+										/>
+									</td>
+									<td class="controls">
+										<button
+											nbButton
+											ghost
+											size="small"
+											type="button"
+											data-test="remove-line"
+											[attr.aria-label]="
+												'PURCHASING.ACTIONS.REMOVE_LINE' | translate: { line: index + 1 }
+											"
+											(click)="removeRow(row.key)"
+										>
+											<nb-icon icon="trash-2-outline"></nb-icon>
+										</button>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<button nbButton ghost size="small" type="button" data-test="add-line" (click)="addRow()">
+					<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.ACTIONS.ADD_LINE' | translate }}
+				</button>
+				@if (order()?.expectedAt && linesChanged()) {
+					<p class="hint" data-test="date-cleared">{{ 'PURCHASING.ORDERS.LINES_CLEAR_DATE' | translate }}</p>
+				}
+			</section>
+
+			@if (checked() && isWrong()) {
+				<div role="alert" data-test="problems">
+					@if (!vendorId() || !warehouseId() || !currency()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.HEADER' | translate }}</p>
+					}
+					@if (paymentDaysWrong()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.PAYMENT_DAYS' | translate }}</p>
+					}
+					@if (shippingWrong()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.SHIPPING' | translate }}</p>
+					}
+					@if (hasNoLine()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.NO_LINE' | translate }}</p>
+					}
+					@if (hasLineProblem()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.LINES' | translate }}</p>
+					}
+					@if (hasDuplicate()) {
+						<p class="field-error">{{ 'PURCHASING.VALIDATION.DUPLICATE' | translate }}</p>
+					}
+				</div>
+			}
+
+			<div class="form-actions">
+				<a nbButton ghost data-test="dismiss" [routerLink]="order() ? [link, order()?.id] : [link]">
+					{{ 'PURCHASING.ACTIONS.DISMISS' | translate }}
+				</a>
+				<button nbButton status="primary" type="button" data-test="save" [disabled]="busy()" (click)="save()">
+					{{ (order() ? 'BUTTONS.SAVE' : 'PURCHASING.ACTIONS.CREATE_DRAFT') | translate }}
+				</button>
+			</div>
+		}
+	</nb-card-body>
+</nb-card>

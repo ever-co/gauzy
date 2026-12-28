@@ -1,0 +1,335 @@
+<nb-card data-test="purchase-order">
+	<nb-card-header>
+		<a class="back" [routerLink]="link">{{ 'PURCHASING.ORDERS.BACK' | translate }}</a>
+		@if (order(); as order) {
+			<div class="head">
+				<div class="head-title">
+					<h4>{{ order.number }}</h4>
+					<ngx-purchasing-status kind="ORDER" [status]="order.status"></ngx-purchasing-status>
+				</div>
+				@if (actions(); as can) {
+					<div class="actions">
+						@if (can.approve) {
+							<button
+								nbButton
+								size="small"
+								status="primary"
+								type="button"
+								data-test="approve"
+								(click)="take('approve')"
+							>
+								{{ 'PURCHASING.ACTIONS.APPROVE' | translate }}
+							</button>
+						}
+						@if (can.send) {
+							<button
+								nbButton
+								size="small"
+								status="primary"
+								type="button"
+								data-test="send"
+								(click)="take('send')"
+							>
+								{{ 'PURCHASING.ACTIONS.SEND' | translate }}
+							</button>
+						}
+						@if (can.receive) {
+							<button
+								nbButton
+								size="small"
+								status="primary"
+								type="button"
+								data-test="receive"
+								(click)="receive()"
+							>
+								{{ 'PURCHASING.ACTIONS.RECEIVE' | translate }}
+							</button>
+						}
+						@if (can.acknowledge) {
+							<button
+								nbButton
+								size="small"
+								type="button"
+								data-test="acknowledge"
+								(click)="take('acknowledge')"
+							>
+								{{ 'PURCHASING.ACTIONS.ACKNOWLEDGE' | translate }}
+							</button>
+						}
+						@if (can.edit) {
+							<a nbButton size="small" data-test="edit" [routerLink]="[link, order.id, 'edit']">
+								{{ 'BUTTONS.EDIT' | translate }}
+							</a>
+						}
+						@if (can.close) {
+							<button nbButton size="small" type="button" data-test="close" (click)="take('close')">
+								{{ 'PURCHASING.ACTIONS.CLOSE' | translate }}
+							</button>
+						}
+						@if (can.cancel) {
+							<button
+								nbButton
+								ghost
+								size="small"
+								status="danger"
+								type="button"
+								data-test="cancel"
+								(click)="take('cancel')"
+							>
+								{{ 'PURCHASING.ACTIONS.CANCEL' | translate }}
+							</button>
+						}
+						@if (can.remove) {
+							<button
+								nbButton
+								ghost
+								size="small"
+								status="danger"
+								type="button"
+								data-test="delete"
+								(click)="remove()"
+							>
+								{{ 'BUTTONS.DELETE' | translate }}
+							</button>
+						}
+					</div>
+				}
+			</div>
+		}
+	</nb-card-header>
+	<nb-card-body>
+		<ngx-purchasing-load-state [view]="view()" (retry)="reload()"></ngx-purchasing-load-state>
+
+		@if (order(); as order) {
+			@if (order.status === 'DRAFT') {
+				<p class="notice" data-test="draft-notice">
+					{{
+						(order.approvedAt ? 'PURCHASING.ORDERS.READY_TO_SEND' : 'PURCHASING.ORDERS.NEEDS_APPROVAL')
+							| translate
+					}}
+				</p>
+			}
+
+			<dl class="facts" data-test="facts">
+				<div>
+					<dt>{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</dt>
+					<dd>{{ order.vendor?.name }}</dd>
+				</div>
+				<div>
+					<dt>{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</dt>
+					<dd>{{ order.warehouse?.name }}</dd>
+				</div>
+				@if (order.vendorReference) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.VENDOR_REFERENCE' | translate }}</dt>
+						<dd>{{ order.vendorReference }}</dd>
+					</div>
+				}
+				@if (order.orderedAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.ORDERED_AT' | translate }}</dt>
+						<dd>{{ order.orderedAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.approvedAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.APPROVED_AT' | translate }}</dt>
+						<dd>{{ order.approvedAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.sentAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.SENT_AT' | translate }}</dt>
+						<dd>{{ order.sentAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.acknowledgedAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.ACKNOWLEDGED_AT' | translate }}</dt>
+						<dd>{{ order.acknowledgedAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.expectedAt) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.EXPECTED_AT' | translate }}</dt>
+						<dd>{{ order.expectedAt | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.paymentTermsDaysSnapshot !== null && order.paymentTermsDaysSnapshot !== undefined) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.PAYMENT_DAYS' | translate }}</dt>
+						<dd>{{ order.paymentTermsDaysSnapshot }}</dd>
+					</div>
+				}
+				@if (order.dueDate) {
+					<div>
+						<dt>{{ 'PURCHASING.FIELDS.DUE_AT' | translate }}</dt>
+						<dd>{{ order.dueDate | dateFormat }}</dd>
+					</div>
+				}
+				@if (order.note) {
+					<div class="wide">
+						<dt>{{ 'PURCHASING.FIELDS.NOTE' | translate }}</dt>
+						<dd class="text">{{ order.note }}</dd>
+					</div>
+				}
+			</dl>
+
+			<section class="section">
+				<div class="section-head">
+					<h5>{{ 'PURCHASING.ORDERS.LINES' | translate }}</h5>
+				</div>
+				<div class="table-scroll">
+					<table data-test="lines">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.ORDERED' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.RECEIVED' | translate }}</th>
+								@if (hasDamage()) {
+									<th scope="col" class="number">{{ 'PURCHASING.FIELDS.DAMAGED' | translate }}</th>
+								}
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.OPEN' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.BILLED' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.UNIT_COST' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.DISCOUNT' | translate }}</th>
+								<th scope="col" class="number">{{ 'PURCHASING.FIELDS.TOTAL' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (line of order.lines; track line.id) {
+								<tr [attr.data-test]="'line-' + line.id">
+									<td class="product">
+										{{ names().get(line.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate) }}
+										@if (line.metadata?.pricing?.source === 'TERM') {
+											<span class="hint" data-test="from-terms">{{
+												'PURCHASING.ORDERS.PRICED_FROM_TERMS' | translate
+											}}</span>
+										}
+										@if (line.note) {
+											<p class="hint">{{ line.note }}</p>
+										}
+									</td>
+									<td class="number">{{ plain(line.quantity) }}</td>
+									<td class="number">
+										<div class="arrival">
+											<div class="arrival-bar" aria-hidden="true">
+												<span
+													class="arrival-good"
+													[style.flex-basis.%]="share(line.receivedQuantity, line.quantity)"
+												></span>
+												<span
+													class="arrival-damaged"
+													[style.flex-basis.%]="share(line.damagedQuantity, line.quantity)"
+												></span>
+											</div>
+											<span data-test="received">{{ plain(line.receivedQuantity) }}</span>
+										</div>
+									</td>
+									@if (hasDamage()) {
+										<td class="number" data-test="damaged">{{ plain(line.damagedQuantity) }}</td>
+									}
+									<td class="number" data-test="open">{{ open(line) }}</td>
+									<td class="number">{{ plain(line.billedQuantity) }}</td>
+									<td class="number">{{ line.unitCost | purchasingMoney: order.currency : 6 }}</td>
+									<td class="number">{{ line.discountTotal | purchasingMoney: order.currency }}</td>
+									<td class="number">{{ line.total | purchasingMoney: order.currency }}</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<dl class="totals" data-test="totals">
+					<dt>{{ 'PURCHASING.FIELDS.SUBTOTAL' | translate }}</dt>
+					<dd>{{ order.subtotal | purchasingMoney: order.currency }}</dd>
+					<dt>{{ 'PURCHASING.FIELDS.DISCOUNT' | translate }}</dt>
+					<dd>{{ order.discountTotal | purchasingMoney: order.currency }}</dd>
+					<dt>{{ 'PURCHASING.FIELDS.TAX' | translate }}</dt>
+					<dd>{{ order.taxTotal | purchasingMoney: order.currency }}</dd>
+					<dt>{{ 'PURCHASING.FIELDS.SHIPPING' | translate }}</dt>
+					<dd>{{ order.shippingTotal | purchasingMoney: order.currency }}</dd>
+					<dt class="grand">{{ 'PURCHASING.FIELDS.TOTAL' | translate }}</dt>
+					<dd class="grand">{{ order.grandTotal | purchasingMoney: order.currency }}</dd>
+				</dl>
+			</section>
+
+			<section class="section" data-test="flow">
+				<div class="section-head">
+					<h5>{{ 'PURCHASING.FLOW.TITLE' | translate }}</h5>
+				</div>
+				@if (flowFailed()) {
+					<p class="hint" data-test="flow-error">{{ 'PURCHASING.FLOW.ERROR' | translate }}</p>
+				}
+				@if (flow(); as flow) {
+					@if (!flow.receipts.length && !flow.bills.length && !flow.hiddenBillCount) {
+						<p class="hint" data-test="flow-empty">{{ 'PURCHASING.FLOW.EMPTY' | translate }}</p>
+					}
+					@if (flow.receipts.length || flow.bills.length) {
+						<div class="table-scroll">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{{ 'PURCHASING.FLOW.DOCUMENT' | translate }}</th>
+										<th scope="col">{{ 'PURCHASING.FIELDS.NUMBER' | translate }}</th>
+										<th scope="col">{{ 'PURCHASING.FIELDS.DATE' | translate }}</th>
+										<th scope="col">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</th>
+										<th scope="col" class="number">
+											{{ 'PURCHASING.FIELDS.QUANTITY' | translate }}
+										</th>
+										<th scope="col" class="number">
+											{{ 'PURCHASING.FIELDS.DAMAGED' | translate }}
+										</th>
+									</tr>
+								</thead>
+								<tbody>
+									@for (receipt of flow.receipts; track receipt.goodsReceiptId) {
+										<tr [attr.data-test]="'flow-receipt-' + receipt.goodsReceiptId">
+											<td>{{ 'PURCHASING.FLOW.RECEIPT' | translate }}</td>
+											<td>
+												@if (canSeeReceipts()) {
+													<a [routerLink]="[receiptsLink, receipt.goodsReceiptId]">{{
+														receipt.number
+													}}</a>
+												} @else {
+													{{ receipt.number }}
+												}
+											</td>
+											<td>{{ receipt.receivedAt | dateFormat }}</td>
+											<td>
+												<ngx-purchasing-status
+													kind="RECEIPT"
+													[status]="receipt.status"
+												></ngx-purchasing-status>
+											</td>
+											<td class="number">{{ units(receipt.lines) }}</td>
+											<td class="number">{{ damagedUnits(receipt.lines) }}</td>
+										</tr>
+									}
+									@for (bill of flow.bills; track bill.invoiceId) {
+										<tr [attr.data-test]="'flow-bill-' + bill.invoiceId">
+											<td>{{ 'PURCHASING.FLOW.BILL' | translate }}</td>
+											<td>{{ bill.invoiceNumber }}</td>
+											<td>{{ bill.invoiceDate | dateFormat }}</td>
+											<td>
+												@if (bill.status) {
+													{{ 'INVOICES_PAGE.STATUSES.' + bill.status | translate }}
+												}
+											</td>
+											<td class="number">{{ units(bill.lines) }}</td>
+											<td></td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					}
+					@if (flow.hiddenBillCount) {
+						<p class="hint" data-test="hidden-bills">
+							{{ 'PURCHASING.FLOW.HIDDEN_BILLS' | translate: { count: flow.hiddenBillCount } }}
+						</p>
+					}
+				}
+			</section>
+		}
+	</nb-card-body>
+</nb-card>
