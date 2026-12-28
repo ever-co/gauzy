@@ -130,6 +130,19 @@ describe('ConversationViewComponent, opened at a message', () => {
 		expect(anchors).toEqual([{ messageId: 'm2', threadRootId: null, threadOnly: false }]);
 	});
 
+	it('marks nothing when the link goes while its page is still being read', async () => {
+		const page = new Subject<IChatMessagePage>();
+		messages.mockReturnValue(page);
+		await show('m2');
+		await show(null);
+		page.next(pageOf(at('m1'), at('m2'), at('m3')));
+		page.complete();
+		await show(null);
+		expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-message-id]')).toHaveLength(3);
+		expect(highlighted()).toEqual([]);
+		expect(anchors).toEqual([]);
+	});
+
 	it('goes to another message of the open conversation when the link changes, and only drops the mark when it goes', async () => {
 		await show('m2');
 		await show('m3');
