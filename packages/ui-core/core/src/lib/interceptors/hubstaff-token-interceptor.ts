@@ -1,5 +1,12 @@
 import { Injectable, Injector } from '@angular/core';
-import { HttpRequest, HttpHandler, type HttpEvent, HttpInterceptor, HttpErrorResponse } from '@angular/common/http';
+import {
+	HttpContextToken,
+	HttpRequest,
+	HttpHandler,
+	type HttpEvent,
+	HttpInterceptor,
+	HttpErrorResponse
+} from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -9,11 +16,18 @@ import { HubstaffErrorCode, HttpStatus } from '@gauzy/contracts';
 export const HUBSTAFF_AUTHORIZE_AGAIN_ROUTE = ['/pages/integrations/hubstaff/regenerate'];
 
 /**
+ * Set on a request by a page that says itself that the authorization has expired, and offers to give it again: the user
+ * stays on that page. Off for every other request.
+ */
+export const HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION = new HttpContextToken<boolean>(() => false);
+
+/**
  * Sends the user to authorize Hubstaff again when the server says the connection's authorization has expired.
  *
  * The server holds each connection's tokens and renews them itself, so the page never fetches, refreshes or sends a
  * Hubstaff token: a `401` with {@link HubstaffErrorCode.AUTHORIZATION_EXPIRED} means Hubstaff refused the renewal
- * and only a new authorization helps. Every other answer passes through unchanged.
+ * and only a new authorization helps. Every other answer passes through unchanged, and so does that one for a request
+ * marked with {@link HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION}.
  */
 @Injectable()
 export class HubstaffTokenInterceptor implements HttpInterceptor {
@@ -31,7 +45,7 @@ export class HubstaffTokenInterceptor implements HttpInterceptor {
 
 		return next.handle(req).pipe(
 			catchError((error: HttpErrorResponse) => {
-				if (isHubstaffAuthorizationExpired(error)) {
+				if (isHubstaffAuthorizationExpired(error) && !req.context.get(HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION)) {
 					this.injector.get(Router).navigate(HUBSTAFF_AUTHORIZE_AGAIN_ROUTE);
 				}
 				return throwError(() => error);
