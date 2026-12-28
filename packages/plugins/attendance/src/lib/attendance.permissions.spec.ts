@@ -19,6 +19,7 @@ import { ATTENDANCE_PERMISSION_CONTRIBUTIONS, AttendancePermissions } from './at
 
 type SeedModule = typeof import('@gauzy/core/src/lib/role-permission/role-permission.seed');
 type ReloadModule = typeof import('@gauzy/core/src/lib/role-permission/utils');
+type GrantsModule = typeof import('@gauzy/core/src/lib/role-permission/provisioned-role-grants');
 
 // The kernel's entity graph loads first, as the core specs do, so the role permission entity resolves its relations.
 jest.requireActual('@gauzy/core/src/lib/core/entities/internal');
@@ -26,6 +27,9 @@ const { createRolePermissions } = jest.requireActual<SeedModule>(
 	'@gauzy/core/src/lib/role-permission/role-permission.seed'
 );
 const { RolePermissionUtils } = jest.requireActual<ReloadModule>('@gauzy/core/src/lib/role-permission/utils');
+const { getProvisionedGrants } = jest.requireActual<GrantsModule>(
+	'@gauzy/core/src/lib/role-permission/provisioned-role-grants'
+);
 
 const KEYS = [
 	'ATTENDANCE_CHECK_IN_OWN',
@@ -122,6 +126,15 @@ describe('attendance permissions', () => {
 		await createRolePermissions(dataSource as never, rolesOf(ACME), [ACME]);
 
 		expect(grantedPluginKeys(saved)).toEqual(GRANTS_ON_A_NEW_TENANT);
+	});
+
+	it('grants the roles of a tenant that signs up the same, from the grants sign-up reads', () => {
+		const granted = Object.values(RolesEnum).map((role) => {
+			const grants = getProvisionedGrants(role);
+			return [role, KEYS.filter((key) => grants.has(key))];
+		});
+
+		expect(Object.fromEntries(granted)).toEqual(GRANTS_ON_A_NEW_TENANT);
 	});
 
 	it('is not granted to an existing tenant by the permission reload, which grants the platform catalogue only', async () => {

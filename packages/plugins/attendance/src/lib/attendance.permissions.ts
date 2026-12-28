@@ -33,10 +33,10 @@ const MANAGERS: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.MA
 const EMPLOYEES: string[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.EMPLOYEE];
 
 /**
- * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when the seed
- * provisions a tenant. The permission reload that runs on upgrade and the provisioning of a tenant created through
- * the API grant only the platform's own catalogue, so an existing tenant receives these keys from the grant step of
- * the migration that ships with the first route that checks them.
+ * The catalogue entries this plugin contributes. A `defaultFor` role receives the permission when a tenant is
+ * provisioned, by the seed or by sign-up. The permission reload that runs on upgrade grants only the platform's own
+ * catalogue, so a tenant that exists already receives these keys from the grant step of the migration that ships with
+ * the first route that checks them.
  *
  * What a manager sees and decides is narrowed to their own reports by the routes, not by the permission.
  */
