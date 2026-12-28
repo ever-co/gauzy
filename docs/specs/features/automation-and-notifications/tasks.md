@@ -119,7 +119,7 @@
   delivered within a minute; cancelled with the record; a feature's reminder scheduled twice
   with one source key exists once; with the feature off another feature's reminder is still scheduled and delivered
   through the port and `GET /api/reminders` answers `404`; with both deployment switches off the `reminder` table is
-  created, another feature's reminder is scheduled and delivered, and `/api/reminders` answers `404`. (Built with its
+  created, another feature's reminder is scheduled and delivered, and `/api/reminders` answers `404`. (PR #12548. Built with its
   tables: the `reminder.model.ts` and `recognition.model.ts` contracts of T1, and `Reminder`, `RecognitionEntry` and
   migration `1791000032130` of T5; the rest of T1 and T5 is open. The API lists `RemindersPlugin`; the worker lists
   `RemindersSchedulePlugin`, its schedule half, since the notice is filed by what the API hosts. `FEATURE_AUTOMATIONS`
