@@ -4,6 +4,7 @@ import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity
 import { DecimalString, ID } from '@gauzy/contracts';
 import { EventOutboxService, RequestContext } from '@gauzy/core';
 import { PickList } from '../pick-list/pick-list.entity';
+import { WarehouseBin } from '../warehouse-bin/warehouse-bin.entity';
 import { TypeOrmPickListRepository } from '../pick-list/repository/type-orm-pick-list.repository';
 import {
 	IPickOutcomeInput,
@@ -252,6 +253,10 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 			throw new BadRequestException(
 				`A line in status "${line.status}" already has an outcome and cannot be picked again.`
 			);
+		}
+
+		if (input.binId && input.binId !== line.binId) {
+			await this.assertBinOfLocation(line, input.binId);
 		}
 
 		const shortfall = requested - picked;
@@ -785,6 +790,32 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 				reason: 'SUBSTITUTION: the substitute variant left the building instead.'
 			}
 		];
+	}
+
+	/**
+	 * Refuses a bin that is not a position of the location a line's list is picked at.
+	 *
+	 * @param line The line being picked.
+	 * @param binId The bin the picker says the units came from.
+	 * @throws BadRequestException with `BIN_LOCATION_MISMATCH` when it is not one.
+	 */
+	private async assertBinOfLocation(line: PickListLine, binId: ID): Promise<void> {
+		const list = await this.findListOrFail(line.pickListId);
+		const bins = this.rows(WarehouseBin, () => this.typeOrmPickListRepository.manager.getRepository(WarehouseBin));
+		const bin = await bins.findOne({
+			where: {
+				id: binId,
+				warehouseId: list.warehouseId,
+				tenantId: RequestContext.currentTenantId(),
+				organizationId: RequestContext.currentOrganizationId()
+			}
+		});
+
+		if (!bin) {
+			throw new BadRequestException(
+				`BIN_LOCATION_MISMATCH: bin ${binId} is not a position of the location this list is picked at.`
+			);
+		}
 	}
 
 	/**

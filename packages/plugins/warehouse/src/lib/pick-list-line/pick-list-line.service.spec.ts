@@ -145,6 +145,7 @@ const SUBSTITUTE = '00000000-0000-4000-8000-000000000031';
 interface ITables {
 	line: any[];
 	list: any[];
+	bin: any[];
 }
 
 /**
@@ -317,6 +318,15 @@ const listRow = (id: string, overrides: Record<string, unknown> = {}) => ({
 	...overrides
 });
 
+/** One `warehouse_bin` row: the line service reads whose it is, and where. */
+const binRow = (id: string, overrides: Record<string, unknown> = {}) => ({
+	id,
+	tenantId: TENANT,
+	organizationId: ORG,
+	warehouseId: WAREHOUSE,
+	...overrides
+});
+
 /**
  * Builds the line service over in-memory doubles of its two repositories.
  *
@@ -331,7 +341,8 @@ function lineFixture(
 ) {
 	const tables: ITables = {
 		line: [...(options.lines ?? [])],
-		list: [...(options.lists ?? [listRow('list-1')])]
+		list: [...(options.lists ?? [listRow('list-1')])],
+		bin: [binRow('bin-9'), binRow('bin-elsewhere', { warehouseId: 'warehouse-2' }), binRow('bin-theirs', { tenantId: 'tenant-2' })]
 	};
 	const capability = ledger();
 	const lineRepository = repository(tables, 'line');
@@ -340,6 +351,7 @@ function lineFixture(
 	// `pick_list.started` through it; the in-memory transaction hands the body the repositories themselves.
 	const appended: any[] = [];
 	(listRepository as any).manager = {
+		getRepository: () => repository(tables, 'bin'),
 		transaction: async (work: (manager: unknown) => Promise<unknown>) =>
 			await work({
 				dataSource: { options: { type: options.driver ?? 'postgres' } },
@@ -754,6 +766,18 @@ describe('PickListLineService — recording a pick (doc 09 §14.5, INV-21)', () 
 			note: 'Taken from the overflow position.'
 		});
 	});
+
+	it.each(['bin-elsewhere', 'bin-theirs', 'bin-unknown'])(
+		'refuses a pick from %s, which is no position of the location the list is picked at',
+		async (binId) => {
+			const fixture = lineFixture({ lines: [lineRow('line-1')] });
+
+			await expect(fixture.service.recordPick('line-1', { pickedQuantity: '5', binId })).rejects.toThrow(
+				/BIN_LOCATION_MISMATCH/
+			);
+			expect(fixture.store('line-1')).toMatchObject({ binId: 'bin-1', status: PickListLineStatus.PENDING });
+		}
+	);
 
 	it('recomputes the list counters after the pick', async () => {
 		const fixture = lineFixture({
