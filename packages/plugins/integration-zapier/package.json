@@ -42,7 +42,7 @@
 		"@nestjs/cqrs": "^12.1.0",
 		"@nestjs/swagger": "^12.0.2",
 		"@nestjs/typeorm": "^12.0.2",
-		"axios": "^1.20.0",
+		"axios": "^1.23.0",
 		"chalk": "^4.1.0",
 		"class-transformer": "^0.5.1",
 		"class-validator": "^0.15.1",

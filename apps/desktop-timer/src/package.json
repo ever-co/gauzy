@@ -181,7 +181,7 @@
 		"moment": "^2.31.0",
 		"node-fetch": "^3.3.2",
 		"node-notifier": "^11.0.0",
-		"mysql2": "^3.24.5",
+		"mysql2": "^3.27.0",
 		"pg": "^8.23.1",
 		"pg-query-stream": "^4.17.1",
 		"screenshot-desktop": "^1.15.7",
