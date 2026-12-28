@@ -11,8 +11,8 @@
  * - on **TypeORM** they are the regression net for the path production runs, and every TypeORM
  *   repository is a real one over an in-memory better-sqlite3 database while every MikroORM repository
  *   throws on any member it is asked for — so a TypeORM installation is proven never to reach MikroORM;
- * - on **MikroORM** the roles are swapped: every TypeORM repository throws (but for the manager the grant's
- *   cross-tenant reference check reads through, as production does), the MikroORM repositories are
+ * - on **MikroORM** the roles are swapped: every TypeORM repository throws (but for the manager the
+ *   cross-tenant reference checks read through, as production does), the MikroORM repositories are
  *   real, and MikroORM runs with `allowGlobalContext: false`, as the platform configures it — so each
  *   write is also proven to need no request context, which an event consumer and the expiry pass do not
  *   have.
@@ -42,7 +42,7 @@ jest.mock('@gauzy/core', () => {
 
 	class BaseEntity {}
 
-	/** The CRUD base, reduced to what the lifecycle reads of it: the repositories and the ORM. */
+	/** The CRUD base, reduced to what the lifecycle uses of it: the repositories, the ORM and the plain edit. */
 	class CrudService {
 		constructor(
 			protected readonly typeOrmRepository: any,
@@ -51,6 +51,13 @@ jest.mock('@gauzy/core', () => {
 
 		get ormType(): string {
 			return mockOrm.current;
+		}
+
+		async update(id: string, partial: any): Promise<unknown> {
+			if (mockOrm.current === 'mikro-orm') {
+				return await this.mikroOrmRepository.nativeUpdate({ id }, partial);
+			}
+			return await this.typeOrmRepository.update({ id }, partial);
 		}
 	}
 
@@ -137,7 +144,7 @@ const mockCaller: { tenantId: string | null; organizationId: string | null; user
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { instanceToPlain } from 'class-transformer';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DataSource, EntitySchema, MigrationInterface } from 'typeorm';
 import {
 	EntityCaseNamingStrategy,
@@ -220,7 +227,11 @@ const TypeOrmContact = new EntitySchema<any>({
 	name: 'OrganizationContact',
 	target: OrganizationContact,
 	tableName: 'organization_contact',
-	columns: { id: { type: 'varchar', primary: true }, name: { type: 'varchar', nullable: true } }
+	columns: {
+		id: { type: 'varchar', primary: true, generated: 'uuid' },
+		name: { type: 'varchar', nullable: true },
+		tenantId: { type: 'varchar', nullable: true }
+	}
 });
 
 const TypeOrmEntitlement = new EntitySchema<any>({
@@ -497,6 +508,8 @@ interface IHarness {
 	row(table: string, id: string): Promise<Row | undefined>;
 	/** Writes columns straight into a row, outside the services — a concurrent writer. */
 	poke(table: string, id: string, columns: Row): Promise<void>;
+	/** Files a contact of a tenant, or of none, where the reference checks read it: on TypeORM, under either ORM. */
+	contact(tenantId: string | null): Promise<string>;
 	/** Runs one statement against the database, outside the services. */
 	query(sql: string, parameters?: unknown[]): Promise<Row[]>;
 	/** Runs one migration of the package, in one direction, against this database. */
@@ -685,6 +698,7 @@ async function typeOrmHarness(): Promise<IHarness> {
 				[...names.map((name) => columns[name]), id]
 			);
 		},
+		contact: async (tenantId) => (await dataSource.getRepository(OrganizationContact).save({ tenantId })).id,
 		query: (sql, parameters = []) => dataSource.query(sql, parameters),
 		migrate: async (migration, direction) => {
 			// The migration runs on the query runner TypeORM hands every migration, so its catalogue probes and its
@@ -745,17 +759,22 @@ async function mikroOrmHarness(): Promise<IHarness> {
 
 	const state = { failNext: false, appended: [] as IHarness['appended'] };
 	const repository = (entityName: string) => new EntityRepository<any>(orm.em as any, entityName);
+	const contacts = new DataSource({
+		type: 'better-sqlite3',
+		database: ':memory:',
+		entities: [TypeOrmContact],
+		synchronize: true
+	});
+	await contacts.initialize();
+	const references = { manager: contacts.manager };
 	const services = wire({
 		typeOrm: {
-			// The one member this half reaches: the grant's cross-tenant reference check reads through the TypeORM
-			// manager on either ORM (TypeORM is initialised under `DB_ORM=mikro-orm` too). No table is mapped on it
-			// here, so the check has nothing to compare; its refusals are asserted in
-			// `entitlement.service.grant-references.spec.ts`.
-			entitlement: unreachable('TypeORM entitlement repository', {
-				manager: { connection: { hasMetadata: () => false } }
-			}),
-			activation: unreachable('TypeORM activation repository'),
-			key: unreachable('TypeORM key repository')
+			// The one member this half reaches: the cross-tenant reference checks read through the TypeORM manager on
+			// either ORM (TypeORM is initialised under `DB_ORM=mikro-orm` too). Only the contacts are mapped on it here;
+			// the grant's other references are asserted in `entitlement.service.grant-references.spec.ts`.
+			entitlement: unreachable('TypeORM entitlement repository', references),
+			activation: unreachable('TypeORM activation repository', references),
+			key: unreachable('TypeORM key repository', references)
 		},
 		mikroOrm: {
 			entitlement: repository('Entitlement'),
@@ -780,6 +799,7 @@ async function mikroOrmHarness(): Promise<IHarness> {
 				id
 			]);
 		},
+		contact: async (tenantId) => (await contacts.getRepository(OrganizationContact).save({ tenantId })).id,
 		query: (sql, parameters = []) => execute(sql, parameters),
 		migrate: async (migration, direction) => {
 			// Under `DB_ORM=mikro-orm` the platform still runs its migrations through TypeORM; here the same statements
@@ -800,7 +820,10 @@ async function mikroOrmHarness(): Promise<IHarness> {
 				await execute(`DELETE FROM "${table}"`);
 			}
 		},
-		close: () => orm.close(true)
+		close: async () => {
+			await contacts.destroy();
+			await orm.close(true);
+		}
 	};
 }
 
@@ -1006,6 +1029,106 @@ describe.each([
 		// The status write ran before the append failed; the transaction took it back.
 		expect(await harness.row('entitlement', id)).toMatchObject({ status: EntitlementStatus.ACTIVE, version: 1 });
 		expect(await eventNames(harness)).toEqual([EntitlementEventName.CREATED]);
+	});
+
+	describe('the customer a key or a slot names', () => {
+		/** Each write that takes a customer, and the table and column it stores the id in. */
+		const writes = [
+			{
+				name: 'a key issued to them',
+				table: 'entitlement_key',
+				column: 'assignedToCustomerId',
+				write: async (entitlementId: string, customerId: string | null) => {
+					await harness.keys.issue({ entitlementId, assignedToCustomerId: customerId } as any);
+				}
+			},
+			{
+				name: 'a key handed to them later',
+				table: 'entitlement_key',
+				column: 'assignedToCustomerId',
+				write: async (entitlementId: string, customerId: string | null) => {
+					const { key } = await harness.keys.issue({ entitlementId } as any);
+
+					await harness.keys.assign(key.id as string, { assignedToCustomerId: customerId as string });
+				}
+			},
+			{
+				name: 'a slot they take',
+				table: 'entitlement_activation',
+				column: 'activatedByCustomerId',
+				write: async (entitlementId: string, customerId: string | null) => {
+					const slot = { entitlementId, deviceId: 'device-a', activatedByCustomerId: customerId };
+
+					await harness.activations.activate(slot as any);
+				}
+			},
+			{
+				name: 'a slot edited to name them',
+				table: 'entitlement_activation',
+				column: 'activatedByCustomerId',
+				write: async (entitlementId: string, customerId: string | null) => {
+					const { activation } = await harness.activations.activate({
+						entitlementId,
+						deviceId: 'device-a'
+					} as any);
+
+					await harness.activations.update(activation.id as string, {
+						activatedByCustomerId: customerId
+					} as any);
+				}
+			}
+		];
+		const grantId = async () => {
+			const { entitlement } = await harness.entitlements.grant({ quantity: 1 } as any, SCOPE);
+
+			return entitlement.id as string;
+		};
+		const customersOf = async (table: string, column: string) =>
+			(await harness.rows(table)).map((row) => row[column]).filter(Boolean);
+
+		it.each(writes)('is refused when they are of another tenant ($name)', async ({ table, column, write }) => {
+			const entitlementId = await grantId();
+			const customerId = await harness.contact(OTHER_TENANT);
+
+			await expect(write(entitlementId, customerId)).rejects.toBeInstanceOf(ForbiddenException);
+
+			expect(await customersOf(table, column)).toEqual([]);
+		});
+
+		it.each(
+			writes.flatMap((write) => [
+				{ ...write, tenantId: TENANT },
+				{ ...write, tenantId: null }
+			])
+		)('is stored when they are of tenant $tenantId ($name)', async ({ tenantId, table, column, write }) => {
+			const entitlementId = await grantId();
+			const customerId = await harness.contact(tenantId);
+
+			await write(entitlementId, customerId);
+
+			expect(await customersOf(table, column)).toEqual([customerId]);
+		});
+
+		it.each(writes)('is optional ($name)', async ({ table, column, write }) => {
+			await write(await grantId(), null);
+
+			expect(await harness.rows(table)).toHaveLength(1);
+			expect(await customersOf(table, column)).toEqual([]);
+		});
+
+		it('is not checked when no tenant is calling', async () => {
+			const entitlementId = await grantId();
+			const customerId = await harness.contact(OTHER_TENANT);
+			Object.assign(mockCaller, { tenantId: null, organizationId: null });
+
+			await harness.activations.activate({
+				entitlementId,
+				deviceId: 'device-a',
+				activatedByCustomerId: customerId
+			} as any);
+
+			expect(await customersOf('entitlement_activation', 'activatedByCustomerId')).toEqual([customerId]);
+		});
 	});
 
 	it('takes, refuses and gives back a seat under the row lock, and re-derives the counters', async () => {
