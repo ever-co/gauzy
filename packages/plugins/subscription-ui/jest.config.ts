@@ -1,3 +1,6 @@
+// `tools/tsconfig.jest-configs.json` checks this file without the Node types.
+declare const process: { env: Record<string, string | undefined> };
+
 // The specs name days, and a day begins at another moment in every time zone.
 process.env['TZ'] = 'UTC';
 
