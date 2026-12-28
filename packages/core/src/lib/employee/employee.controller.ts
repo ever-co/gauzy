@@ -34,6 +34,7 @@ import { CrudController, FindOptionsQueryDTO, BaseQueryDTO } from './../core/cru
 import { RequestContext } from './../core/context';
 import { TenantOrganizationBaseDTO } from './../core/dto';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
+import { withoutNestedContactCrmFields } from './../shared/crm-fields';
 import { CountQueryDTO } from './../shared/dto';
 import {
 	BulkBodyLoadTransformPipe,
@@ -186,7 +187,11 @@ export class EmployeeController extends CrudController<Employee> {
 	): Promise<IEmployee[]> {
 		// Execute a command to create multiple employees in bulk
 		return await this._commandBus.execute(
-			new EmployeeBulkCreateCommand(entity.list, themeLanguage || languageCode, origin)
+			new EmployeeBulkCreateCommand(
+				withoutNestedContactCrmFields(entity.list),
+				themeLanguage || languageCode,
+				origin
+			)
 		);
 	}
 
@@ -451,7 +456,9 @@ export class EmployeeController extends CrudController<Employee> {
 		@Headers('origin') origin: string,
 		@I18nLang() languageCode: LanguagesEnum
 	): Promise<IEmployee> {
-		return await this._commandBus.execute(new EmployeeCreateCommand(entity, languageCode, origin));
+		return await this._commandBus.execute(
+			new EmployeeCreateCommand(withoutNestedContactCrmFields(entity), languageCode, origin)
+		);
 	}
 
 	/**
