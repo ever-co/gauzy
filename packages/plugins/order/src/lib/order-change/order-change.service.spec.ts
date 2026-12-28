@@ -1191,6 +1191,80 @@ describe('OrderChangeService — the money a change moves (doc 10 §6.3, §6.6)'
 		expect(fixture.tables.order_address).toHaveLength(1);
 		expect(fixture.tables.order_address[0].city).toBe('Cambridge');
 	});
+
+	it('writes an address on the order of the change, whatever order the address names', async () => {
+		const fixture = orderFixture({ lines: [line('L1', { quantity: 1, unitPrice: 20 })], order: {} });
+
+		await fixture.totalsService.recompute('order-1', 'PLACED');
+
+		for (const city of ['London', 'Cambridge']) {
+			const change = await fixture.service.create({
+				orderId: 'order-1',
+				changeType: OrderChangeType.EDIT,
+				actions: [
+					{
+						action: OrderChangeActionType.ADDRESS_UPDATE,
+						details: {
+							type: AddressType.SHIPPING,
+							address: { id: 'address-of-order-2', orderId: 'order-2', tenantId: 'tenant-2', city }
+						}
+					}
+				]
+			} as never);
+
+			await fixture.service.confirm(change.id);
+		}
+
+		expect(fixture.tables.order_address).toHaveLength(1);
+
+		const [address] = fixture.tables.order_address;
+
+		expect(address).toMatchObject({ orderId: 'order-1', city: 'Cambridge' });
+		expect(address.id).not.toBe('address-of-order-2');
+		expect(address.tenantId).not.toBe('tenant-2');
+	});
+
+	it.each([OrderChangeActionType.SHIPPING_UPDATE, OrderChangeActionType.SHIPPING_REMOVE])(
+		'refuses a %s that names the delivery choice of another order',
+		async (action) => {
+			const fixture = orderFixture({
+				lines: [line('L1', { quantity: 1, unitPrice: 20 })],
+				shippingMethods: [{ id: 'S2', orderId: 'order-2', name: 'Flat', amount: 5, isTaxInclusive: false }]
+			});
+
+			await fixture.totalsService.recompute('order-1', 'PLACED');
+
+			const change = await fixture.service.create({
+				orderId: 'order-1',
+				changeType: OrderChangeType.EDIT,
+				actions: [{ action, referenceId: 'S2', details: { orderShippingMethodId: 'S2', amount: 0 } }]
+			} as never);
+
+			await expect(fixture.service.confirm(change.id)).rejects.toThrow('ORDER_SHIPPING_METHOD_NOT_FOUND');
+
+			expect(fixture.tables.order_shipping_method).toHaveLength(1);
+			expect(fixture.tables.order_shipping_method[0]).toMatchObject({ orderId: 'order-2', amount: 5 });
+		}
+	);
+
+	it('refuses a delivery change that names no delivery choice', async () => {
+		const fixture = orderFixture({
+			lines: [line('L1', { quantity: 1, unitPrice: 20 })],
+			shippingMethods: [{ id: 'S1', orderId: 'order-1', name: 'Flat', amount: 5, isTaxInclusive: false }]
+		});
+
+		await fixture.totalsService.recompute('order-1', 'PLACED');
+
+		const change = await fixture.service.create({
+			orderId: 'order-1',
+			changeType: OrderChangeType.EDIT,
+			actions: [{ action: OrderChangeActionType.SHIPPING_UPDATE, details: { amount: 0 } }]
+		} as never);
+
+		await expect(fixture.service.confirm(change.id)).rejects.toThrow('ORDER_CHANGE_ACTION_INVALID');
+
+		expect(fixture.tables.order_shipping_method[0].amount).toBe(5);
+	});
 });
 
 describe('OrderChangeService — the record a change leaves (doc 10 §6.6)', () => {

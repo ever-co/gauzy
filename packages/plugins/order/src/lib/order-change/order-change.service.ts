@@ -93,6 +93,17 @@ const DELEGATED_ACTIONS: Partial<Record<OrderChangeActionType, string>> = {
 	[OrderChangeActionType.RECEIVE_RETURN_ITEM]: '@gauzy/plugin-returns'
 };
 
+/** The members of an address that say whose it is. An action states an address; its change decides these. */
+const ADDRESS_OWNERSHIP_MEMBERS: readonly string[] = [
+	'id',
+	'order',
+	'orderId',
+	'tenant',
+	'tenantId',
+	'organization',
+	'organizationId'
+];
+
 /**
  * Post-placement modifications of an order.
  *
@@ -779,14 +790,10 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 				break;
 
 			case OrderChangeActionType.SHIPPING_UPDATE: {
-				const shippingMethodId = (action.referenceId ?? details['orderShippingMethodId']) as ID;
-				const method = await this.shippingMethodService.findOneByWhereOptions({
-					id: shippingMethodId
-				} as any);
-
-				if (!method) {
-					throw new NotFoundException(`ORDER_SHIPPING_METHOD_NOT_FOUND: no method ${shippingMethodId}.`);
-				}
+				const method = await this.loadShippingMethod(
+					change.orderId,
+					action.referenceId ?? details['orderShippingMethodId']
+				);
 
 				await this.shippingMethodService.update(method.id, {
 					amount: details['amount'] ?? method.amount,
@@ -795,25 +802,30 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 				break;
 			}
 
-			case OrderChangeActionType.SHIPPING_REMOVE:
-				await this.shippingMethodService.delete(
-					(action.referenceId ?? details['orderShippingMethodId']) as ID
+			case OrderChangeActionType.SHIPPING_REMOVE: {
+				const method = await this.loadShippingMethod(
+					change.orderId,
+					action.referenceId ?? details['orderShippingMethodId']
 				);
+
+				await this.shippingMethodService.delete(method.id);
 				break;
+			}
 
 			case OrderChangeActionType.ADDRESS_UPDATE: {
 				const type = (details['type'] ?? AddressType.SHIPPING) as AddressType;
+				const address = statedAddressOf(details['address']);
 				const existing = ((await this.addressService.findAll({
 					where: { orderId: change.orderId, type }
 				})) as IPagination<OrderAddress>).items[0];
 
 				if (existing) {
-					await this.addressService.update(existing.id, { ...(details['address'] ?? {}) } as any);
+					await this.addressService.update(existing.id, address as any);
 				} else {
 					await this.addressService.create({
 						orderId: change.orderId,
 						type,
-						...(details['address'] ?? {})
+						...address
 					} as DeepPartial<OrderAddress>);
 				}
 				break;
@@ -1144,6 +1156,32 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 
 		return line;
 	}
+
+	private async loadShippingMethod(orderId: ID, shippingMethodId: ID): Promise<OrderShippingMethod> {
+		if (!shippingMethodId) {
+			throw new BadRequestException('ORDER_CHANGE_ACTION_INVALID: the action needs a shipping method reference.');
+		}
+
+		const [method] = await this.shippingMethodService.find({ where: { id: shippingMethodId } } as any);
+
+		if (!method || method.orderId !== orderId) {
+			throw new NotFoundException(
+				`ORDER_SHIPPING_METHOD_NOT_FOUND: order ${orderId} has no shipping method ${shippingMethodId}.`
+			);
+		}
+
+		return method;
+	}
+}
+
+/**
+ * @param stated The address an action carries.
+ * @returns The same address without the members that say whose it is: the change's own order decides those.
+ */
+function statedAddressOf(stated: Record<string, unknown> | undefined): Record<string, unknown> {
+	const members = Object.entries(stated ?? {});
+
+	return Object.fromEntries(members.filter(([member]) => !ADDRESS_OWNERSHIP_MEMBERS.includes(member)));
 }
 
 /**
