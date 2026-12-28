@@ -24,6 +24,11 @@ import { OrganizationProject } from './organization-project.entity';
 import { prepareSQLQuery as p } from '../database/database.helper';
 import { replacePlaceholders } from '../core/utils';
 
+/** The statuses a demo project may start with: not a custom one, and none is paused. */
+export const SEEDED_PROJECT_STATUSES: readonly ProjectStatusEnum[] = Object.values(ProjectStatusEnum).filter(
+	(status) => status !== ProjectStatusEnum.CUSTOM && status !== ProjectStatusEnum.PAUSED
+);
+
 /**
  * Creates default organization projects, assigns them to employees, and seeds project member counts.
  *
@@ -88,9 +93,7 @@ export const createDefaultOrganizationProjects = async (
 			// Create a new OrganizationProject instance
 			const project = new OrganizationProject();
 			project.name = projectName;
-			project.status = faker.helpers.arrayElement(
-				Object.values(ProjectStatusEnum).filter((s) => s !== ProjectStatusEnum.CUSTOM)
-			);
+			project.status = faker.helpers.arrayElement(SEEDED_PROJECT_STATUSES);
 			project.tags = tags;
 			project.organizationContact = faker.helpers.arrayElement(organizationContacts);
 			project.organization = organization;
@@ -191,9 +194,7 @@ export const createRandomOrganizationProjects = async (
 				const project = new OrganizationProject();
 				project.tags = [tags[Math.floor(Math.random() * tags.length)]];
 				project.name = faker.company.name();
-				project.status = faker.helpers.arrayElement(
-					Object.values(ProjectStatusEnum).filter((s) => s !== ProjectStatusEnum.CUSTOM)
-				);
+				project.status = faker.helpers.arrayElement(SEEDED_PROJECT_STATUSES);
 				project.organization = organization;
 				project.tenant = tenant;
 				project.budgetType = budgetType;

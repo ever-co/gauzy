@@ -129,6 +129,9 @@ export {
 	releaseLockConnectionSlot,
 	takeLockConnectionSlot
 } from './lib/database/lock-connection-slots';
+// Creates a tenant-scoped table with its indexes and foreign keys, for a plugin's migrations as well as core's.
+export { createCoreTableIfMissing } from './lib/database/core-table';
+export type { ICoreTableSpec } from './lib/database/core-table';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -284,6 +287,9 @@ export {
 	OrganizationProjectService,
 	OrganizationProjectUpdateCommand
 } from './lib/organization-project';
+// The `organization_project_module` entity, for a package whose entity refers to a project's module. The entity and the
+// Nest module of projects share a class name, and `OrganizationProjectModule` above is the Nest module.
+export { OrganizationProjectModule as OrganizationProjectModuleEntity } from './lib/organization-project-module/organization-project-module.entity';
 export {
 	OrganizationVendorFirstOrCreateCommand,
 	OrganizationVendorModule,

@@ -44,7 +44,7 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/project-costing.model.ts` (interfaces incl. `IWorkActivityType`,
+- [x] **T1**. Contracts `packages/contracts/src/lib/project-costing.model.ts` (interfaces incl. `IWorkActivityType`,
       enums, previews, events, port tokens, core guard interfaces) exported from `index.ts`; `ProjectStatusEnum.PAUSED`,
       `ProjectBillingEnum.RETAINER`, `ApprovalPolicyTypesStringEnum.TIMESHEET_PORTION` / `PROJECT_BUDGET`; optional
       schedule members in `invoice-schedule.model.ts`; `PermissionsEnum` keys of plan §9. Files:
@@ -52,8 +52,12 @@
       `packages/contracts/src/lib/approval-policy.model.ts`, `packages/contracts/src/lib/invoice-schedule.model.ts`,
       `packages/contracts/src/lib/role-permission.model.ts`, `packages/contracts/src/index.ts`. Test:
       `packages/contracts/src/lib/project-costing.model.spec.ts` (snapshot; enum additions do not change existing
-      values).
-- [ ] **T2**. Plugin scaffold `packages/plugins/project-costing` (package, project, tsconfig, jest, eslint, path alias),
+      values). (PR #12551; changed 2026-12-28:
+      the approval types `TIMESHEET_PORTION` and `PROJECT_BUDGET` come with the first request that uses them, T19 and T22;
+      the port tokens and the re-export of the core guards live in `PC/project-costing.ports.ts`, because contracts
+      cannot import core; the permission keys are `PROJECT_COSTING_PERMISSIONS`, contributed by the plugin, not
+      `PermissionsEnum` members; stored values are spelled `LABOR` and `RECOGNIZED`)
+- [x] **T2**. Plugin scaffold `packages/plugins/project-costing` (package, project, tsconfig, jest, eslint, path alias),
       `project-costing.plugin.ts`, `project-costing.module.ts`, `project-costing.features.ts` (`FEATURE_PROJECT_COSTING`,
       `defaultEnabled: false`), `project-costing.permissions.ts`, `project-costing.settings.ts`, `project-costing-enabled.ts`
       (`GAUZY_PROJECT_COSTING_ENABLED`); listed in `apps/api/src/plugins.ts`. Files: `packages/plugins/project-costing/`
@@ -61,15 +65,17 @@
       `src/index.ts`), `PC/project-costing.plugin.ts`, `PC/project-costing.module.ts`, `PC/project-costing.features.ts`,
       `PC/project-costing.permissions.ts`, `PC/project-costing.settings.ts`, `PC/project-costing-enabled.ts`,
       `apps/api/src/plugins.ts`. Test: `apps/api/src/plugins.matrix.spec.ts` and `PC/project-costing-enabled.spec.ts`
-      (plugin absent or flag off loads nothing).
-- [ ] **T3**. `1791000094100-CreateProjectCostingSetupTables` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`)
+      (plugin absent or flag off loads nothing). (PR #12551)
+- [x] **T3**. `1791000094100-CreateProjectCostingSetupTables` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`)
       (types, profiles, sales-order links, stakeholders on `organization_contact`) with entities; settings are the
       contributions of `project-costing.settings.ts` in the settings store. Files:
       `PC/database/migrations/1791000094100-CreateProjectCostingSetupTables.ts`, `PC/database/project-costing-migrations.ts`,
       `PC/project-types/project-type.entity.ts`, `PC/profiles/project-profile.entity.ts`,
       `PC/profiles/project-sales-order-link.entity.ts`, `PC/stakeholders/project-stakeholder.entity.ts`. Test:
       `PC/database/project-costing-migrations.spec.ts` (up twice on PostgreSQL, MySQL, SQLite);
-      `PC/project-costing-orm-parity.spec.ts`. Migration timestamps: `1791000094100` to `1791000094199` (`packages/plugins/project-costing`); `1791000094000` to `1791000094099` (`packages/core`).
+      `PC/project-costing-orm-parity.spec.ts`. (PR #12551; changed 2026-12-28:
+      the mapping spec is `PC/project-costing-entities.orm.spec.ts`; sales orders are linked in the plugin's own table
+      `project_sales_order_link`, not in core `resource_link`) Migration timestamps: `1791000094100` to `1791000094199` (`packages/plugins/project-costing`); `1791000094000` to `1791000094099` (`packages/core`).
 - [ ] **T4** (parallel). `1791000094110-CreateProjectTemplateDetailTable` and `1791000094120-CreateTaskPlanningTables` with entities
       (project template detail on core `task_template`, task plan, issue-type default, task dependency, recurrence on the
       core recurrence rule columns, baselines). Files:
@@ -78,13 +84,15 @@
       `PC/tasks/task-plan.entity.ts`, `PC/tasks/issue-type-default.entity.ts`, `PC/dependencies/task-dependency.entity.ts`,
       `PC/tasks/task-recurrence.entity.ts`, `PC/baselines/project-baseline.entity.ts`. Test:
       `PC/database/project-costing-migrations.spec.ts`.
-- [ ] **T5** (parallel). `1791000094130-CreateTimeCostingTables` (work activity type, rate card with `payRate`, time-log cost
+- [x] **T5** (parallel). `1791000094130-CreateTimeCostingTables` (work activity type, rate card with `payRate`, time-log cost
       without bill-side copies, timesheet portion) and `1791000094140-CreateProjectBudgetTables`. Files:
       `PC/database/migrations/1791000094130-CreateTimeCostingTables.ts`,
       `PC/database/migrations/1791000094140-CreateProjectBudgetTables.ts`, `PC/work-activity-types/work-activity-type.entity.ts`,
       `PC/rate-cards/rate-card.entity.ts`, `PC/costing/time-log-cost.entity.ts`, `PC/timesheets/timesheet-portion.entity.ts`,
       `PC/budgets/project-budget.entity.ts`, `PC/budgets/project-budget-line.entity.ts`. Test:
-      `PC/database/project-costing-migrations.spec.ts` (unique live keys refuse duplicates).
+      `PC/database/project-costing-migrations.spec.ts` (unique live keys refuse duplicates). (PR #12551; changed 2026-12-28: a budget
+      version has its own entity `PC/budgets/project-budget-version.entity.ts`; `lineKey` is `varchar(64)`; a rate card is
+      deleted with the employee, level, project, client or activity type its scope names)
 - [ ] **T6** (parallel). `1791000094150-CreateProjectFigureTables` (append-only sources with triggers on PostgreSQL and MySQL and
       a repository guard on SQLite, figures, forecasts), `1791000094160-CreateProjectBillingTables` (plan, retainers),
       `1791000094170-CreateCapacityTables`, `1791000094180-CreateProjectUpdateTables`. Files:
@@ -96,11 +104,14 @@
       `PC/billing/project-retainer.entity.ts`, `PC/capacity/project-allocation.entity.ts`, `PC/updates/project-update.entity.ts`,
       `PC/updates/project-update-round.entity.ts`. Test: `PC/database/project-costing-migrations.spec.ts` (update of a
       source row refused).
-- [ ] **T7**. Permission and feature contributions with `defaultFor` (role grants of plan §9) in
+- [x] **T7**. Permission and feature contributions with `defaultFor` (role grants of plan §9) in
       `project-costing.permissions.ts` / `.features.ts`, and registration of the tables with tenant export, import and
       factory reset; no seed migration. Files: `PC/project-costing.permissions.ts`, `PC/project-costing.features.ts`,
       `PC/project-costing.plugin.ts`. Test: `PC/project-costing.permissions.spec.ts` (grants per role from the
-      contributions, only while the feature is on; export lists the tables).
+      contributions, only while the feature is on; export lists the tables). (PR #12551; changed 2026-12-28:
+      `1791000094190-SeedProjectCostingFeature` adds the feature row to existing installations; the role grants of
+      existing tenants come with the first route, T10; factory reset has a fixed core list and no plugin hook, so
+      `project_type`, `work_activity_type` and general `rate_card` rows survive it)
 - [x] **T61**. Core outbox events of time tracking, on the facts core appends today: every time-log write appends
       `time_log.started`, `.stopped`, `.created`, `.updated` or `.deleted` through `TimeLogFactsService`
       (`TT/time-log/time-log-facts.service.ts`, called by the create, update, delete, delete-span and schedule-entries
@@ -153,7 +164,10 @@
       logs a core operation `PROJECT_COSTING_RECOST`; bill rates only through the existing rate paths and
       `time-log-repricing.ts`), rate explanation, unpriced hours, `PROJECT_RATE_CARDS` provider (pay, cost and bill rate of
       an employee on a project at a date). Test: dated card picks; approved logs untouched without recosting;
-      explanation names the card; provider answers pay rates by date. Files: `PC/rate-cards/rate-card.service.ts`,
+      explanation names the card; provider answers pay rates by date. A tenant import maps the ids a card refers to but
+      not the ids inside `scopeKey`, and empties a reference whose record is not in the archive: a card whose key names
+      more than its references do is never used, least of all as a rate for everyone, and any other old key is rebuilt.
+      Files: `PC/rate-cards/rate-card.service.ts`,
       `PC/rate-cards/rate-card.controller.ts`, `PC/rate-cards/recost.service.ts`, `PC/rate-cards/rate-explanation.service.ts`,
       `PC/rate-cards/unpriced-hours.service.ts`, `PC/rate-cards/rate-card.reader.ts`, `TT/time-log/time-log-repricing.ts`.
       Spec files: `PC/rate-cards/rate-card.service.spec.ts`, `PC/rate-cards/recost.service.spec.ts`.
@@ -205,7 +219,8 @@
       `PC/timesheets/portion-request-approval.settler.ts`, `packages/core/src/lib/request-approval/linked-document-decision.gate.ts`.
       Test: `PC/timesheets/timesheet-portion.service.spec.ts`: two-project sheet;
       denial returns; the portion appears and is decided on the existing Approvals page with workflows off; existing
-      status and request-approval suites green with the feature off.
+      status and request-approval suites green with the feature off. A tenant import keeps the old project id in
+      `projectKey`: it is set again from `organizationProjectId` where the project was imported.
 - [ ] **T20**. Locks and reopen: `timesheet.lockedAt` set on approval with locking on and cleared on reopen,
       `TIME_LOG_WRITE_GUARD.beforeUpdate/beforeDelete` reading it, reopen reason in `activity_log`; reminders and missing
       days job through `NOTIFICATION_DISPATCHER` with `dedupeKey`; change-request screen endpoints over the existing

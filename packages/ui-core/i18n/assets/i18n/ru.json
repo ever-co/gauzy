@@ -277,6 +277,7 @@
 		"RATE": "Ставка",
 		"FLAT_FEE": "Фиксированная плата",
 		"MILESTONES": "Этапы",
+		"RETAINER": "Абонентская оплата",
 		"JOB_TITLE": "Заголовок работы",
 		"JOB_POST_URL": "URL записи задания",
 		"LINK_TO_JOBPOST": "Ссылка на вакансию",
@@ -2438,12 +2439,14 @@
 					"IN_PROGRESS": "В работе",
 					"COMPLETED": "Завершён",
 					"CANCELLED": "Отменён",
-					"CUSTOM": "Другой"
+					"CUSTOM": "Другой",
+					"PAUSED": "Приостановлен"
 				},
 				"BILLING": {
 					"RATE": "Почасовая ставка",
 					"FLAT_FEE": "Фиксированная оплата",
-					"MILESTONES": "Этапы"
+					"MILESTONES": "Этапы",
+					"RETAINER": "Абонентская оплата"
 				},
 				"PUBLIC": "Публичный",
 				"PRIVATE": "Частный",
@@ -5752,6 +5755,7 @@
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
+		"PROJECT_COSTING": "Себестоимость проектов",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
 		"MULTI-REGION_PRICING": "Цены по нескольким регионам",
 		"MULTI-LOCATION_ALLOCATION": "Распределение по нескольким складам",
@@ -5945,6 +5949,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Пакеты ролей, профили доступа, правила полей, совместный доступ, типы пользователей, политики входа и ключей и журнал аудита."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Типы проектов, виды работ, карты ставок, стоимость времени, бюджеты и планы выставления счетов."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Несколько валют в канале: использование курсов, переопределение валют и конвертация."

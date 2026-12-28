@@ -440,6 +440,8 @@ export class EditEmployeeProjectsComponent extends TranslationBaseComponent impl
 				return { key: `${T}.STATUS.CANCELLED`, tone: 'danger' };
 			case ProjectStatusEnum.CUSTOM:
 				return { key: `${T}.STATUS.CUSTOM`, tone: 'basic' };
+			case ProjectStatusEnum.PAUSED:
+				return { key: `${T}.STATUS.PAUSED`, tone: 'basic' };
 			default:
 				return null;
 		}

@@ -277,6 +277,7 @@
 		"RATE": "Tarief",
 		"FLAT_FEE": "Vast tarief",
 		"MILESTONES": "Mijlpalen",
+		"RETAINER": "Abonnement",
 		"JOB_TITLE": "Functietitel",
 		"JOB_POST_URL": "Vacature URL",
 		"LINK_TO_JOBPOST": "Link naar vacature",
@@ -2391,12 +2392,14 @@
 					"IN_PROGRESS": "Bezig",
 					"COMPLETED": "Voltooid",
 					"CANCELLED": "Geannuleerd",
-					"CUSTOM": "Aangepast"
+					"CUSTOM": "Aangepast",
+					"PAUSED": "Gepauzeerd"
 				},
 				"BILLING": {
 					"RATE": "Uurtarief",
 					"FLAT_FEE": "Vast bedrag",
-					"MILESTONES": "Mijlpalen"
+					"MILESTONES": "Mijlpalen",
+					"RETAINER": "Abonnement"
 				},
 				"PUBLIC": "Openbaar",
 				"PRIVATE": "Privé",
@@ -5727,6 +5730,7 @@
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
 		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
+		"PROJECT_COSTING": "Projectkosten",
 		"MULTI-CURRENCY_PRICING": "Prijzen in meerdere valuta's",
 		"MULTI-REGION_PRICING": "Prijzen in meerdere regio's",
 		"MULTI-LOCATION_ALLOCATION": "Toewijzing over meerdere locaties",
@@ -5920,6 +5924,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rolbundels, toegangsprofielen, veldregels, delen, gebruikerstypen, aanmeld- en sleutelbeleid en het auditlogboek."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Projecttypen, activiteitstypen, tariefkaarten, de kosten van tijd, budgetten en factureringsplannen."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Meer dan één valuta per kanaal: gebruik van wisselkoersen, valuta-overschrijvingen en valutaomrekening."

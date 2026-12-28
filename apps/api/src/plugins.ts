@@ -53,6 +53,7 @@ import { isTaskAutomationsEnabled, TaskAutomationsPlugin } from '@gauzy/plugin-t
 import { reportBuilderPlugins } from '@gauzy/plugin-report-builder';
 import { IntegrationHubPlugin, isIntegrationHubEnabled } from '@gauzy/plugin-integration-hub';
 import { AdvancedAccessPlugin, isAdvancedAccessEnabled } from '@gauzy/plugin-advanced-access';
+import { isProjectCostingEnabled, ProjectCostingPlugin } from '@gauzy/plugin-project-costing';
 import { EmailProviderPostmarkPlugin, isPostmarkEnabled } from '@gauzy/plugin-email-provider-postmark';
 import { EmailProviderResendPlugin, isResendEnabled } from '@gauzy/plugin-email-provider-resend';
 import { EmailProviderMailgunPlugin, isMailgunEnabled } from '@gauzy/plugin-email-provider-mailgun';
@@ -117,6 +118,17 @@ function advancedAccessPlugins(): Array<typeof AdvancedAccessPlugin> {
 		return [];
 	}
 	return [AdvancedAccessPlugin];
+}
+
+/**
+ * Project costing where `GAUZY_PROJECT_COSTING_ENABLED` is exactly `true`, and nothing otherwise.
+ */
+function projectCostingPlugins(): Array<typeof ProjectCostingPlugin> {
+	const enabled = isProjectCostingEnabled(process.env, (message) => console.warn(message));
+	if (!enabled) {
+		return [];
+	}
+	return [ProjectCostingPlugin];
 }
 
 /**
@@ -218,6 +230,12 @@ export const plugins = [
 	// when off it is not loaded at all (no route, no table, no role grant). Loaded, its routes answer only tenants whose
 	// FEATURE_ADVANCED_ACCESS toggle is on, off by default. Any other value keeps it off and is logged once.
 	...advancedAccessPlugins(),
+
+	// Project costing (project types, activity types, rate cards, the cost of time, project budgets and billing plans).
+	// Off unless GAUZY_PROJECT_COSTING_ENABLED=true; when off it is not loaded at all (no route, no table, no role
+	// grant). Loaded, its routes answer only tenants whose FEATURE_PROJECT_COSTING toggle is on, off by default. Any
+	// other value keeps it off and is logged once.
+	...projectCostingPlugins(),
 
 	// Inbox email (mailboxes, the inbound pipeline, email provider accounts and the transport seam's provider
 	// transports; plan 04 §5). Only on top of the Inbox, and off unless GAUZY_INBOX_EMAIL_ENABLED=true as well; when

@@ -181,6 +181,7 @@ export * from './lib/poll.model';
 export * from './lib/privacy.model';
 export * from './lib/product.model';
 export * from './lib/project.model';
+export * from './lib/project-costing.model';
 export * from './lib/proposal.model';
 export * from './lib/public-form-defence.model';
 export * from './lib/question-set.model';

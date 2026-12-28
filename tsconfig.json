@@ -21,6 +21,7 @@
 			"@gauzy/plugin": ["./packages/plugin/src/index.ts"],
 			"@gauzy/plugin-ui": ["./packages/plugin-ui/src/index.ts"],
 			"@gauzy/plugin-advanced-access": ["./packages/plugins/advanced-access/src/index.ts"],
+			"@gauzy/plugin-project-costing": ["./packages/plugins/project-costing/src/index.ts"],
 			"@gauzy/plugin-ai-chat": ["./packages/plugins/ai-chat/src/index.ts"],
 			"@gauzy/plugin-ai-provider-anthropic": ["./packages/plugins/ai-provider-anthropic/src/index.ts"],
 			"@gauzy/plugin-ai-provider-openai": ["./packages/plugins/ai-provider-openai/src/index.ts"],

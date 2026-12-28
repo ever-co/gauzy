@@ -277,6 +277,7 @@
 		"RATE": "Tariffa",
 		"FLAT_FEE": "Tariffa fissa",
 		"MILESTONES": "Pietre miliari",
+		"RETAINER": "Canone periodico",
 		"JOB_TITLE": "Titolo del lavoro",
 		"JOB_POST_URL": "URL dell'annuncio di lavoro",
 		"LINK_TO_JOBPOST": "Link all'annuncio di lavoro",
@@ -2391,12 +2392,14 @@
 					"IN_PROGRESS": "In corso",
 					"COMPLETED": "Completato",
 					"CANCELLED": "Annullato",
-					"CUSTOM": "Personalizzato"
+					"CUSTOM": "Personalizzato",
+					"PAUSED": "In pausa"
 				},
 				"BILLING": {
 					"RATE": "Tariffa oraria",
 					"FLAT_FEE": "Tariffa fissa",
-					"MILESTONES": "Milestone"
+					"MILESTONES": "Milestone",
+					"RETAINER": "Canone periodico"
 				},
 				"PUBLIC": "Pubblico",
 				"PRIVATE": "Privato",
@@ -5727,6 +5730,7 @@
 		"ORGANIZATION_STRUCTURE": "Struttura organizzativa",
 		"HUBSTAFF_SYNC_RUNS": "Sincronizzazioni Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controllo degli accessi avanzato",
+		"PROJECT_COSTING": "Costi dei progetti",
 		"MULTI-CURRENCY_PRICING": "Prezzi multivaluta",
 		"MULTI-REGION_PRICING": "Prezzi multiregione",
 		"MULTI-LOCATION_ALLOCATION": "Allocazione multisede",
@@ -5920,6 +5924,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pacchetti di ruoli, profili di accesso, regole sui campi, condivisione, tipi di utente, criteri di accesso e delle chiavi e registro di controllo."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Tipi di progetto, tipi di attività, schede tariffarie, costo del tempo, budget e piani di fatturazione."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Più valute per canale: uso dei tassi di cambio, valute forzate e conversione valutaria."

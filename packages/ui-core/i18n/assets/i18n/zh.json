@@ -290,6 +290,7 @@
 		"RATE": "评价",
 		"FLAT_FEE": "统一收费",
 		"MILESTONES": "里程碑",
+		"RETAINER": "预付服务费",
 		"JOB_TITLE": "职位",
 		"JOB_POST_URL": "工作岗位的URL",
 		"LINK_TO_JOBPOST": "职位发布链接",
@@ -2860,12 +2861,14 @@
 					"IN_PROGRESS": "进行中",
 					"COMPLETED": "已完成",
 					"CANCELLED": "已取消",
-					"CUSTOM": "自定义"
+					"CUSTOM": "自定义",
+					"PAUSED": "已暂停"
 				},
 				"BILLING": {
 					"RATE": "按小时计费",
 					"FLAT_FEE": "固定费用",
-					"MILESTONES": "里程碑"
+					"MILESTONES": "里程碑",
+					"RETAINER": "预付服务费"
 				},
 				"PUBLIC": "公开",
 				"PRIVATE": "私有",
@@ -6290,6 +6293,7 @@
 		"ORGANIZATION_STRUCTURE": "组织结构",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff 同步运行",
 		"ADVANCED_ACCESS_CONTROL": "高级访问控制",
+		"PROJECT_COSTING": "项目成本核算",
 		"MULTI-CURRENCY_PRICING": "多币种定价",
 		"MULTI-REGION_PRICING": "多区域定价",
 		"MULTI-LOCATION_ALLOCATION": "多地点分配",
@@ -6483,6 +6487,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "角色包、访问配置文件、字段规则、共享、用户类型、登录和密钥策略以及审计跟踪。"
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "项目类型、活动类型、费率卡、工时成本、预算和开票计划。"
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "一个渠道支持多种货币：使用汇率、货币覆盖和外汇换算。"

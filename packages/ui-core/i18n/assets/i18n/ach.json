@@ -221,6 +221,7 @@
 		"RATE": "crwdns62:0crwdne62:0",
 		"FLAT_FEE": "crwdns64:0crwdne64:0",
 		"MILESTONES": "crwdns66:0crwdne66:0",
+		"RETAINER": "Retainer",
 		"JOB_TITLE": "crwdns2143:0crwdne2143:0",
 		"JOB_POST_URL": "crwdns7264:0crwdne7264:0",
 		"LINK_TO_JOBPOST": "crwdns2147:0crwdne2147:0",
@@ -2274,12 +2275,14 @@
 					"IN_PROGRESS": "In progress",
 					"COMPLETED": "Completed",
 					"CANCELLED": "Cancelled",
-					"CUSTOM": "Custom"
+					"CUSTOM": "Custom",
+					"PAUSED": "Paused"
 				},
 				"BILLING": {
 					"RATE": "Hourly rate",
 					"FLAT_FEE": "Flat fee",
-					"MILESTONES": "Milestones"
+					"MILESTONES": "Milestones",
+					"RETAINER": "Retainer"
 				},
 				"PUBLIC": "Public",
 				"PRIVATE": "Private",
@@ -5490,6 +5493,7 @@
 		"ORGANIZATION_STRUCTURE": "Organization structure",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
+		"PROJECT_COSTING": "Project costing",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
 		"MULTI-REGION_PRICING": "Multi-region pricing",
 		"MULTI-LOCATION_ALLOCATION": "Multi-location allocation",
@@ -5683,6 +5687,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Role bundles, access profiles, field rules, sharing, user types, sign-in and key policies and the audit trail."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Project types, activity types, rate cards, the cost of time, budgets and billing plans."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "More than one currency on a channel: exchange-rate use, currency overrides and FX conversion."

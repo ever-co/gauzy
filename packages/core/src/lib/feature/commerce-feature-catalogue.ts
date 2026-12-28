@@ -321,6 +321,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		status: 'info',
 		icon: 'shield-outline',
 		defaultEnabled: false
+	},
+	{
+		name: 'Project costing',
+		code: 'FEATURE_PROJECT_COSTING',
+		description: 'Project types, activity types, rate cards, the cost of time, budgets and billing plans.',
+		image: null,
+		link: 'pages/organization/projects',
+		status: 'info',
+		icon: 'pie-chart-outline',
+		defaultEnabled: false
 	}
 ];
 
@@ -554,7 +564,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

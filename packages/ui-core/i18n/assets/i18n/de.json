@@ -277,6 +277,7 @@
 		"RATE": "Bewertung",
 		"FLAT_FEE": "Pauschalgebühr",
 		"MILESTONES": "Meilensteine",
+		"RETAINER": "Kontingentvertrag",
 		"JOB_TITLE": "Berufsbezeichnung",
 		"JOB_POST_URL": "Stellenangebot URL",
 		"LINK_TO_JOBPOST": "Link zur Stellenausschreibung",
@@ -2391,12 +2392,14 @@
 					"IN_PROGRESS": "In Bearbeitung",
 					"COMPLETED": "Abgeschlossen",
 					"CANCELLED": "Abgebrochen",
-					"CUSTOM": "Benutzerdefiniert"
+					"CUSTOM": "Benutzerdefiniert",
+					"PAUSED": "Pausiert"
 				},
 				"BILLING": {
 					"RATE": "Stundensatz",
 					"FLAT_FEE": "Pauschale",
-					"MILESTONES": "Meilensteine"
+					"MILESTONES": "Meilensteine",
+					"RETAINER": "Kontingentvertrag"
 				},
 				"PUBLIC": "Öffentlich",
 				"PRIVATE": "Privat",
@@ -5723,6 +5726,7 @@
 		"ORGANIZATION_STRUCTURE": "Organisationsstruktur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
+		"PROJECT_COSTING": "Projektkostenrechnung",
 		"MULTI-CURRENCY_PRICING": "Preise in mehreren Währungen",
 		"MULTI-REGION_PRICING": "Preise in mehreren Regionen",
 		"MULTI-LOCATION_ALLOCATION": "Zuteilung über mehrere Standorte",
@@ -5916,6 +5920,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rollenbündel, Zugriffsprofile, Feldregeln, Freigaben, Benutzertypen, Anmelde- und Schlüsselrichtlinien und das Prüfprotokoll."
+		},
+		"PROJECT_COSTING": {
+			"PROJECT_TYPES_ACTIVITY_TYPES_RATE_CARDS_THE_COST_OF_TIME_BUDGETS_AND_BILLING_PLANS.": "Projekttypen, Tätigkeitsarten, Stundensatzkarten, die Kosten der Arbeitszeit, Budgets und Abrechnungspläne."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Mehr als eine Währung pro Kanal: Nutzung von Wechselkursen, Währungsüberschreibungen und Devisenumrechnung."
