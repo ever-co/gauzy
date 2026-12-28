@@ -179,7 +179,8 @@ describe('The performance tables', () => {
 
 		it.each([
 			['focus_area', {}],
-			['rating_criterion', { kind: 'GENERAL' }]
+			['rating_criterion', { kind: 'GENERAL' }],
+			['rating_scale', EMPTY_SCALE]
 		])('hold one live %s of a name in an organization', async (table, values) => {
 			const first = await insertRow(dataSource, table, { ...values, name: 'Quality' });
 
@@ -340,10 +341,7 @@ describe('The performance tables', () => {
 				expect({
 					table: table.name,
 					deletedKey: create.includes('`deletedKey` varchar(36) GENERATED')
-				}).toEqual({
-					table: table.name,
-					deletedKey: table.name !== 'rating_scale'
-				});
+				}).toEqual({ table: table.name, deletedKey: true });
 			}
 			expect(createStatementOf(statements, 'rating_scale')).toContain('`isDefaultKey` tinyint GENERATED');
 			expect(statements).toContain(

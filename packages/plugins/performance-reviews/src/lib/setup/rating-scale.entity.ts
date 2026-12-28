@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IRatingScale, IRatingScaleBand, IRatingScalePoint, PERFORMANCE_LIMITS } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
 	LIVE_DEFAULT_KEY,
 	MigrationKeyColumns,
@@ -23,7 +24,12 @@ import { MikroOrmRatingScaleRepository } from './repository/mikro-orm-rating-sca
 	'"isDefault" = true AND "deletedAt" IS NULL',
 	['organizationId', 'isDefaultKey']
 )
-@MigrationKeyColumns(LIVE_DEFAULT_KEY)
+@MultiORMPartialUniqueIndex('UQ_rating_scale_org_name', ['organizationId', 'name'], '"deletedAt" IS NULL', [
+	'organizationId',
+	'name',
+	'deletedKey'
+])
+@MigrationKeyColumns(DELETED_KEY, LIVE_DEFAULT_KEY)
 @ColumnIndex('IDX_rating_scale_org_default', ['organizationId', 'isDefault'])
 export class RatingScale extends TenantOrganizationBaseEntity implements IRatingScale {
 	@ApiProperty({ type: () => String, maxLength: PERFORMANCE_LIMITS.maxNameLength })

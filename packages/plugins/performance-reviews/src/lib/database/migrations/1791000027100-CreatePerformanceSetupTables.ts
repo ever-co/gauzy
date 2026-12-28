@@ -61,6 +61,7 @@ export const RATING_SCALE_TABLE: IPerformanceTableSpec = {
 		{ name: 'isDefault', type: BOOLEAN, default: FALSE_DEFAULT }
 	],
 	indexes: [{ name: 'IDX_rating_scale_org_default', columns: ['organizationId', 'isDefault'] }],
+	liveUniques: [uniqueName('rating_scale')],
 	liveDefault: { name: 'UQ_rating_scale_default', columns: ['organizationId'] }
 };
 
