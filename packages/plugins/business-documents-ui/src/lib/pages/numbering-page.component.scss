@@ -1,5 +1,11 @@
 $divider: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
 
+// Global styles align the app's text left; in a right-to-left language it belongs at the start of the line.
+:host {
+  display: block;
+  text-align: start;
+}
+
 h4 {
   margin: 0;
 }
@@ -116,7 +122,7 @@ code {
   color: var(--text-hint-color);
 }
 
-.figure {
+.numeric {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }

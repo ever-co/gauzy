@@ -33,6 +33,7 @@
 							id="numbering-key"
 							class="key-filter"
 							type="search"
+							dir="ltr"
 							fieldSize="small"
 							autocomplete="off"
 							spellcheck="false"
@@ -53,13 +54,13 @@
 										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.NEXT_NUMBER' | translate }}
 									</th>
 									<th scope="col">{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.PREFIX' | translate }}</th>
-									<th scope="col" class="figure">
+									<th scope="col" class="numeric">
 										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.DIGITS' | translate }}
 									</th>
-									<th scope="col" class="figure">
+									<th scope="col" class="numeric">
 										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.NEXT_VALUE' | translate }}
 									</th>
-									<th scope="col" class="figure">
+									<th scope="col" class="numeric">
 										{{ 'BUSINESS_DOCUMENTS.NUMBERING.COLUMNS.STEP' | translate }}
 									</th>
 									<th scope="col">
@@ -102,11 +103,11 @@
 											<code dir="ltr" data-test="next-number">{{ row.nextNumber }}</code>
 										</td>
 										<td>
-											<bdi data-test="prefix">{{ row.prefix || '–' }}</bdi>
+											<bdi dir="ltr" data-test="prefix">{{ row.prefix || '–' }}</bdi>
 										</td>
-										<td class="figure" data-test="digits">{{ row.padding }}</td>
-										<td class="figure" data-test="next-value">{{ row.nextValue }}</td>
-										<td class="figure" data-test="step">{{ row.step }}</td>
+										<td class="numeric" data-test="digits">{{ row.padding }}</td>
+										<td class="numeric" data-test="next-value">{{ row.nextValue }}</td>
+										<td class="numeric" data-test="step">{{ row.step }}</td>
 										<td data-test="restarts">
 											{{
 												'BUSINESS_DOCUMENTS.NUMBERING.RESET_POLICY.' + row.resetPolicy

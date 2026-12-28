@@ -1,3 +1,9 @@
+// Global styles align the app's text left; in a right-to-left language it belongs at the start of the line.
+:host {
+  display: block;
+  text-align: start;
+}
+
 .series-dialog {
   display: block;
   width: min(36rem, 92vw);
