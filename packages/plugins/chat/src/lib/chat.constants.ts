@@ -13,6 +13,9 @@ export const CHAT_AGGREGATES = {
 export const CHAT_PAGE_SIZE = 50;
 export const CHAT_MAX_PAGE_SIZE = 200;
 
+/** The most different reactions one person leaves on one message: every reader of the message is sent them all. */
+export const CHAT_MAX_REACTIONS_PER_PERSON = 50;
+
 
 /** How long a mark-all-read can be undone. */
 export const CHAT_READ_RESTORE_TTL_MS = 60 * 1000;

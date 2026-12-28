@@ -280,3 +280,34 @@ describe('ChatMessageService.markThreadRead', () => {
 		expect(notifier.markThreadRead).toHaveBeenCalledWith('r1', { tenantId: 'ten', employeeId: 'e1' });
 	});
 });
+
+describe('ChatMessageService.react', () => {
+	function reactOver(ownReactions: number) {
+		const reactions = {
+			findOne: jest.fn(async () => null),
+			count: jest.fn(async (_options: { where: Record<string, unknown> }) => ownReactions),
+			create: jest.fn((row: Record<string, unknown>) => row),
+			save: jest.fn(async (row: Record<string, unknown>) => row)
+		};
+		const { service, manager } = removeOver(1);
+		manager.getRepository = (() => reactions) as unknown as typeof manager.getRepository;
+		Object.assign(service as unknown as Record<string, unknown>, {
+			withRelations: jest.fn(async (_caller: unknown, messages: unknown[]) => messages)
+		});
+		return { service, reactions };
+	}
+
+	it('keeps the reactions of one person to one message to a number', async () => {
+		const { service, reactions } = reactOver(50);
+		await expect(service.react(author as never, 'm1', 'x', true)).rejects.toThrow('Remove one of your reactions');
+		expect(reactions.save).not.toHaveBeenCalled();
+		expect(reactions.count.mock.calls[0]?.[0].where).toMatchObject({ entityId: 'm1', employeeId: 'e1', tenantId: 'ten' });
+		expect(reactions.count.mock.calls[0]?.[0].where).not.toHaveProperty('emoji');
+	});
+
+	it('adds one while there is room', async () => {
+		const { service, reactions } = reactOver(49);
+		await service.react(author as never, 'm1', 'x', true);
+		expect(reactions.save).toHaveBeenCalledTimes(1);
+	});
+});
