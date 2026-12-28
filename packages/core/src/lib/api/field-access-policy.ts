@@ -13,6 +13,8 @@ import { FieldAccessMode, IFieldAccessDecision, IFieldAccessPolicy } from '@gauz
  * - A **read** hands it the record as it was loaded, so a rule may depend on any of its values.
  * - A **write** hands it no record: the values of a request body are the caller's own words, not the stored record. A
  *   rule that depends on the record answers its strictest mode there.
+ * - A write of a **relation** asks about both of its names, whichever the body carries: `project` and `projectId`, `tags`
+ *   and `tagIds`. A rule for one of them is enough.
  * - A record type is named by its key in the record type registry, which is the name of its entity (`Task`). A record of
  *   any other class is named by that class, so the rules of a document's lines are asked about under the lines' class.
  * - A field the answer does not mention has no rule and is treated as today.

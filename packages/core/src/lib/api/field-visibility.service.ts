@@ -307,6 +307,9 @@ export class FieldVisibility implements OnApplicationShutdown {
 	 * `FIELD_ACCESS_POLICY`, which lets a field be set only when it answers `EDITABLE`. With none bound, no body is
 	 * refused.
 	 *
+	 * A relation can be written under two names, itself and its identifier (`project` and `projectId`, `tags` and
+	 * `tagIds`). The policy is asked about both, and either refuses the field.
+	 *
 	 * @param bodies The body of the write, or of each item of a batch. A property that is `undefined` is not carried.
 	 * @param recordType The record type they write, when the route knows it; otherwise the class of each body.
 	 * @returns The refusal of each body that carries such a field, by its position. It names the first of them.
@@ -328,7 +331,7 @@ export class FieldVisibility implements OnApplicationShutdown {
 		// One question for each record type, whatever the number of bodies: no stored record is part of it.
 		for (const type of new Set(writes.map((write) => write.recordType).filter(Boolean))) {
 			const ofType = writes.filter((write) => write.recordType === type);
-			const fields = [...new Set(ofType.flatMap((write) => write.fields))];
+			const fields = [...new Set(ofType.flatMap((write) => write.fields.flatMap((field) => field.names)))];
 
 			if (fields.length > 0) {
 				decisions.set(type, await consulted.policy.decide(type, fields, consulted.viewer));
@@ -336,14 +339,14 @@ export class FieldVisibility implements OnApplicationShutdown {
 		}
 
 		writes.forEach((write, index) => {
-			const refused = write.fields.find(
-				(field) => !isWritable(decisionAbout(decisions.get(write.recordType), field))
+			const refused = write.fields.find(({ names }) =>
+				names.some((name) => !isWritable(decisionAbout(decisions.get(write.recordType), name)))
 			);
 
 			if (refused) {
 				refusals.set(
 					index,
-					exceptionOf(denialOf({ resource: write.recordType, field: refused, mode: 'write' }))
+					exceptionOf(denialOf({ resource: write.recordType, field: refused.key, mode: 'write' }))
 				);
 			}
 		});
@@ -401,7 +404,13 @@ export class FieldVisibility implements OnApplicationShutdown {
 /** What a write is asked about: the record type and the fields it carries. */
 interface IFieldWrite {
 	readonly recordType?: string;
-	readonly fields: readonly string[];
+	readonly fields: readonly ICarriedField[];
+}
+
+/** A field a body carries: the key it is sent as, and every name the record may have it under, that key included. */
+interface ICarriedField {
+	readonly key: string;
+	readonly names: readonly string[];
 }
 
 /** The fields one body of a write carries. */
@@ -412,8 +421,22 @@ function writeOf(body: unknown, recordType?: string): IFieldWrite {
 
 	return {
 		recordType: recordType ?? classNameOf(body),
-		fields: Object.keys(body).filter((key) => (body as Record<string, unknown>)[key] !== undefined)
+		fields: Object.entries(body)
+			.filter(([, value]) => value !== undefined)
+			.map(([key, value]) => ({ key, names: [key, ...otherNamesOf(key, value)] }))
 	};
+}
+
+/** The other name a carried field has when it writes a relation: `tagIds` is `tags`, `projectId` is `project`. */
+function otherNamesOf(key: string, value: unknown): readonly string[] {
+	const [, relation, plural] = /^(.+)Id(s?)$/.exec(key) ?? [];
+
+	if (relation) {
+		return [`${relation}${plural}`];
+	}
+
+	// The relation itself, or `null` to clear it.
+	return typeof value === 'object' && !Array.isArray(value) ? [`${key}Id`] : [];
 }
 
 /**

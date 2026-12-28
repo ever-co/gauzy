@@ -1,4 +1,5 @@
 import { Utils, wrap } from '@mikro-orm/core';
+import { TransformationType } from 'class-transformer';
 import { FieldAccessMode, IFieldAccessDecision } from '@gauzy/contracts';
 import { decisionAbout, FieldAccessDecisions, isReadable } from './field-access-policy';
 import { maskFieldValue } from './field-mask';
@@ -22,7 +23,8 @@ import {
  *
  * A MikroORM entity cannot be copied and still serialize the same: which of its relations are served, and where a
  * circle of them ends, is part of what the entity manager knows about it. So the plain object it serializes to stands
- * for it, while the policy is still handed the entity.
+ * for it, while the policy is still handed the entity. What the class of an entity keeps out of every response with
+ * `@Exclude` is taken off that plain object: it is applied to the instances of the class, and this one has none.
  */
 
 /** What a response is walked with. */
@@ -122,7 +124,7 @@ export function responseRecordsOf(
 			return item;
 		}
 		if (!served.has(item)) {
-			served.set(item, wrap(item).toJSON());
+			served.set(item, serializedOf(item));
 		}
 		return served.get(item);
 	};
@@ -293,6 +295,46 @@ function valueOf(node: object, key: string | symbol): unknown {
 function setValue(copy: object, key: string, value: unknown): void {
 	const enumerable = Object.getOwnPropertyDescriptor(copy, key)?.enumerable ?? false;
 	Object.defineProperty(copy, key, { value, enumerable, configurable: true, writable: true });
+}
+
+/** What a MikroORM entity serializes to, without the fields `@Exclude` keeps out of a response, at any depth. */
+function serializedOf(entity: object): object {
+	const plain = wrap(entity).toJSON();
+	dropExcluded(plain, entity);
+	return plain;
+}
+
+/**
+ * Takes the excluded fields off what an entity serialized to, and off the relations it holds.
+ *
+ * @param node The plain object, or a list of them.
+ * @param loaded What it was made from. The value of a JSON column is handed over as it is, and has no class.
+ */
+function dropExcluded(node: unknown, loaded: unknown): void {
+	if (!isWalked(node) || !isWalked(loaded) || node === loaded) {
+		return;
+	}
+	const entries = entriesOf(node);
+	if (entries) {
+		const records = entriesOf(loaded) ?? [];
+		entries.forEach((entry, index) => dropExcluded(entry, records[index]));
+		return;
+	}
+	for (const field of excludedFieldsOf(classOf(loaded))) {
+		dropProperty(node, field);
+	}
+	for (const field of Object.keys(node)) {
+		dropExcluded(valueOf(node, field), valueOf(loaded, field));
+	}
+}
+
+/** The fields a class keeps out of what its instances are written as. */
+function excludedFieldsOf(type: unknown): readonly string[] {
+	// Not part of what class-transformer exports. Loaded where it is needed: without it no record is served.
+	const { defaultMetadataStorage } = require('class-transformer/cjs/storage');
+	return typeof type === 'function'
+		? defaultMetadataStorage.getExcludedProperties(type, TransformationType.CLASS_TO_PLAIN)
+		: [];
 }
 
 /** The records a route answers with: the list, the items of a page, or the value itself. */

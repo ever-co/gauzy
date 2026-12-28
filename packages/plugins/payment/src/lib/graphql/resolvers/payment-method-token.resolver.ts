@@ -309,7 +309,8 @@ export class PaymentMethodTokenResolver {
 	async token(@Parent() row: IPaymentMethodToken): Promise<string | null> {
 		return this.visibility.guard(PermissionsEnum.PAYMENT_METHOD_TOKENS_CHARGE, () => row?.token, {
 			resource: 'PaymentMethodToken',
-			field: 'token'
+			field: 'token',
+			record: row
 		});
 	}
 }

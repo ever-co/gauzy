@@ -1,6 +1,7 @@
 import { Collection, EntitySchema, MikroORM } from '@mikro-orm/core';
 import { BetterSqliteDriver } from '@mikro-orm/better-sqlite';
 import { FieldAccessMode, IFieldAccessPolicy } from '@gauzy/contracts';
+import { Exclude } from 'class-transformer';
 import { RequestContext } from '../core/context/request-context';
 import { bindFieldAccessPolicy, releaseFieldAccessPolicy } from './field-access-policy';
 import { FieldVisibility } from './field-visibility.service';
@@ -22,6 +23,10 @@ class Employee {
 	email: string;
 	salary: number;
 	department?: Department;
+
+	/** Never part of a response, whoever asks. */
+	@Exclude({ toPlainOnly: true })
+	pin: string;
 }
 
 const DepartmentSchema = new EntitySchema<Department>({
@@ -39,6 +44,7 @@ const EmployeeSchema = new EntitySchema<Employee>({
 		id: { type: 'string', primary: true },
 		email: { type: 'string' },
 		salary: { type: 'integer' },
+		pin: { type: 'string' },
 		department: { kind: 'm:1', entity: () => Department, nullable: true, inversedBy: 'people' }
 	}
 });
@@ -67,7 +73,7 @@ describe('a field access policy and the entities MikroORM manages', () => {
 		const connection = orm.em.getConnection();
 		await connection.execute("INSERT INTO department (id, name) VALUES ('d1', 'Sales')");
 		await connection.execute(
-			"INSERT INTO employee (id, email, salary, department_id) VALUES ('e1', 'jane@example.com', 4200, 'd1')"
+			"INSERT INTO employee (id, email, salary, pin, department_id) VALUES ('e1', 'jane@example.com', 4200, '1234', 'd1')"
 		);
 	});
 
@@ -120,7 +126,7 @@ describe('a field access policy and the entities MikroORM manages', () => {
 
 		// What it serves is what MikroORM serves, the reference back to the department included.
 		expect(before.people).toEqual([
-			{ id: 'e1', email: 'jane@example.com', salary: 4200, department: before.people[0].department }
+			{ id: 'e1', email: 'jane@example.com', salary: 4200, pin: '1234', department: before.people[0].department }
 		]);
 		expect(JSON.parse(JSON.stringify(served))).toEqual([
 			{ ...before, people: [{ id: 'e1', email: '****', department: before.people[0].department }] }
@@ -129,6 +135,23 @@ describe('a field access policy and the entities MikroORM manages', () => {
 
 		await em.flush();
 		await expect(stored()).resolves.toEqual({ email: 'jane@example.com', salary: 4200 });
+	});
+
+	it('leaves out what a class excludes from every response, although the mask is on a plain object', async () => {
+		const em = orm.em.fork();
+		const employee = await em.findOneOrFail(Employee, 'e1');
+		const department = await em.findOneOrFail(Department, 'd1', { populate: ['people'] });
+		const visibility = new FieldVisibility();
+
+		expect(await visibility.projectResponse(employee)).toMatchObject({ email: '****' });
+		expect(await visibility.projectResponse(employee)).not.toHaveProperty('pin');
+		const [served] = (await visibility.projectResponse([department])) as unknown as { people: object[] }[];
+		expect(served.people).toHaveLength(1);
+		expect(served.people[0]).not.toHaveProperty('pin');
+
+		expect(employee.pin).toBe('1234');
+		await em.flush();
+		await expect(orm.em.getConnection().execute('SELECT pin FROM employee')).resolves.toEqual([{ pin: '1234' }]);
 	});
 
 	it('asks about the entity itself, and projects one row by hand the same way', async () => {

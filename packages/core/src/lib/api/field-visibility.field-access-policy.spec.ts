@@ -480,6 +480,20 @@ describe('a field access policy: a single write', () => {
 		});
 	});
 
+	it.each([
+		['its identifier, where the rule names the relation', 'owner', { ownerId: 'person-1' }, 'ownerId'],
+		['the identifiers of a list', 'tags', { tagIds: [] }, 'tagIds'],
+		['itself, where the rule names the identifier', 'ownerId', { owner: { id: 'person-1' } }, 'owner'],
+		['nothing, which clears it', 'ownerId', { owner: null }, 'owner']
+	])('refuses a relation written as %s', async (_what, ruled, body, field) => {
+		bind(policyOf({ Payslip: { [ruled]: READ_ONLY } }));
+
+		await expect(route({ body }, payslip()).served()).rejects.toMatchObject({
+			message: `Field 'Payslip.${field}' is not writable by this caller.`,
+			details: { field }
+		});
+	});
+
 	it('reads only the answers of the policy: a field may bear the name of something every object has', async () => {
 		bind({ decide: async () => ({}) });
 
