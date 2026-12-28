@@ -8,6 +8,7 @@ import {
 	RATE_EDITOR_COLUMNS,
 	RATE_EDITOR_PERMISSION
 } from './caller-restricted-columns.config';
+import { readsEveryPlan } from './daily-plan-readers.helper';
 import { assertSensitiveRelationsAllowed } from './sensitive-relations.helper';
 import { relationPathsOf } from './unowned-row-relations.helper';
 
@@ -40,11 +41,15 @@ const PATH_SEPARATOR = '.';
 
 const OPERATOR_PREFIX = '$';
 
+/** Anything of a daily plan reached through a relation, but its id: that one only tells of a plan the caller names. */
+const DAILY_PLAN_CONTENT = /(?:^|\.)dailyPlans\.(?!id(?:\.|$))/;
+
 /**
  * Refuses a read whose caller-supplied `where`, `order` or `select` names a restricted column, at any depth through
  * relations: a credential column for every caller, a rate column for anyone without the right that sets rates, an
  * employee money column for anyone who does not see every employee's money. A filter or a sort through a relation that
- * may be loaded only with a permission takes that permission too: the rows it keeps tell what the relation holds.
+ * may be loaded only with a permission takes that permission too: the rows it keeps tell what the relation holds. One
+ * through the daily plans, which are loaded without those of other people, is for a caller who reads every plan.
  *
  * Only what the caller sent counts. A restricted column in the read is refused when the current request's own
  * find options name it too, and so is a relation, so the lookups services build themselves (sign-in by code, token and invite checks,
@@ -100,6 +105,17 @@ function assertCallerRelationsAllowed(
 		callerRelationPaths.some((callerPath: string) => pathsOverlap(readPath, callerPath))
 	);
 	assertSensitiveRelationsAllowed(metadata, namedByCaller);
+	assertDailyPlanConditionsAllowed(namedByCaller, callerPaths);
+}
+
+function assertDailyPlanConditionsAllowed(readPaths: string[], callerPaths: string[]): void {
+	const reachesPlans = readPaths.some((readPath: string) => splitPath(readPath).includes('dailyPlans'));
+	const namesTheirContent = callerPaths.some((callerPath: string) => DAILY_PLAN_CONTENT.test(callerPath));
+	if (reachesPlans && namesTheirContent && !readsEveryPlan()) {
+		throw new ForbiddenException(
+			"Filtering or sorting through 'dailyPlans' requires the right to read every daily plan. The daily plan routes answer the plans you may read."
+		);
+	}
 }
 
 /** `user.role.name` leads through `user` and `user.role`, whether it was sent nested or as one key. */
