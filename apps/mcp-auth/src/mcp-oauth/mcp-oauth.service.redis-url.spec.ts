@@ -12,21 +12,37 @@ jest.mock('@gauzy/auth', () => ({ OAuth2AuthorizationServer: jest.fn() }));
 import { OAuth2AuthorizationServer } from '@gauzy/auth';
 import { McpOAuthService } from './mcp-oauth.service';
 
+const KEYS = [
+	'MCP_AUTH_SESSION_SECRET',
+	'REDIS_ENABLED',
+	'REDIS_URL',
+	'REDIS_HOST',
+	'REDIS_PORT',
+	'REDIS_USER',
+	'REDIS_PASSWORD',
+	'REDIS_TLS'
+];
+
 /** The Redis the sessions of the authorization server are stored in. */
 describe('McpOAuthService — Redis URL', () => {
-	const saved = { ...process.env };
+	let saved: Record<string, string | undefined>;
 
 	beforeEach(() => {
-		for (const key of ['URL', 'HOST', 'PORT', 'USER', 'PASSWORD', 'TLS']) {
-			delete process.env[`REDIS_${key}`];
-		}
+		saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
+		KEYS.forEach((key) => delete process.env[key]);
 		process.env.REDIS_ENABLED = 'true';
 		process.env.MCP_AUTH_SESSION_SECRET = 'a-session-secret-for-this-test';
 		(OAuth2AuthorizationServer as unknown as jest.Mock).mockReset();
 	});
 
 	afterEach(() => {
-		process.env = { ...saved };
+		KEYS.forEach((key) => {
+			if (saved[key] === undefined) {
+				delete process.env[key];
+			} else {
+				process.env[key] = saved[key];
+			}
+		});
 	});
 
 	/** The Redis URL the authorization server is created with. */
