@@ -34,14 +34,17 @@ import { ProductVariantSettingResolver } from './product-setting.resolver';
  * - every field reaches the same service method the REST route reaches, so a client does not choose
  *   a better surface by choosing a protocol — including the two removals, which are two different
  *   operations and are therefore two fields rather than one;
- * - **the guard is the controller's guard and no permission is stated**, because a resolver that
- *   demanded one would refuse a caller the REST route serves — and the count route is held to that
+ * - **the guards and the permission of a read are the controller's**, because a resolver that demanded
+ *   another one would answer a caller the REST route refuses, or the reverse — and the count route is held to that
  *   same parity field by field, since a count narrower than its route is a capability the other
  *   protocol does not have;
  * - a setting that is not there is `null` on the one-row field rather than a refusal, and the entity
  *   the delivery mirrors is pinned by its own table name and by the path its controller is mounted
  *   on, so the surface cannot drift away from the resource it claims to serve.
  */
+
+/** What a read asks for: the grant the product routes ask for, or the one that lets a role edit the same rows. */
+const READ_PERMISSIONS = [PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT];
 
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
@@ -180,11 +183,14 @@ function guardsOfRoute(handler: string): unknown[] {
 	return Array.from(new Set([...declared, ...restated]));
 }
 
-/** The permission one resolver field runs under. */
+/** The permission one resolver field runs under: what the field states, else what its resolver states. */
 function permissionOfField(field: string): unknown {
 	const fields = ProductVariantSettingResolver.prototype as unknown as Record<string, object>;
 
-	return Reflect.getMetadata(PERMISSIONS_METADATA, fields[field]);
+	return (
+		Reflect.getMetadata(PERMISSIONS_METADATA, fields[field]) ??
+		Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantSettingResolver)
+	);
 }
 
 describe('ProductVariantSettingResolver — the SDL declares the capabilities the REST routes serve', () => {
@@ -474,25 +480,20 @@ describe('ProductVariantSettingResolver — the resource, the route and the guar
 		const resolverGuards = Reflect.getMetadata('__guards__', ProductVariantSettingResolver) ?? [];
 		const controllerGuards = Reflect.getMetadata('__guards__', ProductVariantSettingController) ?? [];
 
-		expect(resolverGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
-		expect(controllerGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
-		// Neither surface carries the permission guard, so neither demands a permission the other does
-		// not: two scopes for one concept is what the two-protocol rule forbids.
-		expect(resolverGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
-		expect(controllerGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
+		// `TenantPermissionGuard` alone does not check a stated permission, so both surfaces carry both guards.
+		expect(resolverGuards).toEqual(expect.arrayContaining([TenantPermissionGuard, PermissionGuard]));
+		expect(controllerGuards).toEqual(expect.arrayContaining([TenantPermissionGuard, PermissionGuard]));
 	});
 
-	it('states no permission on the resolver and none on any read it mirrors', () => {
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantSettingResolver)).toBeUndefined();
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantSettingController)).toBeUndefined();
-
-		// The handlers are read as well as the class: a permission stated on one route and not on its
-		// field would be the same asymmetry one level down.
-		for (const handler of ['findAll', 'findById', 'getCount']) {
-			expect(Reflect.getMetadata(PERMISSIONS_METADATA, handlerOf(handler) as object)).toBeUndefined();
+	it('serves a read to a role that holds one of the inventory grants only', () => {
+		for (const handler of ['findAll', 'findById', 'getCount', 'pagination']) {
+			expect(permissionOfRoute(handler)).toEqual(READ_PERMISSIONS);
+		}
+		for (const field of ['productVariantSettings', 'productVariantSetting', 'productVariantSettingCount']) {
+			expect(permissionOfField(field)).toEqual(READ_PERMISSIONS);
 		}
 
-		// Except the writes: the controller overrides the inherited routes only to state the inventory edit
+		// The writes ask for the edit grant alone: the controller overrides the inherited routes only to state the inventory edit
 		// grant (GHSA-v79w-54p2-wmh5), and the fields mirror them.
 		for (const handler of ['create', 'update', 'delete', 'softRemove', 'softRecover']) {
 			expect(Reflect.getMetadata(PERMISSIONS_METADATA, handlerOf(handler) as object)).toEqual([
@@ -522,11 +523,10 @@ describe('ProductVariantSettingResolver — the resource, the route and the guar
 		expect([...guardsOfRoute('getCount'), FeatureFlagGuard].sort()).toEqual([...stated].sort());
 		expect(Reflect.getMetadata('__guards__', handlerOf('getCount') as object)).toBeUndefined();
 
-		// A class-level permission would apply to a handler that states none, so the parity is
-		// asserted over the two readings rather than over the handler alone: neither surface states
-		// one, and the count field states none either.
-		expect(permissionOfRoute('getCount')).toBeUndefined();
-		expect(permissionOfField('productVariantSettingCount')).toBeUndefined();
+		// The class-level permission applies to a handler that states none, so the parity is asserted
+		// over the two readings rather than over the handler alone.
+		expect(permissionOfRoute('getCount')).toEqual(READ_PERMISSIONS);
+		expect(permissionOfField('productVariantSettingCount')).toEqual(READ_PERMISSIONS);
 	});
 
 	it('holds every field of this surface to its own route’s permission', () => {
@@ -550,7 +550,7 @@ describe('ProductVariantSettingResolver — the resource, the route and the guar
 			expect(typeof handlerOf(handler)).toBe('function');
 		}
 
-		// The reads are `undefined` and the writes are the inventory edit grant: a field that stated
+		// The reads are the inventory grants and the writes are the edit grant alone: a field that stated
 		// anything else than its route would be the asymmetry the two-protocol rule forbids.
 		expect(stated).toEqual(expected);
 	});
