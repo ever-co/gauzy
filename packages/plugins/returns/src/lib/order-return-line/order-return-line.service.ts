@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { DeleteResult, FindOptionsWhere, In, Not, SaveOptions } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, In, Not, SaveOptions, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DecimalString, ID } from '@gauzy/contracts';
 import { LegacyFindOneOptions, MultiORMEnum, RequestContext } from '@gauzy/core';
 import {
@@ -21,6 +22,9 @@ import { TypeOrmOrderReturnLineRepository } from './repository/type-orm-order-re
 import { ReturnsCrudService } from '../returns-crud.service';
 /** The return statuses in which its line set may still be written. */
 const EDITABLE_STATUSES: OrderReturnStatus[] = [OrderReturnStatus.OPEN, OrderReturnStatus.REQUESTED];
+
+/** The members of a line that state what is asked back, and of which order. */
+const REQUEST_MEMBERS = ['returnId', 'orderLineId', 'quantity'] as const;
 
 /**
  * What one line of a return holds once a delivery is written, and what it held before it.
@@ -145,13 +149,7 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 	 * @throws BadRequestException when the return is not editable or the request exceeds the ceiling.
 	 */
 	public async replaceLines(returnId: ID, inputs: IOrderReturnLineInput[]): Promise<OrderReturnLine[]> {
-		const orderReturn = await this.readReturn(returnId);
-
-		if (!EDITABLE_STATUSES.includes(orderReturn.status)) {
-			throw new BadRequestException(
-				`The lines of a return in status "${orderReturn.status}" cannot be changed; only an open or requested return can be edited.`
-			);
-		}
+		const orderReturn = await this.readEditableReturn(returnId);
 
 		if (!Array.isArray(inputs) || inputs.length === 0) {
 			throw new BadRequestException('A return needs at least one line.');
@@ -178,6 +176,88 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 
 			throw error;
 		}
+	}
+
+	/**
+	 * Adds one line to a return, under the rules {@link replaceLines} writes a whole set with.
+	 *
+	 * The route is `POST /order-return-lines`. The tenancy is the header's, for the reason `writeLines` states.
+	 *
+	 * @param entity The line to add.
+	 * @returns The created line.
+	 * @throws BadRequestException when the return is not editable or the request exceeds the ceiling.
+	 */
+	public async create(entity: Partial<OrderReturnLine>): Promise<OrderReturnLine> {
+		const orderReturn = await this.readEditableReturn(entity.returnId);
+		const requested = { orderLineId: entity.orderLineId as ID, quantity: entity.quantity as DecimalString };
+
+		await this.assertReturnable(orderReturn.orderId, [requested]);
+
+		return await this.whileMoved(orderReturn.orderId, this.requestMoves([], [requested]), () =>
+			super.create({
+				...entity,
+				quantity: normalizeQuantity(requested.quantity),
+				tenantId: orderReturn.tenantId,
+				organizationId: orderReturn.organizationId
+			})
+		);
+	}
+
+	/**
+	 * Updates one line. A change of what it asks back follows the rules {@link replaceLines} writes a set with.
+	 *
+	 * The route is `PUT /order-return-lines/:id`. A body that leaves the request as it is, the note or the
+	 * receiving location for instance, is written in any status.
+	 *
+	 * @param criteria The line to update, by its identifier or by conditions that name it.
+	 * @param changes The members to change.
+	 * @returns What the platform's update answers.
+	 * @throws BadRequestException when the return is not editable or the request exceeds the ceiling.
+	 */
+	public async update(
+		criteria: string | FindOptionsWhere<OrderReturnLine>,
+		changes: QueryDeepPartialEntity<OrderReturnLine>
+	): Promise<OrderReturnLine | UpdateResult> {
+		const write = () => super.update(criteria, changes);
+		const stated = REQUEST_MEMBERS.filter((member) => changes[member] !== undefined);
+
+		if (!stated.length) {
+			return await write();
+		}
+
+		const id = typeof criteria === 'string' ? criteria : (criteria.id as ID);
+		const line = await this.findLine(id);
+
+		if (!line) {
+			throw new NotFoundException('The return line was not found.');
+		}
+
+		const requested = Object.fromEntries(stated.map((member) => [member, changes[member]]));
+		const edited = { ...line, ...requested } as OrderReturnLine & { orderLineId: ID };
+		const moves = this.requestMoves([line], [edited]);
+		const staysInReturn = edited.returnId === line.returnId;
+
+		if (staysInReturn && !moves.length) {
+			return await write();
+		}
+
+		const source = await this.readEditableReturn(line.returnId);
+		const target = await this.readEditableReturn(edited.returnId);
+
+		await this.assertReturnable(target.orderId, [edited], target.id);
+
+		const landed = (result: OrderReturnLine | UpdateResult) => (result as UpdateResult)?.affected !== 0;
+
+		if (source.orderId === target.orderId) {
+			return await this.whileMoved(target.orderId, moves, write, landed);
+		}
+
+		return await this.whileMoved(
+			source.orderId,
+			this.requestMoves([line], []),
+			() => this.whileMoved(target.orderId, this.requestMoves([], [edited]), write, landed),
+			landed
+		);
 	}
 
 	/**
@@ -969,6 +1049,30 @@ export class OrderReturnLineService extends ReturnsCrudService<OrderReturnLine> 
 
 		if (!orderReturn) {
 			throw new NotFoundException('The return was not found.');
+		}
+
+		return orderReturn;
+	}
+
+	/**
+	 * Reads a return whose line set may still be written.
+	 *
+	 * @param returnId The return to read.
+	 * @returns The return.
+	 * @throws BadRequestException when no return is named, or when it was already decided.
+	 * @throws NotFoundException when it does not exist in this tenant and organization.
+	 */
+	private async readEditableReturn(returnId: ID | null | undefined): Promise<OrderReturn> {
+		if (!returnId) {
+			throw new BadRequestException('A return line must name the return it belongs to.');
+		}
+
+		const orderReturn = await this.readReturn(returnId);
+
+		if (!EDITABLE_STATUSES.includes(orderReturn.status)) {
+			throw new BadRequestException(
+				`The lines of a return in status "${orderReturn.status}" cannot be changed; only an open or requested return can be edited.`
+			);
 		}
 
 		return orderReturn;
