@@ -33,8 +33,11 @@ describe('formatNumber', () => {
 		expect(formatNumber({ prefix, padding }, value)).toBe(expected);
 	});
 
-	it('stays short for a series stored with an absurd number of digits', () => {
-		expect(formatNumber({ prefix: '', padding: 2_000_000_000 }, 7)).toHaveLength(64);
+	it('stays short for a series stored with more digits than it shows, and says that zeros are left out', () => {
+		const shown = '7'.padStart(64, '0');
+		expect(formatNumber({ prefix: 'SO-', padding: 64 }, 7)).toBe(`SO-${shown}`);
+		expect(formatNumber({ prefix: 'SO-', padding: 65 }, 7)).toBe(`SO-…${shown}`);
+		expect(formatNumber({ prefix: 'SO-', padding: 2_000_000_000 }, 7)).toBe(`SO-…${shown}`);
 	});
 });
 

@@ -47,10 +47,14 @@ export function changesOf(series: ISequence, edited: SeriesConfiguration): Serie
 	);
 }
 
-/** A number as the API formats it: the prefix, then the value filled with zeros to the digits of the series. */
+/**
+ * A number as the API formats it: the prefix, then the value filled with zeros to the digits of the series. Where that
+ * is more than {@link DIGITS_MAX}, an ellipsis stands for the zeros left out.
+ */
 export function formatNumber(series: Pick<ISequence, 'prefix' | 'padding'>, value: number): string {
-	const digits = Math.min(Math.max(0, series.padding ?? 0), DIGITS_MAX);
-	return `${series.prefix ?? ''}${String(value).padStart(digits, '0')}`;
+	const digits = Math.max(0, series.padding ?? 0);
+	const omitted = digits > DIGITS_MAX ? '…' : '';
+	return `${series.prefix ?? ''}${omitted}${String(value).padStart(Math.min(digits, DIGITS_MAX), '0')}`;
 }
 
 /** The start of the period a moment falls in. Periods are counted in UTC, as the API counts them. */
