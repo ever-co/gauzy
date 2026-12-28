@@ -56,6 +56,15 @@ describe('PluginBillingService tenant scope', () => {
 		]);
 	});
 
+	it('filters on the amount column', async () => {
+		await service.findBillings({ amountRange: { min: 5, max: 10 } } as any);
+
+		expect(where).toContainEqual([
+			'billing.amount BETWEEN :minAmount AND :maxAmount',
+			{ minAmount: 5, maxAmount: 10 }
+		]);
+	});
+
 	it('sums the billings of a subscription in the caller’s tenant only', async () => {
 		await service.getBillingSummary('subscription-b');
 

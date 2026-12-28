@@ -77,7 +77,7 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 					qb = qb.whereBetween('billing.billingDate', [options.dateRange.start, options.dateRange.end]);
 				}
 				if (options.amountRange) {
-					qb = qb.whereBetween('billing.totalAmount', [options.amountRange.min, options.amountRange.max]);
+					qb = qb.whereBetween('billing.amount', [options.amountRange.min, options.amountRange.max]);
 				}
 
 				return await qb.select('billing.*').orderBy('billing.billingDate', 'desc');
@@ -118,7 +118,7 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 				}
 
 				if (options.amountRange) {
-					queryBuilder.andWhere('billing.totalAmount BETWEEN :minAmount AND :maxAmount', {
+					queryBuilder.andWhere('billing.amount BETWEEN :minAmount AND :maxAmount', {
 						minAmount: options.amountRange.min,
 						maxAmount: options.amountRange.max
 					});
