@@ -179,7 +179,7 @@ export class GoalDetailsComponent extends TranslationBaseComponent implements On
 				this.ownerName = undefined;
 			}
 			// The Goals page reads the owner's user with the objective; the request is only for a goal without it.
-			const user = await goalOwnerUser(goal.ownerEmployee, this.employeeService);
+			const user = goal.ownerEmployee.user ?? (await goalOwnerUser(goal.ownerEmployee, this.employeeService));
 			// Another objective was picked while the owner was read: its own read sets the header.
 			if (this.goal !== goal) {
 				return;

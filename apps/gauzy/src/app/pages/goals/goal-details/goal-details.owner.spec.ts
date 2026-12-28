@@ -23,6 +23,23 @@ describe('GoalDetailsComponent — the owner', () => {
 		expect([component.ownerName, component.src]).toEqual(['Owner', '/owner.png']);
 	});
 
+	it('is shown at once when the objective came with their user', () => {
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const component: any = Object.create(GoalDetailsComponent.prototype);
+		Object.assign(component, {
+			goal: { id: 'g-2', ownerEmployee: { id: 'owner', user: { name: 'Owner', imageUrl: '/owner.png' } } },
+			employeeService: { getEmployeeById: jest.fn() },
+			loadComments: jest.fn(async () => true),
+			ownerName: 'The last owner',
+			initialized: true
+		});
+
+		component.ngOnChanges({ goal: { previousValue: { id: 'g-2' }, firstChange: false } });
+
+		expect([component.ownerName, component.src]).toEqual(['Owner', '/owner.png']);
+		expect(component.employeeService.getEmployeeById).not.toHaveBeenCalled();
+	});
+
 	it('is left empty, not named after the caller, when the API answers the caller instead', async () => {
 		const component = await open({ id: 'caller', user: { name: 'Caller', imageUrl: '/caller.png' } });
 
