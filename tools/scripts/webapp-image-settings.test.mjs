@@ -7,7 +7,7 @@
  * This holds every placeholder to its line, and reads the generated settings back as the app does: with the image's
  * own defaults and with variables set.
  *
- * Needs `sed` (as the image has). Run from the repository root:
+ * Needs `sh` and `sed` (as the image has). Run from the repository root:
  * `node --test tools/scripts/webapp-image-settings.test.mjs`
  */
 import { test } from 'node:test';
@@ -25,6 +25,8 @@ const CONFIGURE = read('.scripts', 'configure.ts');
 const ENV = read('.scripts', 'env.ts');
 const DOCKERFILE = read('.deploy', 'webapp', 'Dockerfile');
 const REPLACEMENTS = read('.deploy', 'webapp', 'replacements.sed');
+
+const ENTRYPOINTS = ['entrypoint.prod.sh', 'entrypoint.compose.sh'];
 
 /** The placeholders `configure.ts` writes into the bundles, without their `DOCKER_` prefix. */
 const PLACEHOLDERS = [...new Set([...CONFIGURE.matchAll(/'DOCKER_([A-Z0-9_]+)'/g)].map(([, name]) => name))];
@@ -69,11 +71,26 @@ function generatedForTheImage() {
 	return stripTypeScriptTypes(source).replace(/export const environment\s*=/, 'globalThis.environment =');
 }
 
+/** The coordinates of `container` as the entrypoint hands them to envsubst: all it does before that, run by sh. */
+function coordinates(entrypoint, container, dir) {
+	const [before, after] = read('.deploy', 'webapp', entrypoint).split('\nenvsubst < replacements.sed');
+	assert.ok(after, `${entrypoint} substitutes the settings`);
+	const script = join(dir, 'before.sh');
+	writeFileSync(script, `${before}\nprintf '%s|%s' "$DEFAULT_LATITUDE" "$DEFAULT_LONGITUDE"\n`);
+	const { DEFAULT_LATITUDE, DEFAULT_LONGITUDE } = container;
+	const env = { ...process.env, DEFAULT_LATITUDE, DEFAULT_LONGITUDE };
+	// The entrypoints trace themselves (`set -x`): that goes to stderr, which is kept off the report.
+	const output = execFileSync('sh', [script], { env, encoding: 'utf8', stdio: 'pipe' });
+	const [latitude, longitude] = output.split('|');
+	return { DEFAULT_LATITUDE: latitude, DEFAULT_LONGITUDE: longitude };
+}
+
 /** The settings the app reads in a container started with `variables` on top of the image's own. */
-function settings(variables = {}) {
+function settings(variables = {}, entrypoint = ENTRYPOINTS[0]) {
 	const container = { ...IMAGE_DEFAULTS, ...variables };
 	const dir = mkdtempSync(join(tmpdir(), 'webapp-image-settings-'));
 	try {
+		Object.assign(container, coordinates(entrypoint, container, dir));
 		// envsubst: each variable goes in as it is, and one that is not set leaves nothing.
 		const values = REPLACEMENTS.replace(/\$([A-Z0-9_]+)/g, (_, name) => container[name] ?? '');
 		writeFileSync(join(dir, 'values.sed'), values);
@@ -115,18 +132,24 @@ test('a container started without variables keeps the defaults of the build', ()
 	assert.equal(DEFAULT_LONGITUDE, Number(buildDefault('DEFAULT_LONGITUDE')));
 });
 
-test('the cookie domain and the map center are the ones the container was started with', () => {
-	const read = settings({ COOKIE_DOMAIN: '.example.com', DEFAULT_LATITUDE: '-33.8688', DEFAULT_LONGITUDE: '0' });
-	assert.equal(read.COOKIE_DOMAIN, '.example.com');
-	assert.equal(read.DEFAULT_LATITUDE, -33.8688);
-	assert.equal(read.DEFAULT_LONGITUDE, 0);
-});
+for (const entrypoint of ENTRYPOINTS) {
+	test(`${entrypoint}: the cookie domain and the map center are the ones the container was started with`, () => {
+		const read = settings(
+			{ COOKIE_DOMAIN: '.example.com', DEFAULT_LATITUDE: '-33.8688', DEFAULT_LONGITUDE: '0' },
+			entrypoint
+		);
+		assert.equal(read.COOKIE_DOMAIN, '.example.com');
+		assert.equal(read.DEFAULT_LATITUDE, -33.8688);
+		assert.equal(read.DEFAULT_LONGITUDE, 0);
+	});
 
-// `.env.docker` lists both with no value, and a map cannot be drawn around NaN.
-test('an empty or malformed coordinate keeps the map center of the build', () => {
-	for (const value of ['', ' ', 'east', '42,6459136']) {
-		const read = settings({ DEFAULT_LATITUDE: value, DEFAULT_LONGITUDE: value });
-		assert.equal(read.DEFAULT_LATITUDE, Number(buildDefault('DEFAULT_LATITUDE')), `latitude "${value}"`);
-		assert.equal(read.DEFAULT_LONGITUDE, Number(buildDefault('DEFAULT_LONGITUDE')), `longitude "${value}"`);
-	}
-});
+	// `.env.docker` lists both with no value, and a map cannot be drawn around NaN. Quotes would end the JS string the
+	// value lands in, and with it the bundle.
+	test(`${entrypoint}: an empty or malformed coordinate keeps the map center of the build`, () => {
+		for (const value of ['', ' ', 'east', '42,6459136', '4.2.6', `42 38'45.3"N`, 'a#b\\']) {
+			const read = settings({ DEFAULT_LATITUDE: value, DEFAULT_LONGITUDE: value }, entrypoint);
+			assert.equal(read.DEFAULT_LATITUDE, Number(buildDefault('DEFAULT_LATITUDE')), `latitude "${value}"`);
+			assert.equal(read.DEFAULT_LONGITUDE, Number(buildDefault('DEFAULT_LONGITUDE')), `longitude "${value}"`);
+		}
+	});
+}
