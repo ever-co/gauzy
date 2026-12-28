@@ -62,6 +62,17 @@ describe('NpmDownloadStrategy', () => {
 		]);
 	});
 
+	it('downloads a tarball hosted elsewhere without the token of the registry', async () => {
+		serve({ tarball: 'https://files.test/demo-plugin-1.0.0.tgz' });
+
+		await expect(install()).resolves.toMatchObject({ metadata: { name: 'demo' } });
+
+		expect(requests).toEqual([
+			{ url: 'https://registry.test/demo-plugin', authorization: 'Bearer registry-token' },
+			{ url: 'https://files.test/demo-plugin-1.0.0.tgz', authorization: undefined }
+		]);
+	});
+
 	it('refuses a tarball that is not the one its registry describes, and extracts nothing', async () => {
 		serve({
 			tarball: 'https://registry.test/demo-plugin/-/demo-plugin-1.0.0.tgz',

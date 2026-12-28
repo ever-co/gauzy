@@ -73,8 +73,14 @@ export class NpmDownloadStrategy implements IPluginDownloadStrategy {
 			// Get the URL to the tarball
 			const { tarball: tarballUrl, integrity } = this.getDist(packageInfo, version);
 			logger.info(`Tarball URL: ${tarballUrl}`);
+			// The token was given for the registry: a tarball hosted elsewhere is downloaded without it.
+			const isOnRegistry = new URL(tarballUrl).origin === new URL(registryUrl).origin;
+			let tarballOptions: https.RequestOptions = {};
+			if (isOnRegistry) {
+				tarballOptions = options;
+			}
 			// Instantiate tarball utility.
-			const tgzUtil = new TarballUtil(options);
+			const tgzUtil = new TarballUtil(tarballOptions);
 			// Download and extract the tarball files
 			return await tgzUtil.downloadAndExtract(tarballUrl, pluginPath, integrity);
 		} catch (error) {
