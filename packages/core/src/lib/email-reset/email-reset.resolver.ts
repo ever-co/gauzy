@@ -1,5 +1,6 @@
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Throttle } from '@nestjs/throttler';
 import { ID as Id, LanguagesEnum, PermissionsEnum } from '@gauzy/contracts';
 import {
 	ConnectionFilter,
@@ -97,6 +98,7 @@ export class EmailResetResolver {
 	 * an error would tell a caller something the REST route does not.
 	 */
 	@Mutation('requestEmailReset')
+	@Throttle({ default: { limit: 3, ttl: 60000 } })
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async requestEmailReset(
 		@Args('input') input: IRequestEmailResetInput
@@ -119,6 +121,7 @@ export class EmailResetResolver {
 	 * The answer is the same acknowledgement, produced by the same `finally`.
 	 */
 	@Mutation('verifyEmailReset')
+	@Throttle({ default: { limit: 5, ttl: 60000 } })
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async verifyEmailReset(@Args('input') input: IVerifyEmailResetInput): Promise<IEmailResetOutcome> {
 		const request = { code: input.code } as VerifyEmailResetRequestDTO;
