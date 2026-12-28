@@ -5723,6 +5723,7 @@
 		"ORGANIZATION_STRUCTURE": "Organisationsstruktur",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
+		"AUTOMATIONS": "Automatisierungen",
 		"MULTI-CURRENCY_PRICING": "Preise in mehreren Währungen",
 		"MULTI-REGION_PRICING": "Preise in mehreren Regionen",
 		"MULTI-LOCATION_ALLOCATION": "Zuteilung über mehrere Standorte",
@@ -5916,6 +5917,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rollenbündel, Zugriffsprofile, Feldregeln, Freigaben, Benutzertypen, Anmelde- und Schlüsselrichtlinien und das Prüfprotokoll."
+		},
+		"AUTOMATIONS": {
+			"REMINDERS_PEOPLE_SET_FOR_THEMSELVES_AND_FOR_OTHERS_ON_THEIR_OWN_OR_ABOUT_A_RECORD.": "Erinnerungen, die Personen für sich und für andere einrichten, eigenständig oder zu einem Datensatz."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Mehr als eine Währung pro Kanal: Nutzung von Wechselkursen, Währungsüberschreibungen und Devisenumrechnung."

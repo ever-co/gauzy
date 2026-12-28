@@ -103,7 +103,7 @@
   employee notification as today; a declared category is listed without this plugin;
   `packages/core/src/lib/database/employee-notification-category-migration.spec.ts` on SQLite: up twice, existing rows
   keep a null category and read unchanged. (PR #12238, 4499515aba; changed 2026-11-29: the index is its own migration `1791000032310`, built concurrently outside a transaction on PostgreSQL; the next free `EmployeeNotificationTypeEnum` values are 15 to 17, since 13 and 14 are taken)
-- [ ] **T60**. Generic reminders core: reminder service and routes `/api/reminders` (`ta/reminders/reminder.service.ts`,
+- [x] **T60**. Generic reminders core: reminder service and routes `/api/reminders` (`ta/reminders/reminder.service.ts`,
   `ta/reminders/reminder.controller.ts`), the `REMINDERS` port (`schedule`,
   `cancel` by source key prefix) bound in `apps/api/src/plugin-composition.ts` (also as `WORKFLOW_REMINDERS`) and the
   `automations.reminders` job (`ta/reminders/reminders.scheduler.ts`) over the `reminder` table of T5; the table,
@@ -119,7 +119,12 @@
   delivered within a minute; cancelled with the record; a feature's reminder scheduled twice
   with one source key exists once; with the feature off another feature's reminder is still scheduled and delivered
   through the port and `GET /api/reminders` answers `404`; with both deployment switches off the `reminder` table is
-  created, another feature's reminder is scheduled and delivered, and `/api/reminders` answers `404`.
+  created, another feature's reminder is scheduled and delivered, and `/api/reminders` answers `404`. (PR #12548. Built with its
+  tables: the `reminder.model.ts` and `recognition.model.ts` contracts of T1, and `Reminder`, `RecognitionEntry` and
+  migration `1791000032130` of T5; the rest of T1 and T5 is open. The API lists `RemindersPlugin`; the worker lists
+  `RemindersSchedulePlugin`, its schedule half, since the notice is filed by what the API hosts. `FEATURE_AUTOMATIONS`
+  and its catalogue row (seed `1791000032140`) came with the routes, the rest of T2 is open. A reminder reaches people
+  with an active employee record, and is filed as a broadcast notice until T6 adds its own kind)
 
 ## Phase 2 — Services, endpoints, events
 

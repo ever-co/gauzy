@@ -37,6 +37,7 @@ jest.mock('@gauzy/plugin-email-provider-ses', () => ({ EmailProviderSesPlugin: c
 // Task automations: their real switch, a stub class (the worker hosts the schedule half only).
 jest.mock('@gauzy/plugin-task-automations', () => ({
 	TaskAutomationsSchedulePlugin: class TaskAutomationsSchedulePlugin {},
+	RemindersSchedulePlugin: class RemindersSchedulePlugin {},
 	isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
 		.isTaskAutomationsEnabled
 }));
@@ -252,8 +253,9 @@ describe('worker plugins', () => {
 			}
 		}
 
-		const hasSchedule = (list: unknown[]) =>
-			list.some((plugin) => (plugin as { name?: string })?.name === 'TaskAutomationsSchedulePlugin');
+		const countOf = (list: unknown[], name: string) =>
+			list.filter((plugin) => (plugin as { name?: string })?.name === name).length;
+		const hasSchedule = (list: unknown[]) => countOf(list, 'TaskAutomationsSchedulePlugin') > 0;
 
 		it.each([
 			['unset (the default)', undefined, false],
@@ -262,6 +264,14 @@ describe('worker plugins', () => {
 			['TRUE', 'TRUE', false]
 		])('%s: hosted %s', (_name, value, hosted) => {
 			expect(hasSchedule(listWith(value))).toBe(hosted);
+		});
+
+		it.each([
+			['unset (the default)', undefined],
+			['false', 'false'],
+			['true', 'true']
+		])("%s: the reminders' schedule is hosted once, whatever the switch says", (_name, value) => {
+			expect(countOf(listWith(value), 'RemindersSchedulePlugin')).toBe(1);
 		});
 	});
 });

@@ -1,5 +1,10 @@
 import { Global, Module } from '@nestjs/common';
-import { PaymentInstrumentEligibilityService, PaymentInstrumentModule } from '@gauzy/core';
+import {
+	PaymentInstrumentEligibilityService,
+	PaymentInstrumentModule,
+	REMINDERS,
+	WORKFLOW_REMINDERS
+} from '@gauzy/core';
 import {
 	CART_PRICE_RESOLUTION,
 	CART_PROMOTION_EVALUATION,
@@ -68,6 +73,7 @@ import {
 	SUBSCRIPTION_ORDER_GATEWAY,
 	SUBSCRIPTION_PRICING
 } from '@gauzy/plugin-subscription';
+import { RemindersModule, ReminderService } from '@gauzy/plugin-task-automations';
 import { TaxCategoryService, TaxModule, TaxRateService } from '@gauzy/plugin-tax';
 import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-warehouse';
 
@@ -142,7 +148,10 @@ import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-war
 		TaxModule,
 		// What a promotion takes off a cart is the promotion package's evaluation — its rules, stacking
 		// and budgets — and never an amount the cart was handed (R3-07).
-		PromotionModule
+		PromotionModule,
+		// Reminding a person at a time is one service over one table, and its module exports it. Every installation has
+		// it, whatever the deployment switches of the package say.
+		RemindersModule
 	],
 	providers: [
 		// The payment package reports what a succeeded refund paid back per line; the order package is
@@ -244,7 +253,12 @@ import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-war
 		{ provide: ORDER_INVOICING, useExisting: OrderInvoicingAdapter },
 		// A buyer's order is held for a staff member's approval by the platform's own approval machinery: the
 		// order package files the request against the order, and the core approval service owns the row.
-		{ provide: ORDER_APPROVAL, useExisting: OrderApprovalAdapter }
+		{ provide: ORDER_APPROVAL, useExisting: OrderApprovalAdapter },
+		// Any feature reminds people through the platform's reminders: it states whom, when and its own key for the
+		// reminder, and neither keeps a schedule nor sends a notice of its own.
+		{ provide: REMINDERS, useExisting: ReminderService },
+		// The same reminders, under the token the automation flows ask by.
+		{ provide: WORKFLOW_REMINDERS, useExisting: ReminderService }
 	],
 	exports: [
 		PAYMENT_ORDER_LINE_REFUND,
@@ -274,7 +288,9 @@ import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-war
 		ORDER_APPROVAL,
 		PAYMENT_ORDER_LEDGER,
 		ORDER_CHECKOUT_PAYMENTS,
-		ORDER_PROMOTION_USAGE
+		ORDER_PROMOTION_USAGE,
+		REMINDERS,
+		WORKFLOW_REMINDERS
 	]
 })
 export class PluginCompositionModule {}

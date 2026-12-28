@@ -321,6 +321,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		status: 'info',
 		icon: 'shield-outline',
 		defaultEnabled: false
+	},
+	{
+		name: 'Automations',
+		code: 'FEATURE_AUTOMATIONS',
+		description: 'Reminders people set for themselves and for others, on their own or about a record.',
+		image: null,
+		link: 'settings/features',
+		status: 'info',
+		icon: 'flash-outline',
+		defaultEnabled: false
 	}
 ];
 
@@ -554,7 +564,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 46 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

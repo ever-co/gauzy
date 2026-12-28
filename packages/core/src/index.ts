@@ -559,6 +559,11 @@ export * from './lib/api';
  */
 export * from './lib/record-type';
 /**
+ * The tokens a feature schedules reminders for people through. Exported because the features that remind and the package
+ * that keeps the reminders are separate plugins: the token is all they share.
+ */
+export * from './lib/reminder';
+/**
  * The kernel capabilities every domain builds on: exact money arithmetic, the generic rule engine,
  * the money-adjustment and tax ledgers, document numbering, the retry-safe request store, the
  * transactional outbox, the durable-operation runtime, outbound delivery, and platform search.

@@ -54,6 +54,7 @@ class InboxPlugin {}
 class RealtimePlugin {}
 class ChatPlugin {}
 class TaskAutomationsPlugin {}
+class RemindersPlugin {}
 class ReportBuilderPlugin {}
 class IntegrationHubPlugin {}
 class AdvancedAccessPlugin {}
@@ -154,6 +155,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			}));
 			jest.doMock('@gauzy/plugin-task-automations', () => ({
 				TaskAutomationsPlugin,
+				RemindersPlugin,
 				isTaskAutomationsEnabled: jest.requireActual('../../../packages/plugins/task-automations/src/lib/task-automations-enabled')
 					.isTaskAutomationsEnabled
 			}));
@@ -634,6 +636,17 @@ describe('API plugin list: administration console', () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+describe('API plugin list: reminders', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with task automations switched off', { GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }],
+		['with task automations switched on', { GAUZY_TASK_AUTOMATIONS_ENABLED: 'true' }]
+	])('are loaded once %s, so every feature can rely on them', (_name, env) => {
+		const plugins = loadPlugins({ GAUZY_TASK_AUTOMATIONS_ENABLED: undefined, ...env });
+		expect(plugins.filter((plugin) => plugin === RemindersPlugin)).toHaveLength(1);
 	});
 });
 

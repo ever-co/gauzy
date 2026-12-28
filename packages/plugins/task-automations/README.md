@@ -8,8 +8,9 @@ Spec, plan and tasks: [`docs/specs/features/task-automations`](../../../docs/spe
 
 ## Switch
 
-Off unless `GAUZY_TASK_AUTOMATIONS_ENABLED=true` (exactly), on the API and the worker alike. Off, nothing is loaded:
-no route, no GraphQL field, no table, no outbox row, no schedule, no role grant.
+Off unless `GAUZY_TASK_AUTOMATIONS_ENABLED=true` (exactly), on the API and the worker alike. Off, nothing of the rules
+is loaded: no route, no GraphQL field, no table, no outbox row, no schedule, no role grant. The platform's reminders
+(see "Reminders" below) are loaded on every installation, whatever the switch says.
 
 ## What it does
 
@@ -72,6 +73,51 @@ integration when the organization connected that repository's installation.
 The worker hosts `TaskAutomationsSchedulePlugin` (the due-date schedule only); the API hosts `TaskAutomationsPlugin`
 (everything else, including the consumer of the schedule's queue). Without a queue root the API sweeps on its own timer;
 with one (`REDIS_ENABLED=true`) the sweep comes from the worker's schedule, so keep the worker's scheduler on.
+
+## Reminders
+
+`RemindersPlugin` (API) and `RemindersSchedulePlugin` (worker) are listed on every installation. They own the `reminder`
+table, the service behind the `REMINDERS` port and the every-minute `automations.reminders` job. With nothing scheduled
+they change nothing.
+
+A feature reminds people through the port, and keeps no schedule of its own:
+
+```ts
+import { IReminderScheduler } from '@gauzy/contracts';
+import { REMINDERS } from '@gauzy/core';
+
+constructor(@Optional() @Inject(REMINDERS) private readonly reminders?: IReminderScheduler) {}
+
+await this.reminders?.schedule({
+	recipient: { employeeId },
+	record: { recordType: 'OrganizationContact', recordId },
+	remindAt,
+	title: 'Contract ends in 30 days',
+	category: 'reminder',
+	sourceKey: `contract:${id}:renewal:30`
+});
+await this.reminders?.cancel(`contract:${id}:`);
+```
+
+- **One reminder per `sourceKey`** of a tenant. Asking again for the same time and person changes nothing but the text of
+  a reminder that still waits, so a snooze and a dismissal stay; another time or person sets it again, sent or not.
+- **`cancel(prefix)`** cancels the waiting reminders whose key starts with the prefix. A reminder is also cancelled when
+  its record was deleted, or its recipient has no active employee record any more, by the time it is due. A record is
+  looked up through the record type registry: a feature whose record type is not registered there, or is registered
+  without an entity the API loads, cancels its reminders itself when it deletes the record.
+- Outside a request (a job, a consumer) state `tenantId` and `organizationId`.
+- `category` is one the feature declared with `registerNotificationCategories`, or `reminder`.
+
+**Delivery**: every minute the worker's schedule queues a sweep and the API runs it (without a queue root the API sweeps
+on a timer of its own). Each due reminder is taken up by one sweep and sent once through the platform's notification
+dispatcher, so through the recipient's preferences. One that could not be sent is tried again five minutes later; the
+API logs `Reminder <id> was not delivered`, or `The notice of reminder <id> was not filed` when the dispatcher reported
+the failure itself.
+
+**A person's own reminders**: `GET`, `POST /api/reminders` and `GET`, `PATCH`, `DELETE /api/reminders/:id` list, set,
+snooze or change, and dismiss them. The routes come with the task automations and answer `404` until the tenant switches
+`FEATURE_AUTOMATIONS` on (Settings > Features; off by default). `remindAt` states its time zone (`Z` or an offset). A
+reminder for a colleague is about a record its author may edit, and its notice names the author as the sender.
 
 ## API
 

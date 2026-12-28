@@ -40,6 +40,8 @@ jest.mock('@gauzy/core', () => {
 		constructor(public readonly input: unknown) {}
 	}
 	return {
+		// The migrations' own helpers: they work on the query runner alone.
+		...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'),
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -262,7 +264,13 @@ const taskSchema = new EntitySchema({
 
 /** The platform tables the migrations reference or seed, and the rows the cases use. */
 async function createCoreFixture(dataSource: DataSource): Promise<void> {
-	await dataSource.query(`CREATE TABLE "tenant" ("id" varchar PRIMARY KEY NOT NULL)`);
+	await dataSource.query(`CREATE TABLE "tenant" ("id" varchar PRIMARY KEY NOT NULL, "deletedAt" datetime)`);
+	await dataSource.query(
+		`CREATE TABLE "feature" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar, "code" varchar, "description" varchar, "image" varchar, "link" varchar, "status" varchar, "icon" varchar)`
+	);
+	await dataSource.query(
+		`CREATE TABLE "feature_organization" ("id" varchar PRIMARY KEY NOT NULL, "deletedAt" datetime, "tenantId" varchar, "organizationId" varchar, "featureId" varchar NOT NULL, "isEnabled" boolean NOT NULL DEFAULT (1))`
+	);
 	await dataSource.query(`CREATE TABLE "organization" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar)`);
 	await dataSource.query(
 		`CREATE TABLE "role" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar, "name" varchar, "deletedAt" datetime)`

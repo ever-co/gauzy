@@ -2,13 +2,15 @@ import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { EventOutboxModule, RolePermissionModule } from '@gauzy/core';
+import { EventOutboxModule, FeatureModule, RolePermissionModule } from '@gauzy/core';
 import { isSchedulerQueueRootEnabled, SchedulerModule } from '@gauzy/scheduler';
 import { TASK_AUTOMATION_ENTITIES } from './entities';
 import { TaskAutomationChangeCapture } from './events/task-automation-change.capture';
 import { TaskAutomationEventConsumer } from './events/task-automation-event.consumer';
 import { TaskAutomationLinkClosedCapture } from './events/task-automation-link-closed.capture';
 import { TaskAutomationResolver } from './graphql/task-automation.resolver';
+import { ReminderController } from './reminders/reminder.controller';
+import { RemindersModule } from './reminders/reminders.module';
 import { TaskAutomationDueSweepScheduler } from './schedule/task-automation-due-sweep.scheduler';
 import { TaskAutomationDueSweepService } from './schedule/task-automation-due-sweep.service';
 import { TaskAutomationDueSweepTimer, TaskAutomationDueSweepWorker } from './schedule/task-automation-due-sweep.worker';
@@ -29,7 +31,9 @@ import { TASK_AUTOMATION_MAINTENANCE_QUEUE_NAME } from './task-automation.consta
  * outbox), the closed-link capture (CQRS `TaskLinkClosedEvent` → outbox, once per task and link), the outbox consumer
  * that runs the rules, and the due-date sweep. Without a queue root the API sweeps on a
  * timer of its own (`TaskAutomationDueSweepTimer`); with one, the worker's schedule asks and
- * `TaskAutomationsMaintenanceModule` runs it.
+ * `TaskAutomationsMaintenanceModule` runs it. It also brings the routes of the platform's reminders
+ * (`/api/reminders`, behind `FEATURE_AUTOMATIONS`), whose table, service and sweep every installation has
+ * (`RemindersModule`).
  */
 @Module({
 	imports: [
@@ -41,9 +45,12 @@ import { TASK_AUTOMATION_MAINTENANCE_QUEUE_NAME } from './task-automation.consta
 		CqrsModule,
 		// The outbox the capture appends to and the registry the consumer registers with (the same instances as the
 		// platform's: Nest builds one module per class).
-		EventOutboxModule
+		EventOutboxModule,
+		// The feature guard of the reminder routes, and the reminders themselves, which every installation has.
+		FeatureModule,
+		RemindersModule
 	],
-	controllers: [TaskAutomationController],
+	controllers: [TaskAutomationController, ReminderController],
 	providers: [
 		TaskAutomationRuleService,
 		TaskAutomationTaskReader,
