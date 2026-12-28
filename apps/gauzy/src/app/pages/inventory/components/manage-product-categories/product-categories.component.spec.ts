@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NbDialogService } from '@nebular/theme';
 import { NgxPermissionsService } from 'ngx-permissions';
-import { BehaviorSubject, delay, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, delay, Observable, of, Subject, throwError } from 'rxjs';
 import { ComponentLayoutStyleEnum } from '@gauzy/contracts';
 import { ProductCategoryService, Store, ToastrService } from '@gauzy/ui-core/core';
 import { ProductCategoryMutationComponent } from '@gauzy/ui-core/shared';
@@ -148,6 +148,19 @@ describe('ProductCategoriesComponent', () => {
 				['Kitchen', 'For the kitchen', '', '2']
 			]);
 			expect(toasts.danger).toHaveBeenCalledTimes(1);
+		});
+
+		it('keeps the names of the parents when an older read of them ends later', async () => {
+			const { categories, rows, settle, store } = await open(ON);
+			const late = new Subject<object>();
+			categories.getAllTranslated.mockReturnValueOnce(late);
+			for (const id of ['org-2', 'org-1']) {
+				store.selectedOrganization$.next({ id, tenantId: 'tenant-1' });
+				await settle();
+			}
+			late.next({ items: [], total: 0 });
+			await settle();
+			expect(rows()[0]).toEqual(['Mugs', 'To drink from', 'Kitchen', '7']);
 		});
 
 		it('adds and edits in the dialog with the place, the image and every language', async () => {

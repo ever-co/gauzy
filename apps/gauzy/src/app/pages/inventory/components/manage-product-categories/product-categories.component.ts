@@ -382,13 +382,15 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
-		// The names of the organization before are not for this one, and the table is shown without them too.
-		this.categoryNames = new Map();
+		// The names of the organization before are not for this one, and the table is shown without them too. Each read
+		// fills its own map, so one that ends late does not replace the names of a newer one.
+		const names = new Map<ID, string>();
+		this.categoryNames = names;
 		try {
 			const { items } = await firstValueFrom(
 				this.productCategoryService.getAllTranslated({ organizationId, tenantId })
 			);
-			this.categoryNames = new Map(items.map((category) => [category.id, categoryName(category)]));
+			items.forEach((category) => names.set(category.id, categoryName(category)));
 		} catch (error) {
 			this.toastrService.danger(error);
 		}
