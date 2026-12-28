@@ -46,7 +46,7 @@ const IMAGE_DEFAULTS = Object.fromEntries(
 
 /** The default `env.ts` gives `name`: what a build without that variable compiles in. */
 function buildDefault(name) {
-	const [, value] = ENV.match(new RegExp(`^\\t\\t${name}: \\w+\\(\\{ default: '?([^' ]*)'? \\}\\)`, 'm')) ?? [];
+	const [, value] = ENV.match(new RegExp(`^\\s*${name}: \\w+\\(\\{\\s*default: '?([^'\\s]*)'?\\s*\\}\\)`, 'm')) ?? [];
 	assert.ok(value !== undefined, `env.ts has a default for ${name}`);
 	return value;
 }
