@@ -109,7 +109,7 @@ export class WebhookService {
 			);
 			this.logger.log(`Timer ${eventType} event sent to Make.com webhook for tenant ${tenantId}`);
 		} catch (error) {
-			this.logger.error(`Failed to emit timer ${eventType} event to Make.com:`, error);
+			this.logger.error(`Failed to emit timer ${eventType} event to Make.com: ${error?.message}`);
 		}
 	}
 }
