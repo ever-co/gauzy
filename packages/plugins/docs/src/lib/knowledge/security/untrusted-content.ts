@@ -48,14 +48,49 @@ const ZERO_WIDTH_AND_BIDI_CHARS = new RegExp(
  * Known chat-template control sequences stripped from document content before it enters
  * any prompt or tool result (`[INST]`, `<<SYS>>`, `<|im_start|>`, `<|system|>` and family).
  * The `<|…|>` rule is deliberately generic — the special-token vocabulary is per-model and
- * an allowlist of known names would go stale.
+ * an allowlist of known names would go stale. Each one is matched at the end of what was kept so far.
  */
-const CHAT_TEMPLATE_MARKERS: RegExp[] = [
-	/<\|[^|>]{0,64}\|>/g, // model special-token spans: <|im_start|>, <|system|>, <|eot_id|>, …
-	/\[\/?INST\]/gi,
-	/<<\/?SYS>>/gi,
-	/<\/?s>/g // sentence-piece BOS/EOS
-];
+const MARKERS_BY_LAST_CHARACTER: ReadonlyMap<string, readonly RegExp[]> = new Map([
+	[
+		'>',
+		[
+			/<\|[^|>]{0,64}\|>$/, // model special-token spans: <|im_start|>, <|system|>, <|eot_id|>, …
+			/<<\/?SYS>>$/i,
+			/<\/?s>$/ // sentence-piece BOS/EOS
+		]
+	],
+	[']', [/\[\/?INST\]$/i]]
+]);
+
+/** The length of the longest marker: 64 characters between `<|` and `|>`. */
+const MAX_MARKER_LENGTH = 68;
+
+/**
+ * Removes the markers in one pass over the text. A marker is looked for at the end of what was kept, so one that
+ * only comes together when another inside it is removed is found too.
+ */
+function removeMarkers(text: string): string {
+	const kept = Buffer.allocUnsafe(text.length * 2);
+	let length = 0;
+
+	for (let index = 0; index < text.length; index++) {
+		length = kept.writeUInt16LE(text.charCodeAt(index), length);
+
+		const patterns = MARKERS_BY_LAST_CHARACTER.get(text[index]);
+		if (!patterns) {
+			continue;
+		}
+
+		const start = Math.max(0, length - MAX_MARKER_LENGTH * 2);
+		const end = kept.toString('utf16le', start, length);
+		const pattern = patterns.find((candidate) => candidate.test(end));
+		if (pattern) {
+			length -= pattern.exec(end)[0].length * 2;
+		}
+	}
+
+	return kept.toString('utf16le', 0, length);
+}
 
 /** `system:` / `assistant:` / `tool:` role prefixes at the very top of a block. */
 const LEADING_ROLE_NAMES = ['system', 'assistant', 'tool'] as const;
@@ -136,17 +171,14 @@ function stripLeadingRoleLines(text: string): string {
 /**
  * The single neutralizer: strips chat-template control markers, C0/C1 control characters
  * (except `\n`/`\t`), zero-width/bidi characters, and leading fake role lines from
- * untrusted document content.
+ * untrusted document content. The invisible characters go first: one of them inside a marker would hide it.
  *
  * @param content Raw untrusted text.
  * @returns The neutralized text.
  */
 export function stripChatTemplateMarkers(content: string): string {
-	const withoutMarkers = CHAT_TEMPLATE_MARKERS.reduce(
-		(text, marker) => text.replace(marker, ''),
-		content ?? ''
-	);
-	return stripLeadingRoleLines(withoutMarkers.replace(CONTROL_CHARS, '').replace(ZERO_WIDTH_AND_BIDI_CHARS, ''));
+	const visible = (content ?? '').replace(CONTROL_CHARS, '').replace(ZERO_WIDTH_AND_BIDI_CHARS, '');
+	return stripLeadingRoleLines(removeMarkers(visible));
 }
 
 /**
