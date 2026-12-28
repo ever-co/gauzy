@@ -43,6 +43,7 @@ import {
 } from '../../entitlement.types';
 import { buildConnection, IPageSelection, resolvePageWindow } from '../pagination';
 import { toUserError } from '../wire';
+import { LICENCE_KEY_ANSWER_FIELDS } from '../../entitlement-key/licence-key';
 
 /** The filter the connection fields accept. */
 interface IEntitlementFilter {
@@ -204,7 +205,12 @@ export class EntitlementResolver {
 	 * @returns The payload, carrying the right and — once — the plaintext of any key it issued.
 	 */
 	@Permissions(EntitlementPermissions.ENTITLEMENTS_GRANT)
-	@Idempotent({ scope: 'entitlement.create', required: false, resourceType: 'entitlement' })
+	@Idempotent({
+		scope: 'entitlement.create',
+		required: false,
+		resourceType: 'entitlement',
+		secretFields: LICENCE_KEY_ANSWER_FIELDS
+	})
 	@Versioned({ resource: EntitlementService, required: false })
 	@Mutation('grantEntitlement')
 	async grantEntitlement(@Args('input') input: IEntitlementGrantInput) {

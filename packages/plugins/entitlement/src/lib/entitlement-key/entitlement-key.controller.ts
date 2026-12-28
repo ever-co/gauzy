@@ -37,6 +37,7 @@ import { EntitlementPermissions } from '../entitlement.permissions';
 import { IEntitlementKeyReissueResult } from '../entitlement.types';
 import { AssignEntitlementKeyDTO, ReissueEntitlementKeyDTO, RevokeEntitlementKeyDTO } from './dto';
 import { CreateEntitlementKeyDTO } from './dto/entitlement-key.dto';
+import { LICENCE_KEY_ANSWER_FIELDS } from './licence-key';
 
 /**
  * Licence keys.
@@ -73,7 +74,12 @@ export class EntitlementKeyController extends CrudController<EntitlementKey> {
 	@ApiResponse({ status: HttpStatus.CREATED, description: 'The key was issued.' })
 	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'The right cannot carry a key.' })
 	@Permissions(EntitlementPermissions.ENTITLEMENTS_GRANT)
-	@Idempotent({ scope: 'entitlement_key.issue', required: false, resourceType: 'entitlement_key' })
+	@Idempotent({
+		scope: 'entitlement_key.issue',
+		required: false,
+		resourceType: 'entitlement_key',
+		secretFields: LICENCE_KEY_ANSWER_FIELDS
+	})
 	@HttpCode(HttpStatus.CREATED)
 	@Post()
 	@UseValidationPipe({ transform: true, whitelist: true })
