@@ -381,6 +381,15 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
+	 * Whether the third-party app an access token was issued to is still registered and active.
+	 *
+	 * @param clientId The public id the token names.
+	 */
+	public async isOAuthAppActive(clientId: string): Promise<boolean> {
+		return await this.oauthClientService.isClientActive(clientId);
+	}
+
+	/**
 	 * Resolve an OAuth client by its public `clientId` from the
 	 * `oauth_clients` registry. Throws `NotFoundException` (mapped to
 	 * `400 invalid_client` by the controller) when the row does not

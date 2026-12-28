@@ -34,9 +34,15 @@ import { CreateOAuthClientDTO } from './dto/create-oauth-client.dto';
 import { UpdateOAuthClientDTO } from './dto/update-oauth-client.dto';
 import { OAuthClientResponseDTO, OAuthClientWithSecretResponseDTO } from './dto/oauth-client.response.dto';
 
+/** How long an answer of {@link OAuthClientService.isClientActive} is reused, in milliseconds. */
+const CLIENT_ACTIVE_TTL_MS = 15_000;
+
 @Injectable()
 export class OAuthClientService extends TenantAwareCrudService<OAuthClient> {
 	private readonly logger = new Logger(OAuthClientService.name);
+
+	/** The last answers of {@link isClientActive}, by client id: only ids of tokens this API signed get here. */
+	private readonly activeClients = new Map<string, { isActive: boolean; until: number }>();
 
 	constructor(
 		readonly typeOrmOAuthClientRepository: TypeOrmOAuthClientRepository,
@@ -292,6 +298,7 @@ export class OAuthClientService extends TenantAwareCrudService<OAuthClient> {
 		} else {
 			await super.update(id, dto as Partial<OAuthClient>);
 		}
+		this.activeClients.delete(existing.clientId);
 
 		const updated = await this.findScopedById(id);
 		if (!updated) {
@@ -369,7 +376,25 @@ export class OAuthClientService extends TenantAwareCrudService<OAuthClient> {
 		} else {
 			await this.softRemove(id);
 		}
+		this.activeClients.delete(existing.clientId);
 		this.logger.warn(`OAuth client soft-deleted: id=${id}, clientId=${existing.clientId}`);
+	}
+
+	/**
+	 * Whether a client is still registered and active. Asked for every request an app's access token makes, so the
+	 * answer is kept for {@link CLIENT_ACTIVE_TTL_MS}: a client disabled on another server is refused within that time.
+	 *
+	 * @param clientId - The public id the token names.
+	 */
+	public async isClientActive(clientId: string): Promise<boolean> {
+		const known = this.activeClients.get(clientId);
+		if (known && known.until > Date.now()) {
+			return known.isActive;
+		}
+		const found = await this.typeOrmRepository.count({ where: { clientId, isActive: true, isArchived: false } });
+		const isActive = found > 0;
+		this.activeClients.set(clientId, { isActive, until: Date.now() + CLIENT_ACTIVE_TTL_MS });
+		return isActive;
 	}
 
 	// ---------------------------------------------------------------------------
