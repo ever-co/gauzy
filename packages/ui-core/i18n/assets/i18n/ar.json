@@ -5722,6 +5722,7 @@
 		"INTEGRATION_HUB": "مركز التكاملات",
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
+		"TIME-OFF_POLICIES": "سياسات الإجازات",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
@@ -5909,6 +5910,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "سلاسل الترقيم وتدفق المستندات ومجموعات التغييرات والتكرار والتشغيل المجمّع للمستندات التجارية."
+		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "أرصدة لها سجل حركات، وتعيين السياسات، والاستحقاق التدريجي، وتقاويم العطلات، وأنصاف الأيام والساعات."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
