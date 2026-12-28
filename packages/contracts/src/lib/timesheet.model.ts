@@ -474,6 +474,9 @@ export interface ITimerPosition {
 	y: number;
 }
 
+/** The code of a timer start from the web app refused while the organization turned the web app's timer off. */
+export const WEB_TIMER_DISABLED = 'WEB_TIMER_DISABLED';
+
 export interface ITimerToggleInput
 	extends IBasePerTenantAndOrganizationEntityModel,
 		Pick<IRelationalOrganizationTeam, 'organizationTeamId'> {
