@@ -22,6 +22,8 @@ export * from './lib/accrual/time-off-accrual-line.entity';
 export * from './lib/accrual/repository/mikro-orm-time-off-accrual-line.repository';
 export * from './lib/accrual/repository/type-orm-time-off-accrual-line.repository';
 
+export * from './lib/engine';
+
 export * from './lib/database/time-off-policies-migration-start';
 export * from './lib/database/time-off-policies-migrations';
 export * from './lib/database/migrations';
