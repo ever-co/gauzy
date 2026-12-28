@@ -11,6 +11,16 @@ export type SerializedRequestContext = {
 };
 
 /**
+ * What the contributors bound to `AUTHORIZATION_STATE_CONTRIBUTORS` made of a user's permissions.
+ */
+export interface IPermissionContribution {
+    /** The permissions the user holds beside those of their role. */
+    readonly added: readonly string[];
+    /** The only permissions the user may hold, or `null` when no contributor narrows them. */
+    readonly ceiling: readonly string[] | null;
+}
+
+/**
  * The user object attached to the request by `JwtStrategy` (and by the guards that authenticate a
  * caller themselves, such as `RegisterAuthorizationGuard`).
  *
@@ -23,8 +33,19 @@ export interface IAuthenticatedUser extends IUser {
     /**
      * Enabled permissions of the user's CURRENT role, resolved from the database per request. For a request
      * authenticated by a third-party OAuth-app token, only those its approved scopes allow (see `oauthApp`).
+     * With an `AUTHORIZATION_STATE_CONTRIBUTORS` contributor bound, plus what it adds and within what it narrows to.
      */
     permissions?: PermissionsEnum[];
+    /**
+     * The part of `permissions` that does not come from the role, for the checks that ask the role itself. Set by
+     * `RoleAuthorizationService`, and only when a contributor added a permission or narrowed them.
+     */
+    permissionContribution?: IPermissionContribution;
+    /**
+     * What the `AUTHORIZATION_STATE_CONTRIBUTORS` contributors pinned about the caller beside the permissions, such as
+     * their user type. Set by `RoleAuthorizationService`, and only when a contributor answered a flag.
+     */
+    authorizationFlags?: Record<string, unknown>;
     /**
      * Set by `JwtStrategy` only when the request is authenticated by a third-party OAuth-app token (and
      * `OAUTH_APP_TOKEN_SCOPE_ENFORCEMENT` is not `false`): the client the user approved and the scopes they

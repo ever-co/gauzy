@@ -12,6 +12,7 @@ import { JwtPayload } from 'jsonwebtoken';
 import { environment as env } from '@gauzy/config';
 import { IAuthenticatedUser } from '../../core/context/types';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from '../../core/errors/database-unavailable';
+import { credentialOfAccessToken } from '../access-token-credential';
 import { AuthService } from '../auth.service';
 import {
 	isOAuthAppTokenScopeEnforcementEnabled,
@@ -134,10 +135,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		// The rest reads the database. A context validated moments ago for the same claims is reused, and
 		// concurrent requests with the same claims share one lookup (JWT_AUTHENTICATED_USER_TTL_MS; 0 judges every
 		// request afresh). Only a context that authenticated is reused: a refusal is never remembered.
-		const outcome = await this.authenticatedUsers.resolve(
-			{ id, thirdPartyId, employeeId, organizationId, tenantId },
-			() => this.loadAuthenticatedUser(payload)
-		);
+		//
+		// With a contributor bound (`AUTHORIZATION_STATE_CONTRIBUTORS`) nothing is reused: what the user holds may then
+		// depend on the credential, which the claims do not name, and a changed grant applies at the next request.
+		const outcome = this._roleAuthorizationService.hasContributors
+			? await this.loadAuthenticatedUser(payload)
+			: await this.authenticatedUsers.resolve({ id, thirdPartyId, employeeId, organizationId, tenantId }, () =>
+					this.loadAuthenticatedUser(payload)
+				);
 
 		// Applied to this request's own user, after the shared context is resolved: the cache is keyed by the claims
 		// above, which an OAuth-app or embed token and a first-party token of the same user can share, so the context
@@ -328,7 +333,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		// `role` / `permissions` claims frozen into the token, so a demotion also takes effect on the
 		// next request that is judged. If the role cannot be resolved the user gets none — authorization
 		// fails closed.
-		await this._roleAuthorizationService.attachAuthorizationState(user);
+		await this._roleAuthorizationService.attachAuthorizationState(user, credentialOfAccessToken(payload));
 
 		// Validate the employee/organization claims and attach them to the user.
 		const contextError = await this.attachEmployeeAndOrganizationContext(user, {

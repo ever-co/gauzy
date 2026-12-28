@@ -13,6 +13,7 @@ import {
 	oauthAppScopesOf
 } from '../../auth/oauth-app-scope';
 import { reachableByEmbedToken } from '../../embed/embed-session';
+import { withinCeiling } from '../../role/authorization-state-contributor';
 import { TenantBaseGuard } from './tenant-base.guard';
 import { isMutatingOperation } from './mutating-operation';
 import { RolePermissionService } from '../../role-permission/role-permission.service';
@@ -111,6 +112,25 @@ export class TenantPermissionGuard extends TenantBaseGuard implements CanActivat
 				return false;
 			}
 			permissions = reachableByEmbed;
+		}
+
+		// What a contributor (`AUTHORIZATION_STATE_CONTRIBUTORS`) made of the caller's permissions is not in the role's
+		// rows: the query below is asked about those within the ceiling alone, and not at all about one it added.
+		const contribution = RequestContext.currentUser()?.permissionContribution;
+		if (contribution && isNotEmpty(permissions)) {
+			const reachable = withinCeiling(permissions, contribution.ceiling);
+			if (isEmpty(reachable)) {
+				console.log(
+					`Unauthorized access blocked: the caller is narrowed to none of the permissions. Tenant ID: ${tenantId}, Role ID: ${roleId}, Permissions Checked: ${permissions.join(
+						', '
+					)}`
+				);
+				return false;
+			}
+			if (reachable.some((permission) => contribution.added.includes(permission))) {
+				return true;
+			}
+			permissions = reachable;
 		}
 
 		// Check if permissions are not empty
