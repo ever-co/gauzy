@@ -31,11 +31,21 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 		timesheets: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		timeSlotSessions: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		// The application of someone who is an employee now.
-		candidate: PermissionsEnum.ORG_CANDIDATES_VIEW
+		candidate: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW,
+		invoiceItems: PermissionsEnum.INVOICES_VIEW
 	},
 	Task: {
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
-		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
+		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		invoiceItems: PermissionsEnum.INVOICES_VIEW
+	},
+	ExpenseCategory: {
+		expenses: PermissionsEnum.ORG_EXPENSES_VIEW
+	},
+	// Everybody's requests under a policy its members may read.
+	TimeOffPolicy: {
+		timeOffRequests: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	},
 	// What a project was paid and what it cost is read under the grants `/payments`, `/expense` and `/invoice-item`
 	// state; the project itself is open to every member who may read projects.
@@ -53,6 +63,8 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
 		organizationStrategicInitiative: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	},
 	OrganizationTeam: {
+		// A comment is read with the record it is on, which the comment routes check and a relation cannot.
+		assignedComments: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		timeLogs: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
 		activities: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	},
@@ -124,11 +136,19 @@ export const TRACKED_DATA_SENSITIVE_RELATIONS: Readonly<Record<string, Sensitive
  * An employee opens their own profile with their address (`GET /employee/:id?relations[0]=contact`), so
  * `Employee.contact` cannot go in the table above. Arriving at an employee from a team, a task or a project is another
  * matter: the row is a colleague's, and their home address and phone numbers are read with `ORG_EMPLOYEES_VIEW`.
+ *
+ * Their time off, their requests, their settings, their favorites and the comments assigned to them are theirs: the
+ * routes that read those keep a member to their own, unless they may act for other employees.
  */
 export const REACHED_ROW_SENSITIVE_RELATIONS: Readonly<Record<string, SensitiveRelationConfig>> = {
 	Employee: {
 		contact: PermissionsEnum.ORG_EMPLOYEES_VIEW,
-		phoneNumbers: PermissionsEnum.ORG_EMPLOYEES_VIEW
+		phoneNumbers: PermissionsEnum.ORG_EMPLOYEES_VIEW,
+		timeOffRequests: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		requestApprovals: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		settings: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		favorites: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE,
+		assignedComments: PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 	}
 };
 

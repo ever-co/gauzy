@@ -68,6 +68,20 @@ describe('an employee reached through another row', () => {
 		expect(check(Task, ['members.phoneNumbers'])).toThrow(new RegExp(PermissionsEnum.ORG_EMPLOYEES_VIEW));
 	});
 
+	it.each(['timeOffRequests', 'requestApprovals', 'settings', 'favorites', 'assignedComments'])(
+		'refuses %s of a colleague to a caller who may not act for them, and leaves the employee’s own alone',
+		(relation) => {
+			granted = [PermissionsEnum.ORG_EMPLOYEES_VIEW];
+			expect(check(OrganizationTeam, [`members.employee.${relation}`])).toThrow(
+				new RegExp(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
+			);
+			expect(check(Employee, [relation])).not.toThrow();
+
+			granted = [PermissionsEnum.CHANGE_SELECTED_EMPLOYEE];
+			expect(check(OrganizationTeam, [`members.employee.${relation}`])).not.toThrow();
+		}
+	);
+
 	it.each([[['contact']], [['phoneNumbers']], [{ contact: true }]])(
 		'leaves a read that starts at the employee alone: %j',
 		(relations) => {

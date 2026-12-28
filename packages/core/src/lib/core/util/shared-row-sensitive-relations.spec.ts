@@ -9,14 +9,19 @@ import {
 	Contact,
 	Employee,
 	Equipment,
+	ExpenseCategory,
 	Goal,
+	Organization,
 	OrganizationContact,
 	OrganizationDepartment,
 	OrganizationEmploymentType,
 	OrganizationProject,
+	OrganizationTeam,
 	OrganizationVendor,
 	Skill,
-	Tag
+	Tag,
+	Task,
+	TimeOffPolicy
 } from '../entities/internal';
 import { relationEdges, relationGraphOf } from '../testing/relation-graph';
 import { assertSensitiveRelationsAllowed } from './sensitive-relations.helper';
@@ -58,6 +63,15 @@ describe('records reached from a row every member reads', () => {
 		[Contact, 'candidate', PermissionsEnum.ORG_CANDIDATES_VIEW],
 		[Employee, 'candidate', PermissionsEnum.ORG_CANDIDATES_VIEW],
 		[Employee, 'timeSlotSessions', PermissionsEnum.CHANGE_SELECTED_EMPLOYEE],
+		[Employee, 'expenses', PermissionsEnum.ORG_EXPENSES_VIEW],
+		[OrganizationDepartment, 'members.expenses', PermissionsEnum.ORG_EXPENSES_VIEW],
+		[OrganizationDepartment, 'members.invoiceItems', PermissionsEnum.INVOICES_VIEW],
+		[Task, 'invoiceItems', PermissionsEnum.INVOICES_VIEW],
+		[Organization, 'deals', PermissionsEnum.VIEW_SALES_PIPELINES],
+		[Task, 'organization.deals', PermissionsEnum.VIEW_SALES_PIPELINES],
+		[ExpenseCategory, 'expenses', PermissionsEnum.ORG_EXPENSES_VIEW],
+		[TimeOffPolicy, 'timeOffRequests', PermissionsEnum.CHANGE_SELECTED_EMPLOYEE],
+		[OrganizationTeam, 'assignedComments', PermissionsEnum.CHANGE_SELECTED_EMPLOYEE],
 		[OrganizationContact, 'invoices', PermissionsEnum.INVOICES_VIEW],
 		[OrganizationContact, 'payments', PermissionsEnum.ORG_PAYMENT_VIEW],
 		[OrganizationContact, 'expenses', PermissionsEnum.ORG_EXPENSES_VIEW],
