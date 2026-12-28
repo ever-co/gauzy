@@ -7,6 +7,7 @@ jest.mock('@gauzy/ui-core/core', () => ({
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { NbCheckboxModule, NbIconModule, NbSpinnerModule, NbThemeModule, NbTooltipModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { NEVER, of, Subject } from 'rxjs';
@@ -52,13 +53,29 @@ const REPLIES = [1, 2, 3, 4, 5, 6].map(
 		}) as unknown as IChatMessageWithRelations
 );
 
+const MINE = {
+	id: 'mine',
+	conversationId: 'c1',
+	threadRootId: 'root',
+	body: 'mine',
+	createdAt: '2026-01-02T10:00:00Z'
+} as unknown as IChatMessageWithRelations;
+
 describe('ThreadPaneComponent, opened at a reply', () => {
 	let fixture: ComponentFixture<ThreadPaneComponent>;
 	let thread: jest.Mock;
+	let send: jest.Mock;
+	let ticks: Subject<void>;
+	let catchUp: Subject<void>;
 	let scrolledTo: (string | null)[];
 	const scrollIntoView = Element.prototype.scrollIntoView;
 
 	beforeEach(async () => {
+		// The poll rests while the tab is hidden, and the test's browser says it is.
+		jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+		ticks = new Subject<void>();
+		catchUp = new Subject<void>();
+		send = jest.fn(() => of({ message: MINE }));
 		scrolledTo = [];
 		Element.prototype.scrollIntoView = function (this: Element) {
 			scrolledTo.push(this.getAttribute('data-message-id'));
@@ -78,11 +95,14 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 			providers: [
 				{
 					provide: ChatUiService,
-					useValue: { thread, markThreadRead: () => of({ updated: 0 }), notifyChanged: jest.fn() }
+					useValue: { thread, send, markThreadRead: () => of({ updated: 0 }), notifyChanged: jest.fn() }
 				},
-				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: NEVER, ticks: () => NEVER } },
+				{ provide: ChatLiveService, useValue: { hints$: NEVER, catchUp$: catchUp, ticks: () => ticks } },
 				{ provide: ChatFilesStore, useValue: { byDocument: signal(new Map()), ensureFor: jest.fn() } },
-				{ provide: ChatTasksService, useValue: { summaries: signal(new Map()), ensure: jest.fn() } },
+				{
+					provide: ChatTasksService,
+					useValue: { summaries: signal(new Map()), ensure: jest.fn(), refreshAll: jest.fn() }
+				},
 				{ provide: ChatCreateTaskFlow, useValue: {} },
 				{ provide: ChatConfirm, useValue: {} },
 				{ provide: ToastrService, useValue: { danger: jest.fn() } }
@@ -111,12 +131,34 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 
 	afterEach(() => {
 		Element.prototype.scrollIntoView = scrollIntoView;
+		jest.restoreAllMocks();
 	});
 
 	const rows = (selector = ''): (string | null)[] =>
 		Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(`ngx-chat-message-item${selector}`)).map(
 			(row) => row.getAttribute('data-message-id')
 		);
+	const pageOf = (messages: IChatMessageWithRelations[], hasAfter: boolean) => ({
+		root: ROOT,
+		messages,
+		hasBefore: true,
+		hasAfter
+	});
+	const moreButton = (): HTMLElement | null =>
+		(fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="load-more-replies"]');
+	function reply(): void {
+		fixture.debugElement
+			.query(By.css('ngx-chat-message-composer'))
+			.triggerEventHandler('submitted', { body: 'mine', mentionEmployeeIds: [], attachmentIds: [] });
+	}
+	/** Another thread, and this one again. */
+	async function leaveAndComeBack(highlightId: string | null): Promise<void> {
+		thread.mockReturnValueOnce(NEVER);
+		fixture.componentRef.setInput('rootMessageId', 'other');
+		await show(null);
+		fixture.componentRef.setInput('rootMessageId', 'root');
+		await show(highlightId);
+	}
 	async function show(highlightId: string | null): Promise<void> {
 		fixture.componentRef.setInput('highlightId', highlightId);
 		fixture.detectChanges();
@@ -167,6 +209,107 @@ describe('ThreadPaneComponent, opened at a reply', () => {
 		await show('r5');
 		expect(rows('[data-highlighted="true"]')).toEqual(['r5']);
 		expect(scrolledTo).toEqual(['r5']);
+	});
+
+	it('scrolls to a linked reply that only the poll brings, once', async () => {
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(0, 2), false)));
+		await show(null);
+		await show('r3');
+		expect(scrolledTo).toEqual([]);
+
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(2, 3), false)));
+		ticks.next();
+		await show('r3');
+		expect(rows('[data-highlighted="true"]')).toEqual(['r3']);
+		expect(scrolledTo).toEqual(['r3']);
+
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(3, 4), false)));
+		ticks.next();
+		await show('r3');
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4']);
+		expect(scrolledTo).toEqual(['r3']);
+	});
+
+	it('scrolls to a linked reply that a catch-up brings', async () => {
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(0, 2), false)));
+		await show('r3');
+		thread.mockReturnValue(of(pageOf(REPLIES.slice(0, 3), false)));
+		catchUp.next();
+		await show('r3');
+		expect(scrolledTo).toEqual(['r3']);
+	});
+
+	it('reaches the linked reply when I reply on the way to it', async () => {
+		const more = new Subject<unknown>();
+		await show(null);
+		thread.mockReturnValueOnce(more);
+		await show('r5');
+		reply();
+		more.next(pageOf(REPLIES.slice(2, 4), true));
+		await show('r5');
+		// On from the last reply read, not from mine at the end of the thread.
+		expect(thread.mock.calls.slice(1)).toEqual([
+			['root', { after: 'r2', limit: 200 }],
+			['root', { after: 'r4', limit: 200 }]
+		]);
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'mine']);
+		expect(scrolledTo).toEqual(['r5']);
+	});
+
+	it('polls for what was written before my own reply too, until a page brings mine', async () => {
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(0, 2), false)));
+		await show(null);
+		reply();
+		thread.mockReturnValue(of(pageOf([REPLIES[2], MINE], false)));
+		ticks.next();
+		expect(thread).toHaveBeenLastCalledWith('root', { after: 'r2' });
+		await show(null);
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'mine']);
+		ticks.next();
+		expect(thread).toHaveBeenLastCalledWith('root', { after: 'mine' });
+	});
+
+	it('drops a page of replies asked for before the thread was left and opened again', async () => {
+		const [old, current] = [new Subject<unknown>(), new Subject<unknown>()];
+		await show(null);
+		thread.mockReturnValueOnce(old);
+		await show('r5');
+		thread.mockReturnValueOnce(NEVER);
+		fixture.componentRef.setInput('rootMessageId', 'other');
+		await show(null);
+		thread.mockReturnValueOnce(of(pageOf(REPLIES.slice(0, 2), true))).mockReturnValueOnce(current);
+		fixture.componentRef.setInput('rootMessageId', 'root');
+		await show('r5');
+
+		old.next(pageOf(REPLIES.slice(2, 4), false));
+		await show('r5');
+		expect(rows()).toEqual(['root', 'r1', 'r2']);
+		expect(moreButton()).not.toBeNull();
+		current.next(pageOf(REPLIES.slice(2, 6), false));
+		await show('r5');
+		expect(scrolledTo).toEqual(['r5']);
+	});
+
+	it('drops the failure of such a page, and a first page and a catch-up of the visit before', async () => {
+		const [first, old, stale] = [new Subject<unknown>(), new Subject<unknown>(), new Subject<unknown>()];
+		thread.mockReturnValueOnce(first);
+		await show(null);
+		await leaveAndComeBack(null);
+		expect(rows()).toEqual(['root', 'r1', 'r2']);
+		first.next(pageOf(REPLIES.slice(0, 1), false));
+		await show(null);
+		expect(rows()).toEqual(['root', 'r1', 'r2']);
+
+		thread.mockReturnValueOnce(stale).mockReturnValueOnce(old);
+		catchUp.next();
+		moreButton()?.click();
+		await leaveAndComeBack('r5');
+		expect(moreButton()).toBeNull();
+		old.error(new Error('gone'));
+		stale.next(pageOf(REPLIES.slice(0, 2), true));
+		await show('r5');
+		expect(rows()).toEqual(['root', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6']);
+		expect(moreButton()).toBeNull();
 	});
 
 	it('stops at the end of the thread for a reply that is not in it', async () => {
