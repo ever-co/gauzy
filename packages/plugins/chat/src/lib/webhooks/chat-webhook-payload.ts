@@ -221,7 +221,8 @@ function finish(value: string): string {
 			return text.replace(BROADCAST_TOKEN, (token: string) => `@${token.slice(2, -1)}`);
 		})
 		.join('');
-	return decoded.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+	// The lookbehind starts a match only at the head of a run of spaces: from each space of it, a long run is quadratic.
+	return decoded.replace(/(?<![ \t])[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** The chat's broadcast mention tokens, captured (so a `split` keeps them as their own parts). */
@@ -229,9 +230,13 @@ const BROADCAST_TOKEN = /(<!channel>|<!here>)/g;
 
 /** Removes HTML comments, declarations and tags; leaves the chat's mention tokens and any other text. */
 function stripTags(value: string): string {
-	return value
-		.replace(/<!--[\s\S]*?(-->|$)/g, '')
+	const withoutComments = value.replace(/<!--[\s\S]*?(-->|$)/g, '');
+	// No tag ends after the last `>`: searched there, every `<!` would read on to the end of the text.
+	const end = withoutComments.lastIndexOf('>') + 1;
+	const tagged = withoutComments
+		.slice(0, end)
 		.replace(/<(![^>]*|\/?[a-zA-Z][^<>]*)>/g, (whole, inner: string) => (isChatToken(whole) || !(inner.startsWith('!') || HTML_TAG.test(inner)) ? whole : ''));
+	return tagged + withoutComments.slice(end);
 }
 
 function isChatToken(token: string): boolean {
