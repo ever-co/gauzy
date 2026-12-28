@@ -839,7 +839,7 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	 * @param stated The allowance the caller stated for this delivery, when it stated one.
 	 * @returns The lines to write.
 	 * @throws NotFoundException when a line is not one the caller may receive against.
-	 * @throws BadRequestException when a line carries no quantity at all.
+	 * @throws BadRequestException when a line carries no quantity at all, or a negative one.
 	 * @throws ConflictException when a line would exceed its allowance.
 	 */
 	private async resolveLines(
@@ -867,6 +867,10 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 			const quantity = normalizeQuantity(input.quantity ?? 0);
 			const damagedQuantity = normalizeQuantity(input.damagedQuantity ?? 0);
 			const arriving = sumQuantity([quantity, damagedQuantity]);
+
+			if (toQuantityUnits(quantity) < 0n || toQuantityUnits(damagedQuantity) < 0n) {
+				throw new BadRequestException(`Order line '${orderLine.id}' is being received in a negative quantity.`);
+			}
 
 			if (toQuantityUnits(arriving) <= 0n) {
 				throw new BadRequestException(

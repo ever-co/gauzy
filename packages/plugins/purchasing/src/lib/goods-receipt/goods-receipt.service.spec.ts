@@ -1047,6 +1047,26 @@ describe('GoodsReceiptService — receiving goods (doc 09 §9.4)', () => {
 		expect(fixture.movements).toEqual([]);
 	});
 
+	it.each([
+		{ quantity: '-1', damagedQuantity: '2' },
+		{ quantity: '2', damagedQuantity: '-1' }
+	])('refuses a negative part of a delivery, whatever the other part brings: %j', async (stated) => {
+		// The two parts move different counters and different stock, so one cannot be netted against the other.
+		const fixture = receiptFixture();
+
+		await expect(
+			fixture.service.receive({
+				purchaseOrderId: ORDER,
+				lines: [
+					{ purchaseOrderLineId: ORDER_LINE, quantity: '2', damagedQuantity: '2' },
+					{ purchaseOrderLineId: ORDER_LINE, ...stated }
+				]
+			})
+		).rejects.toThrow(/received in a negative quantity/);
+		expect(fixture.tables.goods_receipt).toEqual([]);
+		expect(fixture.movements).toEqual([]);
+	});
+
 	it('refuses an order nothing may be received against yet', async () => {
 		const fixture = receiptFixture({ orders: [orderRow(ORDER, { status: PurchaseOrderStatus.DRAFT })] });
 
