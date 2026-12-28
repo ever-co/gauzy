@@ -81,6 +81,9 @@ export class PdfExtractor implements IDocumentExtractor {
 			if (isTransientError(error)) {
 				throw new DocsTransientError('Temporary failure while reading the PDF.', error);
 			}
+			if (error instanceof DocsPermanentError) {
+				throw error;
+			}
 			throw new DocsPermanentError(
 				'The PDF could not be read — it may be corrupt or password-protected.',
 				error

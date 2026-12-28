@@ -2,6 +2,7 @@ jest.mock('./document-ocr.service', () => ({ DocumentOcrService: class {} }));
 
 import { Logger } from '@nestjs/common';
 import { dirname, join } from 'path';
+import { Worker } from 'worker_threads';
 import { DocsPermanentError, DocsTransientError } from '../errors';
 import {
 	createCorruptPdf,
@@ -16,12 +17,13 @@ import {
 import { PdfExtractor } from './pdf.extractor';
 import { PdfRasterizerService } from './pdf-rasterizer.service';
 import { IPdfReadLimits, readPdfPages } from './pdf-text.reader';
-import { IPdfjsCopy, PDF_THREAD_LIMIT, PdfThreadsService } from './pdf-threads.service';
+import { IPdfjsCopy, PDF_THREAD_LIMIT, PDF_THREAD_MEMORY_LIMIT, PdfThreadsService } from './pdf-threads.service';
 
 // The real pdf.js, in real threads: starting one takes seconds on a busy machine.
 jest.setTimeout(300_000);
 
 const LINE = 'one line of text, long enough to be taken for a page that is not a scan';
+const FILE = { filename: 'a.pdf', mimeType: 'application/pdf' };
 const PDFJS: IPdfjsCopy = {
 	PDFWorker: { create: () => ({ destroy: () => undefined }) },
 	parserPath: join(dirname(require.resolve('pdf-parse')), 'pdf.worker.mjs')
@@ -142,8 +144,7 @@ describe('PdfThreadsService', () => {
 
 	it('ends the threads that are left after a shutdown, so that the job is tried again', async () => {
 		const extractor = new PdfExtractor(undefined, threads);
-		const extract = async () =>
-			await extractor.extract(createPackedPagePdf(64, LINE), { filename: 'a.pdf', mimeType: 'application/pdf' });
+		const extract = async () => await extractor.extract(createPackedPagePdf(64, LINE), FILE);
 		const reading = outcome(extract());
 		await until(isReading);
 
@@ -154,11 +155,30 @@ describe('PdfThreadsService', () => {
 		await until(() => running() === 0);
 	});
 
+	it.each([
+		['text', (file: Buffer) => new PdfExtractor(undefined, threads).extract(file, FILE)],
+		['drawing', (file: Buffer) => new PdfRasterizerService(threads).renderPages(file, 2)]
+	])('refuses a file for good that unpacks to more than a thread may hold: %s', async (_name, use) => {
+		const statistics = { external_memory: PDF_THREAD_MEMORY_LIMIT + 1 } as Awaited<
+			ReturnType<Worker['getHeapStatistics']>
+		>;
+		const file = createPackedPagePdf(64, LINE);
+		const using = outcome(use(file));
+		await until(isReading);
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		expect(running()).toBe(1);
+
+		jest.spyOn(Worker.prototype, 'getHeapStatistics').mockResolvedValue(statistics);
+
+		expect(await using).toEqual({
+			name: DocsPermanentError.name,
+			message: 'This PDF needs too much memory to read.'
+		});
+	});
+
 	it('refuses the file for good when it brought its thread down', async () => {
 		const extractor = new PdfExtractor(undefined, threads);
-		const reading = outcome(
-			extractor.extract(createPackedPagePdf(64, LINE), { filename: 'a.pdf', mimeType: 'application/pdf' })
-		);
+		const reading = outcome(extractor.extract(createPackedPagePdf(64, LINE), FILE));
 		await until(isReading);
 
 		await Promise.all([...threads['threads']].map((thread) => thread['thread'].terminate()));

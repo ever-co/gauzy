@@ -1,13 +1,18 @@
 import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { pathToFileURL } from 'url';
 import { MessageChannel, MessagePort, Worker } from 'worker_threads';
-import { DocsTransientError } from '../errors';
+import { DocsPermanentError, DocsTransientError } from '../errors';
 
 /** How many PDFs are parsed in a thread at once. The next ones wait for their turn. */
 export const PDF_THREAD_LIMIT = 2;
 
 /** How long a thread may take to start before the PDF is parsed without one. */
 export const PDF_THREAD_START_LIMIT_MS = 60_000;
+
+/** How much unpacked data one thread may hold. The content of a real page takes a few megabytes. */
+export const PDF_THREAD_MEMORY_LIMIT = 1024 * 1024 * 1024;
+
+const MEMORY_CHECK_INTERVAL_MS = 250;
 
 /** How long the running threads may go on once the server shuts down. */
 export const PDF_THREAD_SHUTDOWN_LIMIT_MS = 10_000;
@@ -56,6 +61,7 @@ class PdfThread implements IPdfThread {
 	private readonly port: MessagePort;
 	private error?: Error;
 	private listener?: (error: Error) => void;
+	private memoryCheck?: NodeJS.Timeout;
 
 	/**
 	 * @param pdfjs The copy of pdf.js.
@@ -94,6 +100,7 @@ class PdfThread implements IPdfThread {
 
 		this.worker = this.pdfjs.PDFWorker.create({ port: this.port });
 		this.port.start();
+		this.memoryCheck = setInterval(() => this.checkMemory(), MEMORY_CHECK_INTERVAL_MS);
 	}
 
 	onEnd(listener: (error: Error) => void): void {
@@ -108,6 +115,7 @@ class PdfThread implements IPdfThread {
 			return;
 		}
 		this.error = error;
+		clearInterval(this.memoryCheck);
 		this.listener?.(error);
 		this.worker?.destroy();
 		this.port.close();
@@ -117,6 +125,18 @@ class PdfThread implements IPdfThread {
 	close(): void {
 		this.listener = undefined;
 		this.end(new Error('The thread was closed.'));
+	}
+
+	/** The `resourceLimits` of a thread do not count unpacked data, which is kept outside its heap. */
+	private checkMemory(): void {
+		this.thread.getHeapStatistics().then(
+			({ external_memory }) => {
+				if (external_memory > PDF_THREAD_MEMORY_LIMIT) {
+					this.end(new DocsPermanentError('This PDF needs too much memory to read.'));
+				}
+			},
+			() => undefined
+		);
 	}
 }
 
