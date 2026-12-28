@@ -8,11 +8,12 @@ import { ForbiddenException } from '@nestjs/common';
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { TenantAwareCrudService } from '../core/crud';
+import { EmployeeService } from '../employee/employee.service';
 import { UserOrganizationService } from '../user-organization/user-organization.services';
 
 /**
  * An Admin may not delete a Super Admin's account, nor their membership of an organization. Suspending, withdrawing or
- * restoring that membership has the same effect and follows the same rule.
+ * restoring that membership has the same effect and follows the same rule, as does removing their employee record.
  */
 
 const ADMIN_ID = 'user-admin';
@@ -64,19 +65,24 @@ function serviceOver(prototype: object, role: RolesEnum, stored: Record<string, 
 	const row = { id: ROW_ID, isActive: true, isArchived: false, user: { id: TARGET_ID, role: { name: role } }, ...stored };
 	const service: any = Object.create(prototype);
 	Object.assign(service, {
-		findOneByIdString: jest.fn(async () => row)
+		findOneByIdString: jest.fn(async () => row),
+		recountMembersOfProjects: jest.fn(async () => undefined)
 	});
 	return service;
 }
 
 const membership = UserOrganizationService.prototype;
+const employee = EmployeeService.prototype;
 
 /** What each route calls. */
 const REMOVALS: [string, object, (service: any) => Promise<unknown>][] = [
 	['suspends a membership', membership, (service) => service.update(ROW_ID, { isActive: false })],
 	['archives a membership', membership, (service) => service.update(ROW_ID, { isArchived: true })],
 	['withdraws a membership', membership, (service) => service.softRemove(ROW_ID)],
-	['restores a membership', membership, (service) => service.softRecover(ROW_ID)]
+	['restores a membership', membership, (service) => service.softRecover(ROW_ID)],
+	['deletes an employee record', employee, (service) => service.delete(ROW_ID, { where: SCOPE })],
+	['removes an employee record', employee, (service) => service.softRemovedById(ROW_ID, SCOPE)],
+	['restores an employee record', employee, (service) => service.softRecoverById(ROW_ID, SCOPE)]
 ];
 
 afterEach(() => jest.restoreAllMocks());
