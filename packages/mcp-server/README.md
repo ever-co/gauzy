@@ -248,6 +248,30 @@ const status = manager.getStatus();
 - Employee recognition programs
 - Achievement tracking and rewards
 
+#### Previewing a write
+
+Every tool above that writes takes an optional `preview`:
+
+| `preview` | The call |
+| --- | --- |
+| left out, or `false` | writes, with the request and the answer it always had |
+| `true` | writes nothing and reaches no route |
+
+A preview answers `preview: true`, `generic: true`, the `request` (the arguments
+of the call), `warnings` and a `previewToken`. It is generic: it does not show
+the records the route would change, nor check that the route would accept the
+call. Where the route derives further records on the server or sends something
+(`start_timer`, `stop_timer`, `create_key_result_update`,
+`update_candidate_status`, `invite_organization_contact`,
+`send_invoice_email`), a second warning says so. `route` is `null`: these tools
+do not state theirs. The password of `login` is answered as `[REDACTED]`. These
+tools do not take the token back: to write, make the same call without
+`preview`.
+
+The tools that only read do not take it. The writing tools of the groups below
+that are off by default, other than chat, docs and inbox, have a preview of
+their own, and answer it unless told to commit.
+
 #### Collaboration tool groups: chat, docs, inbox (14 tools, off by default)
 
 Three groups over the collaboration suite's routes, each enabled per deployment and gated per caller by scopes
