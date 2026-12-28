@@ -133,7 +133,7 @@ import { createClient } from 'redis';
 import { EVER_REDIS_CLIENT } from '../redis/redis.module';
 import { OAuthClientService } from './oauth-client/oauth-client.service';
 import { OAuthClient } from './oauth-client/oauth-client.entity';
-import { holdsProvenAddress } from './proven-address';
+import { awaitingOwnerToken, holdsProvenAddress } from './proven-address';
 import { EntitlementResult, StripeSubscriptionService } from '../shared/billing/stripe-subscription.service';
 import { paywallCheckoutUrl } from '../shared/guards/subscription-required.guard';
 import { TermsAcceptanceService } from '../terms-acceptance/terms-acceptance.service';
@@ -1957,10 +1957,11 @@ export class AuthService extends SocialAuthService {
 					await this.mikroOrmEmployeeRepository.persistAndFlush(empEntity);
 				}
 
-				// 4. Email is automatically verified after accepting an invitation
+				// 4. Accepting an invitation verifies the email in its workspace; the owner still confirms it (step 8)
 				if (input.inviteId) {
 					await this.mikroOrmUserRepository.nativeUpdate(user.id, {
-						emailVerifiedAt: freshTimestamp()
+						emailVerifiedAt: freshTimestamp(),
+						emailToken: awaitingOwnerToken()
 					});
 				}
 
@@ -1991,10 +1992,11 @@ export class AuthService extends SocialAuthService {
 					await this.typeOrmEmployeeRepository.save(employee);
 				}
 
-				// 4. Email is automatically verified after accepting an invitation
+				// 4. Accepting an invitation verifies the email in its workspace; the owner still confirms it (step 8)
 				if (input.inviteId) {
 					await this.typeOrmUserRepository.update(user.id, {
-						emailVerifiedAt: freshTimestamp()
+						emailVerifiedAt: freshTimestamp(),
+						emailToken: awaitingOwnerToken()
 					});
 				}
 
@@ -2078,8 +2080,8 @@ export class AuthService extends SocialAuthService {
 			warnRejectedEmailLink(this.logger, 'the registration emails')
 		);
 
-		// 8. If the user's email is not verified, send an email verification
-		if (!user.emailVerifiedAt) {
+		// 8. If the owner of the email has not confirmed it, send an email verification
+		if (!holdsProvenAddress(user)) {
 			this.emailConfirmationService.sendEmailVerification(user, integration);
 		}
 
@@ -3538,8 +3540,9 @@ export class AuthService extends SocialAuthService {
 	 * any user's of their tenant). The new address is stored unconfirmed — `emailVerifiedAt` is cleared
 	 * with it (UserService.moveToUnconfirmedAddress) — so without this check anyone could type another
 	 * person's address into a profile they control and be handed that person's accounts, in every tenant,
-	 * with their tokens. A confirmation is only recorded for an address its owner received mail at: the
-	 * confirmation link or code, or an accepted invitation.
+	 * with their tokens. A confirmation only counts for an address its owner received mail at: the
+	 * confirmation link or code, or a password reset by e-mail. An accepted invitation confirms the address
+	 * in its own workspace only, since whoever sent it can open its link too.
 	 *
 	 * A magic sign-in code does not record one. It unlocks EVERY account that holds the address, including
 	 * one someone else created with it in a tenant they run (and holds the password of): counting the
