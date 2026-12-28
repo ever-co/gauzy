@@ -4,6 +4,9 @@ import { EventsHandler, IEventHandler } from '@nestjs/cqrs';
 import { PluginSubscriptionService } from '../../services/plugin-subscription.service';
 import { PluginBillingFailedEvent } from '../plugin-billing-failed.event';
 
+/** Why a subscription was suspended, when it was for its unpaid bills. */
+export const MULTIPLE_PAYMENT_FAILURES = 'multiple_payment_failures';
+
 /**
  * Event handler for PluginBillingFailedEvent
  * Handles failed payment scenarios and notifies relevant parties
@@ -24,8 +27,8 @@ export class PluginBillingFailedHandler implements IEventHandler<PluginBillingFa
 		try {
 			this.logger.log(`Handling billing failed event for billing: ${billing.id}`);
 
-			// Get the subscription
-			const subscription = await this.pluginSubscriptionService.findOneByIdString(billing.subscriptionId);
+			// Get the subscription, in its own tenant: the publisher, who marks the bill, is of another one
+			const subscription = await this.pluginSubscriptionService.findOneInAnyTenant(billing.subscriptionId);
 			if (!subscription) {
 				this.logger.warn(`Subscription not found for billing: ${billing.id}`);
 				return;
@@ -42,12 +45,12 @@ export class PluginBillingFailedHandler implements IEventHandler<PluginBillingFa
 
 			// Suspend subscription after 3 failed attempts
 			if (failureCount >= 3) {
-				await this.pluginSubscriptionService.update(billing.subscriptionId, {
+				await this.pluginSubscriptionService.updateInAnyTenant(billing.subscriptionId, {
 					status: PluginSubscriptionStatus.SUSPENDED,
 					metadata: {
 						...metadata,
 						suspendedAt: new Date().toISOString(),
-						suspensionReason: 'multiple_payment_failures'
+						suspensionReason: MULTIPLE_PAYMENT_FAILURES
 					} as any
 				});
 				this.logger.warn(
@@ -56,7 +59,7 @@ export class PluginBillingFailedHandler implements IEventHandler<PluginBillingFa
 
 				// TODO: Send suspension notification email
 			} else {
-				await this.pluginSubscriptionService.update(billing.subscriptionId, {
+				await this.pluginSubscriptionService.updateInAnyTenant(billing.subscriptionId, {
 					metadata: metadata as any
 				});
 				this.logger.log(`Updated subscription ${billing.subscriptionId} with failure count: ${failureCount}`);
