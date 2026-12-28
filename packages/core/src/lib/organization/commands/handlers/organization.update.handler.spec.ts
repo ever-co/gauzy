@@ -732,6 +732,7 @@ describe('OrganizationUpdateHandler — a change of the tracking settings', () =
 				updatedFields: [control],
 				previousValues: [{ [control]: before }],
 				updatedValues: [{ [control]: after }],
+				data: { changedByUserId: fixture.user.id },
 				organizationId: ORGANIZATION_ID,
 				tenantId: fixture.tenantId
 			})

@@ -11,6 +11,8 @@ import {
 } from '@gauzy/contracts';
 import { activityLogUpdatedFieldsAndValues } from '../activity-log/activity-log.helper';
 import { ActivityLogService } from '../activity-log/activity-log.service';
+import { RequestContext } from '../core/context';
+import { runOutsideOrganizationBoundary } from '../core/crud/organization-boundary';
 import { EventOutboxService } from '../event-outbox/event-outbox.service';
 import { FeatureService } from '../feature/feature.service';
 import { appendInTransactionOfItsOwn } from '../time-tracking/time-tracking-events';
@@ -127,6 +129,9 @@ export function trackingSettingsChangedInput(
  * the record of a change that was made, so it is written whenever one of the controls changed.
  *
  * Both are written after the save and neither can undo it: one that fails is logged, and does not stop the other.
+ *
+ * The log entry names the user account in `data.changedByUserId` as well: MikroORM does not store `createdByUserId`,
+ * and an administrator may have no employee record.
  */
 @Injectable()
 export class TrackingSettingsChangeRecorder {
@@ -150,7 +155,11 @@ export class TrackingSettingsChangeRecorder {
 		await this.appendSettingsChanged(organization, Object.keys(change.after));
 	}
 
-	/** Adds the time tracking controls a save changed to the organization's activity log, in one entry. */
+	/**
+	 * Adds the time tracking controls a save changed to the organization's activity log, in one entry. Written outside
+	 * the caller's organization boundary: the save it records was allowed, also in an organization other than the one
+	 * the caller is signed in to.
+	 */
 	private async logControlsChange(organization: ITrackingSettingsOwner, change: ITrackingSettingsChange) {
 		const controlsOf = (settings: ITrackingSettings): ITrackingSettings =>
 			Object.fromEntries(
@@ -169,18 +178,21 @@ export class TrackingSettingsChangeRecorder {
 
 		const { id: organizationId, name, tenantId } = organization;
 		try {
-			await this.activityLogService.create({
-				entity: BaseEntityEnum.Organization,
-				entityId: organizationId,
-				action: ActionTypeEnum.Updated,
-				actorType: ActorTypeEnum.User,
-				description: `${name}: time tracking controls changed (${updatedFields.join(', ')})`,
-				updatedFields,
-				previousValues,
-				updatedValues,
-				organizationId,
-				tenantId
-			});
+			await runOutsideOrganizationBoundary(() =>
+				this.activityLogService.create({
+					entity: BaseEntityEnum.Organization,
+					entityId: organizationId,
+					action: ActionTypeEnum.Updated,
+					actorType: ActorTypeEnum.User,
+					description: `${name}: time tracking controls changed (${updatedFields.join(', ')})`,
+					updatedFields,
+					previousValues,
+					updatedValues,
+					data: { changedByUserId: RequestContext.currentUserId() },
+					organizationId,
+					tenantId
+				})
+			);
 		} catch (error) {
 			this.logger.error(
 				`Could not add the change of ${updatedFields.join(', ')} to the activity log of organization ${organizationId}: ${
