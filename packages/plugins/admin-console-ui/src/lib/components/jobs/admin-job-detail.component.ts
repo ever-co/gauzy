@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NbButtonModule, NbDialogService, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { distinctUntilChanged, finalize, map, Observable } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs';
 import { ID, JobExecutionStatus, JobTrigger } from '@gauzy/contracts';
 import { Store, ToastrService } from '@gauzy/ui-core/core';
 import {
@@ -200,10 +200,12 @@ export class AdminJobDetailComponent implements OnInit {
 			params: { name: this.nameOf(job) },
 			confirmKey: words,
 			reasonMaxLength: JOB_CONTROL_REASON_MAX_LENGTH,
-			submit: (reason) =>
-				this.readAgainAfter(this.api.changeJobControl(job.jobId, { paused: !paused, reason, version }))
-		}).subscribe((control) => {
-			if (control) this.toastr.success(control.paused ? 'ADMIN_CONSOLE.JOB.PAUSED' : 'ADMIN_CONSOLE.JOB.RESUMED');
+			submit: (reason) => this.api.changeJobControl(job.jobId, { paused: !paused, reason, version }),
+			done: (control) => {
+				this.toastr.success(control.paused ? 'ADMIN_CONSOLE.JOB.PAUSED' : 'ADMIN_CONSOLE.JOB.RESUMED');
+				this.loadJob();
+			},
+			refused: () => this.loadJob()
 		});
 	}
 
@@ -213,19 +215,17 @@ export class AdminJobDetailComponent implements OnInit {
 			messageKey: job.control.paused ? 'ADMIN_CONSOLE.JOB.RUN_PAUSED_MESSAGE' : 'ADMIN_CONSOLE.JOB.RUN_MESSAGE',
 			params: { name: this.nameOf(job) },
 			confirmKey: 'ADMIN_CONSOLE.JOB.RUN',
-			submit: () => this.readAgainAfter(this.api.runJob(job.jobId))
-		}).subscribe((request) => {
-			if (request) this.toastr.success('ADMIN_CONSOLE.JOBS.RUN_REQUESTED');
+			submit: () => this.api.runJob(job.jobId),
+			done: () => {
+				this.toastr.success('ADMIN_CONSOLE.JOBS.RUN_REQUESTED');
+				this.loadJob();
+			},
+			refused: () => this.loadJob()
 		});
 	}
 
 	protected nameOf(job: IConsoleJob): string {
 		return job.summary?.jobName || job.jobId;
-	}
-
-	/** A change that was refused says the page behind the dialog is out of date as surely as one that was made. */
-	private readAgainAfter<T>(change: Observable<T>): Observable<T> {
-		return change.pipe(finalize(() => this.loadJob()));
 	}
 
 	/** Another job in the same page: nothing of the one before it may stay on screen. */

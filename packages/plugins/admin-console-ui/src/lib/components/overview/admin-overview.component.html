@@ -4,15 +4,7 @@
 		<p class="hint">{{ 'ADMIN_CONSOLE.OVERVIEW.HINT' | translate }}</p>
 	</div>
 	@if (areas().length) {
-		<button
-			nbButton
-			size="small"
-			status="basic"
-			type="button"
-			data-test="refresh"
-			[attr.aria-disabled]="loading()"
-			(click)="load()"
-		>
+		<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="load()">
 			{{ 'BUTTONS.REFRESH' | translate }}
 		</button>
 	}

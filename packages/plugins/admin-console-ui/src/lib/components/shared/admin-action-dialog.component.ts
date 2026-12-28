@@ -4,6 +4,7 @@ import { NbButtonModule, NbCardModule, NbDialogRef, NbDialogService, NbInputModu
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { changeRefusalKey, errorCodeOf, errorMessageOf } from '../../common/console-refusal';
+import { AdminInactiveDirective } from './admin-inactive.directive';
 
 /** What a change asks before it is made. */
 export interface IAdminActionQuestion<T> {
@@ -17,16 +18,20 @@ export interface IAdminActionQuestion<T> {
 	reasonMaxLength?: number;
 	/** Makes the change; the dialog stays open, with what was typed, until it is made. */
 	submit: (reason: string) => Observable<T>;
+	/** The change is made. Told of it even when the dialog was closed with Escape meanwhile. */
+	done: (answer: T) => void;
+	/** The API refused it, which mostly means that the page behind the dialog is out of date. */
+	refused?: () => void;
 }
 
 /**
  * Asks before a change, with the reason the API requires, and makes it. A refusal is shown in the dialog, which keeps
- * the reason typed; the dialog closes with the API's answer once the change is made, or with nothing when cancelled.
+ * the reason typed; it closes once the change is made.
  */
 @Component({
 	selector: 'ngx-admin-action-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [FormsModule, NbButtonModule, NbCardModule, NbInputModule, TranslatePipe],
+	imports: [AdminInactiveDirective, FormsModule, NbButtonModule, NbCardModule, NbInputModule, TranslatePipe],
 	template: `
 		<form (ngSubmit)="confirm()">
 			<nb-card
@@ -86,7 +91,7 @@ export interface IAdminActionQuestion<T> {
 						type="submit"
 						data-test="confirm"
 						[status]="question.danger ? 'danger' : 'primary'"
-						[attr.aria-disabled]="saving()"
+						[ngxAdminInactive]="saving()"
 					>
 						{{ (saving() ? 'ADMIN_CONSOLE.DIALOG.WORKING' : question.confirmKey) | translate }}
 					</button>
@@ -158,11 +163,15 @@ export class AdminActionDialogComponent {
 		this.saving.set(true);
 		this.problemKey.set(null);
 		this.question.submit(reason).subscribe({
-			next: (answer) => this.ref.close(answer),
+			next: (answer) => {
+				this.question.done(answer);
+				this.ref.close();
+			},
 			error: (error: unknown) => {
 				this.saving.set(false);
 				this.problemKey.set(changeRefusalKey(errorCodeOf(error)));
 				this.problemDetail.set(errorMessageOf(error));
+				this.question.refused?.();
 			}
 		});
 	}
@@ -172,16 +181,10 @@ export class AdminActionDialogComponent {
 	}
 }
 
-/**
- * Asks the question; answers what the change returned, or nothing when it was cancelled. A click beside the dialog
- * does not close it, so a reason half typed is not lost.
- */
-export function askAdminAction<T>(
-	dialogs: NbDialogService,
-	question: IAdminActionQuestion<T>
-): Observable<T | undefined> {
-	return dialogs.open(AdminActionDialogComponent, {
+/** Asks the question. A click beside the dialog does not close it, so a reason half typed is not lost. */
+export function askAdminAction<T>(dialogs: NbDialogService, question: IAdminActionQuestion<T>): void {
+	dialogs.open(AdminActionDialogComponent, {
 		context: { question: question as IAdminActionQuestion<unknown> },
 		closeOnBackdropClick: false
-	}).onClose as Observable<T | undefined>;
+	});
 }

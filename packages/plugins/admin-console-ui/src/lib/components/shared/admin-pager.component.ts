@@ -2,17 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { NbButtonModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AdminFormatService } from '../../services/admin-format.service';
+import { AdminInactiveDirective } from './admin-inactive.directive';
 
 /**
  * Previous and next of a list the API answers a page at a time, with the rows shown and how many there are.
- *
- * At either end the button stays focusable and says it is disabled (`aria-disabled`) instead of being disabled: a
- * button that disables itself under the keyboard drops the focus to the top of the page.
  */
 @Component({
 	selector: 'ngx-admin-pager',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NbButtonModule, TranslatePipe],
+	imports: [AdminInactiveDirective, NbButtonModule, TranslatePipe],
 	template: `
 		@if (total() > 0) {
 			<nav class="pager" [attr.aria-label]="'ADMIN_CONSOLE.PAGER.LABEL' | translate">
@@ -26,7 +24,7 @@ import { AdminFormatService } from '../../services/admin-format.service';
 						status="basic"
 						type="button"
 						data-test="previous"
-						[attr.aria-disabled]="!hasPrevious()"
+						[ngxAdminInactive]="!hasPrevious()"
 						(click)="go(-1)"
 					>
 						{{ 'ADMIN_CONSOLE.PAGER.PREVIOUS' | translate }}
@@ -37,7 +35,7 @@ import { AdminFormatService } from '../../services/admin-format.service';
 						status="basic"
 						type="button"
 						data-test="next"
-						[attr.aria-disabled]="!hasNext()"
+						[ngxAdminInactive]="!hasNext()"
 						(click)="go(1)"
 					>
 						{{ 'ADMIN_CONSOLE.PAGER.NEXT' | translate }}

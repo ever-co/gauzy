@@ -47,15 +47,16 @@ export class AdminFormatService {
 	/** How long ago an instant was: `20 seconds ago`, `3 hours ago`. */
 	ago(instant: string | null | undefined, now: Date = new Date()): string {
 		if (!instant) return '–';
-		const seconds = Math.min(0, Math.round((new Date(instant).getTime() - now.getTime()) / SECOND));
+		// A process whose clock is a little ahead of this one was seen now, not in the future.
+		const seconds = Math.max(0, Math.round((now.getTime() - new Date(instant).getTime()) / SECOND));
 		if (Number.isNaN(seconds)) return '–';
 		const format = new Intl.RelativeTimeFormat(this.language, { numeric: 'always' });
-		if (seconds > -60) return format.format(seconds, 'second');
+		if (seconds < 60) return format.format(-seconds, 'second');
 		const minutes = Math.round(seconds / 60);
-		if (minutes > -60) return format.format(minutes, 'minute');
+		if (minutes < 60) return format.format(-minutes, 'minute');
 		const hours = Math.round(minutes / 60);
-		if (hours > -48) return format.format(hours, 'hour');
-		return format.format(Math.round(hours / 24), 'day');
+		if (hours < 48) return format.format(-hours, 'hour');
+		return format.format(-Math.round(hours / 24), 'day');
 	}
 
 	/** `512 byte`, `1.4 kB`, `3 MB`. */

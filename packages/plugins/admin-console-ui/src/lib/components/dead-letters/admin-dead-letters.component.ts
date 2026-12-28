@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { FormsModule } from '@angular/forms';
 import { NbButtonModule, NbDialogService, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Observable, tap } from 'rxjs';
 import { DeadLetterStatus, ID } from '@gauzy/contracts';
 import { ADMIN_PAGE_SIZE, DEAD_LETTER_REASON_MAX_LENGTH } from '../../admin-console-ui.constants';
 import { consoleRead } from '../../common/console-read';
@@ -20,6 +19,7 @@ import { AdminConsoleAccessService } from '../../services/admin-console-access.s
 import { AdminConsoleApiService } from '../../services/admin-console-api.service';
 import { AdminFormatService } from '../../services/admin-format.service';
 import { askAdminAction } from '../shared/admin-action-dialog.component';
+import { AdminInactiveDirective } from '../shared/admin-inactive.directive';
 import { AdminNoticeComponent } from '../shared/admin-notice.component';
 import { AdminPagerComponent } from '../shared/admin-pager.component';
 import { AdminStatusComponent } from '../shared/admin-status.component';
@@ -39,6 +39,7 @@ interface IBulkOutcome {
 	selector: 'ngx-admin-dead-letters',
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		AdminInactiveDirective,
 		AdminNoticeComponent,
 		AdminPagerComponent,
 		AdminStatusComponent,
@@ -179,8 +180,10 @@ export class AdminDeadLettersComponent implements OnInit {
 			messageKey: 'ADMIN_CONSOLE.DEAD_LETTERS.REPLAY_MESSAGE',
 			params: { total: this.format.number(ids.length) },
 			confirmKey: 'ADMIN_CONSOLE.DEAD_LETTERS.REPLAY',
-			submit: () => this.api.replayDeadLetters(ids).pipe(this.readAgainOnRefusal)
-		}).subscribe((result) => this.finish(letters, result, 'ADMIN_CONSOLE.DEAD_LETTERS.REPLAYED_COUNT'));
+			submit: () => this.api.replayDeadLetters(ids),
+			done: (result) => this.finish(letters, result, 'ADMIN_CONSOLE.DEAD_LETTERS.REPLAYED_COUNT'),
+			refused: () => this.load()
+		});
 	}
 
 	protected discard(): void {
@@ -194,17 +197,14 @@ export class AdminDeadLettersComponent implements OnInit {
 			confirmKey: 'ADMIN_CONSOLE.DEAD_LETTERS.DISCARD',
 			danger: true,
 			reasonMaxLength: DEAD_LETTER_REASON_MAX_LENGTH,
-			submit: (reason) => this.api.discardDeadLetters(ids, reason).pipe(this.readAgainOnRefusal)
-		}).subscribe((result) => this.finish(letters, result, 'ADMIN_CONSOLE.DEAD_LETTERS.DISCARDED_COUNT'));
+			submit: (reason) => this.api.discardDeadLetters(ids, reason),
+			done: (result) => this.finish(letters, result, 'ADMIN_CONSOLE.DEAD_LETTERS.DISCARDED_COUNT'),
+			refused: () => this.load()
+		});
 	}
 
-	/** A selection refused as a whole was decided on by somebody else: the list behind the dialog is out of date. */
-	private readonly readAgainOnRefusal = <T>(change: Observable<T>): Observable<T> =>
-		change.pipe(tap({ error: () => this.load() }));
-
 	/** What became of the selection. The refused ones stay selected, so they can be tried again or discarded. */
-	private finish(letters: IConsoleDeadLetter[], result: IConsoleBulkResult | undefined, doneKey: string): void {
-		if (!result) return;
+	private finish(letters: IConsoleDeadLetter[], result: IConsoleBulkResult, doneKey: string): void {
 		const byId = new Map(letters.map((letter) => [letter.id, letter]));
 		this.outcome.set({
 			doneKey,

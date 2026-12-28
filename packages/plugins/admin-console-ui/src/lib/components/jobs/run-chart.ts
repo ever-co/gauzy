@@ -76,7 +76,8 @@ function fill(buckets: IRunBucket[], runs: readonly IConsoleJobRun[], startOf: (
  * The attempts of the last 14 days, day by day.
  *
  * A job that runs every few minutes has more attempts than one read answers. The chart then covers the attempts that
- * were read, without the first, incomplete day; when they reach back less than four days it goes by hour instead.
+ * were read, without the first, incomplete day; when they reach back less than four days, or are all of one day, it
+ * goes by hour instead.
  *
  * @param runs The attempts read, newest first.
  * @param total How many attempts the window holds.
@@ -88,20 +89,23 @@ export function runChartOf(runs: readonly IConsoleJobRun[], total: number, now: 
 		const days = emptyBuckets(runChartStart(now), today, (day) => daysAfter(day, 1));
 		return { unit: 'day', buckets: fill(days, runs, dayOf), partialSince: null };
 	}
-	const oldest = new Date(Math.min(...runs.map((run) => new Date(run.startedAt).getTime())));
+	const starts = runs.map((run) => new Date(run.startedAt).getTime());
+	const oldest = new Date(Math.min(...starts));
+	const newest = new Date(Math.max(...starts));
 	const firstWholeDay = daysAfter(dayOf(oldest), 1);
-	if (firstWholeDay <= daysAfter(today, 1 - DAYS_WORTH_DRAWING)) {
+	const goesBackDays = firstWholeDay <= daysAfter(today, 1 - DAYS_WORTH_DRAWING);
+	if (goesBackDays && newest >= firstWholeDay) {
 		const days = emptyBuckets(firstWholeDay, today, (day) => daysAfter(day, 1));
 		return { unit: 'day', buckets: fill(days, runs, dayOf), partialSince: firstWholeDay };
 	}
-	const thisHour = hourOf(now);
+	// The first hour is left out as well, unless every attempt read is of that hour.
 	const firstWholeHour = new Date(hourOf(oldest).getTime() + HOUR_MS);
-	const isWholeHourLeft = firstWholeHour <= thisHour;
-	const firstHour = isWholeHourLeft ? firstWholeHour : hourOf(oldest);
-	const hours = emptyBuckets(firstHour, thisHour, (hour) => new Date(hour.getTime() + HOUR_MS));
+	const isFirstHourLeftOut = newest >= firstWholeHour;
+	const firstHour = isFirstHourLeftOut ? firstWholeHour : hourOf(oldest);
+	const hours = emptyBuckets(firstHour, hourOf(now), (hour) => new Date(hour.getTime() + HOUR_MS));
 	return {
 		unit: 'hour',
 		buckets: fill(hours, runs, hourOf),
-		partialSince: isWholeHourLeft ? firstWholeHour : oldest
+		partialSince: isFirstHourLeftOut ? firstWholeHour : oldest
 	};
 }
