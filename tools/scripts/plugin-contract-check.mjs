@@ -589,10 +589,14 @@ for (const [table, owners] of declaredSomewhere) {
 // The programme ships backend capability only. This repository does host user-interface plugin
 // packages for other features, so the rule is scoped to the packages declared above rather than to
 // everything that happens to sit under packages/plugins.
+// A plugin whose own specification asks for pages is named here.
+const UI_ALLOWED = new Set([
+	'purchasing' // docs/specs/features/procurement/tasks.md, T36: packages/plugins/purchasing-ui
+]);
 for (const plugin of Object.keys(PLUGINS)) {
 	check(
 		`plugin-${plugin} has no user-interface package`,
-		!existsSync(join(pluginsDir, `${plugin}-ui`)),
+		UI_ALLOWED.has(plugin) || !existsSync(join(pluginsDir, `${plugin}-ui`)),
 		`packages/plugins/${plugin}-ui exists`
 	);
 }
