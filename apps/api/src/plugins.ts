@@ -49,7 +49,7 @@ import {
 import { isRealtimeEnabled, RealtimePlugin } from '@gauzy/plugin-realtime';
 
 import { ChatPlugin, isChatEnabled } from '@gauzy/plugin-chat';
-import { isTaskAutomationsEnabled, TaskAutomationsPlugin } from '@gauzy/plugin-task-automations';
+import { isTaskAutomationsEnabled, RemindersPlugin, TaskAutomationsPlugin } from '@gauzy/plugin-task-automations';
 import { reportBuilderPlugins } from '@gauzy/plugin-report-builder';
 import { IntegrationHubPlugin, isIntegrationHubEnabled } from '@gauzy/plugin-integration-hub';
 import { AdvancedAccessPlugin, isAdvancedAccessEnabled } from '@gauzy/plugin-advanced-access';
@@ -392,6 +392,10 @@ export const plugins = [
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,
+	// Reminders (the table, the REMINDERS port any feature schedules through, and the sweep that sends what is due).
+	// Loaded on every installation, whatever GAUZY_TASK_AUTOMATIONS_ENABLED says, so a feature can rely on them; the
+	// routes a person sets their own with come with TaskAutomationsPlugin, behind FEATURE_AUTOMATIONS.
+	RemindersPlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities

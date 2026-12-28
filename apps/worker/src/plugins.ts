@@ -23,7 +23,11 @@ import { IntegrationJiraCloudPlugin, isJiraEnabled } from '@gauzy/plugin-integra
 import { IntegrationLinearPlugin, isLinearEnabled } from '@gauzy/plugin-integration-linear';
 import { IntegrationTrelloPlugin, isTrelloEnabled } from '@gauzy/plugin-integration-trello';
 import { InventoryPlugin } from '@gauzy/plugin-inventory';
-import { isTaskAutomationsEnabled, TaskAutomationsSchedulePlugin } from '@gauzy/plugin-task-automations';
+import {
+	isTaskAutomationsEnabled,
+	RemindersSchedulePlugin,
+	TaskAutomationsSchedulePlugin
+} from '@gauzy/plugin-task-automations';
 import { OrderPlugin } from '@gauzy/plugin-order';
 import { PricingPlugin } from '@gauzy/plugin-pricing';
 import { TaxPlugin } from '@gauzy/plugin-tax';
@@ -140,6 +144,14 @@ export const plugins = resolvePluginLoadOrder([
 	 * and never holds a job.
 	 */
 	AdminConsoleSchedulePlugin,
+	/**
+	 * The reminders' schedule, hosted always, as the API always loads the reminders: the every-minute job that asks for
+	 * the due ones to be sent. A `@ScheduledJob` fires only in this process. Only the schedule is hosted (the queue and
+	 * the job that enqueues onto it, no consumer, no entity): a notice is filed by what the API hosts, so the sweep runs
+	 * in the API that consumes the queue. With no queue root the plugin registers nothing here and the API sweeps on a
+	 * timer of its own.
+	 */
+	RemindersSchedulePlugin,
 	/**
 	 * The Ever Works integration — hosted here, behind its switch, for the sync schedules it owns (feed
 	 * poll, reconcile, dirty and orphan sweeps, the daily health check). A `@ScheduledJob` fires only in
