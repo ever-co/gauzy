@@ -23,7 +23,9 @@ const sockets = new Set<Socket>();
 /** Every request the server received, by path. */
 let requests: string[] = [];
 /** Whether the huge answer's connection was closed before it was all written. */
-let hugeClosedEarly = false;
+/** Settles when the connection of `/huge` closes: whether that was before its answer ended. */
+let hugeClosedEarly: Promise<boolean>;
+let onHugeClosed: (isEarly: boolean) => void;
 
 function route(request: IncomingMessage, response: ServerResponse): void {
 	const path = request.url ?? '/';
@@ -56,7 +58,7 @@ function route(request: IncomingMessage, response: ServerResponse): void {
 			}
 			response.end('</head></html>');
 		};
-		response.on('close', () => (hugeClosedEarly = !response.writableFinished));
+		response.on('close', () => onHugeClosed(!response.writableFinished));
 		pump();
 	} else if (path === '/bomb') {
 		// 32 MB of spaces, a few dozen kilobytes compressed.
@@ -119,7 +121,7 @@ afterAll(async () => {
 
 beforeEach(() => {
 	requests = [];
-	hugeClosedEarly = false;
+	hugeClosedEarly = new Promise((resolve) => (onHugeClosed = resolve));
 });
 
 /** A resolver answering from a table (a name's answers in turn, the last one repeated); unknown names do not exist. */
@@ -311,8 +313,7 @@ describe('fetchPreviewPage: size and time', () => {
 		const outcome = await fetchFrom(`${base}/huge`, resolverOf(SITE), { maxBytes: 64 * 1024 });
 		expect(outcome.ok).toBe(true);
 		expect(outcome.ok && outcome.body.length).toBe(64 * 1024);
-		await new Promise((resolve) => setTimeout(resolve, 100));
-		expect(hugeClosedEarly).toBe(true);
+		expect(await hugeClosedEarly).toBe(true);
 	});
 
 	it('reads no more than its byte limit of a compressed answer, however far it would grow', async () => {
