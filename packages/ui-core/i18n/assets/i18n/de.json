@@ -6967,6 +6967,21 @@
 			"SHUTTING_DOWN": "Anwendung wird heruntergefahren",
 			"LOGOUT_IN_PROGRESS": "Abmeldung läuft"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Was gemessen wird",
+			"DESCRIPTION": "Die Einstellungen, die der Timer für Screenshots, Aktivitätslevel und Inaktivität anwendet",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Werden nicht aufgenommen",
+			"SCREENSHOTS_EVERY": "Werden alle {{ minutes }} Min. aufgenommen",
+			"SCREENSHOTS_RANDOM": "Werden zu zufälligen Zeiten aufgenommen, höchstens {{ minutes }} Min. auseinander",
+			"ACTIVITY_LEVEL": "Aktivitätslevel",
+			"ACTIVITY_LEVEL_ON": "Wie viel der Zeit Tastatur oder Maus benutzt werden, nicht welche Tasten gedrückt werden",
+			"ACTIVITY_LEVEL_OFF": "Wird nicht gemessen, Eingaben mit Tastatur und Maus werden nicht gezählt",
+			"INACTIVITY": "Inaktivität",
+			"INACTIVITY_OFF": "Wird nicht erkannt",
+			"INACTIVITY_ON": "Nach {{ limit }} Min. ohne Eingabe fragt der Timer, ob noch gearbeitet wird, und stoppt, wenn innerhalb von {{ proof }} Min. keine Antwort kommt",
+			"INACTIVITY_REMOVED": "Die inaktive Zeit wird aus der erfassten Zeit entfernt"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Systemberechtigungen",
 			"TITLE": "Systemberechtigungen",

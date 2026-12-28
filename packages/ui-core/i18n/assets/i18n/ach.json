@@ -6393,6 +6393,21 @@
 		"MENU": {
 			"OPEN_LOG_HISTORY": "Lok me Cano"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Ngo ma kipimo",
+			"DESCRIPTION": "Yub ma timer tiyo kwede pi cal me mony, rwom me tic ki bedo ma pe itiyo",
+			"SCREENSHOTS": "Cal me mony",
+			"SCREENSHOTS_OFF": "Pe kicupo",
+			"SCREENSHOTS_EVERY": "Kicupo i dakika {{ minutes }} keken",
+			"SCREENSHOTS_RANDOM": "Kicupo i kare mo keken, pe kato dakika {{ minutes }} i kin gi",
+			"ACTIVITY_LEVEL": "Rwom me tic",
+			"ACTIVITY_LEVEL_ON": "Kare adii ma kitiyo ki keyboard onyo mouse, pe keyboard ma kidiyo",
+			"ACTIVITY_LEVEL_OFF": "Pe kipimo, tic pa keyboard ki mouse pe kikwano",
+			"INACTIVITY": "Bedo ma pe itiyo",
+			"INACTIVITY_OFF": "Pe kineno",
+			"INACTIVITY_ON": "Ka dakika {{ limit }} okato labongo tic ki keyboard onyo mouse, timer penyo ka pud itye ka tic, ci juk ka lagam pe i dakika {{ proof }}",
+			"INACTIVITY_REMOVED": "Kare ma pe itiyo kikwanyo ki i kare ma kigwoko"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Twero pa kal",
 			"TITLE": "Twero pa kal",

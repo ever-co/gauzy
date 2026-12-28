@@ -1,0 +1,39 @@
+// Same heading, text and card as the other sections of the settings page
+h6 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--gauzy-text-color-2);
+}
+
+p {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+nb-card {
+  border-radius: var(--border-radius);
+}
+
+nb-card-body {
+  background-color: var(--gauzy-card-2);
+  border-radius: var(--border-radius);
+}
+
+dl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gauzy-text-color-1);
+}
+
+dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--gauzy-text-color-2);
+}

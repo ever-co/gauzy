@@ -6971,6 +6971,21 @@
 			"SHUTTING_DOWN": "Applicatie wordt afgesloten",
 			"LOGOUT_IN_PROGRESS": "Uitloggen bezig"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Wat er wordt gemeten",
+			"DESCRIPTION": "De instellingen die de timer toepast voor screenshots, activiteitsniveau en inactiviteit",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Worden niet gemaakt",
+			"SCREENSHOTS_EVERY": "Worden elke {{ minutes }} min gemaakt",
+			"SCREENSHOTS_RANDOM": "Worden op willekeurige momenten gemaakt, met hoogstens {{ minutes }} min ertussen",
+			"ACTIVITY_LEVEL": "Activiteitsniveau",
+			"ACTIVITY_LEVEL_ON": "Hoeveel van de tijd het toetsenbord of de muis wordt gebruikt, niet welke toetsen worden ingedrukt",
+			"ACTIVITY_LEVEL_OFF": "Wordt niet gemeten, het gebruik van toetsenbord en muis wordt niet geteld",
+			"INACTIVITY": "Inactiviteit",
+			"INACTIVITY_OFF": "Wordt niet gedetecteerd",
+			"INACTIVITY_ON": "Na {{ limit }} min zonder invoer vraagt de timer of er nog wordt gewerkt, en stopt als er binnen {{ proof }} min geen antwoord komt",
+			"INACTIVITY_REMOVED": "De inactieve tijd wordt van de bijgehouden tijd afgehaald"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Systeemmachtigingen",
 			"TITLE": "Systeemmachtigingen",

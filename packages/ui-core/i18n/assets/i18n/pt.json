@@ -7578,6 +7578,21 @@
 			"SHUTTING_DOWN": "O aplicativo está sendo encerrado",
 			"LOGOUT_IN_PROGRESS": "Encerramento da sessão em andamento"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "O que é medido",
+			"DESCRIPTION": "As configurações que o cronômetro aplica a capturas de tela, nível de atividade e inatividade",
+			"SCREENSHOTS": "Capturas de tela",
+			"SCREENSHOTS_OFF": "Não são feitas",
+			"SCREENSHOTS_EVERY": "Feitas a cada {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Feitas em momentos aleatórios, com no máximo {{ minutes }} min entre elas",
+			"ACTIVITY_LEVEL": "Nível de atividade",
+			"ACTIVITY_LEVEL_ON": "Quanto do tempo o teclado ou o mouse está em uso, não quais teclas são pressionadas",
+			"ACTIVITY_LEVEL_OFF": "Não é medido, o uso do teclado e do mouse não é contado",
+			"INACTIVITY": "Inatividade",
+			"INACTIVITY_OFF": "Não é detectada",
+			"INACTIVITY_ON": "Após {{ limit }} min sem usar o teclado ou o mouse, o cronômetro pergunta se você ainda está trabalhando e para se não houver resposta em {{ proof }} min",
+			"INACTIVITY_REMOVED": "O tempo inativo é removido do tempo registrado"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Permissões do sistema",
 			"TITLE": "Permissões do sistema",

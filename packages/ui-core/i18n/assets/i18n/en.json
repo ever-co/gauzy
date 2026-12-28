@@ -7598,6 +7598,21 @@
 			"SHUTTING_DOWN": "Application is shutting down",
 			"LOGOUT_IN_PROGRESS": "Logout in progress"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "What is measured",
+			"DESCRIPTION": "The settings the timer applies for screenshots, activity level and inactivity",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Not taken",
+			"SCREENSHOTS_EVERY": "Taken every {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Taken at random times, at most {{ minutes }} min apart",
+			"ACTIVITY_LEVEL": "Activity level",
+			"ACTIVITY_LEVEL_ON": "How much of the time the keyboard or mouse is in use, not which keys are pressed",
+			"ACTIVITY_LEVEL_OFF": "Not measured, keyboard and mouse input is not counted",
+			"INACTIVITY": "Inactivity",
+			"INACTIVITY_OFF": "Not detected",
+			"INACTIVITY_ON": "After {{ limit }} min without input the timer asks if you are still working, and stops if there is no answer within {{ proof }} min",
+			"INACTIVITY_REMOVED": "The inactive time is removed from the tracked time"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "System Permissions",
 			"TITLE": "System Permissions",

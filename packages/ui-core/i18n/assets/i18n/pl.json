@@ -6970,6 +6970,21 @@
 			"SHUTTING_DOWN": "Aplikacja się zamyka",
 			"LOGOUT_IN_PROGRESS": "Wylogowywanie w toku"
 		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Co jest mierzone",
+			"DESCRIPTION": "Ustawienia, które timer stosuje do zrzutów ekranu, poziomu aktywności i braku aktywności",
+			"SCREENSHOTS": "Zrzuty ekranu",
+			"SCREENSHOTS_OFF": "Nie są wykonywane",
+			"SCREENSHOTS_EVERY": "Wykonywane co {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Wykonywane w losowych momentach, w odstępie najwyżej {{ minutes }} min",
+			"ACTIVITY_LEVEL": "Poziom aktywności",
+			"ACTIVITY_LEVEL_ON": "Przez jaką część czasu używana jest klawiatura lub mysz, a nie jakie klawisze są naciskane",
+			"ACTIVITY_LEVEL_OFF": "Nie jest mierzony, użycie klawiatury i myszy nie jest zliczane",
+			"INACTIVITY": "Brak aktywności",
+			"INACTIVITY_OFF": "Nie jest wykrywany",
+			"INACTIVITY_ON": "Po {{ limit }} min bez użycia klawiatury lub myszy timer pyta, czy praca trwa, i zatrzymuje się, jeśli nie ma odpowiedzi w ciągu {{ proof }} min",
+			"INACTIVITY_REMOVED": "Czas braku aktywności jest usuwany z zarejestrowanego czasu"
+		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Uprawnienia systemowe",
 			"TITLE": "Uprawnienia systemowe",
