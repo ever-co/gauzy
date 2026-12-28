@@ -1,5 +1,7 @@
 import { Params } from '@angular/router';
 import {
+	DOCUMENT_HUB_KINDS,
+	DOCUMENT_HUB_SOURCES,
 	DocumentKindEnum,
 	DocumentKnowledgeStatusEnum,
 	DocumentReviewStatusEnum,
@@ -152,10 +154,10 @@ export function parseDocsFilterFromParams(params: Params): DocsFilterState {
 
 	state.q = typeof params['q'] === 'string' ? params['q'] : '';
 	state.searchIn = params['searchIn'] === 'content' ? 'content' : 'name';
-	state.kind = parseCsvEnum(params['kind'], Object.values(DocumentKindEnum));
+	state.kind = parseCsvEnum(params['kind'], DOCUMENT_HUB_KINDS);
 	state.status = parseCsvEnum(params['status'], URL_STATUS_WHITELIST);
 	state.knowledgeStatus = parseCsvEnum(params['knowledge'], Object.values(DocumentKnowledgeStatusEnum));
-	state.source = parseCsvEnum(params['source'], Object.values(DocumentSourceEnum));
+	state.source = parseCsvEnum(params['source'], DOCUMENT_HUB_SOURCES);
 	// Free-text facet ids are accepted before facets load (deep links from AI chat).
 	state.categoryIds = parseCsvIds(params['categories']);
 	state.tagIds = parseCsvIds(params['tags']);

@@ -568,6 +568,11 @@ export * from './lib/api';
  */
 export * from './lib/record-type';
 /**
+ * The registries packages declare their document file kinds and "create from this file" actions in. In core, not in the
+ * documents plugin, so an editor app or a domain declares its own whether or not that plugin is loaded.
+ */
+export * from './lib/document-registry';
+/**
  * The kernel capabilities every domain builds on: exact money arithmetic, the generic rule engine,
  * the money-adjustment and tax ledgers, document numbering, the retry-safe request store, the
  * transactional outbox, the durable-operation runtime, outbound delivery, and platform search.

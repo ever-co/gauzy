@@ -54,5 +54,7 @@ export interface IEmployeeSettingFindInput extends Partial<IBasePerEntityType> {
 export enum EmployeeSettingTypeEnum {
 	NORMAL = 'Normal',
 	TASK_VIEWS = 'Task-View',
-	CUSTOM = 'Custom'
+	CUSTOM = 'Custom',
+	/** The view mode, sort and kinds the employee chose for each view of their documents. */
+	DOCS_VIEWS = 'Docs-View'
 }

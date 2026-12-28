@@ -6064,6 +6064,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "تسجيل الدخول عبر الدليل والتزويد",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "طلبات البيانات الشخصية والاحتفاظ",
 		"DOCUMENTS": "المستندات",
+		"DRIVE": "مساحة الملفات",
 		"TIME_TRACKING_CONTROLS": "عناصر التحكم في تتبع الوقت"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6303,6 +6304,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "مركز موحّد لمستندات الشركة: التحميلات وصفحات الويكي والمراجعة ومعرفة الذكاء الاصطناعي"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "مساحة ملفات لمركز المستندات: تحميلات كبيرة ومشاركة المجلدات وروابط عامة وإصدارات الملفات وسلة المحذوفات وحصص التخزين"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "إعدادات المؤسسة: تسجيل الوقت ضمن مشروع المهمة، ومؤقت الويب، وقياس النشاط"

@@ -6091,6 +6091,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход через каталог и подготовка пользователей",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Запросы персональных данных и хранение",
 		"DOCUMENTS": "Документы",
+		"DRIVE": "Диск",
 		"TIME_TRACKING_CONTROLS": "Настройки учёта времени"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6330,6 +6331,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Единый центр документов компании: загрузки, вики-страницы, проверка и знания для ИИ"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Диск для центра документов: загрузка больших файлов, общий доступ к папкам, публичные ссылки, версии файлов, корзина и квоты"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки организации: время в проекте задачи, веб-таймер, измерение активности"

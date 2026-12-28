@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
-import { IsArray, IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
-import { DocumentSourceEnum, DocumentVisibilityEnum, ID, IDocument } from '@gauzy/contracts';
+import { IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { DOCUMENT_HUB_SOURCES, DocumentSourceEnum, DocumentVisibilityEnum, ID, IDocument } from '@gauzy/contracts';
 import { TenantOrganizationBaseDTO } from '@gauzy/core';
 
 /**
@@ -85,9 +85,9 @@ export class UploadDocumentsDTO extends TenantOrganizationBaseDTO {
 	@IsBoolean()
 	readonly classifyWithAi?: boolean;
 
-	@ApiPropertyOptional({ type: () => String, enum: DocumentSourceEnum })
+	@ApiPropertyOptional({ type: () => String, enum: [...DOCUMENT_HUB_SOURCES] })
 	@IsOptional()
-	@IsEnum(DocumentSourceEnum)
+	@IsIn(DOCUMENT_HUB_SOURCES)
 	readonly source?: DocumentSourceEnum;
 }
 

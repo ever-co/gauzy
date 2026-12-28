@@ -51,11 +51,17 @@ export interface IDocumentAccessSubject {
 	hasUpdatePermission?: boolean;
 }
 
-/** Rank of the share access levels — `EDIT` implies `COMMENT` implies `VIEW`. */
+/**
+ * Rank of the share access levels — `EDIT` implies `COMMENT` implies `VIEW`. The two levels of the drive rank 0 and
+ * grant nothing: the share routes refuse both, and a share that carried one all the same would be passed over, here
+ * and in the SQL mirror (`document-access.sql.ts`).
+ */
 const SHARE_ACCESS_RANK: Record<DocumentShareAccessEnum, number> = {
 	[DocumentShareAccessEnum.VIEW]: 1,
 	[DocumentShareAccessEnum.COMMENT]: 2,
-	[DocumentShareAccessEnum.EDIT]: 3
+	[DocumentShareAccessEnum.EDIT]: 3,
+	[DocumentShareAccessEnum.UPLOAD]: 0,
+	[DocumentShareAccessEnum.MANAGE]: 0
 };
 
 /**
@@ -109,7 +115,7 @@ export function effectiveShareAccess(
 	}
 	let best: DocumentShareAccessEnum | null = null;
 	for (const share of document.shares ?? []) {
-		if (!shareTargetsSubject(share, subject)) {
+		if (!shareTargetsSubject(share, subject) || SHARE_ACCESS_RANK[share.access] === 0) {
 			continue;
 		}
 		if (!best || SHARE_ACCESS_RANK[share.access] > SHARE_ACCESS_RANK[best]) {

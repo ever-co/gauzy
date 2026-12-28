@@ -6117,6 +6117,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Вход чрез директория и осигуряване",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Заявки за лични данни и съхранение",
 		"DOCUMENTS": "Документи",
+		"DRIVE": "Диск",
 		"TIME_TRACKING_CONTROLS": "Контроли за отчитане на времето"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6356,6 +6357,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Централно място за фирмените документи: качване, уики страници, преглед и знания за ИИ"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Диск към центъра за документи: качване на големи файлове, споделяне на папки, публични връзки, версии на файловете, кошче и квоти"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Настройки на организацията: времето към проекта на задачата, уеб таймерът, измерването на активността"
