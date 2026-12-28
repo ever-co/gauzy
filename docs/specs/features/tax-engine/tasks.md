@@ -123,7 +123,7 @@
   0.01 at 19 % per document give tax 0.08 and total 0.50; a line of 110 at 10 % and one of 130 at 10 % and 20 % on net
   give 20 of 10 % tax and 20 of 20 % tax; two lines of 0.01, the first with two 100 % rates on net and the second with
   those two and a third, get line taxes of at most 0.01 each and no negative net.
-  T14 and T15 done together: `calculateDocumentTax` in `tax/calculator/document-tax.ts` runs the parts over one
+  T14 and T15 done in PR #12558: `calculateDocumentTax` in `tax/calculator/document-tax.ts` runs the parts over one
   document, and nothing calls it yet. The calculator takes each rate's basis as an argument and reads no `tax_rate`
   row, so the precondition of T14 now belongs to its first caller that reads a stored basis (T19). It takes one entry
   per rate; splitting a rate's tax over its parts is T19 as well.
