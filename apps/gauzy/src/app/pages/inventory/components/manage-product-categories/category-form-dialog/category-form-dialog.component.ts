@@ -143,9 +143,9 @@ export class CategoryFormDialogComponent implements OnInit {
 			await (this.category
 				? this.categories.update({ ...change, id: this.category.id })
 				: this.categories.create(change));
-			const texts = this.texts();
-			const shown = texts.get(this.store.preferredLanguage) ?? texts.get(this.namedCodes()[0]);
-			this.ref.close(shown?.name.trim());
+			// The page takes a close without a name for a cancel, and a name that was emptied leaves its language behind.
+			const nameIn = (code: string) => this.texts().get(code)?.name.trim();
+			this.ref.close(nameIn(this.store.preferredLanguage) || nameIn(this.namedCodes()[0]));
 		});
 	}
 

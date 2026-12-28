@@ -183,6 +183,15 @@ describe('CategoryFormDialogComponent', () => {
 		expect(translations.map(({ languageCode }) => languageCode)).toEqual(['en']);
 	});
 
+	it('closes with the name in another language when the one of the person was taken away', async () => {
+		const { api, ref, save, type } = await open(MUGS);
+		type('name', '');
+		type('description', '');
+		await save();
+		expect(api.update).toHaveBeenCalledTimes(1);
+		expect(ref.close).toHaveBeenCalledWith('Tasses');
+	});
+
 	it('removes the picture', async () => {
 		const { api, find, fixture, save } = await open(MUGS);
 		expect(find('image')?.getAttribute('src')).toBe('/old.png');
