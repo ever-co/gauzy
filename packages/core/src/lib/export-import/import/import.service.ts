@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { IsNull, Raw, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
@@ -9,7 +9,7 @@ import * as csv from 'csv-parser';
 import * as path from 'node:path';
 import * as chalk from 'chalk';
 import { EntityManager as MikroOrmEntityManager } from '@mikro-orm/knex';
-import { canInviteWithRole, ID, IRole, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { canInviteWithRole, ID, IRole, IWarehouse, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { convertToDatetime, getORMType, MultiORMEnum } from '../../core/utils';
 import { FileStorage } from '../../core/file-storage';
@@ -21,6 +21,10 @@ import {
 	isOperatorOnlyTenantSetting,
 	keepingOperatorOnlySettings
 } from '../../tenant/tenant-setting/operator-only-tenant-settings';
+import {
+	hasSingleLocationOwner,
+	SINGLE_LOCATION_OWNER_MESSAGE
+} from '../../warehouse/single-location-owner.constraint';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { usesSpreadsheetSafeCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
@@ -54,6 +58,9 @@ const SHARED_TABLE_NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = O
 
 /** The table of the tenant's settings, some of whose rows only the installation operator may write. */
 const TENANT_SETTING_TABLE = 'tenant_setting';
+
+/** The table of the stock locations, whose owner and path an archive does not state freely. */
+const WAREHOUSE_TABLE = 'warehouse';
 
 /** The table of the permissions each role holds, which an archive writes only as the role-permission API would. */
 const ROLE_PERMISSION_TABLE = 'role_permission';
@@ -490,6 +497,9 @@ export class ImportService {
 						return resolve(true);
 					}
 				}
+				if (masterTable === WAREHOUSE_TABLE) {
+					this.holdLocationRules(mapped);
+				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
 				const destination = this.isSharedTable(item)
 					? await this.findSharedRow(item, mapped, source.id)
@@ -510,6 +520,27 @@ export class ImportService {
 				reject(error);
 			}
 		});
+	}
+
+	/**
+	 * Holds a mapped stock location to the rules its columns state.
+	 *
+	 * It has one owner at most, which PostgreSQL and SQLite check themselves and MySQL cannot. A row that names an owner
+	 * states both columns, so the location does not keep the other owner an earlier import gave it.
+	 *
+	 * Its path repeats the ids of the archive, and an imported row gets an id of its own: the archive's path is left out.
+	 *
+	 * @param row - The mapped row, changed in place.
+	 */
+	private holdLocationRules(row: Partial<IWarehouse>): void {
+		if (!hasSingleLocationOwner(row)) {
+			throw new BadRequestException(SINGLE_LOCATION_OWNER_MESSAGE);
+		}
+		if (row.ownerContactId || row.ownerVendorId) {
+			row.ownerContactId = row.ownerContactId || null;
+			row.ownerVendorId = row.ownerVendorId || null;
+		}
+		delete row.path;
 	}
 
 	/**
