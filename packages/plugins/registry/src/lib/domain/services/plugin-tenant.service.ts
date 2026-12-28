@@ -307,8 +307,4 @@ export class PluginTenantService extends RegistryTenantAwareCrudService<PluginTe
 			throw new BadRequestException('Tenant ID is required and cannot be empty');
 		}
 	}
-
-	public exists(pluginTenantId: string): Promise<boolean> {
-		return this.exists(pluginTenantId);
-	}
 }
