@@ -43,6 +43,7 @@ import {
 	CurrenciesEnum,
 	CurrencyPosition,
 	DefaultValueDateTypeEnum,
+	FeatureEnum,
 	IAccountingTemplate,
 	IKeyValuePair,
 	IOrganization,
@@ -87,6 +88,17 @@ export class EditOrganizationOtherSettingsComponent
 	public get isEEAOrUK(): boolean {
 		if (!this.organization) return false;
 		return isEEAOrUKRegion(this.location);
+	}
+
+	/**
+	 * Whether the time tracking controls are offered: with the feature off they are neither shown nor saved. Answered
+	 * for the organization being edited, as the API does, when the user may read its toggles.
+	 */
+	public get hasTimeTrackingControls(): boolean {
+		return this._store.hasFeatureEnabled(
+			FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS,
+			this.organization?.featureOrganizations
+		);
 	}
 
 	/** Where the organization is, with the form's pending region and time zone applied. */
@@ -228,6 +240,9 @@ export class EditOrganizationOtherSettingsComponent
 			allowLogoutFromAgentApp: [true],
 			trackKeyboardMouseActivity: [false],
 			trackAllDisplays: [true],
+			timeFollowsTaskProject: [false],
+			allowWebTimer: [true],
+			measureActivityLevel: [true],
 			allowEmployeeToSeeTrackedData: [true]
 		});
 	}
@@ -622,8 +637,14 @@ export class EditOrganizationOtherSettingsComponent
 			// `bonusPercentage` from being saved as null. The agent exit/logout toggles are the
 			// exception: in EEA/UK they are disabled AND forced on, and that value must be sent.
 			const { allowAgentAppExit, allowLogoutFromAgentApp } = this.form.getRawValue();
+			const { timeFollowsTaskProject, allowWebTimer, measureActivityLevel, ...settings } = this.form.value;
 			const organization: IOrganization = await this._organizationService.update(organizationId, {
-				...this.form.value,
+				...settings,
+				...(this.hasTimeTrackingControls && {
+					timeFollowsTaskProject,
+					allowWebTimer,
+					measureActivityLevel
+				}),
 				allowAgentAppExit,
 				allowLogoutFromAgentApp,
 				acknowledgeAgentExitLogoutRestriction: this.acknowledgeAgentExitLogoutRestriction,

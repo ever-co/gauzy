@@ -1107,6 +1107,101 @@
 										</nb-toggle>
 									</div>
 								</div>
+								@if (hasTimeTrackingControls) {
+									<div class="col-xl-6 col-12 pt-2">
+										<div class="form-group invite-toggle">
+											<nb-toggle
+												class="d-block"
+												formControlName="timeFollowsTaskProject"
+												status="primary"
+												labelPosition="start"
+											>
+												{{
+													'ORGANIZATIONS_PAGE.EDIT.SETTINGS.TIME_FOLLOWS_TASK_PROJECT'
+														| translate
+												}}
+												<button
+													type="button"
+													[nbTooltip]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.TIME_FOLLOWS_TASK_PROJECT_INFO'
+															| translate
+													"
+													[attr.aria-label]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.TIME_FOLLOWS_TASK_PROJECT_INFO'
+															| translate
+													"
+													ghost
+													nbButton
+													size="small"
+													status="info"
+												>
+													<nb-icon icon="info"></nb-icon>
+												</button>
+											</nb-toggle>
+										</div>
+									</div>
+									<div class="col-xl-6 col-12 pt-2">
+										<div class="form-group invite-toggle">
+											<nb-toggle
+												class="d-block"
+												formControlName="allowWebTimer"
+												status="primary"
+												labelPosition="start"
+											>
+												{{ 'ORGANIZATIONS_PAGE.EDIT.SETTINGS.ALLOW_WEB_TIMER' | translate }}
+												<button
+													type="button"
+													[nbTooltip]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.ALLOW_WEB_TIMER_INFO'
+															| translate
+													"
+													[attr.aria-label]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.ALLOW_WEB_TIMER_INFO'
+															| translate
+													"
+													ghost
+													nbButton
+													size="small"
+													status="info"
+												>
+													<nb-icon icon="info"></nb-icon>
+												</button>
+											</nb-toggle>
+										</div>
+									</div>
+									<div class="col-xl-6 col-12 pt-2">
+										<div class="form-group invite-toggle">
+											<nb-toggle
+												class="d-block"
+												formControlName="measureActivityLevel"
+												status="primary"
+												labelPosition="start"
+											>
+												{{
+													'ORGANIZATIONS_PAGE.EDIT.SETTINGS.MEASURE_ACTIVITY_LEVEL'
+														| translate
+												}}
+												<button
+													type="button"
+													[nbTooltip]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.MEASURE_ACTIVITY_LEVEL_INFO'
+															| translate
+													"
+													[attr.aria-label]="
+														'ORGANIZATIONS_PAGE.EDIT.SETTINGS.MEASURE_ACTIVITY_LEVEL_INFO'
+															| translate
+													"
+													ghost
+													nbButton
+													size="small"
+													status="info"
+												>
+													<nb-icon icon="info"></nb-icon>
+												</button>
+											</nb-toggle>
+										</div>
+									</div>
+								}
 							</div>
 						</div>
 					</nb-accordion-item-body>
