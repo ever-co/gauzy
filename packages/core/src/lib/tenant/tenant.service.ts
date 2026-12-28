@@ -40,6 +40,7 @@ import {
 import { Tenant } from './tenant.entity';
 import { StripeSubscriptionService, describeError } from '../shared/billing/stripe-subscription.service';
 import { RegistrationPolicyService } from '../auth/auth-switches/registration-policy.service';
+import { holdsProvenAddress } from '../auth/proven-address';
 import { lockConnectionSlots, releaseLockConnectionSlot, takeLockConnectionSlot } from '../database/lock-connection-slots';
 
 @Injectable()
@@ -548,7 +549,7 @@ export class TenantService extends CrudService<Tenant> {
 		// is read Alice's mail. A genuine buyer is simply linked slightly later — see
 		// `ensureStripeCustomerLink`, which completes the link on their first visit to the billing page
 		// once they have confirmed the address.
-		if (!user.emailVerifiedAt) {
+		if (!holdsProvenAddress(user)) {
 			return null;
 		}
 
@@ -600,7 +601,7 @@ export class TenantService extends CrudService<Tenant> {
 				}),
 				this.typeOrmUserRepository.findOne({
 					where: { id: userId },
-					select: { id: true, email: true, emailVerifiedAt: true, tenantId: true }
+					select: { id: true, email: true, emailVerifiedAt: true, emailToken: true, tenantId: true }
 				})
 			]);
 
