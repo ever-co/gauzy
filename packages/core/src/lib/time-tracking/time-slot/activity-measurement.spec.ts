@@ -180,7 +180,9 @@ async function bulkCreateSlots(measurement: ActivityMeasurement, existing: any[]
 		{ execute: async () => [] } as never,
 		measurement
 	);
-	await handler.execute(new TimeSlotBulkCreateCommand([sentSlot('00'), sentSlot('10')], EMPLOYEE, ORGANIZATION, TENANT));
+	await handler.execute(
+		new TimeSlotBulkCreateCommand([sentSlot('00'), sentSlot('10')], EMPLOYEE, ORGANIZATION, TENANT)
+	);
 	return stored;
 }
 
@@ -292,7 +294,9 @@ describe('time slot activity in an organization that does not measure it', () =>
 			execute
 		);
 
-		const [bulk] = execute.mock.calls.map(([command]) => command).filter((c) => c instanceof BulkActivitiesSaveCommand);
+		const [bulk] = execute.mock.calls
+			.map(([command]) => command)
+			.filter((c) => c instanceof BulkActivitiesSaveCommand);
 		expect(bulk.input.activities).toEqual(activities);
 		expect(slot).toMatchObject({
 			...NOT_MEASURED,
