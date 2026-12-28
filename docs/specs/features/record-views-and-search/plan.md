@@ -146,7 +146,7 @@ orders.
   `TaskUpdateCommand`), shared with `automation-and-notifications`.
 - `IUserUiPreferences.recordViews` (per-user view preferences); `keyboard.bindings` keeps its shape.
 
-**Migration timestamps**: `packages/plugins/record-views` `1791000036100` to `1791000036199`; `packages/plugins/search` `1791000036200` to `1791000036299`; `packages/core` `1791000036300` to `1791000036399`.
+**Migration timestamps**: `packages/plugins/record-views` `1791000036100` to `1791000036199`; `packages/plugins/search` `1791000036200` to `1791000036299`; `packages/core` `1791000036300` to `1791000036399`, `packages/core` `1791000201500` to `1791000201599` (record links).
 
 **Migrations** (shared core migration helpers of `@gauzy/core`; PostgreSQL, SQLite and MySQL branches; idempotent,
 forward-only, both ORMs):
@@ -158,7 +158,7 @@ forward-only, both ORMs):
    existing core `tag` row; no tag table is created.
 3. Core: `1791000036300-ExtendTaskViewCommentRecentVisit` — the additive columns and indexes on `task_view`, `comment`
    and `employee_recent_visit`.
-4. Core: `1791000036310-AddResourceLinkRecordTarget` — the record target columns and keys of `resource_link`, guarded by
+4. Core: `1791000201500-AddResourceLinkRecordTarget` — the record target columns and keys of `resource_link`, guarded by
    `hasColumn` so that it is safe from any feature that uses it (this one, `email-and-communications`,
    `crm-leads-and-deals`, `telephony`).
 6. Search plugin: `1791000036200-AddSearchDocumentEmbedding` (vector column and index only where the extension exists).

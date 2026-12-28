@@ -93,11 +93,11 @@
   retrieval specs) pass unchanged against the re-exports.
   Seam lifted in PR #12244 (5a8db9fbc2); the chunker and token counter stay open
   until core lists `js-tiktoken`.
-- [ ] **T52**. Record links in core (FR-72): a core migration (record target columns and keys of `resource_link`,
+- [x] **T52**. Record links in core (FR-72): a core migration (record target columns and keys of `resource_link`,
   `hasColumn` guards, `url` nullable) and `ResourceLinkService.link` / `unlink` / `linksOf` in both directions with the
   viewer's read scope, safe from any feature that writes record links; the existing resource link routes and panels keep
   answering only rows with a `url`. Files:
-  `packages/core/src/lib/database/migrations/1791000036310-AddResourceLinkRecordTarget.ts`,
+  `packages/core/src/lib/database/migrations/1791000201500-AddResourceLinkRecordTarget.ts`,
   `packages/core/src/lib/resource-link/resource-link.entity.ts`,
   `packages/core/src/lib/resource-link/resource-link.service.ts`. Test:
   `packages/core/src/lib/resource-link/resource-link.record-target.spec.ts`: migration twice is a no-op on

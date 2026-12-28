@@ -156,7 +156,7 @@ Each has PostgreSQL, MySQL and SQLite branches, is idempotent
 
 - core `1791000051100-AddCrmColumnsToContactsAndDeals` — the core columns and indexes above on `organization_contact`,
   `contact`, `deal`, `pipeline`, `pipeline_stage` and `contact_buyer` (each guarded by `hasColumn`); the record target of
-  `resource_link` is the core migration `1791000036310-AddResourceLinkRecordTarget` of `record-views-and-search`
+  `resource_link` is the core migration `1791000201500-AddResourceLinkRecordTarget` of `record-views-and-search`
   (its T52);
   `ContactBuyerRole` widened; `notes` widened to `text` where it is shorter.
 - core `1791000051110-AllowSeveralDealsPerContact` — replaces the unique key on `deal.clientId` with an index; backfills
