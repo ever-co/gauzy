@@ -18,9 +18,7 @@ describe('RedisModule connection', () => {
 	});
 
 	const resolveClient = async () => {
-		const module = await Test.createTestingModule({ imports: [RedisModule] })
-			.setLogger(false)
-			.compile();
+		const module = await Test.createTestingModule({ imports: [RedisModule] }).compile();
 		return module.get(EVER_REDIS_CLIENT);
 	};
 
