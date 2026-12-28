@@ -124,6 +124,7 @@ describe('ReceiveDialogComponent', () => {
 		expect(ref.close).not.toHaveBeenCalled();
 
 		click('receive-save');
+		expect(api.receiveOrder).toHaveBeenCalledTimes(2);
 		const keys = api.receiveOrder.mock.calls.map((call) => call[3]);
 		expect(keys[1]).not.toBe(keys[0]);
 
@@ -138,6 +139,7 @@ describe('ReceiveDialogComponent', () => {
 		click('receive-save');
 		type('quantity-a', '9');
 		click('receive-save');
+		expect(api.receiveOrder).toHaveBeenCalledTimes(3);
 		const keys = api.receiveOrder.mock.calls.map((call) => call[3]);
 		expect(keys[1]).toBe(keys[0]);
 		expect(keys[2]).not.toBe(keys[0]);

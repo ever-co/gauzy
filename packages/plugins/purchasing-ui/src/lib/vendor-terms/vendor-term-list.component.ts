@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	DestroyRef,
+	inject,
+	OnInit,
+	signal,
+	viewChild
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbDialogService, NbIconModule, NbSelectModule } from '@nebular/theme';
@@ -83,6 +92,10 @@ export class VendorTermListComponent implements OnInit {
 		return editing === 'new' ? null : editing;
 	});
 
+	private readonly form = viewChild(VendorTermFormComponent);
+	/** While a price is being saved its form stays the open one. */
+	readonly isSaving = computed(() => !!this.form()?.busy());
+
 	readonly list = new PagedList<VendorProductTerm, VendorTermFilter>(
 		(filter, page) => this.api.terms({ ...filter, organizationId: this.scope()?.organizationId }, page),
 		NO_FILTER,
@@ -141,11 +154,11 @@ export class VendorTermListComponent implements OnInit {
 				if (!result) {
 					return;
 				}
-				if (this.editedTerm()?.id === term.id) {
-					this.editing.set(null);
-				}
 				this.list.reload();
 				if (result === 'done') {
+					if (this.editedTerm()?.id === term.id) {
+						this.editing.set(null);
+					}
 					this.toastr.success('PURCHASING.TERMS.REMOVED');
 				}
 			});

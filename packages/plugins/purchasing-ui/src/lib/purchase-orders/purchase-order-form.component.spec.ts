@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { NO_ANSWER, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { catalogOf, renderPage } from '../../testing/page';
 import { inZone, WEST } from '../../testing/zone';
@@ -159,6 +159,7 @@ describe('PurchaseOrderFormComponent', () => {
 
 			// The price was entered on another page in the meantime.
 			click('save');
+			expect(api.createOrder).toHaveBeenCalledTimes(2);
 			const keys = api.createOrder.mock.calls.map(([, key]) => key);
 			expect(keys[1]).not.toBe(keys[0]);
 		});
@@ -171,9 +172,28 @@ describe('PurchaseOrderFormComponent', () => {
 			click('save');
 			type('line-cost', '4');
 			click('save');
+			expect(api.createOrder).toHaveBeenCalledTimes(3);
 			const keys = api.createOrder.mock.calls.map(([, key]) => key);
 			expect(keys[1]).toBe(keys[0]);
 			expect(keys[2]).not.toBe(keys[0]);
+		});
+
+		it.each([
+			['opens', (saved$: Subject<unknown>) => saved$.next(purchaseOrder({ id: 'order-9' }))],
+			['explains', (saved$: Subject<unknown>) => saved$.error(refusal(500))]
+		])('neither %s in another organization what was saved in the one before', (_, answer) => {
+			const { api, fixture, store, fillIn, click, find, navigate, toastr } = writeNew();
+			const saved$ = new Subject<unknown>();
+			api.createOrder.mockReturnValue(saved$);
+			fillIn();
+			click('save');
+			store.selectedOrganization$.next({ id: 'org-2', tenantId: 'tenant-1', currency: 'CHF' });
+			answer(saved$);
+			fixture.detectChanges();
+			expect(navigate).not.toHaveBeenCalled();
+			expect(toastr.success).not.toHaveBeenCalled();
+			expect(find('error')).toBeNull();
+			expect((find('save') as HTMLButtonElement).disabled).toBe(false);
 		});
 
 		it('says so when the products or warehouses cannot be read', () => {
@@ -248,30 +268,36 @@ describe('PurchaseOrderFormComponent', () => {
 			});
 		});
 
-		it('leaves a discount from the terms to the API again once the quantity is another one', () => {
+		it('leaves a discount from the terms to the API again, and shows the one it had for that quantity', () => {
 			const { api, find, type, click } = edit({
-				lines: [orderLine('a', { discountTotal: '5.000000', metadata: { pricing: { source: 'TERM' } } })]
+				lines: [
+					orderLine('a', {
+						discountTotal: '5.000000',
+						metadata: { pricing: { source: 'TERM', discountStated: false } }
+					})
+				]
 			});
-			const discount = () => (find('line-discount') as HTMLInputElement).value;
-			expect(discount()).toBe('5');
+			const discount = find('line-discount') as HTMLInputElement;
+			expect(discount.value).toBe('');
+			expect(discount.placeholder).toBe('5');
 			type('line-quantity', '100');
-			expect(discount()).toBe('');
+			expect(discount.placeholder).toBe('PURCHASING.ORDERS.AUTOMATIC');
 			click('save');
 			expect(api.updateOrder.mock.calls[0][2]).toEqual({
 				lines: [{ variantId: 'variant-a', quantity: '100' }]
 			});
-			type('line-quantity', '10');
-			expect(discount()).toBe('5');
 		});
 
 		it.each([
-			['typed on the page', 'TERM', '7'],
-			['stated with the price of the line', 'MANUAL', '5']
-		] as const)('keeps a discount %s, whatever the quantity', (_, source, discount) => {
-			const { api, type, click } = edit({
-				lines: [orderLine('a', { discountTotal: '5.000000', metadata: { pricing: { source } } })]
+			['stated on a line the terms price', { source: 'TERM', discountStated: true }, '5'],
+			['of nothing, stated where the terms give one', { source: 'TERM', discountStated: true }, '0'],
+			['stated with the price of the line', { source: 'MANUAL', discountStated: true }, '5'],
+			['of a line that does not tell who stated it', { source: 'TERM' }, '5']
+		] as const)('keeps a discount %s, whatever the quantity', (_, pricing, discount) => {
+			const { api, type, click, find } = edit({
+				lines: [orderLine('a', { discountTotal: `${discount}.000000`, metadata: { pricing } })]
 			});
-			type('line-discount', discount);
+			expect((find('line-discount') as HTMLInputElement).value).toBe(discount);
 			type('line-quantity', '100');
 			click('save');
 			expect(api.updateOrder.mock.calls[0][2].lines[0]).toMatchObject({

@@ -80,31 +80,34 @@ export class GoodsReceiptDetailComponent implements OnInit {
 					this.order.set(null);
 					this.view.set('loading');
 				}),
-				switchMap(([, id]) => merge(of(undefined), this.reload$).pipe(map(() => id))),
-				switchMap((id) =>
-					this.api.receipt(id).pipe(
-						catchError((error: unknown) => {
-							this.receipt.set(null);
-							this.view.set(viewOfLoadError(error));
-							return EMPTY;
-						})
-					)
-				),
-				tap((receipt) => {
-					this.receipt.set(receipt);
-					this.view.set('ready');
-				}),
-				switchMap((receipt) =>
-					merge(
-						this.orderOf(receipt).pipe(map((order) => () => this.order.set(order))),
-						this.catalog
-							.variantNames((receipt.lines ?? []).map((line) => line.variantId))
-							.pipe(map((names) => () => this.names.set(names)))
-					)
-				),
+				// Another receipt drops everything that is still on its way for the one before.
+				switchMap(([, id]) => merge(of(undefined), this.reload$).pipe(switchMap(() => this.read(id)))),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe((show) => show());
+	}
+
+	/** Reads the receipt, then its order and the names of its products. */
+	private read(id: ID): Observable<() => void> {
+		return this.api.receipt(id).pipe(
+			catchError((error: unknown) => {
+				this.receipt.set(null);
+				this.view.set(viewOfLoadError(error));
+				return EMPTY;
+			}),
+			tap((receipt) => {
+				this.receipt.set(receipt);
+				this.view.set('ready');
+			}),
+			switchMap((receipt) =>
+				merge(
+					this.orderOf(receipt).pipe(map((order) => () => this.order.set(order))),
+					this.catalog
+						.variantNames((receipt.lines ?? []).map((line) => line.variantId))
+						.pipe(map((names) => () => this.names.set(names)))
+				)
+			)
+		);
 	}
 
 	reload(): void {

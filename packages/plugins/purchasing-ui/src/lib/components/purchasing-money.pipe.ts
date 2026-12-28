@@ -28,8 +28,11 @@ function moneyFormatter(currency: string, locale: string, digits: number): Intl.
 	}
 }
 
-/** `amount | purchasingMoney: 'EUR'`; a unit price takes `: 6` to keep every digit it was agreed with. */
-@Pipe({ name: 'purchasingMoney', standalone: true })
+/**
+ * `amount | purchasingMoney: 'EUR'`; a unit price takes `: 6` to keep every digit it was agreed with. Not pure: the
+ * same amount is written another way once the user changes the language.
+ */
+@Pipe({ name: 'purchasingMoney', standalone: true, pure: false })
 export class PurchasingMoneyPipe implements PipeTransform {
 	private readonly store = inject(Store);
 

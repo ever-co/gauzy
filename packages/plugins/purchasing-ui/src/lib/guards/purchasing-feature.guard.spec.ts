@@ -25,4 +25,8 @@ describe('purchasingFeatureGuard', () => {
 	it('leaves the answer to the page while no organization is selected yet', () => {
 		expect(answer({ enabled: false, organization: false })).toBe(true);
 	});
+
+	it('leaves the answer to the page while the switches are not read yet, as right after signing in', () => {
+		expect(answer({ enabled: false, switches: false })).toBe(true);
+	});
 });

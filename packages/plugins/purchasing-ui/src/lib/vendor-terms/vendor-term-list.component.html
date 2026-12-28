@@ -16,6 +16,7 @@
 						status="primary"
 						type="button"
 						data-test="new-term"
+						[disabled]="isSaving()"
 						(click)="editing.set('new')"
 					>
 						<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.TERMS.NEW' | translate }}
@@ -137,6 +138,7 @@
 												size="small"
 												type="button"
 												data-test="edit-term"
+												[disabled]="isSaving()"
 												(click)="editing.set(term)"
 											>
 												{{ 'BUTTONS.EDIT' | translate }}
@@ -148,6 +150,7 @@
 												status="danger"
 												type="button"
 												data-test="remove-term"
+												[disabled]="isSaving()"
 												(click)="remove(term)"
 											>
 												{{ 'BUTTONS.REMOVE' | translate }}

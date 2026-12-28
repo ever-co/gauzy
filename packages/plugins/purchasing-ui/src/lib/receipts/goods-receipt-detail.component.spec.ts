@@ -1,4 +1,5 @@
-import { of, throwError } from 'rxjs';
+import { convertToParamMap } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { goodsReceipt, purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
@@ -19,7 +20,7 @@ describe('GoodsReceiptDetailComponent', () => {
 	) {
 		const api = {
 			receipt: jest.fn((): unknown => of(goodsReceipt(receipt))) as jest.Mock,
-			order: jest.fn(() => of(purchaseOrder())),
+			order: jest.fn((): unknown => of(purchaseOrder())) as jest.Mock,
 			cancelReceipt: jest.fn(() => of({}))
 		};
 		return { ...renderPage(GoodsReceiptDetailComponent, { permissions, api, params: { id: 'receipt-1' } }), api };
@@ -70,6 +71,21 @@ describe('GoodsReceiptDetailComponent', () => {
 		fixture.detectChanges();
 		expect(toastr.success).toHaveBeenCalledWith('PURCHASING.RECEIPTS.CANCELED', { number: 'GR-0001' });
 		expect(find('reverse')).toBeNull();
+	});
+
+	it('does not show on one receipt the order that answers late for the one before', () => {
+		const { fixture, api, find, paramMap } = render();
+		const late = new Subject<unknown>();
+		api.order.mockReturnValue(late);
+		paramMap.next(convertToParamMap({ id: 'receipt-2' }));
+		const third = new Subject<unknown>();
+		api.receipt.mockReturnValue(third);
+		paramMap.next(convertToParamMap({ id: 'receipt-3' }));
+		late.next(purchaseOrder());
+		third.next(goodsReceipt({ id: 'receipt-3', purchaseOrderId: undefined, purchaseOrder: undefined }));
+		fixture.detectChanges();
+		expect(find('receipt-line-receipt-line-1')).not.toBeNull();
+		expect(find('order-link')).toBeNull();
 	});
 
 	it('explains a receipt that is not there', () => {

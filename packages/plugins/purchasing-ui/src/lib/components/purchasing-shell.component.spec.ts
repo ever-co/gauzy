@@ -50,6 +50,24 @@ describe('PurchasingShellComponent', () => {
 		expect(leave).not.toHaveBeenCalled();
 	}));
 
+	it('waits for the switches after signing in, when the organization is selected before they are read', fakeAsync(() => {
+		const { store, outlet, leave, settle } = render({ enabled: false, switches: false });
+		tick(500);
+		expect(outlet()).toBeNull();
+		expect(leave).not.toHaveBeenCalled();
+		store.state.enabled = true;
+		store.featureTenant$.next([{}]);
+		settle();
+		expect(outlet()).not.toBeNull();
+		expect(leave).not.toHaveBeenCalled();
+	}));
+
+	it('goes to the dashboard when the switches never arrive', fakeAsync(() => {
+		const { leave } = render({ enabled: false, switches: false });
+		tick(10_000);
+		expect(leave).toHaveBeenCalledWith('/pages/dashboard');
+	}));
+
 	it('closes the pages when another organization without the feature is selected', fakeAsync(() => {
 		const { store, outlet, leave, settle } = render({ enabled: true });
 		store.state.enabled = false;

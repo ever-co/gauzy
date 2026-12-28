@@ -4979,7 +4979,7 @@
 			"BULK": "Wprowadź cennik",
 			"BULK_HINT": "Jeden dostawca, wiele produktów. Istniejące warunki dla tego samego produktu, waluty i ilości zostaną zaktualizowane.",
 			"BULK_SAVED": "Zapisane warunki dostawców: {{ count }}",
-			"BULK_PARTLY_SAVED": "Wiersze powyżej odrzuconego są zapisane. Popraw go i zapisz ponownie: zapisane wiersze zostaną zaktualizowane, a nie podwojone."
+			"BULK_PARTLY_SAVED": "Niektóre wiersze mogą być już zapisane. Popraw błąd i zapisz ponownie: zapisane wiersze zostaną zaktualizowane, a nie podwojone."
 		},
 		"VALIDATION": {
 			"HEADER": "Wybierz dostawcę, magazyn i walutę.",

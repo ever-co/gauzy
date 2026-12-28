@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
 import { VendorTermBulkComponent } from './vendor-term-bulk.component';
@@ -61,12 +61,29 @@ describe('VendorTermBulkComponent', () => {
 		row(1, 'variant-a', '2');
 		click('bulk-save');
 		expect(text('bulk-problems')).toBe('PURCHASING.VALIDATION.BULK_DUPLICATE');
+		type('bulk-min', ' ', 1);
+		click('bulk-save');
+		expect(text('bulk-problems')).toBe('PURCHASING.VALIDATION.BULK_DUPLICATE');
 		type('bulk-min', '50', 1);
 		click('bulk-save');
 		expect(api.saveTerms).toHaveBeenCalledTimes(1);
 	});
 
-	it('tells that the rows before a refused one are saved', () => {
+	it('keeps what is typed for another organization when a save of the one before is answered', () => {
+		const { api, fixture, store, page, row, click, find, navigateByUrl } = render();
+		const saved$ = new Subject<unknown>();
+		api.saveTerms.mockReturnValue(saved$);
+		page.pickVendor('vendor-1');
+		row(0, 'variant-a', '1');
+		click('bulk-save');
+		store.selectedOrganization$.next({ id: 'org-2', tenantId: 'tenant-1', currency: 'CHF' });
+		fixture.detectChanges();
+		saved$.next([]);
+		expect(navigateByUrl).not.toHaveBeenCalled();
+		expect((find('bulk-save') as HTMLButtonElement).disabled).toBe(false);
+	});
+
+	it('tells that rows may be saved although one was refused', () => {
 		const { api, page, row, click, text, find } = render();
 		api.saveTerms.mockReturnValue(throwError(() => refusal(409, 'VENDOR_TERM_OVERLAP: the band is taken')));
 		page.pickVendor('vendor-1');

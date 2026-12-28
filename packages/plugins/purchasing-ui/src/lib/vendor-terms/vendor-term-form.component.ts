@@ -2,6 +2,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	inject,
 	input,
@@ -9,6 +10,7 @@ import {
 	signal,
 	untracked
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NbButtonModule, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ID } from '@gauzy/contracts';
@@ -37,6 +39,7 @@ import { changedTermInput, emptyTerm, newTermInput, termProblems, TermValues, va
 })
 export class VendorTermFormComponent {
 	private readonly api = inject(PurchasingApiService);
+	private readonly destroyRef = inject(DestroyRef);
 
 	/** The price to change; null writes a new one. */
 	readonly term = input<VendorProductTerm | null>(null);
@@ -106,7 +109,7 @@ export class VendorTermFormComponent {
 						...(tenantId ? { tenantId } : {}),
 						...newTermInput(this.values())
 					});
-		request.subscribe({
+		request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
 			next: () => {
 				this.busy.set(false);
 				this.saved.emit();

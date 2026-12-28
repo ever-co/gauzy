@@ -5508,7 +5508,7 @@
 			"BULK": "Introduzir uma lista de preços",
 			"BULK_HINT": "Um fornecedor, muitos produtos. Uma condição já existente para o mesmo produto, moeda e quantidade é atualizada.",
 			"BULK_SAVED": "Condições de fornecedores guardadas: {{ count }}",
-			"BULK_PARTLY_SAVED": "As linhas acima da recusada estão guardadas. Corrija-a e guarde de novo: as linhas guardadas são atualizadas, não duplicadas."
+			"BULK_PARTLY_SAVED": "Algumas linhas podem já estar guardadas. Corrija o problema e guarde de novo: as linhas guardadas são atualizadas, não duplicadas."
 		},
 		"VALIDATION": {
 			"HEADER": "Escolha um fornecedor, um armazém e uma moeda.",

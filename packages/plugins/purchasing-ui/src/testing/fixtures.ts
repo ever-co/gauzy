@@ -9,16 +9,25 @@ import {
 } from '../lib/purchasing-ui.types';
 
 /** The part of the app's `Store` these pages read, for a user who holds the given permissions. */
-export function storeOf(permissions: PermissionsEnum[], { enabled = true, organization = true } = {}) {
+export function storeOf(permissions: PermissionsEnum[], { enabled = true, organization = true, switches = true } = {}) {
 	const selected = organization ? { id: 'org-1', tenantId: 'tenant-1', currency: 'EUR' } : null;
 	const state = { enabled, permissions };
+	const featureOrganizations$ = new BehaviorSubject<unknown[]>([]);
+	const featureTenant$ = new BehaviorSubject<unknown[]>(switches ? [{}] : []);
 	return {
 		state,
 		selectedOrganization: selected as { id: string; tenantId: string; currency: string } | null,
 		selectedOrganization$: new BehaviorSubject<unknown>(selected),
-		featureOrganizations$: new BehaviorSubject<unknown[]>([]),
-		featureTenant$: new BehaviorSubject<unknown[]>([]),
-		userRolePermissions$: new BehaviorSubject<unknown[]>([]),
+		featureOrganizations$,
+		featureTenant$,
+		get featureOrganizations() {
+			return featureOrganizations$.value;
+		},
+		get featureTenant() {
+			return featureTenant$.value;
+		},
+		userRolePermissions$: new BehaviorSubject<unknown[]>(permissions),
+		userId: 'user-1' as string | null,
 		user: { id: 'user-1', tenantId: 'tenant-1' },
 		preferredLanguage: 'en',
 		hasPermission: (permission: PermissionsEnum) => state.permissions.includes(permission),

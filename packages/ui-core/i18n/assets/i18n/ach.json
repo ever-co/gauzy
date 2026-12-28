@@ -4808,7 +4808,7 @@
 			"BULK": "Enter a price list",
 			"BULK_HINT": "One vendor, many products. A term for the same product, currency and quantity is updated.",
 			"BULK_SAVED": "Vendor terms saved: {{ count }}",
-			"BULK_PARTLY_SAVED": "The rows above the refused one are saved. Correct it and save again: saved rows are updated, not doubled."
+			"BULK_PARTLY_SAVED": "Some rows may already be saved. Correct the problem and save again: saved rows are updated, not doubled."
 		},
 		"VALIDATION": {
 			"HEADER": "Choose a vendor, a warehouse and a currency.",

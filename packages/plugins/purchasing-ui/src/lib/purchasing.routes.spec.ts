@@ -1,7 +1,7 @@
 jest.mock('@gauzy/ui-core/core', () => require('../testing/ui-core-core.mock'));
 jest.mock('@gauzy/ui-core/shared', () => require('../testing/ui-core-shared.mock'));
 
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { Route } from '@angular/router';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { PermissionsGuard, Store } from '@gauzy/ui-core/core';
@@ -55,9 +55,35 @@ describe('PURCHASING_ROUTES', () => {
 		],
 		[[PermissionsEnum.GOODS_RECEIPTS_VIEW], '/pages/purchasing/receipts'],
 		[[PermissionsEnum.VENDOR_TERMS_VIEW], '/pages/purchasing/vendor-terms'],
-		[[], '/pages/dashboard']
+		[[PermissionsEnum.ALL_ORG_VIEW], '/pages/dashboard']
 	])('opens for %p the first section the user may read', (permissions, link) => {
-		TestBed.configureTestingModule({ providers: [{ provide: Store, useValue: storeOf(permissions) }] });
-		expect(TestBed.runInInjectionContext(() => firstReadableSection())).toBe(link);
+		expect(opened(storeOf(permissions))).toEqual([link]);
 	});
+
+	it('waits for permissions that are still on their way', fakeAsync(() => {
+		const store = storeOf([]);
+		const links = opened(store);
+		tick(500);
+		expect(links).toEqual([]);
+		store.state.permissions = [PermissionsEnum.GOODS_RECEIPTS_VIEW];
+		store.userRolePermissions$.next(store.state.permissions);
+		expect(links).toEqual(['/pages/purchasing/receipts']);
+	}));
+
+	it('goes to the dashboard when no permission arrives, and at once when nobody is signed in', fakeAsync(() => {
+		const links = opened(storeOf([]));
+		tick(5_000);
+		expect(links).toEqual(['/pages/dashboard']);
+		TestBed.resetTestingModule();
+		const signedOut = opened({ ...storeOf([]), userId: null });
+		tick();
+		expect(signedOut).toEqual(['/pages/dashboard']);
+	}));
+
+	function opened(store: Partial<ReturnType<typeof storeOf>>): string[] {
+		TestBed.configureTestingModule({ providers: [{ provide: Store, useValue: store }] });
+		const links: string[] = [];
+		TestBed.runInInjectionContext(() => firstReadableSection()).subscribe((link) => links.push(link));
+		return links;
+	}
 });

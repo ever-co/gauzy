@@ -3,8 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbIconModule, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { merge } from 'rxjs';
-import { switchMap, tap } from 'rxjs/operators';
+import { merge, Subject } from 'rxjs';
+import { switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ID } from '@gauzy/contracts';
 import { ToastrService } from '@gauzy/ui-core/core';
 import { VENDOR_TERMS_LINK } from '../purchasing-ui.constants';
@@ -76,7 +76,7 @@ export class VendorTermBulkComponent implements OnInit {
 		const seen = new Map<string, number>();
 		const repeated = new Set<number>();
 		for (const row of this.filled()) {
-			const band = `${row.variantId} ${toDecimal(row.minQuantity || '0')}`;
+			const band = `${row.variantId} ${minQuantityOf(row)}`;
 			const first = seen.get(band);
 			if (row.variantId && first !== undefined) {
 				repeated.add(first).add(row.key);
@@ -100,6 +100,8 @@ export class VendorTermBulkComponent implements OnInit {
 	);
 
 	private readonly explain = () => this.choicesFailed.set(true);
+	/** The page starts over: the answer to a save of the one before is not for it. */
+	private readonly started$ = new Subject<void>();
 	private scope?: PurchasingScope;
 	private nextKey = 0;
 	/** The currency the page chose itself, which another vendor may still replace. */
@@ -109,7 +111,9 @@ export class VendorTermBulkComponent implements OnInit {
 		this.context.scope$
 			.pipe(
 				tap((scope) => {
+					this.started$.next();
 					this.scope = scope;
+					this.busy.set(false);
 					this.vendorId.set(null);
 					this.suggestedCurrency = scope.currency ?? null;
 					this.currency.set(this.suggestedCurrency);
@@ -182,7 +186,7 @@ export class VendorTermBulkComponent implements OnInit {
 		this.error.set(null);
 		this.api
 			.saveTerms(terms)
-			.pipe(takeUntilDestroyed(this.destroyRef))
+			.pipe(takeUntil(this.started$), takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: () => {
 					this.toastr.success('PURCHASING.TERMS.BULK_SAVED', { count: terms.length });
@@ -206,7 +210,7 @@ export class VendorTermBulkComponent implements OnInit {
 			variantId: row.variantId as ID,
 			currency: this.currency() as string,
 			unitCost: toDecimal(row.unitCost) as string,
-			minQuantity: toDecimal(row.minQuantity.trim() || '0') as string,
+			minQuantity: minQuantityOf(row) as string,
 			...(days ? { leadTimeDays: Number(days) } : {}),
 			...(code ? { vendorProductCode: code } : {})
 		};
@@ -215,6 +219,11 @@ export class VendorTermBulkComponent implements OnInit {
 	private emptyRow(): BulkRow {
 		return { key: this.nextKey++, variantId: null, unitCost: '', minQuantity: '', leadTimeDays: '', code: '' };
 	}
+}
+
+/** The quantity a price starts at: from the first unit on when nothing was typed. */
+function minQuantityOf(row: BulkRow): string | null {
+	return toDecimal(row.minQuantity.trim() || '0');
 }
 
 function isBlank(row: BulkRow): boolean {

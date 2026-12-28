@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbDialogService, NbIconModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
-import { combineLatest, EMPTY, merge, of, Subject } from 'rxjs';
+import { combineLatest, EMPTY, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { dueDateShown } from '@gauzy/ui-core/common';
@@ -104,54 +104,55 @@ export class PurchaseOrderDetailComponent implements OnInit {
 			map((params) => params.get('id') as ID),
 			distinctUntilChanged()
 		);
-		const opened$ = combineLatest([this.context.scope$, id$]).pipe(
-			tap(([scope]) => {
-				this.scope = scope;
-				this.order.set(null);
-				this.flow.set(null);
-				this.flowFailed.set(false);
-				this.view.set('loading');
-			})
-		);
-		opened$
+		combineLatest([this.context.scope$, id$])
 			.pipe(
-				switchMap(([, id]) => merge(of(undefined), this.reload$).pipe(map(() => id))),
-				switchMap((id) =>
-					this.api.order(id).pipe(
-						catchError((error: unknown) => {
-							this.order.set(null);
-							this.view.set(viewOfLoadError(error));
-							return EMPTY;
-						})
-					)
-				),
-				tap((order) => {
-					this.order.set(order);
-					this.view.set('ready');
+				tap(([scope]) => {
+					this.scope = scope;
+					this.order.set(null);
+					this.flow.set(null);
+					this.flowFailed.set(false);
+					this.view.set('loading');
 				}),
-				switchMap((order) =>
-					merge(
-						this.api.orderFlow(order.id).pipe(
-							map((flow) => () => {
-								this.flow.set(flow);
-								this.flowFailed.set(false);
-							}),
-							// The order itself is still worth reading.
-							catchError(() =>
-								of(() => {
-									this.flow.set(null);
-									this.flowFailed.set(true);
-								})
-							)
-						),
-						this.catalog
-							.variantNames((order.lines ?? []).map((line) => line.variantId))
-							.pipe(map((names) => () => this.names.set(names)))
-					)
-				),
+				// Another order drops everything that is still on its way for the one before.
+				switchMap(([, id]) => merge(of(undefined), this.reload$).pipe(switchMap(() => this.read(id)))),
 				takeUntilDestroyed(this.destroyRef)
 			)
 			.subscribe((show) => show());
+	}
+
+	/** Reads the order, then what was written for it and the names of its products. */
+	private read(id: ID): Observable<() => void> {
+		return this.api.order(id).pipe(
+			catchError((error: unknown) => {
+				this.order.set(null);
+				this.view.set(viewOfLoadError(error));
+				return EMPTY;
+			}),
+			tap((order) => {
+				this.order.set(order);
+				this.view.set('ready');
+			}),
+			switchMap((order) =>
+				merge(
+					this.api.orderFlow(order.id).pipe(
+						map((flow) => () => {
+							this.flow.set(flow);
+							this.flowFailed.set(false);
+						}),
+						// The order itself is still worth reading.
+						catchError(() =>
+							of(() => {
+								this.flow.set(null);
+								this.flowFailed.set(true);
+							})
+						)
+					),
+					this.catalog
+						.variantNames((order.lines ?? []).map((line) => line.variantId))
+						.pipe(map((names) => () => this.names.set(names)))
+				)
+			)
+		);
 	}
 
 	reload(): void {
@@ -163,6 +164,10 @@ export class PurchaseOrderDetailComponent implements OnInit {
 
 	/** What a line still waits for. Nothing once the order ended: the rest was given up. */
 	open(line: PurchaseOrderLine): string {
+		const status = this.order()?.status;
+		if (status === 'CLOSED' || status === 'CANCELED') {
+			return '0';
+		}
 		const fromFlow = this.flow()?.lines.find((entry) => entry.purchaseOrderLineId === line.id);
 		return fromFlow
 			? plainDecimal(fromFlow.openQuantity)

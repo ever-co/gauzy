@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { refusal, vendorTerm } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
@@ -122,6 +122,50 @@ describe('VendorTermListComponent', () => {
 		type('term-min', '50');
 		click('term-save');
 		expect(text('error')).toBe('PURCHASING.ERRORS.VENDOR_TERM_OVERLAP the band is taken');
+	});
+
+	it('keeps the form of a price open until its save is answered', () => {
+		const { fixture, api, click, type, find } = render(undefined, [vendorTerm(), vendorTerm({ id: 'term-2' })]);
+		const saved$ = new Subject<unknown>();
+		api.updateTerm.mockReturnValue(saved$);
+		const isOff = () =>
+			['new-term', 'edit-term', 'remove-term'].map((name) => (find(name) as HTMLButtonElement).disabled);
+		click('edit-term');
+		type('term-min', '50');
+		expect(isOff()).toEqual([false, false, false]);
+		click('term-save');
+		expect(isOff()).toEqual([true, true, true]);
+		saved$.error(refusal(500));
+		fixture.detectChanges();
+		expect(isOff()).toEqual([false, false, false]);
+	});
+
+	it('does not close the form of another organization when a save of the one before is answered', () => {
+		const { fixture, api, click, type, find, store, toastr } = render();
+		const saved$ = new Subject<unknown>();
+		api.updateTerm.mockReturnValue(saved$);
+		click('edit-term');
+		type('term-min', '50');
+		click('term-save');
+		store.selectedOrganization$.next({ id: 'org-2', tenantId: 'tenant-1', currency: 'CHF' });
+		fixture.detectChanges();
+		click('new-term');
+		saved$.next({});
+		fixture.detectChanges();
+		expect(find('term-form')).not.toBeNull();
+		expect(toastr.success).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['refused', true],
+		['done', false]
+	])('after a removal that was %s, the form of the same price is open: %s', (result, isOpen) => {
+		const { fixture, click, closed, find } = render();
+		click('edit-term');
+		click('remove-term');
+		closed.next(result);
+		fixture.detectChanges();
+		expect(!!find('term-form')).toBe(isOpen);
 	});
 
 	it('says that the validity dates of a term stay as they are', () => {

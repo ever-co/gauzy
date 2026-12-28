@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbIconModule, NbInputModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { combineLatest, EMPTY, merge, Observable, of, Subject } from 'rxjs';
-import { catchError, distinctUntilChanged, map, startWith, switchMap, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map, startWith, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ID } from '@gauzy/contracts';
 import { dueDateShown } from '@gauzy/ui-core/common';
 import { ToastrService } from '@gauzy/ui-core/core';
@@ -172,6 +172,8 @@ export class PurchaseOrderFormComponent implements OnInit {
 	);
 
 	readonly retry$ = new Subject<void>();
+	/** The form starts over: the answer to a save of the one before is not for it. */
+	private readonly started$ = new Subject<void>();
 	private scope?: PurchasingScope;
 	private savedLines = '';
 	private nextKey = 0;
@@ -220,27 +222,6 @@ export class PurchaseOrderFormComponent implements OnInit {
 	}
 
 	/**
-	 * A discount from the vendor's terms is an amount worked out for one quantity. Another quantity leaves it to the API
-	 * again; the quantity it was worked out for brings it back.
-	 */
-	changeQuantity(key: number, quantity: string): void {
-		this.rows.update((rows) =>
-			rows.map((row) => {
-				if (row.key !== key) {
-					return row;
-				}
-				const discount = discountFromTerms(row);
-				const isKept = !discount || (row.discount !== '' && row.discount !== discount);
-				return {
-					...row,
-					quantity,
-					discount: isKept ? row.discount : sameDecimal(quantity, row.original?.quantity) ? discount : ''
-				};
-			})
-		);
-	}
-
-	/**
 	 * Another product is another line: the unit, the cost and the discount of the one before say nothing about it. What
 	 * was typed before a product was chosen at all is kept.
 	 */
@@ -258,6 +239,20 @@ export class PurchaseOrderFormComponent implements OnInit {
 		return row.original && isPricedByApi(row.original) ? plainDecimal(row.original.unitCost) : '';
 	}
 
+	/**
+	 * What an empty discount stands for: none on a line with a price of its own, otherwise the one the API worked out
+	 * for this very quantity.
+	 */
+	discountHint(row: LineRow): string {
+		if (row.unitCost.trim()) {
+			return '0';
+		}
+		const line = row.original;
+		return line && isDiscountFound(line) && sameDecimal(row.quantity, line.quantity)
+			? plainDecimal(line.discountTotal)
+			: '';
+	}
+
 	save(): void {
 		this.checked.set(true);
 		if (this.busy() || this.isClosed() || this.isWrong() || !this.scope) {
@@ -271,19 +266,21 @@ export class PurchaseOrderFormComponent implements OnInit {
 		}
 		this.busy.set(true);
 		this.error.set(null);
-		(order ? this.update(order) : this.create(this.scope)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-			next: (saved) => {
-				this.toastr.success(order ? 'PURCHASING.ORDERS.SAVED' : 'PURCHASING.ORDERS.CREATED', {
-					number: saved.number
-				});
-				this.leave(saved.id);
-			},
-			error: (error: unknown) => {
-				this.attempt.failed(error);
-				this.busy.set(false);
-				this.error.set(purchasingError(error));
-			}
-		});
+		(order ? this.update(order) : this.create(this.scope))
+			.pipe(takeUntil(this.started$), takeUntilDestroyed(this.destroyRef))
+			.subscribe({
+				next: (saved) => {
+					this.toastr.success(order ? 'PURCHASING.ORDERS.SAVED' : 'PURCHASING.ORDERS.CREATED', {
+						number: saved.number
+					});
+					this.leave(saved.id);
+				},
+				error: (error: unknown) => {
+					this.attempt.failed(error);
+					this.busy.set(false);
+					this.error.set(purchasingError(error));
+				}
+			});
 	}
 
 	private leave(id: ID): void {
@@ -333,7 +330,9 @@ export class PurchaseOrderFormComponent implements OnInit {
 
 	/** Forgets the page before: another organization, or another order. */
 	private start(scope: PurchasingScope): void {
+		this.started$.next();
 		this.scope = scope;
+		this.busy.set(false);
 		this.view.set('loading');
 		this.order.set(null);
 		this.error.set(null);
@@ -395,7 +394,7 @@ export class PurchaseOrderFormComponent implements OnInit {
 			key: this.nextKey++,
 			variantId: line.variantId ?? null,
 			quantity: plainDecimal(line.quantity),
-			// A price the API found is left for it to find again; one a person stated is kept.
+			// A price or a discount the API found is left for it to find again; one a person stated is kept.
 			unitCost: isPricedByApi(line) ? '' : plainDecimal(line.unitCost),
 			discount: discountOf(line),
 			taxPercent: isPositive(line.taxRate) ? fractionToPercent(line.taxRate) : '',
@@ -447,13 +446,15 @@ function problemsOf(row: LineRow, uses: ReadonlyMap<ID, number>): LineProblems {
 	};
 }
 
-function discountOf(line: PurchaseOrderLine): string {
-	return isPositive(line.discountTotal) ? plainDecimal(line.discountTotal) : '';
+/** Whether the API worked the discount of a line out. A line that does not tell counts as stated: it is shown. */
+function isDiscountFound(line: PurchaseOrderLine): boolean {
+	return line.metadata?.pricing?.discountStated === false;
 }
 
-/** The discount a row was loaded with, while the vendor's terms still price it; empty when there is none. */
-function discountFromTerms(row: LineRow): string {
-	return row.original?.metadata?.pricing?.source === 'TERM' && !row.unitCost.trim() ? discountOf(row.original) : '';
+/** The discount a person stated; none at all (`0`) is one as well, because an empty field asks the vendor's terms. */
+function discountOf(line: PurchaseOrderLine): string {
+	const isStated = line.metadata?.pricing?.discountStated || isPositive(line.discountTotal);
+	return isStated && !isDiscountFound(line) ? plainDecimal(line.discountTotal) : '';
 }
 
 /** Two sets of rows that would be saved as the same lines read the same. */

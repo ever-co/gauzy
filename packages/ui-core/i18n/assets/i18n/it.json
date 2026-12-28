@@ -4980,7 +4980,7 @@
 			"BULK": "Inserisci un listino prezzi",
 			"BULK_HINT": "Un fornitore, molti prodotti. Una condizione già presente per lo stesso prodotto, valuta e quantità viene aggiornata.",
 			"BULK_SAVED": "Condizioni dei fornitori salvate: {{ count }}",
-			"BULK_PARTLY_SAVED": "Le righe sopra quella rifiutata sono salvate. La corregga e salvi di nuovo: le righe salvate vengono aggiornate, non raddoppiate."
+			"BULK_PARTLY_SAVED": "Alcune righe potrebbero essere già salvate. Corregga il problema e salvi di nuovo: le righe salvate vengono aggiornate, non raddoppiate."
 		},
 		"VALIDATION": {
 			"HEADER": "Scelga un fornitore, un magazzino e una valuta.",

@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
-import { combineLatest } from 'rxjs';
-import { debounceTime, filter, map } from 'rxjs/operators';
+import { combineLatest, timer } from 'rxjs';
+import { filter, map, switchMap } from 'rxjs/operators';
 import { Store } from '@gauzy/ui-core/core';
+import { areSwitchesRead } from '../guards/purchasing-feature.guard';
 import { PURCHASING_FALLBACK_LINK, PURCHASING_FEATURE } from '../purchasing-ui.constants';
+
+/** How long the feature switches may take to arrive before a feature that no list names counts as off. */
+const SWITCHES_WAIT_MS = 10_000;
 
 /**
  * Holds the purchasing pages, and shows them only while the selected organization has the feature: the switches of an
@@ -32,7 +36,7 @@ export class PurchasingShellComponent {
 			.pipe(
 				filter(([organization]) => !!organization),
 				// The organization and its switches are two writes to the store: decide once both have landed.
-				debounceTime(0),
+				switchMap(() => timer(areSwitchesRead(this.store) ? 0 : SWITCHES_WAIT_MS)),
 				map(() => this.store.hasFeatureEnabled(PURCHASING_FEATURE)),
 				takeUntilDestroyed()
 			)

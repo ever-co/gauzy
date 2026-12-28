@@ -30,6 +30,13 @@ describe('exact decimals', () => {
 		expect(remainingOf('10.000000', '3.333333', '0.000001')).toBe('6.666666');
 	});
 
+	it('reads a long row of zeros without delay', () => {
+		const started = performance.now();
+		expect(parseDecimal(`0.${'0'.repeat(200_000)}1`)).toBeNull();
+		expect(toDecimal(`0.5${'0'.repeat(200_000)}`)).toBe('0.5');
+		expect(performance.now() - started).toBeLessThan(1000);
+	});
+
 	it.each([
 		['7', '7'],
 		['07.50', '7.5'],
@@ -198,6 +205,15 @@ describe('what the API answered', () => {
 		attempt.failed(error);
 		expect(attempt.keyFor({ note: 'x' }) === key).toBe(isUnknown);
 		expect(attempt.keyFor({ note: 'y' })).not.toBe(key);
+	});
+
+	it('knows the key of an unanswered write again after another one was tried', () => {
+		const attempt = new WriteAttempt();
+		const key = attempt.keyFor({ note: 'x' });
+		attempt.failed({ status: 0 });
+		attempt.keyFor({ note: 'y' });
+		attempt.failed({ status: 400 });
+		expect(attempt.keyFor({ note: 'x' })).toBe(key);
 	});
 
 	it('makes a new key for every attempt, also where randomUUID does not exist', () => {

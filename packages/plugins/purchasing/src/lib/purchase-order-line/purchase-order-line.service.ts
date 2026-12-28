@@ -690,7 +690,9 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 *
 	 * The resolution's provenance and the lead time it produced are snapshotted beside the caller's own
 	 * extras, which is what lets the send transition date the line without re-reading the term, and what
-	 * makes a missing term visible on the line it affected rather than only in a log.
+	 * makes a missing term visible on the line it affected rather than only in a log. Whether the caller
+	 * stated the discount is kept as well: `source` tells only where the unit cost came from, and a screen
+	 * that writes the line again has to send a stated discount and leave out a negotiated one.
 	 *
 	 * @param input The line as the caller supplied it.
 	 * @param pricing The pricing that was resolved for it.
@@ -704,6 +706,7 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 			...(input.metadata ?? {}),
 			pricing: {
 				source: pricing.source,
+				discountStated: String(input.discountTotal ?? '').trim() !== '',
 				leadTimeDays: pricing.leadTimeDays,
 				warnings: pricing.warnings
 			}

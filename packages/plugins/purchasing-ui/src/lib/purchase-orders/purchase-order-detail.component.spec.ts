@@ -1,5 +1,5 @@
 import { convertToParamMap } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { orderFlow, orderLine, purchaseOrder, refusal } from '../../testing/fixtures';
 import { renderPage } from '../../testing/page';
@@ -243,6 +243,44 @@ describe('PurchaseOrderDetailComponent', () => {
 		fixture.detectChanges();
 		expect(find('lines')).not.toBeNull();
 		expect(find('flow-receipt-receipt-1')).toBeNull();
+	});
+
+	it.each([
+		['answers', (flow$: Subject<unknown>, flow: unknown) => flow$.next(flow)],
+		['fails', (flow$: Subject<unknown>) => flow$.error(refusal(500))]
+	])('does not show on one order what %s late for the one before', (_, end) => {
+		const { fixture, api, find, paramMap } = render({ status: 'SENT' });
+		const late = new Subject<unknown>();
+		api.orderFlow.mockReturnValue(late);
+		paramMap.next(convertToParamMap({ id: 'order-2' }));
+		const third = new Subject<unknown>();
+		api.order.mockReturnValue(third);
+		api.orderFlow.mockReturnValue(NEVER);
+		paramMap.next(convertToParamMap({ id: 'order-3' }));
+		const [receipt] = [
+			{ goodsReceiptId: 'receipt-1', number: 'GR-0001', status: 'POSTED', receivedAt: '2026-12-20', lines: [] }
+		];
+		end(late, { ...orderFlow(), receipts: [receipt] });
+		third.next(purchaseOrder({ id: 'order-3' }));
+		fixture.detectChanges();
+		expect(find('lines')).not.toBeNull();
+		expect(find('flow-receipt-receipt-1')).toBeNull();
+		expect(find('flow-error')).toBeNull();
+	});
+
+	it.each(['CLOSED', 'CANCELED'] as const)('waits for nothing on a %s order, also without its receipts', (status) => {
+		const api = {
+			order: jest.fn(() =>
+				of(purchaseOrder({ status, lines: [orderLine('a', { receivedQuantity: '4.000000' })] }))
+			),
+			orderFlow: jest.fn(() => throwError(() => refusal(500)))
+		};
+		const { text } = renderPage(PurchaseOrderDetailComponent, {
+			permissions: EVERYTHING,
+			api,
+			params: { id: 'order-1' }
+		});
+		expect(text('open')).toBe('0');
 	});
 
 	it('still shows the order when its receipts and bills cannot be read', () => {

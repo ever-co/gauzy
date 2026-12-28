@@ -35,6 +35,8 @@ export const VENDOR_TERM_STATUSES: VendorTermStatus[] = ['DRAFT', 'ACTIVE', 'INA
 /** Where the price of an order line came from, as the API noted it when the line was written. */
 export interface PurchaseOrderLinePricing {
 	source?: 'TERM' | 'VARIANT_COST_PRICE' | 'MANUAL';
+	/** Whether a person stated the discount; false when the API worked it out. Older lines do not tell. */
+	discountStated?: boolean;
 	leadTimeDays?: number;
 	warnings?: string[];
 }

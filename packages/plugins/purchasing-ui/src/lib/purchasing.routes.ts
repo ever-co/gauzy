@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { Observable, race, timer } from 'rxjs';
+import { filter, map, take } from 'rxjs/operators';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { PermissionsGuard, ProductService, ProductVariantService, Store } from '@gauzy/ui-core/core';
 import {
@@ -31,9 +33,25 @@ function only(permission: PermissionsEnum) {
 	};
 }
 
-/** `/pages/purchasing` itself opens the first section the user may read. */
-export function firstReadableSection(): string {
+/** How long the user's permissions may take to arrive before the user counts as one without any. */
+const PERMISSIONS_WAIT_MS = 5_000;
+
+/**
+ * `/pages/purchasing` itself opens the first section the user may read. The app starts without waiting for the
+ * permissions of the user, so on a page opened by its address they may still be on their way.
+ */
+export function firstReadableSection(): Observable<string> {
 	const store = inject(Store);
+	return race(
+		store.userRolePermissions$.pipe(filter((permissions) => !!permissions?.length)),
+		timer(store.userId ? PERMISSIONS_WAIT_MS : 0)
+	).pipe(
+		take(1),
+		map(() => sectionFor(store))
+	);
+}
+
+function sectionFor(store: Store): string {
 	if (store.hasPermission(PermissionsEnum.PURCHASE_ORDERS_VIEW)) {
 		return PURCHASE_ORDERS_LINK;
 	}

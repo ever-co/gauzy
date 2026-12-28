@@ -4980,7 +4980,7 @@
 			"BULK": "Prijslijst invoeren",
 			"BULK_HINT": "Eén leverancier, veel producten. Een voorwaarde voor hetzelfde product, dezelfde valuta en hetzelfde aantal wordt bijgewerkt.",
 			"BULK_SAVED": "Leveranciersvoorwaarden opgeslagen: {{ count }}",
-			"BULK_PARTLY_SAVED": "De regels boven de geweigerde zijn opgeslagen. Verbeter die regel en sla opnieuw op: opgeslagen regels worden bijgewerkt, niet verdubbeld."
+			"BULK_PARTLY_SAVED": "Mogelijk zijn sommige regels al opgeslagen. Verhelp het probleem en sla opnieuw op: opgeslagen regels worden bijgewerkt, niet verdubbeld."
 		},
 		"VALIDATION": {
 			"HEADER": "Kies een leverancier, een magazijn en een valuta.",

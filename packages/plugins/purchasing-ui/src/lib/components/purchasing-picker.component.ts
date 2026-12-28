@@ -28,6 +28,7 @@ const LEAVE_DELAY_MS = 200;
 			[value]="shown()"
 			[nbAutocomplete]="list"
 			(input)="typed.set($any($event.target).value)"
+			(focus)="stay()"
 			(blur)="leave($event)"
 		/>
 		<nb-autocomplete #list [handleDisplayFn]="display" (selectedChange)="pick($event)">
@@ -111,6 +112,11 @@ export class PurchasingPickerComponent {
 			}
 			this.typed.set(null);
 		}, LEAVE_DELAY_MS);
+	}
+
+	/** Back in the field before it was left for good: what is typed from here on is not put back. */
+	stay(): void {
+		clearTimeout(this.leaving);
 	}
 
 	private clear(): void {

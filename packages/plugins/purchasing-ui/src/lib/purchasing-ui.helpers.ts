@@ -33,11 +33,11 @@ export function parseDecimal(value: string | number | null | undefined): bigint 
 	if (!match) {
 		return null;
 	}
-	const fraction = (match[2] ?? '').replace(/0+$/, '');
-	if (fraction.length > PURCHASING_SCALE) {
+	const fraction = match[2] ?? '';
+	if (/[^0]/.test(fraction.slice(PURCHASING_SCALE))) {
 		return null;
 	}
-	return BigInt(match[1] || '0') * UNIT + BigInt(fraction.padEnd(PURCHASING_SCALE, '0'));
+	return BigInt(match[1] || '0') * UNIT + BigInt(fraction.slice(0, PURCHASING_SCALE).padEnd(PURCHASING_SCALE, '0'));
 }
 
 /** Writes a number of millionths without trailing zeros: `12.000000` reads as `12`. */
@@ -262,24 +262,25 @@ export function isOutcomeUnknown(error: unknown): boolean {
 }
 
 /**
- * The key of one write. The same body sent again after an unknown outcome goes out under the same key, so it is written
- * once. The API remembers a refusal under its key and repeats it, also after its cause is gone: the next try after a
- * refusal is a new write.
+ * The keys of one form's writes. A body sent again after an unknown outcome goes out under the key it had, also when
+ * another one was tried in between, so it is written once. The API remembers a refusal under its key and repeats it,
+ * also after its cause is gone: the next try after a refusal is a new write.
  */
 export class WriteAttempt {
-	private sent?: { body: string; key: string };
+	private readonly keys = new Map<string, string>();
+	private sent = '';
 
 	keyFor(input: unknown): string {
-		const body = JSON.stringify(input);
-		if (this.sent?.body !== body) {
-			this.sent = { body, key: newIdempotencyKey() };
-		}
-		return this.sent.key;
+		this.sent = JSON.stringify(input);
+		const key = this.keys.get(this.sent) ?? newIdempotencyKey();
+		this.keys.set(this.sent, key);
+		return key;
 	}
 
+	/** Takes note of how the last write ended. */
 	failed(error: unknown): void {
 		if (!isOutcomeUnknown(error)) {
-			this.sent = undefined;
+			this.keys.delete(this.sent);
 		}
 	}
 }

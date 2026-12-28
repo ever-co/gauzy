@@ -193,7 +193,7 @@
 											[attr.aria-invalid]="!!wrong?.quantity"
 											[status]="wrong?.quantity ? 'danger' : 'basic'"
 											[value]="row.quantity"
-											(input)="changeQuantity(row.key, $any($event.target).value)"
+											(input)="change(row.key, { quantity: $any($event.target).value })"
 										/>
 									</td>
 									<td>
@@ -219,7 +219,7 @@
 											inputmode="decimal"
 											data-test="line-discount"
 											[placeholder]="
-												row.unitCost.trim() ? '0' : ('PURCHASING.ORDERS.AUTOMATIC' | translate)
+												discountHint(row) || ('PURCHASING.ORDERS.AUTOMATIC' | translate)
 											"
 											[attr.aria-label]="'PURCHASING.FIELDS.DISCOUNT' | translate"
 											[attr.aria-invalid]="!!wrong?.discount"

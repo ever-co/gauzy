@@ -4981,7 +4981,7 @@
 			"BULK": "Saisir une liste de prix",
 			"BULK_HINT": "Un fournisseur, plusieurs produits. Une condition existante pour le même produit, la même devise et la même quantité est mise à jour.",
 			"BULK_SAVED": "Conditions fournisseurs enregistrées : {{ count }}",
-			"BULK_PARTLY_SAVED": "Les lignes au-dessus de celle refusée sont enregistrées. Corrigez-la et enregistrez de nouveau : les lignes enregistrées sont mises à jour, pas doublées."
+			"BULK_PARTLY_SAVED": "Certaines lignes sont peut-être déjà enregistrées. Corrigez le problème et enregistrez de nouveau : les lignes enregistrées sont mises à jour, pas doublées."
 		},
 		"VALIDATION": {
 			"HEADER": "Choisissez un fournisseur, un entrepôt et une devise.",

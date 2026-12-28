@@ -4976,7 +4976,7 @@
 			"BULK": "Preisliste eingeben",
 			"BULK_HINT": "Ein Lieferant, viele Produkte. Eine Kondition für dasselbe Produkt, dieselbe Währung und Menge wird aktualisiert.",
 			"BULK_SAVED": "Lieferantenkonditionen gespeichert: {{ count }}",
-			"BULK_PARTLY_SAVED": "Die Zeilen über der abgelehnten sind gespeichert. Korrigieren Sie diese und speichern Sie erneut: Gespeicherte Zeilen werden aktualisiert, nicht verdoppelt."
+			"BULK_PARTLY_SAVED": "Einige Zeilen sind möglicherweise schon gespeichert. Beheben Sie das Problem und speichern Sie erneut: Gespeicherte Zeilen werden aktualisiert, nicht verdoppelt."
 		},
 		"VALIDATION": {
 			"HEADER": "Wählen Sie einen Lieferanten, ein Lager und eine Währung.",

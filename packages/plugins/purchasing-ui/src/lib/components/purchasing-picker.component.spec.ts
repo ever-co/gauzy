@@ -74,6 +74,17 @@ describe('PurchasingPickerComponent', () => {
 		expect(picked).toEqual(['v2']);
 	}));
 
+	it('keeps what is typed by a user who is back in the field at once', fakeAsync(() => {
+		const { input, write } = render('v1');
+		write('Bo');
+		input.dispatchEvent(new FocusEvent('blur'));
+		tick(100);
+		input.dispatchEvent(new FocusEvent('focus'));
+		write('Bol');
+		tick(200);
+		expect(input.value).toBe('Bol');
+	}));
+
 	it('puts the choice back when the text names no row', fakeAsync(() => {
 		const { input, picked, write, leave } = render('v1');
 		write('Acm');
