@@ -81,6 +81,7 @@ function order(changes: object = {}): IBusinessDocumentTypeRegistration {
 			removeLines: true,
 			store: ChangeSetStore.OWNER
 		},
+		returns: { of: ['acme_order'], standalone: false },
 		linkStores: [{ from: 'acme_quotation', kind: DocumentLinkKind.BILLS }],
 		amendable: true,
 		closable: true,
@@ -203,6 +204,9 @@ describe('BusinessDocumentTypeRegistry', () => {
 		['unknown tolerance mode "SOME"', order(source({ tolerance: 'SOME' }))],
 		['unknown merge policy "ALWAYS"', order(source({ merge: 'ALWAYS' }))],
 		['unknown part "TOTALS"', order(source({ copy: ['TOTALS'] }))],
+		['returns.of is missing', order({ returns: { standalone: true } })],
+		['a type of returns.of is missing', order({ returns: { of: [''], standalone: true } })],
+		['returns.standalone is neither true nor false', order({ returns: { of: ['acme_order'] } })],
 		['linkStores[0].kind names the unknown link kind "OWNS"', order({ linkStores: [{ from: 'a', kind: 'OWNS' }] })],
 		// The other optional parts.
 		['states[0].labelKey is missing', order({ states: [{ key: 'PLACED', lifecycle: 'CONFIRMED' }] })],

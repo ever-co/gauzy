@@ -243,7 +243,7 @@ function fiscalYearOf(pattern: string, context: INumberPatternContext): IDocumen
 	return fiscalYear;
 }
 
-/** The text a token stands for. Date tokens have a fixed width, so two dates never read as one number. */
+/** The text a token stands for. Date tokens have a fixed width, so a counter beside one never reads as part of the date. */
 function textOfToken(pattern: string, token: NumberPatternToken, context: INumberPatternContext): string {
 	const { day } = context;
 	switch (token) {

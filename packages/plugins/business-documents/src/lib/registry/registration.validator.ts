@@ -64,6 +64,10 @@ function flagProblems(member: string, value: unknown): Problems {
 	return typeof value === 'boolean' ? [] : [`${member} is neither true nor false`];
 }
 
+function listProblems(member: string, value: unknown): Problems {
+	return Array.isArray(value) ? [] : [`${member} is missing`];
+}
+
 /** The values that appear more than once. */
 function repeated(values: string[]): string[] {
 	return [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
@@ -144,6 +148,17 @@ function sourceProblems({ sources = [] }: IBusinessDocumentTypeRegistration): Pr
 	});
 }
 
+function returnProblems({ returns }: IBusinessDocumentTypeRegistration): Problems {
+	if (!returns) {
+		return [];
+	}
+	return [
+		...listProblems('returns.of', returns.of),
+		...(returns.of ?? []).flatMap((type) => textProblems('a type of returns.of', type)),
+		...flagProblems('returns.standalone', returns.standalone)
+	];
+}
+
 function linkStoreProblems({ linkStores = [] }: IBusinessDocumentTypeRegistration): Problems {
 	return linkStores.flatMap((store, index) => [
 		...textProblems(`linkStores[${index}].from`, store.from),
@@ -156,13 +171,13 @@ function changeSetProblems({ changeSet }: IBusinessDocumentTypeRegistration): Pr
 		return [];
 	}
 	return [
+		...listProblems('changeSet.fields', changeSet.fields),
+		...listProblems('changeSet.lineFields', changeSet.lineFields),
 		...(changeSet.fields ?? []).flatMap((field, index) => [
 			...textProblems(`changeSet.fields[${index}].path`, field.path),
 			...textProblems(`changeSet.fields[${index}].labelKey`, field.labelKey),
 			...enumProblems(`changeSet.fields[${index}].kind`, 'field kind', field.kind, ChangeSetFieldKind)
 		]),
-		...(Array.isArray(changeSet.fields) ? [] : ['changeSet.fields is missing']),
-		...(Array.isArray(changeSet.lineFields) ? [] : ['changeSet.lineFields is missing']),
 		...flagProblems('changeSet.addLines', changeSet.addLines),
 		...flagProblems('changeSet.removeLines', changeSet.removeLines),
 		...optionalEnumProblems('changeSet.store', 'store', changeSet.store, ChangeSetStore)
@@ -240,6 +255,7 @@ export function registrationProblems(registration: IBusinessDocumentTypeRegistra
 		...flagProblems('holdable', registration.holdable),
 		...stateProblems(registration),
 		...sourceProblems(registration),
+		...returnProblems(registration),
 		...linkStoreProblems(registration),
 		...changeSetProblems(registration),
 		...areaProblems(registration),
