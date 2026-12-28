@@ -75,11 +75,6 @@ function targetIdOf(subject: ICountingSubject, target: CalendarTargetEnum): ID |
 	}
 }
 
-/** The stored day of an assignment, whichever way the driver hands a `date` column back. */
-function startOf(assignment: ICalendarAssignmentDates): CalendarDay {
-	return String(assignment.effectiveFrom).slice(0, 10);
-}
-
 /** Says for each day which calendar applies to one employee, branch or organization. */
 class CalendarResolver {
 	private readonly calendars: ReadonlyMap<ID, IApplicableCalendar>;
@@ -99,7 +94,7 @@ class CalendarResolver {
 			return sources.assignments
 				.filter((assignment) => assignment.targetType === target && assignment.targetId === targetId)
 				.filter((assignment) => this.calendars.has(assignment.calendarId))
-				.sort((left, right) => startOf(right).localeCompare(startOf(left)));
+				.sort((left, right) => right.effectiveFrom.localeCompare(left.effectiveFrom));
 		});
 		const standard = sources.calendars.find((calendar) => calendar.isDefault);
 		this.unassigned = (standard && this.calendars.get(standard.id)) ?? {
@@ -117,7 +112,7 @@ class CalendarResolver {
 	/** The calendar in force on a day: that of the most specific target with an assignment by then. */
 	on(day: CalendarDay): IApplicableCalendar {
 		for (const assignments of this.assignments) {
-			const inForce = assignments.find((assignment) => startOf(assignment) <= day);
+			const inForce = assignments.find((assignment) => assignment.effectiveFrom <= day);
 			if (inForce) {
 				return this.calendars.get(inForce.calendarId);
 			}
