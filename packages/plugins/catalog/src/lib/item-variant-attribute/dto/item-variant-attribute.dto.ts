@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { ID } from '@gauzy/contracts';
 import { ATTRIBUTE_NUMBER_LIMIT, ATTRIBUTE_NUMBER_SCALE } from '../../item-attribute/item-attribute.rules';
+import { DecimalAsNumber } from '../../shared/dto/item-write.transforms';
 
 /** More attributes than an item is described with. */
 const MAX_ATTRIBUTES_AT_ONCE = 200;
@@ -21,6 +22,7 @@ const MAX_ATTRIBUTES_AT_ONCE = 200;
 /** The value of a range or a text attribute: exactly one of the two. */
 export class AttributeValueDTO {
 	@ApiPropertyOptional({ type: () => Number, description: 'The value of a range attribute' })
+	@DecimalAsNumber()
 	@IsOptional()
 	@IsNumber({ maxDecimalPlaces: ATTRIBUTE_NUMBER_SCALE })
 	@Min(-ATTRIBUTE_NUMBER_LIMIT)

@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 import { TenantOrganizationBaseDTO } from '@gauzy/core';
 import { ItemAttributeKind } from '../../item-master.types';
+import { DecimalAsNumber } from '../../shared/dto/item-write.transforms';
 import { ATTRIBUTE_NUMBER_LIMIT, ATTRIBUTE_NUMBER_SCALE } from '../item-attribute.rules';
 
 /** The largest position a list of attributes or values can hold. */
@@ -57,6 +58,7 @@ export class ItemAttributeDTO extends PartialType(TenantOrganizationBaseDTO) {
 	readonly kind: ItemAttributeKind;
 
 	@ApiPropertyOptional({ type: () => Number, description: 'The lowest number of a range attribute' })
+	@DecimalAsNumber()
 	@IsOptional()
 	@IsNumber({ maxDecimalPlaces: ATTRIBUTE_NUMBER_SCALE })
 	@Min(-ATTRIBUTE_NUMBER_LIMIT)
@@ -64,6 +66,7 @@ export class ItemAttributeDTO extends PartialType(TenantOrganizationBaseDTO) {
 	readonly rangeMin?: number;
 
 	@ApiPropertyOptional({ type: () => Number, description: 'The highest number of a range attribute' })
+	@DecimalAsNumber()
 	@IsOptional()
 	@IsNumber({ maxDecimalPlaces: ATTRIBUTE_NUMBER_SCALE })
 	@Min(-ATTRIBUTE_NUMBER_LIMIT)
@@ -71,6 +74,7 @@ export class ItemAttributeDTO extends PartialType(TenantOrganizationBaseDTO) {
 	readonly rangeMax?: number;
 
 	@ApiPropertyOptional({ type: () => Number, description: 'The step from the lowest number; none allows any number' })
+	@DecimalAsNumber()
 	@IsOptional()
 	@IsNumber({ maxDecimalPlaces: ATTRIBUTE_NUMBER_SCALE })
 	@Max(ATTRIBUTE_NUMBER_LIMIT)

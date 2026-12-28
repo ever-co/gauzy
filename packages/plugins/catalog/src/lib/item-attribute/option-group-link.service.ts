@@ -58,17 +58,18 @@ class SameChange<T extends object> {
 export class OptionGroupLinkService {
 	constructor(private readonly typeOrmItemAttributeRepository: TypeOrmItemAttributeRepository) {}
 
-	/** The option groups that follow an attribute: `take` of them, from the row `skip` on. */
+	/** The option groups that follow an attribute: `take` of them, from the row `skip` on, retired ones on request. */
 	public async groupsOf(
 		attribute: ItemAttribute,
-		{ take = 100, skip = 0 }: { take?: number; skip?: number } = {}
+		{ take = 100, skip = 0, withDeleted }: { take?: number; skip?: number; withDeleted?: boolean } = {}
 	): Promise<IPagination<ProductOptionGroup>> {
 		const [items, total] = await this.manager.findAndCount(ProductOptionGroup, {
 			where: { attributeId: attribute.id, tenantId: RequestContext.currentTenantId() },
 			loadEagerRelations: false,
 			order: { name: 'ASC', id: 'ASC' },
 			take,
-			skip
+			skip,
+			withDeleted: Boolean(withDeleted)
 		});
 		return { items, total };
 	}

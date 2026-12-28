@@ -142,11 +142,12 @@ export class ItemAttributeController extends CrudController<ItemAttribute> {
 	@UseValidationPipe({ transform: true, skipMissingProperties: true })
 	async findOptionGroups(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Query() { take, skip }: BaseQueryDTO<ProductOptionGroup>
+		@Query() { take, skip, withDeleted }: BaseQueryDTO<ProductOptionGroup>
 	): Promise<IPagination<ProductOptionGroup>> {
 		return this.optionGroupLinkService.groupsOf(await this.itemAttributeService.findOneByIdString(id), {
 			take,
-			skip
+			skip,
+			withDeleted
 		});
 	}
 

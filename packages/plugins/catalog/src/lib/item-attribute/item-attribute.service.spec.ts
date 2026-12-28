@@ -5,6 +5,7 @@
  * `item-master.mikro-orm.spec.ts` runs the same cases on MikroORM.
  */
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { In } from 'typeorm';
 import { ProductOption, ProductOptionGroup, ProductOptionTranslation } from '@gauzy/core';
 import { ItemAttributeValueTranslation } from '../item-attribute-value/item-attribute-value-translation.entity';
 import { ItemAttributeValue } from '../item-attribute-value/item-attribute-value.entity';
@@ -310,6 +311,10 @@ describe('ItemAttributeService', () => {
 			const { id } = await addList('COLOR');
 			const input = { value: 'Red', translations: [{ languageCode: 'fr', value: 'Red (fr)' }] };
 			const red = await values.createOf(id, input);
+			const { manager } = database.dataSource;
+			await expect(
+				manager.findOneBy(ItemAttributeValueTranslation, { referenceId: red.id })
+			).resolves.toMatchObject({ tenantId: TENANT, organizationId: ORGANIZATION });
 
 			await values.softRemoveOf(id, red.id);
 			await expect(values.findOneOf(id, red.id)).rejects.toBeInstanceOf(NotFoundException);
@@ -463,6 +468,25 @@ describe('ItemAttributeService', () => {
 				total: 1,
 				items: [{ id: groupId }]
 			});
+		});
+
+		it('is listed with the others that follow the attribute, from any row, a retired one on request', async () => {
+			const { id } = await addList('COLOR');
+			const attribute = await attributes.findOneByIdString(id);
+			const groupIds: string[] = [];
+			for (const name of ['A', 'B', 'C']) {
+				groupIds.push(await database.addOptionGroup(caller, await database.addProduct(caller), name, []));
+			}
+			const { manager } = database.dataSource;
+			await manager.update(ProductOptionGroup, { id: In(groupIds) }, { attributeId: id });
+			await manager.softDelete(ProductOptionGroup, { id: groupIds[2] });
+
+			const second = await links.groupsOf(attribute, { take: 2, skip: 1 });
+			expect(second.total).toBe(2);
+			expect(second.items.map((group) => group.id)).toEqual([groupIds[1]]);
+
+			const all = await links.groupsOf(attribute, { withDeleted: true });
+			expect(all.items.map((group) => group.id)).toEqual(groupIds);
 		});
 
 		it('is not linked while it has an option that is no value of the attribute', async () => {

@@ -157,8 +157,14 @@ export function pageInLanguage<T extends object>(
 	return language ? { ...page, items: page.items.map((record) => inLanguage(record, language, translated)) } : page;
 }
 
-/** The translations of a new record, written with it. */
+/**
+ * The translations of a new record, written with it.
+ *
+ * They name their tenant and organization as relations too: MikroORM writes these columns from the relation, and reads
+ * a bare `tenantId` only on the record itself, not on the rows below it.
+ */
 export function translationsOfNew<T>(translations: ITranslationWords[], record: ITranslatedRecord): DeepPartial<T>[] {
 	const { tenantId, organizationId } = record;
-	return translations.map((translation) => ({ ...translation, tenantId, organizationId })) as DeepPartial<T>[];
+	const scope = { tenantId, tenant: { id: tenantId }, organizationId, organization: { id: organizationId } };
+	return translations.map((translation) => ({ ...translation, ...scope })) as DeepPartial<T>[];
 }
