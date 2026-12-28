@@ -398,7 +398,9 @@ export class OAuth2ClientManager {
 			}
 			try {
 				const spec = new URL(uri);
-				return spec.origin === target.origin && spec.pathname === target.pathname;
+				// Not `origin`: it is the text "null" for every app scheme, so one app's address would match another's
+				const isSameAddress = spec.protocol === target.protocol && spec.host === target.host;
+				return isSameAddress && spec.pathname === target.pathname;
 			} catch {
 				return false;
 			}
