@@ -15,6 +15,7 @@ import * as path from 'path';
 const TIMEOUT = 20 * 60 * 1000;
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
+const OTHER_TENANT = '11111111-1111-4111-8111-111111111112';
 const ORGANIZATION = '22222222-2222-4222-8222-222222222221';
 const OTHER_ORGANIZATION = '22222222-2222-4222-8222-222222222222';
 const MARIE_USER = '33333333-3333-4333-8333-333333333331';
@@ -25,10 +26,13 @@ const WEBSITE = '55555555-5555-4555-8555-555555555551';
 const MOBILE_APP = '55555555-5555-4555-8555-555555555552';
 /** A project deleted since: time is still filed under it, and a task still names it. */
 const DELETED_PROJECT = '55555555-5555-4555-8555-555555555553';
+/** A project of the other organization, which a task of this one names all the same. */
+const FOREIGN_PROJECT = '55555555-5555-4555-8555-555555555554';
 const WEBSITE_TASK = '66666666-6666-4666-8666-666666666661';
 const APP_TASK = '66666666-6666-4666-8666-666666666662';
 const TASK_WITHOUT_PROJECT = '66666666-6666-4666-8666-666666666663';
 const TASK_OF_DELETED_PROJECT = '66666666-6666-4666-8666-666666666664';
+const TASK_OF_FOREIGN_PROJECT = '66666666-6666-4666-8666-666666666665';
 
 /** An id of its own per number, in the order of the numbers. */
 const idOf = (kind: string, index: number) => `${kind}0000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
@@ -53,7 +57,10 @@ const REFILE = {
 	taskOfDeletedProject: idOf('b', 12),
 	ofSomeoneElse: idOf('b', 13),
 	ofOtherOrganization: idOf('b', 14),
-	deleted: idOf('b', 15)
+	deleted: idOf('b', 15),
+	ofOtherTenant: idOf('b', 16),
+	taskOfForeignProject: idOf('b', 17),
+	breakOnTask: idOf('b', 18)
 };
 const UNKNOWN = idOf('b', 99);
 /** Entries of December the caller changes one at a time, each while something else happens to it. */
@@ -205,11 +212,18 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				name: 'Old site',
 				deletedAt: '2026-10-01 00:00:00'
 			});
+			await insert('organization_project', {
+				...scope,
+				id: FOREIGN_PROJECT,
+				organizationId: OTHER_ORGANIZATION,
+				name: 'Project of the other organization'
+			});
 			const tasks: Array<[string, string, string | null]> = [
 				[WEBSITE_TASK, 'Write the home page', WEBSITE],
 				[APP_TASK, 'Draw the icon', MOBILE_APP],
 				[TASK_WITHOUT_PROJECT, 'Clean the desk', null],
-				[TASK_OF_DELETED_PROJECT, 'Close the old site', DELETED_PROJECT]
+				[TASK_OF_DELETED_PROJECT, 'Close the old site', DELETED_PROJECT],
+				[TASK_OF_FOREIGN_PROJECT, 'Help the other organization', FOREIGN_PROJECT]
 			];
 			for (const [id, title, projectId] of tasks) {
 				await insert('task', { ...scope, id, title, projectId });
@@ -282,6 +296,8 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				['2026-10-31 08:00:00', {}],
 				['2026-11-03 18:00:00', { organizationId: OTHER_ORGANIZATION }],
 				['2026-11-03 19:00:00', { deletedAt: '2026-11-04 00:00:00' }],
+				['2026-11-03 22:00:00', { tenantId: OTHER_TENANT }],
+				['2026-11-03 23:00:00', { taskId: TASK_OF_FOREIGN_PROJECT }],
 				// As on the timesheet pages, a break and an entry without a time slot
 				['2026-11-03 21:00:00', { logType: 'BREAK' }],
 				['2026-11-03 20:00:00', {}, false]
@@ -307,6 +323,9 @@ async function measure(orm: 'mikro-orm' | 'typeorm'): Promise<IMeasured> {
 				[REFILE.ofSomeoneElse, { employeeId: PAUL }],
 				[REFILE.ofOtherOrganization, { organizationId: OTHER_ORGANIZATION }],
 				[REFILE.deleted, { deletedAt: '2026-12-02 00:00:00' }],
+				[REFILE.ofOtherTenant, { tenantId: OTHER_TENANT }],
+				[REFILE.taskOfForeignProject, { taskId: TASK_OF_FOREIGN_PROJECT }],
+				[REFILE.breakOnTask, { logType: 'BREAK' }],
 				[RACE.approvedMeanwhile, { timesheetId: TIMESHEETS.approvedMeanwhile }],
 				[RACE.taskMovedMeanwhile, {}],
 				[RACE.givenAwayMeanwhile, {}],
@@ -552,6 +571,9 @@ const EXPECTED = {
 	[REFILE.ofSomeoneElse]: 'NOT_ALLOWED',
 	[REFILE.ofOtherOrganization]: 'NOT_FOUND',
 	[REFILE.deleted]: 'NOT_FOUND',
+	[REFILE.ofOtherTenant]: 'NOT_FOUND',
+	[REFILE.taskOfForeignProject]: 'NO_TASK_PROJECT',
+	[REFILE.breakOnTask]: 'NO_TASK_PROJECT',
 	[UNKNOWN]: 'NOT_FOUND'
 };
 const REFILED_IDS = [REFILE.underAnotherProject, REFILE.withoutProject, REFILE.billedByVoidInvoice];
@@ -620,7 +642,7 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 			const { preview, historyAfterPreview, projectsAfterPreview } = measured;
 			expect(preview.error).toBeUndefined();
 			expect(outcomes(preview)).toEqual(EXPECTED);
-			expect(preview).toMatchObject({ preview: true, refiled: 3, skipped: 13 });
+			expect(preview).toMatchObject({ preview: true, refiled: 3, skipped: 16 });
 			expect(historyAfterPreview).toEqual([]);
 			expect(projectsAfterPreview[REFILE.underAnotherProject]).toEqual({
 				projectId: MOBILE_APP,
@@ -639,6 +661,8 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 				task: { id: WEBSITE_TASK, title: 'Write the home page', project: website }
 			});
 			expect(itemOf(REFILE.approved)).toMatchObject({ status: 'SKIPPED', task: { project: website } });
+			// Nor of a project another organization holds
+			expect(itemOf(REFILE.taskOfForeignProject).task.project).toBeNull();
 			expect(itemOf(REFILE.ofSomeoneElse)).toEqual({
 				timeLogId: REFILE.ofSomeoneElse,
 				status: 'SKIPPED',
@@ -649,7 +673,7 @@ describe.each<['MikroORM' | 'TypeORM', 'mikro-orm' | 'typeorm']>([
 		it("files the entries under their task's project and leaves every skipped one as it was", () => {
 			const { applied, projectsAfterApply, projectsAfterPreview, projectsReadByOrm } = measured;
 			expect(outcomes(applied)).toEqual(EXPECTED);
-			expect(applied).toMatchObject({ preview: false, refiled: 3, skipped: 13 });
+			expect(applied).toMatchObject({ preview: false, refiled: 3, skipped: 16 });
 			for (const id of Object.values(REFILE)) {
 				const refiled = REFILED_IDS.includes(id);
 				expect(projectsAfterApply[id]).toEqual(

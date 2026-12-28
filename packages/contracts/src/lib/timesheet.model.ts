@@ -616,9 +616,9 @@ export interface ITimeLogProjectMismatch {
 	/** Whose time it is. */
 	employee: { id: ID; fullName: string; imageUrl?: string | null };
 	startedAt: Date;
-	/** Empty while the entry runs. */
+	/** While the entry runs, the last moment its timer reported, or empty when it reports none. */
 	stoppedAt?: Date | null;
-	/** In seconds, up to now while the entry runs. */
+	/** In seconds, up to `stoppedAt`, or up to now without one. */
 	duration: number;
 	isRunning: boolean;
 	/** The project the entry is filed under. */
@@ -659,7 +659,7 @@ export enum TimeLogRefileSkipReasonEnum {
 	NOT_FOUND = 'NOT_FOUND',
 	/** The caller may not change the time of the person it belongs to, or a rule of the organization refuses the change. */
 	NOT_ALLOWED = 'NOT_ALLOWED',
-	/** It has no task, or its task has no project. */
+	/** It has no task, its task has no project of the organization, or it is a break, which follows no project. */
 	NO_TASK_PROJECT = 'NO_TASK_PROJECT',
 	/** It is under its task's project already. */
 	NOTHING_TO_CHANGE = 'NOTHING_TO_CHANGE',

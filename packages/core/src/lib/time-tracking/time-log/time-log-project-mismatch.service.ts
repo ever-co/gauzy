@@ -31,6 +31,7 @@ import { NOT_ON_LIVE_INVOICE_PARAMETERS, notOnLiveInvoice } from '../../invoice-
 import { toApiException } from '../../shared/pipes/api-query.pipe';
 import { Timesheet } from '../timesheet/timesheet.entity';
 import { ITimeLogWriteGuard, TIME_LOG_WRITE_GUARD, TimeLogUpdateKind } from '../time-tracking.ports';
+import { isBreak } from './break-rules';
 import { TimeLogUpdateCommand } from './commands/time-log-update.command';
 import { TypeOrmTimeLogRepository } from './repository/type-orm-time-log.repository';
 import { locksRowsForChange } from './time-log-history.writer';
@@ -430,11 +431,12 @@ export class TimeLogProjectMismatchService {
 
 /**
  * Why an entry is not refiled, or nothing when it can be: the one rule a preview, an apply and the check under the
- * entry's lock share. "Nothing to change" comes before what would refuse the change, since there is none.
+ * entry's lock share. "Nothing to change" comes before what would refuse the change, since there is none. A break is
+ * left as it was recorded, whatever its task: time that follows the task's project is work.
  */
 function skipReasonOf(entry: ITimeLog, facts: IRefileFacts): TimeLogRefileSkipReasonEnum | undefined {
 	const taskProjectId = facts.task?.project?.id;
-	if (!taskProjectId) {
+	if (!taskProjectId || isBreak(entry)) {
 		return TimeLogRefileSkipReasonEnum.NO_TASK_PROJECT;
 	}
 	if (entry.projectId && String(entry.projectId) === String(taskProjectId)) {
@@ -503,7 +505,10 @@ function distinct(ids: ReadonlyArray<ID | null | undefined>): ID[] {
 	return [...new Set(ids.filter((id): id is ID => !!id))];
 }
 
-/** The tasks of some entries, in the entries' organization, each with its project unless that one was deleted. */
+/**
+ * The tasks of some entries, in the entries' organization, each with its project unless that one was deleted or is not
+ * the organization's: the report lists no entry of such a task either.
+ */
 async function readTasks(
 	manager: EntityManager,
 	entries: readonly ITimeLog[],
@@ -515,15 +520,23 @@ async function readTasks(
 	}
 	const tasks = await manager.find(Task, {
 		where: { id: In(taskIds), tenantId, organizationId },
-		select: { id: true, title: true, project: { id: true, name: true } },
+		select: {
+			id: true,
+			title: true,
+			tenantId: true,
+			organizationId: true,
+			project: { id: true, name: true, tenantId: true, organizationId: true }
+		},
 		relations: { project: true },
 		loadEagerRelations: false
 	});
 	return new Map(
-		tasks.map(({ id, title, project }) => [
-			id,
-			{ id, title, project: project ? { id: project.id, name: project.name } : null }
-		])
+		tasks.map((task) => {
+			const { id, title, project } = task;
+			// Compared with the task's own ids: a request may spell the organization's in capitals
+			const isOfScope = project?.tenantId === task.tenantId && project?.organizationId === task.organizationId;
+			return [id, { id, title, project: project && isOfScope ? { id: project.id, name: project.name } : null }];
+		})
 	);
 }
 
