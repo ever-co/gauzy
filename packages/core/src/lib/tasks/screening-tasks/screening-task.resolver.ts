@@ -73,9 +73,9 @@ const SCREENING_TASK_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * is re-implemented here.
  *
  * **The guard chain is the controller's, and each field states the permission its route states.** The
- * delivered controller carries both guards on the class and `@Permissions()` — the decorator with no
- * permission in it, which is an empty set rather than an absent statement — so its reads run under the
- * guards alone. This resolver carries the same chain and the same empty statement. The writes state the
+ * delivered controller carries both guards and the grants the task reads ask for on the class: a screening
+ * is a task's own row and loads that task. This resolver carries the same chain and states the same. The
+ * writes state the
  * task grants on their own handlers — `ORG_TASK_ADD` on the creation and `ORG_TASK_EDIT` on the edit, the
  * removal and the retire-and-restore pair — because `PermissionGuard` answers `true` to an empty list, so
  * any member of the tenant could write a screening (GHSA-v79w-54p2-wmh5). The fields state the same,
@@ -89,7 +89,7 @@ const SCREENING_TASK_DEFAULT_SORT: readonly ConnectionSortKey[] = [
 @Resolver('ScreeningTask')
 @UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
 @FeatureFlag(FEATURE_GRAPHQL)
-@Permissions()
+@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW)
 export class ScreeningTaskResolver {
 	constructor(
 		private readonly screeningTasksService: ScreeningTasksService,
