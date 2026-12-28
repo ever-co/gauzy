@@ -12,7 +12,8 @@ import {
 	Tag,
 	Task,
 	Tenant,
-	User
+	User,
+	UserOrganization
 } from '../entities/internal';
 import { MultiORMEnum } from '../utils';
 import { CrudService } from '../crud/crud.service';
@@ -134,10 +135,28 @@ describe('relations of a row no tenant owns', () => {
 	});
 
 	describe('what stays open', () => {
-		it("answers the caller's own tenant, its feature settings and their features", () => {
-			const relations = ['role', 'tenant', 'tenant.featureOrganizations', 'tenant.featureOrganizations.feature'];
+		it.each([
+			[
+				'the web app, which reads the signed-in user',
+				User,
+				['role', 'tenant', 'tenant.featureOrganizations', 'tenant.featureOrganizations.feature']
+			],
+			[
+				'the team app, which reads the organizations of the signed-in user',
+				UserOrganization,
+				[
+					'organization',
+					'organization.contact',
+					'organization.featureOrganizations',
+					'organization.featureOrganizations.feature'
+				]
+			]
+		])('answers the feature settings %s with at sign-in', (_case: string, root: Function, relations: string[]) => {
+			expect(load(root, relations)).not.toThrow();
+			expect(load(root, relations.join(','))).not.toThrow();
+		});
 
-			expect(load(User, relations)).not.toThrow();
+		it('answers the organizations and the features of a tenant', () => {
 			expect(load(Tenant, ['organizations', 'featureOrganizations.feature'])).not.toThrow();
 		});
 
