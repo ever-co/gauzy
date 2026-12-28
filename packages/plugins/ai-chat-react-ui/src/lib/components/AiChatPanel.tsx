@@ -4,6 +4,7 @@ import {
 	useMemo,
 	useRef,
 	useState,
+	useSyncExternalStore,
 	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
 	type SetStateAction
@@ -44,7 +45,7 @@ import { buildAttachmentPreamble, type IStagedAttachment } from './attachment-pr
 import { useChatTooltips } from '../use-chat-tooltips';
 import { chatTheme } from '../chat-theme';
 import { chatMarkdownCss } from '../chat-markdown-css';
-import { acquireAiChatSession, newConversationId } from './ai-chat-session';
+import { acquireAiChatSession, chatSessionScope, newConversationId, releaseChangedSession } from './ai-chat-session';
 
 /**
  * What the docs upload endpoint answers with (the slice this panel reads).
@@ -111,18 +112,47 @@ const FULL_PAGE_COLUMN = 768;
 export function AiChatPanel() {
 	const injector = useInjector();
 	const store = useMemo(() => injector.get(Store), [injector]);
+	const subscribe = useCallback(
+		(notify: () => void) => {
+			const refresh = () => {
+				releaseChangedSession(chatSessionScope(store));
+				notify();
+			};
+			const selected = store.selectedOrganization$.subscribe(refresh);
+			const persisted = store.organizationId$.subscribe(refresh);
+			const user = store.user$.subscribe(refresh);
+			return () => {
+				selected.unsubscribe();
+				persisted.unsubscribe();
+				user.unsubscribe();
+			};
+		},
+		[store]
+	);
+	const scope = useSyncExternalStore(
+		subscribe,
+		() => chatSessionScope(store),
+		() => null
+	);
+	return scope ? <ScopedAiChatPanel key={scope} store={store} scope={scope} /> : null;
+}
+
+/** Reset mounted state, including history, drafts and previews, when the active identity changes. */
+function ScopedAiChatPanel({ store, scope }: { store: Store; scope: string }) {
+	const injector = useInjector();
 	const chatSidebar = useMemo(() => injector.get(ChatSidebarService), [injector]);
 	const t = useChatTranslate(injector);
 	const availability = useAngularSignal(injector, injector.get(AiChatAvailabilityService).status);
 
-	const authHeaders = useCallback(
-		(): Record<string, string> => ({
+	const authHeaders = useCallback((): Record<string, string> => {
+		// A deferred callback from a discarded panel must never pick up the next session's headers.
+		if (chatSessionScope(store) !== scope) throw new DOMException('Chat session changed', 'AbortError');
+		return {
 			Authorization: `Bearer ${store.token}`,
 			...(store.tenantId ? { 'Tenant-Id': store.tenantId } : {}),
 			...(store.organizationId ? { 'Organization-Id': store.organizationId } : {})
-		}),
-		[store]
-	);
+		};
+	}, [store, scope]);
 
 	/**
 	 * The chat state shared by every mounted panel of this window (see `ai-chat-session.ts`): the
@@ -132,7 +162,7 @@ export function AiChatPanel() {
 	 */
 	const session = useMemo(
 		() =>
-			acquireAiChatSession(store.user?.id ?? store.userId ?? null, ({ conversationIdRef: idRef }) => ({
+			acquireAiChatSession(scope, ({ conversationIdRef: idRef }) => ({
 				transport: new DefaultChatTransport({
 					api: `${environment.API_BASE_URL}/api/ai-chat`,
 					headers: authHeaders,
@@ -143,7 +173,7 @@ export function AiChatPanel() {
 					lastAssistantMessageIsCompleteWithToolCalls(options) ||
 					lastAssistantMessageIsCompleteWithApprovalResponses(options)
 			})),
-		[store, authHeaders]
+		[scope, authHeaders]
 	);
 
 	const [input, setInputState] = useState(session.input);
@@ -1569,7 +1599,13 @@ export function AiChatPanel() {
 
 				{/* Unmount on dock close so the consultation aborts and drops its transient answer. */}
 				{availability.companyConsultation && (isExpanded || isFullPage || isDetachedView) && (
-					<CompanyConsultation store={store} t={t} headers={authHeaders} baseUrl={environment.API_BASE_URL} conversationId={activeConversationId} />
+					<CompanyConsultation
+						store={store}
+						t={t}
+						headers={authHeaders}
+						baseUrl={environment.API_BASE_URL}
+						conversationId={activeConversationId}
+					/>
 				)}
 				<ChatInput
 					value={input}
