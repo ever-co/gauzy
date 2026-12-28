@@ -173,6 +173,7 @@ export * from './lib/payment-method-token.model';
 export * from './lib/payment.model';
 export * from './lib/payroll.model';
 export * from './lib/payroll-frequency.util';
+export * from './lib/performance.model';
 export * from './lib/pipeline-stage.model';
 export * from './lib/pipeline.model';
 export * from './lib/plain-object.model';
