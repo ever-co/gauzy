@@ -74,15 +74,20 @@ export class ZapierService {
 		return firstValueFrom(
 			this._httpService.get(url, { headers }).pipe(
 				catchError((error: AxiosError<any>) => {
-					if (!error.response) {
-						throw new HttpException({ message: error.message, error }, HttpStatus.INTERNAL_SERVER_ERROR);
-					}
-					const response: AxiosResponse<any> = error.response;
-					throw new HttpException({ message: error.message, error }, response.status);
+					throw this.toRefusal(error);
 				}),
 				map((response: AxiosResponse<T>) => response.data)
 			)
 		);
+	}
+
+	/**
+	 * The refusal of a Zapier API call, as the callers log and answer it: the client's error itself holds the request
+	 * that was sent, bearer token included.
+	 */
+	private toRefusal(error: AxiosError<any>): HttpException {
+		const status = error.response?.status ?? HttpStatus.INTERNAL_SERVER_ERROR;
+		return new HttpException({ message: error.message, error: error.message }, status);
 	}
 
 	/**
@@ -745,14 +750,7 @@ export class ZapierService {
 			return await firstValueFrom(
 				this._httpService.post<IZapierZap>(`${ZAPIER_API_URL}/v2/zaps`, input, { headers }).pipe(
 					catchError((error: AxiosError<any>) => {
-						if (!error.response) {
-							throw new HttpException(
-								{ message: error.message, error },
-								HttpStatus.INTERNAL_SERVER_ERROR
-							);
-						}
-						const response: AxiosResponse<any> = error.response;
-						throw new HttpException({ message: error.message, error }, response.status);
+						throw this.toRefusal(error);
 					}),
 					map((response: AxiosResponse<IZapierZap>) => response.data)
 				)
@@ -799,14 +797,7 @@ export class ZapierService {
 					})
 					.pipe(
 						catchError((error: AxiosError<any>) => {
-							if (!error.response) {
-								throw new HttpException(
-									{ message: error.message, error },
-									HttpStatus.INTERNAL_SERVER_ERROR
-								);
-							}
-							const response: AxiosResponse<any> = error.response;
-							throw new HttpException({ message: error.message, error }, response.status);
+							throw this.toRefusal(error);
 						}),
 						map(
 							(response: AxiosResponse<{ zap_templates: IZapierZapTemplate[] }>) =>
