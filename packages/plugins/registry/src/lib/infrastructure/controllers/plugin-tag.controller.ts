@@ -30,6 +30,16 @@ import {
 } from './public-read-options';
 
 /**
+ * A tag as the request describes it, on the plugin it names by id: the store would write a `plugin` object of the body
+ * over that id.
+ */
+function withoutPluginRelation<T extends object>(described: T): T {
+	const row: T & { plugin?: unknown } = { ...described };
+	delete row.plugin;
+	return row;
+}
+
+/**
  * PluginTag Relationship Controller
  *
  * Pure RESTful API controller for managing plugin-tag relationship entities.
@@ -52,16 +62,6 @@ import {
  * all, so any member of the tenant could tag or untag any plugin. Tagging a plugin edits it, so every write now
  * states `PLUGIN_UPDATE`, the grant `PUT /plugins/:id` states.
  */
-/**
- * A tag as the request describes it, on the plugin it names by id: the store would write a `plugin` object of the body
- * over that id.
- */
-function withoutPluginRelation<T extends object>(described: T): T {
-	const row: T & { plugin?: unknown } = { ...described };
-	delete row.plugin;
-	return row;
-}
-
 @ApiTags('Plugin Tags')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
 @Controller('plugin-tags')
