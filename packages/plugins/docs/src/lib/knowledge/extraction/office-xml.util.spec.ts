@@ -27,12 +27,16 @@ describe('parseXml: the attributes of a tag', () => {
 		['a long run of white space', `a x${' '.repeat(200_000)}y`],
 		['many names with no value', `a ${'x '.repeat(100_000)}`],
 		['many equals signs', `a ${'= '.repeat(100_000)}`]
-	])('reads a tag with %s in time that follows its length', (_case, tag) => {
-		const startedAt = Date.now();
+	])(
+		'reads a tag with %s in time that follows its length',
+		(_case, tag) => {
+			const startedAt = Date.now();
 
-		expect(attributesOf(tag)).toEqual({});
-		expect(Date.now() - startedAt).toBeLessThan(5_000);
-	}, 600_000);
+			expect(attributesOf(tag)).toEqual({});
+			expect(Date.now() - startedAt).toBeLessThan(5_000);
+		},
+		600_000
+	);
 
 	it('refuses an element with more attributes than any document has', () => {
 		const names = Array.from({ length: 10_001 }, (_, index) => `a${index}="1"`);

@@ -292,7 +292,10 @@ function parseTag(tag: string): IXmlNode {
 	const trimmed = tag.trim();
 	const nameEnd = trimmed.search(/[\s/]/);
 	const name = nameEnd === -1 ? trimmed : trimmed.slice(0, nameEnd);
-	const attributes = nameEnd === -1 ? {} : readAttributes(trimmed);
+	let attributes: Record<string, string> = {};
+	if (nameEnd !== -1) {
+		attributes = readAttributes(trimmed);
+	}
 
 	return {
 		name,
@@ -322,10 +325,13 @@ function readAttributes(tag: string): Record<string, string> {
 		const open = skipWhiteSpace(tag, equals + 1);
 		const quote = tag[open];
 		const isQuoted = quote === '"' || quote === "'";
-		const close = isQuoted ? tag.indexOf(quote, open + 1) : -1;
 		cursor = equals + 1;
 
-		if (!name || close === -1) {
+		if (!name || !isQuoted) {
+			continue;
+		}
+		const close = tag.indexOf(quote, open + 1);
+		if (close === -1) {
 			continue;
 		}
 		if (++count > MAX_ATTRIBUTES) {
