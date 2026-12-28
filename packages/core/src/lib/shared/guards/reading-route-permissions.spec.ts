@@ -141,8 +141,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'EntitySubscriptionController.findById',
 	'EntitySubscriptionController.getCount',
 	'EntitySubscriptionController.pagination',
-	'EquipmentSharingController.findById',
-	'EquipmentSharingController.getCount',
 	'EquipmentController.findAll',
 	'EquipmentController.findById',
 	'EquipmentController.getCount',

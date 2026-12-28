@@ -1,5 +1,6 @@
 import { Controller, HttpStatus, Get, HttpCode, UseGuards, Put, Param, Body, Query, Post, Delete, UsePipes } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { FindOptionsWhere } from 'typeorm';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
 	ID,
@@ -181,6 +182,21 @@ export class EquipmentSharingController extends CrudController<EquipmentSharing>
 	}
 
 	/**
+	 * GET equipment sharing count
+	 *
+	 * Overrides the inherited route, as `findById` below does, only to state the permission the lists state.
+	 *
+	 * @param options
+	 * @returns
+	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW)
+	@Get('/count')
+	async getCount(@Query() options?: FindOptionsWhere<EquipmentSharing>): Promise<number> {
+		return await this.equipmentSharingService.countBy(options);
+	}
+
+	/**
 	 * GET all equipment sharings
 	 *
 	 * @param data
@@ -207,6 +223,19 @@ export class EquipmentSharingController extends CrudController<EquipmentSharing>
 			where: findInput,
 			relations
 		});
+	}
+
+	/**
+	 * GET equipment sharing by id
+	 *
+	 * @param id
+	 * @returns
+	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW)
+	@Get('/:id')
+	async findById(@Param('id', UUIDValidationPipe) id: ID): Promise<EquipmentSharing> {
+		return await super.findById(id);
 	}
 
 	/**

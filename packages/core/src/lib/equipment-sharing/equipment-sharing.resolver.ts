@@ -142,16 +142,12 @@ const EQUIPMENT_SHARING_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * runs under, so a field is never narrower or wider than the route it mirrors. Three readings are worth
  * spelling out, because each is a case where the obvious answer is the wrong one:
  *
- * - the node read, the count and the hard removal state **no permission at all**, because the routes
- *   they mirror state none: the node read and the count are inherited from the CRUD base, and the hard
- *   removal is declared on the controller without a permission. The controller declares none on its class
- *   either, so the whole of their scope is the guard chain. An empty `@Permissions()` would have been a
- *   second statement of the same absence. The retirement and the restoration were inherited the same
- *   way until the controller overrode them to state the approver pair its update route states
- *   (GHSA-v79w-54p2-wmh5); their fields state that pair too.
- * - the list, the two by-pivot fields and the paginated spelling all state the view permission, which
- *   is what their own routes state — and the create states the maker pair, which is the one grant its
- *   route holds that the edit routes do not.
+ * - the retirement and the restoration were inherited from the CRUD base without a permission until the
+ *   controller overrode them to state the approver pair its update route states (GHSA-v79w-54p2-wmh5);
+ *   their fields state that pair too.
+ * - the node read, the count, the list, the two by-pivot fields and the paginated spelling all state the
+ *   view permission, which is what their own routes state — and the create states the maker pair, which
+ *   is the one grant its route holds that the edit routes do not.
  * - the two lifecycle fields state the approver pair, which is what their routes state, and neither
  *   states the other's: approving and refusing are two delivered routes, and folding them into one
  *   field taking a status number would give a client that may do one a way to do the other.
@@ -250,6 +246,7 @@ export class EquipmentSharingResolver {
 	 * other protocol's vocabulary.
 	 */
 	@Query('equipmentSharing')
+	@Permissions(PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW)
 	async equipmentSharing(@Args('id', { type: () => ID }) id: Id): Promise<EquipmentSharing | null> {
 		try {
 			return await this.equipmentSharingService.findOneByIdString(id);
@@ -271,6 +268,7 @@ export class EquipmentSharingResolver {
 	 * by the service, from the credential rather than from the caller.
 	 */
 	@Query('equipmentSharingCount')
+	@Permissions(PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW)
 	async equipmentSharingCount(): Promise<number> {
 		return await this.equipmentSharingService.countBy();
 	}
