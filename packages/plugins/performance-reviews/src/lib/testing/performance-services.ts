@@ -7,6 +7,7 @@ import { ClsServiceManager } from 'nestjs-cls';
 import { DataSource, Repository } from 'typeorm';
 import { ID, IPerformanceScope, RolesEnum } from '@gauzy/contracts';
 import {
+	CrudService,
 	EmployeeLevel,
 	Goal,
 	GoalKPI,
@@ -19,7 +20,6 @@ import {
 	Tenant
 } from '@gauzy/core';
 import { TypeOrmCompatibleBetterSqliteDriver, TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR } from '@gauzy/config';
-import { CrudService } from '@gauzy/core/src/lib/core/crud/crud.service';
 import { GOAL_PERFORMANCE_TABLES } from '../database/migrations/1791000027110-CreateGoalPerformanceTables';
 import { PERFORMANCE_SETUP_TABLES } from '../database/migrations/1791000027100-CreatePerformanceSetupTables';
 import { GoalPerformanceService } from '../goals/goal-performance.service';

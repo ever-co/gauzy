@@ -135,6 +135,7 @@ export function serviceCore(): Record<string, unknown> {
 		...entityCore(),
 		MultiORMEnum: jest.requireActual(`${CORE}/core/utils`).MultiORMEnum,
 		RequestContext: jest.requireActual(`${CORE}/core/context`).RequestContext,
+		CrudService: jest.requireActual(`${CORE}/core/crud/crud.service`).CrudService,
 		TenantAwareCrudService: jest.requireActual(`${CORE}/core/crud/tenant-aware-crud.service`)
 			.TenantAwareCrudService,
 		TenantPermissionGuard: jest.requireActual(`${CORE}/shared/guards/tenant-permission.guard`)
