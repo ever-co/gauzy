@@ -40,7 +40,16 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'BillingController.config',
 	// WakatimeController (integration-wakatime plugin): own heartbeats: WakatimeService sums the heartbeats of the
 	// caller's employee only, and refuses a caller with no employee (wakatime.service.ts getSummaries)
-	'WakatimeController.getData'
+	'WakatimeController.getData',
+	// EverConnectHealthController (ever-connect plugin): one boolean, whether this installation is connected, which the
+	// Ever Teams web app asks for any signed-in person; no record, account or address is in the answer
+	'EverConnectHealthController.health',
+	// EverConnectLauncherController (ever-connect plugin): the header's App Launcher, for the caller only. config says
+	// whether the caller has an Ever ID session; apps refuses an organization the caller is not an active member of
+	// (ever-connect-request.ts organizationScope) and reads the rest with the caller's own delegated token. A third-party
+	// app's token and an API token session are refused (launcher-first-party.guard.ts)
+	'EverConnectLauncherController.apps',
+	'EverConnectLauncherController.config'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -305,11 +314,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'ChangelogController.findById',
 	'ChangelogController.getCount',
 	'ChangelogController.pagination',
-	// EverConnectHealthController (ever-connect plugin)
-	'EverConnectHealthController.health',
-	// EverConnectLauncherController (ever-connect plugin)
-	'EverConnectLauncherController.apps',
-	'EverConnectLauncherController.config',
 	// HelpCenterArticleVersionController (knowledge-base plugin)
 	'HelpCenterArticleVersionController.findAll',
 	'HelpCenterArticleVersionController.findById',
