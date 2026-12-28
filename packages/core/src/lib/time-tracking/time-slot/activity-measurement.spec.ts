@@ -176,8 +176,10 @@ async function updateSlot(measurement: ActivityMeasurement, body: any = sentSlot
 	return updates;
 }
 
+const sentSlots = (): any[] => [sentSlot('00'), sentSlot('10')];
+
 /** The slots of a time log: a manual entry, a tracker's offline upload, an integration's log. */
-async function bulkCreateSlots(measurement: ActivityMeasurement, existing: any[] = []) {
+async function bulkCreateSlots(measurement: ActivityMeasurement, existing: any[] = [], sent = sentSlots()) {
 	const stored: any[] = [];
 	const timeSlots = {
 		// The stored slots are at the first starts asked for, as the handler normalized them
@@ -191,13 +193,11 @@ async function bulkCreateSlots(measurement: ActivityMeasurement, existing: any[]
 		{ execute: async () => [] } as never,
 		measurement
 	);
-	await handler.execute(
-		new TimeSlotBulkCreateCommand([sentSlot('00'), sentSlot('10')], EMPLOYEE, ORGANIZATION, TENANT)
-	);
+	await handler.execute(new TimeSlotBulkCreateCommand(sent, EMPLOYEE, ORGANIZATION, TENANT));
 	return stored;
 }
 
-async function bulkCreateOrUpdateSlots(measurement: ActivityMeasurement, existing: any[] = []) {
+async function bulkCreateOrUpdateSlots(measurement: ActivityMeasurement, existing: any[] = [], sent = sentSlots()) {
 	const stored: any[] = [];
 	const handler = new TimeSlotBulkCreateOrUpdateHandler(
 		{ find: async () => [] } as never,
@@ -206,9 +206,7 @@ async function bulkCreateOrUpdateSlots(measurement: ActivityMeasurement, existin
 		{ execute: async () => [] } as never,
 		measurement
 	);
-	await handler.execute(
-		new TimeSlotBulkCreateOrUpdateCommand([sentSlot('00'), sentSlot('10')], EMPLOYEE, ORGANIZATION, TENANT)
-	);
+	await handler.execute(new TimeSlotBulkCreateOrUpdateCommand(sent, EMPLOYEE, ORGANIZATION, TENANT));
 	return stored;
 }
 
@@ -381,6 +379,38 @@ describe('time slot activity in an organization that does not measure it', () =>
 		});
 	});
 
+	describe.each([
+		['bulk create', bulkCreateSlots],
+		['bulk create or update', bulkCreateOrUpdateSlots]
+	])('activities the slots of a %s bring along', (_name, write) => {
+		const sentWithActivities = () => [{ ...sentSlot('00'), activities: [INPUT_RECORD, APP_USED] }, sentSlot('10')];
+
+		it("leave out the agent app's record of the keyboard and the mouse, and keep the apps used", async () => {
+			const { measurement, findOne } = measurementOf(NOT_MEASURING);
+
+			const [slot, bare] = await write(measurement, [], sentWithActivities());
+
+			expect(slot).toMatchObject(NOT_MEASURED);
+			expect(slot.activities).toEqual([APP_USED]);
+			expect(bare).not.toHaveProperty('activities');
+			expect(findOne).toHaveBeenCalledTimes(1);
+			// Three counts and the raw data, of two slots, and the record
+			expect(log).toHaveBeenCalledTimes(1);
+			expect(log.mock.calls[0][0]).toContain('Discarded 9 ');
+		});
+
+		it.each(MEASURING)('are all stored as sent when %s', async (_when, state) => {
+			const [slot] = await write(measurementOf(state).measurement, [], sentWithActivities());
+			expect(slot.activities).toEqual([INPUT_RECORD, APP_USED]);
+		});
+	});
+
+	it('stores zeros for a count that is no number, of a body that nothing validated', async () => {
+		const sent = JSON.parse('{"keyboard":{"toString":null},"mouse":[{"valueOf":1,"toString":2}],"overall":"many"}');
+		const [slot] = await createSlot(measurementOf(NOT_MEASURING).measurement, { ...sentSlot(), ...sent });
+		expect(slot).toMatchObject({ ...NOT_MEASURED, duration: 600 });
+	});
+
 	it('logs how many values it discarded for the organization, and none of the values', async () => {
 		await bulkCreateSlots(measurementOf(NOT_MEASURING).measurement);
 
@@ -486,6 +516,11 @@ describe('countActivityValues', () => {
 		expect(countActivityValues({ ...COUNTS, kbMouseActivity: RAW_ACTIVITY })).toBe(4);
 		expect(countActivityValues({ keyboard: 0, mouse: 2 })).toBe(1);
 		expect(countActivityValues({ kbMouseActivity: null })).toBe(0);
+	});
+
+	it('counts a number sent as text, and nothing that is no number', () => {
+		expect(countActivityValues({ keyboard: '12', mouse: 'many', overall: '' } as never)).toBe(1);
+		expect(countActivityValues({ keyboard: { toString: null }, mouse: [7], overall: true } as never)).toBe(0);
 	});
 });
 

@@ -21,12 +21,20 @@ const NOT_MEASURED: Readonly<ITimeSlotActivityValues & Pick<ITimeSlot, 'activity
 });
 
 /**
+ * Whether a count, as sent, is a number above zero, or one written as text. The body of a new slot is not validated:
+ * anything else counts nothing, and is not turned into a number, which throws for some objects.
+ */
+function isAboveZero(count: unknown): boolean {
+	return (typeof count === 'number' || typeof count === 'string') && Number(count) > 0;
+}
+
+/**
  * How many activity values a slot carries: each count above zero, and the raw keyboard and mouse data.
  *
  * @param slot The slot, as sent.
  */
 export function countActivityValues(slot: Partial<ITimeSlotActivityValues>): number {
-	const counts = [slot.keyboard, slot.mouse, slot.overall].filter((count) => Number(count) > 0);
+	const counts = [slot.keyboard, slot.mouse, slot.overall].filter(isAboveZero);
 	return counts.length + (slot.kbMouseActivity ? 1 : 0);
 }
 
@@ -100,7 +108,8 @@ export class ActivityMeasurement {
 
 	/**
 	 * Empties the activity of slots about to be written, and marks them as not measured, when their organization does
-	 * not measure activity levels. The slots are changed in place; they are left alone in every other organization.
+	 * not measure activity levels. The activities a slot brings along are stored with it, so the records of the keyboard
+	 * and the mouse are left out of them. The slots are changed in place; they are left alone in every other organization.
 	 *
 	 * @param slots The slots of one write, all of one organization.
 	 * @param organization The organization they belong to, not the one the request works in.
@@ -116,6 +125,11 @@ export class ActivityMeasurement {
 		for (const slot of slots) {
 			discarded += countActivityValues(slot);
 			Object.assign(slot, NOT_MEASURED);
+			if (Array.isArray(slot.activities)) {
+				const kept = slot.activities.filter((activity) => !isInputRecord(activity));
+				discarded += slot.activities.length - kept.length;
+				slot.activities = kept;
+			}
 		}
 		this.logDiscarded(discarded, organizationId);
 	}

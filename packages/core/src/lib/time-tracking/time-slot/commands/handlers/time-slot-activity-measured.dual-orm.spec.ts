@@ -116,19 +116,20 @@ async function writeOnBothOrms(): Promise<Record<Orm, IOutcome>> {
 			});
 			await dataSource.initialize();
 
-			const orm = await MikroORM.init({
-				driver: BetterSqliteDriver,
-				dbName: database,
-				entities: coreEntities,
-				persistOnCreate: true,
-				extensions: [SoftDeleteHandler],
-				autoJoinRefsForFilters: MIKRO_ORM_AUTO_JOIN_REFS_FOR_FILTERS,
-				namingStrategy: EntityCaseNamingStrategy,
-				allowGlobalContext: true,
-				discovery: { warnWhenNoEntities: false }
-			});
-
+			let orm: any;
 			try {
+				orm = await MikroORM.init({
+					driver: BetterSqliteDriver,
+					dbName: database,
+					entities: coreEntities,
+					persistOnCreate: true,
+					extensions: [SoftDeleteHandler],
+					autoJoinRefsForFilters: MIKRO_ORM_AUTO_JOIN_REFS_FOR_FILTERS,
+					namingStrategy: EntityCaseNamingStrategy,
+					allowGlobalContext: true,
+					discovery: { warnWhenNoEntities: false }
+				});
+
 				// The placeholder column of the custom-fields embeddables, which the migrations add and `synchronize`
 				// does not (see `time-slot-merge.handler.mikro-orm.spec.ts`).
 				for (const table of ['employee', 'organization_project']) {
@@ -307,8 +308,12 @@ async function writeOnBothOrms(): Promise<Record<Orm, IOutcome>> {
 				}
 			} finally {
 				jest.restoreAllMocks();
-				await orm.close(true);
-				await dataSource.destroy();
+				// Each is closed whatever happens to the other: an open connection keeps the file from being removed
+				try {
+					await orm?.close(true);
+				} finally {
+					await dataSource.destroy();
+				}
 			}
 		});
 	} finally {
