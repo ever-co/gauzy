@@ -61,13 +61,15 @@ async function refusedOwnerRules(owners: Partial<Warehouse>): Promise<string[]> 
 }
 
 describe('stock location and level projection columns', () => {
-	const originalOrm = process.env.DB_ORM;
+	const { DB_ORM, DB_TYPE } = process.env;
 
-	afterAll(() => {
-		if (originalOrm === undefined) {
-			delete process.env.DB_ORM;
-		} else {
-			process.env.DB_ORM = originalOrm;
+	afterEach(() => {
+		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
+			if (value === undefined) {
+				delete process.env[name];
+			} else {
+				process.env[name] = value;
+			}
 		}
 	});
 
@@ -75,7 +77,7 @@ describe('stock location and level projection columns', () => {
 		'%s maps the new columns under TypeORM as the migration writes them',
 		(_name, target, columns) => {
 			for (const [property, expected] of Object.entries(columns)) {
-				const { transformer: _transformer, ...options } = typeOrmColumn(target, property) ?? {};
+				const options = { ...typeOrmColumn(target, property), transformer: undefined };
 				expect({ property, ...options }).toEqual({ property, ...expected });
 			}
 		}
@@ -88,9 +90,9 @@ describe('stock location and level projection columns', () => {
 		});
 
 		// By key: MikroORM files an entity under `<class name>-<hash of its file>`, not under the class.
-		const storage: Record<string, { properties: Record<string, { persist?: boolean; kind?: string }> }> = (
-			MikroOrmMetadataStorage as any
-		).metadata;
+		const { metadata: storage } = MikroOrmMetadataStorage as unknown as {
+			metadata: Record<string, { properties: Record<string, { persist?: boolean; kind?: string }> }>;
+		};
 		for (const [name, , columns] of ENTITIES) {
 			const mapped = Object.entries(storage).filter(([key]) => key.startsWith(`${name}-`));
 			expect(mapped).not.toEqual([]);
@@ -104,6 +106,37 @@ describe('stock location and level projection columns', () => {
 				}
 			}
 		}
+	});
+
+	// The migration writes the rule per database, so an entity that declares it otherwise would have it rebuilt.
+	it.each([
+		[
+			'postgres',
+			['parentId', 'nonSellablePurpose'],
+			'"parentId" IS NOT NULL AND "nonSellablePurpose" IS NOT NULL AND "deletedAt" IS NULL',
+			[]
+		],
+		[
+			'mysql',
+			['parentId', 'nonSellablePurpose', 'deletedKey'],
+			undefined,
+			["IF(`deletedAt` IS NULL, '0', `id`) STORED"]
+		]
+	])('declares one live location per purpose on %s as the migration writes it', (type, columns, where, keys) => {
+		process.env.DB_TYPE = type;
+		let entity: EntityClass | undefined;
+		jest.isolateModules(() => {
+			require('../core/entities/internal');
+			entity = require('./warehouse.entity').Warehouse;
+		});
+
+		const { indices, columns: mapped } = getMetadataArgsStorage();
+		const rules = indices.filter(({ target, unique }) => target === entity && unique);
+		expect(rules.map((rule) => ({ name: rule.name, columns: rule.columns, where: rule.where }))).toEqual([
+			{ name: 'UQ_warehouse_parent_purpose', columns, where }
+		]);
+		const generated = mapped.filter(({ target, options }) => target === entity && options.generatedType);
+		expect(generated.map(({ options }) => `${options.asExpression} ${options.generatedType}`)).toEqual(keys);
 	});
 
 	it('has an in-transit location kind that fits the kind column', () => {
