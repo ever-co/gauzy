@@ -1,0 +1,43 @@
+<ngx-catalog-notice [refusal]="read.refusal()" [loading]="!read.answer()" (retry)="load()"></ngx-catalog-notice>
+
+@if (read.answer()) {
+	@if (rows().length) {
+		<ol class="list" [attr.data-test]="'members-' + kind()">
+			@for (row of rows(); track row.id; let index = $index) {
+				<li>
+					<ngx-catalog-thumb [name]="row.name" [url]="row.imageUrl"></ngx-catalog-thumb>
+					<span class="text">
+						<span class="name">{{ row.name }}</span>
+						<span class="sub" [class.mono]="kind() === 'products'">{{ row.detail }}</span>
+					</span>
+					@if (mayEdit()) {
+						<ngx-order-buttons
+							[name]="row.name"
+							[index]="index"
+							[count]="rows().length"
+							[busy]="change.saving()"
+							(moveBy)="move(row, $event)"
+							(remove)="remove(row)"
+						></ngx-order-buttons>
+					}
+				</li>
+			}
+		</ol>
+	} @else {
+		<p class="empty" [attr.data-test]="'no-members-' + kind()">
+			{{
+				(kind() === 'variants' ? 'CATALOG.COLLECTIONS.NO_VARIANTS' : 'CATALOG.COLLECTIONS.NO_ITEMS') | translate
+			}}
+		</p>
+	}
+	@if (mayEdit()) {
+		<ngx-item-picker
+			class="add"
+			[labelKey]="kind() === 'variants' ? 'CATALOG.COLLECTIONS.ADD_VARIANT' : 'CATALOG.COLLECTIONS.ADD_ITEM'"
+			[wantsVariant]="kind() === 'variants'"
+			[taken]="taken()"
+			(picked)="add($event)"
+		></ngx-item-picker>
+	}
+}
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>

@@ -1,0 +1,161 @@
+{
+	"MENU": "Catalog",
+	"TITLE": "Catalog",
+	"LOADING": "Loading",
+	"SAVING": "Saving",
+	"NOT_SAVED": "The change was not saved.",
+	"NOTICE": {
+		"PERMISSION": "You do not have permission to see this",
+		"ITEMS_PERMISSION": "You need the permission to view the inventory to see the items by name",
+		"CHANNELS_PERMISSION": "You need the permission to view channels to see where something is sold",
+		"MISSING": "This was removed, or the catalog is not turned on for this organization",
+		"FAILED": "This could not be loaded",
+		"ORGANIZATION": "Choose one organization in the header to see its catalog"
+	},
+	"STATUS": {
+		"DRAFT": "Draft",
+		"ACTIVE": "Active",
+		"ARCHIVED": "Archived"
+	},
+	"FORM": {
+		"REQUIRED": "Fill this in",
+		"WHOLE_NUMBER": "Enter a whole number, 0 or more"
+	},
+	"ORDER": {
+		"UP": "Move {{name}} up",
+		"DOWN": "Move {{name}} down",
+		"REMOVE": "Take {{name}} out"
+	},
+	"PICKER": {
+		"BACK": "Back to the items",
+		"TAKEN": "Already in the list",
+		"NONE": "No item has this in its name or code",
+		"MORE": "{{count}} more match. Type more of the name or code to find them."
+	},
+	"ITEMS": {
+		"TITLE": "Items",
+		"HINT": "Open an item to choose the channels it is sold on, link related items, and give its variants images and tags of their own. Items are created and priced under Inventory.",
+		"SEARCH": "Name or code",
+		"COUNT": "{{shown}} of {{total}} items",
+		"DISABLED": "Turned off",
+		"EMPTY": "No items yet. Add the first one under Inventory.",
+		"MORE": "Show more"
+	},
+	"ITEM": {
+		"BACK": "All items",
+		"OPEN_IN_INVENTORY": "Edit in Inventory",
+		"NOT_SOLD": {
+			"DISABLED": "This item is turned off, so no channel sells it whatever is published here.",
+			"DRAFT": "This item is a draft, so no channel sells it whatever is published here.",
+			"ARCHIVED": "This item is archived, so no channel sells it whatever is published here."
+		},
+		"VARIANTS": "Variants",
+		"VARIANTS_HINT": "Open a variant to change its channels, images and tags.",
+		"NO_VARIANTS": "This item has no variants"
+	},
+	"CHANNELS": {
+		"TITLE": "Sales channels",
+		"CHANNEL": "Channel",
+		"STATE": "State",
+		"SINCE": "Since",
+		"PUBLISHED": "Published",
+		"WITHDRAWN": "Unpublished",
+		"NOT_PUBLISHED": "Never published",
+		"PUBLISH": "Publish",
+		"UNPUBLISH": "Unpublish",
+		"PUBLISH_ON": "Publish on {{channel}}",
+		"UNPUBLISH_FROM": "Unpublish from {{channel}}",
+		"PUBLISH_ALL": "Publish on every channel",
+		"CLOSED": "This channel is not active",
+		"NONE": "This organization has no sales channels yet",
+		"FOLLOWS_ITEM": "Sold wherever the item is published",
+		"OWN": "Sold only on the channels published here",
+		"LEAVE_ITEM": "Choose its own channels",
+		"FOLLOW_ITEM": "Follow the item again"
+	},
+	"RELATIONS": {
+		"TITLE": "Related items",
+		"HINT": "What this item leads to. A link goes one way: to link the other item back, open that item.",
+		"KIND": "Kind of link",
+		"ADD": "Link an item by name or code",
+		"NONE": "This item leads to no other item yet",
+		"TYPE": {
+			"RELATED": "Related",
+			"UPSELL": "Better alternative",
+			"CROSS_SELL": "Often bought with it",
+			"ACCESSORY": "Accessory",
+			"SPARE_PART": "Spare part"
+		}
+	},
+	"MEDIA": {
+		"TITLE": "Images",
+		"IMAGE": "Image {{number}}",
+		"PRIMARY": "Main image",
+		"MAKE_PRIMARY": "Make main",
+		"NO_PREVIEW": "No preview",
+		"NONE": "This variant has no images of its own",
+		"UPLOAD": "Upload images"
+	},
+	"TAGS": {
+		"TITLE": "Tags",
+		"NONE": "This variant has no tags"
+	},
+	"COLLECTIONS": {
+		"TITLE": "Collections",
+		"HINT": "Group items for the shop: a season, a department, a sale. A collection can stand under another one.",
+		"NEW": "New collection",
+		"CREATE": "Create collection",
+		"EMPTY": "No collections yet",
+		"CHOOSE": "Choose a collection to see what is in it",
+		"GONE": "This collection is not there anymore",
+		"NAME": "Name",
+		"SLUG": "Name in links",
+		"DESCRIPTION": "Description",
+		"PARENT": "Stands under",
+		"TOP_LEVEL": "Top level",
+		"ORDER": "Order on its level",
+		"STATUS": "State",
+		"STARTS": "Shown from",
+		"ENDS": "Shown until",
+		"ENDS_BEFORE": "The end has to be after the start",
+		"FEATURED": "Featured",
+		"ITEMS": "Items",
+		"ADD_ITEM": "Add an item by name or code",
+		"NO_ITEMS": "No items in this collection yet",
+		"VARIANTS": "Single variants",
+		"VARIANTS_HINT": "Use these when only some variants of an item belong here.",
+		"ADD_VARIANT": "Add a variant: find its item by name or code",
+		"NO_VARIANTS": "No single variants in this collection",
+		"RULES": "Rules",
+		"RULES_ONLY": "Rules decide which items are in this collection. They cannot be shown or changed here yet.",
+		"RULES_AND_CHOSEN": "Rules add items to the ones chosen below. The items the rules add cannot be shown here yet.",
+		"HIDDEN": "No channel shows this collection until its state is Active.",
+		"DELETE_TITLE": "Delete collection",
+		"DELETE_MESSAGE": "Delete {{name}}? Its items stay in the catalog.",
+		"DELETE_WITH_CHILDREN": "Delete {{name}}? Its items stay in the catalog, and the collections right under it move to the top level."
+	},
+	"UNITS": {
+		"TITLE": "Units",
+		"HINT": "What items are counted, weighed and measured in. Units of one family convert into each other.",
+		"UNIT": "Unit",
+		"NAME": "Name",
+		"SYMBOL": "Symbol",
+		"CODE": "Code",
+		"FACTOR": "Equals, in {{reference}}",
+		"FACTOR_PROBLEM": "Enter a number of 1 or more, with at most 12 decimals",
+		"FACTOR_WARNING": "The new value counts for what is entered from now on. Lines entered before keep the old one.",
+		"DECIMAL_PLACES": "Decimals",
+		"WHOLE_ONLY": "Whole numbers",
+		"REFERENCE": "The family is measured in it",
+		"ACTIONS": "Actions",
+		"NEW": "New unit",
+		"CREATE": "Create unit",
+		"NEW_TITLE": "New unit in {{family}}",
+		"EDIT_TITLE": "Edit {{unit}}",
+		"EDIT_UNIT": "Edit {{unit}}",
+		"ARCHIVE_UNIT": "Archive {{unit}}",
+		"ARCHIVE_TITLE": "Archive unit",
+		"ARCHIVE_MESSAGE": "Archive {{unit}}? It can no longer be chosen. Quantities already written in it stay.",
+		"EMPTY": "This organization has no units yet"
+	}
+}

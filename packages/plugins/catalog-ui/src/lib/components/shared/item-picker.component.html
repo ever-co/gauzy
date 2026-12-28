@@ -1,0 +1,77 @@
+<label class="field" [for]="id">
+	{{ labelKey() | translate }}
+	<input
+		nbInput
+		fieldSize="small"
+		type="search"
+		autocomplete="off"
+		data-test="picker-search"
+		[id]="id"
+		[ngModel]="text()"
+		[ngModelOptions]="{ standalone: true }"
+		(ngModelChange)="search($event)"
+		(keydown.enter)="$event.preventDefault()"
+	/>
+</label>
+
+<ngx-catalog-notice
+	permissionKey="CATALOG.NOTICE.ITEMS_PERMISSION"
+	[refusal]="read.refusal()"
+	(retry)="load()"
+></ngx-catalog-notice>
+
+@if (opened(); as item) {
+	<div class="opened">
+		<button nbButton ghost size="small" type="button" data-test="picker-back" (click)="close()">
+			{{ 'CATALOG.PICKER.BACK' | translate }}
+		</button>
+		<span class="name">{{ item.name }}</span>
+	</div>
+	<ngx-catalog-notice
+		[refusal]="variants.refusal()"
+		[loading]="variants.loading()"
+		(retry)="choose(item)"
+	></ngx-catalog-notice>
+	@if (variants.answer(); as list) {
+		<ul class="matches" data-test="picker-variants">
+			@for (variant of list; track variant.id; let index = $index) {
+				<li>
+					<button type="button" [disabled]="isTaken(variant.id)" (click)="chooseVariant(item, variant)">
+						<ngx-catalog-thumb
+							[name]="labelOf(variant, index)"
+							[url]="variant.image?.thumbUrl || variant.image?.fullUrl || item.imageUrl"
+						></ngx-catalog-thumb>
+						<span class="name">{{ labelOf(variant, index) }}</span>
+						@if (isTaken(variant.id)) {
+							<span class="sub">{{ 'CATALOG.PICKER.TAKEN' | translate }}</span>
+						}
+					</button>
+				</li>
+			} @empty {
+				<li class="none">{{ 'CATALOG.ITEM.NO_VARIANTS' | translate }}</li>
+			}
+		</ul>
+	}
+} @else {
+	<ul class="matches" data-test="picker-matches">
+		@for (item of matches(); track item.id) {
+			<li>
+				<button type="button" [disabled]="!wantsVariant() && isTaken(item.id)" (click)="choose(item)">
+					<ngx-catalog-thumb [name]="item.name" [url]="item.imageUrl"></ngx-catalog-thumb>
+					<span class="name">{{ item.name }}</span>
+					<span class="mono sub">{{ item.code }}</span>
+					@if (!wantsVariant() && isTaken(item.id)) {
+						<span class="sub">{{ 'CATALOG.PICKER.TAKEN' | translate }}</span>
+					}
+				</button>
+			</li>
+		}
+	</ul>
+	<p class="count" role="status" data-test="picker-count">
+		@if (nothingFound()) {
+			{{ 'CATALOG.PICKER.NONE' | translate }}
+		} @else if (more() > 0) {
+			{{ 'CATALOG.PICKER.MORE' | translate: { count: more() } }}
+		}
+	</p>
+}

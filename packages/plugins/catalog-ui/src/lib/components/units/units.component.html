@@ -1,0 +1,127 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'CATALOG.UNITS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'CATALOG.UNITS.HINT' | translate }}</p>
+	</div>
+	<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="load()">
+		{{ 'BUTTONS.REFRESH' | translate }}
+	</button>
+</div>
+
+<ngx-catalog-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-catalog-notice>
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>
+
+@if (read.answer()) {
+	@for (group of families(); track group.family.id) {
+		<section class="section" [attr.data-test]="'family-' + group.family.code">
+			<div class="family">
+				<h6 class="section-title">{{ group.family.name }}</h6>
+				@if (mayEdit() && group.reference) {
+					<button
+						nbButton
+						ghost
+						size="small"
+						status="primary"
+						type="button"
+						data-test="new"
+						(click)="edit(group)"
+					>
+						{{ 'CATALOG.UNITS.NEW' | translate }}
+					</button>
+				}
+			</div>
+			<div
+				class="table-panel"
+				role="region"
+				tabindex="0"
+				[class.busy]="read.loading()"
+				[attr.aria-label]="group.family.name"
+			>
+				<table class="catalog-table">
+					<thead>
+						<tr>
+							<th scope="col">{{ 'CATALOG.UNITS.UNIT' | translate }}</th>
+							<th scope="col">{{ 'CATALOG.UNITS.CODE' | translate }}</th>
+							<th scope="col" class="num">
+								{{
+									'CATALOG.UNITS.FACTOR'
+										| translate: { reference: group.reference?.name ?? group.family.name }
+								}}
+							</th>
+							<th scope="col" class="num">{{ 'CATALOG.UNITS.DECIMAL_PLACES' | translate }}</th>
+							<th scope="col" class="row-actions">
+								<span class="visually-hidden">{{ 'CATALOG.UNITS.ACTIONS' | translate }}</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (row of group.rows; track row.unit.id) {
+							<tr [attr.data-test]="'unit-' + row.unit.code">
+								<td>
+									<span class="name">{{ row.unit.name }}</span>
+									@if (row.unit.symbol) {
+										<span class="sub symbol">{{ row.unit.symbol }}</span>
+									}
+								</td>
+								<td class="mono">{{ row.unit.code }}</td>
+								<td class="num">
+									@if (row.unit.isReference) {
+										<span class="sub">{{ 'CATALOG.UNITS.REFERENCE' | translate }}</span>
+									} @else {
+										{{ row.factor }}
+									}
+								</td>
+								<td class="num">
+									{{
+										row.unit.decimalPlaces === 0
+											? ('CATALOG.UNITS.WHOLE_ONLY' | translate)
+											: row.unit.decimalPlaces
+									}}
+								</td>
+								<td class="row-actions">
+									@if (mayEdit()) {
+										@if (row.mayArchive) {
+											<button
+												nbButton
+												ghost
+												size="small"
+												type="button"
+												data-test="archive"
+												[ngxCatalogInactive]="change.saving()"
+												[attr.aria-label]="
+													'CATALOG.UNITS.ARCHIVE_UNIT' | translate: { unit: row.unit.name }
+												"
+												(click)="archive(row)"
+											>
+												{{ 'BUTTONS.ARCHIVE' | translate }}
+											</button>
+										}
+										<button
+											nbButton
+											ghost
+											size="small"
+											type="button"
+											data-test="edit"
+											[attr.aria-label]="
+												'CATALOG.UNITS.EDIT_UNIT' | translate: { unit: row.unit.name }
+											"
+											(click)="edit(group, row.unit)"
+										>
+											{{ 'BUTTONS.EDIT' | translate }}
+										</button>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	} @empty {
+		<p class="empty" data-test="empty">{{ 'CATALOG.UNITS.EMPTY' | translate }}</p>
+	}
+}

@@ -1,0 +1,49 @@
+<ngx-catalog-notice [refusal]="read.refusal()" [loading]="!read.answer()" (retry)="load()"></ngx-catalog-notice>
+
+@if (read.answer()) {
+	@for (group of groups(); track group.type) {
+		<h6 class="group-title">{{ group.titleKey | translate }}</h6>
+		<ul class="list" [attr.data-test]="'relations-' + group.type">
+			@for (row of group.rows; track row.relation.id; let index = $index) {
+				<li>
+					<ngx-catalog-thumb [name]="row.name" [url]="row.imageUrl"></ngx-catalog-thumb>
+					<span class="text">
+						<span class="name">{{ row.name }}</span>
+						<span class="mono sub">{{ row.code }}</span>
+					</span>
+					@if (mayEdit()) {
+						<ngx-order-buttons
+							[name]="row.name"
+							[index]="index"
+							[count]="group.rows.length"
+							[busy]="change.saving()"
+							(moveBy)="move(group.type, index, $event)"
+							(remove)="remove(row)"
+						></ngx-order-buttons>
+					}
+				</li>
+			}
+		</ul>
+	} @empty {
+		<p class="empty" data-test="no-relations">{{ 'CATALOG.RELATIONS.NONE' | translate }}</p>
+	}
+
+	@if (mayEdit()) {
+		<div class="add">
+			<label class="field">
+				{{ 'CATALOG.RELATIONS.KIND' | translate }}
+				<nb-select size="small" data-test="type" [selected]="type()" (selectedChange)="type.set($event)">
+					@for (one of types; track one) {
+						<nb-option [value]="one">{{ typeKeys[one] | translate }}</nb-option>
+					}
+				</nb-select>
+			</label>
+			<ngx-item-picker
+				labelKey="CATALOG.RELATIONS.ADD"
+				[taken]="taken()"
+				(picked)="add($event)"
+			></ngx-item-picker>
+		</div>
+	}
+}
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>

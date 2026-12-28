@@ -1,0 +1,77 @@
+@if (channels().length) {
+	<div
+		class="table-panel"
+		role="region"
+		tabindex="0"
+		[class.busy]="saving()"
+		[attr.aria-label]="labelKey() | translate"
+	>
+		<table class="catalog-table" data-test="channels">
+			<thead>
+				<tr>
+					<th scope="col">{{ 'CATALOG.CHANNELS.CHANNEL' | translate }}</th>
+					<th scope="col">{{ 'CATALOG.CHANNELS.STATE' | translate }}</th>
+					<th scope="col">{{ 'CATALOG.CHANNELS.SINCE' | translate }}</th>
+					<th scope="col" class="row-actions">
+						@if (offersAll()) {
+							<button
+								nbButton
+								size="small"
+								status="basic"
+								type="button"
+								data-test="publish-all"
+								[ngxCatalogInactive]="saving()"
+								(click)="publishAll()"
+							>
+								{{ 'CATALOG.CHANNELS.PUBLISH_ALL' | translate }}
+							</button>
+						}
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (row of rows(); track row.channel.id) {
+					<tr [attr.data-test]="'channel-' + row.channel.code">
+						<td>
+							<span class="name">{{ row.channel.name }}</span>
+							<span class="mono sub code">{{ row.channel.code }}</span>
+							@if (row.isChannelClosed) {
+								<div class="sub">{{ 'CATALOG.CHANNELS.CLOSED' | translate }}</div>
+							}
+						</td>
+						<td class="nowrap">
+							<ngx-catalog-status [status]="row.status" [labelKey]="row.labelKey"></ngx-catalog-status>
+						</td>
+						<td class="nowrap sub">{{ row.since ?? '–' }}</td>
+						<td class="row-actions">
+							@if (mayEdit()) {
+								<button
+									nbButton
+									size="small"
+									type="button"
+									data-test="toggle"
+									[status]="row.isPublished ? 'basic' : 'primary'"
+									[ngxCatalogInactive]="saving()"
+									[attr.aria-label]="
+										(row.isPublished
+											? 'CATALOG.CHANNELS.UNPUBLISH_FROM'
+											: 'CATALOG.CHANNELS.PUBLISH_ON'
+										) | translate: { channel: row.channel.name }
+									"
+									(click)="toggle(row)"
+								>
+									{{
+										(row.isPublished ? 'CATALOG.CHANNELS.UNPUBLISH' : 'CATALOG.CHANNELS.PUBLISH')
+											| translate
+									}}
+								</button>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+} @else {
+	<p class="empty" data-test="no-channels">{{ 'CATALOG.CHANNELS.NONE' | translate }}</p>
+}

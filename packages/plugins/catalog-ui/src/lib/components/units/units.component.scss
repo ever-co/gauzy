@@ -1,0 +1,17 @@
+@use '../../styles/catalog' as *;
+
+.family {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.25rem;
+
+  .section-title {
+    margin: 0;
+  }
+}
+
+.symbol {
+  margin-inline-start: 0.5rem;
+}
