@@ -3,7 +3,7 @@ import { NbButtonModule, NbDialogService } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter, forkJoin, map } from 'rxjs';
 import { IUnit, PermissionsEnum } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { IUnitFamily } from '../../models/catalog.model';
 import { CatalogContextService } from '../../services/catalog-context.service';
 import { UnitApiService } from '../../services/unit-api.service';
@@ -43,7 +43,7 @@ export class UnitsComponent {
 
 	protected readonly mayEdit = this.context.may(PermissionsEnum.UNITS_EDIT);
 	protected readonly read = catalogRead<{ families: IUnitFamily[]; units: IUnit[] }>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	protected readonly families = computed<IFamilyRows[]>(() => {
 		const { families, units } = this.read.answer() ?? { families: [], units: [] };

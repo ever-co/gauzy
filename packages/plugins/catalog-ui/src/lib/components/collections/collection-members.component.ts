@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { TranslatePipe } from '@ngx-translate/core';
 import { map, Observable, switchMap } from 'rxjs';
 import { ID } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogItem, ICatalogVariant, ICollectionProduct, ICollectionVariant } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogListsService } from '../../services/catalog-lists.service';
@@ -58,7 +58,7 @@ export class CollectionMembersComponent {
 	readonly mayEdit = input(false);
 
 	protected readonly read = catalogRead<IMember[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 	private readonly items = catalogRead<ICatalogItem[]>();
 	private readonly itemsById = computed(() => new Map((this.items.answer() ?? []).map((item) => [item.id, item])));
 

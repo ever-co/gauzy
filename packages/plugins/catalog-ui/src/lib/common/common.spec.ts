@@ -53,6 +53,18 @@ describe('CatalogChange', () => {
 		second.next('saved');
 		expect(done.mock.calls).toEqual([['saved']]);
 	});
+
+	it('is finished after its page was left, and leads nowhere then', () => {
+		const change = new CatalogChange();
+		const done = jest.fn();
+		const request = new Subject<string>();
+		change.run(request, done);
+		change.leave();
+		expect(request.observed).toBe(true);
+		request.next('saved');
+		expect(change.saving()).toBe(false);
+		expect(done).not.toHaveBeenCalled();
+	});
 });
 
 describe('SharedRead', () => {

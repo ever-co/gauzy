@@ -3,7 +3,7 @@ jest.mock('@gauzy/ui-core/shared', () => jest.requireActual('../../testing/ui-co
 
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { CollectionType, ICatalogCollection, ICollectionChange, PublicationStatus } from '../../models/catalog.model';
 import {
@@ -177,6 +177,28 @@ describe('The collections', () => {
 		expect(page.find('node-winter')).toBeNull();
 	});
 
+	it('do not call back a person who went on while one of them was saved or deleted', async () => {
+		const { api, page, router, settled } = await open('?collection=winter');
+		const saving = new Subject<ICatalogCollection>();
+		api.updateCollection.mockReturnValue(saving);
+		page.find('collection-form')?.dispatchEvent(new Event('submit'));
+		page.click('node-summer');
+		await settled();
+		saving.next({ ...WINTER, name: 'Winter sale' });
+		await settled();
+		expect(router.url).toBe('/?collection=summer');
+		expect(page.text('chosen')).toBe('Summer');
+
+		const deleting = new Subject<null>();
+		api.deleteCollection.mockReturnValue(deleting);
+		page.click('delete');
+		await router.navigateByUrl('/?collection=hats');
+		page.fixture.destroy();
+		deleting.next(null);
+		await page.fixture.whenStable();
+		expect(router.url).toBe('/?collection=hats');
+	});
+
 	it('are only shown to a person who may not change them', async () => {
 		const { page } = await open('?collection=winter', undefined, [
 			PermissionsEnum.PRODUCTS_VIEW,
@@ -211,6 +233,33 @@ describe('The form of a collection', () => {
 		page.find('collection-form')?.dispatchEvent(new Event('submit'));
 		expect(page.text('ends-problem')).toBe('The end has to be after the start');
 		expect(api.updateCollection).not.toHaveBeenCalled();
+	});
+
+	it('leaves the seconds of a time nobody changed as they are', async () => {
+		const startsAt = '2027-01-01T05:00:00.000Z';
+		const endsAt = '2027-01-31T04:59:59.999Z';
+		const { api, page } = await open('?collection=winter', [{ ...WINTER, startsAt, endsAt }]);
+		page.type('name', 'Winter sale');
+		page.find('collection-form')?.dispatchEvent(new Event('submit'));
+		expect(api.updateCollection).toHaveBeenCalledWith(
+			'winter',
+			expect.objectContaining({ name: 'Winter sale', startsAt, endsAt })
+		);
+	});
+
+	it('keeps what was typed while it was being saved', async () => {
+		const { api, page, settled } = await open('?collection=winter');
+		const description = () => (page.find('description') as HTMLTextAreaElement).value;
+		const saving = new Subject<ICatalogCollection>();
+		api.updateCollection.mockReturnValue(saving);
+		page.type('name', 'Winter sale');
+		page.find('collection-form')?.dispatchEvent(new Event('submit'));
+		page.type('description', 'Until the end of January');
+		saving.next({ ...WINTER, name: 'Winter sale' });
+		await settled();
+		expect(description()).toBe('Until the end of January');
+		page.click('cancel');
+		expect(description()).toBe('');
 	});
 
 	it('keeps what was typed and shows the reason when the API refuses', async () => {

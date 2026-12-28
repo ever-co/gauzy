@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
 import { switchMap } from 'rxjs';
 import { ID } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { ICatalogChannel, IChannelPublication } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogListsService } from '../../services/catalog-lists.service';
@@ -47,7 +47,7 @@ export class CollectionChannelsComponent {
 
 	protected readonly channels = catalogRead<ICatalogChannel[]>();
 	protected readonly rows = catalogRead<IChannelPublication[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	constructor() {
 		effect(() => {

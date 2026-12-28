@@ -5,7 +5,7 @@ import { catchError, defer, forkJoin, Observable, of, switchMap } from 'rxjs';
 import { ID, IImageAsset, PermissionsEnum } from '@gauzy/contracts';
 import { ImageAssetService } from '@gauzy/ui-core/core';
 import { VARIANT_IMAGE_FOLDER } from '../../catalog-ui.constants';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { IVariantMedia } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -60,7 +60,7 @@ export class VariantMediaComponent {
 	protected readonly offersUpload = computed(() => this.mayEdit() && this.mayUpload());
 
 	protected readonly read = catalogRead<IVariantMedia[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 	/** The images by their id, as far as they were read. */
 	private readonly loaded = signal<ReadonlyMap<ID, IImageAsset>>(new Map());
 

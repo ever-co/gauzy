@@ -56,13 +56,16 @@ export function catalogRead<T>(): CatalogRead<T> {
 
 /**
  * The changes a page or a panel makes, one at a time: whether one is being saved, and what the API said when it
- * refused the last one. A change is not dropped with the component: what was asked for is saved.
+ * refused the last one. A change is not dropped with the component: what was asked for is saved, and only what would
+ * follow on the page is left out.
  */
 export class CatalogChange {
 	readonly saving = signal(false);
 	readonly refused = signal(false);
 	/** The API's own words about the refusal. */
 	readonly detail = signal<string | null>(null);
+
+	private isLeft = false;
 
 	run<T>(source: Observable<T>, done: (answer: T) => void): void {
 		if (this.saving()) return;
@@ -71,7 +74,7 @@ export class CatalogChange {
 		source.subscribe({
 			next: (answer) => {
 				this.saving.set(false);
-				done(answer);
+				if (!this.isLeft) done(answer);
 			},
 			error: (error: unknown) => {
 				this.saving.set(false);
@@ -86,4 +89,16 @@ export class CatalogChange {
 		this.refused.set(false);
 		this.detail.set(null);
 	}
+
+	/** The page is gone: a change that ends after this must not lead the person anywhere. */
+	leave(): void {
+		this.isLeft = true;
+	}
+}
+
+/** The changes of the component it is created in. */
+export function catalogChange(): CatalogChange {
+	const change = new CatalogChange();
+	inject(DestroyRef).onDestroy(() => change.leave());
+	return change;
 }

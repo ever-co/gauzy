@@ -3,7 +3,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validato
 import { NbButtonModule, NbCheckboxModule, NbInputModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ID } from '@gauzy/contracts';
-import { CatalogChange } from '../../common/catalog-request';
+import { catalogChange } from '../../common/catalog-request';
 import { ICatalogCollection, ICollectionChange, PublicationStatus } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -65,7 +65,7 @@ export class CollectionFormComponent {
 
 	protected readonly statuses = STATUSES;
 	protected readonly statusKeys = STATUS_KEYS;
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	protected readonly form = inject(FormBuilder).nonNullable.group(
 		{
@@ -82,11 +82,17 @@ export class CollectionFormComponent {
 		{ validators: (form) => endsAfterStart(form as FormGroup) }
 	);
 
+	/** The collection in the fields, and what they said when it was put there or saved. */
+	private filled?: { id: ID | null; text: string };
+
 	constructor() {
 		effect(() => {
 			const collection = this.collection();
 			const startsUnder = this.startsUnder();
-			untracked(() => this.fill(collection, startsUnder));
+			// The list is read again after every save. What was typed since then is not lost with it.
+			untracked(() => {
+				if (!this.isTypedIn(collection)) this.fill(collection, startsUnder);
+			});
 		});
 		effect(() => {
 			const mayEdit = this.mayEdit();
@@ -113,11 +119,15 @@ export class CollectionFormComponent {
 		const collection = this.collection();
 		const scope = this.context.scope();
 		if (!scope) return;
-		const change = this.value();
+		const change = this.value(collection);
+		const text = this.text();
 		const request = collection
 			? this.api.updateCollection(collection.id, change)
 			: this.api.createCollection(scope, change);
-		this.change.run(request, (saved) => this.saved.emit(saved));
+		this.change.run(request, (saved) => {
+			if (this.filled && this.filled.id === (collection?.id ?? null)) this.filled.text = text;
+			this.saved.emit(saved);
+		});
 	}
 
 	protected cancel(): void {
@@ -125,7 +135,16 @@ export class CollectionFormComponent {
 		this.canceled.emit();
 	}
 
-	private value(): ICollectionChange {
+	private text(): string {
+		return JSON.stringify(this.form.getRawValue());
+	}
+
+	/** Whether the fields hold something about this collection that is not saved. */
+	private isTypedIn(collection: ICatalogCollection | null): boolean {
+		return this.filled?.id === (collection?.id ?? null) && this.filled.text !== this.text();
+	}
+
+	private value(collection: ICatalogCollection | null): ICollectionChange {
 		const { name, slug, description, startsAt, endsAt, ...rest } = this.form.getRawValue();
 		return {
 			...rest,
@@ -133,8 +152,8 @@ export class CollectionFormComponent {
 			name: name.trim(),
 			slug: slug.trim(),
 			description: description.trim() || null,
-			startsAt: fromFieldTime(startsAt),
-			endsAt: fromFieldTime(endsAt)
+			startsAt: fromFieldTime(startsAt, collection?.startsAt),
+			endsAt: fromFieldTime(endsAt, collection?.endsAt)
 		};
 	}
 
@@ -151,5 +170,6 @@ export class CollectionFormComponent {
 			endsAt: toFieldTime(collection?.endsAt),
 			isFeatured: collection?.isFeatured ?? false
 		});
+		this.filled = { id: collection?.id ?? null, text: this.text() };
 	}
 }

@@ -6,7 +6,7 @@ import { NbButtonModule, NbDialogService } from '@nebular/theme';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
-import { CatalogChange, catalogRead } from '../../common/catalog-request';
+import { catalogChange, catalogRead } from '../../common/catalog-request';
 import { CollectionType, ICatalogCollection, PublicationStatus } from '../../models/catalog.model';
 import { CatalogApiService } from '../../services/catalog-api.service';
 import { CatalogContextService } from '../../services/catalog-context.service';
@@ -60,7 +60,7 @@ export class CollectionsComponent {
 
 	protected readonly newAddress = NEW;
 	protected readonly read = catalogRead<ICatalogCollection[]>();
-	protected readonly change = new CatalogChange();
+	protected readonly change = catalogChange();
 
 	private readonly address = toSignal(
 		this.route.queryParamMap.pipe(
@@ -116,7 +116,8 @@ export class CollectionsComponent {
 		const others = (this.read.answer() ?? []).filter(({ id }) => id !== collection.id);
 		this.read.answer.set([...others, collection]);
 		this.load();
-		this.open(collection.id);
+		// Only the new one is opened: the person may have gone on to another one while this one was saved.
+		if (this.isNew()) this.open(collection.id);
 	}
 
 	/** Back to the collection the new one was started from. */
@@ -134,7 +135,7 @@ export class CollectionsComponent {
 			params: { name: collection.name }
 		}).subscribe(() =>
 			this.change.run(this.api.deleteCollection(collection.id), () => {
-				this.open(null);
+				if (this.chosen()?.id === collection.id) this.open(null);
 				this.load();
 			})
 		);

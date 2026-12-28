@@ -19,7 +19,11 @@ export function toFieldTime(moment: string | Date | null | undefined): string {
 	return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
-/** The moment a `datetime-local` field names, as the API takes it. */
-export function fromFieldTime(text: string): string | null {
-	return text ? new Date(text).toISOString() : null;
+/**
+ * The moment a `datetime-local` field names, as the API takes it. A field that still says what it was filled with
+ * names the moment it was filled from: the field holds no seconds, and an hour that comes twice in autumn only once.
+ */
+export function fromFieldTime(text: string, filledFrom?: string | Date | null): string | null {
+	if (!text) return null;
+	return new Date(filledFrom && text === toFieldTime(filledFrom) ? filledFrom : text).toISOString();
 }
