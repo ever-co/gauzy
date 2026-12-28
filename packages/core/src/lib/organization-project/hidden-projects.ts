@@ -68,6 +68,15 @@ const TIME_ENTRY_LABEL = 'time entry';
 /** The entity name of a time entry's history rows (activity log rows), as `BaseEntityEnum.TimeLog` states it. */
 const TIME_LOG_ENTITY = 'TimeLog';
 
+/** Where a request states what to filter and sort by. */
+const CONDITION_KEYS: readonly string[] = ['where', 'order', 'findInput'];
+
+/** Where it states what to load. */
+const LOADING_KEYS: readonly string[] = ['relations', 'select', 'loadRelationIds'];
+
+/** The relations that lead from a record to a project. */
+const PROJECT_RELATIONS: readonly string[] = ['project', 'projects', 'organizationProject'];
+
 /** A hidden project as every answer names it. */
 function hiddenProjectReference(id: ID): IHiddenProjectReference {
 	return { id, projectHidden: true };
@@ -164,6 +173,33 @@ export function leadsToProjectOfWork(path: readonly string[]): boolean {
 	}
 	const work = names.findIndex((name) => name === 'tasks' || name === 'modules');
 	return work >= 0 && names.includes('project', work + 1);
+}
+
+/**
+ * Whether the names in a request filter or sort by what a project holds, as `where[project][name]` and
+ * `order[task][project][name]` do. The id of a project is left out: it tells nothing the caller did not name.
+ *
+ * @param path - The names, outermost first.
+ * @param isProjectProperty - Tells the properties of a project from the values and the operators beside them.
+ * @param queryIsWhere - Whether what the request states by itself is a filter too, as on the generic count routes
+ * (`GET /tasks/count?project[name]=...`).
+ */
+export function isConditionOnProjectContent(
+	path: readonly string[],
+	isProjectProperty: (name: string) => boolean,
+	queryIsWhere = false
+): boolean {
+	const condition = path.findIndex((name) => CONDITION_KEYS.includes(name));
+	const isStatedByItself = queryIsWhere && !path.some((name) => LOADING_KEYS.includes(name));
+	if (condition < 0 && !isStatedByItself) {
+		return false;
+	}
+	const project = path.findIndex((name, index) => index > condition && PROJECT_RELATIONS.includes(name));
+	if (project < 0) {
+		return false;
+	}
+	const property = path.slice(project + 1).find(isProjectProperty);
+	return property !== undefined && property !== 'id';
 }
 
 /**

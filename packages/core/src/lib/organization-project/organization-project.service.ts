@@ -821,6 +821,12 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		return hiddenProjectIdsOf(read.privateProjects, read.employeeId);
 	}
 
+	/** Whether a name is a column or a relation of a project. */
+	isProjectProperty(name: string): boolean {
+		const { metadata } = this.typeOrmRepository;
+		return metadata.hasRelationWithPropertyPath(name) || !!metadata.findColumnWithPropertyPathStrict(name);
+	}
+
 	/**
 	 * The projects the caller may not see (see {@link hiddenProjectIds}), each with its name: the records that name
 	 * one of them answer it as its id and `projectHidden`, and the history of a time entry, which quotes the name of

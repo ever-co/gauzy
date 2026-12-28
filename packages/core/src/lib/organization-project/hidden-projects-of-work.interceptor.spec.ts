@@ -1,7 +1,7 @@
 // Must stay first: loads the entity graph before an entity is read (see user.create.handler.spec.ts).
 import '../core/entities/internal';
 
-import { CallHandler, ExecutionContext } from '@nestjs/common';
+import { CallHandler, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { lastValueFrom, of } from 'rxjs';
@@ -59,7 +59,9 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 		for (const name of tables) {
 			await queryRunner.createTable(Table.create(dataSource.getMetadata(name), driver));
 		}
-		const assignees = dataSource.getMetadata('Task').relations.find(({ propertyName }) => propertyName === 'members');
+		const assignees = dataSource
+			.getMetadata('Task')
+			.relations.find(({ propertyName }) => propertyName === 'members');
 		await queryRunner.createTable(Table.create(assignees.junctionEntityMetadata, driver));
 
 		const insert = (name: string, rows: object[]) => dataSource.getRepository(name).insert(rows);
@@ -116,11 +118,7 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 
 	afterEach(() => jest.restoreAllMocks());
 
-	const RELATIONS = [
-		'projects.organizationProject',
-		'tasks.project',
-		'modules.organizationProjectModule.project'
-	];
+	const RELATIONS = ['projects.organizationProject', 'tasks.project', 'modules.organizationProjectModule.project'];
 
 	/** Paul as the read loads him, with everything he works on. */
 	async function paulWithWork(): Promise<Employee> {
@@ -135,7 +133,11 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 	}
 
 	async function intercept(answer: unknown, relations: string[], select?: object): Promise<any> {
-		const request = { query: { relations, ...(select && { select }) }, body: {} };
+		return await interceptQuery(answer, { relations, ...(select && { select }) });
+	}
+
+	async function interceptQuery(answer: unknown, query: object): Promise<any> {
+		const request = { method: 'GET', query, body: {} };
 		const context = {
 			getType: () => 'http',
 			getHandler: () => intercept,
@@ -190,6 +192,20 @@ describe('HiddenProjectsOfWorkInterceptor', () => {
 
 		expect(answer.projects).toHaveLength(2);
 		expect(JSON.stringify(answer)).not.toContain('Client redesign');
+	});
+
+	it.each([
+		['an assignment', { projects: { organizationProject: { name: 'Client X' } } }],
+		['a task', { tasks: { project: { budget: '1000' } } }],
+		['a module', { modules: { organizationProjectModule: { project: { members: { employeeId: PAUL } } } } }]
+	])('refuses a filter by what a project holds, reached by %s', async (_label, where) => {
+		await expect(interceptQuery([], { where })).rejects.toThrow(ForbiddenException);
+	});
+
+	it('answers a filter by the id of a project', async () => {
+		const where = { projects: { organizationProject: { id: PRIVATE_PROJECT } } };
+
+		await expect(interceptQuery([], { where })).resolves.toEqual([]);
 	});
 
 	it('keeps the assignments, the tasks and the other projects', async () => {
