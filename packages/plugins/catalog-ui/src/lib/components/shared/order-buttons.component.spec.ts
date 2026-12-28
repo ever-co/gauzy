@@ -17,7 +17,7 @@ describe('The buttons that order a list', () => {
 		fixture.componentRef.setInput('count', count);
 		fixture.detectChanges();
 		const button = (name: string) =>
-			(fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-test="${name}"]`)!;
+			(fixture.nativeElement as HTMLElement).querySelector(`[data-test="${name}"]`) as HTMLButtonElement;
 		return { button, moves };
 	}
 
