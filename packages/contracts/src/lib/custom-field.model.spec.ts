@@ -40,6 +40,7 @@ import {
 	ICustomizationPackageImport,
 	ICustomRecordType,
 	IFormAction,
+	IFormActionConfigs,
 	IFormLayout,
 	IRecordTemplate,
 	RecordTemplateVisibility
@@ -245,7 +246,7 @@ describe('custom field contracts', () => {
 	it('ties the configuration of an action to its kind', () => {
 		const action = <Kind extends FormActionKind>(
 			kind: Kind,
-			config: IFormAction<Kind>['config']
+			config: IFormActionConfigs[Kind]
 		): IFormAction<Kind> => ({
 			...SCOPE,
 			recordType: 'OrganizationContact',
@@ -266,6 +267,29 @@ describe('custom field contracts', () => {
 		expect(open.config.url).toContain('{{cf.site}}');
 		expect(Object.keys(fill.config.values)).toEqual(['cf.reviewed_on']);
 		expect(mistaken.kind).toBe('START_FLOW');
+	});
+
+	it('ties them for an action of any kind too, and a check of the kind tells the configuration', () => {
+		const flowOf = (action: IFormAction): string | null =>
+			action.kind === FormActionKind.START_FLOW ? action.config.flowId : null;
+		const start: IFormAction = {
+			...SCOPE,
+			recordType: 'OrganizationContact',
+			key: 'welcome',
+			labels: { en: 'Send the welcome pack' },
+			placement: FormActionPlacement.TOOLBAR,
+			kind: FormActionKind.START_FLOW,
+			config: { flowId: 'flow-1' },
+			position: 0,
+			status: CustomizationStatus.DRAFT
+		};
+		const { config, ...rest } = start;
+		// @ts-expect-error the configuration of a flow opens no address
+		const mistaken: IFormAction = { ...rest, kind: FormActionKind.OPEN_URL, config: { flowId: 'flow-1' } };
+
+		expect(config).toEqual({ flowId: 'flow-1' });
+		expect(flowOf(start)).toBe('flow-1');
+		expect(flowOf(mistaken)).toBeNull();
 	});
 
 	it('types a rule, a layout, a record type, a template and an import with the columns they are stored in', () => {

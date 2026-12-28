@@ -597,10 +597,8 @@ export interface IFormActionConfigs {
 	readonly [FormActionKind.ASK_AGENT]: { readonly prompt: string; readonly agentId?: ID };
 }
 
-/** A button on the records of a type. It acts with the rights of the person who presses it. */
-export interface IFormAction<
-	Kind extends FormActionKind = FormActionKind
-> extends IBasePerTenantAndOrganizationEntityModel {
+/** What a form action holds whatever its kind. */
+export interface IFormActionBase extends IBasePerTenantAndOrganizationEntityModel {
 	recordType: string;
 	/** Unique within the record type. */
 	key: string;
@@ -615,12 +613,17 @@ export interface IFormAction<
 	confirmation?: CustomizationText | null;
 	/** The layout of the form it asks for input. */
 	inputLayoutId?: ID | null;
-	kind: Kind;
-	config: IFormActionConfigs[Kind];
 	position: number;
 	status: CustomizationStatus;
 	conditions?: IRule[];
 }
+
+/**
+ * A button on the records of a type. It acts with the rights of the person who presses it. Its configuration is the one
+ * its kind needs, so a check of the kind tells which one it holds.
+ */
+export type IFormAction<Kind extends FormActionKind = FormActionKind> = IFormActionBase &
+	{ [K in Kind]: { kind: K; config: IFormActionConfigs[K] } }[Kind];
 
 /* -------------------------------------------------------------------------------------------------
  * Values
