@@ -324,28 +324,22 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'KeyresultTemplateController.findAll',
 	'KeyresultTemplateController.findById',
 	'KeyresultTemplateController.getCount',
-	'KeyresultTemplateController.pagination'
-]);
-
-const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
-	// ── people and organizations ──
-	// ── the rest of core ──
-	'BroadcastController.getCount',
-	'BroadcastController.pagination',
-	// ── plugins ──
-	// SettingsHubController (admin-console plugin)
+	'KeyresultTemplateController.pagination',
+	// SettingsHubController (admin-console plugin): the names of the settings pages the caller may open, no value of one
+	// (settings-hub.service.ts find)
 	'SettingsHubController.find',
-	// ChangelogController (changelog plugin)
+	// ChangelogController (changelog plugin): the notes of the platform's releases, which the plugin serves without a sign-in
+	// too; a page and a count read the entry's own columns only (changelog.service.ts)
 	'ChangelogController.findAll',
 	'ChangelogController.findById',
 	'ChangelogController.getCount',
 	'ChangelogController.pagination',
-	// HelpCenterArticleVersionController (knowledge-base plugin)
+	// Help center (knowledge-base plugin): written for every member, whose menu has the page; the rows of the caller's
+	// organizations only (knowledge-base-crud.service.ts)
 	'HelpCenterArticleVersionController.findAll',
 	'HelpCenterArticleVersionController.findById',
 	'HelpCenterArticleVersionController.getCount',
 	'HelpCenterArticleVersionController.pagination',
-	// HelpCenterArticleController (knowledge-base plugin)
 	'HelpCenterArticleController.findAll',
 	'HelpCenterArticleController.findByCategoryId',
 	'HelpCenterArticleController.findById',
@@ -353,31 +347,40 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'HelpCenterArticleController.getCount',
 	'HelpCenterArticleController.getDescription',
 	'HelpCenterArticleController.pagination',
-	// HelpCenterAuthorController (knowledge-base plugin)
 	'HelpCenterAuthorController.findAll',
 	'HelpCenterAuthorController.findByArticleId',
 	'HelpCenterAuthorController.findById',
 	'HelpCenterAuthorController.getCount',
 	'HelpCenterAuthorController.pagination',
-	// HelpCenterController (knowledge-base plugin)
 	'HelpCenterController.findAll',
 	'HelpCenterController.findByBaseId',
 	'HelpCenterController.findById',
 	'HelpCenterController.getCount',
 	'HelpCenterController.pagination',
-	// PluginAnalyticsController (registry plugin)
+	// PluginAnalyticsController (registry plugin): counts over the plugin tags, which the marketplace lists without a sign-in
+	// (plugin-tag.controller.ts)
 	'PluginAnalyticsController.getTagAnalytics',
-	// PluginManagementController (registry plugin)
+	// PluginManagementController (registry plugin): the id of the tenant's copy of a plugin, to a user it is assigned to
+	// (get-plugin-tenant-by-plugin.handler.ts)
 	'PluginManagementController.getPluginTenant',
-	// PluginSourceController (registry plugin)
+	// Versions and sources of a plugin (registry plugin): the caller's tenant's, with the relations the store shows; the
+	// store lists them without a sign-in (public-read-options.ts)
 	'PluginSourceController.findAllSources',
-	// PluginSubscriptionAnalyticsController (registry plugin)
+	'PluginVersionController.findAllVersions',
+	// PluginSubscriptionAnalyticsController (registry plugin): the subscriptions about to end are the caller's own without
+	// PLUGIN_CONFIGURE (get-expiring-subscriptions.handler.ts); the access check answers for the caller's organization
 	'PluginSubscriptionAnalyticsController.getExpiringSubscriptions',
 	'PluginSubscriptionAnalyticsController.verifyPluginAccess',
-	// PluginVersionController (registry plugin)
-	'PluginVersionController.findAllVersions',
-	// UserSubscribedPluginsController (registry plugin)
+	// UserSubscribedPluginsController (registry plugin): the plugins the caller subscribed to
+	// (get-user-subscribed-plugins.handler.ts)
 	'UserSubscribedPluginsController.getSubscribedPlugins'
+]);
+
+const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
+	// ── people and organizations ──
+	// ── the rest of core ──
+	'BroadcastController.getCount',
+	'BroadcastController.pagination'
 ]);
 
 /** Roots the scan walks. */
