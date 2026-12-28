@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { IOrderReturn } from '../../models/returns.model';
@@ -337,6 +338,46 @@ describe('ReturnDetailComponent', () => {
 			expect(second).toEqual(first);
 		});
 
+		it('shows the receipt that was sent, not one changed while it was on its way', () => {
+			const answer = new Subject<never>();
+			const receiveReturn = jest.fn<unknown, [object, object, string]>(() => answer);
+			const { page } = setup({ lines }, ALL, { receiveReturn });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			dialog.type('quantity', '1', 'receive-line-2');
+			dialog.click('confirm');
+			dialog.tryToType('quantity', '2', 'receive-line-2');
+			dialog.tryToType('note', 'Box was open');
+			expect(dialog.isOpen('goods', 'receive-line-2')).toBe(false);
+			expect(dialog.isOpen('warehouse')).toBe(false);
+			answer.error(noAnswer());
+			TestBed.tick();
+			expect(dialog.value('quantity', 'receive-line-2')).toBe('1');
+			expect(dialog.value('note')).toBe('');
+			dialog.click('confirm');
+			const [first, second] = receiveReturn.mock.calls;
+			expect(second).toEqual(first);
+		});
+
+		it('lets the receipt be changed again once it is refused', () => {
+			const answer = new Subject<never>();
+			const { page } = setup({}, ALL, { receiveReturn: jest.fn(() => answer) });
+			page.click('action-receive');
+			const dialog = openDialog('receive-dialog');
+			const isOpen = () => [
+				dialog.isOpen('quantity', 'receive-line-1'),
+				dialog.isOpen('goods', 'receive-line-1'),
+				dialog.isOpen('warehouse'),
+				dialog.isOpen('note')
+			];
+			expect(isOpen()).toEqual([true, true, true, true]);
+			dialog.click('confirm');
+			expect(isOpen()).toEqual([false, false, false, false]);
+			answer.error(apiError(400));
+			TestBed.tick();
+			expect(isOpen()).toEqual([true, true, true, true]);
+		});
+
 		it('shows what became of the return once the person goes back without an answer', () => {
 			const { page, api } = setup({}, ALL, { receiveReturn: jest.fn(() => throwError(noAnswer)) });
 			page.click('action-receive');
@@ -404,6 +445,47 @@ describe('ReturnDetailComponent', () => {
 			dialog.click('confirm');
 			const [first, second] = refundReturn.mock.calls;
 			expect(second).toEqual(first);
+		});
+
+		it('shows the amount that was sent, not one typed while the refund was on its way', () => {
+			const answer = new Subject<never>();
+			const refundReturn = jest.fn<unknown, [object, object, string]>(() => answer);
+			const { page } = setup(received, ALL, { refundReturn });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '10');
+			dialog.click('confirm');
+			dialog.tryToType('amount', '20');
+			dialog.tryToType('text', 'Agreed by phone');
+			answer.error(noAnswer());
+			TestBed.tick();
+			expect(dialog.value('amount')).toBe('10');
+			expect(textOf(dialog.find('amount-in-words'))).toBe('$10.00');
+			expect(dialog.value('text')).toBe('');
+			dialog.click('confirm');
+			const [first, second] = refundReturn.mock.calls;
+			expect(first[1]).toEqual({ amount: '10' });
+			expect(second).toEqual(first);
+		});
+
+		it('lets the amount be changed again once the refund is refused, and keeps the cursor in it', () => {
+			const answer = new Subject<never>();
+			const refundReturn = jest.fn<unknown, [object, object, string]>(() => answer);
+			const { page } = setup(received, ALL, { refundReturn });
+			page.click('action-refund');
+			const dialog = openDialog();
+			dialog.type('amount', '10');
+			dialog.find('amount')?.focus();
+			dialog.click('confirm');
+			expect([dialog.isOpen('amount'), dialog.isOpen('text')]).toEqual([false, false]);
+			expect(document.activeElement).toBe(dialog.find('amount'));
+			answer.error(apiError(400, undefined, 'Too much.'));
+			TestBed.tick();
+			expect([dialog.isOpen('amount'), dialog.isOpen('text')]).toEqual([true, true]);
+			expect(document.activeElement).toBe(dialog.find('amount'));
+			dialog.tryToType('amount', '4');
+			dialog.click('confirm');
+			expect(refundReturn.mock.calls[1][1]).toEqual({ amount: '4' });
 		});
 
 		it('repeats it while the first one is still being made, and nothing once that is refused', () => {
@@ -495,6 +577,20 @@ describe('ReturnDetailComponent', () => {
 		expect(dialog.find('confirm')?.getAttribute('aria-disabled')).toBe('true');
 		dialog.click('confirm');
 		expect(shipReturn).toHaveBeenCalledTimes(1);
+	});
+
+	it('takes no change of a shipment that is on its way, and takes one again once it is refused', () => {
+		const answer = new Subject<never>();
+		const { page } = setup({}, ALL, { shipReturn: jest.fn(() => answer) });
+		page.click('action-shipping');
+		const dialog = openDialog('shipping-dialog');
+		const isOpen = () => ['shipping-option', 'warehouse', 'tracking'].map((field) => dialog.isOpen(field));
+		expect(isOpen()).toEqual([true, true, true]);
+		dialog.click('confirm');
+		expect(isOpen()).toEqual([false, false, false]);
+		answer.error(apiError(404));
+		TestBed.tick();
+		expect(isOpen()).toEqual([true, true, true]);
 	});
 
 	it('creates the shipment once a refusal is dealt with', () => {

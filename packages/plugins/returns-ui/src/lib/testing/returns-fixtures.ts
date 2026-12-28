@@ -150,17 +150,30 @@ export function openDialog(name = 'action-dialog') {
 		(within ? root()?.querySelector(`[data-test="${within}"]`) : root())?.querySelector<HTMLElement>(
 			`[data-test="${test}"]`
 		) ?? null;
+	/** Types into a field; `within` names the line it is on. */
+	const type = (test: string, value: string, within?: string) => {
+		const field = find(test, within) as HTMLInputElement;
+		field.value = value;
+		field.dispatchEvent(new Event('input'));
+		TestBed.tick();
+	};
+	/** Whether a person can change a field or a select: a browser takes no typing in one that is read-only. */
+	const isOpen = (test: string, within?: string) => {
+		const field = find(test, within);
+		const select = field?.querySelector<HTMLButtonElement>('button.select-button');
+		return select ? !select.disabled : !(field as HTMLInputElement).readOnly;
+	};
 	return {
 		root,
 		find,
 		text: () => textOf(root()),
-		/** Types into a field; `within` names the line it is on. */
-		type: (test: string, value: string, within?: string) => {
-			const field = find(test, within) as HTMLInputElement;
-			field.value = value;
-			field.dispatchEvent(new Event('input'));
-			TestBed.tick();
+		type,
+		isOpen,
+		/** Types as a person at the keyboard does, which changes nothing in a field that is read-only. */
+		tryToType: (test: string, value: string, within?: string) => {
+			if (isOpen(test, within)) type(test, value, within);
 		},
+		value: (test: string, within?: string) => (find(test, within) as HTMLInputElement).value,
 		/** Chooses an option of a select by its text. */
 		choose: (test: string, option: string, within?: string) => {
 			find(test, within)?.querySelector<HTMLElement>('button.select-button')?.click();

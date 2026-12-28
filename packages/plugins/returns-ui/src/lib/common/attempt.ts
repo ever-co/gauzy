@@ -17,10 +17,11 @@ interface IAttemptOptions<TBody, TAnswer> {
 /**
  * What one dialog sends of a change that must not be made twice.
  *
- * When no answer came, nobody knows whether the change was made. What was entered is then fixed, and trying again sends
- * the same request, which the API recognizes; the same refund with another note would be a second refund. When that is
- * refused as well, when the API failed on the way, or where it cannot recognize a request, the dialog sends nothing
- * more: the person goes back and looks at the record first.
+ * What was entered is fixed from the moment it is sent, so the dialog always shows what was asked for. When no answer
+ * came, nobody knows whether the change was made. It then stays fixed, and trying again sends the same request, which
+ * the API recognizes; the same refund with another note would be a second refund. When that is refused as well, when
+ * the API failed on the way, or where it cannot recognize a request, the dialog sends nothing more: the person goes
+ * back and looks at the record first. After any other refusal it can be changed again.
  */
 export class Attempt<TBody, TAnswer> {
 	readonly saving = signal(false);
@@ -30,11 +31,11 @@ export class Attempt<TBody, TAnswer> {
 	private readonly ended = signal(false);
 	private isClosed = false;
 
-	/** What was entered can no longer be changed. */
-	readonly fixed = computed(() => this.unanswered() !== null || this.ended());
 	/** Nothing is sent now. */
 	readonly inactive = computed(() => this.saving() || this.ended());
-	/** What the person can do once the entries are fixed. */
+	/** What was entered cannot be changed: it is on its way, or nobody knows whether it was made. */
+	readonly fixed = computed(() => this.inactive() || this.unanswered() !== null);
+	/** What the person can do when nobody knows whether the change was made. */
 	readonly hintKey = computed(() => {
 		if (this.ended()) return 'RETURNS.DIALOG.ENDED';
 		return this.unanswered() === null ? null : 'RETURNS.DIALOG.REPEATS';
