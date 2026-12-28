@@ -24,16 +24,14 @@ dl {
   flex-direction: column;
   gap: 16px;
   margin: 0;
+  font-size: 14px;
+  color: var(--gauzy-text-color-1);
 }
 
 dt {
-  font-size: 14px;
   font-weight: 600;
-  color: var(--gauzy-text-color-1);
 }
 
 dd {
   margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--gauzy-text-color-2);
 }
