@@ -192,8 +192,8 @@ function repository(tables: ITables, tableName: keyof ITables) {
 		},
 		// The platform's `update` reaches TypeORM's own, which answers an `UpdateResult` and not the row.
 		update: async (criteria: any, partial: any) => {
-			const id = typeof criteria === 'string' ? criteria : criteria?.id;
-			const index = rows().findIndex((row) => row.id === id);
+			const where = typeof criteria === 'string' ? { id: criteria } : (criteria ?? {});
+			const index = rows().findIndex((row) => matches(row, where));
 
 			if (index >= 0) {
 				Object.assign(rows()[index], partial);
@@ -869,5 +869,99 @@ describe('CarrierManifestService — a parcel appears on one manifest (INV-24)',
 			totalWeight: closed.totalWeight
 		});
 		expect(fixture.capability.claims).toHaveLength(1);
+	});
+});
+
+describe('CarrierManifestService — a transition lands only on the status it was read in', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(DOCK_OPERATOR);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	/** Lets another call move the manifest right after this one read it. */
+	const moveAfterRead = (fixture: ReturnType<typeof manifestFixture>, change: Record<string, unknown>) => {
+		const stored = fixture.store('manifest-1');
+
+		jest.spyOn((fixture.service as any).typeOrmCarrierManifestRepository, 'findOne').mockImplementationOnce(
+			async () => {
+				const asRead = { ...stored };
+				Object.assign(stored, change);
+
+				return asRead;
+			}
+		);
+	};
+	const conflict = { response: { code: 'CARRIER_MANIFEST_EDIT_CONFLICT' }, status: 409 };
+	const holders = (fixture: ReturnType<typeof manifestFixture>) =>
+		fixture.capability.shipments.map((shipment) => shipment.claimedBy ?? null);
+
+	it('refuses to hand over a manifest another call cancelled', async () => {
+		const fixture = manifestFixture({
+			manifests: [manifestRow('manifest-1', { status: CarrierManifestStatus.CLOSED })],
+			shipments: [shipped('a')]
+		});
+		moveAfterRead(fixture, { status: CarrierManifestStatus.CANCELED });
+
+		await expect(fixture.service.handOver('manifest-1')).rejects.toMatchObject(conflict);
+		expect(fixture.store('manifest-1')).toMatchObject({ status: CarrierManifestStatus.CANCELED, version: 1 });
+	});
+
+	it('refuses to cancel a manifest another call handed over, and keeps its shipments claimed', async () => {
+		const fixture = manifestFixture({
+			manifests: [manifestRow('manifest-1', { status: CarrierManifestStatus.CLOSED })],
+			shipments: [shipped('a', { claimedBy: 'manifest-1' })]
+		});
+		moveAfterRead(fixture, { status: CarrierManifestStatus.HANDED_OVER });
+
+		await expect(fixture.service.cancel('manifest-1')).rejects.toMatchObject(conflict);
+		expect(fixture.store('manifest-1')).toMatchObject({ status: CarrierManifestStatus.HANDED_OVER, version: 1 });
+		expect(holders(fixture)).toEqual(['manifest-1']);
+	});
+
+	it('refuses to close a manifest another call cancelled, and returns its shipments to the pool', async () => {
+		const fixture = manifestFixture({ manifests: [manifestRow('manifest-1')], shipments: [shipped('a')] });
+		moveAfterRead(fixture, { status: CarrierManifestStatus.CANCELED });
+
+		await expect(fixture.service.close('manifest-1')).rejects.toMatchObject(conflict);
+		expect(fixture.store('manifest-1')).toMatchObject({ status: CarrierManifestStatus.CANCELED, version: 1 });
+		expect(holders(fixture)).toEqual([null]);
+	});
+
+	it('refuses to close a manifest another call closed, and releases only what that close did not record', async () => {
+		const fixture = manifestFixture({
+			manifests: [manifestRow('manifest-1')],
+			shipments: [shipped('a'), shipped('b')]
+		});
+		moveAfterRead(fixture, {
+			status: CarrierManifestStatus.CLOSED,
+			metadata: { memberFulfillmentIds: ['a'] }
+		});
+
+		await expect(fixture.service.close('manifest-1')).rejects.toMatchObject(conflict);
+		expect(fixture.store('manifest-1').metadata).toEqual({ memberFulfillmentIds: ['a'] });
+		expect(holders(fixture)).toEqual(['manifest-1', null]);
+	});
+
+	it('puts the manifest back when its shipments could not be released, so the cancellation can be repeated', async () => {
+		const fixture = manifestFixture({
+			manifests: [manifestRow('manifest-1', { status: CarrierManifestStatus.CLOSED, note: 'Dock 4.' })],
+			shipments: [shipped('a', { claimedBy: 'manifest-1' })]
+		});
+		jest.spyOn(fixture.capability.port, 'releaseFromManifest').mockRejectedValueOnce(new Error('unreachable'));
+
+		await expect(fixture.service.cancel('manifest-1', 'Missed.')).rejects.toThrow('unreachable');
+		expect(fixture.store('manifest-1')).toMatchObject({
+			status: CarrierManifestStatus.CLOSED,
+			note: 'Dock 4.',
+			canceledAt: null
+		});
+
+		const cancelled = await fixture.service.cancel('manifest-1', 'Missed.');
+
+		expect(cancelled.status).toBe(CarrierManifestStatus.CANCELED);
+		expect(holders(fixture)).toEqual([null]);
 	});
 });

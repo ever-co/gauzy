@@ -100,7 +100,7 @@ jest.mock('@gauzy/core', () => {
 	};
 });
 
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { RequestContext } from '@gauzy/core';
 import { PICK_NUMBER_KEY, PickListStatus, PickWaveStatus, PickWaveStrategy } from '../warehouse.types';
 import { PickListLineService } from '../pick-list-line/pick-list-line.service';
@@ -198,8 +198,8 @@ function repository(tables: ITables, tableName: keyof ITables) {
 		},
 		// The platform's `update` reaches TypeORM's own, which answers an `UpdateResult` and not the row.
 		update: async (criteria: any, partial: any) => {
-			const id = typeof criteria === 'string' ? criteria : criteria?.id;
-			const index = rows().findIndex((row) => row.id === id);
+			const where = typeof criteria === 'string' ? { id: criteria } : (criteria ?? {});
+			const index = rows().findIndex((row) => matches(row, where));
 
 			if (index >= 0) {
 				Object.assign(rows()[index], partial);
@@ -861,5 +861,58 @@ describe('PickWaveService — the counters are recomputed, never incremented (do
 		const fixture = waveFixture();
 
 		await expect(fixture.service.recomputeCaches('nope')).rejects.toBeInstanceOf(NotFoundException);
+	});
+});
+
+describe('PickWaveService — a transition lands only on the status it was read in', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	/** Lets another call move the wave right after this one read it. */
+	const moveAfterRead = (fixture: ReturnType<typeof waveFixture>, status: PickWaveStatus) => {
+		const stored = fixture.store('wave-1');
+
+		jest.spyOn((fixture.service as any).typeOrmPickWaveRepository, 'findOne').mockImplementationOnce(async () => {
+			const asRead = { ...stored };
+			stored.status = status;
+
+			return asRead;
+		});
+	};
+
+	it.each([
+		['release', PickWaveStatus.DRAFT, PickWaveStatus.CANCELED],
+		['start', PickWaveStatus.RELEASED, PickWaveStatus.CANCELED],
+		['complete', PickWaveStatus.IN_PROGRESS, PickWaveStatus.CANCELED],
+		['closeShort', PickWaveStatus.IN_PROGRESS, PickWaveStatus.CLOSED],
+		['close', PickWaveStatus.PICKED, PickWaveStatus.CLOSED],
+		['cancel', PickWaveStatus.RELEASED, PickWaveStatus.IN_PROGRESS]
+	] as const)('refuses to %s a wave read as %s that another call moved to %s', async (action, read, moved) => {
+		const fixture = waveFixture({
+			waves: [waveRow('wave-1', { status: read })],
+			lists: [listRow('list-1', { status: PickListStatus.PICKED })]
+		});
+		moveAfterRead(fixture, moved);
+
+		const refusal = await fixture.service[action]('wave-1').catch((error: unknown) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		expect((refusal as ConflictException).getResponse()).toMatchObject({ code: 'PICK_WAVE_EDIT_CONFLICT' });
+		expect(fixture.store('wave-1')).toEqual(waveRow('wave-1', { status: moved }));
+	});
+
+	it('leaves the open lists as they were when a short close is refused', async () => {
+		const fixture = waveFixture({
+			waves: [waveRow('wave-1', { status: PickWaveStatus.IN_PROGRESS })],
+			lists: [listRow('list-1')]
+		});
+		moveAfterRead(fixture, PickWaveStatus.CLOSED);
+
+		await expect(fixture.service.closeShort('wave-1')).rejects.toBeInstanceOf(ConflictException);
+		expect(fixture.list('list-1')).toMatchObject({ status: PickListStatus.PENDING, version: 1 });
 	});
 });

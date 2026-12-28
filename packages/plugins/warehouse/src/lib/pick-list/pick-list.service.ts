@@ -667,11 +667,15 @@ export class PickListService extends WarehouseCrudService<PickList> {
 		const wave = await this.findWave(list.waveId);
 
 		if (wave.status === PickWaveStatus.RELEASED) {
-			await this.rows(PickWave, () => this.typeOrmPickWaveRepository).update(wave.id, {
-				status: PickWaveStatus.IN_PROGRESS,
-				startedAt: wave.startedAt ?? new Date(),
-				version: (wave.version ?? 1) + 1
-			} as any);
+			// Predicated on the status it was read in: a wave another call moved meanwhile keeps that status.
+			await this.rows(PickWave, () => this.typeOrmPickWaveRepository).update(
+				{ id: wave.id, status: PickWaveStatus.RELEASED },
+				{
+					status: PickWaveStatus.IN_PROGRESS,
+					startedAt: wave.startedAt ?? new Date(),
+					version: (wave.version ?? 1) + 1
+				} as any
+			);
 		}
 	}
 
