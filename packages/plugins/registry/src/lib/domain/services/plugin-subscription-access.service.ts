@@ -132,32 +132,16 @@ class UserAccessSpecification implements IAccessSpecification {
 }
 
 /**
- * Quota availability specification - uses entity domain logic
- */
-class QuotaAvailabilitySpecification implements IAccessSpecification {
-	isSatisfiedBy(context: IAccessValidationContext): boolean {
-		if (!context.pluginTenant) return true;
-
-		// Use domain methods from PluginTenant entity
-		return (
-			context.pluginTenant.canInstallMore() && (context.userId ? context.pluginTenant.canAddMoreUsers() : true)
-		);
-	}
-
-	getFailureReason(): string {
-		return 'Installation or user quota has been exceeded';
-	}
-}
-
-/**
  * Composite access validator using Specification pattern
+ *
+ * Quotas are deliberately not part of it: they limit who may be added (checked when a user is assigned or a plugin is
+ * installed), not who may keep using the plugin. Checked here, the last free seat locked out every assigned user.
  */
 class AccessValidator {
 	private readonly specifications: IAccessSpecification[] = [
 		new PluginEnabledSpecification(),
 		new PluginApprovalSpecification(),
-		new UserAccessSpecification(),
-		new QuotaAvailabilitySpecification()
+		new UserAccessSpecification()
 	];
 
 	/**
@@ -655,6 +639,7 @@ export class PluginSubscriptionAccessService {
 	): Promise<
 		Omit<IPluginAccess, 'subscription' | 'accessLevel'> & {
 			subscription: IPluginSubscription | null;
+			pluginTenant: IPluginTenant | null;
 			accessLevel: PluginScope | null;
 		}
 	> {

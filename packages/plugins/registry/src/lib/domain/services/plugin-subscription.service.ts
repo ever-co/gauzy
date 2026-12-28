@@ -1,7 +1,7 @@
 import { ID, PluginScope, PluginSubscriptionStatus, IPagination } from '@gauzy/contracts';
 import { parseFindOptionsRelations } from '@gauzy/core';
 import { Injectable, Logger } from '@nestjs/common';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 import { IPluginSubscription } from '../../shared';
 import { PluginSubscription } from '../entities';
 import { MikroOrmPluginSubscriptionRepository, TypeOrmPluginSubscriptionRepository } from '../repositories';
@@ -31,6 +31,25 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			order: { createdAt: 'DESC' }
 		});
 		return { items, total };
+	}
+
+	/**
+	 * The users, among those given, who already hold a child subscription of the parent that was not cancelled.
+	 *
+	 * @param parentSubscriptionId - The ID of the parent subscription
+	 * @param userIds - The users to look for
+	 * @param tenantId - The tenant ID
+	 */
+	async findAssignedUserIds(parentSubscriptionId: ID, userIds: ID[], tenantId: ID): Promise<ID[]> {
+		const children = await this.find({
+			where: {
+				parentId: parentSubscriptionId,
+				subscriberId: In(userIds),
+				status: Not(PluginSubscriptionStatus.CANCELLED),
+				tenantId
+			}
+		});
+		return children.map(({ subscriberId }) => subscriberId);
 	}
 
 	/**

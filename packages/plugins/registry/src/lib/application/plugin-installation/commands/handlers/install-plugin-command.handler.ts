@@ -86,6 +86,11 @@ export class InstallPluginCommandHandler implements ICommandHandler<InstallPlugi
 			return found;
 		}
 
+		// The installation quota limits new installations only, never the use of an existing one
+		if (state.pluginTenant && !state.pluginTenant.canInstallMore()) {
+			throw new ForbiddenException('The installation quota of this plugin has been reached.');
+		}
+
 		// Create the PluginInstallation entity
 		const installationData: Partial<IPluginInstallation> = success
 			? found
