@@ -6,6 +6,7 @@ import { JobSearchPlugin } from '@gauzy/plugin-job-search-ui';
 import { JobsPlugin } from '@gauzy/plugin-jobs-ui';
 import { DocsUiPlugin } from '@gauzy/plugin-docs-ui';
 import { InboxUiPlugin } from '@gauzy/plugin-inbox-ui';
+import { CatalogUiPlugin } from '@gauzy/plugin-catalog-ui';
 import { ChatUiPlugin } from '@gauzy/plugin-chat-ui';
 import { TaskAutomationsUiPlugin } from '@gauzy/plugin-task-automations-ui';
 import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
@@ -90,6 +91,11 @@ export const uiPluginConfig: PluginUiConfig = {
 		// Inbox (/pages/inbox, the header badge). The nav entry and the badge appear only where the API
 		// loads the Inbox (GAUZY_INBOX_ENABLED=true); elsewhere (the default) the route only says it is off.
 		InboxUiPlugin,
+
+		// Organization > Catalog (/pages/catalog: items, collections, units), right after Inventory. The entry and the
+		// pages appear only where FEATURE_CATALOG and FEATURE_ITEM_MASTER (off by default) are both on for the tenant and
+		// the user holds PRODUCTS_VIEW; /pages/catalog/products always leads to the inventory page.
+		CatalogUiPlugin,
 
 		// Chat (/pages/chat, the header badge). The nav entry and the badge appear only where the API serves the
 		// chat (@gauzy/plugin-chat loaded and FEATURE_CHAT on); elsewhere the route only says it is off.
