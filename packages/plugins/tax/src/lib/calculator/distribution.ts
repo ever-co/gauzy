@@ -1,0 +1,166 @@
+import { Money } from '@gauzy/core';
+import {
+	FRACTION_ONE,
+	FRACTION_ZERO,
+	IExactFraction,
+	compareFractions,
+	divideFractions,
+	magnitude,
+	multiplyFractions,
+	signOf,
+	sumFractions,
+	sumUnits,
+	toFraction,
+	wholeUnits
+} from './exact-fraction';
+import { roundToUnits } from './rounding';
+
+/**
+ * Rounds the sum of exact shares once and splits it back over them by largest remainder.
+ *
+ * Each share keeps its whole units, and the units left over go one by one to the shares with the largest remainder; a
+ * tie goes to the larger share, then to the earlier one. A share that is out of room is passed over. A unit no share
+ * has room for is not given, and the parts then sum to that much less than the rounded sum.
+ *
+ * @param shares The exact shares, in units, for example the unrounded tax of each line in cents.
+ * @param room How many units above its whole ones each share can still take; no limit when omitted.
+ * @returns One part per share, in whole units.
+ */
+export function roundTogether(shares: readonly IExactFraction[], room?: readonly bigint[]): bigint[] {
+	const parts = shares.map(wholeUnits);
+	const missing = roundToUnits(sumFractions(shares)) - sumUnits(parts);
+	const step = signOf(missing);
+
+	if (step === 0) {
+		return parts;
+	}
+
+	// Only a share of the same sign takes a unit: a credit does not shrink because the charges beside it round up.
+	const takers = shares
+		.map((share, index) => {
+			const size = magnitude(share.numerator);
+
+			return {
+				index,
+				sign: signOf(share.numerator),
+				size: { numerator: size, denominator: share.denominator },
+				remainder: { numerator: size % share.denominator, denominator: share.denominator },
+				room: room?.[index]
+			};
+		})
+		.filter((taker) => taker.sign === step)
+		.sort(
+			(first, second) =>
+				compareFractions(second.remainder, first.remainder) ||
+				compareFractions(second.size, first.size) ||
+				first.index - second.index
+		);
+
+	let left = magnitude(missing);
+	let given = true;
+
+	while (left > 0n && given) {
+		given = false;
+
+		for (const taker of takers) {
+			if (left === 0n) {
+				break;
+			}
+			if (taker.room !== undefined) {
+				if (taker.room <= 0n) {
+					continue;
+				}
+				taker.room -= 1n;
+			}
+
+			parts[taker.index] += BigInt(step);
+			left -= 1n;
+			given = true;
+		}
+	}
+
+	return parts;
+}
+
+/**
+ * Rounds every share on its own and puts what the parts miss of the whole on the last share that is not zero.
+ *
+ * Many tiny shares that all round up can add up to more than the last part holds. That part then becomes zero and the
+ * rest goes on to the part before it, so no part ends with the opposite sign of its share.
+ *
+ * @param whole The rounded sum of the shares.
+ * @param shares The exact shares, in the same units.
+ * @returns One part per share, in whole units. They sum to the whole.
+ */
+export function roundApart(whole: bigint, shares: readonly IExactFraction[]): bigint[] {
+	const parts = shares.map(roundToUnits);
+	let missing = whole - sumUnits(parts);
+
+	for (let index = shares.length - 1; index >= 0 && missing !== 0n; index--) {
+		const sign = signOf(shares[index].numerator);
+		if (sign === 0) {
+			continue;
+		}
+
+		const fits = signOf(missing) === sign || magnitude(missing) <= magnitude(parts[index]);
+		const taken = fits ? missing : -parts[index];
+		parts[index] += taken;
+		missing -= taken;
+	}
+
+	return parts;
+}
+
+/**
+ * Spreads a lump sum over the taxable lines in proportion to what they weigh.
+ *
+ * Every line's part is rounded on its own and the last line that has one takes the remainder, so the parts add up to
+ * the lump sum exactly. A line that weighs less than nothing, such as a discount entered as a line, takes no part unless
+ * every line does, as on a credit. Lines that all weigh nothing share equally, because the lump sum is owed anyway.
+ *
+ * @param lumpSum The amount, in units.
+ * @param weights What each line weighs: its net, its quantity or its weight.
+ * @returns One part per line, in units.
+ */
+export function distributeLumpSum(lumpSum: bigint, weights: readonly IExactFraction[]): bigint[] {
+	const sign = weights.some((weight) => weight.numerator > 0n) ? 1n : -1n;
+	const weighing = weights.map((weight) =>
+		weight.numerator * sign > 0n
+			? { numerator: weight.numerator * sign, denominator: weight.denominator }
+			: FRACTION_ZERO
+	);
+	const total = sumFractions(weighing);
+	const shares =
+		total.numerator === 0n
+			? weights.map(() => divideFractions(FRACTION_ONE, toFraction(BigInt(weights.length))))
+			: weighing.map((weight) => divideFractions(weight, total));
+
+	return roundApart(
+		lumpSum,
+		shares.map((share) => multiplyFractions(toFraction(lumpSum), share))
+	);
+}
+
+/**
+ * What the lines of a document are taxed on once the document's own discount is taken off them.
+ *
+ * The discount is split in proportion to the nets, with the money layer's allocation, so the taxed amounts sum to the
+ * nets less the discount. A line below zero takes no part of it unless every line is. An organization whose discounts
+ * come after tax is taxed on the full nets, and the discount is taken off the total elsewhere.
+ *
+ * @param nets The net of each line after the line's own discounts.
+ * @param documentDiscount The discount on the document as a whole.
+ * @param discountAfterTax Whether the document discount leaves the taxed amounts as they are.
+ * @returns The taxed amount of each line.
+ */
+export function taxableAmounts(nets: readonly Money[], documentDiscount: Money, discountAfterTax: boolean): Money[] {
+	if (discountAfterTax) {
+		return [...nets];
+	}
+
+	const charges = nets.some((net) => net.isPositive());
+	const weights = nets.map((net) => (charges && net.isNegative() ? Money.zero(net.currency, net.decimals) : net.abs()));
+	const shares = documentDiscount.allocateBy(weights);
+
+	return nets.map((net, index) => net.subtract(shares[index]));
+}
