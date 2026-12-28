@@ -6,6 +6,7 @@ import { JobPresetUpworkJobSearchCriterion } from '../../job-preset-upwork-job-s
 import { SavePresetCriterionCommand } from '../save-preset-criterion.command';
 import { TypeOrmJobPresetUpworkJobSearchCriterionRepository } from '../../repository/type-orm-job-preset-upwork-job-search-criterion.repository';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
+import { assertCriterionReferences } from './criterion-references';
 
 @CommandHandler(SavePresetCriterionCommand)
 export class SavePresetCriterionHandler implements ICommandHandler<SavePresetCriterionCommand> {
@@ -49,6 +50,7 @@ export class SavePresetCriterionHandler implements ICommandHandler<SavePresetCri
 		) {
 			throw new NotFoundException('Job preset criterion not found');
 		}
+		await assertCriterionReferences(this.typeOrmJobPresetUpworkJobSearchCriterionRepository, [input], tenantId);
 
 		// If the current user has the permission to change the selected employee, use their ID
 		if (!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {

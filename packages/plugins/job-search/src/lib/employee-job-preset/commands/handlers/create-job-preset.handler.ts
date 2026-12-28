@@ -8,6 +8,7 @@ import { CreateJobPresetCommand } from '../create-job-preset.command';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
 import { TypeOrmJobPresetUpworkJobSearchCriterionRepository } from '../../repository/type-orm-job-preset-upwork-job-search-criterion.repository';
 import { ID, IJobPreset, PermissionsEnum } from '@gauzy/contracts';
+import { assertCriterionReferences } from './criterion-references';
 
 @CommandHandler(CreateJobPresetCommand)
 export class CreateJobPresetHandler implements ICommandHandler<CreateJobPresetCommand> {
@@ -43,6 +44,13 @@ export class CreateJobPresetHandler implements ICommandHandler<CreateJobPresetCo
 		}
 
 		const employees = await this.employeeLinks(input, tenantId);
+
+		// Before the preset is saved, so a refused criterion leaves no preset behind without it
+		await assertCriterionReferences(
+			this.typeOrmJobPresetUpworkJobSearchCriterionRepository,
+			input.jobPresetCriterions ?? [],
+			tenantId
+		);
 
 		// Create a new job preset
 		const jobPreset = new JobPreset({ ...input, employees });
