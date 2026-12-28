@@ -199,6 +199,18 @@ export interface IShiftDateRange {
 	to: string;
 }
 
+// ------------------------------------------------------------------ settings
+
+/** The shift rules of an organization. */
+export interface IShiftSettings {
+	/** How many weeks ahead assignments are created from patterns. */
+	patternHorizonWeeks: number;
+	/** The labor cost a trade may add, in the organization's currency, and still be approved on its own. */
+	autoApproveCostLimit: DecimalString;
+	/** That limit for the locations that have one of their own. */
+	autoApproveCostLimitByLocation: Record<ID, DecimalString>;
+}
+
 // ------------------------------------------------------------------ templates
 
 /** How a shift is read against the check-ins of a day. */
