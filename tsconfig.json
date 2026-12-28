@@ -20,6 +20,7 @@
 			"@gauzy/desktop-window": ["./packages/desktop-window/src/index.ts"],
 			"@gauzy/plugin": ["./packages/plugin/src/index.ts"],
 			"@gauzy/plugin-ui": ["./packages/plugin-ui/src/index.ts"],
+			"@gauzy/plugin-accounting": ["./packages/plugins/accounting/src/index.ts"],
 			"@gauzy/plugin-advanced-access": ["./packages/plugins/advanced-access/src/index.ts"],
 			"@gauzy/plugin-ai-chat": ["./packages/plugins/ai-chat/src/index.ts"],
 			"@gauzy/plugin-ai-provider-anthropic": ["./packages/plugins/ai-provider-anthropic/src/index.ts"],
