@@ -221,8 +221,8 @@ export const plugins = [
 	...advancedAccessPlugins(),
 
 	// Accounting (chart of accounts, fiscal calendar, ledger books, analytic dimensions and opening balances), not
-	// usable yet: this release ships its feature, settings and permissions only. Off unless
-	// GAUZY_ACCOUNTING_ENABLED=true; when off it is not loaded at all. Loaded, it answers only tenants whose
+	// usable yet: this release ships its feature, settings, permissions and first tables, and no route. Off unless
+	// GAUZY_ACCOUNTING_ENABLED=true; when off it is not loaded at all (no table). Loaded, it answers only tenants whose
 	// FEATURE_ACCOUNTING toggle is on, off by default. Any other value keeps it off and is logged once.
 	...(isAccountingEnabled(process.env, (message) => console.warn(message)) ? [AccountingPlugin] : []),
 

@@ -47,23 +47,33 @@
       Test: `accounting.permissions.spec.ts` (every key used by a controller is declared, and the reverse).
       T1 to T4 and T9 done in PR #12542. The path mapping is in the root `tsconfig.json` and the lint configuration in
       `eslint.config.cjs`, as in the other plugins. The controller half of T4's test comes with the first controller.
-- [ ] **T5**. Plugin migration builders `database/accounting-migration-builders.ts` (base columns, foreign keys,
+- [x] **T5**. Plugin migration builders `database/accounting-migration-builders.ts` (base columns, foreign keys,
       live-unique index for the three dialects) on the shared core migration helpers of `procurement` T4 (`@gauzy/core`), no copy of those helpers. Files:
       `database/accounting-migration-builders.ts`, `database/accounting-migrations.ts`. Test:
       `database/accounting-migration-builders.spec.ts` on SQLite. Migration timestamps: `1791000072100` to `1791000072199` (`packages/plugins/accounting`).
-- [ ] **T6**. Entities and MikroORM repositories `profile/accounting-profile.entity.ts`, `chart/ledger-account.entity.ts`,
+- [x] **T6**. Entities and MikroORM repositories `profile/accounting-profile.entity.ts`, `chart/ledger-account.entity.ts`,
       `chart/ledger-account-designation.entity.ts`, `chart/ledger-account-category.entity.ts`,
       `template/chart-template.entity.ts` (merges and import runs are `data-exchange` rows). Test:
-      `accounting-orm-parity.spec.ts` (both ORMs map the same columns).
-- [ ] **T7**. Migration `CreateAccountingProfileAndChartTables` (three dialects, idempotent). Files:
+      `accounting-entities.orm.spec.ts` (both ORMs map the same columns).
+- [x] **T7**. Migration `CreateAccountingProfileAndChartTables` (three dialects, idempotent). Files:
       `database/migrations/1791000072100-CreateAccountingProfileAndChartTables.ts`, `database/accounting-migrations.ts`.
       Test: `database/accounting-migrations.spec.ts` on SQLite up and down; unique (live) code and sibling name
       enforced, root accounts included (`parentKey` `*`): two concurrent renames of root accounts to one name on
       PostgreSQL, MySQL and SQLite leave one success and one refusal.
-- [ ] **T8** (parallel). Entities `calendar/fiscal-year.entity.ts`, `calendar/fiscal-period.entity.ts`,
+- [x] **T8** (parallel). Entities `calendar/fiscal-year.entity.ts`, `calendar/fiscal-period.entity.ts`,
       `book/ledger-book.entity.ts` and migration `CreateFiscalCalendarAndLedgerBookTables`. Files:
       `database/migrations/1791000072110-CreateFiscalCalendarAndLedgerBookTables.ts`. Test:
       `database/accounting-migrations.spec.ts` (one primary book per organization enforced).
+      T5 to T8 are in the pull request stacked on PR #12542. Beyond plan §3 the tables have an index on each column that
+      points at another row (`parentId`, `categoryId`, `sourceAccountId`, `mergedIntoId`, `accountId`), so a delete reads
+      no whole table. A row that others point at cannot be deleted, except that a category, or the account another one
+      was created from, is emptied out of them, and a fiscal period goes with its year. On MySQL `ledger_account.path` is
+      stored in ASCII, as an index over a longer column is refused, and `chart_template.document` is `json`. The specs of
+      T6 and T7 also run on PostgreSQL and MySQL when `GAUZY_MIGRATION_TEST_POSTGRES_URL` or
+      `GAUZY_MIGRATION_TEST_MYSQL_URL` names an empty database. `parentKey`, `codeKey`, `path` and `depth` are written by
+      the account service of T15; a tenant import gives the accounts new ids, so T15 also writes `parentKey` and `path`
+      again after one. Migration `1791000072190-SeedAccountingFeature.ts` writes the `FEATURE_ACCOUNTING` catalogue row,
+      switched off for each tenant.
 - [x] **T9** (parallel). Contracts for dimensions (dimension, value, set, rule, default, split, proposal, seasonal
       distribution, opening balance, validation result) in `accounting.model.ts`. Files:
       `packages/contracts/src/lib/accounting.model.ts`. Test: `packages/contracts/src/lib/accounting.model.spec.ts`.
@@ -89,8 +99,8 @@
       an existing tenant and touches nothing else).
       The `defaultFor` grants landed with T4 in PR #12542 and reach new tenants. The permission reload reads the
       platform's own defaults only, so it gives an existing tenant none of them (the spec asserts it). T12 stays open for
-      the grants of existing tenants: a grant step with the core `grantDefaultRolePermissions`, together with the
-      `FEATURE_ACCOUNTING` catalogue row for existing installations, in the PR that adds the first route (T13).
+      the grants of existing tenants: a grant step with the core `grantDefaultRolePermissions`, in the PR that adds the
+      first route (T13). The `FEATURE_ACCOUNTING` catalogue row for existing installations landed with T5 to T8.
 
 ## Phase 2 — Services, endpoints, events
 
