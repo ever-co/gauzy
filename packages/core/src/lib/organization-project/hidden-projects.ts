@@ -125,10 +125,45 @@ function projectIdOfRow(row: Record<string, unknown>): ID | undefined {
 }
 
 /**
+ * The project a project membership names through its `organizationProject` relation: the relation's id, or, where the
+ * relation was read without it, the membership's `organizationProjectId`.
+ */
+function projectIdOfMembership(membership: Record<string, unknown>): ID | undefined {
+	const project = membership['organizationProject'];
+	if (!isWalkable(project)) {
+		return undefined;
+	}
+	const own = projectIdOf(project);
+	if (own !== undefined) {
+		return own;
+	}
+	const column = membership['organizationProjectId'];
+	if (typeof column === 'string') {
+		return column;
+	}
+	return undefined;
+}
+
+/**
+ * Whether the names on the way to a relation reach a project by an assignment to it (an employee's
+ * `projects.organizationProject`), by a task or by a module (`tasks.project`,
+ * `modules.organizationProjectModule.project`).
+ */
+export function leadsToProjectOfWork(path: readonly string[]): boolean {
+	const names = path.map((name) => name.toLowerCase());
+	if (names.includes('organizationproject')) {
+		return true;
+	}
+	const work = names.findIndex((name) => name === 'tasks' || name === 'modules');
+	return work >= 0 && names.includes('project', work + 1);
+}
+
+/**
  * Walks an answer and withholds every project the caller may not see, the time it holds staying where it is.
  *
  * - The `project` of any row naming a hidden project is answered as `{ id, projectHidden: true }`, and the row loses
  *   the fields `withheldWithProject` names. A row's `project` read without its id is known by the row's `projectId`.
+ * - The `organizationProject` of a project membership naming a hidden project is answered the same way.
  * - The references a time entry's history keeps (`previousEntities`, `updatedEntities`: `{ projectId: { id, name } }`)
  *   answer a hidden project the same way, and the description of a history row loses its name.
  * - Where the answer is a list of projects (`rootRowsAreProjects`), each hidden one keeps its id and the figures named.
@@ -228,6 +263,13 @@ export function withHiddenProjectsWithheld<T>(
 			if (isRowProject) {
 				set(key, hiddenProjectReference(hiddenRowProjectId));
 				continue;
+			}
+			if (key === 'organizationProject') {
+				const membershipProjectId = projectIdOfMembership(record);
+				if (isHidden(membershipProjectId)) {
+					set(key, hiddenProjectReference(membershipProjectId));
+					continue;
+				}
 			}
 			if (key === 'projectId') {
 				const referencedProjectId = projectIdOf(child);
