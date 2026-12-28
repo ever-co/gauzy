@@ -1,16 +1,26 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { isNotEmpty, toParams } from '@gauzy/ui-core/common';
-import { IFilterConfig, LocalDataSource } from 'angular2-smart-table';
+import { DataSourceChangeEvent, IFilterConfig, LocalDataSource } from 'angular2-smart-table';
 import { BehaviorSubject, firstValueFrom, Observable, shareReplay } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { SKIP_ERROR_NOTIFICATION } from '../../interceptors/skip-error-notification.token';
 import { AbstractCacheService } from '../../services/abstract-cache.service';
 import { ServerSourceConf } from './server-source.conf';
+
+/** A change of the rows shown. `isQuiet`: they were read again in the background, for the same page. */
+export interface ICachedServerDataSourceChange extends DataSourceChangeEvent {
+	isQuiet?: boolean;
+}
 
 export class CachedServerDataSource extends LocalDataSource {
 	protected conf: ServerSourceConf;
 	protected lastRequestCount: number = 0;
 	protected operatorFunctions: any[] = [];
 	protected _loading$ = new BehaviorSubject<boolean>(false);
+	/** Counts the reads the table asked for: another page, sort order or filter. */
+	private _readCount = 0;
+	/** The rows shown, with what the operator functions made of them. */
+	private _shownRows: any[] = [];
 
 	constructor(
 		protected http: HttpClient,
@@ -33,6 +43,7 @@ export class CachedServerDataSource extends LocalDataSource {
 	}
 
 	override getElements(): Promise<any> {
+		this._readCount++;
 		return firstValueFrom(
 			this.operatorFunctions
 				.reduce(
@@ -46,6 +57,7 @@ export class CachedServerDataSource extends LocalDataSource {
 					)
 				)
 				.pipe(
+					tap((rows: any[]) => (this._shownRows = rows)),
 					tap(() => this.conf.finalize?.()),
 					tap(() => this._loading$.next(false)),
 					catchError((error) => {
@@ -55,6 +67,53 @@ export class CachedServerDataSource extends LocalDataSource {
 					})
 				)
 		);
+	}
+
+	/**
+	 * Reads the page shown again, past the cache and without `loading$`, and shows the answer when anything in it
+	 * changed: the source then emits a `refresh` with `isQuiet`. The answer is dropped when the table asked for other
+	 * rows since, or `mayShow` refuses it. A read that fails rejects, shows no message and leaves the rows as they are.
+	 *
+	 * @param complete adds to the rows what the operator functions add to them
+	 * @param mayShow asked once the server has answered
+	 */
+	public async refreshQuietly(complete: (rows: any[]) => Promise<any[]>, mayShow: () => boolean): Promise<void> {
+		const readCount = this._readCount;
+		const params = this.createRequestParams();
+		const elements$ = this.http
+			.get(this.conf.endPoint, {
+				params,
+				observe: 'response',
+				context: new HttpContext().set(SKIP_ERROR_NOTIFICATION, true)
+			})
+			.pipe(shareReplay(1));
+		const response = await firstValueFrom(elements$);
+		const data = this.extractDataFromResponse(response);
+		const rows = await complete(data);
+		if (readCount !== this._readCount || !mayShow()) {
+			return;
+		}
+		this.cacheService?.setValue(elements$, params);
+		const total = this.extractTotalFromResponse(response);
+		if (total === this.lastRequestCount && JSON.stringify(rows) === JSON.stringify(this._shownRows)) {
+			return;
+		}
+		this.lastRequestCount = total;
+		this.data = data;
+		this._shownRows = rows;
+		const change: ICachedServerDataSourceChange = {
+			action: 'refresh',
+			isQuiet: true,
+			elements: rows,
+			paging: this.getPaging(),
+			filter: this.getFilter(),
+			sort: this.getSort()
+		};
+		this.onChangedSource.next(change);
+	}
+
+	override onChanged(): Observable<ICachedServerDataSourceChange> {
+		return super.onChanged();
 	}
 
 	/**
