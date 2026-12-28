@@ -161,7 +161,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	'ResourceLinkController.findAll',
 	'ResourceLinkController.findById',
 	'ResourceLinkController.getCount',
-	'ResourceLinkController.pagination'
+	'ResourceLinkController.pagination',
+	// EntitySubscriptionController: the subscriptions of the caller's own employee, or those a caller with no employee record recorded; every one
+	// for an administrator or a CHANGE_SELECTED_EMPLOYEE holder (entity-subscription.service.ts findConditionsWithoutOwnEmployee)
+	'EntitySubscriptionController.findAll',
+	'EntitySubscriptionController.findById',
+	'EntitySubscriptionController.getCount',
+	'EntitySubscriptionController.pagination'
 ]);
 
 const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
@@ -206,10 +212,6 @@ const AWAITING_TRIAGE: ReadonlyArray<string> = Object.freeze([
 	'EmployeeSettingController.pagination',
 	'EmployeeController.findById',
 	'EmployeeController.findPayRate',
-	'EntitySubscriptionController.findAll',
-	'EntitySubscriptionController.findById',
-	'EntitySubscriptionController.getCount',
-	'EntitySubscriptionController.pagination',
 	'EquipmentController.findAll',
 	'EquipmentController.findById',
 	'EquipmentController.getCount',
