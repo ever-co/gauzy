@@ -187,7 +187,7 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * @param purchaseOrderId The order to write the lines of.
 	 * @param inputs The ordered lines.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
-	 * @param pricings What {@link priceLines} answered for the same inputs, when the caller asked first.
+	 * @param prices What {@link priceLines} answered for the same inputs, when the caller asked first.
 	 * @returns The written lines.
 	 * @throws BadRequestException when no line was given, a line's quantity is not positive, the same
 	 * variant is ordered twice for one expected date, or nothing prices a line that states no cost.
@@ -196,9 +196,9 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 		purchaseOrderId: ID,
 		inputs: IPurchaseOrderLineInput[],
 		context: IPurchaseOrderLineContext = {},
-		pricings?: IVendorTermLinePricing[]
+		prices?: IVendorTermLinePricing[]
 	): Promise<PurchaseOrderLine[]> {
-		const resolved = pricings ?? (await this.priceLines(inputs, context));
+		const resolved = prices ?? (await this.priceLines(inputs, context));
 
 		await this.typeOrmPurchaseOrderLineRepository.softDelete({ purchaseOrderId });
 
@@ -286,13 +286,13 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 			}
 		}
 
-		const pricings: IVendorTermLinePricing[] = [];
+		const prices: IVendorTermLinePricing[] = [];
 
 		for (const input of inputs) {
-			pricings.push(await this.priceLine(input, context));
+			prices.push(await this.priceLine(input, context));
 		}
 
-		return pricings;
+		return prices;
 	}
 
 	/**

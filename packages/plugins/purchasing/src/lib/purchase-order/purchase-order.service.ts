@@ -169,7 +169,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		const context = { vendorId: entity.vendorId, currency, date: raisedAt, tenantId, organizationId };
 		// Priced before the number is taken and the header is written: a line that is refused must leave
 		// neither a gap in the series nor an empty draft.
-		const pricings = await this.lineService.priceLines(lines as IPurchaseOrderLineInput[], context);
+		const prices = await this.lineService.priceLines(lines as IPurchaseOrderLineInput[], context);
 		const number = await this.allocateNumber(PURCHASE_ORDER_NUMBER_KEY, 'purchase orders');
 		const settlement = this.resolveSettlement(entity, vendor);
 
@@ -197,7 +197,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			purchaseOrder.id,
 			lines as IPurchaseOrderLineInput[],
 			{ ...context, tenantId: purchaseOrder.tenantId, organizationId: purchaseOrder.organizationId },
-			pricings
+			prices
 		);
 		const withTotals = await this.lineService.writeLineTotals(written, currency);
 
