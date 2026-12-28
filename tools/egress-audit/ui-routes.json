@@ -1700,6 +1700,48 @@
       "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
     },
     {
+      "path": "/pages/sales/returns",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/claims",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/claims/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/exchanges",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/exchanges/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/reasons",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/settings",
       "file": "apps/gauzy/src/app/pages/settings/settings.routes.ts:28",
       "redirect_to": "general",
