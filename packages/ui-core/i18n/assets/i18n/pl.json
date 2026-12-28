@@ -5222,7 +5222,7 @@
 			"FORBIDDEN": "Nie masz dostępu do serii numeracji tej organizacji",
 			"LOAD_FAILED": "Nie udało się wczytać serii numeracji",
 			"NO_MATCH": "Żaden klucz serii nie zaczyna się od „{{ text }}”",
-			"NO_ORGANIZATION": "Nie wybrano organizacji. Wybierz organizację w nagłówku, aby zobaczyć jej serie numeracji.",
+			"NO_ORGANIZATION": "Nie wybrano organizacji, więc nie ma serii numeracji do wyświetlenia.",
 			"ONLY_ELSEWHERE": "Brak serii numeracji do wyświetlenia dla tej organizacji. Jeśli powinny tu być, wybierz w nagłówku inną organizację, a potem ponownie tę.",
 			"EMPTY_TITLE": "Nie ma jeszcze serii numeracji",
 			"EMPTY_HINT": "Seria pojawi się tutaj, gdy funkcja zacznie numerować swoje dokumenty, np. zamówienia lub zwroty"

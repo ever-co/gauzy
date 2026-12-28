@@ -66,7 +66,7 @@ const SUBMIT_KEYS: Readonly<Record<SeriesAction, string>> = {
  * document. Nothing can be saved until that read has ended, so that nobody agrees to a number that is out of date.
  *
  * What may be done is the API's decision: it refuses, for example, a move that is not ahead of the counter, a restart
- * that is not due and a move of a series that must stay without gaps. Its reason is shown here, what was typed stays,
+ * that is not due and whatever the feature that owns the series forbids. Its reason is shown here, what was typed stays,
  * and the series is read once more. Closes with the stored series; Cancel and Escape wait for a write under way.
  */
 @Component({

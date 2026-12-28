@@ -5219,7 +5219,7 @@
 			"FORBIDDEN": "Sie haben keinen Zugriff auf die Nummernkreise dieser Organisation",
 			"LOAD_FAILED": "Die Nummernkreise konnten nicht geladen werden",
 			"NO_MATCH": "Kein Schlüssel beginnt mit „{{ text }}“",
-			"NO_ORGANIZATION": "Es ist keine Organisation ausgewählt. Wählen Sie in der Kopfzeile eine aus, um ihre Nummernkreise zu sehen.",
+			"NO_ORGANIZATION": "Es ist keine Organisation ausgewählt, daher gibt es keine Nummernkreise anzuzeigen.",
 			"ONLY_ELSEWHERE": "Für diese Organisation gibt es keine Nummernkreise anzuzeigen. Wenn Sie welche erwarten, wählen Sie in der Kopfzeile eine andere Organisation und danach wieder diese.",
 			"EMPTY_TITLE": "Noch keine Nummernkreise",
 			"EMPTY_HINT": "Ein Nummernkreis erscheint hier, sobald eine Funktion ihre Dokumente nummeriert, etwa Bestellungen oder Retouren"
