@@ -179,7 +179,7 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T30** (parallel). Scaffold `packages/plugins/tax-ui`; pages for categories, rates with parts, regimes;
+- [x] **T30** (parallel). Scaffold `packages/plugins/tax-ui`; pages for categories, rates with parts, regimes;
   menu entries gated by `FEATURE_TAX`; i18n keys in every locale. Files: `tax-ui/tax-ui.plugin.ts`,
   `tax-ui/pages/categories/tax-categories-page.component.ts`, `tax-ui/pages/rates/tax-rates-page.component.ts`,
   `tax-ui/pages/regimes/tax-regimes-page.component.ts`, `packages/ui-core/i18n/assets/i18n/en.json` (and every other
@@ -189,6 +189,8 @@
   `/tax/test-bench` once T21 lands. Files: `tax-ui/pages/test-bench/tax-test-bench-page.component.ts`,
   `tax-ui/pages/general/tax-settings-page.component.ts`. Test: rendering and form specs; the bench answers from the
   existing routes with no tax-engine table present.
+  Done: the test bench on the existing routes. Open: the `general` page (needs the `/tax-settings` route) and the
+  traces of `/tax/test-bench`.
 - [ ] **T32**. Shared components `gauzy-tax-breakdown`, `gauzy-tax-regime-picker`; embed in the invoice form
   (`apps/gauzy/src/app/pages/invoices`) behind `FEATURE_TAX_DOCUMENTS`; live refresh. Files:
   `tax-ui/components/tax-breakdown/tax-breakdown.component.ts`,
