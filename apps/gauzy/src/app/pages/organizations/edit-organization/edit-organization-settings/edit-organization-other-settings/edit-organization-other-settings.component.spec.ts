@@ -25,9 +25,9 @@ const CONTROLS = ['timeFollowsTaskProject', 'allowWebTimer', 'measureActivityLev
 	standalone: false
 })
 class OtherFieldDirective implements ControlValueAccessor {
-	writeValue(): void {}
-	registerOnChange(): void {}
-	registerOnTouched(): void {}
+	writeValue = (): void => undefined;
+	registerOnChange = (): void => undefined;
+	registerOnTouched = (): void => undefined;
 }
 
 /**
@@ -91,7 +91,7 @@ describe('EditOrganizationOtherSettingsComponent — the time tracking controls'
 
 	const toggle = (control: string): HTMLElement | null =>
 		fixture.nativeElement.querySelector(`#settings-section-timer nb-toggle[formControlName="${control}"]`);
-	const input = (control: string): HTMLInputElement => toggle(control)!.querySelector('input')!;
+	const input = (control: string): HTMLInputElement => toggle(control)?.querySelector('input') as HTMLInputElement;
 
 	const save = async (): Promise<Record<string, unknown>> => {
 		await fixture.componentInstance.updateOrganizationSettings();
@@ -117,8 +117,8 @@ describe('EditOrganizationOtherSettingsComponent — the time tracking controls'
 	])('names %s and gives it a help text', async (control, key) => {
 		await open();
 
-		const help = toggle(control)!.querySelector('button')!;
-		expect(toggle(control)!.textContent).toContain(`ORGANIZATIONS_PAGE.EDIT.SETTINGS.${key}`);
+		const help = toggle(control)?.querySelector('button');
+		expect(toggle(control)?.textContent).toContain(`ORGANIZATIONS_PAGE.EDIT.SETTINGS.${key}`);
 		expect((help as unknown as { nbTooltip: string }).nbTooltip).toBe(
 			`ORGANIZATIONS_PAGE.EDIT.SETTINGS.${key}_INFO`
 		);
