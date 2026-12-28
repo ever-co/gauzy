@@ -27,7 +27,11 @@ describe('HttpTransport in production: the limit of the session routes', () => {
 	});
 
 	/** The statuses of requests with these `X-Forwarded-For` values, with a limit of two for each client. */
-	async function statusesOf(trustedProxies: string[], forwardedFor: string[]): Promise<number[]> {
+	async function statusesOf(
+		trustedProxies: string[],
+		forwardedFor: string[],
+		path = '/sse/session'
+	): Promise<number[]> {
 		process.env['NODE_ENV'] = 'production';
 		process.env['MCP_SESSION_RATE_LIMIT'] = '2';
 		transport = new HttpTransport({
@@ -45,7 +49,7 @@ describe('HttpTransport in production: the limit of the session routes', () => {
 		const { port } = httpServer.address() as AddressInfo;
 		const statuses: number[] = [];
 		for (const value of forwardedFor) {
-			const response = await fetch(`http://127.0.0.1:${port}/sse/session`, {
+			const response = await fetch(`http://127.0.0.1:${port}${path}`, {
 				method: 'POST',
 				// With a token, the check against cross-site requests lets it through
 				headers: { Authorization: 'Bearer spec-token', 'X-Forwarded-For': value }
@@ -72,5 +76,11 @@ describe('HttpTransport in production: the limit of the session routes', () => {
 			clients.map((client) => `${client}, ${outer}`)
 		);
 		expect(statuses.map((status) => status === 429)).toEqual([false, false, false, true]);
+	});
+
+	it('counts a client of a listed proxy by the address the proxy adds, on every /sse route', async () => {
+		const requests = Array.from({ length: 101 }, (_, index) => `192.0.2.${index}, 203.0.113.7`);
+		const statuses = await statusesOf(['127.0.0.1'], requests, '/sse/none');
+		expect(statuses.filter((status) => status === 429)).toHaveLength(1);
 	});
 });

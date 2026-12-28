@@ -23,6 +23,7 @@ import {
 	logAuthorizationSetup,
 	OAuthValidator
 } from '../common/auth-types';
+import { upgradeAddressReader } from '../common/trust-proxy';
 import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
 const logger = new Logger('WebSocketTransport');
@@ -182,6 +183,7 @@ export class WebSocketTransport {
 	private isInitialized = false;
 	private readonly authorizationConfig: AuthorizationConfig;
 	private readonly tokenValidator: OAuthValidator | null;
+	private readAddress?: (request: IncomingMessage) => string;
 
 	constructor(options: WebSocketTransportOptions) {
 		this.mcpServer = options.server;
@@ -328,7 +330,7 @@ export class WebSocketTransport {
 		}
 
 		const connectionId = this.generateConnectionId();
-		const clientIP = this.getClientIP(request, this.transportConfig.trustedProxies || []);
+		const clientIP = this.addressOf(request);
 		const userAgent = request.headers['user-agent'];
 
 		const connection: WebSocketConnection = {
@@ -969,32 +971,9 @@ export class WebSocketTransport {
 		}
 	}
 
-	private getClientIP(request: IncomingMessage, trustedProxies: string[] = []): string {
-		// If no trusted proxies configured, use socket address
-		if (trustedProxies.length === 0) {
-			return request.socket.remoteAddress || 'unknown';
-		}
-
-		// Only trust headers if request comes from a trusted proxy
-		const remoteAddress = request.socket.remoteAddress || '';
-		if (!trustedProxies.includes(remoteAddress)) {
-			return remoteAddress;
-		}
-
-		const forwarded = request.headers['x-forwarded-for'];
-		const realIP = request.headers['x-real-ip'];
-
-		if (forwarded) {
-			const forwardedIPs = Array.isArray(forwarded) ? forwarded : [forwarded];
-			return forwardedIPs[0].split(',')[0].trim();
-		}
-
-		if (realIP) {
-			const realIPs = Array.isArray(realIP) ? realIP : [realIP];
-			return realIPs[0].trim();
-		}
-
-		return request.socket.remoteAddress || 'unknown';
+	private addressOf(request: IncomingMessage): string {
+		this.readAddress ??= upgradeAddressReader(this.transportConfig.trustedProxies);
+		return this.readAddress(request);
 	}
 
 	// Session management methods (now delegated to centralized session manager)
@@ -1116,7 +1095,7 @@ export class WebSocketTransport {
 	private verifyClient(info: { req: IncomingMessage; origin: string; secure: boolean }): boolean {
 		const req = info.req;
 		const origin = info.origin;
-		const ip = this.getClientIP(req, this.transportConfig.trustedProxies || []);
+		const ip = this.addressOf(req);
 
 		// Lightweight in-memory rate limiting by IP
 		const now = Date.now();

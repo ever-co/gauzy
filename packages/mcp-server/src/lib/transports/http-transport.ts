@@ -26,7 +26,7 @@ import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCo
 import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
-import { trustProxySetting } from '../common/trust-proxy';
+import { clientAddress, plainAddress, trustProxySetting } from '../common/trust-proxy';
 import { authManager } from '../common/auth-manager';
 import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
@@ -206,7 +206,7 @@ export class HttpTransport {
 						process.env.NODE_ENV === 'production' ? 1024 * 1024 : 10 * 1024 * 1024
 					);
 					if (!validation.valid) {
-						const clientIP = this.normalizeIP(req.socket?.remoteAddress || 'unknown');
+						const clientIP = plainAddress(req.socket?.remoteAddress);
 						if (validation.error === 'Request too large') {
 							SecurityLogger.logSecurityEvent(SecurityEvents.LARGE_REQUEST, 'medium', {
 								size: buf.length,
@@ -285,7 +285,7 @@ export class HttpTransport {
 		// Request logging
 		this.app.use((req, res, next) => {
 			logger.debug(
-				`${req.method} ${req.path} from ${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`
+				`${req.method} ${req.path} from ${clientAddress(req)}`
 			);
 			next();
 		});
@@ -360,15 +360,13 @@ export class HttpTransport {
 				'/health',
 				'/sse/session*', // retains exclusion for immediate session routes
 				'/sse/session/**' // adds exclusion for any deeper subpaths
-			],
-			trustedProxies: this.transportConfig.trustedProxies || []
+			]
 		});
 
 		// Rate limiting middleware
 		const rateLimitMiddleware = sessionMiddleware.createRateLimitMiddleware({
 			windowMs: 15 * 60 * 1000, // 15 minutes
 			max: 100, // 100 requests per windowMs per session/IP
-			trustedProxies: this.transportConfig.trustedProxies || []
 		});
 
 		// Apply middleware to MCP routes
@@ -486,7 +484,7 @@ export class HttpTransport {
 			skip: (req) => {
 				// Skip rate limiting for localhost in development
 				if (process.env.NODE_ENV !== 'production') {
-					const ip = this.normalizeIP(req.ip || req.socket?.remoteAddress || '');
+					const ip = clientAddress(req);
 					return ip === '127.0.0.1' || ip === '::1';
 				}
 				return false;
@@ -514,7 +512,8 @@ export class HttpTransport {
 					userEmail,
 					organizationId,
 					tenantId,
-					ipAddress: this.getClientIP(req),
+					// Compared when the session is read back: a client may change networks, its proxy does not
+					ipAddress: plainAddress(req.socket.remoteAddress),
 					userAgent: req.get('User-Agent'),
 					loginSource: 'http',
 					// Only a caller on this machine gets a session for the GAUZY_AUTO_LOGIN account
@@ -549,10 +548,7 @@ export class HttpTransport {
 				}
 
 				logger.log(
-					`Session created: ${sessionIdForLog(session.id)} for user ${session.userId} from ${this.getClientIP(
-						req,
-						this.transportConfig.trustedProxies || []
-					)}`
+					`Session created: ${sessionIdForLog(session.id)} for user ${session.userId} from ${clientAddress(req)}`
 				);
 
 				res.json({
@@ -629,10 +625,7 @@ export class HttpTransport {
 						}
 					}
 					logger.log(
-						`Session deleted: ${sessionIdForLog(sessionId)} by user ${requesterUserId} from ${this.getClientIP(
-							req,
-							this.transportConfig.trustedProxies || []
-						)}`
+						`Session deleted: ${sessionIdForLog(sessionId)} by user ${requesterUserId} from ${clientAddress(req)}`
 					);
 					res.status(204).send();
 				} else {
@@ -666,7 +659,7 @@ export class HttpTransport {
 					}
 					const validation = await sessionManager.validateSession(
 						sessionId,
-						this.getClientIP(req),
+						plainAddress(req.socket.remoteAddress),
 						req.get('User-Agent')
 					);
 
@@ -1025,7 +1018,7 @@ export class HttpTransport {
 		if (tokenInfo?.subject) {
 			return `oauth:${tokenInfo.subject}:${tokenInfo.clientId ?? ''}`;
 		}
-		return `address:${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`;
+		return `address:${clientAddress(req)}`;
 	}
 
 	/** The key of a call among the calls in progress: the id 1 and the id "1" are two requests */
@@ -1229,51 +1222,6 @@ export class HttpTransport {
 	 */
 	private callerIsLocal(req: express.Request): boolean {
 		return isLocalCaller(req.socket?.remoteAddress, req.headers, this.transportConfig.trustedProxies || []);
-	}
-
-	/**
-	 * Normalize IP address by stripping IPv4-mapped IPv6 prefix
-	 * Converts "::ffff:127.0.0.1" to "127.0.0.1"
-	 * @param ip - The IP address to normalize
-	 * @returns Normalized IP address
-	 */
-	private normalizeIP(ip: string): string {
-		if (!ip) {
-			return ip;
-		}
-		// Strip IPv4-mapped IPv6 prefix
-		if (ip.startsWith('::ffff:')) {
-			return ip.substring(7);
-		}
-		return ip;
-	}
-
-	private getClientIP(req: express.Request, trustedProxies: string[] = []): string {
-		// If no trusted proxies configured, use socket address
-		if (trustedProxies.length === 0) {
-			return this.normalizeIP(req.socket.remoteAddress || 'unknown');
-		}
-
-		// Only trust headers if request comes from a trusted proxy
-		const remoteAddress = this.normalizeIP(req.socket.remoteAddress || '');
-		const normalizedProxies = trustedProxies.map((proxy) => this.normalizeIP(proxy));
-
-		if (!normalizedProxies.includes(remoteAddress)) {
-			return remoteAddress;
-		}
-
-		const forwarded = req.get('X-Forwarded-For');
-		const realIP = req.get('X-Real-IP');
-
-		if (forwarded) {
-			return this.normalizeIP(forwarded.split(',')[0].trim());
-		}
-
-		if (realIP) {
-			return this.normalizeIP(realIP.trim());
-		}
-
-		return this.normalizeIP(req.socket.remoteAddress || 'unknown');
 	}
 
 	async start(): Promise<void> {

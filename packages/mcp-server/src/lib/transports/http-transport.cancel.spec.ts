@@ -568,7 +568,7 @@ describe('HttpTransport — the cancels it keeps for calls that have not started
 	const fromSession = { userContext: { sessionId: 'session-1' } };
 	/** Callers without a session: one with an OAuth token, one known by its address only */
 	const fromOAuthClient = { tokenInfo: { subject: 'person-1', clientId: 'client-1' }, headers: {} };
-	const fromAddress = { socket: { remoteAddress: '127.0.0.1' }, headers: {} };
+	const fromAddress = { ip: '127.0.0.1', app: { get: () => () => false }, get: () => undefined, socket: {}, headers: {} };
 
 	afterEach(() => jest.restoreAllMocks());
 
