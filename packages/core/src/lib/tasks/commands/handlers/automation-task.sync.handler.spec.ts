@@ -1,6 +1,6 @@
 import '../../../core/entities/internal';
 
-import { ITaskCreateInput, ITaskUpdateInput } from '@gauzy/contracts';
+import { BaseEntityEnum, EntitySubscriptionTypeEnum, ITaskCreateInput, ITaskUpdateInput } from '@gauzy/contracts';
 import { asTenantUser, createTenantFixture } from '../../../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { AutomationTaskSyncHandler } from './automation-task.sync.handler';
 
@@ -110,5 +110,52 @@ describe('AutomationTaskSyncHandler — the description of a synced issue', () =
 		} as ITaskUpdateInput);
 
 		expectSafe(repository.save.mock.calls[0][0].description);
+	});
+});
+
+describe('AutomationTaskSyncHandler.updateTask — an assignee the issue no longer has', () => {
+	const fixture = createTenantFixture({ user: { employeeId: 'employee-1' } as never });
+
+	let restore: () => void;
+
+	beforeEach(() => {
+		({ restore } = asTenantUser(fixture));
+	});
+
+	afterEach(() => {
+		restore();
+		jest.restoreAllMocks();
+	});
+
+	it('ends the subscription of that assignee, whoever the sync runs as', async () => {
+		const stored = {
+			id: 'task-1',
+			organizationId: fixture.organizationId,
+			tenantId: fixture.tenantId,
+			members: [{ id: 'employee-1' }, { id: 'employee-2' }]
+		};
+		const entitySubscriptionService = { delete: jest.fn(), deleteForEmployee: jest.fn() };
+		const self = {
+			_taskService: { findOneByIdString: jest.fn().mockResolvedValue(stored) },
+			typeOrmTaskRepository: { merge: jest.fn(), save: jest.fn(async (task) => task) },
+			_eventBus: { publish: jest.fn() },
+			_entitySubscriptionService: entitySubscriptionService,
+			activityLogService: { logActivity: jest.fn() }
+		};
+
+		await AutomationTaskSyncHandler.prototype.updateTask.call(self, 'task-1', {
+			members: [{ id: 'employee-1' }]
+		} as ITaskUpdateInput);
+
+		expect(entitySubscriptionService.deleteForEmployee).toHaveBeenCalledTimes(1);
+		expect(entitySubscriptionService.deleteForEmployee).toHaveBeenCalledWith({
+			entity: BaseEntityEnum.Task,
+			entityId: 'task-1',
+			employeeId: 'employee-2',
+			type: EntitySubscriptionTypeEnum.ASSIGNMENT,
+			organizationId: fixture.organizationId,
+			tenantId: fixture.tenantId
+		});
+		expect(entitySubscriptionService.delete).not.toHaveBeenCalled();
 	});
 });

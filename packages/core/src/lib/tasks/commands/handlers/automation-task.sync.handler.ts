@@ -277,7 +277,8 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 					await Promise.all(
 						removedMembers.map(
 							async (member) =>
-								await this._entitySubscriptionService.delete({
+								// `delete` is kept to the caller's own employee, whoever the criteria name
+								await this._entitySubscriptionService.deleteForEmployee({
 									entity: BaseEntityEnum.Task,
 									entityId: updatedTask.id,
 									employeeId: member.id,
