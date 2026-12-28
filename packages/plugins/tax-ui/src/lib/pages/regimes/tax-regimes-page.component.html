@@ -1,0 +1,111 @@
+<ngx-tax-page
+	heading="TAX_ENGINE.REGIMES.TITLE"
+	subtitle="TAX_ENGINE.REGIMES.SUBTITLE"
+	[view]="view()"
+	(retry)="reload()"
+>
+	@if (canEdit() && view() === 'ready' && !editing()) {
+		<button taxPageAction nbButton size="small" status="primary" type="button" data-test="new" (click)="open()">
+			<nb-icon icon="plus-outline"></nb-icon>
+			{{ 'TAX_ENGINE.REGIMES.NEW' | translate }}
+		</button>
+	}
+
+	@if (editing(); as draft) {
+		<ngx-tax-regime-editor
+			[value]="draft"
+			[rates]="rates()"
+			[saving]="saving()"
+			[readOnly]="!canEdit()"
+			[failure]="failure()"
+			(accept)="save($event)"
+			(dismiss)="close()"
+		></ngx-tax-regime-editor>
+	} @else {
+		@if (failure(); as message) {
+			<nb-alert
+				class="alert"
+				status="danger"
+				role="alert"
+				closable
+				data-test="action-error"
+				(close)="failure.set(null)"
+			>
+				{{ message | translate }}
+			</nb-alert>
+		}
+		@if (hasDeleted()) {
+			<div class="toolbar">
+				<nb-checkbox
+					data-test="show-deleted"
+					[checked]="showDeleted()"
+					(checkedChange)="showDeleted.set($event)"
+				>
+					{{ 'TAX_ENGINE.COMMON.SHOW_DELETED' | translate }}
+				</nb-checkbox>
+			</div>
+		}
+		@if (rows().length) {
+			<div class="table-panel">
+				<table class="table" data-test="list">
+					<thead>
+						<tr>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.NAME' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.REGIMES.RATES' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.ZONE.TITLE' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.PERIOD.TITLE' | translate }}</th>
+							<th scope="col" class="actions">{{ 'TAX_ENGINE.COMMON.ACTIONS' | translate }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (regime of rows(); track regime.id) {
+							<tr [class.deleted]="regime.deletedAt" [attr.data-test]="'row-' + regime.id">
+								<td>
+									<div class="name">{{ regime.name }}</div>
+									<div class="meta">
+										<bdi dir="ltr">{{ regime.code }}</bdi>
+									</div>
+									@if (regime.deletedAt) {
+										<div class="meta">{{ 'TAX_ENGINE.COMMON.IS_DELETED' | translate }}</div>
+									}
+								</td>
+								<td data-test="regime-rates">{{ ratesOf(regime) }}</td>
+								<td>
+									<ngx-tax-zone
+										[zone]="regime"
+										unplaced="TAX_ENGINE.REGIMES.ASSIGNED_ONLY"
+									></ngx-tax-zone>
+									@if (regime.requiresPartyTaxRegistration) {
+										<div class="meta">{{ 'TAX_ENGINE.REGIMES.REGISTERED_ONLY' | translate }}</div>
+									}
+								</td>
+								<td>
+									<ngx-tax-period
+										[startsAt]="regime.startsAt"
+										[endsAt]="regime.endsAt"
+									></ngx-tax-period>
+								</td>
+								<td class="actions">
+									<ngx-tax-row-actions
+										[name]="regime.name"
+										[deleted]="!!regime.deletedAt"
+										[canEdit]="canEdit()"
+										[busy]="!!busyId()"
+										(open)="open(regime)"
+										(remove)="remove(regime)"
+										(recover)="recover(regime)"
+									></ngx-tax-row-actions>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		} @else {
+			<div class="empty-state" data-test="empty">
+				<p class="empty-title">{{ 'TAX_ENGINE.REGIMES.EMPTY' | translate }}</p>
+				<p class="hint">{{ 'TAX_ENGINE.REGIMES.EMPTY_HINT' | translate }}</p>
+			</div>
+		}
+	}
+</ngx-tax-page>

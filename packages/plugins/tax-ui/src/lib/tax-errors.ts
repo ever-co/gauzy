@@ -1,0 +1,41 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+/** What a page shows: its records, or why it cannot. */
+export type TaxPageView = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'error';
+
+/** The code the API puts before some refusals (`TAX_REGIME_EMPTY: the tax regime …`). */
+const REFUSAL_CODE = /^[A-Z][A-Z0-9_]+:\s*/;
+
+function statusOf(error: unknown): number {
+	return (error as HttpErrorResponse | undefined)?.status ?? 0;
+}
+
+/** The feature gate answers 404 for every tax route while the feature is off. */
+export function viewOfLoadError(error: unknown): TaxPageView {
+	switch (statusOf(error)) {
+		case 404:
+			return 'unavailable';
+		case 403:
+			return 'forbidden';
+		default:
+			return 'error';
+	}
+}
+
+/** Whether a read was refused for a missing permission, which a page can live without for a list it only names. */
+export function isForbidden(error: unknown): boolean {
+	return statusOf(error) === 403;
+}
+
+/**
+ * The API's own reason for refusing a request, written for a reader, or the fallback key when it gave none (no
+ * connection, a server failure).
+ */
+export function refusalText(error: unknown, fallbackKey: string): string {
+	const status = statusOf(error);
+	const message: unknown = (error as HttpErrorResponse | undefined)?.error?.message;
+	const text = (Array.isArray(message) ? message.join('. ') : typeof message === 'string' ? message : '').trim();
+	if (!text || status < 400 || status >= 500) return fallbackKey;
+	const reason = text.replace(REFUSAL_CODE, '');
+	return reason.charAt(0).toUpperCase() + reason.slice(1);
+}

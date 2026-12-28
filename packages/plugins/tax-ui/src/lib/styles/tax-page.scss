@@ -1,0 +1,117 @@
+// What the tax pages share. `--gauzy-*` is undefined in the material themes, so every such token has a fallback.
+$divider: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
+$muted: var(--text-hint-color);
+
+:host {
+  display: block;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.search {
+  flex: 0 1 18rem;
+  min-width: 12rem;
+}
+
+.alert {
+  margin-bottom: 1rem;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 2.5rem 1rem;
+  border-radius: var(--gauzy-radius-sm, 0.5rem);
+  box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
+  text-align: center;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-basic-color);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: $muted;
+}
+
+.empty-state .hint {
+  max-width: 32rem;
+}
+
+.table-panel {
+  overflow-x: auto;
+  border-radius: var(--gauzy-radius-sm, 0.5rem);
+  box-shadow: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+
+  th,
+  td {
+    padding: 0.5rem 1rem;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: 500;
+    white-space: nowrap;
+    color: $muted;
+  }
+
+  td {
+    line-height: 1.125rem;
+    color: var(--text-basic-color);
+  }
+
+  tbody tr {
+    border-top: $divider;
+
+    &:hover {
+      background: var(--gauzy-hover-tint, var(--background-basic-color-2));
+    }
+  }
+
+  .number {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions {
+    width: 1%;
+    white-space: nowrap;
+    text-align: end;
+  }
+}
+
+.name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.deleted .name,
+.meta {
+  color: $muted;
+}
+
+.meta {
+  overflow-wrap: anywhere;
+}

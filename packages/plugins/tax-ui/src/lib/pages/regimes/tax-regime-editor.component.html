@@ -1,0 +1,139 @@
+<ngx-tax-form
+	[heading]="draft().id ? 'TAX_ENGINE.REGIMES.EDIT_TITLE' : 'TAX_ENGINE.REGIMES.NEW'"
+	[saving]="saving()"
+	[readOnly]="readOnly()"
+	[invalid]="invalid()"
+	[failure]="failure()"
+	(accept)="submit()"
+	(dismiss)="dismiss.emit()"
+>
+	<div class="section grid">
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.NAME"
+			controlId="tax-regime-name"
+			[required]="true"
+			[error]="errors().name"
+		>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				id="tax-regime-name"
+				data-test="name"
+				aria-required="true"
+				aria-describedby="tax-regime-name-note"
+				[status]="errors().name ? 'danger' : 'basic'"
+				[attr.aria-invalid]="!!errors().name"
+				[attr.maxlength]="limits.name"
+				[ngModel]="draft().name"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ name: $event })"
+			/>
+		</ngx-tax-field>
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.CODE"
+			hint="TAX_ENGINE.REGIMES.CODE_HINT"
+			controlId="tax-regime-code"
+			[required]="true"
+			[error]="errors().code"
+		>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				id="tax-regime-code"
+				data-test="code"
+				aria-required="true"
+				aria-describedby="tax-regime-code-note"
+				[status]="errors().code ? 'danger' : 'basic'"
+				[attr.aria-invalid]="!!errors().code"
+				[attr.maxlength]="limits.code"
+				[ngModel]="draft().code"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ code: $event })"
+			/>
+		</ngx-tax-field>
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.PRIORITY"
+			hint="TAX_ENGINE.REGIMES.PRIORITY_HINT"
+			controlId="tax-regime-priority"
+			[required]="true"
+			[error]="errors().priority"
+		>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				type="number"
+				step="1"
+				min="0"
+				id="tax-regime-priority"
+				data-test="priority"
+				aria-required="true"
+				aria-describedby="tax-regime-priority-note"
+				[status]="errors().priority ? 'danger' : 'basic'"
+				[attr.aria-invalid]="!!errors().priority"
+				[ngModel]="draft().priority"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ priority: $event })"
+			/>
+		</ngx-tax-field>
+		<ngx-tax-field class="wide" label="TAX_ENGINE.COMMON.DESCRIPTION" controlId="tax-regime-description">
+			<textarea
+				nbInput
+				fullWidth
+				rows="2"
+				id="tax-regime-description"
+				data-test="description"
+				[attr.maxlength]="limits.regimeDescription"
+				[ngModel]="draft().description"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ description: $event })"
+			></textarea>
+		</ngx-tax-field>
+		<div class="wide">
+			<ngx-tax-field
+				label="TAX_ENGINE.REGIMES.RATES"
+				hint="TAX_ENGINE.REGIMES.RATES_HINT"
+				controlId="tax-regime-rates"
+				[required]="true"
+				[error]="errors().rateIds"
+			>
+				<ngx-tax-select
+					data-test="rates"
+					controlId="tax-regime-rates"
+					[options]="rateOptions()"
+					[value]="draft().rateIds"
+					[multiple]="true"
+					[searchable]="true"
+					[disabled]="locked()"
+					(choose)="patch({ rateIds: $event ?? [] })"
+				></ngx-tax-select>
+			</ngx-tax-field>
+			@if (narrowed(); as names) {
+				<p class="note warning" role="status" data-test="narrowed">
+					{{ 'TAX_ENGINE.REGIMES.NARROWED' | translate: { rates: names } }}
+				</p>
+			}
+		</div>
+		<div class="wide">
+			<nb-checkbox
+				data-test="requires-registration"
+				[checked]="draft().requiresPartyTaxRegistration"
+				[disabled]="locked()"
+				(checkedChange)="patch({ requiresPartyTaxRegistration: $event })"
+			>
+				{{ 'TAX_ENGINE.REGIMES.REQUIRES_REGISTRATION' | translate }}
+			</nb-checkbox>
+		</div>
+	</div>
+
+	<ngx-tax-scope-fields
+		prefix="tax-regime"
+		[value]="draft()"
+		[errors]="errors()"
+		[disabled]="locked()"
+		[unreachable]="unreachable()"
+		(edit)="patch($event)"
+	></ngx-tax-scope-fields>
+</ngx-tax-form>

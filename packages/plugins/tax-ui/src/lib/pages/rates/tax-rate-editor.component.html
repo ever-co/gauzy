@@ -1,0 +1,182 @@
+<ngx-tax-form
+	[heading]="draft().id ? 'TAX_ENGINE.RATES.EDIT_TITLE' : 'TAX_ENGINE.RATES.NEW'"
+	[saving]="saving()"
+	[readOnly]="readOnly()"
+	[invalid]="invalid()"
+	[failure]="failure()"
+	(accept)="submit()"
+	(dismiss)="dismiss.emit()"
+>
+	<div class="section grid">
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.NAME"
+			controlId="tax-rate-name"
+			[required]="true"
+			[error]="errors().name"
+		>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				id="tax-rate-name"
+				data-test="name"
+				aria-required="true"
+				aria-describedby="tax-rate-name-note"
+				[status]="errors().name ? 'danger' : 'basic'"
+				[attr.aria-invalid]="!!errors().name"
+				[attr.maxlength]="limits.name"
+				[ngModel]="draft().name"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ name: $event })"
+			/>
+		</ngx-tax-field>
+		<ngx-tax-field label="TAX_ENGINE.COMMON.CODE" hint="TAX_ENGINE.RATES.CODE_HINT" controlId="tax-rate-code">
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				id="tax-rate-code"
+				data-test="code"
+				aria-describedby="tax-rate-code-note"
+				[attr.maxlength]="limits.code"
+				[ngModel]="draft().code"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ code: $event })"
+			/>
+		</ngx-tax-field>
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.CATEGORY"
+			controlId="tax-rate-category"
+			[required]="true"
+			[error]="errors().taxCategoryId"
+		>
+			<ngx-tax-select
+				data-test="category"
+				controlId="tax-rate-category"
+				[options]="categories()"
+				[value]="draft().taxCategoryId"
+				[searchable]="true"
+				[disabled]="locked()"
+				(choose)="patch({ taxCategoryId: $event })"
+			></ngx-tax-select>
+		</ngx-tax-field>
+		<ngx-tax-field label="TAX_ENGINE.DIRECTION.LABEL" controlId="tax-rate-direction">
+			<ngx-tax-select
+				data-test="direction"
+				controlId="tax-rate-direction"
+				[options]="directions"
+				[value]="draft().direction"
+				[disabled]="locked()"
+				(choose)="patch({ direction: $event })"
+			></ngx-tax-select>
+		</ngx-tax-field>
+		<ngx-tax-field label="TAX_ENGINE.RATES.AMOUNT_TYPE" controlId="tax-rate-amount-type">
+			<ngx-tax-select
+				data-test="amount-type"
+				controlId="tax-rate-amount-type"
+				[options]="amountTypes"
+				[value]="draft().amountType"
+				[disabled]="locked()"
+				(choose)="patch({ amountType: $event })"
+			></ngx-tax-select>
+		</ngx-tax-field>
+		@if (draft().amountType === 'PERCENT') {
+			<ngx-tax-field
+				label="TAX_ENGINE.RATES.PERCENT"
+				controlId="tax-rate-percent"
+				[required]="true"
+				[error]="errors().percent"
+			>
+				<input
+					nbInput
+					fullWidth
+					fieldSize="small"
+					type="number"
+					step="any"
+					min="0"
+					id="tax-rate-percent"
+					data-test="percent"
+					aria-required="true"
+					aria-describedby="tax-rate-percent-note"
+					[status]="errors().percent ? 'danger' : 'basic'"
+					[attr.aria-invalid]="!!errors().percent"
+					[ngModel]="draft().percent"
+					[ngModelOptions]="{ standalone: true }"
+					(ngModelChange)="patch({ percent: $event })"
+				/>
+			</ngx-tax-field>
+		}
+		<ngx-tax-field label="TAX_ENGINE.RATES.INCLUSION" controlId="tax-rate-inclusion">
+			<ngx-tax-select
+				data-test="inclusion"
+				controlId="tax-rate-inclusion"
+				[options]="inclusions"
+				[value]="draft().inclusion"
+				[disabled]="locked()"
+				(choose)="patch({ inclusion: $event })"
+			></ngx-tax-select>
+		</ngx-tax-field>
+		<ngx-tax-field
+			label="TAX_ENGINE.COMMON.PRIORITY"
+			hint="TAX_ENGINE.RATES.PRIORITY_HINT"
+			controlId="tax-rate-priority"
+			[required]="true"
+			[error]="errors().priority"
+		>
+			<input
+				nbInput
+				fullWidth
+				fieldSize="small"
+				type="number"
+				step="1"
+				min="0"
+				id="tax-rate-priority"
+				data-test="priority"
+				aria-required="true"
+				aria-describedby="tax-rate-priority-note"
+				[status]="errors().priority ? 'danger' : 'basic'"
+				[attr.aria-invalid]="!!errors().priority"
+				[ngModel]="draft().priority"
+				[ngModelOptions]="{ standalone: true }"
+				(ngModelChange)="patch({ priority: $event })"
+			/>
+		</ngx-tax-field>
+		<div class="wide">
+			<nb-checkbox
+				data-test="default"
+				[checked]="draft().isDefault"
+				[disabled]="locked()"
+				(checkedChange)="patch({ isDefault: $event })"
+			>
+				{{ 'TAX_ENGINE.RATES.DEFAULT' | translate }}
+			</nb-checkbox>
+		</div>
+		<div class="wide">
+			<nb-checkbox
+				data-test="compound"
+				[checked]="draft().isCompound"
+				[disabled]="locked()"
+				(checkedChange)="patch({ isCompound: $event })"
+			>
+				{{ 'TAX_ENGINE.RATES.COMPOUND' | translate }}
+			</nb-checkbox>
+		</div>
+	</div>
+
+	<ngx-tax-scope-fields
+		prefix="tax-rate"
+		[value]="draft()"
+		[errors]="errors()"
+		[disabled]="locked()"
+		[unreachable]="unreachable()"
+		(edit)="patch($event)"
+	></ngx-tax-scope-fields>
+
+	<ngx-tax-parts-editor
+		[parts]="draft().parts"
+		[disabled]="locked()"
+		[showErrors]="invalid()"
+		[error]="errors().parts"
+		(edit)="patch({ parts: $event })"
+	></ngx-tax-parts-editor>
+</ngx-tax-form>

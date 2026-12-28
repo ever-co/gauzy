@@ -1,0 +1,98 @@
+<ngx-tax-page
+	heading="TAX_ENGINE.CATEGORIES.TITLE"
+	subtitle="TAX_ENGINE.CATEGORIES.SUBTITLE"
+	[view]="view()"
+	(retry)="reload()"
+>
+	@if (canEdit() && view() === 'ready' && !editing()) {
+		<button taxPageAction nbButton size="small" status="primary" type="button" data-test="new" (click)="open()">
+			<nb-icon icon="plus-outline"></nb-icon>
+			{{ 'TAX_ENGINE.CATEGORIES.NEW' | translate }}
+		</button>
+	}
+
+	@if (editing(); as draft) {
+		<ngx-tax-category-editor
+			[value]="draft"
+			[saving]="saving()"
+			[readOnly]="!canEdit()"
+			[failure]="failure()"
+			(accept)="save($event)"
+			(dismiss)="close()"
+		></ngx-tax-category-editor>
+	} @else {
+		@if (failure(); as message) {
+			<nb-alert
+				class="alert"
+				status="danger"
+				role="alert"
+				closable
+				data-test="action-error"
+				(close)="failure.set(null)"
+			>
+				{{ message | translate }}
+			</nb-alert>
+		}
+		@if (hasDeleted()) {
+			<div class="toolbar">
+				<nb-checkbox
+					data-test="show-deleted"
+					[checked]="showDeleted()"
+					(checkedChange)="showDeleted.set($event)"
+				>
+					{{ 'TAX_ENGINE.COMMON.SHOW_DELETED' | translate }}
+				</nb-checkbox>
+			</div>
+		}
+		@if (rows().length) {
+			<div class="table-panel">
+				<table class="table" data-test="list">
+					<thead>
+						<tr>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.NAME' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.CODE' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.DESCRIPTION' | translate }}</th>
+							<th scope="col" class="actions">{{ 'TAX_ENGINE.COMMON.ACTIONS' | translate }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (category of rows(); track category.id) {
+							<tr [class.deleted]="category.deletedAt" [attr.data-test]="'row-' + category.id">
+								<td>
+									<div class="name">{{ category.name }}</div>
+									@if (category.deletedAt) {
+										<div class="meta">{{ 'TAX_ENGINE.COMMON.IS_DELETED' | translate }}</div>
+									} @else if (category.isDefault) {
+										<div class="meta" data-test="is-default">
+											{{ 'TAX_ENGINE.CATEGORIES.DEFAULT' | translate }}
+										</div>
+									}
+								</td>
+								<td>
+									<bdi dir="ltr">{{ category.code }}</bdi>
+								</td>
+								<td class="meta">{{ category.description }}</td>
+								<td class="actions">
+									<ngx-tax-row-actions
+										[name]="category.name"
+										[deleted]="!!category.deletedAt"
+										[canEdit]="canEdit()"
+										[busy]="!!busyId()"
+										(open)="open(category)"
+										(remove)="remove(category)"
+										(recover)="recover(category)"
+									></ngx-tax-row-actions>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		} @else {
+			<div class="empty-state" data-test="empty">
+				<p class="empty-title">{{ 'TAX_ENGINE.CATEGORIES.EMPTY' | translate }}</p>
+				<p class="hint">{{ 'TAX_ENGINE.CATEGORIES.EMPTY_HINT' | translate }}</p>
+			</div>
+		}
+	}
+</ngx-tax-page>

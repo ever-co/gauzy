@@ -1,0 +1,208 @@
+<fieldset class="section">
+	<legend class="section-title">{{ 'TAX_ENGINE.PARTS.TITLE' | translate }}</legend>
+	@if (!parts().length) {
+		<p class="note" data-test="no-parts">{{ 'TAX_ENGINE.PARTS.NONE' | translate }}</p>
+	}
+	<ol class="parts">
+		@for (part of parts(); track $index; let index = $index, first = $first, last = $last) {
+			@let id = 'tax-part-' + index;
+			@let title = 'TAX_ENGINE.PARTS.PART' | translate: { number: index + 1 };
+			@let errors = partErrors()[index];
+			<li class="part" [attr.data-test]="'part-' + index">
+				<div class="part-head">
+					<p class="part-title">{{ title }}</p>
+					@if (!disabled()) {
+						<button
+							nbButton
+							ghost
+							size="tiny"
+							type="button"
+							data-test="move-up"
+							[disabled]="first"
+							[attr.aria-label]="('TAX_ENGINE.PARTS.MOVE_UP' | translate) + ': ' + title"
+							(click)="move(index, -1)"
+						>
+							<nb-icon icon="arrow-upward-outline"></nb-icon>
+						</button>
+						<button
+							nbButton
+							ghost
+							size="tiny"
+							type="button"
+							data-test="move-down"
+							[disabled]="last"
+							[attr.aria-label]="('TAX_ENGINE.PARTS.MOVE_DOWN' | translate) + ': ' + title"
+							(click)="move(index, 1)"
+						>
+							<nb-icon icon="arrow-downward-outline"></nb-icon>
+						</button>
+						<button
+							nbButton
+							ghost
+							size="tiny"
+							status="danger"
+							type="button"
+							data-test="remove-part"
+							[attr.aria-label]="('TAX_ENGINE.PARTS.REMOVE' | translate) + ': ' + title"
+							(click)="remove(index)"
+						>
+							<nb-icon icon="trash-2-outline"></nb-icon>
+						</button>
+					}
+				</div>
+				<div class="grid">
+					<ngx-tax-field label="TAX_ENGINE.PARTS.TYPE" [controlId]="id + '-type'">
+						<ngx-tax-select
+							data-test="part-type"
+							[controlId]="id + '-type'"
+							[options]="partTypes"
+							[value]="part.partType"
+							[disabled]="disabled()"
+							(choose)="change(index, { partType: $event })"
+						></ngx-tax-select>
+					</ngx-tax-field>
+					<ngx-tax-field
+						label="TAX_ENGINE.PARTS.SHARE"
+						[controlId]="id + '-share'"
+						[required]="true"
+						[error]="errors.share"
+					>
+						<input
+							nbInput
+							fullWidth
+							fieldSize="small"
+							type="number"
+							step="any"
+							data-test="share"
+							aria-required="true"
+							[id]="id + '-share'"
+							[status]="errors.share ? 'danger' : 'basic'"
+							[attr.aria-invalid]="!!errors.share"
+							[attr.aria-describedby]="id + '-share-note'"
+							[ngModel]="part.share"
+							[ngModelOptions]="{ standalone: true }"
+							(ngModelChange)="change(index, { share: $event })"
+						/>
+					</ngx-tax-field>
+					<ngx-tax-field
+						label="TAX_ENGINE.PARTS.BASE"
+						[controlId]="id + '-base'"
+						[required]="true"
+						[error]="errors.base"
+					>
+						<input
+							nbInput
+							fullWidth
+							fieldSize="small"
+							type="number"
+							step="any"
+							min="0"
+							data-test="base"
+							aria-required="true"
+							[id]="id + '-base'"
+							[status]="errors.base ? 'danger' : 'basic'"
+							[attr.aria-invalid]="!!errors.base"
+							[attr.aria-describedby]="id + '-base-note'"
+							[ngModel]="part.base"
+							[ngModelOptions]="{ standalone: true }"
+							(ngModelChange)="change(index, { base: $event })"
+						/>
+					</ngx-tax-field>
+					<ngx-tax-field label="TAX_ENGINE.PARTS.AMOUNT_TYPE" [controlId]="id + '-amount-type'">
+						<ngx-tax-select
+							data-test="part-amount-type"
+							[controlId]="id + '-amount-type'"
+							[options]="amountTypes"
+							[value]="part.amountType"
+							[disabled]="disabled()"
+							(choose)="change(index, { amountType: $event })"
+						></ngx-tax-select>
+					</ngx-tax-field>
+					@if (part.amountType === 'FIXED') {
+						<ngx-tax-field
+							label="TAX_ENGINE.PARTS.FIXED_AMOUNT"
+							[controlId]="id + '-fixed'"
+							[required]="true"
+							[error]="errors.fixedAmount"
+						>
+							<input
+								nbInput
+								fullWidth
+								fieldSize="small"
+								type="number"
+								step="any"
+								data-test="fixed-amount"
+								aria-required="true"
+								[id]="id + '-fixed'"
+								[status]="errors.fixedAmount ? 'danger' : 'basic'"
+								[attr.aria-invalid]="!!errors.fixedAmount"
+								[attr.aria-describedby]="id + '-fixed-note'"
+								[ngModel]="part.fixedAmount"
+								[ngModelOptions]="{ standalone: true }"
+								(ngModelChange)="change(index, { fixedAmount: $event })"
+							/>
+						</ngx-tax-field>
+						<ngx-tax-field
+							label="TAX_ENGINE.COMMON.CURRENCY"
+							[controlId]="id + '-currency'"
+							[required]="true"
+							[error]="errors.fixedCurrency"
+						>
+							<ngx-tax-select
+								data-test="fixed-currency"
+								[controlId]="id + '-currency'"
+								[options]="places.currencies()"
+								[value]="part.fixedCurrency"
+								[searchable]="true"
+								[disabled]="disabled()"
+								(choose)="change(index, { fixedCurrency: $event })"
+							></ngx-tax-select>
+						</ngx-tax-field>
+					}
+					<ngx-tax-field label="TAX_ENGINE.PARTS.LABEL" [controlId]="id + '-label'">
+						<input
+							nbInput
+							fullWidth
+							fieldSize="small"
+							data-test="part-label"
+							[id]="id + '-label'"
+							[attr.maxlength]="limits.label"
+							[ngModel]="part.label"
+							[ngModelOptions]="{ standalone: true }"
+							(ngModelChange)="change(index, { label: $event })"
+						/>
+					</ngx-tax-field>
+					<ngx-tax-field label="TAX_ENGINE.PARTS.POSTING_KEY" [controlId]="id + '-posting-key'">
+						<input
+							nbInput
+							fullWidth
+							fieldSize="small"
+							data-test="posting-key"
+							[id]="id + '-posting-key'"
+							[attr.maxlength]="limits.postingKey"
+							[ngModel]="part.postingKey"
+							[ngModelOptions]="{ standalone: true }"
+							(ngModelChange)="change(index, { postingKey: $event })"
+						/>
+					</ngx-tax-field>
+				</div>
+			</li>
+		}
+	</ol>
+	@if (error(); as key) {
+		<p class="error" role="alert" data-test="error-parts">{{ key | translate }}</p>
+	}
+	<div class="foot">
+		@if (!disabled()) {
+			<button nbButton size="small" type="button" data-test="add-part" (click)="add()">
+				<nb-icon icon="plus-outline"></nb-icon>
+				{{ 'TAX_ENGINE.PARTS.ADD' | translate }}
+			</button>
+		}
+		@if (parts().length) {
+			<p class="note" role="status" data-test="share-totals">
+				{{ 'TAX_ENGINE.PARTS.TOTALS' | translate: totals() }}
+			</p>
+		}
+	</div>
+</fieldset>
