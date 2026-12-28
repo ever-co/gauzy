@@ -92,16 +92,18 @@ export class ValuationDraft {
 		return this.keyValue;
 	}
 
-	/** The layers that hold stock at this point, oldest first. */
+	/** The layers that hold stock at this point, oldest first. Only a changed one can have been emptied. */
 	get openLayers(): IOpenLayer[] {
-		return [...this.open.values()].filter((layer) => isPositive(layer.remainingQuantity));
+		return [...this.open.values()].filter(
+			(layer) => !this.changed.has(layer.inLayerId) || isPositive(layer.remainingQuantity)
+		);
 	}
 
 	append(layer: Omit<ILayerDraft, 'id' | 'keyValueAfter' | 'keyUnitCostAfter'>): ID {
 		const id = this.options.newLayerId();
 
 		this.keyValue = plus(this.keyValue, layer.value);
-		this.layers.push({ id, ...layer, keyValueAfter: this.keyValue });
+		this.layers.push({ id, ...layer, unitCost: roundUnitCost(layer.unitCost), keyValueAfter: this.keyValue });
 
 		return id;
 	}
@@ -144,8 +146,10 @@ export class ValuationDraft {
 		taken: { quantity: DecimalString; unitCost: DecimalString; value: DecimalString }
 	): void {
 		const row = this.openLayer(inLayerId);
+		const quantity = normalizeDecimalString(taken.quantity);
+		const unitCost = roundUnitCost(taken.unitCost);
 
-		this.consumptions.push({ outLayerId, inLayerId, ...taken });
+		this.consumptions.push({ outLayerId, inLayerId, quantity, unitCost, value: taken.value });
 		this.open.set(inLayerId, {
 			...row,
 			remainingQuantity: minus(row.remainingQuantity, taken.quantity),

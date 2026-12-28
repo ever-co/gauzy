@@ -1,6 +1,6 @@
 import { DecimalString, StockCostOrigin, StockValuationLayerKind } from '@gauzy/contracts';
 import { ICostingKey, ICostingMethod, IOpenLayer } from './costing.types';
-import { isZero, minus, negate, plus, roundingDifference, sum, times, unitCostOf, valueOf } from './rounding';
+import { costOf, isZero, minus, negate, plus, roundingDifference, sum, unitCostOf, valueOf } from './rounding';
 import { ValuationDraft, pickFrom, quantityOf } from './valuation-draft';
 
 /** The average cost of the open layers, or the last known cost when nothing is open. */
@@ -9,10 +9,9 @@ function costOfOpen(layers: readonly IOpenLayer[], lastKnownCost: DecimalString)
 		return lastKnownCost;
 	}
 
-	return unitCostOf(
-		sum(layers.map((layer) => times(layer.remainingQuantity, layer.unitCost))),
-		sum(layers.map((layer) => layer.remainingQuantity))
-	);
+	const parts = layers.map(({ remainingQuantity, unitCost }) => ({ quantity: remainingQuantity, unitCost }));
+
+	return unitCostOf(costOf(parts), sum(parts.map((part) => part.quantity)));
 }
 
 /** The cost of the newest open layer, or the cost the key kept when its last one emptied. */
@@ -75,7 +74,7 @@ export function layerCosting(
 			const outLayerId = draft.append({
 				kind: StockValuationLayerKind.MOVEMENT,
 				quantity: negate(quantity),
-				unitCost: unitCostOf(sum(all.map((part) => times(part.quantity, part.unitCost))), quantity),
+				unitCost: unitCostOf(costOf(all), quantity),
 				value: negate(sum(all.map((part) => part.value))),
 				costOrigin
 			});

@@ -1,5 +1,6 @@
 import { DecimalString, RoundingMode } from '@gauzy/contracts';
 import {
+	IParsedDecimal,
 	STORAGE_SCALE,
 	addDecimalStrings,
 	compareDecimalStrings,
@@ -8,6 +9,7 @@ import {
 	multiplyDecimalUnits,
 	normalizeDecimalString,
 	parseDecimalString,
+	pow10,
 	roundingStrategies,
 	subtractDecimalStrings
 } from '@gauzy/core';
@@ -26,9 +28,6 @@ export const plus = (left: DecimalString, right: DecimalString): DecimalString =
 export const minus = (left: DecimalString, right: DecimalString): DecimalString =>
 	normalizeDecimalString(subtractDecimalStrings(left, right));
 
-export const sum = (values: DecimalString[]): DecimalString =>
-	normalizeDecimalString(values.reduce((total, value) => addDecimalStrings(total, value), '0'));
-
 export const negate = (value: DecimalString): DecimalString => minus('0', value);
 
 export const isZero = (value: DecimalString): boolean => compareDecimalStrings(value, '0') === 0;
@@ -40,12 +39,26 @@ export const isNegative = (value: DecimalString): boolean => compareDecimalStrin
 export const smallerOf = (left: DecimalString, right: DecimalString): DecimalString =>
 	compareDecimalStrings(left, right) <= 0 ? left : right;
 
-/** The exact product, never rounded. */
-export function times(left: DecimalString, right: DecimalString): DecimalString {
-	const { units, scale } = multiplyDecimalUnits(parseDecimalString(left), parseDecimalString(right));
+const product = (left: DecimalString, right: DecimalString): IParsedDecimal =>
+	multiplyDecimalUnits(parseDecimalString(left), parseDecimalString(right));
+
+/** Adds up as integers and writes one decimal, because a key can have thousands of open layers. */
+function total(parts: readonly IParsedDecimal[]): DecimalString {
+	const scale = parts.reduce((widest, part) => Math.max(widest, part.scale), 0);
+	const units = parts.reduce((all, part) => all + part.units * pow10(scale - part.scale), 0n);
 
 	return normalizeDecimalString(formatDecimalUnits(units, scale));
 }
+
+export const sum = (values: readonly DecimalString[]): DecimalString =>
+	total(values.map((value) => parseDecimalString(value)));
+
+/** The exact product, never rounded. */
+export const times = (left: DecimalString, right: DecimalString): DecimalString => total([product(left, right)]);
+
+/** What quantities cost together at their own unit costs, never rounded. */
+export const costOf = (parts: readonly { quantity: DecimalString; unitCost: DecimalString }[]): DecimalString =>
+	total(parts.map(({ quantity, unitCost }) => product(quantity, unitCost)));
 
 function dividedBy(dividend: DecimalString, divisor: DecimalString): DecimalString {
 	const units = divideDecimalUnits(parseDecimalString(dividend), parseDecimalString(divisor), QUOTIENT_SCALE);

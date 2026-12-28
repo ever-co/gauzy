@@ -21,4 +21,38 @@ describe('the costing methods', () => {
 
 		expect(ledger.issue('10', '8.00').layers[0].value).toBe(value);
 	});
+
+	it.each(Object.values(StockValuationMethod))('%s reads figures as the columns hold them', (method) => {
+		const { outflow } = COSTING_METHODS[method];
+		const options = { decimals: 2, newLayerId: () => 'L1' };
+		const row = {
+			inLayerId: 'R1',
+			remainingQuantity: '4.000000',
+			remainingValue: '20.000000',
+			unitCost: '5.000000'
+		};
+		const key = {
+			quantity: '4.000000',
+			value: '20.000000',
+			unitCost: '5.000000',
+			openLayers: [row],
+			uncovered: []
+		};
+
+		const result = outflow(key, { quantity: '6.000000', standardUnitCost: '5.000000' }, options);
+
+		expect(result.layers).toEqual([
+			expect.objectContaining({ quantity: '-6', unitCost: '5', value: '-30', keyValueAfter: '-10' })
+		]);
+		expect(result.consumptions).toEqual([
+			{ outLayerId: 'L1', inLayerId: 'R1', quantity: '4', unitCost: '5', value: '20' }
+		]);
+		expect(result.key).toEqual({
+			quantity: '-2',
+			value: '-10',
+			unitCost: '5',
+			openLayers: [],
+			uncovered: [{ outLayerId: 'L1', quantity: '2', value: '10' }]
+		});
+	});
 });

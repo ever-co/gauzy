@@ -15,7 +15,8 @@ import {
  * movement adds. It loads nothing, writes nothing and never changes what it was given. Each movement is taken as the
  * latest of its key; a movement dated earlier is valued by replaying the key from that date.
  *
- * Quantities and costs are exact decimals in their shortest form (`80`, `5.333333`).
+ * Every figure is an exact decimal. The engine reads any form of it, as a column holds it (`80.000000`), and answers the
+ * shortest one (`80`).
  */
 
 /** An incoming layer that still holds stock. */
