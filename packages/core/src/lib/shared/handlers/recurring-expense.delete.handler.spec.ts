@@ -68,6 +68,31 @@ describe('RecurringExpenseDeleteHandler — delete one month only', () => {
 		});
 	});
 
+	// The first month was recognised only when the expense started on its first day: otherwise the original was kept
+	// with an end date before its start date.
+	it('replaces an expense that started mid-month when its first month is deleted', async () => {
+		crudService.findOneByIdString.mockResolvedValue({ ...storedExpense, startDate: new Date(2025, 2, 15) });
+
+		await deleteMonth(2025, 2);
+
+		expect(crudService.delete).toHaveBeenCalledWith({ id: 'expense-1' });
+		expect(crudService.update).not.toHaveBeenCalled();
+		expect(crudService.create.mock.calls[0][0]).toMatchObject({ startDate: new Date(2025, 3, 1) });
+	});
+
+	it('only deletes an expense that starts and ends within the deleted month', async () => {
+		crudService.findOneByIdString.mockResolvedValue({
+			...storedExpense,
+			startDate: new Date(2025, 2, 1),
+			endDate: new Date(2025, 2, 31)
+		});
+
+		await deleteMonth(2025, 2);
+
+		expect(crudService.delete).toHaveBeenCalledWith({ id: 'expense-1' });
+		expect(crudService.create).not.toHaveBeenCalled();
+	});
+
 	it('ends the original expense the month before the deleted one', async () => {
 		await deleteMonth(2025, 11);
 

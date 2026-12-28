@@ -68,21 +68,21 @@ export abstract class RecurringExpenseDeleteHandler<
 	): Promise<IOrganizationRecurringExpense | UpdateResult | DeleteResult> {
 		const originalExpense = await this.crudService.findOneByIdString(id);
 
-		const deleteDate = new Date(deleteInput.year, deleteInput.month);
+		// Compared by month: an expense may start on any day of the month to delete
+		const isDeletedMonth = (date: Date) =>
+			date.getFullYear() === deleteInput.year && date.getMonth() === deleteInput.month;
 		const deleteId: any = {
 			id
 		};
 
 		if (
-			deleteDate.getTime() === originalExpense.startDate.getTime() &&
+			isDeletedMonth(originalExpense.startDate) &&
 			originalExpense.endDate &&
-			originalExpense.endDate.getTime() === deleteDate.getTime()
+			isDeletedMonth(originalExpense.endDate)
 		) {
 			//Only delete
 			return await this.crudService.delete(deleteId);
-		} else if (
-			deleteDate.getTime() === originalExpense.startDate.getTime()
-		) {
+		} else if (isDeletedMonth(originalExpense.startDate)) {
 			//Delete and create for next month onwards
 			await this.crudService.delete(deleteId);
 			return await this.createExpenseFromNextMonth(
