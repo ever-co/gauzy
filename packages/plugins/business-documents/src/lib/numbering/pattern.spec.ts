@@ -113,7 +113,6 @@ describe('number pattern', () => {
 			['a year token after the counter', '{###}/{YYYY}', '2026-12-31', '2027-01-01']
 		])('starts another counter when %s changes', (_, pattern, lastDay, firstDay) => {
 			expect(counterOn(pattern, firstDay)).not.toBe(counterOn(pattern, lastDay));
-			expect(counterOn(pattern, firstDay)).toBe(counterOn(pattern, firstDay));
 		});
 
 		it('keeps one counter while the resolved prefix stays the same', () => {
