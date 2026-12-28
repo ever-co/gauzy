@@ -23,8 +23,8 @@ describe('PurchasingPickerComponent', () => {
 			input.dispatchEvent(new Event('input'));
 			fixture.detectChanges();
 		};
-		const leave = () => {
-			input.dispatchEvent(new Event('blur'));
+		const leave = (relatedTarget: Element | null = null) => {
+			input.dispatchEvent(new FocusEvent('blur', { relatedTarget }));
 			tick(200);
 			fixture.detectChanges();
 		};
@@ -53,6 +53,25 @@ describe('PurchasingPickerComponent', () => {
 		write('');
 		leave();
 		expect(picked).toEqual([null]);
+	}));
+
+	it('has cleared the choice before the click that left the field lands, which may be the one on Save', fakeAsync(() => {
+		const { input, picked, write } = render('v1');
+		write('');
+		input.dispatchEvent(new FocusEvent('blur'));
+		expect(picked).toEqual([null]);
+		tick(200);
+		expect(picked).toEqual([null]);
+	}));
+
+	it('does not clear the choice on the way to another one', fakeAsync(() => {
+		const { input, picked, write } = render('v1');
+		write('');
+		const option = document.querySelectorAll<HTMLElement>('nb-option')[1];
+		input.dispatchEvent(new FocusEvent('blur', { relatedTarget: option }));
+		option.click();
+		tick(200);
+		expect(picked).toEqual(['v2']);
 	}));
 
 	it('puts the choice back when the text names no row', fakeAsync(() => {

@@ -28,7 +28,7 @@ const LEAVE_DELAY_MS = 200;
 			[value]="shown()"
 			[nbAutocomplete]="list"
 			(input)="typed.set($any($event.target).value)"
-			(blur)="leave()"
+			(blur)="leave($event)"
 		/>
 		<nb-autocomplete #list [handleDisplayFn]="display" (selectedChange)="pick($event)">
 			@for (choice of matches(); track choice.value) {
@@ -94,14 +94,28 @@ export class PurchasingPickerComponent {
 		}
 	}
 
-	/** An emptied field clears the choice; text that was not turned into a choice is put back. */
-	leave(): void {
+	/**
+	 * An emptied field clears the choice; text that was not turned into a choice is put back. The choice is cleared at
+	 * once, because the click that left the field may be the one that saves the form, unless it went to an option.
+	 */
+	leave({ relatedTarget }: FocusEvent): void {
 		clearTimeout(this.leaving);
+		const isEmptied = this.typed() !== null && !this.typed()?.trim();
+		const isPicking = relatedTarget instanceof Element && !!relatedTarget.closest('nb-option');
+		if (isEmptied && !isPicking) {
+			this.clear();
+		}
 		this.leaving = setTimeout(() => {
-			if (this.typed() !== null && !this.typed()?.trim() && this.value()) {
-				this.valueChange.emit(null);
+			if (isEmptied && isPicking && this.typed() !== null) {
+				this.clear();
 			}
 			this.typed.set(null);
 		}, LEAVE_DELAY_MS);
+	}
+
+	private clear(): void {
+		if (this.value()) {
+			this.valueChange.emit(null);
+		}
 	}
 }

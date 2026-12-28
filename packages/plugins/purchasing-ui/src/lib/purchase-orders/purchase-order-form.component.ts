@@ -240,9 +240,17 @@ export class PurchaseOrderFormComponent implements OnInit {
 		);
 	}
 
-	/** Another product is another line: the unit and the price of the one before say nothing about it. */
+	/**
+	 * Another product is another line: the unit, the cost and the discount of the one before say nothing about it. What
+	 * was typed before a product was chosen at all is kept.
+	 */
 	pickVariant(key: number, variantId: ID | null): void {
-		this.change(key, { variantId, original: undefined });
+		const isReplaced = this.rows().some((row) => row.key === key && row.variantId);
+		this.change(key, {
+			variantId,
+			original: undefined,
+			...(isReplaced ? { unitCost: '', discount: '' } : {})
+		});
 	}
 
 	/** What the API charged for a line it priced itself, shown where the user may state another price. */

@@ -84,6 +84,14 @@ describe('PurchaseOrderFormComponent', () => {
 			});
 		});
 
+		it('keeps a cost that was typed before the product was chosen', () => {
+			const { fixture, page, type, find } = writeNew();
+			type('line-cost', '4');
+			page.pickVariant(page.rows()[0].key, 'variant-a');
+			fixture.detectChanges();
+			expect((find('line-cost') as HTMLInputElement).value).toBe('4');
+		});
+
 		it('takes the currency of the vendor, but not over one the user chose', () => {
 			const { page } = writeNew();
 			expect(page.currency()).toBe('EUR');
@@ -225,6 +233,18 @@ describe('PurchaseOrderFormComponent', () => {
 			click('save');
 			expect(api.updateOrder).toHaveBeenCalledWith('order-1', 3, {
 				lines: [{ variantId: 'variant-a', quantity: '200' }]
+			});
+		});
+
+		it('does not charge for another product what the one before cost', () => {
+			const { fixture, page, api, click } = edit({
+				lines: [orderLine('a', { discountTotal: '5.000000', taxRate: '0.077000' })]
+			});
+			page.pickVariant(page.rows()[0].key, 'variant-b');
+			fixture.detectChanges();
+			click('save');
+			expect(api.updateOrder.mock.calls[0][2]).toEqual({
+				lines: [{ variantId: 'variant-b', quantity: '10', taxRate: '0.077' }]
 			});
 		});
 
