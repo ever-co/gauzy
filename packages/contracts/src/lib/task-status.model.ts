@@ -16,6 +16,12 @@ export interface ITaskStatus
 	isSystem?: boolean;
 	isCollapsed?: boolean;
 	isDefault?: boolean;
+	/** Waiting for the customer or a third party. Set by the helpdesk only; task screens do not read it. */
+	isWaiting?: boolean;
+	/** Beside `isDone`: done for good. Set by the helpdesk only; task screens do not read it. */
+	isClosed?: boolean;
+	/** What a customer reads instead of `name`, per language code. Set by the helpdesk only. */
+	customerLabels?: Record<string, string> | null;
 	fullIconUrl?: string;
 	template?: TaskStatusEnum;
 }

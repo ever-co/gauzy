@@ -16,6 +16,8 @@ export interface IComment extends IBasePerEntityType, ICommentAuthor {
 	replies?: IComment[];
 	resolvedByEmployee?: IEmployee; // Indicates the employee who resolved the comment
 	resolvedByEmployeeId?: ID; // Indicates the employee ID who resolved the comment
+	isPinned?: boolean; // Kept on top of a helpdesk ticket's comments; no comment input takes it
+	pinnedAt?: Date | null; // When it was pinned
 }
 
 export interface ICommentCreateInput extends IBasePerEntityType, ICommentAuthor, IMentionEmployeeIds {
@@ -29,6 +31,6 @@ export interface ICommentCreateInput extends IBasePerEntityType, ICommentAuthor,
 
 export interface ICommentUpdateInput
 	extends IMentionEmployeeIds,
-		Partial<Omit<IComment, 'entity' | 'entityId' | 'employeeId' | 'employee'>> {}
+		Partial<Omit<IComment, 'entity' | 'entityId' | 'employeeId' | 'employee' | 'isPinned' | 'pinnedAt'>> {}
 
 export interface ICommentFindInput extends Pick<IComment, 'entity' | 'entityId'> {}
