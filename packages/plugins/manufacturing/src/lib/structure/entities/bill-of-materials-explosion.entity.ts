@@ -9,7 +9,7 @@ import {
 	SkipExport,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
-import { AMOUNT_COLUMN, RATE_COLUMN } from '../../manufacturing-columns';
+import { AMOUNT_COLUMN, ASCII_COLUMN, RATE_COLUMN } from '../../manufacturing-columns';
 import { BillOfMaterials } from './bill-of-materials.entity';
 import { MikroOrmBillOfMaterialsExplosionRepository } from './repository/mikro-orm-bill-of-materials-explosion.repository';
 
@@ -29,7 +29,7 @@ import { MikroOrmBillOfMaterialsExplosionRepository } from './repository/mikro-o
 export class BillOfMaterialsExplosion extends TenantOrganizationBaseEntity implements IStructureExplosionRow {
 	/** The component lines from the structure down to this row, in ASCII only. */
 	@ApiProperty({ type: () => String, maxLength: 1024 })
-	@MultiORMColumn({ type: 'varchar', length: 1024 })
+	@MultiORMColumn({ type: 'varchar', length: 1024, ...ASCII_COLUMN })
 	path!: string;
 
 	/** From 1 for the structure's own lines. */

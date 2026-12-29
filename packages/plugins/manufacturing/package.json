@@ -30,6 +30,7 @@
 	},
 	"dependencies": {
 		"@gauzy/common": "^0.1.0",
+		"@gauzy/config": "^0.1.0",
 		"@gauzy/contracts": "^0.1.0",
 		"@gauzy/core": "^0.1.0",
 		"@gauzy/plugin": "^0.1.0",
