@@ -11,6 +11,7 @@ import {
 	BroadcastVisibilityModeEnum,
 	ID,
 	IntegrationEnum,
+	OrganizationSprintStatusEnum,
 	PermissionsEnum
 } from '@gauzy/contracts';
 import { RequestContext } from '../context';
@@ -27,6 +28,8 @@ import { EquipmentSharingPolicyController } from '../../equipment-sharing-policy
 import { EquipmentSharingPolicyService } from '../../equipment-sharing-policy/equipment-sharing-policy.service';
 import { IntegrationTenantController } from '../../integration-tenant/integration-tenant.controller';
 import { IntegrationTenantService } from '../../integration-tenant/integration-tenant.service';
+import { OrganizationSprintController } from '../../organization-sprint/organization-sprint.controller';
+import { OrganizationSprintService } from '../../organization-sprint/organization-sprint.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -107,6 +110,21 @@ const ROUTES: ICreateRoute[] = [
 		add: PermissionsEnum.INTEGRATION_ADD,
 		edit: [PermissionsEnum.INTEGRATION_EDIT],
 		body: (id) => ({ id, name: IntegrationEnum.GAUZY_AI, organizationId: ORGANIZATION_ID })
+	},
+	{
+		path: '/organization-sprint',
+		controller: OrganizationSprintController,
+		services: [OrganizationSprintService],
+		add: PermissionsEnum.ORG_SPRINT_ADD,
+		edit: [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_SPRINT_EDIT],
+		body: (id) => ({
+			id,
+			name: 'Sprint 12',
+			length: 14,
+			status: OrganizationSprintStatusEnum.DRAFT,
+			projectId: OTHER_ID,
+			organizationId: ORGANIZATION_ID
+		})
 	}
 ];
 
