@@ -4601,6 +4601,316 @@
 			"ERR_UPDATE_RECORD": "Nicht in der Lage, die Freistellungsdaten zu aktualisieren."
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abonnements",
+		"LOADING": "Wird geladen",
+		"LIST": {
+			"EMPTY": "Noch keine Abonnements. Ein Abonnement erscheint hier, sobald ein Kunde einen Abo-Plan erhält.",
+			"UNNAMED": "Abonnement {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Jeder Status",
+			"ANY_PLAN": "Jeder Plan",
+			"ANY_CUSTOMER": "Jeder Kunde",
+			"NO_MATCH": "Nichts entspricht diesem Filter"
+		},
+		"PAGER": {
+			"LABEL": "Seiten",
+			"RANGE": "{{ from }}–{{ to }} von {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Nicht begonnen",
+			"ACTIVE": "Aktiv",
+			"PAUSED": "Pausiert",
+			"FAILED": "Zahlung fehlgeschlagen",
+			"CANCELED": "Gekündigt",
+			"EXPIRED": "Abgelaufen"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Bezahlt",
+			"INVOICED": "In Rechnung gestellt",
+			"PENDING": "Noch nicht abgerechnet",
+			"FAILED": "Fehlgeschlagen",
+			"WAIVED": "Erlassen",
+			"REFUNDED": "Erstattet"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Wartet",
+			"RUNNING": "Läuft",
+			"COMPLETED": "Abgeschlossen",
+			"FAILED": "Fehlgeschlagen",
+			"COMPENSATING": "Wird rückgängig gemacht",
+			"COMPENSATED": "Rückgängig gemacht",
+			"CANCELED": "Abgebrochen"
+		},
+		"PERIOD": {
+			"DAILY": "Tag",
+			"WEEKLY": "Woche",
+			"MONTHLY": "Monat",
+			"QUARTERLY": "Quartal",
+			"YEARLY": "Jahr"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Jeden Tag",
+				"MANY": "Alle {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Jede Woche",
+				"MANY": "Alle {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Jeden Monat",
+				"MANY": "Alle {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Jedes Quartal"
+			},
+			"YEARLY": {
+				"ONE": "Jedes Jahr",
+				"MANY": "Alle {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Endet am {{ date }}",
+			"RESUMES_ON": "Wird am {{ date }} fortgesetzt",
+			"TRIAL_UNTIL": "Testphase bis {{ date }}",
+			"MOVES_TO": "Wechselt am {{ date }} zu {{ plan }}",
+			"RETRY_ON": "Nächster Versuch am {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Kunde",
+			"PLAN": "Plan",
+			"STATE": "Status",
+			"QUANTITY": "Menge",
+			"NEXT_BILL": "Nächste Abrechnung",
+			"PERIODS_BILLED": "Erledigte Abrechnungen",
+			"CREATED_ON": "Erstellt am",
+			"CANCELED_ON": "Gekündigt am",
+			"CURRENT_PERIOD": "Aktueller Zeitraum",
+			"ITEM": "Artikel",
+			"UNIT_PRICE": "Einzelpreis",
+			"PERIOD": "Abrechnungszeitraum",
+			"AMOUNT": "Betrag",
+			"DUE_ON": "Fällig am",
+			"PAID_ON": "Bezahlt am",
+			"ATTEMPTS": "Versuche",
+			"ACTIONS": "Aktionen",
+			"NAME": "Name",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschreibung",
+			"SELLS": "Produkt",
+			"BILLS": "Abrechnung",
+			"INTERVAL": "Zeiträume pro Abrechnung",
+			"PERIODS_LIMIT": "Anzahl der Abrechnungen",
+			"TRIAL_DAYS": "Testtage",
+			"CURRENCY": "Währung",
+			"SETUP_FEE": "Einrichtungsgebühr",
+			"DISCOUNT": "Rabatt",
+			"DISCOUNT_PERCENT": "Rabatt (%)",
+			"OFFERED": "Angeboten",
+			"DUE_BY": "Fällig bis",
+			"DECISION": "Was geschieht",
+			"STARTED_ON": "Begonnen",
+			"BILLED": "Abgerechnet",
+			"LEFT_OUT": "Übersprungen",
+			"FAILED": "Fehlgeschlagen"
+		},
+		"DETAIL": {
+			"ALL": "Alle Abonnements",
+			"LINES": "Positionen",
+			"LINE": "Position {{ number }}",
+			"NO_LINES": "Keine Positionen, daher gibt es nichts abzurechnen.",
+			"HISTORY": "Abrechnungsverlauf",
+			"NO_HISTORY": "Es wurde noch nichts abgerechnet.",
+			"ONLY_MONTH": "Nur {{ month }}",
+			"ALL_MONTHS": "Alle Monate anzeigen"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Abrechnungen der letzten 36 Monate",
+			"LEGEND": "Bedeutung der Felder",
+			"NOTHING": "keine Abrechnung"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Aktivieren",
+				"TITLE": "Abonnement aktivieren",
+				"MESSAGE": "Es beginnt jetzt. Ein Abrechnungslauf rechnet es ab, wenn es fällig ist.",
+				"DONE": "Das Abonnement ist aktiv."
+			},
+			"PAUSE": {
+				"BUTTON": "Pausieren",
+				"TITLE": "Abonnement pausieren",
+				"MESSAGE": "Solange es pausiert ist, wird nichts abgerechnet.",
+				"DAY": "Fortsetzen am (optional)",
+				"DONE": "Das Abonnement ist pausiert."
+			},
+			"RESUME": {
+				"BUTTON": "Fortsetzen",
+				"TITLE": "Abonnement fortsetzen",
+				"MESSAGE": "Es wird ab jetzt wieder abgerechnet.",
+				"DONE": "Das Abonnement ist wieder aktiv."
+			},
+			"CANCEL": {
+				"BUTTON": "Kündigen",
+				"CONFIRM": "Abonnement kündigen",
+				"TITLE": "Abonnement kündigen",
+				"MESSAGE": "Nach dem Ende wird dem Kunden nichts mehr berechnet.",
+				"WHEN": "Wann es endet",
+				"AT_PERIOD_END": "Wenn der aktuelle Zeitraum vorbei ist ({{ date }})",
+				"NOW": "Jetzt",
+				"DONE": "Die Kündigung ist gespeichert."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Kündigung zurücknehmen",
+				"TITLE": "Kündigung zurücknehmen",
+				"MESSAGE": "Das Abonnement läuft nach dem {{ date }} weiter und wird wie bisher abgerechnet.",
+				"DONE": "Die Kündigung ist zurückgenommen."
+			},
+			"EXPIRE": {
+				"BUTTON": "Beenden",
+				"TITLE": "Abonnement beenden",
+				"MESSAGE": "Es endet jetzt und kann nicht wieder gestartet werden.",
+				"DONE": "Das Abonnement ist beendet."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Plan wechseln",
+				"TITLE": "Plan wechseln",
+				"PLAN": "Neuer Plan",
+				"PLAN_REQUIRED": "Wählen Sie einen Plan",
+				"NONE": "Es gibt keinen anderen Plan in {{ currency }}, zu dem gewechselt werden kann.",
+				"WHEN": "Wann der Plan wechselt",
+				"IMMEDIATE": "Jetzt, der Rest dieses Zeitraums wird verrechnet",
+				"NEXT_PERIOD": "Wenn der nächste Zeitraum beginnt",
+				"CHARGED": "Der Plan ist gewechselt. Für den Rest dieses Zeitraums werden {{ amount }} berechnet.",
+				"DEFERRED": "Der Plan ist gewechselt. {{ amount }} werden von der nächsten Abrechnung abgezogen.",
+				"WAIVED": "Der Plan ist gewechselt. Für den Rest dieses Zeitraums wird nichts berechnet.",
+				"SCHEDULED": "Der Plan wechselt am {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Als bezahlt markieren",
+				"TITLE": "Zeitraum als bezahlt markieren",
+				"MESSAGE": "Hält fest, dass {{ amount }} für {{ period }} eingegangen sind. Vom Kunden wird kein Geld eingezogen.",
+				"DAY": "Bezahlt am",
+				"DONE": "Der Zeitraum ist als bezahlt markiert."
+			},
+			"WAIVE": {
+				"BUTTON": "Erlassen",
+				"TITLE": "Abrechnung erlassen",
+				"MESSAGE": "Der Kunde muss {{ amount }} für {{ period }} nicht bezahlen.",
+				"DONE": "Die Abrechnung ist erlassen."
+			},
+			"REFUND": {
+				"BUTTON": "Als erstattet markieren",
+				"TITLE": "Zeitraum als erstattet markieren",
+				"MESSAGE": "Hält fest, dass {{ amount }} für {{ period }} zurückgegeben wurden. Das Geld selbst wird von hier nicht überwiesen.",
+				"DONE": "Der Zeitraum ist als erstattet markiert."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Pläne",
+			"ALL": "Alle Pläne",
+			"NEW": "Neuer Plan",
+			"EDIT": "Plan bearbeiten",
+			"EMPTY": "Noch keine Pläne. Kunden abonnieren einen Plan, legen Sie also zuerst einen an.",
+			"ANY": "Alle Pläne",
+			"OFFERED": "Angeboten",
+			"NOT_OFFERED": "Nicht angeboten",
+			"CODE_HINT": "Eine eigene Kurzbezeichnung, zum Beispiel für Berichte. Sie lässt sich nicht ändern, solange Kunden diesen Plan haben.",
+			"SELLS_HINT": "Das Produkt oder die Variante, für die der Kunde bezahlt. Lassen Sie das Feld leer, wenn der Plan kein Produkt verkauft.",
+			"SELLS_HIDDEN": "Um ein Produkt zu wählen, brauchen Sie die Berechtigung, das Inventar zu sehen.",
+			"TIMING": "Abrechnung",
+			"PERIODS_LIMIT_HINT": "Wie viele Abrechnungen es insgesamt gibt. Lassen Sie das Feld leer für einen Plan ohne Ende.",
+			"PRICE": "Preis",
+			"SETUP_FEE_HINT": "Wird einmal mit der ersten Abrechnung berechnet.",
+			"DISCOUNT_HINT": "Wird von jeder Abrechnung abgezogen.",
+			"OFFER": "Diesen Plan Kunden anbieten"
+		},
+		"RUNS": {
+			"TITLE": "Abrechnungsläufe",
+			"NEW": "Neuer Abrechnungslauf",
+			"HINT": "Ein Lauf rechnet jedes fällige Abonnement ab. Sehen Sie zuerst nach, was er tun würde, und starten Sie ihn dann.",
+			"PREVIEW": "Vorschau",
+			"PREVIEW_OF": "Fällig bis {{ date }}",
+			"SUMMARY": "Abonnements im Lauf: {{ count }}. Würden fehlschlagen: {{ failures }}. Summe: {{ totals }}.",
+			"RESUMES": "Die Pause endet mit dem Lauf",
+			"NOTHING_TO_DO": "Hier kann im Moment nichts abgerechnet werden.",
+			"NOTHING_DUE": "Kein Abonnement ist fällig.",
+			"MORE": "Nur die ersten {{ count }} werden angezeigt. Starten Sie für die übrigen einen weiteren Lauf.",
+			"START": {
+				"BUTTON": "Lauf starten",
+				"TITLE": "Abrechnungslauf starten"
+			},
+			"STARTED": "Der Lauf ist gestartet. Er steht in der Liste unten an erster Stelle.",
+			"STARTED_UNSEEN": "Der Lauf ist gestartet. An den Abonnements sehen Sie, was er abgerechnet hat.",
+			"HISTORY": "Frühere Läufe",
+			"HISTORY_HIDDEN": "Um frühere Läufe und den Fortschritt eines Laufs zu sehen, brauchen Sie die Berechtigung, Vorgänge anzusehen.",
+			"NONE": "Noch keine Abrechnungsläufe.",
+			"PROGRESS": "{{ done }} von {{ total }}",
+			"SHOW_FAILURES": "Fehler anzeigen",
+			"HIDE_FAILURES": "Fehler ausblenden",
+			"OFF": "Die wiederkehrende Abrechnung ist hier ausgeschaltet, oder Sie dürfen nicht abrechnen."
+		},
+		"DECISION": {
+			"BILL": "Wird abgerechnet",
+			"CANCEL": "Wird gekündigt",
+			"EXPIRE": "Läuft ab",
+			"HOLD": "Wartet",
+			"SKIP": "Übersprungen",
+			"REFUSE": "Kann nicht abgerechnet werden",
+			"FAIL": "Würde fehlschlagen"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Alle Zeiträume des Plans sind abgerechnet",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Zum Ende des Zeitraums gekündigt",
+			"SUBSCRIPTION_ENDED": "Das Abonnement ist beendet",
+			"SUBSCRIPTION_INVOICE_OPEN": "Eine frühere Rechnung ist noch offen",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "Das Abonnement hat keine Positionen zum Abrechnen",
+			"SUBSCRIPTION_NOT_DUE": "Noch nicht fällig",
+			"SUBSCRIPTION_NOT_FOUND": "Das Abonnement gibt es nicht mehr",
+			"SUBSCRIPTION_NOT_STARTED": "Das Abonnement hat nicht begonnen",
+			"SUBSCRIPTION_PAUSED": "Das Abonnement ist pausiert",
+			"SUBSCRIPTION_PERIOD_SETTLED": "Der Zeitraum ist bereits beglichen",
+			"SUBSCRIPTION_RETRY_PENDING": "Der nächste Versuch ist für später geplant"
+		},
+		"DIALOG": {
+			"BACK": "Zurück",
+			"WORKING": "Wird gespeichert",
+			"REASON": "Grund",
+			"REASON_OPTIONAL": "Grund (optional)",
+			"REASON_REQUIRED": "Geben Sie einen Grund ein",
+			"NOTE": "Notiz (optional)",
+			"DAY_TOO_EARLY": "Wählen Sie einen späteren Tag",
+			"DAY_TOO_LATE": "Der Tag darf nicht in der Zukunft liegen"
+		},
+		"NOTICE": {
+			"OFF": "Abonnements sind hier ausgeschaltet.",
+			"PERMISSION": "Sie haben keine Berechtigung, dies zu sehen.",
+			"NOT_FOUND": "Das gibt es hier nicht, oder es wurde entfernt.",
+			"FAILED": "Das konnte nicht geladen werden."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Jemand hat dies inzwischen geändert. Sehen Sie es sich noch einmal an, bevor Sie fortfahren.",
+			"IN_PROGRESS": "Daran wird gerade gearbeitet. Versuchen Sie es gleich noch einmal.",
+			"RUN_IN_PROGRESS": "Ein anderer Abrechnungslauf ist noch im Gang. Starten Sie diesen, wenn er fertig ist.",
+			"OTHER_CURRENCY": "Der Plan hat eine andere Währung als das Abonnement.",
+			"CODE_IN_USE": "Der Code lässt sich nicht ändern, solange Kunden diesen Plan haben.",
+			"CODE_TAKEN": "Ein anderer Plan hat diesen Code bereits.",
+			"CURRENCY_IN_USE": "Die Währung lässt sich nicht ändern, solange Kunden diesen Plan haben.",
+			"HAS_SUBSCRIBERS": "Es haben noch Kunden diesen Plan. Stellen Sie deren Abonnements um oder kündigen Sie sie, bevor Sie ihn nicht mehr anbieten.",
+			"PLAN_NOT_OFFERED": "Dieser Plan wird nicht mehr angeboten.",
+			"NO_ANSWER": "Es kam keine Antwort, vielleicht wurde es also gespeichert. Sehen Sie auf der Seite nach, bevor Sie es noch einmal versuchen.",
+			"NOT_SAVED": "Das wurde nicht gespeichert.",
+			"NAME": "Geben Sie einen Namen ein",
+			"CODE": "Geben Sie einen Code ein",
+			"CURRENCY": "Wählen Sie eine Währung",
+			"QUANTITY": "Geben Sie eine Menge über null ein",
+			"WHOLE": "Geben Sie eine ganze Zahl ein",
+			"WHOLE_FROM_ONE": "Geben Sie eine ganze Zahl ab 1 ein",
+			"AMOUNT": "Geben Sie einen Betrag mit höchstens {{ decimals }} Nachkommastellen ein",
+			"PERCENT": "Geben Sie einen Prozentsatz von 0 bis 100 ein"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Tags hinzufügen",

@@ -4605,6 +4605,316 @@
 			"ERR_UPDATE_RECORD": "Impossibile aggiornare il record delle assenze"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abbonamenti",
+		"LOADING": "Caricamento",
+		"LIST": {
+			"EMPTY": "Ancora nessun abbonamento. Un abbonamento compare qui quando a un cliente viene assegnato un piano.",
+			"UNNAMED": "Abbonamento {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Qualsiasi stato",
+			"ANY_PLAN": "Qualsiasi piano",
+			"ANY_CUSTOMER": "Qualsiasi cliente",
+			"NO_MATCH": "Nessun risultato per questo filtro"
+		},
+		"PAGER": {
+			"LABEL": "Pagine",
+			"RANGE": "{{ from }}–{{ to }} di {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Non iniziato",
+			"ACTIVE": "Attivo",
+			"PAUSED": "Sospeso",
+			"FAILED": "Pagamento non riuscito",
+			"CANCELED": "Annullato",
+			"EXPIRED": "Scaduto"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Pagato",
+			"INVOICED": "Fatturato",
+			"PENDING": "Non ancora fatturato",
+			"FAILED": "Non riuscito",
+			"WAIVED": "Condonato",
+			"REFUNDED": "Rimborsato"
+		},
+		"RUN_STATUS": {
+			"PENDING": "In attesa",
+			"RUNNING": "In corso",
+			"COMPLETED": "Completata",
+			"FAILED": "Non riuscita",
+			"COMPENSATING": "Annullamento in corso",
+			"COMPENSATED": "Ripristinata",
+			"CANCELED": "Annullata"
+		},
+		"PERIOD": {
+			"DAILY": "Giorno",
+			"WEEKLY": "Settimana",
+			"MONTHLY": "Mese",
+			"QUARTERLY": "Trimestre",
+			"YEARLY": "Anno"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Ogni giorno",
+				"MANY": "Ogni {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Ogni settimana",
+				"MANY": "Ogni {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Ogni mese",
+				"MANY": "Ogni {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Ogni trimestre"
+			},
+			"YEARLY": {
+				"ONE": "Ogni anno",
+				"MANY": "Ogni {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Termina il {{ date }}",
+			"RESUMES_ON": "Riprende il {{ date }}",
+			"TRIAL_UNTIL": "In prova fino al {{ date }}",
+			"MOVES_TO": "Passa a {{ plan }} il {{ date }}",
+			"RETRY_ON": "Prossimo tentativo il {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Cliente",
+			"PLAN": "Piano",
+			"STATE": "Stato",
+			"QUANTITY": "Quantità",
+			"NEXT_BILL": "Prossima fattura",
+			"PERIODS_BILLED": "Fatture saldate",
+			"CREATED_ON": "Creato il",
+			"CANCELED_ON": "Annullato il",
+			"CURRENT_PERIOD": "Periodo attuale",
+			"ITEM": "Articolo",
+			"UNIT_PRICE": "Prezzo unitario",
+			"PERIOD": "Periodo di fatturazione",
+			"AMOUNT": "Importo",
+			"DUE_ON": "Scade il",
+			"PAID_ON": "Pagato il",
+			"ATTEMPTS": "Tentativi",
+			"ACTIONS": "Azioni",
+			"NAME": "Nome",
+			"CODE": "Codice",
+			"DESCRIPTION": "Descrizione",
+			"SELLS": "Prodotto",
+			"BILLS": "Fattura",
+			"INTERVAL": "Periodi per fattura",
+			"PERIODS_LIMIT": "Numero di fatture",
+			"TRIAL_DAYS": "Giorni di prova",
+			"CURRENCY": "Valuta",
+			"SETUP_FEE": "Costo di attivazione",
+			"DISCOUNT": "Sconto",
+			"DISCOUNT_PERCENT": "Sconto (%)",
+			"OFFERED": "Offerto",
+			"DUE_BY": "Da fatturare entro il",
+			"DECISION": "Cosa succede",
+			"STARTED_ON": "Inizio",
+			"BILLED": "Fatturati",
+			"LEFT_OUT": "Saltati",
+			"FAILED": "Non riusciti"
+		},
+		"DETAIL": {
+			"ALL": "Tutti gli abbonamenti",
+			"LINES": "Righe",
+			"LINE": "Riga {{ number }}",
+			"NO_LINES": "Nessuna riga, quindi non c’è nulla da fatturare.",
+			"HISTORY": "Cronologia di fatturazione",
+			"NO_HISTORY": "Non è stato ancora fatturato nulla.",
+			"ONLY_MONTH": "Solo {{ month }}",
+			"ALL_MONTHS": "Mostra tutti i mesi"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Fatture degli ultimi 36 mesi",
+			"LEGEND": "Significato dei riquadri",
+			"NOTHING": "nessuna fattura"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Attiva",
+				"TITLE": "Attiva l’abbonamento",
+				"MESSAGE": "Inizia adesso. Un ciclo di fatturazione lo fattura quando è il momento.",
+				"DONE": "L’abbonamento è attivo."
+			},
+			"PAUSE": {
+				"BUTTON": "Sospendi",
+				"TITLE": "Sospendi l’abbonamento",
+				"MESSAGE": "Durante la sospensione non viene fatturato nulla.",
+				"DAY": "Riprendi il (facoltativo)",
+				"DONE": "L’abbonamento è sospeso."
+			},
+			"RESUME": {
+				"BUTTON": "Riprendi",
+				"TITLE": "Riprendi l’abbonamento",
+				"MESSAGE": "Da adesso viene di nuovo fatturato.",
+				"DONE": "L’abbonamento è di nuovo attivo."
+			},
+			"CANCEL": {
+				"BUTTON": "Annulla",
+				"CONFIRM": "Annulla l’abbonamento",
+				"TITLE": "Annulla l’abbonamento",
+				"MESSAGE": "Dopo la fine non viene fatturato più nulla al cliente.",
+				"WHEN": "Quando termina",
+				"AT_PERIOD_END": "Alla fine del periodo attuale ({{ date }})",
+				"NOW": "Adesso",
+				"DONE": "L’annullamento è stato salvato."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Revoca l’annullamento",
+				"TITLE": "Revoca l’annullamento",
+				"MESSAGE": "L’abbonamento continua dopo il {{ date }} e viene fatturato come prima.",
+				"DONE": "L’annullamento è stato revocato."
+			},
+			"EXPIRE": {
+				"BUTTON": "Termina",
+				"TITLE": "Termina l’abbonamento",
+				"MESSAGE": "Finisce adesso e non può essere riavviato.",
+				"DONE": "L’abbonamento è terminato."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Cambia piano",
+				"TITLE": "Cambia il piano",
+				"PLAN": "Nuovo piano",
+				"PLAN_REQUIRED": "Scegli un piano",
+				"NONE": "Non c’è un altro piano in {{ currency }} a cui passare.",
+				"WHEN": "Quando cambia il piano",
+				"IMMEDIATE": "Adesso, conguagliando il resto di questo periodo",
+				"NEXT_PERIOD": "All’inizio del prossimo periodo",
+				"CHARGED": "Il piano è cambiato. Per il resto di questo periodo vengono fatturati {{ amount }}.",
+				"DEFERRED": "Il piano è cambiato. {{ amount }} vengono detratti dalla prossima fattura.",
+				"WAIVED": "Il piano è cambiato. Per il resto di questo periodo non viene fatturato nulla.",
+				"SCHEDULED": "Il piano cambia il {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Segna come pagato",
+				"TITLE": "Segna il periodo come pagato",
+				"MESSAGE": "Registra che sono arrivati {{ amount }} per {{ period }}. Al cliente non viene prelevato denaro.",
+				"DAY": "Pagato il",
+				"DONE": "Il periodo è segnato come pagato."
+			},
+			"WAIVE": {
+				"BUTTON": "Condona",
+				"TITLE": "Condona la fattura",
+				"MESSAGE": "Il cliente non deve pagare {{ amount }} per {{ period }}.",
+				"DONE": "La fattura è condonata."
+			},
+			"REFUND": {
+				"BUTTON": "Segna come rimborsato",
+				"TITLE": "Segna il periodo come rimborsato",
+				"MESSAGE": "Registra che {{ amount }} per {{ period }} sono stati restituiti. Il denaro non viene inviato da qui.",
+				"DONE": "Il periodo è segnato come rimborsato."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Piani",
+			"ALL": "Tutti i piani",
+			"NEW": "Nuovo piano",
+			"EDIT": "Modifica piano",
+			"EMPTY": "Ancora nessun piano. I clienti si abbonano a un piano, quindi comincia creandone uno.",
+			"ANY": "Tutti i piani",
+			"OFFERED": "Offerti",
+			"NOT_OFFERED": "Non offerti",
+			"CODE_HINT": "Un nome breve a tua scelta, per esempio per i report. Non può cambiare finché ci sono clienti con il piano.",
+			"SELLS_HINT": "Il prodotto o la variante che il cliente paga. Lascia vuoto per un piano che non vende alcun prodotto.",
+			"SELLS_HIDDEN": "Per scegliere un prodotto serve il permesso di vedere l’inventario.",
+			"TIMING": "Fatturazione",
+			"PERIODS_LIMIT_HINT": "Quante fatture ci sono in tutto. Lascia vuoto per un piano senza fine.",
+			"PRICE": "Prezzo",
+			"SETUP_FEE_HINT": "Fatturato una sola volta, con la prima fattura.",
+			"DISCOUNT_HINT": "Detratto da ogni fattura.",
+			"OFFER": "Offri questo piano ai clienti"
+		},
+		"RUNS": {
+			"TITLE": "Cicli di fatturazione",
+			"NEW": "Nuovo ciclo di fatturazione",
+			"HINT": "Un ciclo fattura tutti gli abbonamenti da fatturare. Guarda prima che cosa farebbe, poi avvialo.",
+			"PREVIEW": "Anteprima",
+			"PREVIEW_OF": "Da fatturare entro il {{ date }}",
+			"SUMMARY": "Abbonamenti nel ciclo: {{ count }}. Non riuscirebbero: {{ failures }}. Totale: {{ totals }}.",
+			"RESUMES": "La sospensione termina con il ciclo",
+			"NOTHING_TO_DO": "Qui al momento non si può fatturare nulla.",
+			"NOTHING_DUE": "Nessun abbonamento è da fatturare.",
+			"MORE": "Sono mostrati solo i primi {{ count }}. Avvia un altro ciclo per gli altri.",
+			"START": {
+				"BUTTON": "Avvia il ciclo",
+				"TITLE": "Avvia il ciclo di fatturazione"
+			},
+			"STARTED": "Il ciclo è partito. È il primo dell’elenco qui sotto.",
+			"STARTED_UNSEEN": "Il ciclo è partito. Gli abbonamenti mostrano che cosa ha fatturato.",
+			"HISTORY": "Cicli precedenti",
+			"HISTORY_HIDDEN": "Per vedere i cicli precedenti e l’avanzamento di un ciclo serve il permesso di visualizzare le operazioni.",
+			"NONE": "Ancora nessun ciclo di fatturazione.",
+			"PROGRESS": "{{ done }} di {{ total }}",
+			"SHOW_FAILURES": "Mostra gli errori",
+			"HIDE_FAILURES": "Nascondi gli errori",
+			"OFF": "Qui la fatturazione ricorrente è disattivata, oppure non puoi fatturare."
+		},
+		"DECISION": {
+			"BILL": "Verrà fatturato",
+			"CANCEL": "Verrà annullato",
+			"EXPIRE": "Scadrà",
+			"HOLD": "In attesa",
+			"SKIP": "Saltato",
+			"REFUSE": "Non può essere fatturato",
+			"FAIL": "Non riuscirebbe"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Tutti i periodi del piano sono fatturati",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Annullato per la fine del periodo",
+			"SUBSCRIPTION_ENDED": "L’abbonamento è terminato",
+			"SUBSCRIPTION_INVOICE_OPEN": "Una fattura precedente è ancora aperta",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "L’abbonamento non ha righe da fatturare",
+			"SUBSCRIPTION_NOT_DUE": "Non ancora da fatturare",
+			"SUBSCRIPTION_NOT_FOUND": "L’abbonamento non esiste più",
+			"SUBSCRIPTION_NOT_STARTED": "L’abbonamento non è iniziato",
+			"SUBSCRIPTION_PAUSED": "L’abbonamento è sospeso",
+			"SUBSCRIPTION_PERIOD_SETTLED": "Il periodo è già saldato",
+			"SUBSCRIPTION_RETRY_PENDING": "Il prossimo tentativo è previsto per più tardi"
+		},
+		"DIALOG": {
+			"BACK": "Indietro",
+			"WORKING": "Salvataggio",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (facoltativo)",
+			"REASON_REQUIRED": "Inserisci un motivo",
+			"NOTE": "Nota (facoltativa)",
+			"DAY_TOO_EARLY": "Scegli un giorno successivo",
+			"DAY_TOO_LATE": "Il giorno non può essere nel futuro"
+		},
+		"NOTICE": {
+			"OFF": "Qui gli abbonamenti sono disattivati.",
+			"PERMISSION": "Non hai il permesso di vedere questa pagina.",
+			"NOT_FOUND": "Qui non esiste, oppure è stato rimosso.",
+			"FAILED": "Caricamento non riuscito."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Nel frattempo qualcuno ha apportato una modifica. Ricontrolla prima di continuare.",
+			"IN_PROGRESS": "Ci sono modifiche in corso. Riprova tra un momento.",
+			"RUN_IN_PROGRESS": "Un altro ciclo di fatturazione è ancora in corso. Avvia questo quando sarà finito.",
+			"OTHER_CURRENCY": "Il piano ha una valuta diversa da quella dell’abbonamento.",
+			"CODE_IN_USE": "Il codice non può cambiare finché ci sono clienti con il piano.",
+			"CODE_TAKEN": "Un altro piano ha già questo codice.",
+			"CURRENCY_IN_USE": "La valuta non può cambiare finché ci sono clienti con il piano.",
+			"HAS_SUBSCRIBERS": "Ci sono ancora clienti con questo piano. Sposta o annulla i loro abbonamenti prima di smettere di offrirlo.",
+			"PLAN_NOT_OFFERED": "Questo piano non viene più offerto.",
+			"NO_ANSWER": "Non c’è stata risposta, quindi potrebbe essere stato salvato. Controlla la pagina prima di riprovare.",
+			"NOT_SAVED": "Non è stato salvato.",
+			"NAME": "Inserisci un nome",
+			"CODE": "Inserisci un codice",
+			"CURRENCY": "Scegli una valuta",
+			"QUANTITY": "Inserisci una quantità maggiore di zero",
+			"WHOLE": "Inserisci un numero intero",
+			"WHOLE_FROM_ONE": "Inserisci un numero intero da 1 in su",
+			"AMOUNT": "Inserisci un importo con al massimo {{ decimals }} decimali",
+			"PERCENT": "Inserisci una percentuale da 0 a 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tag",
 		"ADD_TAGS": "Aggiungi Etichette",

@@ -1,0 +1,109 @@
+<form (ngSubmit)="confirm()">
+	<nb-card
+		class="dialog"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="subscription-action-title"
+		data-test="action-dialog"
+	>
+		<nb-card-header>
+			<h5 id="subscription-action-title">{{ question.titleKey | translate: question.params }}</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<p data-test="message">{{ question.messageKey | translate: question.params }}</p>
+			@if (question.choice; as asked) {
+				<nb-radio-group
+					class="choices"
+					name="choice"
+					data-test="choice"
+					[attr.aria-label]="asked.labelKey | translate"
+					[value]="choice()"
+					(valueChange)="choice.set($event)"
+				>
+					@for (option of asked.options; track option.value) {
+						<nb-radio [value]="option.value" [attr.data-test]="'choice-' + option.value">{{
+							option.labelKey | translate: question.params
+						}}</nb-radio>
+					}
+				</nb-radio-group>
+			}
+			@if (question.day; as asked) {
+				<div class="field">
+					<label for="subscription-action-day">{{ asked.labelKey | translate }}</label>
+					<input
+						#dayField
+						nbInput
+						fullWidth
+						id="subscription-action-day"
+						name="day"
+						type="date"
+						data-test="day"
+						aria-describedby="subscription-action-day-note"
+						[attr.aria-invalid]="dayWrong()"
+						[min]="asked.min ?? ''"
+						[max]="asked.max ?? ''"
+						[ngModel]="day()"
+						(ngModelChange)="day.set($event ?? '')"
+					/>
+					<p id="subscription-action-day-note" class="note" aria-live="polite">
+						@if (dayWrong()) {
+							<span class="missing" data-test="day-wrong">{{
+								(asked.min ? 'SUBSCRIPTIONS.DIALOG.DAY_TOO_EARLY' : 'SUBSCRIPTIONS.DIALOG.DAY_TOO_LATE')
+									| translate
+							}}</span>
+						}
+					</p>
+				</div>
+			}
+			@if (question.text; as asked) {
+				<div class="field">
+					<label for="subscription-action-text">{{ asked.labelKey | translate }}</label>
+					<textarea
+						#textField
+						nbInput
+						fullWidth
+						id="subscription-action-text"
+						name="text"
+						rows="3"
+						data-test="text"
+						aria-describedby="subscription-action-text-note"
+						[attr.aria-invalid]="textMissing()"
+						[attr.aria-required]="!!asked.requiredKey"
+						[maxlength]="asked.maxLength"
+						[ngModel]="text()"
+						(ngModelChange)="text.set($event)"
+					></textarea>
+					<p id="subscription-action-text-note" class="note" aria-live="polite">
+						@if (textMissing()) {
+							<span class="missing" data-test="text-missing">{{ asked.requiredKey! | translate }}</span>
+						}
+					</p>
+				</div>
+			}
+			<ngx-subscription-problem [error]="problem()"></ngx-subscription-problem>
+		</nb-card-body>
+		<nb-card-footer class="dialog-actions">
+			<button
+				nbButton
+				size="small"
+				status="basic"
+				type="button"
+				data-test="cancel"
+				[ngxSubscriptionInactive]="saving()"
+				(click)="cancel()"
+			>
+				{{ 'SUBSCRIPTIONS.DIALOG.BACK' | translate }}
+			</button>
+			<button
+				nbButton
+				size="small"
+				type="submit"
+				data-test="confirm"
+				[status]="question.danger ? 'danger' : 'primary'"
+				[ngxSubscriptionInactive]="saving()"
+			>
+				{{ (saving() ? 'SUBSCRIPTIONS.DIALOG.WORKING' : question.confirmKey) | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

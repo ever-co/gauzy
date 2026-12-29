@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+// The app aligns text to the left, also in the languages that run from right to left.
+nb-card-header {
+  text-align: start;
+}
+
+// `.card-scroll` pins the card to the page frame; the body is the one scroll area.
+nb-card.card-scroll > nb-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: auto;
+}
+
+.title {
+  margin: 0;
+}
+
+.menu-setting {
+  font-weight: 400;
+}
+
+// Nothing painted at rest, a tint under the pointer, a stronger tint and weight for the page shown.
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+
+  a {
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--gauzy-radius-sm, 0.375rem);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+    color: var(--text-hint-color);
+    text-decoration: none;
+    transition-duration: 120ms;
+    transition-property: background-color, color;
+    transition-timing-function: ease-out;
+
+    &:hover {
+      background: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
+      color: var(--text-basic-color);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-default);
+      outline-offset: -2px;
+      color: var(--text-basic-color);
+    }
+
+    &.active {
+      background: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
+      color: var(--text-basic-color);
+      font-weight: 600;
+    }
+  }
+}

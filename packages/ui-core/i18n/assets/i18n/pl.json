@@ -4604,6 +4604,316 @@
 			"ERR_UPDATE_RECORD": "Nie można zaktualizować rekordu urlopowego"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Subskrypcje",
+		"LOADING": "Ładowanie",
+		"LIST": {
+			"EMPTY": "Nie ma jeszcze subskrypcji. Subskrypcja pojawi się tutaj, gdy klient otrzyma plan.",
+			"UNNAMED": "Subskrypcja {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Dowolny stan",
+			"ANY_PLAN": "Dowolny plan",
+			"ANY_CUSTOMER": "Dowolny klient",
+			"NO_MATCH": "Nic nie pasuje do tego filtra"
+		},
+		"PAGER": {
+			"LABEL": "Strony",
+			"RANGE": "{{ from }}–{{ to }} z {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Nierozpoczęta",
+			"ACTIVE": "Aktywna",
+			"PAUSED": "Wstrzymana",
+			"FAILED": "Płatność nieudana",
+			"CANCELED": "Anulowana",
+			"EXPIRED": "Wygasła"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Zapłacony",
+			"INVOICED": "Zafakturowany",
+			"PENDING": "Jeszcze nierozliczony",
+			"FAILED": "Nieudany",
+			"WAIVED": "Umorzony",
+			"REFUNDED": "Zwrócony"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Oczekuje",
+			"RUNNING": "W toku",
+			"COMPLETED": "Zakończone",
+			"FAILED": "Nieudane",
+			"COMPENSATING": "Cofane",
+			"COMPENSATED": "Cofnięte",
+			"CANCELED": "Anulowane"
+		},
+		"PERIOD": {
+			"DAILY": "Dzień",
+			"WEEKLY": "Tydzień",
+			"MONTHLY": "Miesiąc",
+			"QUARTERLY": "Kwartał",
+			"YEARLY": "Rok"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Codziennie",
+				"MANY": "Co {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Co tydzień",
+				"MANY": "Co {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Co miesiąc",
+				"MANY": "Co {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Co kwartał"
+			},
+			"YEARLY": {
+				"ONE": "Co rok",
+				"MANY": "Co {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Kończy się {{ date }}",
+			"RESUMES_ON": "Zostanie wznowiona {{ date }}",
+			"TRIAL_UNTIL": "Okres próbny do {{ date }}",
+			"MOVES_TO": "Przejdzie na {{ plan }} {{ date }}",
+			"RETRY_ON": "Następna próba {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Klient",
+			"PLAN": "Plan",
+			"STATE": "Stan",
+			"QUANTITY": "Ilość",
+			"NEXT_BILL": "Następny rachunek",
+			"PERIODS_BILLED": "Rozliczone rachunki",
+			"CREATED_ON": "Utworzono",
+			"CANCELED_ON": "Anulowano",
+			"CURRENT_PERIOD": "Bieżący okres",
+			"ITEM": "Pozycja",
+			"UNIT_PRICE": "Cena jednostkowa",
+			"PERIOD": "Okres rozliczeniowy",
+			"AMOUNT": "Kwota",
+			"DUE_ON": "Termin płatności",
+			"PAID_ON": "Zapłacono",
+			"ATTEMPTS": "Próby",
+			"ACTIONS": "Działania",
+			"NAME": "Nazwa",
+			"CODE": "Kod",
+			"DESCRIPTION": "Opis",
+			"SELLS": "Produkt",
+			"BILLS": "Rozliczanie",
+			"INTERVAL": "Okresy na rachunek",
+			"PERIODS_LIMIT": "Liczba rachunków",
+			"TRIAL_DAYS": "Dni próbne",
+			"CURRENCY": "Waluta",
+			"SETUP_FEE": "Opłata początkowa",
+			"DISCOUNT": "Rabat",
+			"DISCOUNT_PERCENT": "Rabat (%)",
+			"OFFERED": "Oferowany",
+			"DUE_BY": "Należne do",
+			"DECISION": "Co się stanie",
+			"STARTED_ON": "Rozpoczęto",
+			"BILLED": "Rozliczone",
+			"LEFT_OUT": "Pominięte",
+			"FAILED": "Nieudane"
+		},
+		"DETAIL": {
+			"ALL": "Wszystkie subskrypcje",
+			"LINES": "Pozycje",
+			"LINE": "Pozycja {{ number }}",
+			"NO_LINES": "Brak pozycji, więc nie ma czego rozliczać.",
+			"HISTORY": "Historia rozliczeń",
+			"NO_HISTORY": "Nic jeszcze nie rozliczono.",
+			"ONLY_MONTH": "Tylko {{ month }}",
+			"ALL_MONTHS": "Pokaż wszystkie miesiące"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Rachunki z ostatnich 36 miesięcy",
+			"LEGEND": "Znaczenie kwadratów",
+			"NOTHING": "brak rachunku"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Aktywuj",
+				"TITLE": "Aktywuj subskrypcję",
+				"MESSAGE": "Zaczyna się teraz. Przebieg rozliczeń rozliczy ją, gdy nadejdzie termin.",
+				"DONE": "Subskrypcja jest aktywna."
+			},
+			"PAUSE": {
+				"BUTTON": "Wstrzymaj",
+				"TITLE": "Wstrzymaj subskrypcję",
+				"MESSAGE": "W czasie wstrzymania nic nie jest rozliczane.",
+				"DAY": "Wznów dnia (opcjonalnie)",
+				"DONE": "Subskrypcja jest wstrzymana."
+			},
+			"RESUME": {
+				"BUTTON": "Wznów",
+				"TITLE": "Wznów subskrypcję",
+				"MESSAGE": "Od teraz znów będzie rozliczana.",
+				"DONE": "Subskrypcja jest znów aktywna."
+			},
+			"CANCEL": {
+				"BUTTON": "Anuluj",
+				"CONFIRM": "Anuluj subskrypcję",
+				"TITLE": "Anuluj subskrypcję",
+				"MESSAGE": "Po zakończeniu klient nie jest już obciążany.",
+				"WHEN": "Kiedy się kończy",
+				"AT_PERIOD_END": "Po zakończeniu bieżącego okresu ({{ date }})",
+				"NOW": "Teraz",
+				"DONE": "Anulowanie zostało zapisane."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Cofnij anulowanie",
+				"TITLE": "Cofnij anulowanie",
+				"MESSAGE": "Subskrypcja będzie trwać po {{ date }} i będzie rozliczana jak dotąd.",
+				"DONE": "Anulowanie zostało cofnięte."
+			},
+			"EXPIRE": {
+				"BUTTON": "Zakończ",
+				"TITLE": "Zakończ subskrypcję",
+				"MESSAGE": "Kończy się teraz i nie można jej ponownie uruchomić.",
+				"DONE": "Subskrypcja została zakończona."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Zmień plan",
+				"TITLE": "Zmień plan",
+				"PLAN": "Nowy plan",
+				"PLAN_REQUIRED": "Wybierz plan",
+				"NONE": "Nie ma innego planu w walucie {{ currency }}, na który można przejść.",
+				"WHEN": "Kiedy zmienia się plan",
+				"IMMEDIATE": "Teraz, z rozliczeniem reszty tego okresu",
+				"NEXT_PERIOD": "Gdy zacznie się następny okres",
+				"CHARGED": "Plan został zmieniony. Za resztę tego okresu naliczono {{ amount }}.",
+				"DEFERRED": "Plan został zmieniony. {{ amount }} zostanie odliczone od następnego rachunku.",
+				"WAIVED": "Plan został zmieniony. Za resztę tego okresu nic nie naliczono.",
+				"SCHEDULED": "Plan zmieni się {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Oznacz jako zapłacony",
+				"TITLE": "Oznacz okres jako zapłacony",
+				"MESSAGE": "Zapisuje, że wpłynęło {{ amount }} za {{ period }}. Od klienta nie są pobierane żadne pieniądze.",
+				"DAY": "Zapłacono",
+				"DONE": "Okres jest oznaczony jako zapłacony."
+			},
+			"WAIVE": {
+				"BUTTON": "Umórz",
+				"TITLE": "Umórz rachunek",
+				"MESSAGE": "Klient nie musi płacić {{ amount }} za {{ period }}.",
+				"DONE": "Rachunek został umorzony."
+			},
+			"REFUND": {
+				"BUTTON": "Oznacz jako zwrócony",
+				"TITLE": "Oznacz okres jako zwrócony",
+				"MESSAGE": "Zapisuje, że zwrócono {{ amount }} za {{ period }}. Same pieniądze nie są stąd wysyłane.",
+				"DONE": "Okres jest oznaczony jako zwrócony."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plany",
+			"ALL": "Wszystkie plany",
+			"NEW": "Nowy plan",
+			"EDIT": "Edytuj plan",
+			"EMPTY": "Nie ma jeszcze planów. Klienci subskrybują plan, więc zacznij od utworzenia go.",
+			"ANY": "Wszystkie plany",
+			"OFFERED": "Oferowane",
+			"NOT_OFFERED": "Nieoferowane",
+			"CODE_HINT": "Własna krótka nazwa, na przykład do raportów. Nie można jej zmienić, dopóki klienci mają ten plan.",
+			"SELLS_HINT": "Produkt lub wariant, za który płaci klient. Pozostaw puste dla planu, który nie sprzedaje produktu.",
+			"SELLS_HIDDEN": "Aby wybrać produkt, potrzebujesz uprawnienia do wyświetlania magazynu.",
+			"TIMING": "Rozliczanie",
+			"PERIODS_LIMIT_HINT": "Ile rachunków będzie łącznie. Pozostaw puste dla planu bez końca.",
+			"PRICE": "Cena",
+			"SETUP_FEE_HINT": "Pobierana raz, z pierwszym rachunkiem.",
+			"DISCOUNT_HINT": "Odliczany od każdego rachunku.",
+			"OFFER": "Oferuj ten plan klientom"
+		},
+		"RUNS": {
+			"TITLE": "Przebiegi rozliczeń",
+			"NEW": "Nowy przebieg rozliczeń",
+			"HINT": "Przebieg rozlicza każdą subskrypcję, której termin nadszedł. Najpierw sprawdź, co zrobi, a potem go uruchom.",
+			"PREVIEW": "Podgląd",
+			"PREVIEW_OF": "Należne do {{ date }}",
+			"SUMMARY": "Subskrypcje w przebiegu: {{ count }}. Nie powiodłyby się: {{ failures }}. Razem: {{ totals }}.",
+			"RESUMES": "Wstrzymanie kończy się wraz z przebiegiem",
+			"NOTHING_TO_DO": "Teraz nie można tu nic rozliczyć.",
+			"NOTHING_DUE": "Żadna subskrypcja nie wymaga rozliczenia.",
+			"MORE": "Pokazano tylko pierwsze {{ count }}. Aby rozliczyć resztę, uruchom kolejny przebieg.",
+			"START": {
+				"BUTTON": "Uruchom przebieg",
+				"TITLE": "Uruchom przebieg rozliczeń"
+			},
+			"STARTED": "Przebieg został uruchomiony. Jest pierwszy na liście poniżej.",
+			"STARTED_UNSEEN": "Przebieg został uruchomiony. W subskrypcjach widać, co rozliczył.",
+			"HISTORY": "Poprzednie przebiegi",
+			"HISTORY_HIDDEN": "Aby zobaczyć poprzednie przebiegi i postęp przebiegu, potrzebujesz uprawnienia do wyświetlania operacji.",
+			"NONE": "Nie ma jeszcze przebiegów rozliczeń.",
+			"PROGRESS": "{{ done }} z {{ total }}",
+			"SHOW_FAILURES": "Pokaż błędy",
+			"HIDE_FAILURES": "Ukryj błędy",
+			"OFF": "Rozliczenia cykliczne są tu wyłączone lub nie masz prawa rozliczać."
+		},
+		"DECISION": {
+			"BILL": "Zostanie rozliczona",
+			"CANCEL": "Zostanie anulowana",
+			"EXPIRE": "Wygaśnie",
+			"HOLD": "Czeka",
+			"SKIP": "Pominięta",
+			"REFUSE": "Nie można jej rozliczyć",
+			"FAIL": "Nie powiodłaby się"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Wszystkie okresy planu są rozliczone",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Anulowana z końcem okresu",
+			"SUBSCRIPTION_ENDED": "Subskrypcja się zakończyła",
+			"SUBSCRIPTION_INVOICE_OPEN": "Wcześniejsza faktura jest nadal otwarta",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "Subskrypcja nie ma pozycji do rozliczenia",
+			"SUBSCRIPTION_NOT_DUE": "Termin jeszcze nie nadszedł",
+			"SUBSCRIPTION_NOT_FOUND": "Subskrypcja już nie istnieje",
+			"SUBSCRIPTION_NOT_STARTED": "Subskrypcja się nie rozpoczęła",
+			"SUBSCRIPTION_PAUSED": "Subskrypcja jest wstrzymana",
+			"SUBSCRIPTION_PERIOD_SETTLED": "Okres jest już uregulowany",
+			"SUBSCRIPTION_RETRY_PENDING": "Następną próbę zaplanowano na później"
+		},
+		"DIALOG": {
+			"BACK": "Wróć",
+			"WORKING": "Zapisywanie",
+			"REASON": "Powód",
+			"REASON_OPTIONAL": "Powód (opcjonalnie)",
+			"REASON_REQUIRED": "Podaj powód",
+			"NOTE": "Notatka (opcjonalnie)",
+			"DAY_TOO_EARLY": "Wybierz późniejszy dzień",
+			"DAY_TOO_LATE": "Dzień nie może być w przyszłości"
+		},
+		"NOTICE": {
+			"OFF": "Subskrypcje są tu wyłączone.",
+			"PERMISSION": "Nie masz uprawnień, aby to zobaczyć.",
+			"NOT_FOUND": "Tutaj tego nie ma lub zostało usunięte.",
+			"FAILED": "Nie udało się tego załadować."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Ktoś w międzyczasie to zmienił. Sprawdź jeszcze raz, zanim przejdziesz dalej.",
+			"IN_PROGRESS": "Trwa już zmiana. Spróbuj ponownie za chwilę.",
+			"RUN_IN_PROGRESS": "Inny przebieg rozliczeń jeszcze trwa. Uruchom ten, gdy tamten się zakończy.",
+			"OTHER_CURRENCY": "Plan ma inną walutę niż subskrypcja.",
+			"CODE_IN_USE": "Kodu nie można zmienić, dopóki klienci mają ten plan.",
+			"CODE_TAKEN": "Inny plan ma już ten kod.",
+			"CURRENCY_IN_USE": "Waluty nie można zmienić, dopóki klienci mają ten plan.",
+			"HAS_SUBSCRIBERS": "Klienci nadal mają ten plan. Przenieś lub anuluj ich subskrypcje, zanim przestaniesz go oferować.",
+			"PLAN_NOT_OFFERED": "Ten plan nie jest już oferowany.",
+			"NO_ANSWER": "Nie było odpowiedzi, więc mogło to zostać zapisane. Sprawdź stronę, zanim spróbujesz ponownie.",
+			"NOT_SAVED": "To nie zostało zapisane.",
+			"NAME": "Podaj nazwę",
+			"CODE": "Podaj kod",
+			"CURRENCY": "Wybierz walutę",
+			"QUANTITY": "Podaj ilość większą od zera",
+			"WHOLE": "Podaj liczbę całkowitą",
+			"WHOLE_FROM_ONE": "Podaj liczbę całkowitą od 1",
+			"AMOUNT": "Podaj kwotę, najwyżej tyle miejsc po przecinku: {{ decimals }}",
+			"PERCENT": "Podaj procent od 0 do 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tagi",
 		"ADD_TAGS": "Dodaj znaczniki",

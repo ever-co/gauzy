@@ -4605,6 +4605,316 @@
 			"ERR_UPDATE_RECORD": "Niet mogelijk om Time off record bij te werken"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abonnementen",
+		"LOADING": "Laden",
+		"LIST": {
+			"EMPTY": "Nog geen abonnementen. Een abonnement verschijnt hier zodra een klant een plan krijgt.",
+			"UNNAMED": "Abonnement {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Elke status",
+			"ANY_PLAN": "Elk plan",
+			"ANY_CUSTOMER": "Elke klant",
+			"NO_MATCH": "Niets voldoet aan dit filter"
+		},
+		"PAGER": {
+			"LABEL": "Pagina’s",
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Niet begonnen",
+			"ACTIVE": "Actief",
+			"PAUSED": "Gepauzeerd",
+			"FAILED": "Betaling mislukt",
+			"CANCELED": "Geannuleerd",
+			"EXPIRED": "Verlopen"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Betaald",
+			"INVOICED": "Gefactureerd",
+			"PENDING": "Nog niet in rekening gebracht",
+			"FAILED": "Mislukt",
+			"WAIVED": "Kwijtgescholden",
+			"REFUNDED": "Terugbetaald"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Wacht",
+			"RUNNING": "Loopt",
+			"COMPLETED": "Voltooid",
+			"FAILED": "Mislukt",
+			"COMPENSATING": "Wordt teruggedraaid",
+			"COMPENSATED": "Teruggedraaid",
+			"CANCELED": "Geannuleerd"
+		},
+		"PERIOD": {
+			"DAILY": "Dag",
+			"WEEKLY": "Week",
+			"MONTHLY": "Maand",
+			"QUARTERLY": "Kwartaal",
+			"YEARLY": "Jaar"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Elke dag",
+				"MANY": "Elke {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Elke week",
+				"MANY": "Elke {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Elke maand",
+				"MANY": "Elke {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Elk kwartaal"
+			},
+			"YEARLY": {
+				"ONE": "Elk jaar",
+				"MANY": "Elke {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Eindigt op {{ date }}",
+			"RESUMES_ON": "Wordt hervat op {{ date }}",
+			"TRIAL_UNTIL": "Proefperiode tot {{ date }}",
+			"MOVES_TO": "Gaat op {{ date }} over naar {{ plan }}",
+			"RETRY_ON": "Volgende poging op {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Klant",
+			"PLAN": "Plan",
+			"STATE": "Status",
+			"QUANTITY": "Aantal",
+			"NEXT_BILL": "Volgende rekening",
+			"PERIODS_BILLED": "Afgehandelde rekeningen",
+			"CREATED_ON": "Aangemaakt op",
+			"CANCELED_ON": "Geannuleerd op",
+			"CURRENT_PERIOD": "Huidige periode",
+			"ITEM": "Artikel",
+			"UNIT_PRICE": "Prijs per stuk",
+			"PERIOD": "Factureringsperiode",
+			"AMOUNT": "Bedrag",
+			"DUE_ON": "Vervalt op",
+			"PAID_ON": "Betaald op",
+			"ATTEMPTS": "Pogingen",
+			"ACTIONS": "Acties",
+			"NAME": "Naam",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschrijving",
+			"SELLS": "Product",
+			"BILLS": "Facturering",
+			"INTERVAL": "Perioden per rekening",
+			"PERIODS_LIMIT": "Aantal rekeningen",
+			"TRIAL_DAYS": "Proefdagen",
+			"CURRENCY": "Valuta",
+			"SETUP_FEE": "Opstartkosten",
+			"DISCOUNT": "Korting",
+			"DISCOUNT_PERCENT": "Korting (%)",
+			"OFFERED": "Aangeboden",
+			"DUE_BY": "Aan de beurt op of vóór",
+			"DECISION": "Wat er gebeurt",
+			"STARTED_ON": "Begonnen",
+			"BILLED": "Gefactureerd",
+			"LEFT_OUT": "Overgeslagen",
+			"FAILED": "Mislukt"
+		},
+		"DETAIL": {
+			"ALL": "Alle abonnementen",
+			"LINES": "Regels",
+			"LINE": "Regel {{ number }}",
+			"NO_LINES": "Geen regels, dus er valt niets in rekening te brengen.",
+			"HISTORY": "Factureringsgeschiedenis",
+			"NO_HISTORY": "Er is nog niets in rekening gebracht.",
+			"ONLY_MONTH": "Alleen {{ month }}",
+			"ALL_MONTHS": "Alle maanden tonen"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Rekeningen van de laatste 36 maanden",
+			"LEGEND": "Wat de vakjes betekenen",
+			"NOTHING": "geen rekening"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activeren",
+				"TITLE": "Abonnement activeren",
+				"MESSAGE": "Het begint nu. Een factureringsronde brengt het in rekening zodra het aan de beurt is.",
+				"DONE": "Het abonnement is actief."
+			},
+			"PAUSE": {
+				"BUTTON": "Pauzeren",
+				"TITLE": "Abonnement pauzeren",
+				"MESSAGE": "Tijdens de pauze wordt niets in rekening gebracht.",
+				"DAY": "Hervatten op (optioneel)",
+				"DONE": "Het abonnement is gepauzeerd."
+			},
+			"RESUME": {
+				"BUTTON": "Hervatten",
+				"TITLE": "Abonnement hervatten",
+				"MESSAGE": "Vanaf nu wordt het weer in rekening gebracht.",
+				"DONE": "Het abonnement is weer actief."
+			},
+			"CANCEL": {
+				"BUTTON": "Annuleren",
+				"CONFIRM": "Abonnement annuleren",
+				"TITLE": "Abonnement annuleren",
+				"MESSAGE": "Na het einde wordt de klant niets meer in rekening gebracht.",
+				"WHEN": "Wanneer het eindigt",
+				"AT_PERIOD_END": "Als de huidige periode voorbij is ({{ date }})",
+				"NOW": "Nu",
+				"DONE": "De annulering is opgeslagen."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Annulering intrekken",
+				"TITLE": "Annulering intrekken",
+				"MESSAGE": "Het abonnement loopt door na {{ date }} en wordt zoals voorheen in rekening gebracht.",
+				"DONE": "De annulering is ingetrokken."
+			},
+			"EXPIRE": {
+				"BUTTON": "Beëindigen",
+				"TITLE": "Abonnement beëindigen",
+				"MESSAGE": "Het eindigt nu en kan niet opnieuw worden gestart.",
+				"DONE": "Het abonnement is beëindigd."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Plan wijzigen",
+				"TITLE": "Plan wijzigen",
+				"PLAN": "Nieuw plan",
+				"PLAN_REQUIRED": "Kies een plan",
+				"NONE": "Er is geen ander plan in {{ currency }} om naar over te gaan.",
+				"WHEN": "Wanneer het plan wijzigt",
+				"IMMEDIATE": "Nu, met verrekening van de rest van deze periode",
+				"NEXT_PERIOD": "Als de volgende periode begint",
+				"CHARGED": "Het plan is gewijzigd. Voor de rest van deze periode wordt {{ amount }} in rekening gebracht.",
+				"DEFERRED": "Het plan is gewijzigd. {{ amount }} gaat van de volgende rekening af.",
+				"WAIVED": "Het plan is gewijzigd. Voor de rest van deze periode wordt niets in rekening gebracht.",
+				"SCHEDULED": "Het plan wijzigt op {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Als betaald markeren",
+				"TITLE": "Periode als betaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is ontvangen. Er wordt geen geld van de klant afgeschreven.",
+				"DAY": "Betaald op",
+				"DONE": "De periode is als betaald gemarkeerd."
+			},
+			"WAIVE": {
+				"BUTTON": "Kwijtschelden",
+				"TITLE": "Rekening kwijtschelden",
+				"MESSAGE": "De klant hoeft {{ amount }} voor {{ period }} niet te betalen.",
+				"DONE": "De rekening is kwijtgescholden."
+			},
+			"REFUND": {
+				"BUTTON": "Als terugbetaald markeren",
+				"TITLE": "Periode als terugbetaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is teruggegeven. Het geld zelf wordt niet van hieruit overgemaakt.",
+				"DONE": "De periode is als terugbetaald gemarkeerd."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plannen",
+			"ALL": "Alle plannen",
+			"NEW": "Nieuw plan",
+			"EDIT": "Plan bewerken",
+			"EMPTY": "Nog geen plannen. Klanten nemen een abonnement op een plan, dus maak er eerst een aan.",
+			"ANY": "Alle plannen",
+			"OFFERED": "Aangeboden",
+			"NOT_OFFERED": "Niet aangeboden",
+			"CODE_HINT": "Een eigen korte naam, bijvoorbeeld voor rapporten. Die kan niet veranderen zolang klanten dit plan hebben.",
+			"SELLS_HINT": "Het product of de variant waarvoor de klant betaalt. Laat dit leeg voor een plan dat geen product verkoopt.",
+			"SELLS_HIDDEN": "Om een product te kiezen hebt u toestemming nodig om de voorraad te bekijken.",
+			"TIMING": "Facturering",
+			"PERIODS_LIMIT_HINT": "Hoeveel rekeningen er in totaal zijn. Laat dit leeg voor een plan zonder einde.",
+			"PRICE": "Prijs",
+			"SETUP_FEE_HINT": "Eenmalig in rekening gebracht, met de eerste rekening.",
+			"DISCOUNT_HINT": "Gaat van elke rekening af.",
+			"OFFER": "Dit plan aan klanten aanbieden"
+		},
+		"RUNS": {
+			"TITLE": "Factureringsrondes",
+			"NEW": "Nieuwe factureringsronde",
+			"HINT": "Een ronde brengt elk abonnement in rekening dat aan de beurt is. Bekijk eerst wat de ronde zou doen en start die daarna.",
+			"PREVIEW": "Voorbeeld",
+			"PREVIEW_OF": "Aan de beurt op of vóór {{ date }}",
+			"SUMMARY": "Abonnementen in de ronde: {{ count }}. Zouden mislukken: {{ failures }}. Totaal: {{ totals }}.",
+			"RESUMES": "De pauze eindigt met de ronde",
+			"NOTHING_TO_DO": "Hier kan nu niets in rekening worden gebracht.",
+			"NOTHING_DUE": "Er is geen abonnement aan de beurt.",
+			"MORE": "Alleen de eerste {{ count }} worden getoond. Start voor de rest nog een ronde.",
+			"START": {
+				"BUTTON": "Ronde starten",
+				"TITLE": "Factureringsronde starten"
+			},
+			"STARTED": "De ronde is gestart. Het is de eerste in de lijst hieronder.",
+			"STARTED_UNSEEN": "De ronde is gestart. Bij de abonnementen ziet u wat er in rekening is gebracht.",
+			"HISTORY": "Eerdere rondes",
+			"HISTORY_HIDDEN": "Om eerdere rondes en de voortgang van een ronde te zien, hebt u toestemming nodig om bewerkingen te bekijken.",
+			"NONE": "Nog geen factureringsrondes.",
+			"PROGRESS": "{{ done }} van {{ total }}",
+			"SHOW_FAILURES": "Fouten tonen",
+			"HIDE_FAILURES": "Fouten verbergen",
+			"OFF": "Terugkerende facturering is hier uitgeschakeld, of u mag niet factureren."
+		},
+		"DECISION": {
+			"BILL": "Wordt in rekening gebracht",
+			"CANCEL": "Wordt geannuleerd",
+			"EXPIRE": "Verloopt",
+			"HOLD": "Wacht",
+			"SKIP": "Overgeslagen",
+			"REFUSE": "Kan niet in rekening worden gebracht",
+			"FAIL": "Zou mislukken"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Alle perioden van het plan zijn in rekening gebracht",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Geannuleerd per het einde van de periode",
+			"SUBSCRIPTION_ENDED": "Het abonnement is geëindigd",
+			"SUBSCRIPTION_INVOICE_OPEN": "Er staat nog een eerdere factuur open",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "Het abonnement heeft geen regels om in rekening te brengen",
+			"SUBSCRIPTION_NOT_DUE": "Nog niet aan de beurt",
+			"SUBSCRIPTION_NOT_FOUND": "Het abonnement bestaat niet meer",
+			"SUBSCRIPTION_NOT_STARTED": "Het abonnement is niet begonnen",
+			"SUBSCRIPTION_PAUSED": "Het abonnement is gepauzeerd",
+			"SUBSCRIPTION_PERIOD_SETTLED": "De periode is al vereffend",
+			"SUBSCRIPTION_RETRY_PENDING": "De volgende poging staat gepland voor later"
+		},
+		"DIALOG": {
+			"BACK": "Terug",
+			"WORKING": "Opslaan",
+			"REASON": "Reden",
+			"REASON_OPTIONAL": "Reden (optioneel)",
+			"REASON_REQUIRED": "Vul een reden in",
+			"NOTE": "Notitie (optioneel)",
+			"DAY_TOO_EARLY": "Kies een latere dag",
+			"DAY_TOO_LATE": "De dag mag niet in de toekomst liggen"
+		},
+		"NOTICE": {
+			"OFF": "Abonnementen zijn hier uitgeschakeld.",
+			"PERMISSION": "U hebt geen toestemming om dit te zien.",
+			"NOT_FOUND": "Dit bestaat hier niet, of het is verwijderd.",
+			"FAILED": "Dit kon niet worden geladen."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft dit ondertussen gewijzigd. Bekijk het opnieuw voordat u verdergaat.",
+			"IN_PROGRESS": "Hier wordt op dit moment aan gewerkt. Probeer het zo meteen opnieuw.",
+			"RUN_IN_PROGRESS": "Er loopt nog een andere factureringsronde. Start deze als die klaar is.",
+			"OTHER_CURRENCY": "Het plan heeft een andere valuta dan het abonnement.",
+			"CODE_IN_USE": "De code kan niet veranderen zolang klanten dit plan hebben.",
+			"CODE_TAKEN": "Een ander plan heeft deze code al.",
+			"CURRENCY_IN_USE": "De valuta kan niet veranderen zolang klanten dit plan hebben.",
+			"HAS_SUBSCRIBERS": "Er zijn nog klanten met dit plan. Zet hun abonnementen over of annuleer ze voordat u het niet meer aanbiedt.",
+			"PLAN_NOT_OFFERED": "Dit plan wordt niet meer aangeboden.",
+			"NO_ANSWER": "Er kwam geen antwoord, dus misschien is het opgeslagen. Bekijk de pagina voordat u het opnieuw probeert.",
+			"NOT_SAVED": "Dit is niet opgeslagen.",
+			"NAME": "Vul een naam in",
+			"CODE": "Vul een code in",
+			"CURRENCY": "Kies een valuta",
+			"QUANTITY": "Vul een aantal groter dan nul in",
+			"WHOLE": "Vul een geheel getal in",
+			"WHOLE_FROM_ONE": "Vul een geheel getal vanaf 1 in",
+			"AMOUNT": "Vul een bedrag met maximaal {{ decimals }} decimalen in",
+			"PERCENT": "Vul een percentage van 0 tot 100 in"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Voeg tags toe",
