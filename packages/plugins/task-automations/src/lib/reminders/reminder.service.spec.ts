@@ -562,7 +562,8 @@ describe('reminders', () => {
 
 		it('reminds nobody outside their organization, also of a record they may edit', async () => {
 			const recordId = await addProbe(dataSource, ada);
-			const stranger = await addPerson(dataSource, await addOrganization(dataSource));
+			const { organizationId } = await addOrganization(dataSource);
+			const stranger = await addPerson(dataSource, { tenantId: ada.tenantId, organizationId });
 			requestOf(ada, [VIEW_PROBES, EDIT_PROBES]);
 
 			const forStranger = service.create(callerOf(ada), {
