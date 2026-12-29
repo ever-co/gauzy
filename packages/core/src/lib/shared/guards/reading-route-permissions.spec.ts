@@ -36,6 +36,14 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// EmbedSiteGrantController: the caller's own site grants, without tokens. With an organizationId it answers every
 	// member's, and then asks for ALL_ORG_EDIT (embed-site-grant.service.ts listGrants)
 	'EmbedSiteGrantController.grants',
+	// PerformanceSetupController (performance-reviews plugin): the focus areas, criteria and rating scales that forms,
+	// goals and reviews show to every member. PerformanceScopeService refuses an organization the caller is not in
+	'PerformanceSetupController.getCriterion',
+	'PerformanceSetupController.getFocusArea',
+	'PerformanceSetupController.getScale',
+	'PerformanceSetupController.listCriteria',
+	'PerformanceSetupController.listFocusAreas',
+	'PerformanceSetupController.listScales',
 	// BillingController: whether this deployment sells plans, and in live or test mode. Nothing of a tenant's
 	'BillingController.config',
 	// WakatimeController (integration-wakatime plugin): own heartbeats: WakatimeService sums the heartbeats of the
