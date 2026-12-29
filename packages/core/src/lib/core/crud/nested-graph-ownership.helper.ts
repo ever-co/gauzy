@@ -126,6 +126,50 @@ export async function assertGraphNotForeign(
 }
 
 /**
+ * Whether a payload names a stored row in one of the lists that are saved along with it, at any depth.
+ *
+ * Saving moves such a row to the new parent and writes the fields sent with it, so it takes what an edit takes.
+ *
+ * @param manager - The TypeORM entity manager used for the lookup.
+ * @param metadata - The metadata of the payload's entity.
+ * @param payload - The request data, before it is saved.
+ */
+export async function namesStoredChildRow(
+	manager: EntityManager,
+	metadata: EntityMetadata,
+	payload: unknown
+): Promise<boolean> {
+	let level: IGraphNode[] = isObject(payload) ? [{ metadata, entity: payload, depth: 0 }] : [];
+
+	while (level.length) {
+		const next: IGraphNode[] = [];
+
+		for (const [relation, refs] of collectReferences(level)) {
+			const isSavedList = relation.isOneToMany && cascadesInto(relation);
+			const target = relation.inverseEntityMetadata;
+			if (!isSavedList || !isTenantScoped(target)) {
+				continue;
+			}
+
+			const rows = await loadStoredRows(manager, relation, refs);
+			if (rows.size > 0) {
+				return true;
+			}
+
+			for (const { value, node } of refs) {
+				if (isObject(value) && node.depth < GRAPH_CHECK_MAX_DEPTH) {
+					next.push({ metadata: target, entity: value, depth: node.depth + 1 });
+				}
+			}
+		}
+
+		level = next;
+	}
+
+	return false;
+}
+
+/**
  * Checks every reference carried by ONE relation (one batched lookup) and returns the nodes the next
  * level has to walk.
  *

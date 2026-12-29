@@ -21,7 +21,7 @@ import { RequestContext } from '../context';
 import { TenantBaseEntity } from '../entities/internal';
 import { CrudService } from './crud.service';
 import { assertCriteriaHasPredicate } from './criteria.helper';
-import { assertGraphNotForeign } from './nested-graph-ownership.helper';
+import { assertGraphNotForeign, namesStoredChildRow } from './nested-graph-ownership.helper';
 import {
 	IMikroOrmScopeColumn,
 	readMikroOrmScopeColumn,
@@ -1018,6 +1018,30 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 		}
 		if (await this.isStoredRow(id)) {
 			throw new ForbiddenException('The record exists already, and changing it takes the permission to edit it');
+		}
+	}
+
+	/**
+	 * The same question for the lists a create saves along with its record (the sprint links of a task, the
+	 * settings of an integration): see {@link assertMayChangeNamedRow}.
+	 *
+	 * @param entity The create payload.
+	 * @param editPermissions The permissions of the edit route; holding one of them is enough.
+	 * @throws ForbiddenException when a list names a stored row and the caller holds none of them.
+	 */
+	public async assertMayChangeNamedChildren(entity: unknown, editPermissions: PermissionsEnum[]): Promise<void> {
+		if (!RequestContext.currentUser()) {
+			return;
+		}
+		const mayEdit = editPermissions.some((permission) => RequestContext.hasPermission(permission));
+		if (mayEdit) {
+			return;
+		}
+		const { manager, metadata } = this.typeOrmRepository;
+		if (await namesStoredChildRow(manager, metadata, entity)) {
+			throw new ForbiddenException(
+				'A listed record exists already, and changing it takes the permission to edit it'
+			);
 		}
 	}
 
