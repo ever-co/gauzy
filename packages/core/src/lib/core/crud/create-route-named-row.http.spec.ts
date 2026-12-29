@@ -22,6 +22,8 @@ import { BroadcastController } from '../../broadcast/broadcast.controller';
 import { BroadcastService } from '../../broadcast/broadcast.service';
 import { EmployeeAvailabilityController } from '../../employee-availability/employee-availability.controller';
 import { EmployeeAvailabilityService } from '../../employee-availability/employee-availability.service';
+import { EquipmentSharingPolicyController } from '../../equipment-sharing-policy/equipment-sharing-policy.controller';
+import { EquipmentSharingPolicyService } from '../../equipment-sharing-policy/equipment-sharing-policy.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -86,6 +88,14 @@ const ROUTES: ICreateRoute[] = [
 			{ dayOfWeek: 1, organizationId: ORGANIZATION_ID },
 			{ id, dayOfWeek: 2, organizationId: ORGANIZATION_ID }
 		]
+	},
+	{
+		path: '/equipment-sharing-policy',
+		controller: EquipmentSharingPolicyController,
+		services: [EquipmentSharingPolicyService],
+		add: PermissionsEnum.EQUIPMENT_SHARING_POLICY_ADD,
+		edit: [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.EQUIPMENT_SHARING_POLICY_EDIT],
+		body: (id) => ({ id, name: 'Laptops', organizationId: ORGANIZATION_ID })
 	}
 ];
 
