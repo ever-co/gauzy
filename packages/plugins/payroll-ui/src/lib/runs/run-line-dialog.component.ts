@@ -7,7 +7,7 @@ import {
 	inject,
 	Injector,
 	OnInit,
-	Signal,
+	type Signal,
 	signal
 } from '@angular/core';
 import {
