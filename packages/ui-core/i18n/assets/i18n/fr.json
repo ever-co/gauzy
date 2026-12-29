@@ -5759,7 +5759,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Mot de passe actuel",
 			"REQUIRED": "Saisissez votre mot de passe actuel pour enregistrer cette modification. Si vous l’avez oublié ou n’en avez jamais reçu, déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion.",
-			"INVALID": "Ce n’est pas votre mot de passe actuel : réessayez, ou déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion."
+			"INVALID": "Ce n’est pas votre mot de passe actuel : réessayez, ou déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion.",
+			"REQUIRED_OR_CODE": "Saisissez votre mot de passe actuel pour enregistrer cette modification.",
+			"INVALID_OR_CODE": "Ce n’est pas votre mot de passe actuel. Rien n’a été modifié.",
+			"USE_CODE": "Utiliser plutôt un code envoyé par e-mail",
+			"USE_PASSWORD": "Utiliser plutôt votre mot de passe",
+			"CODE_LABEL": "Code reçu par e-mail",
+			"CODE_REQUIRED": "Pour enregistrer cette modification, envoyez un code à votre adresse e-mail actuelle et saisissez-le ici.",
+			"CODE_INVALID": "Ce code est incorrect ou a expiré. Rien n’a été modifié.",
+			"CODE_GOES_TO": "Le code est envoyé à {{ email }}.",
+			"CODE_SENT": "Code envoyé à {{ email }}. Il peut mettre une minute à arriver.",
+			"CODE_NOT_SENT": "Le code n’a pas pu être envoyé. Réessayez.",
+			"CODE_TOO_OFTEN": "Trop de codes ont été demandés. Attendez une minute, puis réessayez.",
+			"SEND_CODE": "Envoyer le code",
+			"SEND_CODE_AGAIN": "Envoyer un nouveau code"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "L'email est requis !",

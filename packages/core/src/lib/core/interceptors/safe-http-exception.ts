@@ -54,7 +54,11 @@ export function toSafeHttpException(error: unknown): HttpException {
 		// BadRequestException — so every failed database write skipped the scrub below and answered
 		// with the driver's `query`, `parameters` and `driverError`. `sanitizeErrorBody` preserves
 		// arrays, so the validation contract survives the sanitization it was carved out of.
-		return new BadRequestException(sanitizeErrorBody(response) as Record<string, unknown>);
+		const safe = sanitizeErrorBody(response) as Record<string, unknown>;
+		if (hasNothingToScrub(response, safe)) {
+			return error;
+		}
+		return new BadRequestException(safe);
 	}
 	if (error instanceof HttpException) {
 		const response = error.getResponse();
@@ -66,8 +70,7 @@ export function toSafeHttpException(error: unknown): HttpException {
 			return new HttpException(describeDatabaseError(response), error.getStatus());
 		}
 		const safe = sanitizeErrorBody(response) as Record<string, unknown>;
-		// Nothing to scrub (the common case) → the ORIGINAL instance, subclass and all.
-		if (JSON.stringify(safe) === JSON.stringify(response)) {
+		if (hasNothingToScrub(response, safe)) {
 			return error;
 		}
 		return new HttpException(safe, error.getStatus());
@@ -76,6 +79,11 @@ export function toSafeHttpException(error: unknown): HttpException {
 	const status = isHttpErrorStatus(candidate) ? candidate : HttpStatus.INTERNAL_SERVER_ERROR;
 	const message = (error as { message?: unknown } | null | undefined)?.message;
 	return new HttpException(typeof message === 'string' && message ? message : 'Internal server error', status);
+}
+
+/** The common case: the exception is then handed on as the ORIGINAL instance, subclass and all. */
+function hasNothingToScrub(response: object, safe: Record<string, unknown>): boolean {
+	return JSON.stringify(safe) === JSON.stringify(response);
 }
 
 /**

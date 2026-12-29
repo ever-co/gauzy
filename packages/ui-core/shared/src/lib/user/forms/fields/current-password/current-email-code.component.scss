@@ -1,0 +1,29 @@
+.email-code__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  // Wide enough for a whole code: on a phone the button goes on a line of its own.
+  input {
+    flex: 1 1 9rem;
+    min-width: 9rem;
+  }
+
+  button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.email-code__delivery {
+  margin: 0 0 0.5rem;
+  min-height: 1.125rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--text-hint-color);
+  overflow-wrap: anywhere;
+}
+
+.email-code__delivery--failed {
+  color: var(--text-danger-color);
+}

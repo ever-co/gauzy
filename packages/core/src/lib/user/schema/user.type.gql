@@ -269,6 +269,8 @@ input UpdateUserInput {
 	hash: String
 	"The caller's password, to change their own password or address."
 	currentPassword: String
+	"The sign-in code e-mailed to the caller's current address. It confirms the same change without the password."
+	currentEmailCode: String
 	defaultOrganizationId: ID
 	defaultTeamId: ID
 	lastOrganizationId: ID

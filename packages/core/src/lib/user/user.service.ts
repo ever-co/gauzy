@@ -31,6 +31,7 @@ import * as moment from 'moment';
 import {
 	ComponentLayoutStyleEnum,
 	CurrentPasswordErrorCode,
+	IAccountChangeProof,
 	EmployeeKindEnum,
 	ID,
 	IEmployee,
@@ -83,7 +84,7 @@ import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
 import { LoginAttemptScope, LoginAttemptService } from '../auth/login-attempt.service';
 import { awaitingOwnerToken, holdsProvenAddress } from '../auth/proven-address';
 import { accountsOfAddress } from '../auth/same-address';
-import { CurrentPasswordException, accountChangeRequiresPassword } from './current-password';
+import { CurrentPasswordException, accountChangeRequiresPassword, isAccountChangeChecked } from './current-password';
 import {
 	detachEmployeeReferences,
 	detachUserReferences,
@@ -622,26 +623,41 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
-	 * Checks the current password of a person who changes the password or the address of their own account: an open
-	 * session alone (a computer left unlocked, a copied token) does not say it is them. A wrong password counts with the
-	 * failed sign-ins of the address, so this is not a second place to guess it.
+	 * Checks that a person who changes the password or the address of their own account is its owner: an open session
+	 * alone (a computer left unlocked, a copied token) does not say it is them. They state their current password, or the
+	 * sign-in code e-mailed to their current address, which is spent here. A wrong one counts with the failed sign-ins of
+	 * the address, so this is not a second place to guess it.
 	 *
 	 * @param user - The caller's own account, as stored.
 	 * @param currentPassword - The password they stated, if any.
+	 * @param currentEmailCode - The e-mailed code they stated, if any. Read only when no password can be checked.
 	 * @throws CurrentPasswordException when it is wrong, or missing where the deployment asks for it.
 	 */
-	async assertCurrentPassword(user: IUser, currentPassword: string | null | undefined): Promise<void> {
-		// An account opened with a provider or an e-mailed code has none to state
-		if (!user.hash) {
+	async assertCurrentPassword(
+		user: IUser,
+		currentPassword: string | null | undefined,
+		currentEmailCode?: string | null
+	): Promise<void> {
+		// An account opened with a provider or an e-mailed code has no password to state
+		const hasPassword = !!user.hash;
+		if (hasPassword && currentPassword) {
+			await this.checkCurrentPassword(user, currentPassword);
 			return;
 		}
-		if (!currentPassword) {
-			if (accountChangeRequiresPassword()) {
-				throw new CurrentPasswordException(CurrentPasswordErrorCode.REQUIRED);
-			}
+		if (currentEmailCode) {
+			await this.checkCurrentEmailCode(user, currentEmailCode);
 			return;
 		}
+		if (!accountChangeRequiresPassword()) {
+			return;
+		}
+		if (hasPassword) {
+			throw new CurrentPasswordException(CurrentPasswordErrorCode.REQUIRED);
+		}
+		throw new CurrentPasswordException(CurrentPasswordErrorCode.EMAIL_CODE_REQUIRED);
+	}
 
+	private async checkCurrentPassword(user: IUser, currentPassword: string): Promise<void> {
 		const attempt = await this._loginAttemptService?.begin(LoginAttemptScope.PASSWORD, user.email);
 		let isRight: boolean;
 		try {
@@ -658,19 +674,37 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
+	 * Checks a sign-in code e-mailed to the address the account has now, and spends it.
+	 */
+	private async checkCurrentEmailCode(user: IUser, currentEmailCode: string): Promise<void> {
+		const attempt = await this._loginAttemptService?.begin(LoginAttemptScope.MAGIC_CODE, user.email);
+		let isClaimed: boolean;
+		try {
+			isClaimed = await this.claimSignInCode(user.id, user.email, currentEmailCode);
+		} catch (error) {
+			await attempt?.release();
+			throw error;
+		}
+		if (!isClaimed) {
+			await attempt?.fail();
+			throw new CurrentPasswordException(CurrentPasswordErrorCode.EMAIL_CODE_INVALID);
+		}
+		await attempt?.succeed();
+	}
+
+	/**
 	 * Applies {@link assertCurrentPassword} to a profile update that changes the caller's own password or address.
 	 */
-	private async assertCurrentPasswordFor(id: ID | number, entity: User, currentPassword?: string): Promise<void> {
+	private async assertCurrentPasswordFor(id: ID | number, entity: User, proof: IAccountChangeProof): Promise<void> {
 		const isOwnAccount = String(RequestContext.currentUserId()) === String(id);
-		const mayApply = !!currentPassword || accountChangeRequiresPassword();
-		if (!isOwnAccount || !mayApply) {
+		if (!isOwnAccount || !isAccountChangeChecked(proof)) {
 			return;
 		}
 
 		const user = await this.findOneByIdString(id as ID);
 		const changesPassword = entity['hash'] !== undefined;
 		if (changesPassword || isEmailAddressChange(user.email, entity.email)) {
-			await this.assertCurrentPassword(user, currentPassword);
+			await this.assertCurrentPassword(user, proof.currentPassword, proof.currentEmailCode);
 		}
 	}
 
@@ -681,10 +715,16 @@ export class UserService extends TenantAwareCrudService<User> {
 	 * @param id - The ID of the user to update.
 	 * @param entity - The user entity with updated data.
 	 * @param currentPassword - The caller's current password, for a change of their own password or address.
+	 * @param currentEmailCode - The sign-in code e-mailed to their current address, which confirms it as well.
 	 * @returns The updated user entity.
 	 * @throws ForbiddenException if the user lacks the required permissions or attempts unauthorized updates.
 	 */
-	async updateProfile(id: ID | number, entity: User, currentPassword?: string): Promise<IUser> {
+	async updateProfile(
+		id: ID | number,
+		entity: User,
+		currentPassword?: string,
+		currentEmailCode?: string
+	): Promise<IUser> {
 		// The path id is authoritative. Every check below authorizes THIS id, and save() persists the
 		// entity's id — a body `id` (the update DTO is not whitelisted) must never re-point the write to
 		// another user (e.g. overwrite the SUPER_ADMIN's password hash from a PROFILE_EDIT account).
@@ -713,7 +753,7 @@ export class UserService extends TenantAwareCrudService<User> {
 		normalizeRolePayload(entity);
 
 		// Also before the `try`: the client reads from the 400 which password to ask for
-		await this.assertCurrentPasswordFor(id, entity, currentPassword);
+		await this.assertCurrentPasswordFor(id, entity, { currentPassword, currentEmailCode });
 
 		let user: IUser;
 
@@ -1334,8 +1374,8 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
-	 * Spends the sign-in code of one user to confirm an action of theirs (signing out their other sessions), when it
-	 * matches and has not expired.
+	 * Spends the sign-in code of one user to confirm an action of theirs (signing out their other sessions, changing
+	 * their password or address), when it matches and has not expired.
 	 *
 	 * One conditional write checks and spends it, so two requests racing on one code cannot both pass: the code and its
 	 * expiry stay in the WHERE clause, and only the first request matches the row. The same code, which the sign-in code
