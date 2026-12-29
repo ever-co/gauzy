@@ -8,6 +8,7 @@ import {
 	IsInt,
 	IsNotEmpty,
 	IsNumber,
+	IsObject,
 	IsOptional,
 	IsString,
 	Max,
@@ -85,6 +86,7 @@ export class CreateRatingScaleDTO extends CreatePerformanceSetupRecordDTO implem
 	@IsArray()
 	@ArrayMinSize(PERFORMANCE_LIMITS.minScalePoints)
 	@ArrayMaxSize(PERFORMANCE_LIMITS.maxScalePoints)
+	@IsObject({ each: true })
 	@ValidateNested({ each: true })
 	@Type(() => RatingScalePointDTO)
 	readonly points!: RatingScalePointDTO[];
@@ -94,6 +96,7 @@ export class CreateRatingScaleDTO extends CreatePerformanceSetupRecordDTO implem
 	@ValidateIf(isStated)
 	@IsArray()
 	@ArrayMaxSize(PERFORMANCE_LIMITS.maxScalePoints)
+	@IsObject({ each: true })
 	@ValidateNested({ each: true })
 	@Type(() => RatingScaleBandDTO)
 	readonly bands?: RatingScaleBandDTO[];

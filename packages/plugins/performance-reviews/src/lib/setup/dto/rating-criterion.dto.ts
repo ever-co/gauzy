@@ -6,6 +6,7 @@ import {
 	IsEnum,
 	IsInt,
 	IsNotEmpty,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
@@ -62,6 +63,7 @@ export class CreateRatingCriterionDTO extends CreateDescribedSetupRecordDTO impl
 	@IsOptional()
 	@IsArray()
 	@ArrayMaxSize(PERFORMANCE_LIMITS.maxExamples)
+	@IsObject({ each: true })
 	@ValidateNested({ each: true })
 	@Type(() => RatingCriterionExampleDTO)
 	readonly examples?: RatingCriterionExampleDTO[] | null;

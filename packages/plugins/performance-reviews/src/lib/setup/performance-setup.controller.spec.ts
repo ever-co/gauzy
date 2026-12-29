@@ -207,10 +207,13 @@ describe('the setup routes', () => {
 		['criteria', { name: 'Results', kind: 'OTHER' }, 'an unknown kind'],
 		['criteria', { name: 'Results', examples: [{ point: 1 }] }, 'an example without a text'],
 		['criteria', { name: 'Results', examples: [{ point: 1.5, text: 'So so' }] }, 'an example for half a point'],
+		['criteria', { name: 'Results', examples: [[]] }, 'a list in place of an example'],
 		['scales', { name: 'Three' }, 'no points'],
 		['scales', { name: 'Two', points: POINTS.slice(0, 2) }, 'two points'],
 		['scales', { name: 'Three', points: [...POINTS.slice(0, 2), { value: 3 }] }, 'a point without a label'],
+		['scales', { name: 'Three', points: [[], ...POINTS.slice(1)] }, 'a list in place of a point'],
 		['scales', { name: 'Three', points: POINTS, bands: null }, 'bands that are none'],
+		['scales', { name: 'Three', points: POINTS, bands: [[], [], []] }, 'lists in place of bands'],
 		[
 			'scales',
 			{ name: 'Three', points: POINTS, bands: [{ min: 1, max: 'x', point: 1 }] },
