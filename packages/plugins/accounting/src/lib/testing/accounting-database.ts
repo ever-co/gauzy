@@ -69,7 +69,8 @@ export class AccountingDatabase {
 			await database.write('organization', { id: database.organizationId });
 		} catch (error) {
 			// Only what this attempt created: a table that was there before is not this fixture's to drop.
-			await database.disconnect(created);
+			// The first error is the one to report, whatever the clean-up meets.
+			await database.disconnect(created).catch(() => undefined);
 			throw error;
 		}
 		return database;
@@ -90,10 +91,13 @@ export class AccountingDatabase {
 			return;
 		}
 		const dependentFirst = [...created].reverse();
-		for (const table of dependentFirst) {
-			await this.dataSource.query(`DROP TABLE IF EXISTS ${this.quote(table)}`);
+		try {
+			for (const table of dependentFirst) {
+				await this.dataSource.query(`DROP TABLE IF EXISTS ${this.quote(table)}`);
+			}
+		} finally {
+			await this.dataSource.destroy();
 		}
-		await this.dataSource.destroy();
 	}
 
 	/** A second connection to the same database. */
