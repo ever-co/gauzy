@@ -30,6 +30,7 @@ import { RequestContext } from './../core/context';
 import { safeErrorMessage } from './../core/errors/database-error';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
 import { MultiORMEnum } from '../core/utils';
+import { createNewMikroOrmEntity } from '../core/crud/mikro-orm-insert.helper';
 import { ImportRecordUpdateOrCreateCommand } from './../export-import/import-record';
 import { RolePermission } from './role-permission.entity';
 import { Role } from '../role/role.entity';
@@ -542,7 +543,11 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const em = this.mikroOrmRepository.getEntityManager();
-				rolesPermissions.forEach((rp) => em.persist(rp));
+				for (const { roleId, permission, enabled, tenant } of rolesPermissions) {
+					const row = { roleId, permission, enabled, tenantId: tenant.id };
+					const options = { partial: true, managed: true };
+					em.persist(createNewMikroOrmEntity<RolePermission>(this.mikroOrmRepository, row, options));
+				}
 				await em.flush();
 				break;
 			}
