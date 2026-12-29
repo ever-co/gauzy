@@ -131,7 +131,7 @@ describe('InvoiceEditComponent, save and send email', () => {
 		page.smartTableSource.load([{ description: 'Design', price: 120, quantity: 1, totalValue: 120 }]);
 		page.total = 120;
 
-		return { page, dialog, closed, calls, stored, holders, invoices, toastr, router };
+		return { page, dialog, closed, calls, stored, holders, invoices, history, toastr, router };
 	}
 
 	it('stores the edited amounts before the email leaves', async () => {
@@ -265,5 +265,36 @@ describe('InvoiceEditComponent, save and send email', () => {
 		await sending;
 
 		expect(router.navigate).toHaveBeenCalledTimes(1);
+	});
+
+	it('sends a renumbered invoice again after its history could not be written the first time', async () => {
+		const { page, dialog, invoices, history, toastr } = openPage();
+		page.form.patchValue({ invoiceNumber: 8 });
+		history.add.mockRejectedValueOnce(new Error('No connection'));
+
+		const sending = page.sendViaEmail();
+		await settle();
+		await dialog.sendEmail();
+		expect(invoices.sendEmail).not.toHaveBeenCalled();
+
+		await dialog.sendEmail();
+		await sending;
+
+		expect(invoices.sendEmail).toHaveBeenCalledTimes(1);
+		expect(toastr.danger).not.toHaveBeenCalledWith('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
+	});
+
+	it('refuses a number another invoice took while the dialog was open', async () => {
+		const { page, dialog, holders, invoices, toastr } = openPage();
+		page.form.patchValue({ invoiceNumber: 8 });
+
+		void page.sendViaEmail();
+		await settle();
+		holders.set(8, 'invoice-2');
+		await dialog.sendEmail();
+
+		expect(toastr.danger).toHaveBeenCalledWith('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
+		expect(invoices.updateWithItems).not.toHaveBeenCalled();
+		expect(invoices.sendEmail).not.toHaveBeenCalled();
 	});
 });

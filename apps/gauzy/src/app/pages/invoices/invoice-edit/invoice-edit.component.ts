@@ -524,7 +524,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tenantId
 			});
 
-			if (invoice.items.length && +invoice.items[0].invoiceNumber !== +this.invoice.invoiceNumber) {
+			if (invoice.items.length && invoice.items[0].id !== this.invoice.id) {
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
 				return false;
 			}
@@ -693,7 +693,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tenantId
 			});
 
-			if (invoiceExists.items.length && +invoiceExists.items[0].invoiceNumber !== +this.invoice.invoiceNumber) {
+			if (invoiceExists.items.length && invoiceExists.items[0].id !== this.invoice.id) {
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
 				return;
 			}
