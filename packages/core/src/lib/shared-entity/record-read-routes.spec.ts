@@ -6,11 +6,13 @@ jest.mock('@gauzy/config', () => {
 
 import '../core/entities/internal';
 
-import { Controller, ForbiddenException, Get, NotFoundException } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, NotFoundException, Param, Req } from '@nestjs/common';
 import { DiscoveryModule, DiscoveryService } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { PermissionsEnum } from '@gauzy/contracts';
+import { BroadcastController } from '../broadcast/broadcast.controller';
+import { CandidateTechnologiesController } from '../candidate-technologies/candidate-technologies.controller';
 import { ContactController } from '../contact/contact.controller';
 import { RequestContext } from '../core/context';
 import { CrudController } from '../core/crud';
@@ -23,6 +25,7 @@ import { EmployeeSetting } from '../employee-setting/employee-setting.entity';
 import { EmployeeSettingService } from '../employee-setting/employee-setting.service';
 import { EquipmentSharingController } from '../equipment-sharing/equipment-sharing.controller';
 import { GoalTemplateController } from '../goal-template/goal-template.controller';
+import { KeyResultController } from '../keyresult/keyresult.controller';
 import { Permissions } from '../shared/decorators';
 import { RecordReadRoutes } from './record-read-routes';
 import { assertCallerMayShare } from './shared-entity.access';
@@ -39,16 +42,18 @@ const ENTITY_GRAPH_TIMEOUT = 180_000;
 describe('RecordReadRoutes', () => {
 	let permissions: Set<PermissionsEnum>;
 
-	const controllerOf = (metatype: { prototype: object }, type: string, service: object = {}) => ({
+	/** A controller as the application holds it: the real class, its services replaced. */
+	const controllerOf = (metatype: { prototype: object }, type: string, services: object = {}) => ({
 		metatype,
-		instance: {
+		instance: Object.assign(Object.create(metatype.prototype), {
 			crudService: {
 				typeOrmRepository: { metadata: { name: type } },
-				findOneByIdString: async (id: string) => ({ id }),
-				...service
-			}
-		}
+				findOneByIdString: async (id: string) => ({ id })
+			},
+			...services
+		})
 	});
+	const dealServices = { _dealService: { findOneByIdString: async (id: string) => ({ id }) } };
 	const routesOf = (...controllers: object[]) =>
 		new RecordReadRoutes({ getControllers: () => controllers } as unknown as DiscoveryService);
 
@@ -65,7 +70,7 @@ describe('RecordReadRoutes', () => {
 	it('asks for the permission of the route, of its class, or for none, as the permission guard does', async () => {
 		const routes = routesOf(
 			controllerOf(EquipmentSharingController, 'EquipmentSharing'),
-			controllerOf(DealController, 'Deal'),
+			controllerOf(DealController, 'Deal', dealServices),
 			controllerOf(GoalTemplateController, 'GoalTemplate'),
 			{ metatype: class {}, instance: {} },
 			{ metatype: null, instance: undefined }
@@ -82,15 +87,14 @@ describe('RecordReadRoutes', () => {
 		expect(await routes.mayOpen('Deal', 'record-1')).toBe(true);
 	});
 
-	it('is a no for a record the service refuses or does not find, and no answer when the read itself fails', async () => {
-		const failingWith = (error: Error) =>
-			routesOf(
-				controllerOf(GoalTemplateController, 'GoalTemplate', {
-					findOneByIdString: async () => {
-						throw error;
-					}
-				})
-			);
+	it('is a no for a record the page refuses or does not find, and no answer when the read itself fails', async () => {
+		const failingWith = (error: Error) => {
+			const findOneByIdString = async () => {
+				throw error;
+			};
+			const crudService = { typeOrmRepository: { metadata: { name: 'GoalTemplate' } }, findOneByIdString };
+			return routesOf(controllerOf(GoalTemplateController, 'GoalTemplate', { crudService }));
+		};
 
 		expect(await failingWith(new NotFoundException()).mayOpen('GoalTemplate', 'record-1')).toBe(false);
 		expect(await failingWith(new ForbiddenException()).mayOpen('GoalTemplate', 'record-1')).toBe(false);
@@ -99,12 +103,25 @@ describe('RecordReadRoutes', () => {
 		);
 	});
 
+	it('asks the page of a broadcast, which decides on its audience', async () => {
+		permissions.add(PermissionsEnum.BROADCAST_READ);
+		const broadcastService = {
+			findOneById: async (id: string) => {
+				if (id !== 'to-everyone') {
+					throw new ForbiddenException();
+				}
+				return { id };
+			}
+		};
+		const routes = routesOf(controllerOf(BroadcastController, 'Broadcast', { broadcastService }));
+
+		expect(await routes.mayOpen('Broadcast', 'to-everyone')).toBe(true);
+		expect(await routes.mayOpen('Broadcast', 'to-another-team')).toBe(false);
+	});
+
 	it('opens a contact the way its page does, own address included', async () => {
-		const routes = routesOf(
-			controllerOf(ContactController, 'Contact', {
-				findReadableById: async (id: string) => (id === 'own-contact' ? { id } : null)
-			})
-		);
+		const contactService = { findReadableById: async (id: string) => (id === 'own-contact' ? { id } : null) };
+		const routes = routesOf(controllerOf(ContactController, 'Contact', { contactService }));
 		expect(await routes.mayOpen('Contact', 'own-contact')).toBe(false);
 
 		permissions.add(PermissionsEnum.PROFILE_EDIT);
@@ -112,8 +129,36 @@ describe('RecordReadRoutes', () => {
 		expect(await routes.mayOpen('Contact', 'hidden-contact')).toBe(false);
 	});
 
+	it('asks for the role of a page that a role opens', async () => {
+		const hasRoles = jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(false);
+		const routes = routesOf(controllerOf(CandidateTechnologiesController, 'CandidateTechnologies'));
+
+		expect(await routes.mayOpen('CandidateTechnologies', 'record-1')).toBe(false);
+		hasRoles.mockReturnValue(true);
+		expect(await routes.mayOpen('CandidateTechnologies', 'record-1')).toBe(true);
+	});
+
+	it('reads the record itself where the page answers with a list', async () => {
+		const keyResultService = { findAll: async () => ({ items: [], total: 0 }) };
+		const routes = routesOf(controllerOf(KeyResultController, 'KeyResult', { keyResultService }));
+
+		expect(await routes.mayOpen('KeyResult', 'record-1')).toBe(true);
+	});
+
+	it('does not ask a page that takes the caller’s limits from the request', async () => {
+		@Controller('payouts')
+		class PayoutController extends CrudController<any> {
+			@Get(':id')
+			override async findById(@Req() _request: any, @Param('id') id: any): Promise<any> {
+				return { id };
+			}
+		}
+
+		expect(await routesOf(controllerOf(PayoutController, 'Payout')).mayOpen('Payout', 'record-1')).toBeUndefined();
+	});
+
 	it('lets a type two controllers open be opened through either', async () => {
-		const gated = controllerOf(DealController, 'Shared');
+		const gated = controllerOf(DealController, 'Shared', dealServices);
 		const open = controllerOf(GoalTemplateController, 'Shared');
 
 		expect(await routesOf(gated, open).mayOpen('Shared', 'record-1')).toBe(true);
@@ -124,13 +169,16 @@ describe('RecordReadRoutes', () => {
 		@Controller('notes')
 		class NoteController extends CrudController<any> {
 			constructor() {
-				super(controllerOf(class {}, 'Note').instance.crudService as any);
+				super({
+					typeOrmRepository: { metadata: { name: 'Note' } },
+					findOneByIdString: async (id: string) => ({ id })
+				} as any);
 			}
 
 			@Permissions(PermissionsEnum.ORG_TASK_VIEW)
 			@Get(':id')
-			override async findById(): Promise<any> {
-				return {};
+			override async findById(@Param('id') id: any): Promise<any> {
+				return { id };
 			}
 		}
 		const app = await Test.createTestingModule({
