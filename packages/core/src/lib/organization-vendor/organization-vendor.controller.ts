@@ -6,16 +6,19 @@ import {
 	HttpCode,
 	HttpStatus,
 	Param,
+	Post,
 	Put,
 	Query,
 	UseGuards,
 	UsePipes
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { DeepPartial } from 'typeorm';
 import { ID, IOrganizationVendor, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import { CrudController, BaseQueryDTO } from './../core/crud';
 import { OrganizationVendorService } from './organization-vendor.service';
 import { OrganizationVendor } from './organization-vendor.entity';
+import { VENDOR_CREATE_PERMISSIONS } from './vendor-create-permissions';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { Permissions } from './../shared/decorators';
 import { AbstractValidationPipe, ParseJsonPipe, UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
@@ -61,6 +64,31 @@ export class OrganizationVendorController extends CrudController<OrganizationVen
 	@UseValidationPipe({ transform: true })
 	async pagination(@Query() filter: BaseQueryDTO<OrganizationVendor>): Promise<IPagination<IOrganizationVendor>> {
 		return this.organizationVendorService.pagination(filter);
+	}
+
+	/**
+	 * CREATE organization vendor
+	 *
+	 * The expense form adds a vendor while an expense is written, so whoever may write expenses may add one.
+	 *
+	 * @param entity
+	 * @returns
+	 */
+	@ApiOperation({ summary: 'Create new record' })
+	@ApiResponse({
+		status: HttpStatus.CREATED,
+		description: 'Record created successfully'
+	})
+	@ApiResponse({
+		status: HttpStatus.BAD_REQUEST,
+		description: 'Invalid input provided'
+	})
+	@HttpCode(HttpStatus.CREATED)
+	@UseGuards(PermissionGuard)
+	@Permissions(...VENDOR_CREATE_PERMISSIONS)
+	@Post()
+	async create(@Body() entity: DeepPartial<OrganizationVendor>): Promise<OrganizationVendor> {
+		return this.organizationVendorService.create(entity);
 	}
 
 	/**

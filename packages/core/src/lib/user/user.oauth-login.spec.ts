@@ -74,6 +74,27 @@ describe('UserService.findOAuthLoginUser — never an unproven self-registration
 	});
 });
 
+describe('UserService, a provider address the database takes for another one', () => {
+	const LOOK_ALIKE = 'newhire@côrp.example';
+
+	// As MySQL answers with its usual collations: `ô` equals `o`.
+	const buildAccentBlindService = () => {
+		const service = buildService([]);
+		(service as any).typeOrmRepository.find = jest.fn(async () => [verifiedMember]);
+		return service;
+	};
+
+	it('finds no account for a sign-in', async () => {
+		await expect(buildAccentBlindService().findOAuthLoginUser(LOOK_ALIKE)).resolves.toBeNull();
+		await expect(buildAccentBlindService().findOAuthLoginUsers(LOOK_ALIKE)).resolves.toEqual([]);
+	});
+
+	it('still finds the account of the address itself (control)', async () => {
+		await expect(buildAccentBlindService().findOAuthLoginUser(EMAIL)).resolves.toMatchObject({ id: 'verified' });
+		await expect(buildAccentBlindService().findOAuthLoginUsers(EMAIL)).resolves.toHaveLength(1);
+	});
+});
+
 describe('AuthService.validateOAuthLoginEmail — signs in only a proven account', () => {
 	const buildAuth = (rows: Array<Record<string, unknown>>) => {
 		const auth = Object.create(AuthService.prototype);

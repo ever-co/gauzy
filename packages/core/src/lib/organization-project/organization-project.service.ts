@@ -118,6 +118,11 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @returns A Promise resolving to the created organization project.
 	 */
 	async create(input: IOrganizationProjectCreateInput): Promise<IOrganizationProject> {
+		await this.assertMayChangeNamedRow(input as { id?: ID }, [
+			PermissionsEnum.ALL_ORG_EDIT,
+			PermissionsEnum.ORG_PROJECT_EDIT
+		]);
+
 		// Sanitize the rich-text description HTML through the shared server-side allowlist.
 		if (typeof input.description === 'string') {
 			input.description = sanitizeRichHtml(input.description);

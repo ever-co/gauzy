@@ -297,6 +297,40 @@ function attributesOf(source: string): Record<string, string> {
 	return attrs;
 }
 
+/**
+ * The HTML with every `<` that opens no complete tag or comment written as text, which is what the parser reads it as.
+ * Without it the parser looks for the end of each such tag through the whole rest of the text, and a long text full of
+ * them, which any member can save in a task, keeps the server busy for minutes.
+ */
+function escapeUnclosedTags(html: string): string {
+	const lastCommentEnd = html.lastIndexOf('-->');
+	// Read backwards: whether a `>` ends the tag from here on, for a reader outside quotes, in "..." and in '...'
+	let closes = false;
+	let closesInDouble = false;
+	let closesInSingle = false;
+	const parts: string[] = [];
+	let end = html.length;
+	for (let index = html.length - 1; index >= 0; index--) {
+		const character = html[index];
+		if (character === '>') {
+			closes = true;
+		} else if (character === '"') {
+			[closes, closesInDouble] = [closesInDouble, closes];
+		} else if (character === "'") {
+			[closes, closesInSingle] = [closesInSingle, closes];
+		} else if (character === '<') {
+			const isComment = html.startsWith('<!--', index);
+			const isComplete = isComment ? lastCommentEnd >= index + 4 : closes;
+			if (!isComplete) {
+				parts.push(html.slice(index + 1, end), '&lt;');
+				end = index;
+			}
+		}
+	}
+	parts.push(html.slice(0, end));
+	return parts.reverse().join('');
+}
+
 /** A forgiving parse of HTML into elements and texts: an unclosed element ends with its parent, a stray end tag is ignored. */
 export function parseHtml(html: string): HtmlNode[] {
 	const root: HtmlElement = { tag: '#root', attrs: {}, children: [] };
@@ -304,7 +338,8 @@ export function parseHtml(html: string): HtmlNode[] {
 	const pattern = /<!--[\s\S]*?-->|<\/\s*([a-zA-Z][a-zA-Z0-9]*)\s*>|<([a-zA-Z][a-zA-Z0-9]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g;
 	let match: RegExpExecArray | null;
 	let skipping: string | null = null;
-	while ((match = pattern.exec(html))) {
+	const source = escapeUnclosedTags(html);
+	while ((match = pattern.exec(source))) {
 		const [whole, closing, opening, attributes, text] = match;
 		const top = stack[stack.length - 1];
 		if (skipping) {

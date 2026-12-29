@@ -31,8 +31,7 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 		Object.assign(service, {
 			ormType: 'typeorm',
 			typeOrmUserRepository: {
-				countBy: jest.fn(async () => 1),
-				find: jest.fn(async () => [{ id: 'user-1' }]),
+				find: jest.fn(async () => [{ id: 'user-1', email: EMAIL }]),
 				update: jest.fn(async () => undefined)
 			},
 			emailService: { sendMagicLoginCode },
@@ -130,7 +129,7 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 
 	it('still answers nothing for an unknown address, whatever the link', async () => {
 		Object.assign(service, {
-			typeOrmUserRepository: { countBy: jest.fn(async () => 0) }
+			typeOrmUserRepository: { find: jest.fn(async () => []) }
 		});
 
 		await expect(

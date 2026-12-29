@@ -60,7 +60,17 @@ describe('inbound address utils', () => {
 		});
 
 		it('rejects shapes that would make routing ambiguous', () => {
-			for (const bad of ['', 'acme', 'acme.', '.acme.com', 'acme..com', '-acme.com', 'acme-.com', 'acme.c', 'ac me.com']) {
+			for (const bad of [
+				'',
+				'acme',
+				'acme.',
+				'.acme.com',
+				'acme..com',
+				'-acme.com',
+				'acme-.com',
+				'acme.c',
+				'ac me.com'
+			]) {
 				expect(normalizeInboundDomain(bad)).toBeNull();
 			}
 		});
@@ -120,5 +130,20 @@ describe('inbound address utils', () => {
 			expect(isSenderAllowedBy(['', '   '], 'anyone@example.com')).toBe(false);
 			expect(isSenderAllowedBy(['', 'acme.com'], 'someone@acme.com')).toBe(true);
 		});
+	});
+});
+
+describe('a mail address with stray angle brackets', () => {
+	it('is the one between the last pair of brackets that belong together', () => {
+		expect(normalizeRecipientAddress('"Docs < Intake" <docs@acme.com>')).toBe('docs@acme.com');
+	});
+
+	it('is read in one pass, however many brackets a sender puts there', () => {
+		const startedAt = Date.now();
+
+		expect(normalizeRecipientAddress(`${'<'.repeat(200000)}docs@acme.com`)).toBe(
+			`${'<'.repeat(200000)}docs@acme.com`
+		);
+		expect(Date.now() - startedAt).toBeLessThan(3000);
 	});
 });

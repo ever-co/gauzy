@@ -136,6 +136,7 @@ import { EVER_REDIS_CLIENT } from '../redis/redis.module';
 import { OAuthClientService } from './oauth-client/oauth-client.service';
 import { OAuthClient } from './oauth-client/oauth-client.entity';
 import { awaitingOwnerToken, holdsProvenAddress } from './proven-address';
+import { accountsOfAddress, isSameAddress } from './same-address';
 import { EntitlementResult, StripeSubscriptionService } from '../shared/billing/stripe-subscription.service';
 import { paywallCheckoutUrl } from '../shared/guards/subscription-required.guard';
 import { TermsAcceptanceService } from '../terms-acceptance/terms-acceptance.service';
@@ -623,11 +624,13 @@ export class AuthService extends SocialAuthService {
 
 		try {
 			// Find ALL users by email
-			const users = await this.userService.find({
+			const found = await this.userService.find({
 				where: { email, isActive: true, isArchived: false, hash: Not(IsNull()) },
 				relations: { role: true },
 				order: { updatedAt: 'DESC' } // Order by update time, latest first
 			});
+			// Failed attempts are counted per address: another spelling must not reach the same account with a new count
+			const users = accountsOfAddress(found, email);
 
 			// If no users are found, throw an error
 			if (!users || users.length === 0) {
@@ -1115,7 +1118,7 @@ export class AuthService extends SocialAuthService {
 		/** Fetching users matching the query */
 		let allUsers: IUser[];
 		try {
-			allUsers = await this.userService.find({
+			const found = await this.userService.find({
 				where: [
 					{
 						email,
@@ -1127,6 +1130,8 @@ export class AuthService extends SocialAuthService {
 				relations: { tenant: true },
 				order: { createdAt: 'DESC' }
 			});
+			// As in `login`: failed attempts are counted per address
+			allUsers = accountsOfAddress(found, email);
 		} catch (error) {
 			// No verdict on the password: give the slot back rather than counting a failure.
 			await attempt.release();
@@ -1244,11 +1249,12 @@ export class AuthService extends SocialAuthService {
 			throw new UnauthorizedException(SOCIAL_AUTH_FAILED_MESSAGE);
 		}
 
-		return await this.userService.find({
+		const users = await this.userService.find({
 			where: emails.map((email) => ({ email, isActive: true, isArchived: false })),
 			relations: { tenant: true },
 			order: { createdAt: 'DESC' }
 		});
+		return accountsOfAddress(users, emails[0]);
 	}
 
 	/**
@@ -1453,7 +1459,7 @@ export class AuthService extends SocialAuthService {
 
 			// Fetch users with specific criteria, keeping only the accounts whose password may be reset by e-mail:
 			// with ADMIN_PASSWORD_RESET=false, an Admin or Super Admin account gets no link.
-			const accounts = await this.fetchUsers(email);
+			const accounts = accountsOfAddress(await this.fetchUsers(email), email);
 			const users = accounts.filter((user: IUser) => canResetPasswordByEmail(user));
 
 			if (users.length < accounts.length) {
@@ -1536,7 +1542,7 @@ export class AuthService extends SocialAuthService {
 				}
 			} else {
 				// If multiple users are found, send a multi-tenant password reset email
-				this.emailService.multiTenantResetPassword(email, tenantUsersMap, languageCode, originUrl);
+				this.emailService.multiTenantResetPassword(users[0].email, tenantUsersMap, languageCode, originUrl);
 			}
 
 			// Return success status
@@ -2784,22 +2790,10 @@ export class AuthService extends SocialAuthService {
 		}
 
 		try {
-			// Count the number of users with the given email
-			let count: number;
-
-			switch (this.ormType) {
-				case MultiORMEnum.MikroORM:
-					count = await this.mikroOrmUserRepository.count({ email });
-					break;
-				case MultiORMEnum.TypeORM:
-					count = await this.typeOrmUserRepository.countBy({ email });
-					break;
-				default:
-					throw new Error(`ORM type not implemented: ${this.ormType}`);
-			}
+			const users = await this.findUsersForSigninCode(email);
 
 			// If no user found with the email, return
-			if (count === 0) {
+			if (users.length === 0) {
 				// Silently succeed to prevent user enumeration
 				this.logger.debug('Magic login code request: no matching users found');
 				return;
@@ -2843,19 +2837,12 @@ export class AuthService extends SocialAuthService {
 			// This prevents cross-tenant magic code leaking
 			switch (this.ormType) {
 				case MultiORMEnum.MikroORM: {
-					const users = await this.mikroOrmUserRepository.find({ email }, { fields: ['id'] });
 					for (const user of users) {
 						await this.mikroOrmUserRepository.nativeUpdate(user.id, { code: magicCode, codeExpireAt });
 					}
 					break;
 				}
 				case MultiORMEnum.TypeORM: {
-					const users = await this.typeOrmUserRepository.find({
-						where: { email },
-						select: {
-							id: true
-						}
-					});
 					for (const user of users) {
 						await this.typeOrmUserRepository.update(user.id, { code: magicCode, codeExpireAt });
 					}
@@ -2890,11 +2877,14 @@ export class AuthService extends SocialAuthService {
 					withAllowedEmailLinks(appIntegration, warnRejectedEmailLink(this.logger, 'the sign-in code email'))
 				);
 
+				// To the address as the account has it stored, never as it was typed
+				const { email: mailbox } = users.find((user) => user.email === email) ?? users[0];
+
 				let magicLink: string;
 
 				if (integration.appMagicSignUrl) {
 					magicLink = `${integration.appMagicSignUrl}?email=${encodeURIComponent(
-						email
+						mailbox
 					)}&code=${encodeURIComponent(magicCode)}`;
 				}
 
@@ -2905,7 +2895,7 @@ export class AuthService extends SocialAuthService {
 				// one without.
 				this.emailService
 					.sendMagicLoginCode({
-						email,
+						email: mailbox,
 						magicCode,
 						magicLink,
 						locale,
@@ -2917,6 +2907,29 @@ export class AuthService extends SocialAuthService {
 			}
 		} catch (error) {
 			this.logger.error(`Error while sending workspace magic login code: ${error?.message}`);
+		}
+	}
+
+	/**
+	 * The accounts a sign-in code is written to: those of this very address, since the code is mailed to it.
+	 *
+	 * @param email - The address the code was asked for.
+	 */
+	private async findUsersForSigninCode(email: string): Promise<Array<Pick<User, 'id' | 'email'>>> {
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const users = await this.mikroOrmUserRepository.find({ email }, { fields: ['id', 'email'] });
+				return accountsOfAddress(users, email);
+			}
+			case MultiORMEnum.TypeORM: {
+				const users = await this.typeOrmUserRepository.find({
+					where: { email },
+					select: { id: true, email: true }
+				});
+				return accountsOfAddress(users, email);
+			}
+			default:
+				throw new Error(`ORM type not implemented: ${this.ormType}`);
 		}
 	}
 
@@ -2977,6 +2990,7 @@ export class AuthService extends SocialAuthService {
 				default:
 					throw new Error(`ORM type not implemented: ${this.ormType}`);
 			}
+			users = accountsOfAddress(users, email);
 
 			// Build the workspace response based on the matching users
 			const response: IUserSigninWorkspaceResponse = await this.createUserSigninWorkspaceResponse({
@@ -3689,6 +3703,8 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
+			users = accountsOfAddress(users, email);
+
 			if (users.length === 0) {
 				throw new UnauthorizedException('No workspaces found for user');
 			}
@@ -3758,7 +3774,7 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
-			if (!user) {
+			if (!user || !isSameAddress(user.email, email)) {
 				throw new UnauthorizedException('User does not have access to this workspace');
 			}
 
@@ -3920,7 +3936,7 @@ export class AuthService extends SocialAuthService {
 
 		const account = await this.withWorkspaceOpeningLock(caller.email, async (accounts) => {
 			const unfinished = await accounts.findUnfinished(caller.email);
-			if (!unfinished) {
+			if (!unfinished || !isSameAddress(unfinished.email, caller.email)) {
 				return await accounts.create(caller);
 			}
 			// Left by an earlier attempt or another flow without its proof: the workspace set up on it would not reach

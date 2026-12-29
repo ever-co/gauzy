@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
 import { flagFeatures } from '@gauzy/common';
 import { ID } from '@gauzy/contracts';
-import { SocialAccount, User } from '@gauzy/core';
+import { accountsOfAddress, SocialAccount, User } from '@gauzy/core';
 import { ZitadelAccount, ZitadelLinkMethod } from '../entities/zitadel-account.entity';
 import { ZitadelOrganization } from '../entities/zitadel-organization.entity';
 
@@ -55,7 +55,7 @@ export class ZitadelAccountService {
 		if (!email) {
 			return [];
 		}
-		return this.users
+		const users = await this.users
 			.createQueryBuilder('u')
 			.leftJoinAndSelect('u.tenant', 'tenant')
 			.where('LOWER(u.email) = LOWER(:email)', { email })
@@ -64,6 +64,7 @@ export class ZitadelAccountService {
 			.andWhere('u.isArchived = :archived', { archived: false })
 			.orderBy('u.createdAt', 'DESC')
 			.getMany();
+		return accountsOfAddress(users, email);
 	}
 
 	/**
