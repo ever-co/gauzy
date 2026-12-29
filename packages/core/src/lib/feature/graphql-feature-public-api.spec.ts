@@ -27,8 +27,8 @@ const PLUGINS_ROOT = path.join(REPO_ROOT, 'packages', 'plugins');
 /** An import, export or require of a path inside the kernel's sources. */
 const DEEP_IMPORT = /(?:from\s+|import\s+|require\(\s*)['"]@gauzy\/core\/src\//;
 
-/** An import, export or require of a relative path that leads into a `testing` directory. */
-const TESTING_IMPORT = /(?:from\s+|import\s*\(?\s*|require\(\s*)['"]\.{1,2}\/(?:[^'"]*\/)?testing(?:\/[^'"]*)?['"]/;
+/** An import, export or require of a relative path, up to the `testing` directory it leads into. */
+const TESTING_IMPORT = /(?:from\s+|import\s*\(?\s*|require\(\s*)['"](\.{1,2}\/(?:[^'"]*\/)?testing)(?:\/[^'"]*)?['"]/g;
 
 /** Whether a directory holds test helpers only: a `testing` directory that its plugin does not ship. */
 function isUnshippedTesting(directory: string): boolean {
@@ -39,6 +39,13 @@ function isUnshippedTesting(directory: string): boolean {
 	const libraryBuild = JSON.parse(fs.readFileSync(path.join(PLUGINS_ROOT, plugin, 'tsconfig.lib.json'), 'utf8'));
 	const leftOut: string[] = libraryBuild.exclude ?? [];
 	return leftOut.includes('src/**/testing/**') || leftOut.includes(`${inside.join('/')}/**`);
+}
+
+/** Whether a source imports a helper from a `testing` directory that its plugin leaves out of the build. */
+function importsUnshippedTesting(file: string): boolean {
+	const imports = fs.readFileSync(file, 'utf8').matchAll(TESTING_IMPORT);
+	const directories = [...imports].map(([, directory]) => path.resolve(path.dirname(file), directory));
+	return directories.some(isUnshippedTesting);
 }
 
 /**
@@ -92,7 +99,7 @@ describe('FEATURE_GRAPHQL is public API', () => {
 
 	it('leaves out no helper that a plugin ships after all, by importing it from its own sources', () => {
 		const importing = sources(PLUGINS_ROOT)
-			.filter((file) => TESTING_IMPORT.test(fs.readFileSync(file, 'utf8')))
+			.filter(importsUnshippedTesting)
 			.map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'));
 
 		expect(importing).toEqual([]);
