@@ -872,23 +872,38 @@ describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)
 		expect(draft.order('order-1')).not.toHaveProperty('approvedAt', null);
 	});
 
+	it('keeps the approval of an order whose new line set is refused', async () => {
+		const approvedAt = new Date('2026-01-01T00:00:00.000Z');
+		const fixture = orderFixture({ orders: [orderRow('order-1', { approvedAt })], lines: [lineRow('line-1')] });
+
+		await expect(
+			fixture.service.update('order-1', { lines: [{ variantId: OTHER_VARIANT, quantity: '1' }] } as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+
+		expect(fixture.order('order-1')).toMatchObject({ approvedAt, version: 1 });
+	});
+
 	it('keeps no approval, and no stale total, over a line set that was replaced only in part', async () => {
-		// The first line is written before the second is found to have nothing to price it from.
 		const fixture = orderFixture({
 			orders: [
 				orderRow('order-1', { approvedAt: new Date('2026-01-01T00:00:00.000Z'), grandTotal: '20.000000' })
 			],
 			lines: [lineRow('line-1')]
 		});
+		const lineRepository = (fixture.service as any).lineService.typeOrmPurchaseOrderLineRepository;
+		const { save } = lineRepository;
+		jest.spyOn(lineRepository, 'save')
+			.mockImplementationOnce(save)
+			.mockRejectedValueOnce(new Error('The connection was lost.'));
 
 		await expect(
 			fixture.service.update('order-1', {
 				lines: [
 					{ variantId: VARIANT, quantity: '1000', unitCost: '10' },
-					{ variantId: OTHER_VARIANT, quantity: '1' }
+					{ variantId: OTHER_VARIANT, quantity: '1', unitCost: '10' }
 				]
 			} as never)
-		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+		).rejects.toThrow('The connection was lost.');
 
 		expect(fixture.order('order-1')).toMatchObject({ approvedAt: null, grandTotal: '10000.000000' });
 		expect(fixture.liveLines()).toEqual([expect.objectContaining({ total: '10000.000000' })]);

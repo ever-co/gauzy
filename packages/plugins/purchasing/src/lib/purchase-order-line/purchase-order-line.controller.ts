@@ -29,6 +29,7 @@ import {
 import { FeatureFlag } from '@gauzy/common';
 import { PurchasingFeatures } from '../purchasing.features';
 import { PurchasingPermissions } from '../purchasing.permissions';
+import { PurchaseOrder } from '../purchase-order/purchase-order.entity';
 import { PurchaseOrderService } from '../purchase-order/purchase-order.service';
 import { CreatePurchaseOrderLineDTO, UpdatePurchaseOrderLineDTO } from './dto';
 import { PurchaseOrderLine } from './purchase-order-line.entity';
@@ -86,7 +87,7 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 	@Post()
 	@UseValidationPipe({ transform: true, whitelist: true })
 	async create(@Body() entity: CreatePurchaseOrderLineDTO): Promise<PurchaseOrderLine> {
-		const purchaseOrder = await this.purchaseOrderService.openForAmendment(entity.purchaseOrderId);
+		const purchaseOrder = await this.purchaseOrderService.assertEditable(entity.purchaseOrderId);
 
 		const line = await this.purchaseOrderLineService.addLine(
 			purchaseOrder.id,
@@ -103,7 +104,9 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 			},
 			// The supplier and the currency are what a line with no stated cost is priced from: the
 			// standing agreement with that supplier, in the order's own currency.
-			{ vendorId: purchaseOrder.vendorId, currency: purchaseOrder.currency }
+			{ vendorId: purchaseOrder.vendorId, currency: purchaseOrder.currency },
+			// A line that is refused leaves the order's approval standing.
+			() => this.purchaseOrderService.openForAmendment(purchaseOrder.id)
 		);
 
 		// The line's own total and the header's totals are both derived, and both are rewritten here:
@@ -139,10 +142,21 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 	): Promise<PurchaseOrderLine> {
 		const line = await this.purchaseOrderLineService.findOneByIdString(id);
 		const { receivedQuantity, damagedQuantity, billedQuantity, total, ...changes } = entity as any;
-		const purchaseOrders = [await this.purchaseOrderService.openForAmendment(line.purchaseOrderId)];
+		const orderIds: ID[] = [line.purchaseOrderId];
 
 		if (changes.purchaseOrderId && changes.purchaseOrderId !== line.purchaseOrderId) {
-			purchaseOrders.push(await this.purchaseOrderService.openForAmendment(changes.purchaseOrderId));
+			orderIds.push(changes.purchaseOrderId);
+		}
+
+		// A change that is refused leaves the approval of both orders standing.
+		await this.purchaseOrderLineService.assertChangeable(changes);
+		for (const orderId of orderIds) {
+			await this.purchaseOrderService.assertEditable(orderId);
+		}
+
+		const purchaseOrders: PurchaseOrder[] = [];
+		for (const orderId of orderIds) {
+			purchaseOrders.push(await this.purchaseOrderService.openForAmendment(orderId));
 		}
 
 		await this.purchaseOrderLineService.update(id, changes);
