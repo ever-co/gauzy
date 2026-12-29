@@ -6,6 +6,7 @@ import { generateAlphaNumericCode } from '@gauzy/utils';
 import { EmailTemplateGeneratePreviewQuery } from '../email-template.generate-preview.query';
 import { moment } from '../../../core/moment-extend';
 import { compileMjml, toTemplateSource } from '../../compile-mjml';
+import { renderTemplate } from '../../render-template';
 
 @QueryHandler(EmailTemplateGeneratePreviewQuery)
 export class EmailTemplateGeneratePreviewHandler implements IQueryHandler<EmailTemplateGeneratePreviewQuery> {
@@ -31,7 +32,7 @@ export class EmailTemplateGeneratePreviewHandler implements IQueryHandler<EmailT
 		const sampleLink = clientBaseUrl || host;
 
 		const handlebarsTemplate = Handlebars.compile(textToHtml);
-		const html = handlebarsTemplate({
+		const html = renderTemplate(handlebarsTemplate, {
 			...this.samplesOfConditionalParts(sampleLink),
 			organizationName: 'Organization',
 			email: 'user@domain.com',

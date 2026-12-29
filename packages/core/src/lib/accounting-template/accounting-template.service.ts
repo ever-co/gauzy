@@ -29,6 +29,7 @@ import { MultiORMEnum } from './../core/utils';
 import { RequestContext } from './../core/context';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { compileMjml, toTemplateSource } from './../email-template/compile-mjml';
+import { renderTemplate } from './../email-template/render-template';
 import { TypeOrmAccountingTemplateRepository } from './repository/type-orm-accounting-template.repository';
 import { MikroOrmAccountingTemplateRepository } from './repository/mikro-orm-accounting-template.repository';
 import { assertCallerColumnsAllowed } from '../core/util/caller-restricted-columns.helper';
@@ -63,7 +64,7 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 			}
 		});
 
-		const html = handlebarsTemplate({
+		const html = renderTemplate(handlebarsTemplate, {
 			invoiceNumber: '1',
 			from: organization,
 			to: 'Sample Client',
