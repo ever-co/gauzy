@@ -5,6 +5,7 @@ import { EntityMetadata } from 'typeorm';
 import {
 	EEA_UK_AGENT_RESTRICTION_ERR_MSG,
 	FeatureEnum,
+	IOrganization,
 	IOrganizationUpdateInput,
 	PermissionsEnum
 } from '@gauzy/contracts';
@@ -712,7 +713,7 @@ describe('OrganizationUpdateHandler — a change of the tracking settings', () =
 		jest.restoreAllMocks();
 	});
 
-	const update = (input: Partial<IOrganizationUpdateInput>) =>
+	const update = (input: Partial<IOrganization>) =>
 		handler.execute(new OrganizationUpdateCommand(ORGANIZATION_ID, input as IOrganizationUpdateInput));
 
 	it.each([
