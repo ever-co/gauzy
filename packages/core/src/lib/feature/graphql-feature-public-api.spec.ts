@@ -32,9 +32,10 @@ function isUnshippedTesting(directory: string): boolean {
 	if (path.basename(directory) !== 'testing') {
 		return false;
 	}
-	const [plugin] = path.relative(PLUGINS_ROOT, directory).split(path.sep);
-	const libraryBuild = fs.readFileSync(path.join(PLUGINS_ROOT, plugin, 'tsconfig.lib.json'), 'utf8');
-	return libraryBuild.includes('/testing/**');
+	const [plugin, ...inside] = path.relative(PLUGINS_ROOT, directory).split(path.sep);
+	const libraryBuild = JSON.parse(fs.readFileSync(path.join(PLUGINS_ROOT, plugin, 'tsconfig.lib.json'), 'utf8'));
+	const leftOut: string[] = libraryBuild.exclude ?? [];
+	return leftOut.includes('src/**/testing/**') || leftOut.includes(`${inside.join('/')}/**`);
 }
 
 /**
