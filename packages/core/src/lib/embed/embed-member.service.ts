@@ -19,6 +19,7 @@ import {
 	RolesEnum
 } from '@gauzy/contracts';
 import { extractNameFromEmail } from '@gauzy/utils';
+import { accountsOfAddress } from '../auth/same-address';
 import { RequestContext } from '../core/context/request-context';
 import { isDatabaseUnavailableError } from '../core/errors/database-unavailable';
 import { Employee, Role, User, UserOrganization } from '../core/entities/internal';
@@ -249,11 +250,12 @@ export class EmbedMemberService {
 	 */
 	private async accountsOf(tenantId: ID, email: string): Promise<User[]> {
 		const address = email.toLowerCase();
-		const accounts = await this.dataSource.getRepository(User).find({
+		const found = await this.dataSource.getRepository(User).find({
 			where: { tenantId, email: Raw((column) => `LOWER(${column}) = :address`, { address }) },
 			relations: { role: true },
 			withDeleted: true
 		});
+		const accounts = accountsOfAddress(found, email);
 		const isAsSent = (account: User) => account.email === email;
 		const asSent = accounts.filter(isAsSent);
 		const others = accounts.filter((account) => !isAsSent(account));

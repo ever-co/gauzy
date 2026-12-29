@@ -95,12 +95,13 @@ function build() {
 			return { affected: 1 };
 		})
 	});
+	const typeOrmUserRepository = table(users);
 	const service = new EmbedCredentialService(
 		table(credentials) as any,
 		{} as any,
 		table(employees) as any,
 		{} as any,
-		table(users) as any,
+		typeOrmUserRepository as any,
 		{} as any,
 		table(memberships) as any,
 		{} as any,
@@ -138,6 +139,7 @@ function build() {
 		credentials,
 		employees,
 		users,
+		typeOrmUserRepository,
 		memberships,
 		issueEmbedSession,
 		contacts,
@@ -361,6 +363,19 @@ describe('EmbedCredentialService', () => {
 			token: 'an-embed-token'
 		});
 		expect(issueEmbedSession).toHaveBeenCalledWith(expect.objectContaining({ userId: USER }));
+	});
+
+	it('answers 403 for an address the database only takes for the one of a member', async () => {
+		const { service, users, typeOrmUserRepository } = build();
+		signIn(TENANT);
+		const { secret } = await service.createForOrganization({ name: 'Northwind product', organizationId: ORG });
+		// As MySQL answers with its usual collations: `ö` equals `o`.
+		typeOrmUserRepository.findOne.mockResolvedValue(users[0]);
+
+		const exchangeFor = (email: string) => service.exchange({ credential: secret, email, origin: SITE });
+
+		await expect(exchangeFor('lina@nörthwind.example')).rejects.toThrow(ForbiddenException);
+		await expect(exchangeFor('lina@northwind.example')).resolves.toMatchObject({ token: 'an-embed-token' });
 	});
 
 	it('finds the member among the accounts of the address as sent and in lower case, in its organization', async () => {
