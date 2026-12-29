@@ -339,6 +339,29 @@ describe('CrudService inserts the rows it creates under MikroORM', () => {
 		expect(await rows()).toEqual([{ id: STORED, name: 'retired-renamed', tenantId: TENANT }]);
 	});
 
+	it('saves new instances of the entity class whose relation is a plain row, as TypeORM does', async () => {
+		// How the default lists of a new tenant are built: `new TaskStatus({ name, tenant })`, the tenant as `create()`
+		// answered it. MikroORM never saw such an instance, and its upsert failed on the plain relation.
+		const tenantsBefore = await tenants();
+		const instance = (name: string) => Object.assign(new MIKRO_ORM.Row(), { name, tenant: { id: TENANT } });
+
+		const saved = await service().saveMany([instance('list-one'), instance('list-two')]);
+
+		expect(saved.map((row) => row.id)).toEqual([expect.stringMatching(UUID), expect.stringMatching(UUID)]);
+		expect(await rows()).toEqual([
+			{ id: saved[0].id, name: 'list-one', tenantId: TENANT },
+			{ id: saved[1].id, name: 'list-two', tenantId: TENANT },
+			{ id: STORED, name: 'stored', tenantId: TENANT }
+		]);
+		expect(await tenants()).toBe(tenantsBefore);
+	});
+
+	it('writes the stored row a new instance of the entity class names by id, and leaves out what it does not state', async () => {
+		await service().save(Object.assign(new MIKRO_ORM.Row(), { id: STORED, name: 'renamed-by-instance' }));
+
+		expect(await rows()).toEqual([{ id: STORED, name: 'renamed-by-instance', tenantId: TENANT }]);
+	});
+
 	it('saves a batch of new and stored rows together', async () => {
 		const saved = await service().saveMany([
 			{ id: STORED, name: 'batch-renamed' },

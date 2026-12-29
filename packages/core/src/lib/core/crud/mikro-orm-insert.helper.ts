@@ -8,7 +8,8 @@ import {
 	ReferenceKind,
 	RequiredEntityData,
 	Utils,
-	UuidType
+	UuidType,
+	wrap
 } from '@mikro-orm/core';
 import { PostgreSqlPlatform } from '@mikro-orm/postgresql';
 import { stateRelationsFromMirrors } from './mikro-orm-scope-column.helper';
@@ -49,6 +50,26 @@ function isUuidKey(primaryKey: EntityProperty): boolean {
  */
 export function isStated(value: unknown): boolean {
 	return value !== undefined && value !== null && value !== '';
+}
+
+/**
+ * Whether MikroORM loaded or persisted this entity instance. An instance a caller built (`new TaskStatus({ tenant })`)
+ * is none of its own: its relations are plain rows, which no MikroORM write can read a key from.
+ *
+ * @param payload The payload handed to a save.
+ */
+export function isManagedByMikroOrm(payload: unknown): boolean {
+	return Utils.isEntity(payload) && !!wrap(payload, true).__em;
+}
+
+/**
+ * What a payload states, as a plain object: an entity instance also carries the columns its caller never set.
+ *
+ * @param payload The payload handed to a save.
+ */
+export function statedValues(payload: object): Record<string, unknown> {
+	const stated = Object.entries(payload).filter(([, value]) => value !== undefined);
+	return Object.fromEntries(stated);
 }
 
 /**

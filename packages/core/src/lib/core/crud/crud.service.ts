@@ -55,7 +55,9 @@ import { applyRowOffset, statesEmptyWindow } from './find-window.helper';
 import { assertCriteriaHasPredicate } from './criteria.helper';
 import {
 	createNewMikroOrmEntity,
+	isManagedByMikroOrm,
 	isStated,
+	statedValues,
 	withCollectionsAsItems,
 	withPrimaryKeyForUpsert
 } from './mikro-orm-insert.helper';
@@ -1233,9 +1235,10 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * Each payload is therefore saved as TypeORM saves it. The row its primary key names is loaded — a
 	 * soft-deleted one included, as TypeORM's loader includes it — and the payload assigned onto it, keys that
 	 * are no property ignored; a payload without a key, or naming no row, is built as `create()` builds one. One
-	 * flush writes them all, in a transaction, as TypeORM's `save()` of an array does. An entity instance is
-	 * upserted as before, since MikroORM writes its change set correctly, and so is every payload handed to a
-	 * stand-in that is not a MikroORM repository, or to an entity whose key is composite.
+	 * flush writes them all, in a transaction, as TypeORM's `save()` of an array does. An entity
+	 * MikroORM manages is upserted as before, since MikroORM writes its change set correctly, and so is every payload
+	 * handed to a stand-in that is not a MikroORM repository, or to an entity whose key is composite. An instance a
+	 * caller built (`new TaskStatus({ tenant })`) is saved like a plain payload.
 	 *
 	 * @param payloads The payloads to save.
 	 * @returns The saved entities, in order.
@@ -1260,13 +1263,17 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 		const saved: T[] = [];
 
 		for (const payload of payloads) {
-			if (Utils.isEntity(payload)) {
+			if (isManagedByMikroOrm(payload)) {
 				saved.push(await repository.upsert(payload as T));
 				continue;
 			}
 
+			let values = payload as object;
+			if (Utils.isEntity(payload)) {
+				values = statedValues(payload);
+			}
 			const data = this.withoutUncascadedNewRows(
-				withCollectionsAsItems(this.withOneKeyPerColumn(payload as object) as Record<string, unknown>)
+				withCollectionsAsItems(this.withOneKeyPerColumn(values) as Record<string, unknown>)
 			);
 			const key = data[primaryKey.name];
 			const existing = isStated(key)
