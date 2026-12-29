@@ -9,6 +9,7 @@ import {
 	IAddressBookUpdateInput,
 	ID
 } from '@gauzy/contracts';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { RequestContext } from '../core/context/request-context';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
@@ -21,6 +22,15 @@ import { AddressRoleService } from '../address-role/address-role.service';
 import { Address } from './address.entity';
 import { TypeOrmAddressRepository } from './repository/type-orm-address.repository';
 import { MikroOrmAddressRepository } from './repository/mikro-orm-address.repository';
+
+/** The table an address's `ownerId` names, by the kind of owner. */
+const ADDRESS_OWNER_TABLES: Record<AddressOwnerType, string> = {
+	[AddressOwnerType.CONTACT]: 'organization_contact',
+	[AddressOwnerType.WAREHOUSE]: 'warehouse',
+	[AddressOwnerType.SELLER]: 'seller',
+	[AddressOwnerType.VENDOR]: 'organization_vendor',
+	[AddressOwnerType.ORGANIZATION]: 'organization'
+};
 
 /**
  * One role an address plays, as a caller states it when it replaces the address's role set.
@@ -176,6 +186,7 @@ export class AddressService extends TenantAwareCrudService<Address> {
 		this.assertOwnerType(ownerType);
 		this.assertOwnerConsistency(ownerType, input.ownerId, input.customerId);
 		await this.assertCustomerInScope(input.customerId);
+		await this.assertOwnerNotForeign(ownerType, input.ownerId);
 
 		const manager = this.typeOrmAddressRepository.manager;
 		const countryId = await this.resolveCountryId(manager, countryCode, input.countryId);
@@ -278,6 +289,9 @@ export class AddressService extends TenantAwareCrudService<Address> {
 		this.assertOwnerConsistency(ownerType, ownerId, customerId);
 		if (input.customerId !== undefined) {
 			await this.assertCustomerInScope(customerId);
+		}
+		if (input.ownerType !== undefined || input.ownerId !== undefined) {
+			await this.assertOwnerNotForeign(ownerType, ownerId);
 		}
 		// A move to another customer (or to none) is decided and written under the address's row lock, below.
 		const movesCustomer = input.customerId !== undefined && String(customerId ?? '') !== String(address.customerId ?? '');
@@ -719,6 +733,23 @@ export class AddressService extends TenantAwareCrudService<Address> {
 		if (!party) {
 			throw new NotFoundException(`${ApiErrorCode.RESOURCE_NOT_FOUND}: no such customer in this organization.`);
 		}
+	}
+
+	/**
+	 * Refuses an owner that is another tenant's row. `customerId` states the buyer of a contact's address only, so the
+	 * owner pair is checked on its own. An owner that is no row at all, as the guest cart address states, passes.
+	 *
+	 * @param ownerType What kind of thing the owner is, which names its table.
+	 * @param ownerId The owner's id.
+	 * @throws ForbiddenException when the owner belongs to another tenant.
+	 */
+	private async assertOwnerNotForeign(ownerType: AddressOwnerType, ownerId: ID): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmAddressRepository.manager,
+			{ ownerId },
+			{ ownerId: ADDRESS_OWNER_TABLES[ownerType] },
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

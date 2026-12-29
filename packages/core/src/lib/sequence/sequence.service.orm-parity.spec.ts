@@ -301,7 +301,11 @@ async function mikroOrmSeriesStore(): Promise<ISeriesStore> {
 	// The CRUD base reads the TypeORM metadata under either ORM, for its column checks and an update's version
 	// column; answered as absent, it skips both.
 	const service = new SequenceService(
-		unreachable('TypeORM sequence repository', { metadata: undefined }),
+		unreachable('TypeORM sequence repository', {
+			metadata: undefined,
+			// The tenant of a channel is read through TypeORM under either ORM, and this store holds no channel table.
+			manager: { connection: { hasMetadata: () => false } }
+		}),
 		new MikroOrmBaseEntityRepository<any>(orm.em as any, 'Sequence') as any,
 		unreachable('idempotency service')
 	);
