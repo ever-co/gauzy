@@ -1,6 +1,8 @@
+import { wrap } from '@mikro-orm/core';
 import { IOrganization, IOrganizationContact, IPagination } from '@gauzy/contracts';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FindOptionsSelect, FindOptionsWhere } from 'typeorm';
+import { withoutUnloadedReferences } from '../../core/crud/mikro-orm-serialize.helper';
 import { MultiORM, MultiORMEnum, getORMType, parseFindOptionsRelations } from '../../core/utils';
 import { PUBLIC_ORGANIZATION_HTML_FIELDS, sanitizePublicRichTextFields } from '../public-html-sanitizer';
 import { Organization, OrganizationContact, OrganizationProject } from './../../core/entities/internal';
@@ -41,6 +43,17 @@ const PUBLIC_ORGANIZATION_SELECT: FindOptionsSelect<Organization> = {
 
 /** Same allowlist as a flat field list for the MikroORM `fields` option. */
 const PUBLIC_ORGANIZATION_FIELDS: string[] = Object.keys(PUBLIC_ORGANIZATION_SELECT);
+
+/**
+ * The plain values of a row MikroORM loaded. The row itself is bound to its entity manager, and the serializer of
+ * the public answers would follow that link in circles.
+ *
+ * @param row - The loaded row.
+ * @returns Its loaded columns and relations.
+ */
+function toPlainRow<T extends object>(row: T): T {
+	return withoutUnloadedReferences(row, wrap(row).toJSON()) as T;
+}
 
 /**
  * Applies the organization's `show_*` visibility flags server-side. `minimumProjectSize` is removed
@@ -106,8 +119,8 @@ export class PublicOrganizationService {
 		try {
 			let organization: IOrganization;
 			switch (ormType) {
-				case MultiORMEnum.MikroORM:
-					organization = await this.mikroOrmOrganizationRepository.findOneOrFail(where as any, {
+				case MultiORMEnum.MikroORM: {
+					const row = await this.mikroOrmOrganizationRepository.findOneOrFail(where as any, {
 						populate: relations as any,
 						// Restrict the response to display-safe fields only (GHSA-49ff-8859-537j).
 						// Requested relations are included so they still load in full.
@@ -116,7 +129,9 @@ export class PublicOrganizationService {
 							...(Array.isArray(relations) ? relations : [])
 						] as any
 					});
+					organization = toPlainRow(row);
 					break;
+				}
 				case MultiORMEnum.TypeORM:
 				default:
                     organization = await this.typeOrmOrganizationRepository.findOneOrFail({
@@ -147,9 +162,10 @@ export class PublicOrganizationService {
 		try {
 			switch (ormType) {
 				case MultiORMEnum.MikroORM: {
-					const [items = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
+					const [rows = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
 						options as any
 					);
+					const items = rows.map((row) => toPlainRow(row));
 					return { items, total };
 				}
 				case MultiORMEnum.TypeORM:
