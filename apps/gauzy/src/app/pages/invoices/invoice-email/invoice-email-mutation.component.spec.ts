@@ -86,4 +86,35 @@ describe('InvoiceEmailMutationComponent answers', () => {
 
 		await expect(component.changed()).resolves.toBe(false);
 	});
+
+	it('waits for the page that opened it before the email leaves, and sends it once', async () => {
+		const component = emailDialog();
+		let finish: (isReady: boolean) => void;
+		component.beforeSend = jest.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+
+		const sending = component.sendEmail();
+		void component.sendEmail();
+
+		expect(component.sending).toBe(true);
+		expect(component.beforeSend).toHaveBeenCalledTimes(1);
+		expect(component['invoiceService'].sendEmail).not.toHaveBeenCalled();
+
+		finish(true);
+		await sending;
+
+		expect(component['invoiceService'].sendEmail).toHaveBeenCalledTimes(1);
+		expect(component['dialogRef'].close).toHaveBeenCalledWith('ok');
+	});
+
+	it('sends no email when that page is not ready, and stays open for another try', async () => {
+		const component = emailDialog();
+		component.beforeSend = jest.fn(async () => false);
+
+		await component.sendEmail();
+
+		expect(component['invoiceService'].sendEmail).not.toHaveBeenCalled();
+		expect(component['invoiceService'].updateAction).not.toHaveBeenCalled();
+		expect(component['dialogRef'].close).not.toHaveBeenCalled();
+		expect(component.sending).toBe(false);
+	});
 });
