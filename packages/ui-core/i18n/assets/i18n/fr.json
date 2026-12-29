@@ -8874,7 +8874,15 @@
 		"DOWNLOAD_MOBILE": "Télécharger l'application mobile",
 		"DOWNLOAD_BROWSER_EXTENSION": "Télécharger l'extension de navigateur"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Envoyer l'e-mail de vérification",
+		"SENDING": "Envoi…",
+		"SENT": "Un lien de vérification a été envoyé à {{ email }}.",
+		"RESEND_FAILED": "Impossible d'envoyer l'e-mail pour le moment. Réessayez dans quelques minutes.",
+		"TOO_MANY_REQUESTS": "Trop de demandes. Patientez une minute, puis réessayez."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Vos autres espaces de travail s'afficheront ici une fois votre adresse e-mail confirmée.",
 		"EMAIL_SUGGESTION": "Vouliez-vous dire {{ email }} ?",
 		"CODE_CHARACTER": "Caractère {{ index }} sur {{ total }}",
 		"OPEN_INBOX": "Ouvrir votre boîte de réception",

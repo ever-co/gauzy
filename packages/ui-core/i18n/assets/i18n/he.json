@@ -8884,7 +8884,15 @@
 		"DOWNLOAD_MOBILE": "הורדת אפליקציית המובייל",
 		"DOWNLOAD_BROWSER_EXTENSION": "הורדת תוסף הדפדפן"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "שליחת דוא\"ל לאימות",
+		"SENDING": "שולח…",
+		"SENT": "קישור לאימות בדרך אל {{ email }}.",
+		"RESEND_FAILED": "לא הצלחנו לשלוח את הדוא\"ל כרגע. נסו שוב בעוד כמה דקות.",
+		"TOO_MANY_REQUESTS": "יותר מדי בקשות. המתינו דקה ונסו שוב."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "מרחבי עבודה נוספים שאתם שייכים אליהם יופיעו כאן לאחר אימות כתובת הדוא\"ל שלכם.",
 		"EMAIL_SUGGESTION": "האם התכוונת ל-{{ email }}?",
 		"CODE_CHARACTER": "תו {{ index }} מתוך {{ total }}",
 		"OPEN_INBOX": "פתח את תיבת הדואר הנכנס",
