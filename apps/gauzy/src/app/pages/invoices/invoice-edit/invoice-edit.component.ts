@@ -498,6 +498,14 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 	async updateInvoice(status: string, sendTo?: string) {
 		await this.refreshAlreadyPaid();
+		const isSaved = await this.saveInvoice(status, sendTo);
+		if (isSaved) {
+			this.leaveSavedInvoice();
+		}
+	}
+
+	/** Saves the invoice with its lines. Answers whether it did: a refused edit says why in a toast. */
+	private async saveInvoice(status: string, sendTo?: string): Promise<boolean> {
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -507,7 +515,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				compareDate(invoiceData.invoiceDate, invoiceData.dueDate)
 			) {
 				this.toastrService.danger('INVOICES_PAGE.INVALID_DATES');
-				return;
+				return false;
 			}
 			const { tenantId } = this.store.user;
 			const { id: organizationId } = this.organization;
@@ -519,10 +527,9 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			if (invoice.items.length && +invoice.items[0].invoiceNumber !== +this.invoice.invoiceNumber) {
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
-				return;
+				return false;
 			}
 
-			const { invoiceDate } = this.form.getRawValue();
 			await this.invoicesService.update(this.invoice.id, {
 				invoiceNumber: invoiceData.invoiceNumber,
 				invoiceDate: moment(invoiceData.invoiceDate).startOf('day').toDate(),
@@ -615,23 +622,30 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				});
 			}
 
-			if (this.isEstimate) {
-				this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_ESTIMATE');
-				this.router.navigate(['/pages/accounting/invoices/estimates'], {
-					queryParams: {
-						date: moment(invoiceDate).format('MM-DD-YYYY')
-					}
-				});
-			} else {
-				this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
-				this.router.navigate(['/pages/accounting/invoices'], {
-					queryParams: {
-						date: moment(invoiceDate).format('MM-DD-YYYY')
-					}
-				});
-			}
+			return true;
 		} else {
 			this.toastrService.warning('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
+			return false;
+		}
+	}
+
+	/** Says the edit was saved and goes back to the list, on the invoice's date. */
+	private leaveSavedInvoice(): void {
+		const { invoiceDate } = this.form.getRawValue();
+		if (this.isEstimate) {
+			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_ESTIMATE');
+			this.router.navigate(['/pages/accounting/invoices/estimates'], {
+				queryParams: {
+					date: moment(invoiceDate).format('MM-DD-YYYY')
+				}
+			});
+		} else {
+			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
+			this.router.navigate(['/pages/accounting/invoices'], {
+				queryParams: {
+					date: moment(invoiceDate).format('MM-DD-YYYY')
+				}
+			});
 		}
 	}
 
