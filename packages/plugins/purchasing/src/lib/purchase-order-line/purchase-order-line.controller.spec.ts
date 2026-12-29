@@ -27,7 +27,7 @@ jest.mock('../purchase-order/purchase-order.service', () => ({ PurchaseOrderServ
 jest.mock('./purchase-order-line.service', () => ({ PurchaseOrderLineService: class {} }));
 jest.mock('./purchase-order-line.entity', () => ({ PurchaseOrderLine: class {} }));
 
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PurchaseOrderLineController } from './purchase-order-line.controller';
 
 /**
@@ -42,6 +42,13 @@ function lineSurface(closed: string[] = []) {
 		update: jest.fn(async (id: string, _changes: Record<string, unknown>) => {
 			calls.push(`update ${id}`);
 		}),
+		assertChangeable: jest.fn(async () => undefined),
+		addLine: jest.fn(async (id: string, _input: object, _context: object, beforeWrite: () => Promise<unknown>) => {
+			await beforeWrite();
+			calls.push(`add ${id}`);
+
+			return { id: 'line-2' };
+		}),
 		delete: jest.fn(async (id: string) => {
 			calls.push(`delete ${id}`);
 		}),
@@ -49,15 +56,20 @@ function lineSurface(closed: string[] = []) {
 			calls.push(`lines ${id}`);
 		})
 	};
-	const orderService = {
-		openForAmendment: jest.fn(async (id: string) => {
-			if (closed.includes(id)) {
-				throw new ConflictException('PURCHASE_ORDER_INVALID_STATE');
-			}
+	const draftOf = (id: string) => {
+		if (closed.includes(id)) {
+			throw new ConflictException('PURCHASE_ORDER_INVALID_STATE');
+		}
 
+		return { id, currency: 'USD' };
+	};
+	const orderService = {
+		assertEditable: jest.fn(async (id: string) => draftOf(id)),
+		openForAmendment: jest.fn(async (id: string) => {
+			const order = draftOf(id);
 			calls.push(`open ${id}`);
 
-			return { id, currency: 'USD' };
+			return order;
 		}),
 		recomputeTotalsFor: jest.fn(async (id: string) => {
 			calls.push(`totals ${id}`);
@@ -103,6 +115,35 @@ describe('PurchaseOrderLineController', () => {
 			surface.controller.update('line-1', { purchaseOrderId: 'order-2' } as never)
 		).rejects.toBeInstanceOf(ConflictException);
 		expect(surface.lineService.update).not.toHaveBeenCalled();
+		expect(surface.calls).toEqual([]);
+	});
+
+	it('leaves the approval of an order alone when the change of its line is refused', async () => {
+		const surface = lineSurface();
+		surface.lineService.assertChangeable.mockRejectedValue(new BadRequestException());
+
+		await expect(surface.controller.update('line-1', { quantity: '0' } as never)).rejects.toBeInstanceOf(
+			BadRequestException
+		);
+		expect(surface.calls).toEqual([]);
+	});
+
+	it('opens the order for amendment once a new line is accepted, right before it is written', async () => {
+		const surface = lineSurface();
+
+		await surface.controller.create({ purchaseOrderId: 'order-1', variantId: 'variant-1' } as never);
+
+		expect(surface.calls).toEqual(['open order-1', 'add order-1', 'lines order-1', 'totals order-1']);
+	});
+
+	it('leaves the approval of an order alone when a new line is refused', async () => {
+		const surface = lineSurface();
+		surface.lineService.addLine.mockRejectedValue(new BadRequestException());
+
+		await expect(
+			surface.controller.create({ purchaseOrderId: 'order-1', variantId: 'variant-1' } as never)
+		).rejects.toBeInstanceOf(BadRequestException);
+		expect(surface.calls).toEqual([]);
 	});
 
 	it('writes none of the counters and derived figures a client states', async () => {

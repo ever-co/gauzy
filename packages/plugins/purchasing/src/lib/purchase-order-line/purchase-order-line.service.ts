@@ -257,6 +257,19 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 		id: ID | FindOptionsWhere<PurchaseOrderLine>,
 		changes: QueryDeepPartialEntity<PurchaseOrderLine>
 	): Promise<PurchaseOrderLine | UpdateResult> {
+		await this.assertChangeable(changes);
+
+		return await super.update(id, changes);
+	}
+
+	/**
+	 * Refuses a change to one line that a line set would refuse as well, and writes nothing.
+	 *
+	 * @param changes The fields to change.
+	 * @throws BadRequestException when the quantity is not positive, or a figure is not an exact decimal.
+	 * @throws ForbiddenException when the change points at a row of another tenant.
+	 */
+	public async assertChangeable(changes: QueryDeepPartialEntity<PurchaseOrderLine>): Promise<void> {
 		const stated = changes as Partial<IPurchaseOrderLineInput>;
 
 		if (stated.quantity !== undefined && !isPositiveQuantity(stated.quantity)) {
@@ -268,8 +281,6 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 		}
 
 		await this.assertReferencesNotForeign(changes);
-
-		return await super.update(id, changes);
 	}
 
 	/**
@@ -350,13 +361,15 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * @param purchaseOrderId The order to add the line to.
 	 * @param input The line to add.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @param beforeWrite Runs once the line is accepted, right before anything is written.
 	 * @returns The line that was written.
 	 * @throws ForbiddenException when the line points at a row of another tenant.
 	 */
 	public async addLine(
 		purchaseOrderId: ID,
 		input: IPurchaseOrderLineInput,
-		context: IPurchaseOrderLineContext = {}
+		context: IPurchaseOrderLineContext = {},
+		beforeWrite?: () => Promise<unknown>
 	): Promise<PurchaseOrderLine> {
 		await this.assertReferencesNotForeign(input);
 
@@ -377,7 +390,11 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 
 		inputs.push(input);
 
-		const written = await this.replaceLines(purchaseOrderId, inputs, context);
+		const prices = await this.priceLines(inputs, context);
+
+		await beforeWrite?.();
+
+		const written = await this.replaceLines(purchaseOrderId, inputs, context, prices);
 
 		return written[written.length - 1];
 	}
