@@ -92,7 +92,7 @@ export class TimeLog extends TenantOrganizationBaseEntity implements ITimeLog, I
 	/**
 	 * Edited timestamp column
 	 */
-	@MultiORMColumn({ type: isBetterSqlite3() ? 'text' : 'timestamp' })
+	@MultiORMColumn({ nullable: true, type: isBetterSqlite3() ? 'text' : 'timestamp' })
 	@IsDateString()
 	@ColumnIndex()
 	@MultiORMColumn({ nullable: true })
