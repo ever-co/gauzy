@@ -233,19 +233,19 @@ export class OrganizationSelectorComponent implements AfterViewInit, OnInit, OnD
 		// A mismatched pair may be in the middle of a switch. Never pick another organization for it.
 		if (selectedOrganization?.id && selectedOrganization.id !== organizationId) return false;
 		const requested = this.organizations.find((org) => org.id === initialId);
+		const stored = this.organizations.find((org) => org.id === organizationId);
 		if (organizationId) {
-			const stored = this.organizations.find((org) => org.id === organizationId);
 			this._store.selectedOrganization = stored ?? null;
-			if (!stored && !requested) return false;
 		}
 
 		if (requested) return this.switchAndNavigate(requested);
-		if (organizationId) {
+		if (stored) {
 			await this.updateQueryParams({ organizationId });
 			return true;
 		}
 
-		// A member without an employee organization needs the same authorized switch as a manual selection.
+		// A member without an employee organization, or whose stored membership has ended, needs the same authorized
+		// switch as a manual selection.
 		const initial = this.organizations.find((org) => org.isDefault) ?? this.organizations[0];
 		return this.switchAndNavigate(initial);
 	}

@@ -170,6 +170,19 @@ describe('Initial organization context', () => {
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
+	it('selects the default membership after the persisted one has ended', async () => {
+		store['organizationId'] = 'former';
+		store['selectedOrganization'] = { id: 'former', tenantId: user.tenantId };
+		await navigate({ organizationId: 'former' });
+		navigate.mockClear();
+		await component.ngOnInit();
+		expect(switchOrganization).toHaveBeenCalledTimes(1);
+		expect(switchOrganization).toHaveBeenCalledWith(preferred.id);
+		expect(store['organizationId']).toBe(preferred.id);
+		expect(store['selectedOrganization']).toBe(preferred);
+		expect(navigate).toHaveBeenCalledWith({ organizationId: preferred.id });
+	});
+
 	it('restores the displayed selection after a refused manual choice', async () => {
 		store['organizationId'] = first.id;
 		await component.ngOnInit();
