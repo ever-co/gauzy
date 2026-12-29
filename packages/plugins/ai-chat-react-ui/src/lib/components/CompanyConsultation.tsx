@@ -5,6 +5,7 @@ import type { ChatTranslate } from '../use-chat-translate';
 import { chatTheme } from '../chat-theme';
 import { CompanyConsultationAdmin } from './CompanyConsultationAdmin';
 import { readConsultation } from './CompanyConsultationStream';
+import { activeChatHeaders } from './chat-request';
 
 interface Props {
 	store: Store;
@@ -73,8 +74,10 @@ function ScopedQuestion({
 	const request = useRef<AbortController | null>(null);
 
 	useEffect(() => {
+		const active = activeChatHeaders(headers);
+		if (!active) return;
 		const probe = new AbortController();
-		void fetch(endpoint, { headers: headers(), signal: probe.signal, redirect: 'error', cache: 'no-store' })
+		void fetch(endpoint, { headers: active, signal: probe.signal, redirect: 'error', cache: 'no-store' })
 			.then((response) => (response.ok ? response.json() : null))
 			.then((data) => {
 				if (!probe.signal.aborted) {
@@ -120,12 +123,14 @@ function ScopedQuestion({
 		setFailed(false);
 		setResult(null);
 		try {
+			const active = activeChatHeaders(headers);
+			if (!active) return;
 			const requestId = crypto.randomUUID();
 			const response = await fetch(
 				baseUrl + '/api/ai-chat/conversations/' + encodeURIComponent(conversationId) + '/consultations' + query,
 				{
 					method: 'POST',
-					headers: { ...headers(), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+					headers: { ...active, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
 					body: JSON.stringify({ question: draft.trim(), requestId }),
 					signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
 					redirect: 'error',

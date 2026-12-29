@@ -1,4 +1,5 @@
 import type { SetStateAction } from 'react';
+import type { Observable } from 'rxjs';
 import { Chat } from '@ai-sdk/react';
 import type { ChatInit, UIMessage } from 'ai';
 import type { IPreviewableAttachment } from './AttachmentPreview';
@@ -31,8 +32,8 @@ export interface IPendingSentFiles {
  * Only the panel's transient UI (an open History list or picker) starts fresh.
  */
 export interface IAiChatSession {
-	/** The signed-in user the session belongs to — another user never inherits it. */
-	readonly ownerId: string | null;
+	/** Stable only while the same member remains in the same tenant and organization. */
+	readonly scope: string;
 	readonly chat: Chat<UIMessage>;
 	readonly conversationIdRef: IBox<string>;
 	readonly sentFilesRef: IBox<Map<string, (File | undefined)[]>>;
@@ -70,24 +71,58 @@ export function newConversationId(): string {
 /** The one session of this browser window (the detached window has its own). */
 let current: IAiChatSession | null = null;
 
+interface ChatIdentity {
+	tenantId: string | null;
+	user?: { id?: string };
+	userId?: string | null;
+	selectedOrganization?: { id?: string };
+	organizationId?: string | null;
+}
+
+/** Selected and persisted identities update separately. Do not mount either session in between. */
+export function chatSessionScope(store: ChatIdentity): string | null {
+	const member = store.user?.id ?? store.userId;
+	const organization = store.organizationId ?? null;
+	if (!store.tenantId || !member || (store.userId && member !== store.userId)) return null;
+	if ((store.selectedOrganization?.id ?? null) !== organization) return null;
+	return JSON.stringify([store.tenantId, member, organization]);
+}
+
+type IdentityChanges = Record<`${keyof ChatIdentity}$`, Observable<unknown>>;
+
+/** The Angular app and persisted identities update independently, including while the organization stays the same. */
+export function watchChatIdentity(store: ChatIdentity & IdentityChanges, notify: () => void): () => void {
+	const refresh = () => {
+		releaseChangedSession(chatSessionScope(store));
+		notify();
+	};
+	const sources = [store.user$, store.userId$, store.tenantId$, store.selectedOrganization$, store.organizationId$];
+	const subscriptions = sources.map((source) => source.subscribe(refresh));
+	return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
+}
+
+/** Release in-flight work as soon as the store changes, including while a selection is incomplete. */
+export function releaseChangedSession(scope: string | null): void {
+	if (!current || current.scope === scope) return;
+	const previous = current;
+	current = null;
+	previous.toolCallRef.current = null;
+	previous.streamErrorRef.current = null;
+	void previous.chat.stop();
+}
+
 /**
- * The chat session for `ownerId`: the existing one when it belongs to that
- * user, otherwise a fresh one. A previous user's session is stopped and
- * dropped, so nothing of it carries over to the next account on this browser.
+ * The docked and full-page panels share a session only within the same scope.
  *
- * @param ownerId - The signed-in user's id.
+ * @param scope - The stable identity returned by chatSessionScope.
  * @param init - The `Chat` options; `body` may read the session's conversation id.
  */
 export function acquireAiChatSession(
-	ownerId: string | null,
+	scope: string,
 	init: (session: Pick<IAiChatSession, 'conversationIdRef'>) => Omit<ChatInit<UIMessage>, 'onToolCall' | 'onError'>
 ): IAiChatSession {
-	if (current && current.ownerId === ownerId) {
-		return current;
-	}
-	if (current) {
-		void current.chat.stop();
-	}
+	releaseChangedSession(scope);
+	if (current) return current;
 
 	const conversationIdRef: IBox<string> = { current: newConversationId() };
 	const toolCallRef: IAiChatSession['toolCallRef'] = { current: null };
@@ -96,7 +131,7 @@ export function acquireAiChatSession(
 	const listeners = new Set<(attachments: IPreviewableAttachment[]) => void>();
 
 	current = {
-		ownerId,
+		scope,
 		chat: new Chat<UIMessage>({
 			...init({ conversationIdRef }),
 			onToolCall: (options) => toolCallRef.current?.(options),
