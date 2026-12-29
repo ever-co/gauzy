@@ -6575,6 +6575,7 @@
 		"GLOBAL_SEARCH": "Ricerca globale",
 		"BUSINESS_DOCUMENTS": "Documenti commerciali",
 		"TIME-OFF_POLICIES": "Politiche di assenza",
+		"PERFORMANCE_REVIEWS": "Valutazioni delle prestazioni",
 		"ORGANIZATION_STRUCTURE": "Struttura organizzativa",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Risorse umane e ciclo di vita del dipendente",
 		"ATTENDANCE": "Presenze",
@@ -6772,6 +6773,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldi con registro dei movimenti, assegnazione delle politiche, maturazione, calendari delle festività, mezze giornate e ore."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Aree di interesse, criteri e scale di valutazione, modelli di valutazione, cicli di valutazione, calibrazione e feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profili aziendali, alberi di gruppo, valori predefiniti ereditati e record condivisi tra organizzazioni."

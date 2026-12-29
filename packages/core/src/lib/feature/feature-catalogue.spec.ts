@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 53 codes the programme introduces, each exactly once', () => {
+	it('is the 54 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: thirty module capabilities and twenty-three detail capabilities. The
+		// standing as a bare total: thirty-one module capabilities and twenty-three detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -173,11 +173,12 @@ describe('the commerce feature catalogue', () => {
 		// as well. The forty-ninth and the fiftieth are the attendance and the shifts modules, and the fifty-first is
 		// the switch of the self-service screens of Ever Teams, a detail capability; all three are off by default. The
 		// fifty-second is the payroll module, off by default as well. The fifty-third is the fixed assets module, off
-		// by default like the others.
-		expect(MODULE_FEATURES).toHaveLength(30);
+		// by default like the others. The fifty-fourth is the performance reviews module, the thirty-first module
+		// capability, off by default as well.
+		expect(MODULE_FEATURES).toHaveLength(31);
 		expect(DETAIL_FEATURES).toHaveLength(23);
-		expect(COMMERCE_CATALOGUE).toHaveLength(53);
-		expect(new Set(catalogueCodes).size).toBe(53);
+		expect(COMMERCE_CATALOGUE).toHaveLength(54);
+		expect(new Set(catalogueCodes).size).toBe(54);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -308,6 +309,7 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ORGANIZATION_STRUCTURE');
 		expect(laterCodes).toContain('FEATURE_HR_LIFECYCLE');
 		expect(laterCodes).toContain('FEATURE_PAYROLL');
+		expect(laterCodes).toContain('FEATURE_PERFORMANCE_REVIEWS');
 		expect(laterCodes).toContain('FEATURE_REPORT_BUILDER');
 		expect(laterCodes).toContain('FEATURE_ADVANCED_ACCESS');
 		expect(laterCodes).toContain('FEATURE_ACCESS_RECORD_RULES');

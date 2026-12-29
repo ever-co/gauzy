@@ -6626,6 +6626,7 @@
 		"GLOBAL_SEARCH": "Глобално търсене",
 		"BUSINESS_DOCUMENTS": "Бизнес документи",
 		"TIME-OFF_POLICIES": "Политики за отпуск",
+		"PERFORMANCE_REVIEWS": "Оценяване на представянето",
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Човешки ресурси и жизнен цикъл на служителя",
 		"ATTENDANCE": "Присъствие",
@@ -6823,6 +6824,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Салда с дневник на движенията, назначаване на политики, натрупване, календари с почивни дни, половин дни и часове."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Области на фокус, критерии и скали за оценка, шаблони за оценяване, цикли на оценяване, калибриране и обратна връзка."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили на компании, дървета на групи, наследени стойности по подразбиране и записи, споделени между организациите."

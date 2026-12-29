@@ -64,6 +64,7 @@
 		"@gauzy/plugin-shifts": "^0.1.0",
 		"@gauzy/plugin-business-documents": "^0.1.0",
 		"@gauzy/plugin-time-off-policies": "^0.1.0",
+		"@gauzy/plugin-performance-reviews": "^0.1.0",
 		"@gauzy/plugin-organization-structure": "^0.1.0",
 		"@gauzy/plugin-hr-lifecycle": "^0.1.0",
 		"@gauzy/plugin-payroll": "^0.1.0",

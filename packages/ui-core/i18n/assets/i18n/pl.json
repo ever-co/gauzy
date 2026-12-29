@@ -6574,6 +6574,7 @@
 		"GLOBAL_SEARCH": "Wyszukiwanie globalne",
 		"BUSINESS_DOCUMENTS": "Dokumenty biznesowe",
 		"TIME-OFF_POLICIES": "Polityki urlopowe",
+		"PERFORMANCE_REVIEWS": "Oceny pracownicze",
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Kadry i cykl życia pracownika",
 		"ATTENDANCE": "Obecność",
@@ -6771,6 +6772,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Salda z rejestrem zmian, przypisywanie polityk, naliczanie, kalendarze świąt, połowy dnia i godziny."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Obszary priorytetowe, kryteria i skale ocen, szablony ocen, cykle ocen, kalibracja i informacje zwrotne."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profile firm, drzewa grup, dziedziczone wartości domyślne i rekordy współdzielone między organizacjami."

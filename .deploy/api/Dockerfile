@@ -164,6 +164,7 @@ COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/s
 COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
 COPY --chown=node:node packages/plugins/time-off-policies/package.json ./packages/plugins/time-off-policies/
+COPY --chown=node:node packages/plugins/performance-reviews/package.json ./packages/plugins/performance-reviews/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/hr-lifecycle/package.json ./packages/plugins/hr-lifecycle/
 COPY --chown=node:node packages/plugins/payroll/package.json ./packages/plugins/payroll/
@@ -341,6 +342,7 @@ COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/s
 COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
 COPY --chown=node:node packages/plugins/business-documents/package.json ./packages/plugins/business-documents/
 COPY --chown=node:node packages/plugins/time-off-policies/package.json ./packages/plugins/time-off-policies/
+COPY --chown=node:node packages/plugins/performance-reviews/package.json ./packages/plugins/performance-reviews/
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/hr-lifecycle/package.json ./packages/plugins/hr-lifecycle/
 COPY --chown=node:node packages/plugins/payroll/package.json ./packages/plugins/payroll/
@@ -615,6 +617,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
     if [ -d /mnt/packages/plugins/accounting/node_modules ]; then cp -r /mnt/packages/plugins/accounting/node_modules ./node_modules/@gauzy/plugin-accounting/; fi && \
     if [ -d /mnt/packages/plugins/advanced-access/node_modules ]; then cp -r /mnt/packages/plugins/advanced-access/node_modules ./node_modules/@gauzy/plugin-advanced-access/; fi && \
+    if [ -d /mnt/packages/plugins/performance-reviews/node_modules ]; then cp -r /mnt/packages/plugins/performance-reviews/node_modules ./node_modules/@gauzy/plugin-performance-reviews/; fi && \
     if [ -d /mnt/packages/plugins/organization-structure/node_modules ]; then cp -r /mnt/packages/plugins/organization-structure/node_modules ./node_modules/@gauzy/plugin-organization-structure/; fi && \
     if [ -d /mnt/packages/plugins/hr-lifecycle/node_modules ]; then cp -r /mnt/packages/plugins/hr-lifecycle/node_modules ./node_modules/@gauzy/plugin-hr-lifecycle/; fi && \
     if [ -d /mnt/packages/plugins/payroll/node_modules ]; then cp -r /mnt/packages/plugins/payroll/node_modules ./node_modules/@gauzy/plugin-payroll/; fi

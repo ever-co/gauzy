@@ -6593,6 +6593,7 @@
 		"GLOBAL_SEARCH": "חיפוש גלובלי",
 		"BUSINESS_DOCUMENTS": "מסמכים עסקיים",
 		"TIME-OFF_POLICIES": "מדיניות חופשות",
+		"PERFORMANCE_REVIEWS": "הערכות ביצועים",
 		"ORGANIZATION_STRUCTURE": "מבנה הארגון",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "משאבי אנוש ומחזור חיי העובד",
 		"ATTENDANCE": "נוכחות",
@@ -6790,6 +6791,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "יתרות עם יומן תנועות, שיוך מדיניות, צבירה, לוחות חגים, חצאי ימים ושעות."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "תחומי מיקוד, קריטריונים וסולמות דירוג, תבניות הערכה, מחזורי הערכה, כיול ומשוב."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "פרופילי חברות, עצי קבוצות, ערכי ברירת מחדל בירושה ורשומות משותפות בין ארגונים."

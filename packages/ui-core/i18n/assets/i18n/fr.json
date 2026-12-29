@@ -6576,6 +6576,7 @@
 		"GLOBAL_SEARCH": "Recherche globale",
 		"BUSINESS_DOCUMENTS": "Documents commerciaux",
 		"TIME-OFF_POLICIES": "Politiques de congés",
+		"PERFORMANCE_REVIEWS": "Évaluations de la performance",
 		"ORGANIZATION_STRUCTURE": "Structure des organisations",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "RH et cycle de vie de l'employé",
 		"ATTENDANCE": "Présence",
@@ -6773,6 +6774,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Soldes avec journal des mouvements, attribution des politiques, acquisition, calendriers de jours fériés, demi-journées et heures."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Domaines prioritaires, critères et échelles de notation, modèles d'évaluation, cycles d'évaluation, calibrage et feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profils d'entreprise, arborescences de groupes, valeurs par défaut héritées et fiches partagées entre organisations."

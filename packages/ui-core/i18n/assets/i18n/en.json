@@ -7135,6 +7135,7 @@
 		"GLOBAL_SEARCH": "Global search",
 		"BUSINESS_DOCUMENTS": "Business documents",
 		"TIME-OFF_POLICIES": "Time-off policies",
+		"PERFORMANCE_REVIEWS": "Performance reviews",
 		"ORGANIZATION_STRUCTURE": "Organization structure",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "HR and employee lifecycle",
 		"ATTENDANCE": "Attendance",
@@ -7332,6 +7333,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Balances with a ledger, policy assignments, accrual, holiday calendars, half days and hours."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Focus areas, rating criteria and scales, review templates, review cycles, calibration and feedback."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Company profiles, group trees, inherited defaults and records shared across organizations."

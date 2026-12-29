@@ -88,6 +88,7 @@ import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
 import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
+import { PerformanceReviewsPlugin } from '@gauzy/plugin-performance-reviews';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
 import { PayrollPlugin } from '@gauzy/plugin-payroll';
@@ -403,6 +404,10 @@ export const plugins = [
 	// on every installation; its FEATURE_TIME_OFF_POLICIES toggle is off by default, and until a tenant turns it on
 	// requests and balances are kept and counted by the core module alone.
 	TimeOffPoliciesPlugin,
+
+	// Performance management (focus areas, rating criteria and scales, review templates). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_PERFORMANCE_REVIEWS toggle is on, off by default.
+	PerformanceReviewsPlugin,
 
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.

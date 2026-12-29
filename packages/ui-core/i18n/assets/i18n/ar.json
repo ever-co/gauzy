@@ -6573,6 +6573,7 @@
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
 		"TIME-OFF_POLICIES": "سياسات الإجازات",
+		"PERFORMANCE_REVIEWS": "تقييمات الأداء",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "الموارد البشرية ودورة حياة الموظف",
 		"ATTENDANCE": "الحضور",
@@ -6770,6 +6771,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "أرصدة لها سجل حركات، وتعيين السياسات، والاستحقاق التدريجي، وتقاويم العطلات، وأنصاف الأيام والساعات."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "مجالات التركيز ومعايير التقييم ومقاييسه وقوالب التقييم ودورات التقييم والمعايرة والملاحظات."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."

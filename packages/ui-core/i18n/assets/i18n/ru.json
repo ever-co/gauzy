@@ -6600,6 +6600,7 @@
 		"GLOBAL_SEARCH": "Глобальный поиск",
 		"BUSINESS_DOCUMENTS": "Деловые документы",
 		"TIME-OFF_POLICIES": "Политики отпусков",
+		"PERFORMANCE_REVIEWS": "Оценка эффективности",
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Кадры и жизненный цикл сотрудника",
 		"ATTENDANCE": "Посещаемость",
@@ -6797,6 +6798,9 @@
 		},
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Остатки с журналом движений, назначение политик, начисление, календари праздников, половины дня и часы."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Приоритетные области, критерии и шкалы оценки, шаблоны оценки, циклы оценки, калибровка и обратная связь."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."

@@ -34,6 +34,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-email-provider-sendgrid' &&
 		name !== '@gauzy/plugin-email-provider-ses' &&
 		name !== '@gauzy/plugin-business-documents' &&
+		name !== '@gauzy/plugin-performance-reviews' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
 		name !== '@gauzy/plugin-time-off-policies' &&
 		name !== '@gauzy/plugin-organization-structure' &&
@@ -73,6 +74,7 @@ class InboxEmailPlugin {}
 class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
 class BusinessDocumentsPlugin {}
+class PerformanceReviewsPlugin {}
 class InventoryValuationPlugin {}
 class TimeOffPoliciesPlugin {}
 class OrganizationStructurePlugin {}
@@ -217,6 +219,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				isSesEnabled: jest.requireActual('../../../packages/plugins/email-provider-ses/src/lib/ses-enabled').isSesEnabled
 			}));
 			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
+			jest.doMock('@gauzy/plugin-performance-reviews', () => ({ PerformanceReviewsPlugin }));
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
 			jest.doMock('@gauzy/plugin-time-off-policies', () => ({ TimeOffPoliciesPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
@@ -674,6 +677,21 @@ describe('API plugin list: time-off policies', () => {
 		try {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === TimeOffPoliciesPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: performance reviews', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === PerformanceReviewsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
