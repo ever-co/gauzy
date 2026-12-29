@@ -1,7 +1,7 @@
 // Must stay first: loads the entity graph before the controllers pull an entity.
 import '../entities/internal';
 
-import { CanActivate, INestApplication, Type } from '@nestjs/common';
+import { CanActivate, HttpStatus, INestApplication, Type } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
@@ -195,6 +195,9 @@ const ROUTES: ICreateRoute[] = [
 	}
 ];
 
+/** The answers of an add route that went through: some answer "created", others "accepted". */
+const SAVED = [HttpStatus.CREATED, HttpStatus.ACCEPTED];
+
 const CASES = ROUTES.map((route) => {
 	const rowService = route.namedRowOf ?? route.services[0];
 	return { ...route, rowService, row: rowService.name };
@@ -265,7 +268,8 @@ describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 		const withoutId = await post();
 		const withNewId = await post(NEW_ID);
 
-		expect([withoutId.status, withNewId.status]).not.toContain(403);
+		expect(SAVED).toContain(withoutId.status);
+		expect(SAVED).toContain(withNewId.status);
 		expect(create).toHaveBeenCalledTimes(2);
 		expect(JSON.stringify(create.mock.calls[1][0])).toContain(NEW_ID);
 	});
@@ -273,9 +277,53 @@ describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 	it.each(route.edit)('still changes it for a caller who holds %s', async (permission) => {
 		permissions = [route.add, permission];
 
-		await post(STORED_ID);
+		const response = await post(STORED_ID);
 
+		expect(SAVED).toContain(response.status);
 		expect(create).toHaveBeenCalledTimes(1);
 		expect(JSON.stringify(create.mock.calls[0][0])).toContain(STORED_ID);
+	});
+});
+
+/** Called on the controller itself: the route answers 400 to any date sent as JSON, before it reaches this code. */
+describe('EmployeeAvailabilityController.create, given the id of a stored record', () => {
+	const execute = jest.fn();
+	let permissions: PermissionsEnum[];
+	let controller: EmployeeAvailabilityController;
+
+	beforeEach(() => {
+		permissions = [PermissionsEnum.EMPLOYEE_AVAILABILITY_CREATE];
+		execute.mockReset().mockImplementation(async ({ input }: { input: object }) => input);
+		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: OTHER_ID } as never);
+		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) =>
+			permissions.includes(permission as PermissionsEnum)
+		);
+
+		const count = async ({ where }: { where: { id: ID } }) => Number(where.id === STORED_ID);
+		const service = Object.assign(Object.create(EmployeeAvailabilityService.prototype), {
+			typeOrmRepository: { count }
+		});
+		controller = new EmployeeAvailabilityController(service, { execute } as never);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const add = (id: ID) => controller.create({ id, dayOfWeek: 1, organizationId: ORGANIZATION_ID } as never);
+
+	it('refuses to change it for a caller who may only add records', async () => {
+		await expect(add(STORED_ID)).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it('still adds a record with an id no row has', async () => {
+		await expect(add(NEW_ID)).resolves.toMatchObject({ id: NEW_ID });
+	});
+
+	it('still changes it for a caller who may edit availability', async () => {
+		permissions.push(PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE);
+
+		await expect(add(STORED_ID)).resolves.toMatchObject({ id: STORED_ID });
 	});
 });

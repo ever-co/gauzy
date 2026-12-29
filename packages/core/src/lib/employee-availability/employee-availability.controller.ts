@@ -96,6 +96,10 @@ export class EmployeeAvailabilityController extends CrudController<EmployeeAvail
 	@Post('/')
 	@UseValidationPipe()
 	async create(@Body() entity: CreateEmployeeAvailabilityDTO): Promise<IEmployeeAvailability> {
+		await this.availabilityService.assertMayChangeNamedRow(entity as { id?: ID }, [
+			PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE
+		]);
+
 		return this.commandBus.execute(new EmployeeAvailabilityCreateCommand(entity));
 	}
 
