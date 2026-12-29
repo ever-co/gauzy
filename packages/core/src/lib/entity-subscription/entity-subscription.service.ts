@@ -7,7 +7,7 @@ import {
 	IEntitySubscriptionCreateInput,
 	IEntitySubscriptionFindInput
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { LegacyFindOneOptions } from '../core/utils';
 import { RequestContext } from '../core/context';
@@ -47,6 +47,11 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	 * @throws {BadRequestException} Throws a BadRequestException if the subscription creation fails due to an error.
 	 */
 	async create(input: IEntitySubscriptionCreateInput): Promise<IEntitySubscription> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmEntitySubscriptionRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 		try {
 			// Extract the tenant ID from the request context
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;
@@ -207,6 +212,12 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	): Promise<EntitySubscription | UpdateResult> {
 		if (typeof id === 'string') {
 			await this.assertCallerMayChange(id, false);
+			await assertEntityReferenceNotForeign(
+				this.typeOrmEntitySubscriptionRepository.manager,
+				input,
+				RequestContext.currentTenantId(),
+				() => this.readToCheckAuthor(id, false)
+			);
 		}
 
 		return super.update(id, withoutAuthorChange(input, ['employeeId', 'employee']));

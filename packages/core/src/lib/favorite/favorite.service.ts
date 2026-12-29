@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DeleteResult, FindOptionsWhere, In, IsNull } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, In, IsNull, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
 	BaseEntityEnum,
 	ID,
@@ -9,7 +10,7 @@ import {
 	PermissionsEnum,
 	RolesEnum
 } from '@gauzy/contracts';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from '../core/context';
 import { Favorite } from './favorite.entity';
 import { TypeOrmFavoriteRepository } from './repository/type-orm-favorite.repository';
@@ -116,12 +117,38 @@ export class FavoriteService extends TenantAwareCrudService<Favorite> {
 	}
 
 	/**
+	 * Changes a favorite (`PUT /favorite/:id`, `updateFavorite`).
+	 *
+	 * @throws ForbiddenException when the change points it at a record of another tenant.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<Favorite>,
+		input: QueryDeepPartialEntity<Favorite>
+	): Promise<Favorite | UpdateResult> {
+		if (typeof id === 'string') {
+			await assertEntityReferenceNotForeign(
+				this.typeOrmFavoriteRepository.manager,
+				input,
+				RequestContext.currentTenantId(),
+				() => this.findOneByIdString(id)
+			);
+		}
+
+		return await super.update(id, input);
+	}
+
+	/**
 	 * @description Mark entity element as favorite
 	 * @param {IFavoriteCreateInput} entity - Data to create favorite element
 	 * @returns A promise that resolves to the created or found favorite element
 	 * @memberof FavoriteService
 	 */
 	async create(entity: IFavoriteCreateInput): Promise<IFavorite> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmFavoriteRepository.manager,
+			entity,
+			RequestContext.currentTenantId()
+		);
 		try {
 			const tenantId = RequestContext.currentTenantId();
 			const { entity: entityName, entityId, organizationId } = entity;

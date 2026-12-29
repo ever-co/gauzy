@@ -10,6 +10,7 @@ import {
 	IReactionUpdateInput,
 	ReactionEntityEnum
 } from '@gauzy/contracts';
+import { assertEntityReferenceNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from './../core/crud/tenant-aware-crud.service';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context/request-context';
@@ -145,6 +146,7 @@ export class ReactionService extends TenantAwareCrudService<Reaction> {
 	 *
 	 * @param input - The input data required to create a reaction.
 	 * @returns A Promise resolving to the created reaction, or void if the reaction was toggled (deleted).
+	 * @throws ForbiddenException when the record reacted to belongs to another tenant.
 	 */
 	async create(input: IReactionCreateInput): Promise<IReaction> {
 		// A chat message's reactions are written through the chat API only, which checks the caller's membership of
@@ -157,6 +159,11 @@ export class ReactionService extends TenantAwareCrudService<Reaction> {
 		if (isCommentReaction(input) && this._commentService) {
 			await this._commentService.findReadableById(input.entityId);
 		}
+		await assertEntityReferenceNotForeign(
+			this.typeOrmReactionRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 		try {
 			// Extract the tenantId from the input data or the current request context
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;

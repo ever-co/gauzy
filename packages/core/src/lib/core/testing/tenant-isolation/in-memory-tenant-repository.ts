@@ -1,5 +1,6 @@
 import { DeleteResult, FindOperator, UpdateResult } from 'typeorm';
 import { ID } from '@gauzy/contracts';
+import { managerWithoutTables } from '../manager-without-tables';
 
 export type FakeRow = Record<string, any> & { id?: ID };
 
@@ -43,6 +44,9 @@ export class InMemoryTenantRepository<T extends FakeRow = FakeRow> {
 		hasColumnWithPropertyPath: (path: string): boolean => this.columns.has(path),
 		findRelationWithPropertyPath: (_path: string): undefined => undefined
 	};
+
+	/** Mirrors `Repository.manager` for the checks that read another table: this store holds none. */
+	readonly manager = managerWithoutTables;
 
 	/** Test-only helper: insert a row directly, bypassing all service-level scoping — this is how a
 	 *  test plants "another tenant's" data without going through (and thus trusting) the code under test. */

@@ -12,7 +12,7 @@ import {
 	EmployeeNotificationTypeEnum,
 	ActorTypeEnum
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { LegacyFindOneOptions } from '../core/utils';
 import { RequestContext } from '../core/context';
@@ -61,7 +61,8 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 	 * @throws {BadRequestException} If an error occurs during the creation process,
 	 *   a `BadRequestException` is thrown with a descriptive message and the original error.
 	 * @throws {NotFoundException} When the body names a mention that is not in the caller's tenant.
-	 * @throws {ForbiddenException} When the body names a mention the caller neither wrote nor administers.
+	 * @throws {ForbiddenException} When the body names a mention the caller neither wrote nor administers, or a record
+	 *   of another tenant.
 	 */
 	async create(input: IMentionCreateInput): Promise<IMention> {
 		// Read for everyone, tenant administrators included: an id that names nothing is a 404, and the row's author is
@@ -75,6 +76,7 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 			);
 			input = withoutAuthorChange(input, ['employeeId', 'employee']);
 		}
+		await this.assertRecordsNotForeign(input, async () => existing);
 
 		try {
 			// Retrieve currently logged-in user
@@ -245,9 +247,28 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 	): Promise<Mention | UpdateResult> {
 		if (typeof id === 'string') {
 			await this.assertCallerMayChange(id, false);
+			await this.assertRecordsNotForeign(input as Partial<Mention>, () => this.readToCheckAuthor(id, false));
 		}
 
 		return super.update(id, withoutAuthorChange(input, ['employeeId', 'employee']));
+	}
+
+	/** Holds the record a mention is in, and the record that one belongs to, to the caller's tenant. */
+	private async assertRecordsNotForeign(
+		stated: Partial<IMention>,
+		readStored: () => Promise<Partial<IMention> | null>
+	): Promise<void> {
+		const { manager } = this.typeOrmMentionRepository;
+		const tenantId = RequestContext.currentTenantId();
+		const parentOf = (mention: Partial<IMention> | null) => ({
+			entity: mention?.parentEntityType,
+			entityId: mention?.parentEntityId
+		});
+
+		await assertEntityReferenceNotForeign(manager, stated, tenantId, readStored);
+		await assertEntityReferenceNotForeign(manager, parentOf(stated), tenantId, async () =>
+			parentOf(await readStored())
+		);
 	}
 
 	/**

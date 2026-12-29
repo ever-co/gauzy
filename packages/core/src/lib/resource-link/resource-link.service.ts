@@ -9,6 +9,7 @@ import {
 	ActorTypeEnum,
 	ActionTypeEnum
 } from '@gauzy/contracts';
+import { assertEntityReferenceNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from './../core/crud/tenant-aware-crud.service';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { LegacyFindOneOptions } from '../core/utils';
@@ -51,6 +52,11 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 	 * @memberof ResourceLinkService
 	 */
 	async create(input: IResourceLinkCreateInput): Promise<IResourceLink> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmResourceLinkRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 		try {
 			// Retrieve the tenantId from the request context or fall back to input value
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;
@@ -119,6 +125,12 @@ export class ResourceLinkService extends TenantAwareCrudService<ResourceLink> {
 
 			// Only its author, or a tenant administrator, may change it ({@link assertCallerMayChange})
 			this.assertCallerMayChangeLink(resourceLink);
+			await assertEntityReferenceNotForeign(
+				this.typeOrmResourceLinkRepository.manager,
+				input as Partial<IResourceLink>,
+				RequestContext.currentTenantId(),
+				async () => resourceLink
+			);
 
 			// Perform the update by creating a new resource link with the updated data; the patch cannot say
 			// someone else wrote it

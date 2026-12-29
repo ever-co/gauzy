@@ -37,7 +37,7 @@ import {
 	RequestApprovalTeam,
 	TimeOffRequest
 } from './../core/entities/internal';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { redactDatabaseError, toClientSafeError } from './../core/errors/database-error';
 import { isWithinOrganizationBoundary } from './../core/crud/organization-boundary';
 import { assertCurrentUserBelongsToSentOrganization } from './../user-organization/assert-organization-membership';
@@ -330,6 +330,14 @@ export async function mikroOrmActiveTeamMemberIds(
 		.map((membership) => membership.employee?.id ?? membership.employeeId)
 		.filter((id): id is ID => !!id);
 }
+
+/** The table of the document a request is about, by the kind of request. A business trip has none. */
+const APPROVED_DOCUMENT_TABLES: Partial<Record<ApprovalPolicyTypesStringEnum, string>> = {
+	[ApprovalPolicyTypesStringEnum.TIME_OFF]: 'time_off_request',
+	[ApprovalPolicyTypesStringEnum.EQUIPMENT_SHARING]: 'equipment_sharing',
+	[ApprovalPolicyTypesStringEnum.PURCHASE_ORDER]: 'purchase_order',
+	[ApprovalPolicyTypesStringEnum.SALES_ORDER]: 'order'
+};
 
 @Injectable()
 export class RequestApprovalService extends TenantAwareCrudService<RequestApproval> {
@@ -687,6 +695,7 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 	 *
 	 * @param entity - The input data to create a RequestApproval.
 	 * @returns The saved RequestApproval entity.
+	 * @throws ForbiddenException when the document belongs to another tenant.
 	 */
 	async createRequestApproval(entity: IRequestApprovalCreateInput): Promise<RequestApproval> {
 		// Get the current tenant ID and current user ID from the request context.
@@ -704,6 +713,11 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		requestApproval.requestId =
 			typeof entity.requestId === 'string' && isUUID(entity.requestId) ? entity.requestId : undefined;
 		requestApproval.requestType = entity.requestType;
+		await assertEntityReferenceNotForeign(
+			this.typeOrmRequestApprovalRepository.manager,
+			{ entity: APPROVED_DOCUMENT_TABLES[entity.requestType], entityId: requestApproval.requestId },
+			tenantId
+		);
 		requestApproval.amount = entity.amount;
 		requestApproval.currency = entity.currency;
 		requestApproval.note = entity.note;
