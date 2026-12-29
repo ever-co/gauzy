@@ -214,6 +214,16 @@ describe('assertGraphNotForeign (GHSA-jh6m-9fxr-rx3c)', () => {
 			await expect(checkLists({ children: [ownChild.id] })).rejects.toThrow(ForbiddenException);
 		});
 
+		it('refuses a stored row in a list without cascade, which saving moves as well', async () => {
+			const stored = await plainChildren.save({ tenantId: TENANT_A });
+			const payload = { tenantId: TENANT_A, plainChildren: [{ id: stored.id }] };
+
+			await expect(checkLists(payload)).rejects.toThrow(ForbiddenException);
+
+			const added = await parents.save(payload);
+			await expect(plainChildren.findOneByOrFail({ id: stored.id })).resolves.toMatchObject({ parentId: added.id });
+		});
+
 		it('refuses a stored row in the list of a new child', async () => {
 			const stored = await grandChildren.save({ tenantId: TENANT_A, note: 'ours' });
 

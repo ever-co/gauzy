@@ -126,9 +126,10 @@ export async function assertGraphNotForeign(
 }
 
 /**
- * Whether a payload names a stored row in one of the lists that are saved along with it, at any depth.
+ * Whether a payload names a stored row in one of its one-to-many lists, at any depth.
  *
- * Saving moves such a row to the new parent and writes the fields sent with it, so it takes what an edit takes.
+ * Saving moves such a row to the new parent, without a cascade too, and a cascade also writes the fields sent with
+ * it. Both take what an edit takes.
  *
  * @param manager - The TypeORM entity manager used for the lookup.
  * @param metadata - The metadata of the payload's entity.
@@ -145,9 +146,8 @@ export async function namesStoredChildRow(
 		const next: IGraphNode[] = [];
 
 		for (const [relation, refs] of collectReferences(level)) {
-			const isSavedList = relation.isOneToMany && cascadesInto(relation);
 			const target = relation.inverseEntityMetadata;
-			if (!isSavedList || !isTenantScoped(target)) {
+			if (!relation.isOneToMany || !isTenantScoped(target)) {
 				continue;
 			}
 
