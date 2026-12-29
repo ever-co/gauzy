@@ -5760,7 +5760,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Contraseña actual",
 			"REQUIRED": "Introduce tu contraseña actual para guardar este cambio. Si la olvidaste o nunca recibiste una, cierra sesión y elige «{{ forgotPassword }}» en la página de acceso.",
-			"INVALID": "Esa no es tu contraseña actual: inténtalo de nuevo, o cierra sesión y elige «{{ forgotPassword }}» en la página de acceso."
+			"INVALID": "Esa no es tu contraseña actual: inténtalo de nuevo, o cierra sesión y elige «{{ forgotPassword }}» en la página de acceso.",
+			"REQUIRED_OR_CODE": "Introduce tu contraseña actual para guardar este cambio.",
+			"INVALID_OR_CODE": "Esa no es tu contraseña actual. No se ha cambiado nada.",
+			"USE_CODE": "Usar un código enviado por correo",
+			"USE_PASSWORD": "Usar tu contraseña",
+			"CODE_LABEL": "Código del correo",
+			"CODE_REQUIRED": "Para guardar este cambio, envía un código a tu dirección de correo actual e introdúcelo aquí.",
+			"CODE_INVALID": "Ese código no es correcto o ha caducado. No se ha cambiado nada.",
+			"CODE_GOES_TO": "El código se envía a {{ email }}.",
+			"CODE_SENT": "Código enviado a {{ email }}. Puede tardar un minuto en llegar.",
+			"CODE_NOT_SENT": "No se pudo enviar el código. Inténtalo de nuevo.",
+			"CODE_TOO_OFTEN": "Se han pedido demasiados códigos. Espera un minuto e inténtalo de nuevo.",
+			"SEND_CODE": "Enviar código",
+			"SEND_CODE_AGAIN": "Enviar un código nuevo"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "¡Se requiere correo electrónico!",

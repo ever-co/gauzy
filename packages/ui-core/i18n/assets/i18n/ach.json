@@ -5527,7 +5527,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Current password",
 			"REQUIRED": "Enter your current password to save this change. If you forgot it or were never given one, sign out and choose \"{{ forgotPassword }}\" on the sign-in page.",
-			"INVALID": "That is not your current password: try again, or sign out and choose \"{{ forgotPassword }}\" on the sign-in page."
+			"INVALID": "That is not your current password: try again, or sign out and choose \"{{ forgotPassword }}\" on the sign-in page.",
+			"REQUIRED_OR_CODE": "Enter your current password to save this change.",
+			"INVALID_OR_CODE": "That is not your current password. Nothing was changed.",
+			"USE_CODE": "Use a code sent by email instead",
+			"USE_PASSWORD": "Use your password instead",
+			"CODE_LABEL": "Code from the email",
+			"CODE_REQUIRED": "To save this change, send a code to your current email address and enter it here.",
+			"CODE_INVALID": "That code is not right or has expired. Nothing was changed.",
+			"CODE_GOES_TO": "The code goes to {{ email }}.",
+			"CODE_SENT": "Code sent to {{ email }}. It can take a minute to arrive.",
+			"CODE_NOT_SENT": "The code could not be sent. Try again.",
+			"CODE_TOO_OFTEN": "Too many codes were requested. Wait a minute, then try again.",
+			"SEND_CODE": "Send code",
+			"SEND_CODE_AGAIN": "Send a new code"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "crwdns10547:0crwdne10547:0",

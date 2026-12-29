@@ -5757,7 +5757,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Obecne hasło",
 			"REQUIRED": "Wpisz obecne hasło, aby zapisać tę zmianę. Jeśli go nie pamiętasz lub nigdy go nie otrzymano, wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania.",
-			"INVALID": "To nie jest obecne hasło: spróbuj ponownie albo wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania."
+			"INVALID": "To nie jest obecne hasło: spróbuj ponownie albo wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania.",
+			"REQUIRED_OR_CODE": "Wpisz obecne hasło, aby zapisać tę zmianę.",
+			"INVALID_OR_CODE": "To nie jest obecne hasło. Nic nie zostało zmienione.",
+			"USE_CODE": "Użyj zamiast tego kodu z e-maila",
+			"USE_PASSWORD": "Użyj zamiast tego hasła",
+			"CODE_LABEL": "Kod z e-maila",
+			"CODE_REQUIRED": "Aby zapisać tę zmianę, wyślij kod na obecny adres e-mail i wpisz go tutaj.",
+			"CODE_INVALID": "Ten kod jest nieprawidłowy lub wygasł. Nic nie zostało zmienione.",
+			"CODE_GOES_TO": "Kod zostanie wysłany na adres {{ email }}.",
+			"CODE_SENT": "Kod wysłano na adres {{ email }}. Może dotrzeć dopiero po minucie.",
+			"CODE_NOT_SENT": "Nie udało się wysłać kodu. Spróbuj ponownie.",
+			"CODE_TOO_OFTEN": "Poproszono o zbyt wiele kodów. Odczekaj minutę i spróbuj ponownie.",
+			"SEND_CODE": "Wyślij kod",
+			"SEND_CODE_AGAIN": "Wyślij nowy kod"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Adres e-mail jest wymagany!",
