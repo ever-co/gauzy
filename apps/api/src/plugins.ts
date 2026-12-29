@@ -84,6 +84,7 @@ import { ReturnsPlugin } from '@gauzy/plugin-returns';
 import { SubscriptionPlugin } from '@gauzy/plugin-subscription';
 import { PurchasingPlugin } from '@gauzy/plugin-purchasing';
 import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
+import { ManufacturingPlugin } from '@gauzy/plugin-manufacturing';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
@@ -392,6 +393,9 @@ export const plugins = [
 	SubscriptionPlugin,
 	PurchasingPlugin,
 	EntitlementPlugin,
+	// Manufacturing (bills of materials, operations and routings). Loaded everywhere and switched per tenant: with
+	// FEATURE_MANUFACTURING off, which it is by default, it answers no route.
+	ManufacturingPlugin,
 	MarketplacePlugin,
 	SearchPlugin,
 

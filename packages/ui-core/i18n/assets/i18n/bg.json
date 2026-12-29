@@ -6621,6 +6621,7 @@
 		"ADMINISTRATION_CONSOLE": "Административна конзола",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Права за ползване, активации и лицензни ключове",
 		"REPORT_BUILDER": "Конструктор на отчети",
+		"MANUFACTURING": "Производство",
 		"MARKETPLACE": "Маркетплейс",
 		"INTEGRATION_HUB": "Център за интеграции",
 		"GLOBAL_SEARCH": "Глобално търсене",
@@ -6809,6 +6810,9 @@
 		},
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Дефиниции на отчети върху всеки набор от данни, карти с отчети на таблата, графици и експорти."
+		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Спецификации на материалите, операции, технологични маршрути и колко струва производството на всеки артикул."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Продавачи, оферти, комисиони, изплащания и разплащания."

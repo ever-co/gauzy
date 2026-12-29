@@ -137,6 +137,7 @@
 			"@gauzy/plugin-fulfillment": ["./packages/plugins/fulfillment/src/index.ts"],
 			"@gauzy/plugin-inventory": ["./packages/plugins/inventory/src/index.ts"],
 			"@gauzy/plugin-inventory-valuation": ["./packages/plugins/inventory-valuation/src/index.ts"],
+			"@gauzy/plugin-manufacturing": ["./packages/plugins/manufacturing/src/index.ts"],
 			"@gauzy/plugin-marketplace": ["./packages/plugins/marketplace/src/index.ts"],
 			"@gauzy/plugin-order": ["./packages/plugins/order/src/index.ts"],
 			"@gauzy/plugin-payment": ["./packages/plugins/payment/src/index.ts"],

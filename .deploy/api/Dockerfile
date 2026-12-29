@@ -159,6 +159,7 @@ COPY --chown=node:node packages/plugins/returns/package.json ./packages/plugins/
 COPY --chown=node:node packages/plugins/subscription/package.json ./packages/plugins/subscription/
 COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugins/purchasing/
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
+COPY --chown=node:node packages/plugins/manufacturing/package.json ./packages/plugins/manufacturing/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
 COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
@@ -337,6 +338,7 @@ COPY --chown=node:node packages/plugins/returns/package.json ./packages/plugins/
 COPY --chown=node:node packages/plugins/subscription/package.json ./packages/plugins/subscription/
 COPY --chown=node:node packages/plugins/purchasing/package.json ./packages/plugins/purchasing/
 COPY --chown=node:node packages/plugins/entitlement/package.json ./packages/plugins/entitlement/
+COPY --chown=node:node packages/plugins/manufacturing/package.json ./packages/plugins/manufacturing/
 COPY --chown=node:node packages/plugins/marketplace/package.json ./packages/plugins/marketplace/
 COPY --chown=node:node packages/plugins/search/package.json ./packages/plugins/search/
 COPY --chown=node:node packages/plugins/shifts/package.json ./packages/plugins/shifts/
@@ -607,6 +609,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     cp -r /mnt/packages/plugins/subscription/node_modules ./node_modules/@gauzy/plugin-subscription/ && \
     cp -r /mnt/packages/plugins/purchasing/node_modules ./node_modules/@gauzy/plugin-purchasing/ && \
     cp -r /mnt/packages/plugins/entitlement/node_modules ./node_modules/@gauzy/plugin-entitlement/ && \
+    if [ -d /mnt/packages/plugins/manufacturing/node_modules ]; then cp -r /mnt/packages/plugins/manufacturing/node_modules ./node_modules/@gauzy/plugin-manufacturing/; fi && \
     cp -r /mnt/packages/plugins/marketplace/node_modules ./node_modules/@gauzy/plugin-marketplace/ && \
     cp -r /mnt/packages/plugins/search/node_modules ./node_modules/@gauzy/plugin-search/ && \
     if [ -d /mnt/packages/plugins/time-off-policies/node_modules ]; then cp -r /mnt/packages/plugins/time-off-policies/node_modules ./node_modules/@gauzy/plugin-time-off-policies/; fi && \

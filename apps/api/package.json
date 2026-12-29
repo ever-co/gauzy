@@ -59,6 +59,7 @@
 		"@gauzy/plugin-subscription": "^0.1.0",
 		"@gauzy/plugin-purchasing": "^0.1.0",
 		"@gauzy/plugin-entitlement": "^0.1.0",
+		"@gauzy/plugin-manufacturing": "^0.1.0",
 		"@gauzy/plugin-marketplace": "^0.1.0",
 		"@gauzy/plugin-search": "^0.1.0",
 		"@gauzy/plugin-shifts": "^0.1.0",

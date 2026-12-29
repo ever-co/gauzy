@@ -7130,6 +7130,7 @@
 		"ADMINISTRATION_CONSOLE": "Administration console",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Entitlements, activations and licence keys",
 		"REPORT_BUILDER": "Report builder",
+		"MANUFACTURING": "Manufacturing",
 		"MARKETPLACE": "Marketplace",
 		"INTEGRATION_HUB": "Integration hub",
 		"GLOBAL_SEARCH": "Global search",
@@ -7318,6 +7319,9 @@
 		},
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Report definitions over any dataset, report cards on dashboards, schedules and exports."
+		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Bills of materials, operations, routings and what each item costs to make."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Sellers, offerings, commission, payouts and settlements."

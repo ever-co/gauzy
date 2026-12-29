@@ -240,6 +240,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Manufacturing',
+		code: 'FEATURE_MANUFACTURING',
+		description: 'Bills of materials, operations, routings and what each item costs to make.',
+		image: null,
+		link: 'pages/manufacturing/structures',
+		status: 'info',
+		icon: 'layers-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Marketplace',
 		code: 'FEATURE_MARKETPLACE',
 		description: 'Sellers, offerings, commission, payouts and settlements.',

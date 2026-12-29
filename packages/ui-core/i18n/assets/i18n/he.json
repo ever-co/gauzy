@@ -6588,6 +6588,7 @@
 		"ADMINISTRATION_CONSOLE": "מסוף ניהול",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "זכאויות, הפעלות ומפתחות רישיון",
 		"REPORT_BUILDER": "בונה דוחות",
+		"MANUFACTURING": "ייצור",
 		"MARKETPLACE": "מרקטפלייס",
 		"INTEGRATION_HUB": "מרכז אינטגרציות",
 		"GLOBAL_SEARCH": "חיפוש גלובלי",
@@ -6776,6 +6777,9 @@
 		},
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "הגדרות דוחות על כל מערך נתונים, כרטיסי דוחות בלוחות מחוונים, תזמונים וייצוא."
+		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "עצי מוצר, פעולות, מסלולי ייצור ועלות הייצור של כל פריט."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "מוכרים, הצעות, עמלות, תשלומים והתחשבנויות."

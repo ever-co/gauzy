@@ -7130,6 +7130,7 @@
 		"ADMINISTRATION_CONSOLE": "Console de administração",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Direitos de uso, ativações e chaves de licença",
 		"REPORT_BUILDER": "Construtor de relatórios",
+		"MANUFACTURING": "Manufatura",
 		"MARKETPLACE": "Marketplace",
 		"INTEGRATION_HUB": "Hub de integrações",
 		"GLOBAL_SEARCH": "Pesquisa global",
@@ -7318,6 +7319,9 @@
 		},
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Definições de relatórios sobre qualquer conjunto de dados, cartões de relatórios em painéis, agendamentos e exportações."
+		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Listas de materiais, operações, roteiros de produção e quanto custa fabricar cada item."
 		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Vendedores, ofertas, comissões, repasses e liquidações."
