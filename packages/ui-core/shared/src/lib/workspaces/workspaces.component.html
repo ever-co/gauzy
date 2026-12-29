@@ -30,6 +30,14 @@
 	</div>
 </div>
 }
+@if (awaitsAddress$ | async) {
+<ngx-email-verification-notice
+	variant="inline"
+	messageKey="WORKSPACES.CONFIRM_ADDRESS"
+	notSentMessageKey="WORKSPACES.CONFIRM_ADDRESS"
+	[awaitsOwner]="true"
+></ngx-email-verification-notice>
+}
 <div class="add-workspace-container">
 	<button
 		class="add-workspace-btn"

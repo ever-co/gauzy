@@ -50,6 +50,12 @@ div {
   // above this panel and is filtered out of the list below it.
 }
 
+// Wraps its text: the popup sizes itself to its content, and one long line would stretch it over the page
+ngx-email-verification-notice {
+  max-width: 12rem;
+  margin-bottom: 0.75rem;
+}
+
 .add-workspace-container {
   margin-bottom: 0.375rem;
   display: flex;

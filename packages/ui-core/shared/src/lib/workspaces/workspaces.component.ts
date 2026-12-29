@@ -7,7 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { IUser, IWorkSpace, IUserSigninWorkspaceResponse } from '@gauzy/contracts';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { distinctUntilChange } from '@gauzy/ui-core/common';
-import { Store, AuthService, ToastrService, WorkspaceResetService } from '@gauzy/ui-core/core';
+import { asksToConfirmAddress, Store, AuthService, ToastrService, WorkspaceResetService } from '@gauzy/ui-core/core';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -22,6 +22,7 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 	public selectedWorkspace$: Observable<IWorkSpace> = this.store.selectedWorkspace$;
 	public loading$: Observable<boolean> = this.store.workspacesLoading$;
 	public error$: Observable<string | null> = this.store.workspacesError$;
+	public awaitsAddress$: Observable<boolean> = this.store.workspacesAwaitAddress$;
 
 	/**
 	 * The workspaces this panel offers to SWITCH TO. The active one is already
@@ -79,20 +80,28 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 
 		// Check if workspaces are already loaded in the store
 		const currentWorkspaces = this.store.workspaces;
-		if (currentWorkspaces && currentWorkspaces.length > 0) {
+		const isLoaded = currentWorkspaces?.length > 0;
+		if (isLoaded) {
 			// Workspaces already loaded, just update selected workspace
 			this.selected = this.store.selectedWorkspace || currentWorkspaces[0];
+		}
+
+		// The address may have been confirmed since, in the e-mail: an incomplete list is read again behind the shown one
+		const isComplete = isLoaded && !this.store.workspacesAwaitAddress;
+		if (isComplete) {
 			return;
 		}
 
 		// Set loading state
-		this.store.setWorkspacesLoading(true);
+		if (!isLoaded) {
+			this.store.setWorkspacesLoading(true);
+		}
 
 		this.authService
 			.getUserWorkspaces(false)
 			.pipe(
-				tap(({ workspaces }: IUserSigninWorkspaceResponse) => {
-					const mappedWorkspaces: IWorkSpace[] = workspaces.map((workspace) => ({
+				tap((response: IUserSigninWorkspaceResponse) => {
+					const mappedWorkspaces: IWorkSpace[] = response.workspaces.map((workspace) => ({
 						id: workspace.user.tenant.id,
 						name: workspace.user.tenant.name,
 						imgUrl: workspace.user.tenant.logo || '/assets/images/default.svg',
@@ -101,7 +110,7 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 					}));
 
 					// Update store with workspaces
-					this.store.setWorkspaces(mappedWorkspaces, this.user.tenantId);
+					this.store.setWorkspaces(mappedWorkspaces, this.user.tenantId, asksToConfirmAddress(response));
 
 					// Set the selected workspace locally for immediate UI update
 					this.selected = mappedWorkspaces.find((w) => w.isSelected) || mappedWorkspaces[0];
