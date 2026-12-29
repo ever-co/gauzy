@@ -142,10 +142,10 @@ export class IntegrationTenantController extends CrudController<IntegrationTenan
 		assertClientMayWriteIntegrationSettings(input?.name, input?.settings);
 		const editPermissions = [PermissionsEnum.INTEGRATION_EDIT];
 		await this._integrationTenantService.assertMayChangeNamedRow(input, editPermissions);
-		await this._integrationTenantService.assertMayChangeNamedChildren(input, editPermissions);
 
 		const { entityMaps: _entityMaps, ...integrationTenant } = input as IIntegrationTenantCreateInput &
 			Pick<IntegrationTenant, 'entityMaps'>;
+		await this._integrationTenantService.assertMayChangeNamedChildren(integrationTenant, editPermissions);
 
 		return await this._integrationTenantService.create(integrationTenant);
 	}

@@ -211,6 +211,12 @@ const LISTS_OF: Record<string, (body: { task?: object }) => object> = {
 	'/screening-tasks': (body) => body.task
 };
 
+/** The list of the body that the create does not take over, for the routes that have one. */
+const DROPPED_LIST_OF: Record<string, string> = {
+	'/integration-tenant': 'entityMaps',
+	'/organization-sprint': 'members'
+};
+
 describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 	const allow: CanActivate = { canActivate: () => true };
 	const create = jest.fn();
@@ -297,6 +303,19 @@ describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 			expect(checked).toMatchObject(listsOf(JSON.parse(JSON.stringify(route.body()))));
 			expect(permissionsAsked).toEqual(expect.arrayContaining(route.edit));
 			expect(create).not.toHaveBeenCalled();
+		});
+	}
+
+	const droppedList = DROPPED_LIST_OF[route.path];
+	if (droppedList) {
+		it(`asks nothing about "${droppedList}", which the create does not take over`, async () => {
+			const checkLists = jest.spyOn(TenantAwareCrudService.prototype, 'assertMayChangeNamedChildren');
+			const body = { ...route.body(), [droppedList]: [{ id: STORED_ID }] };
+
+			const response = await request(app.getHttpServer()).post(route.path).send(body);
+
+			expect(SAVED).toContain(response.status);
+			expect(checkLists.mock.calls[0][0]).not.toHaveProperty(droppedList);
 		});
 	}
 

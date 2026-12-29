@@ -1025,7 +1025,7 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	 * The same question for the lists a create saves along with its record (the sprint links of a task, the
 	 * settings of an integration): see {@link assertMayChangeNamedRow}.
 	 *
-	 * @param entity The create payload.
+	 * @param entity The create payload, without the lists the service does not take from it.
 	 * @param editPermissions The permissions of the edit route; holding one of them is enough.
 	 * @throws ForbiddenException when a list names a stored row and the caller holds none of them.
 	 */
