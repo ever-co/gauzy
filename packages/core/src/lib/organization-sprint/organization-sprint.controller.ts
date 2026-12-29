@@ -92,10 +92,9 @@ export class OrganizationSprintController extends CrudController<OrganizationSpr
 	@UseValidationPipe()
 	@Post()
 	async create(@Body() entity: CreateOrganizationSprintDTO): Promise<IOrganizationSprint> {
-		await this.organizationSprintService.assertMayChangeNamedRow(entity, [
-			PermissionsEnum.ALL_ORG_EDIT,
-			PermissionsEnum.ORG_SPRINT_EDIT
-		]);
+		const editPermissions = [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_SPRINT_EDIT];
+		await this.organizationSprintService.assertMayChangeNamedRow(entity, editPermissions);
+		await this.organizationSprintService.assertMayChangeNamedChildren(entity, editPermissions);
 
 		return await this.commandBus.execute(new OrganizationSprintCreateCommand(entity));
 	}

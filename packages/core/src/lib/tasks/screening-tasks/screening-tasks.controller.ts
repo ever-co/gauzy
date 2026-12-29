@@ -108,10 +108,9 @@ export class ScreeningTasksController extends CrudController<ScreeningTask> {
 	@UseValidationPipe()
 	async create(@Body() entity: CreateScreeningTaskDTO): Promise<IScreeningTask> {
 		await this.screeningTasksService.assertMayChangeNamedRow(entity, [PermissionsEnum.ORG_TASK_EDIT]);
-		await this.taskService.assertMayChangeNamedRow(entity.task, [
-			PermissionsEnum.ALL_ORG_EDIT,
-			PermissionsEnum.ORG_TASK_EDIT
-		]);
+		const taskEditPermissions = [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT];
+		await this.taskService.assertMayChangeNamedRow(entity.task, taskEditPermissions);
+		await this.taskService.assertMayChangeNamedChildren(entity.task, taskEditPermissions);
 
 		return await this.commandBus.execute(new ScreeningTaskCreateCommand(entity));
 	}

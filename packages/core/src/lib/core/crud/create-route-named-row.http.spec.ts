@@ -1,7 +1,7 @@
 // Must stay first: loads the entity graph before the controllers pull an entity.
 import '../entities/internal';
 
-import { CanActivate, HttpStatus, INestApplication, Type } from '@nestjs/common';
+import { CanActivate, ForbiddenException, HttpStatus, INestApplication, Type } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
@@ -42,6 +42,7 @@ import { TaskService } from '../../tasks/task.service';
 import { TaskViewController } from '../../tasks/views/view.controller';
 import { TaskViewService } from '../../tasks/views/view.service';
 import { CrudService } from './crud.service';
+import { TenantAwareCrudService } from './tenant-aware-crud.service';
 
 /**
  * `create()` with the id of a stored row changes that row. These create routes take a permission of their own and keep
@@ -203,6 +204,13 @@ const CASES = ROUTES.map((route) => {
 	return { ...route, rowService, row: rowService.name };
 });
 
+/** The part of the body whose lists are saved along with the record, for the routes that have such lists. */
+const LISTS_OF: Record<string, (body: { task?: object }) => object> = {
+	'/integration-tenant': (body) => body,
+	'/organization-sprint': (body) => body,
+	'/screening-tasks': (body) => body.task
+};
+
 describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 	const allow: CanActivate = { canActivate: () => true };
 	const create = jest.fn();
@@ -216,7 +224,8 @@ describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 			const found = holdsTheRow && where.id === STORED_ID;
 			return found ? 1 : 0;
 		};
-		return Object.assign(Object.create(type.prototype), { typeOrmRepository: { count }, create });
+		const metadata = { relations: [] };
+		return Object.assign(Object.create(type.prototype), { typeOrmRepository: { count, metadata }, create });
 	};
 
 	beforeAll(async () => {
@@ -273,6 +282,23 @@ describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
 		expect(create).toHaveBeenCalledTimes(2);
 		expect(JSON.stringify(create.mock.calls[1][0])).toContain(NEW_ID);
 	});
+
+	const listsOf = LISTS_OF[route.path];
+	if (listsOf) {
+		it('asks for the edit permission on the lists saved along with the record', async () => {
+			const checkLists = jest
+				.spyOn(TenantAwareCrudService.prototype, 'assertMayChangeNamedChildren')
+				.mockRejectedValue(new ForbiddenException());
+
+			const response = await post();
+
+			const [checked, permissionsAsked] = checkLists.mock.calls[0];
+			expect(response.status).toBe(403);
+			expect(checked).toMatchObject(listsOf(JSON.parse(JSON.stringify(route.body()))));
+			expect(permissionsAsked).toEqual(expect.arrayContaining(route.edit));
+			expect(create).not.toHaveBeenCalled();
+		});
+	}
 
 	it.each(route.edit)('still changes it for a caller who holds %s', async (permission) => {
 		permissions = [route.add, permission];
