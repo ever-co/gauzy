@@ -69,6 +69,7 @@ export const OPT_IN_TOOL_GROUP_KEYS = [
 	'payroll',
 	'pricing',
 	'promotions',
+	'stock',
 	'subscriptions',
 	'admin-console',
 	'hubstaff-sync'

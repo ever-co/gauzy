@@ -89,8 +89,8 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
-// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, and the step that
-// gives the roles of existing tenants a plugin's default permissions.
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, the step that gives the
+// roles of existing tenants a plugin's default permissions, and the one that adds its features to their catalogue.
 export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
@@ -108,6 +108,7 @@ export {
 	quoteIdentifierFor,
 	readDatabaseScopedMysqlLockName,
 	roleGrantsOf,
+	seedDefaultOffFeatures,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
@@ -119,6 +120,7 @@ export {
 export type {
 	MigrationColumnType,
 	MigrationDialect,
+	MigrationFeatureRow,
 	MigrationForeignKeySpec,
 	MigrationIndexSpec,
 	RoleGrants
@@ -129,6 +131,9 @@ export {
 	releaseLockConnectionSlot,
 	takeLockConnectionSlot
 } from './lib/database/lock-connection-slots';
+// Creates a tenant-scoped table with its indexes and foreign keys, for a plugin's migrations as well as core's.
+export { createCoreTableIfMissing } from './lib/database/core-table';
+export type { ICoreTableSpec } from './lib/database/core-table';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -301,6 +306,25 @@ export {
 	EmployeeAgentProfileService,
 	pickAgentProfileInput
 } from './lib/employee-agent-profile';
+// How the platform reads the days of a time-off request, its weekend and its official holidays, for a plugin that counts
+// days as the time-off balances do.
+export {
+	calendarDayOf,
+	calendarSpan,
+	DEFAULT_WEEKEND_DAYS,
+	holidayDaysWithin,
+	knownTimeZone,
+	workingDaysByYear,
+	yearsOf
+} from './lib/time-off-balance/working-days';
+export type {
+	CalendarBound,
+	CalendarDay,
+	ICalendarSpan,
+	ITimeOffHolidayDates,
+	IWorkingDaysOfYear,
+	IWorkingDaysOptions
+} from './lib/time-off-balance/working-days';
 export { AutomationTaskSyncCommand, TaskCreateCommand, TaskModule, TaskService, TaskUpdateCommand } from './lib/tasks';
 export { normalizeTaskKey, parseTaskReference, parseTaskReferences, TASK_REFERENCES_MAX } from './lib/tasks/task-reference';
 export { TaskLinkClosedEvent } from './lib/tasks/events/task-link-closed.event';

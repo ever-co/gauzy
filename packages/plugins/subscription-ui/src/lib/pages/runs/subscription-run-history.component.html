@@ -1,0 +1,111 @@
+<ngx-subscription-notice
+	[refusal]="list.read.refusal()"
+	[loading]="list.read.loading() && !list.read.answer()"
+	(retry)="list.load()"
+></ngx-subscription-notice>
+
+@if (list.read.answer(); as page) {
+	@if (page.items.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[attr.aria-label]="'SUBSCRIPTIONS.RUNS.HISTORY' | translate"
+		>
+			<table class="data-table" data-test="runs">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.STARTED_ON' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.DUE_BY' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.STATE' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.BILLED' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.LEFT_OUT' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.FAILED' | translate }}</th>
+						<th scope="col">
+							<span class="visually-hidden">{{ 'SUBSCRIPTIONS.FIELDS.ACTIONS' | translate }}</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (run of page.items; track run.id) {
+						@let result = resultOf(run);
+						<tr [attr.data-test]="'run-' + run.id">
+							<th scope="row" class="nowrap">
+								{{ format.dateTime($any(run.startedAt ?? run.createdAt)) }}
+							</th>
+							<td class="nowrap">{{ dueBy(run) }}</td>
+							<td class="words">
+								<ngx-subscription-status kind="run" [status]="run.status"></ngx-subscription-status>
+								@if (progressOf(run); as progress) {
+									<span class="sub" data-test="progress">{{
+										'SUBSCRIPTIONS.RUNS.PROGRESS' | translate: progress
+									}}</span>
+									<span class="track" aria-hidden="true"
+										><span class="done" [style.width]="progress.share"></span
+									></span>
+								}
+								@if (run.status === 'FAILED' && errorOf(run); as error) {
+									<span class="sub" lang="en">{{ error }}</span>
+								}
+							</td>
+							<td class="num">{{ format.quantity(result?.billed) }}</td>
+							<td class="num">{{ result ? format.quantity(leftOf(result)) : '–' }}</td>
+							<td class="num">{{ format.quantity(result?.failed) }}</td>
+							<td class="row-actions">
+								@if (result?.failures?.length) {
+									<button
+										nbButton
+										size="tiny"
+										status="basic"
+										type="button"
+										[attr.data-test]="'failures-' + run.id"
+										[attr.aria-expanded]="opened() === run.id"
+										(click)="toggle(run.id!)"
+									>
+										{{
+											(opened() === run.id
+												? 'SUBSCRIPTIONS.RUNS.HIDE_FAILURES'
+												: 'SUBSCRIPTIONS.RUNS.SHOW_FAILURES'
+											) | translate
+										}}
+									</button>
+								}
+							</td>
+						</tr>
+						@if (opened() === run.id) {
+							<tr class="failures" [attr.data-test]="'failures-of-' + run.id">
+								<td colspan="7">
+									<ul>
+										@for (failure of result?.failures; track $index) {
+											<li>
+												<a [routerLink]="[home, failure.subscriptionId]">{{
+													'SUBSCRIPTIONS.LIST.UNNAMED'
+														| translate: { id: failure.subscriptionId.slice(0, 8) }
+												}}</a>
+												@if (reasonKey(failure.errorCode); as key) {
+													<span class="why">{{ key | translate }}</span>
+												} @else {
+													<span class="why" lang="en">{{
+														failure.message ?? failure.errorCode
+													}}</span>
+												}
+											</li>
+										}
+									</ul>
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="no-runs">{{ 'SUBSCRIPTIONS.RUNS.NONE' | translate }}</p>
+	}
+	<ngx-subscription-pager
+		[total]="page.total"
+		[offset]="list.offset()"
+		[limit]="list.pageSize"
+		(move)="list.goTo($event)"
+	></ngx-subscription-pager>
+}

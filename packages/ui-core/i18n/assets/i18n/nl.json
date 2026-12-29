@@ -4605,6 +4605,316 @@
 			"ERR_UPDATE_RECORD": "Niet mogelijk om Time off record bij te werken"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abonnementen",
+		"LOADING": "Laden",
+		"LIST": {
+			"EMPTY": "Nog geen abonnementen. Een abonnement verschijnt hier zodra een klant een plan krijgt.",
+			"UNNAMED": "Abonnement {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Elke status",
+			"ANY_PLAN": "Elk plan",
+			"ANY_CUSTOMER": "Elke klant",
+			"NO_MATCH": "Niets voldoet aan dit filter"
+		},
+		"PAGER": {
+			"LABEL": "Pagina’s",
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Niet begonnen",
+			"ACTIVE": "Actief",
+			"PAUSED": "Gepauzeerd",
+			"FAILED": "Betaling mislukt",
+			"CANCELED": "Geannuleerd",
+			"EXPIRED": "Verlopen"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Betaald",
+			"INVOICED": "Gefactureerd",
+			"PENDING": "Nog niet in rekening gebracht",
+			"FAILED": "Mislukt",
+			"WAIVED": "Kwijtgescholden",
+			"REFUNDED": "Terugbetaald"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Wacht",
+			"RUNNING": "Loopt",
+			"COMPLETED": "Voltooid",
+			"FAILED": "Mislukt",
+			"COMPENSATING": "Wordt teruggedraaid",
+			"COMPENSATED": "Teruggedraaid",
+			"CANCELED": "Geannuleerd"
+		},
+		"PERIOD": {
+			"DAILY": "Dag",
+			"WEEKLY": "Week",
+			"MONTHLY": "Maand",
+			"QUARTERLY": "Kwartaal",
+			"YEARLY": "Jaar"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Elke dag",
+				"MANY": "Elke {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Elke week",
+				"MANY": "Elke {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Elke maand",
+				"MANY": "Elke {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Elk kwartaal"
+			},
+			"YEARLY": {
+				"ONE": "Elk jaar",
+				"MANY": "Elke {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Eindigt op {{ date }}",
+			"RESUMES_ON": "Wordt hervat op {{ date }}",
+			"TRIAL_UNTIL": "Proefperiode tot {{ date }}",
+			"MOVES_TO": "Gaat op {{ date }} over naar {{ plan }}",
+			"RETRY_ON": "Volgende poging op {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Klant",
+			"PLAN": "Plan",
+			"STATE": "Status",
+			"QUANTITY": "Aantal",
+			"NEXT_BILL": "Volgende rekening",
+			"PERIODS_BILLED": "Afgehandelde rekeningen",
+			"CREATED_ON": "Aangemaakt op",
+			"CANCELED_ON": "Geannuleerd op",
+			"CURRENT_PERIOD": "Huidige periode",
+			"ITEM": "Artikel",
+			"UNIT_PRICE": "Prijs per stuk",
+			"PERIOD": "Factureringsperiode",
+			"AMOUNT": "Bedrag",
+			"DUE_ON": "Vervalt op",
+			"PAID_ON": "Betaald op",
+			"ATTEMPTS": "Pogingen",
+			"ACTIONS": "Acties",
+			"NAME": "Naam",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschrijving",
+			"SELLS": "Product",
+			"BILLS": "Facturering",
+			"INTERVAL": "Perioden per rekening",
+			"PERIODS_LIMIT": "Aantal rekeningen",
+			"TRIAL_DAYS": "Proefdagen",
+			"CURRENCY": "Valuta",
+			"SETUP_FEE": "Opstartkosten",
+			"DISCOUNT": "Korting",
+			"DISCOUNT_PERCENT": "Korting (%)",
+			"OFFERED": "Aangeboden",
+			"DUE_BY": "Aan de beurt op of vóór",
+			"DECISION": "Wat er gebeurt",
+			"STARTED_ON": "Begonnen",
+			"BILLED": "Gefactureerd",
+			"LEFT_OUT": "Overgeslagen",
+			"FAILED": "Mislukt"
+		},
+		"DETAIL": {
+			"ALL": "Alle abonnementen",
+			"LINES": "Regels",
+			"LINE": "Regel {{ number }}",
+			"NO_LINES": "Geen regels, dus er valt niets in rekening te brengen.",
+			"HISTORY": "Factureringsgeschiedenis",
+			"NO_HISTORY": "Er is nog niets in rekening gebracht.",
+			"ONLY_MONTH": "Alleen {{ month }}",
+			"ALL_MONTHS": "Alle maanden tonen"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Rekeningen van de laatste 36 maanden",
+			"LEGEND": "Wat de vakjes betekenen",
+			"NOTHING": "geen rekening"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activeren",
+				"TITLE": "Abonnement activeren",
+				"MESSAGE": "Het begint nu. Een factureringsronde brengt het in rekening zodra het aan de beurt is.",
+				"DONE": "Het abonnement is actief."
+			},
+			"PAUSE": {
+				"BUTTON": "Pauzeren",
+				"TITLE": "Abonnement pauzeren",
+				"MESSAGE": "Tijdens de pauze wordt niets in rekening gebracht.",
+				"DAY": "Hervatten op (optioneel)",
+				"DONE": "Het abonnement is gepauzeerd."
+			},
+			"RESUME": {
+				"BUTTON": "Hervatten",
+				"TITLE": "Abonnement hervatten",
+				"MESSAGE": "Vanaf nu wordt het weer in rekening gebracht.",
+				"DONE": "Het abonnement is weer actief."
+			},
+			"CANCEL": {
+				"BUTTON": "Annuleren",
+				"CONFIRM": "Abonnement annuleren",
+				"TITLE": "Abonnement annuleren",
+				"MESSAGE": "Na het einde wordt de klant niets meer in rekening gebracht.",
+				"WHEN": "Wanneer het eindigt",
+				"AT_PERIOD_END": "Als de huidige periode voorbij is ({{ date }})",
+				"NOW": "Nu",
+				"DONE": "De annulering is opgeslagen."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Annulering intrekken",
+				"TITLE": "Annulering intrekken",
+				"MESSAGE": "Het abonnement loopt door na {{ date }} en wordt zoals voorheen in rekening gebracht.",
+				"DONE": "De annulering is ingetrokken."
+			},
+			"EXPIRE": {
+				"BUTTON": "Beëindigen",
+				"TITLE": "Abonnement beëindigen",
+				"MESSAGE": "Het eindigt nu en kan niet opnieuw worden gestart.",
+				"DONE": "Het abonnement is beëindigd."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Plan wijzigen",
+				"TITLE": "Plan wijzigen",
+				"PLAN": "Nieuw plan",
+				"PLAN_REQUIRED": "Kies een plan",
+				"NONE": "Er is geen ander plan in {{ currency }} om naar over te gaan.",
+				"WHEN": "Wanneer het plan wijzigt",
+				"IMMEDIATE": "Nu, met verrekening van de rest van deze periode",
+				"NEXT_PERIOD": "Als de volgende periode begint",
+				"CHARGED": "Het plan is gewijzigd. Voor de rest van deze periode wordt {{ amount }} in rekening gebracht.",
+				"DEFERRED": "Het plan is gewijzigd. {{ amount }} gaat van de volgende rekening af.",
+				"WAIVED": "Het plan is gewijzigd. Voor de rest van deze periode wordt niets in rekening gebracht.",
+				"SCHEDULED": "Het plan wijzigt op {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Als betaald markeren",
+				"TITLE": "Periode als betaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is ontvangen. Er wordt geen geld van de klant afgeschreven.",
+				"DAY": "Betaald op",
+				"DONE": "De periode is als betaald gemarkeerd."
+			},
+			"WAIVE": {
+				"BUTTON": "Kwijtschelden",
+				"TITLE": "Rekening kwijtschelden",
+				"MESSAGE": "De klant hoeft {{ amount }} voor {{ period }} niet te betalen.",
+				"DONE": "De rekening is kwijtgescholden."
+			},
+			"REFUND": {
+				"BUTTON": "Als terugbetaald markeren",
+				"TITLE": "Periode als terugbetaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is teruggegeven. Het geld zelf wordt niet van hieruit overgemaakt.",
+				"DONE": "De periode is als terugbetaald gemarkeerd."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plannen",
+			"ALL": "Alle plannen",
+			"NEW": "Nieuw plan",
+			"EDIT": "Plan bewerken",
+			"EMPTY": "Nog geen plannen. Klanten nemen een abonnement op een plan, dus maak er eerst een aan.",
+			"ANY": "Alle plannen",
+			"OFFERED": "Aangeboden",
+			"NOT_OFFERED": "Niet aangeboden",
+			"CODE_HINT": "Een eigen korte naam, bijvoorbeeld voor rapporten. Die kan niet veranderen zolang klanten dit plan hebben.",
+			"SELLS_HINT": "Het product of de variant waarvoor de klant betaalt. Laat dit leeg voor een plan dat geen product verkoopt.",
+			"SELLS_HIDDEN": "Om een product te kiezen hebt u toestemming nodig om de voorraad te bekijken.",
+			"TIMING": "Facturering",
+			"PERIODS_LIMIT_HINT": "Hoeveel rekeningen er in totaal zijn. Laat dit leeg voor een plan zonder einde.",
+			"PRICE": "Prijs",
+			"SETUP_FEE_HINT": "Eenmalig in rekening gebracht, met de eerste rekening.",
+			"DISCOUNT_HINT": "Gaat van elke rekening af.",
+			"OFFER": "Dit plan aan klanten aanbieden"
+		},
+		"RUNS": {
+			"TITLE": "Factureringsrondes",
+			"NEW": "Nieuwe factureringsronde",
+			"HINT": "Een ronde brengt elk abonnement in rekening dat aan de beurt is. Bekijk eerst wat de ronde zou doen en start die daarna.",
+			"PREVIEW": "Voorbeeld",
+			"PREVIEW_OF": "Aan de beurt op of vóór {{ date }}",
+			"SUMMARY": "Abonnementen in de ronde: {{ count }}. Zouden mislukken: {{ failures }}. Totaal: {{ totals }}.",
+			"RESUMES": "De pauze eindigt met de ronde",
+			"NOTHING_TO_DO": "Hier kan nu niets in rekening worden gebracht.",
+			"NOTHING_DUE": "Er is geen abonnement aan de beurt.",
+			"MORE": "Alleen de eerste {{ count }} worden getoond. Start voor de rest nog een ronde.",
+			"START": {
+				"BUTTON": "Ronde starten",
+				"TITLE": "Factureringsronde starten"
+			},
+			"STARTED": "De ronde is gestart. Het is de eerste in de lijst hieronder.",
+			"STARTED_UNSEEN": "De ronde is gestart. Bij de abonnementen ziet u wat er in rekening is gebracht.",
+			"HISTORY": "Eerdere rondes",
+			"HISTORY_HIDDEN": "Om eerdere rondes en de voortgang van een ronde te zien, hebt u toestemming nodig om bewerkingen te bekijken.",
+			"NONE": "Nog geen factureringsrondes.",
+			"PROGRESS": "{{ done }} van {{ total }}",
+			"SHOW_FAILURES": "Fouten tonen",
+			"HIDE_FAILURES": "Fouten verbergen",
+			"OFF": "Terugkerende facturering is hier uitgeschakeld, of u mag niet factureren."
+		},
+		"DECISION": {
+			"BILL": "Wordt in rekening gebracht",
+			"CANCEL": "Wordt geannuleerd",
+			"EXPIRE": "Verloopt",
+			"HOLD": "Wacht",
+			"SKIP": "Overgeslagen",
+			"REFUSE": "Kan niet in rekening worden gebracht",
+			"FAIL": "Zou mislukken"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Alle perioden van het plan zijn in rekening gebracht",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Geannuleerd per het einde van de periode",
+			"SUBSCRIPTION_ENDED": "Het abonnement is geëindigd",
+			"SUBSCRIPTION_INVOICE_OPEN": "Er staat nog een eerdere factuur open",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "Het abonnement heeft geen regels om in rekening te brengen",
+			"SUBSCRIPTION_NOT_DUE": "Nog niet aan de beurt",
+			"SUBSCRIPTION_NOT_FOUND": "Het abonnement bestaat niet meer",
+			"SUBSCRIPTION_NOT_STARTED": "Het abonnement is niet begonnen",
+			"SUBSCRIPTION_PAUSED": "Het abonnement is gepauzeerd",
+			"SUBSCRIPTION_PERIOD_SETTLED": "De periode is al vereffend",
+			"SUBSCRIPTION_RETRY_PENDING": "De volgende poging staat gepland voor later"
+		},
+		"DIALOG": {
+			"BACK": "Terug",
+			"WORKING": "Opslaan",
+			"REASON": "Reden",
+			"REASON_OPTIONAL": "Reden (optioneel)",
+			"REASON_REQUIRED": "Vul een reden in",
+			"NOTE": "Notitie (optioneel)",
+			"DAY_TOO_EARLY": "Kies een latere dag",
+			"DAY_TOO_LATE": "De dag mag niet in de toekomst liggen"
+		},
+		"NOTICE": {
+			"OFF": "Abonnementen zijn hier uitgeschakeld.",
+			"PERMISSION": "U hebt geen toestemming om dit te zien.",
+			"NOT_FOUND": "Dit bestaat hier niet, of het is verwijderd.",
+			"FAILED": "Dit kon niet worden geladen."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft dit ondertussen gewijzigd. Bekijk het opnieuw voordat u verdergaat.",
+			"IN_PROGRESS": "Hier wordt op dit moment aan gewerkt. Probeer het zo meteen opnieuw.",
+			"RUN_IN_PROGRESS": "Er loopt nog een andere factureringsronde. Start deze als die klaar is.",
+			"OTHER_CURRENCY": "Het plan heeft een andere valuta dan het abonnement.",
+			"CODE_IN_USE": "De code kan niet veranderen zolang klanten dit plan hebben.",
+			"CODE_TAKEN": "Een ander plan heeft deze code al.",
+			"CURRENCY_IN_USE": "De valuta kan niet veranderen zolang klanten dit plan hebben.",
+			"HAS_SUBSCRIBERS": "Er zijn nog klanten met dit plan. Zet hun abonnementen over of annuleer ze voordat u het niet meer aanbiedt.",
+			"PLAN_NOT_OFFERED": "Dit plan wordt niet meer aangeboden.",
+			"NO_ANSWER": "Er kwam geen antwoord, dus misschien is het opgeslagen. Bekijk de pagina voordat u het opnieuw probeert.",
+			"NOT_SAVED": "Dit is niet opgeslagen.",
+			"NAME": "Vul een naam in",
+			"CODE": "Vul een code in",
+			"CURRENCY": "Kies een valuta",
+			"QUANTITY": "Vul een aantal groter dan nul in",
+			"WHOLE": "Vul een geheel getal in",
+			"WHOLE_FROM_ONE": "Vul een geheel getal vanaf 1 in",
+			"AMOUNT": "Vul een bedrag met maximaal {{ decimals }} decimalen in",
+			"PERCENT": "Vul een percentage van 0 tot 100 in"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Voeg tags toe",
@@ -4906,7 +5216,15 @@
 		"IMAGE_WAS_DELETED": "De afbeelding is verwijderd",
 		"UPLOAD_IMAGE": "Afbeelding uploaden",
 		"IMAGES": "Afbeeldingen",
-		"NO_IMAGES": "Nog geen afbeeldingen"
+		"NO_IMAGES": "Nog geen afbeeldingen",
+		"PARENT_CATEGORY": "Bovenliggende categorie",
+		"NO_PARENT_CATEGORY": "Hoogste niveau",
+		"CATEGORY_ORDER": "Volgorde op het eigen niveau",
+		"CATEGORY_ORDER_PROBLEM": "Voer een geheel getal in, 0 of hoger",
+		"REMOVE_CATEGORY_IMAGE": "Afbeelding verwijderen",
+		"CATEGORY_LANGUAGES": "Heeft een naam in: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Geef de categorie een naam in minstens één taal, en in elke taal waarin ze een beschrijving heeft",
+		"CATEGORY_NOT_SAVED": "De categorie is niet opgeslagen."
 	},
 	"PURCHASING": {
 		"MENU": {
@@ -5488,6 +5806,63 @@
 			"CONFIRM": "Uitnodiging verwijderen"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Nummering",
+			"TITLE": "Nummering",
+			"SUBTITLE": "Alle nummerreeksen van de organisatie, met het nummer dat het volgende document krijgt",
+			"KEY_FILTER": "Sleutel begint met",
+			"COLUMNS": {
+				"SERIES": "Reeks",
+				"NEXT_NUMBER": "Volgend nummer",
+				"PREFIX": "Voorvoegsel",
+				"DIGITS": "Cijfers",
+				"NEXT_VALUE": "Volgende waarde",
+				"STEP": "Stap",
+				"RESTARTS": "Herstart",
+				"ACTIONS": "Acties"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nooit",
+				"YEARLY": "Elk jaar",
+				"MONTHLY": "Elke maand",
+				"DAILY": "Elke dag"
+			},
+			"RESTART_DUE": "Bij het volgende document",
+			"NEVER_RESTARTS": "Deze reeks begint nooit opnieuw",
+			"INACTIVE": "Uitgeschakeld",
+			"CHANNEL": "Verkoopkanaal: {{ name }}",
+			"CHANNEL_UNNAMED": "Voor één verkoopkanaal",
+			"ADVANCE": "Vooruitzetten",
+			"RESTART": "Opnieuw beginnen",
+			"EDIT_TITLE": "{{ key }} bewerken",
+			"ADVANCE_TITLE": "{{ key }} vooruitzetten",
+			"RESTART_TITLE": "{{ key }} opnieuw beginnen",
+			"DIGITS_HINT": "Kortere waarden worden aangevuld met nullen, maximaal {{ max }} cijfers",
+			"STEP_HINT": "Hoeveel de teller bij elk document oploopt",
+			"RESTARTS_HINT": "De teller begint in elke nieuwe periode (UTC) weer bij 1",
+			"DESCRIPTION": "Beschrijving",
+			"ACTIVE": "Nummert nieuwe documenten",
+			"ACTIVE_HINT": "Zolang dit is uitgeschakeld, worden documenten geweigerd die een nummer uit deze reeks nodig hebben",
+			"ADVANCE_HINT": "De nummers ertussen worden overgeslagen. Een teller kan niet worden teruggezet.",
+			"RESTART_HINT": "De teller begint weer bij 1, hoogstens één keer per periode. Blijft het voorvoegsel gelijk, dan herhalen de nieuwe nummers eerdere.",
+			"NEXT_NOW": "Volgend nummer nu",
+			"COUNTER_NOW": "Teller nu",
+			"NEXT_AFTERWARDS": "Volgend nummer daarna",
+			"THEN": "dan",
+			"OFF_AFTERWARDS": "Wordt niet uitgegeven zolang de reeks is uitgeschakeld",
+			"SAVED": "{{ key }} opgeslagen",
+			"SAVE_FAILED": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+			"OFF": "Zakelijke documenten zijn uitgeschakeld voor deze organisatie. Een beheerder kan ze inschakelen onder Instellingen, Kenmerken.",
+			"FORBIDDEN": "U hebt geen toegang tot de nummerreeksen van deze organisatie",
+			"LOAD_FAILED": "De nummerreeksen konden niet worden geladen",
+			"NO_MATCH": "Geen sleutel begint met ‘{{ text }}’",
+			"NO_ORGANIZATION": "Er is geen organisatie geselecteerd, dus er zijn geen nummerreeksen om te tonen.",
+			"ONLY_ELSEWHERE": "Er zijn geen nummerreeksen om te tonen voor deze organisatie. Verwacht u er wel, kies dan in de koptekst een andere organisatie en daarna deze opnieuw.",
+			"EMPTY_TITLE": "Nog geen nummerreeksen",
+			"EMPTY_HINT": "Een reeks verschijnt hier zodra een functie haar documenten nummert, zoals bestellingen of retouren"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Afzender",
 		"BROWSE": "Bladeren",
@@ -5752,6 +6127,165 @@
 		"PAYMENT_METHOD": "Betaalmethode",
 		"PROJECT": "Project",
 		"TAGS": "Tags"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Salarisadministratie",
+			"RUNS": "Salarisrondes"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Uitbetaald in {{ currency }}",
+			"ERROR": "De betaalde totalen konden niet worden geladen."
+		},
+		"RUNS": {
+			"NEW": "Nieuwe salarisronde",
+			"EMPTY": "Er zijn nog geen salarisrondes. Een salarisronde bevat wat elke medewerker in één periode verdient en wat wordt ingehouden."
+		},
+		"RUN": {
+			"BACK": "Terug naar de salarisrondes",
+			"TITLE": "Salarisronde",
+			"NEW_HINT": "Stel eerst de periode en de betaaldatum in. Daarna volgen de regels van elke medewerker.",
+			"EDIT_DETAILS": "Gegevens bewerken",
+			"PER_EMPLOYEE": "Per medewerker",
+			"NAMES_MISSING": "De namen van de medewerkers konden niet worden geladen. Mogelijk mag uw rol ze niet zien."
+		},
+		"UNKNOWN_EMPLOYEE": "Naam niet beschikbaar",
+		"FIELDS": {
+			"PERIOD": "Periode",
+			"PERIOD_START": "Begin van de periode",
+			"PERIOD_END": "Einde van de periode",
+			"PAY_DATE": "Betaaldatum",
+			"FREQUENCY": "Frequentie",
+			"STATUS": "Status",
+			"CURRENCY": "Valuta",
+			"NOTES": "Notities",
+			"APPROVED_AT": "Goedgekeurd op",
+			"PAID_AT": "Als betaald gemarkeerd op",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Inhoudingen",
+			"NET": "Netto",
+			"NET_PAID": "Netto betaald",
+			"RUN_COUNT": "Betaalde rondes",
+			"EMPLOYEE_COUNT": "Betaalde medewerkers",
+			"EMPLOYEE": "Medewerker",
+			"TYPE": "Soort",
+			"CATEGORY": "Telt als",
+			"QUANTITY": "Aantal",
+			"UNIT_PRICE": "Tarief per eenheid",
+			"AMOUNT": "Bedrag",
+			"DESCRIPTION": "Omschrijving",
+			"TAXABLE": "Belastbaar"
+		},
+		"STATUS": {
+			"DRAFT": "Concept",
+			"PENDING_APPROVAL": "Wacht op goedkeuring",
+			"APPROVED": "Goedgekeurd",
+			"PROCESSING": "Wordt betaald",
+			"PAID": "Betaald",
+			"CANCELLED": "Geannuleerd"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Wekelijks",
+			"BI_WEEKLY": "Elke twee weken",
+			"SEMI_MONTHLY": "Twee keer per maand",
+			"MONTHLY": "Maandelijks",
+			"QUARTERLY": "Per kwartaal",
+			"ANNUALLY": "Jaarlijks"
+		},
+		"CATEGORY": {
+			"EARNING": "Inkomsten",
+			"DEDUCTION": "Inhouding"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Basissalaris",
+			"ALLOWANCE": "Toeslag",
+			"BONUS": "Bonus",
+			"COMMISSION": "Provisie",
+			"OVERTIME": "Overuren",
+			"OTHER_ADDITION": "Overige inkomsten",
+			"TAX_DEDUCTION": "Belasting",
+			"SOCIAL_SECURITY": "Sociale verzekeringen",
+			"HEALTH_INSURANCE": "Zorgverzekering",
+			"LOAN_DEDUCTION": "Aflossing van een lening",
+			"ADVANCE_DEDUCTION": "Voorschot op salaris",
+			"LEAVE_DEDUCTION": "Onbetaald verlof",
+			"OTHER_DEDUCTION": "Overige inhouding"
+		},
+		"LINES": {
+			"TITLE": "Regels",
+			"ADD": "Regel toevoegen",
+			"EDIT": "Regel bewerken",
+			"EARNINGS": "Inkomsten",
+			"DEDUCTIONS": "Inhoudingen",
+			"EMPTY": "Deze salarisronde heeft geen regels.",
+			"EMPTY_DRAFT": "Nog geen regels. Voeg toe wat elke medewerker verdient en wat wordt ingehouden.",
+			"SAVED_NEXT": "De regel is toegevoegd. U kunt de volgende invoeren.",
+			"SAVE_AND_ADD": "Opslaan en nog een toevoegen",
+			"NOT_TAXABLE": "Onbelast"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Ter goedkeuring indienen",
+			"APPROVE": "Goedkeuren",
+			"PROCESS": "Als betaald markeren",
+			"CANCEL": "Salarisronde annuleren",
+			"REMOVE": "Verwijderen",
+			"SAVE": "Opslaan",
+			"CREATE": "Salarisronde aanmaken",
+			"DISMISS": "Terug"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Deze salarisronde ter goedkeuring indienen? Daarna kunnen de regels niet meer worden gewijzigd. Nettototaal: {{ net }}.",
+			"SUBMIT_EMPTY": "Deze salarisronde heeft geen regels, dus niemand zou worden betaald. Na het indienen kunnen er geen regels meer bij. Toch indienen?",
+			"APPROVE": "Deze salarisronde goedkeuren? Nettototaal: {{ net }}.",
+			"PROCESS": "Deze salarisronde als betaald markeren? De betaling van {{ net }} wordt alleen vastgelegd: er wordt geen geld overgemaakt. Dit kan niet ongedaan worden gemaakt.",
+			"CANCEL": "Deze salarisronde annuleren? Ze kan niet opnieuw worden geopend.",
+			"REMOVE_LINE": "Deze regel van {{ amount }} uit de salarisronde verwijderen?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Deze salarisronde wacht op goedkeuring. De regels kunnen niet meer worden gewijzigd.",
+			"APPROVED": "Deze salarisronde is goedgekeurd. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"PROCESSING": "De betaling van deze salarisronde loopt. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"CANCELLED": "Deze salarisronde is geannuleerd. Ze telt niet mee in de betaalde totalen."
+		},
+		"TOAST": {
+			"CREATED": "Salarisronde aangemaakt",
+			"SAVED": "Salarisronde opgeslagen",
+			"LINE_SAVED": "Regel opgeslagen",
+			"LINE_REMOVED": "Regel verwijderd",
+			"SUBMIT": "Salarisronde ter goedkeuring ingediend",
+			"APPROVE": "Salarisronde goedgekeurd",
+			"PROCESS": "Salarisronde als betaald gemarkeerd",
+			"CANCEL": "Salarisronde geannuleerd"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"STARTS_FROM": "Periode begint vanaf",
+			"STARTS_UNTIL": "Periode begint tot en met",
+			"NO_MATCH": "Niets voldoet aan deze filters",
+			"CLEAR": "Filters wissen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}",
+			"PREVIOUS": "Vorige pagina",
+			"NEXT": "Volgende pagina"
+		},
+		"STATE": {
+			"NOT_FOUND": "Deze salarisronde bestaat niet in de geselecteerde organisatie.",
+			"FORBIDDEN": "U hebt geen toestemming om deze pagina te bekijken.",
+			"ERROR": "Deze pagina kon niet worden geladen.",
+			"RETRY": "Opnieuw proberen"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "U hebt hier geen toestemming voor.",
+			"ACTION": "Dit kon niet worden opgeslagen."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Vul dit veld in.",
+			"END_BEFORE_START": "De periode kan niet eindigen voordat ze begint.",
+			"PAY_BEFORE_START": "De betaaldatum kan niet voor het begin van de periode liggen.",
+			"QUANTITY": "Voer een getal in met hoogstens vier decimalen, zonder scheidingsteken voor duizendtallen, bijvoorbeeld 7.5.",
+			"AMOUNT": "Voer een bedrag in met hoogstens twee decimalen, zonder minteken of scheidingsteken voor duizendtallen, bijvoorbeeld 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Medewerker",
@@ -6040,7 +6574,12 @@
 		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
 		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
+		"TIME-OFF_POLICIES": "Verlofbeleid",
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "HR en levenscyclus van medewerkers",
+		"ATTENDANCE": "Aanwezigheid",
+		"SHIFTS": "Diensten",
+		"PAYROLL": "Salarisadministratie",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
 		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
 		"MULTI-CURRENCY_PRICING": "Prijzen in meerdere valuta's",
@@ -6062,6 +6601,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Geplande uitbetalingen aan verkopers",
 		"ITEM_MASTER": "Artikelstam",
 		"PRICING_RULES": "Prijsregels",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Selfservice voor medewerkers in Ever Teams",
 		"RECORD_ACCESS_RULES": "Toegangsregels voor records",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Aanmelden via directory en provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Verzoeken over persoonsgegevens en bewaring",
@@ -6229,8 +6769,23 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummerreeksen, documentstroom, wijzigingssets, herhaling en bulkuitvoeringen voor zakelijke documenten."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldi met een mutatieoverzicht, toewijzing van beleid, opbouw, feestdagenkalenders, halve dagen en uren."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "HR-dossiers, persoonsgegevens, groepen, goedkeurders en vaardigheden, gedateerde HR-gebeurtenissen, onboarding en uitdiensttreding."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "In- en uitchecken, aanwezigheidsdagen, uitzonderingen, werken op afstand, correcties en overwerk."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Dienstsjablonen en -patronen, het rooster, open diensten en ruilingen, werktijdregels en personeelsbehoefte."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Salarisrondes met inkomsten en inhoudingen per medewerker, de goedkeuring ervan en de betaalde totalen per valuta."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-imports die op de achtergrond draaien, met opties per verbinding, voortgang, problemen en een voorbeeld."
@@ -6294,6 +6849,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Prijsregels, ketens van prijslijsten, prijscontroles en de offerte van een winkelmand op verkoop- en inkoopdocumenten."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "De schermen voor tijd, aanwezigheid en verlof die medewerkers in Ever Teams gebruiken."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regels over welke records van een type elke doelgroep leest en wijzigt, en gebruikersbeperkingen."
@@ -9090,10 +9648,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "Opmerkingen",
 			"CONTACT": "Contactgegevens",
+			"CRM_CONTRACT": "Contracten",
 			"CURRENCY": "Valuta",
 			"DAILY_PLAN": "Dagplannen",
 			"DASHBOARD": "Dashboards",
 			"DASHBOARD_WIDGET": "Widgets",
+			"DEAL": "Deals",
 			"DOCUMENT": "Documenten",
 			"EMPLOYEE": "Medewerkers",
 			"EMPLOYEE_APPOINTMENT": "Afspraken",
@@ -9137,10 +9697,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "Opmerking",
 			"CONTACT": "Contactgegevens",
+			"CRM_CONTRACT": "Contract",
 			"CURRENCY": "Valuta",
 			"DAILY_PLAN": "Dagplan",
 			"DASHBOARD": "Dashboard",
 			"DASHBOARD_WIDGET": "Widget",
+			"DEAL": "Deal",
 			"DOCUMENT": "Document",
 			"EMPLOYEE": "Medewerker",
 			"EMPLOYEE_APPOINTMENT": "Afspraak",

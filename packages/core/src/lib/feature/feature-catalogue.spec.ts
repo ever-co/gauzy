@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 46 codes the programme introduces, each exactly once', () => {
+	it('is the 52 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-four module capabilities and twenty-two detail capabilities. The
+		// standing as a bare total: twenty-nine module capabilities and twenty-three detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -168,11 +168,15 @@ describe('the commerce feature catalogue', () => {
 		// report builder module, all three off by default too. The forty-second to the forty-fifth are advanced
 		// access and its three areas (record rules, directories, privacy), all off. The forty-sixth is the
 		// Hubstaff sync runs module the Hubstaff plugin contributes, the twenty-fourth module capability, off by
-		// default too.
-		expect(MODULE_FEATURES).toHaveLength(24);
-		expect(DETAIL_FEATURES).toHaveLength(22);
-		expect(COMMERCE_CATALOGUE).toHaveLength(46);
-		expect(new Set(catalogueCodes).size).toBe(46);
+		// default too. The forty-seventh is the HR lifecycle module, the twenty-fifth module capability, off by default
+		// as well. The forty-eighth is the time-off policies module, the twenty-sixth module capability, off by default
+		// as well. The forty-ninth and the fiftieth are the attendance and the shifts modules, and the fifty-first is
+		// the switch of the self-service screens of Ever Teams, a detail capability; all three are off by default. The
+		// fifty-second is the payroll module, off by default as well.
+		expect(MODULE_FEATURES).toHaveLength(29);
+		expect(DETAIL_FEATURES).toHaveLength(23);
+		expect(COMMERCE_CATALOGUE).toHaveLength(52);
+		expect(new Set(catalogueCodes).size).toBe(52);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -299,13 +303,19 @@ describe('SeedCoreFeatures1791000000510', () => {
 		SHIPPED_CATALOGUE_CODES.forEach((code) => expect(catalogueCodes).toContain(code));
 		expect(laterCodes).toContain('FEATURE_BUSINESS_DOCUMENTS');
 		expect(laterCodes).toContain('FEATURE_ADMIN_CONSOLE');
+		expect(laterCodes).toContain('FEATURE_TIME_OFF_POLICIES');
 		expect(laterCodes).toContain('FEATURE_ORGANIZATION_STRUCTURE');
+		expect(laterCodes).toContain('FEATURE_HR_LIFECYCLE');
+		expect(laterCodes).toContain('FEATURE_PAYROLL');
 		expect(laterCodes).toContain('FEATURE_REPORT_BUILDER');
 		expect(laterCodes).toContain('FEATURE_ADVANCED_ACCESS');
 		expect(laterCodes).toContain('FEATURE_ACCESS_RECORD_RULES');
 		expect(laterCodes).toContain('FEATURE_ACCESS_DIRECTORY');
 		expect(laterCodes).toContain('FEATURE_ACCESS_PRIVACY');
 		expect(laterCodes).toContain('FEATURE_HUBSTAFF_SYNC_RUNS');
+		expect(laterCodes).toContain('FEATURE_ATTENDANCE');
+		expect(laterCodes).toContain('FEATURE_SHIFTS');
+		expect(laterCodes).toContain('FEATURE_TEAMS_PEOPLE_SELF_SERVICE');
 	});
 
 	it.each(SQL_DIALECTS)('leaves the rows and toggles of a code the catalogue gained later on %s', async (type) => {

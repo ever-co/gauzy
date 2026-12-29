@@ -26,6 +26,7 @@ export * from './promotions';
 export * from './register-all-tools';
 export * from './reports';
 export * from './skills';
+export * from './stock';
 export * from './tasks';
 export * from './tax';
 export * from './test-connection';

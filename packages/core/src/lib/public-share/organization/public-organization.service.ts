@@ -4,6 +4,7 @@ import { FindOptionsSelect, FindOptionsWhere } from 'typeorm';
 import { MultiORM, MultiORMEnum, getORMType, parseFindOptionsRelations } from '../../core/utils';
 import { PUBLIC_ORGANIZATION_HTML_FIELDS, sanitizePublicRichTextFields } from '../public-html-sanitizer';
 import { Organization, OrganizationContact, OrganizationProject } from './../../core/entities/internal';
+import { ORGANIZATION_CONTACT_CRM_FIELDS } from '../../shared/crm-fields';
 
 /**
  * Display-safe field allowlist for the public organization profile.
@@ -138,6 +139,9 @@ export class PublicOrganizationService {
 	/**
 	 * GET all public clients by organization condition
 	 *
+	 * What the CRM keeps on a contact, such as the score of a lead or its owner, is the organization's own and is not
+	 * served here.
+	 *
 	 * @param options
 	 * @returns
 	 */
@@ -148,7 +152,8 @@ export class PublicOrganizationService {
 			switch (ormType) {
 				case MultiORMEnum.MikroORM: {
 					const [items = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
-						options as any
+						options as any,
+						{ exclude: [...ORGANIZATION_CONTACT_CRM_FIELDS] as any }
 					);
 					return { items, total };
 				}
@@ -156,6 +161,11 @@ export class PublicOrganizationService {
 				default: {
 					const [items = [], total = 0] =
 						await this.typeOrmOrganizationContactRepository.findAndCountBy(options);
+					for (const item of items) {
+						for (const field of ORGANIZATION_CONTACT_CRM_FIELDS) {
+							delete item[field];
+						}
+					}
 					return { items, total };
 				}
 			}

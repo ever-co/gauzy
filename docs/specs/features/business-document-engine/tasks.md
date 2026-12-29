@@ -274,6 +274,9 @@
   `bdui/pages/{numbering-page.component.ts,pattern-editor.component.ts,tolerances-page.component.ts,policies-page.component.ts}`,
   `packages/ui-core/i18n/assets/i18n/*.json`. Test: `bdui/pages/numbering-page.component.spec.ts` component rendering specs; plain
   sequences listed beside document series; no menu entry with the flag off.
+  Built so far: the package, the page and its menu entry over the core sequences (list with a key filter, edit, move
+  forward, restart, each with the next number before saving). Open: document series, pattern editor, audit,
+  tolerances and policies.
 - [ ] **T42**. Exported document components (flow with list view, history, effects panel, change-set dialog and diff,
   dependent drafts, line close, recurrence dialog, state badge) and tab registration through `PageTabRegistryService`.
   Files: `bdui/components/{document-flow.component.ts,document-history.component.ts,effects-preview-panel.component.ts,change-set-dialog.component.ts,change-set-diff.component.ts,dependent-drafts-dialog.component.ts,line-close-dialog.component.ts,recurrence-dialog.component.ts,document-state-badge.component.ts}`.

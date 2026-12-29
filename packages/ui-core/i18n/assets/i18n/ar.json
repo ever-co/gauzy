@@ -4603,6 +4603,316 @@
 			"ERR_UPDATE_RECORD": "غير قادر على تحديث سجل إجازة الوقت"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "الاشتراكات",
+		"LOADING": "جارٍ التحميل",
+		"LIST": {
+			"EMPTY": "لا توجد اشتراكات بعد. يظهر الاشتراك هنا بمجرد حصول العميل على خطة.",
+			"UNNAMED": "الاشتراك {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "أي حالة",
+			"ANY_PLAN": "أي خطة",
+			"ANY_CUSTOMER": "أي عميل",
+			"NO_MATCH": "لا شيء يطابق عامل التصفية هذا"
+		},
+		"PAGER": {
+			"LABEL": "الصفحات",
+			"RANGE": "{{ from }}–{{ to }} من {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "لم يبدأ",
+			"ACTIVE": "نشط",
+			"PAUSED": "متوقف مؤقتًا",
+			"FAILED": "فشل الدفع",
+			"CANCELED": "ملغى",
+			"EXPIRED": "منتهي الصلاحية"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "مدفوعة",
+			"INVOICED": "صدرت فاتورتها",
+			"PENDING": "لم تُفوتر بعد",
+			"FAILED": "فاشلة",
+			"WAIVED": "معفاة",
+			"REFUNDED": "مستردة"
+		},
+		"RUN_STATUS": {
+			"PENDING": "في الانتظار",
+			"RUNNING": "قيد التشغيل",
+			"COMPLETED": "مكتملة",
+			"FAILED": "فاشلة",
+			"COMPENSATING": "جارٍ التراجع عنها",
+			"COMPENSATED": "تم التراجع عنها",
+			"CANCELED": "ملغاة"
+		},
+		"PERIOD": {
+			"DAILY": "يوم",
+			"WEEKLY": "أسبوع",
+			"MONTHLY": "شهر",
+			"QUARTERLY": "ربع سنة",
+			"YEARLY": "سنة"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "كل يوم",
+				"MANY": "الدورة: {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "كل أسبوع",
+				"MANY": "الدورة: {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "كل شهر",
+				"MANY": "الدورة: {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "كل ربع سنة"
+			},
+			"YEARLY": {
+				"ONE": "كل سنة",
+				"MANY": "الدورة: {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "ينتهي في {{ date }}",
+			"RESUMES_ON": "يُستأنف في {{ date }}",
+			"TRIAL_UNTIL": "فترة تجريبية حتى {{ date }}",
+			"MOVES_TO": "ينتقل إلى {{ plan }} في {{ date }}",
+			"RETRY_ON": "المحاولة التالية في {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "العميل",
+			"PLAN": "الخطة",
+			"STATE": "الحالة",
+			"QUANTITY": "الكمية",
+			"NEXT_BILL": "الفاتورة التالية",
+			"PERIODS_BILLED": "الفواتير المسوّاة",
+			"CREATED_ON": "تاريخ الإنشاء",
+			"CANCELED_ON": "تاريخ الإلغاء",
+			"CURRENT_PERIOD": "الفترة الحالية",
+			"ITEM": "الصنف",
+			"UNIT_PRICE": "سعر الوحدة",
+			"PERIOD": "فترة الفوترة",
+			"AMOUNT": "المبلغ",
+			"DUE_ON": "تاريخ الاستحقاق",
+			"PAID_ON": "تاريخ الدفع",
+			"ATTEMPTS": "المحاولات",
+			"ACTIONS": "الإجراءات",
+			"NAME": "الاسم",
+			"CODE": "الرمز",
+			"DESCRIPTION": "الوصف",
+			"SELLS": "المنتج",
+			"BILLS": "الفوترة",
+			"INTERVAL": "الفترات في كل فاتورة",
+			"PERIODS_LIMIT": "عدد الفواتير",
+			"TRIAL_DAYS": "أيام التجربة",
+			"CURRENCY": "العملة",
+			"SETUP_FEE": "رسوم الإعداد",
+			"DISCOUNT": "الخصم",
+			"DISCOUNT_PERCENT": "الخصم (%)",
+			"OFFERED": "معروضة",
+			"DUE_BY": "مستحقة حتى",
+			"DECISION": "ما الذي سيحدث",
+			"STARTED_ON": "البدء",
+			"BILLED": "المفوترة",
+			"LEFT_OUT": "المتخطاة",
+			"FAILED": "الفاشلة"
+		},
+		"DETAIL": {
+			"ALL": "كل الاشتراكات",
+			"LINES": "البنود",
+			"LINE": "البند {{ number }}",
+			"NO_LINES": "لا توجد بنود، لذلك لا يوجد ما يُفوتر.",
+			"HISTORY": "سجل الفوترة",
+			"NO_HISTORY": "لم يُفوتر شيء بعد.",
+			"ONLY_MONTH": "{{ month }} فقط",
+			"ALL_MONTHS": "عرض كل الأشهر"
+		},
+		"HEAT_MAP": {
+			"TITLE": "فواتير آخر 36 شهرًا",
+			"LEGEND": "معنى المربعات",
+			"NOTHING": "لا توجد فاتورة"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "تفعيل",
+				"TITLE": "تفعيل الاشتراك",
+				"MESSAGE": "يبدأ الآن. تُصدر دورة الفوترة فاتورته عند استحقاقها.",
+				"DONE": "الاشتراك نشط."
+			},
+			"PAUSE": {
+				"BUTTON": "إيقاف مؤقت",
+				"TITLE": "إيقاف الاشتراك مؤقتًا",
+				"MESSAGE": "لا يُفوتر شيء أثناء الإيقاف المؤقت.",
+				"DAY": "الاستئناف في (اختياري)",
+				"DONE": "الاشتراك متوقف مؤقتًا."
+			},
+			"RESUME": {
+				"BUTTON": "استئناف",
+				"TITLE": "استئناف الاشتراك",
+				"MESSAGE": "تعود فوترته من الآن.",
+				"DONE": "الاشتراك نشط من جديد."
+			},
+			"CANCEL": {
+				"BUTTON": "إلغاء",
+				"CONFIRM": "إلغاء الاشتراك",
+				"TITLE": "إلغاء الاشتراك",
+				"MESSAGE": "لا يُفوتر العميل بعد انتهاء الاشتراك.",
+				"WHEN": "متى ينتهي",
+				"AT_PERIOD_END": "عند انتهاء الفترة الحالية ({{ date }})",
+				"NOW": "الآن",
+				"DONE": "حُفظ الإلغاء."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "التراجع عن الإلغاء",
+				"TITLE": "التراجع عن الإلغاء",
+				"MESSAGE": "يستمر الاشتراك بعد {{ date }} ويُفوتر كما كان.",
+				"DONE": "تم التراجع عن الإلغاء."
+			},
+			"EXPIRE": {
+				"BUTTON": "إنهاء",
+				"TITLE": "إنهاء الاشتراك",
+				"MESSAGE": "ينتهي الآن ولا يمكن بدؤه من جديد.",
+				"DONE": "انتهى الاشتراك."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "تغيير الخطة",
+				"TITLE": "تغيير الخطة",
+				"PLAN": "الخطة الجديدة",
+				"PLAN_REQUIRED": "اختر خطة",
+				"NONE": "لا توجد خطة أخرى بعملة {{ currency }} للانتقال إليها.",
+				"WHEN": "متى تتغير الخطة",
+				"IMMEDIATE": "الآن، مع تسوية ما تبقى من هذه الفترة",
+				"NEXT_PERIOD": "عند بدء الفترة التالية",
+				"CHARGED": "تغيّرت الخطة. يُحتسب {{ amount }} عن بقية هذه الفترة.",
+				"DEFERRED": "تغيّرت الخطة. يُخصم {{ amount }} من الفاتورة التالية.",
+				"WAIVED": "تغيّرت الخطة. لا يُحتسب شيء عن بقية هذه الفترة.",
+				"SCHEDULED": "تتغير الخطة في {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "وضع علامة مدفوعة",
+				"TITLE": "وضع علامة مدفوعة على الفترة",
+				"MESSAGE": "يسجّل وصول {{ amount }} عن {{ period }}. لا يُسحب أي مال من العميل.",
+				"DAY": "تاريخ الدفع",
+				"DONE": "الفترة معلَّمة كمدفوعة."
+			},
+			"WAIVE": {
+				"BUTTON": "إعفاء",
+				"TITLE": "الإعفاء من الفاتورة",
+				"MESSAGE": "لا يلزم العميل دفع {{ amount }} عن {{ period }}.",
+				"DONE": "أُعفي العميل من الفاتورة."
+			},
+			"REFUND": {
+				"BUTTON": "وضع علامة مستردة",
+				"TITLE": "وضع علامة مستردة على الفترة",
+				"MESSAGE": "يسجّل إعادة {{ amount }} عن {{ period }}. لا يُرسل المال نفسه من هنا.",
+				"DONE": "الفترة معلَّمة كمستردة."
+			}
+		},
+		"PLANS": {
+			"TITLE": "الخطط",
+			"ALL": "كل الخطط",
+			"NEW": "خطة جديدة",
+			"EDIT": "تعديل الخطة",
+			"EMPTY": "لا توجد خطط بعد. يشترك العملاء في خطة، لذا ابدأ بإنشاء واحدة.",
+			"ANY": "كل الخطط",
+			"OFFERED": "المعروضة",
+			"NOT_OFFERED": "غير المعروضة",
+			"CODE_HINT": "اسم قصير من اختيارك، للتقارير مثلًا. لا يمكن تغييره ما دام هناك عملاء على الخطة.",
+			"SELLS_HINT": "المنتج أو البديل الذي يدفع العميل مقابله. اتركه فارغًا لخطة لا تبيع منتجًا.",
+			"SELLS_HIDDEN": "لاختيار منتج تحتاج إلى إذن لعرض المخزون.",
+			"TIMING": "الفوترة",
+			"PERIODS_LIMIT_HINT": "عدد الفواتير إجمالًا. اتركه فارغًا لخطة بلا نهاية.",
+			"PRICE": "السعر",
+			"SETUP_FEE_HINT": "تُحتسب مرة واحدة مع الفاتورة الأولى.",
+			"DISCOUNT_HINT": "يُخصم من كل فاتورة.",
+			"OFFER": "عرض هذه الخطة على العملاء"
+		},
+		"RUNS": {
+			"TITLE": "دورات الفوترة",
+			"NEW": "دورة فوترة جديدة",
+			"HINT": "تُفوتر الدورة كل اشتراك مستحق. اطّلع أولًا على ما ستفعله، ثم ابدأها.",
+			"PREVIEW": "معاينة",
+			"PREVIEW_OF": "مستحقة حتى {{ date }}",
+			"SUMMARY": "الاشتراكات في الدورة: {{ count }}. ستفشل: {{ failures }}. الإجمالي: {{ totals }}.",
+			"RESUMES": "ينتهي الإيقاف المؤقت مع الدورة",
+			"NOTHING_TO_DO": "لا يمكن فوترة شيء هنا الآن.",
+			"NOTHING_DUE": "لا يوجد اشتراك مستحق.",
+			"MORE": "تُعرض أول {{ count }} فقط. ابدأ دورة أخرى للبقية.",
+			"START": {
+				"BUTTON": "بدء الدورة",
+				"TITLE": "بدء دورة الفوترة"
+			},
+			"STARTED": "بدأت الدورة. هي الأولى في القائمة أدناه.",
+			"STARTED_UNSEEN": "بدأت الدورة. تُظهر الاشتراكات ما فُوتر.",
+			"HISTORY": "الدورات السابقة",
+			"HISTORY_HIDDEN": "لرؤية الدورات السابقة ومدى تقدم الدورة تحتاج إلى إذن لعرض العمليات.",
+			"NONE": "لا توجد دورات فوترة بعد.",
+			"PROGRESS": "{{ done }} من {{ total }}",
+			"SHOW_FAILURES": "عرض حالات الفشل",
+			"HIDE_FAILURES": "إخفاء حالات الفشل",
+			"OFF": "الفوترة المتكررة معطلة هنا، أو لا يحق لك إجراء الفوترة."
+		},
+		"DECISION": {
+			"BILL": "سيُفوتر",
+			"CANCEL": "سيُلغى",
+			"EXPIRE": "ستنتهي صلاحيته",
+			"HOLD": "ينتظر",
+			"SKIP": "متخطى",
+			"REFUSE": "لا يمكن فوترته",
+			"FAIL": "سيفشل"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "فُوترت كل فترات الخطة",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "ملغى عند نهاية الفترة",
+			"SUBSCRIPTION_ENDED": "انتهى الاشتراك",
+			"SUBSCRIPTION_INVOICE_OPEN": "لا تزال فاتورة سابقة مفتوحة",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "ليس في الاشتراك بنود للفوترة",
+			"SUBSCRIPTION_NOT_DUE": "لم يحن الاستحقاق بعد",
+			"SUBSCRIPTION_NOT_FOUND": "لم يعد الاشتراك موجودًا",
+			"SUBSCRIPTION_NOT_STARTED": "لم يبدأ الاشتراك",
+			"SUBSCRIPTION_PAUSED": "الاشتراك متوقف مؤقتًا",
+			"SUBSCRIPTION_PERIOD_SETTLED": "سُوّيت الفترة من قبل",
+			"SUBSCRIPTION_RETRY_PENDING": "المحاولة التالية مقررة لوقت لاحق"
+		},
+		"DIALOG": {
+			"BACK": "رجوع",
+			"WORKING": "جارٍ الحفظ",
+			"REASON": "السبب",
+			"REASON_OPTIONAL": "السبب (اختياري)",
+			"REASON_REQUIRED": "أدخل سببًا",
+			"NOTE": "ملاحظة (اختياري)",
+			"DAY_TOO_EARLY": "اختر يومًا لاحقًا",
+			"DAY_TOO_LATE": "لا يمكن أن يكون اليوم في المستقبل"
+		},
+		"NOTICE": {
+			"OFF": "الاشتراكات معطلة هنا.",
+			"PERMISSION": "ليس لديك إذن لرؤية هذا.",
+			"NOT_FOUND": "هذا غير موجود هنا، أو أُزيل.",
+			"FAILED": "تعذّر تحميل هذا."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "غيّر شخص ما هذا في هذه الأثناء. راجعه مرة أخرى قبل المتابعة.",
+			"IN_PROGRESS": "يجري العمل على هذا الآن. حاول مرة أخرى بعد قليل.",
+			"RUN_IN_PROGRESS": "لا تزال دورة فوترة أخرى جارية. ابدأ هذه عندما تنتهي.",
+			"OTHER_CURRENCY": "عملة الخطة تختلف عن عملة الاشتراك.",
+			"CODE_IN_USE": "لا يمكن تغيير الرمز ما دام هناك عملاء على الخطة.",
+			"CODE_TAKEN": "لخطة أخرى هذا الرمز نفسه.",
+			"CURRENCY_IN_USE": "لا يمكن تغيير العملة ما دام هناك عملاء على الخطة.",
+			"HAS_SUBSCRIBERS": "لا يزال هناك عملاء على هذه الخطة. انقل اشتراكاتهم أو ألغِها قبل أن تتوقف عن عرضها.",
+			"PLAN_NOT_OFFERED": "لم تعد هذه الخطة معروضة.",
+			"NO_ANSWER": "لم يصل رد، لذا ربما حُفظ التغيير. راجع الصفحة قبل المحاولة مرة أخرى.",
+			"NOT_SAVED": "لم يُحفظ هذا.",
+			"NAME": "أدخل اسمًا",
+			"CODE": "أدخل رمزًا",
+			"CURRENCY": "اختر عملة",
+			"QUANTITY": "أدخل كمية أكبر من صفر",
+			"WHOLE": "أدخل عددًا صحيحًا",
+			"WHOLE_FROM_ONE": "أدخل عددًا صحيحًا من 1 فأكثر",
+			"AMOUNT": "أدخل مبلغًا بعدد منازل عشرية لا يتجاوز {{ decimals }}",
+			"PERCENT": "أدخل نسبة مئوية من 0 إلى 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "العلامات",
 		"ADD_TAGS": "إضافة العلامات",
@@ -4904,7 +5214,15 @@
 		"IMAGE_WAS_DELETED": "تم حذف الصورة",
 		"UPLOAD_IMAGE": "رفع صورة",
 		"IMAGES": "الصور",
-		"NO_IMAGES": "لا توجد صور بعد"
+		"NO_IMAGES": "لا توجد صور بعد",
+		"PARENT_CATEGORY": "الفئة الأصل",
+		"NO_PARENT_CATEGORY": "المستوى الأعلى",
+		"CATEGORY_ORDER": "الترتيب في مستواها",
+		"CATEGORY_ORDER_PROBLEM": "أدخل عددًا صحيحًا، 0 أو أكثر",
+		"REMOVE_CATEGORY_IMAGE": "إزالة الصورة",
+		"CATEGORY_LANGUAGES": "لها اسم في: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "أدخل اسمًا للفئة بلغة واحدة على الأقل، وبكل لغة لها وصف فيها",
+		"CATEGORY_NOT_SAVED": "لم تُحفظ الفئة."
 	},
 	"PURCHASING": {
 		"MENU": {
@@ -5486,6 +5804,63 @@
 			"CONFIRM": "حذف الدعوة"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "الترقيم",
+			"TITLE": "الترقيم",
+			"SUBTITLE": "جميع سلاسل ترقيم المؤسسة مع الرقم الذي سيحصل عليه المستند التالي",
+			"KEY_FILTER": "يبدأ المفتاح بـ",
+			"COLUMNS": {
+				"SERIES": "السلسلة",
+				"NEXT_NUMBER": "الرقم التالي",
+				"PREFIX": "البادئة",
+				"DIGITS": "عدد الخانات",
+				"NEXT_VALUE": "القيمة التالية",
+				"STEP": "مقدار الزيادة",
+				"RESTARTS": "إعادة البدء",
+				"ACTIONS": "الإجراءات"
+			},
+			"RESET_POLICY": {
+				"NEVER": "أبدًا",
+				"YEARLY": "كل سنة",
+				"MONTHLY": "كل شهر",
+				"DAILY": "كل يوم"
+			},
+			"RESTART_DUE": "مستحقة مع المستند التالي",
+			"NEVER_RESTARTS": "هذه السلسلة لا يُعاد بدؤها أبدًا",
+			"INACTIVE": "متوقفة",
+			"CHANNEL": "قناة المبيعات: {{ name }}",
+			"CHANNEL_UNNAMED": "لقناة مبيعات واحدة",
+			"ADVANCE": "تقديم العداد",
+			"RESTART": "إعادة البدء",
+			"EDIT_TITLE": "تعديل {{ key }}",
+			"ADVANCE_TITLE": "تقديم عداد {{ key }}",
+			"RESTART_TITLE": "إعادة بدء {{ key }}",
+			"DIGITS_HINT": "تُكمَل القيم الأقصر بالأصفار، بحد أقصى {{ max }} خانة",
+			"STEP_HINT": "مقدار تقدم العداد مع كل مستند",
+			"RESTARTS_HINT": "يبدأ العداد من 1 مجددًا في كل فترة جديدة (UTC)",
+			"DESCRIPTION": "الوصف",
+			"ACTIVE": "ترقيم المستندات الجديدة",
+			"ACTIVE_HINT": "أثناء الإيقاف تُرفض المستندات التي تحتاج إلى رقم من هذه السلسلة",
+			"ADVANCE_HINT": "يتم تخطي الأرقام الواقعة بينهما. لا يمكن إرجاع العداد إلى الخلف.",
+			"RESTART_HINT": "يبدأ العداد من 1 مجددًا، مرة واحدة على الأكثر في كل فترة. إذا بقيت البادئة نفسها فستكرر الأرقام الجديدة أرقامًا سابقة.",
+			"NEXT_NOW": "الرقم التالي الآن",
+			"COUNTER_NOW": "العداد الآن",
+			"NEXT_AFTERWARDS": "الرقم التالي بعد ذلك",
+			"THEN": "ثم",
+			"OFF_AFTERWARDS": "لا يُمنح ما دامت السلسلة متوقفة",
+			"SAVED": "تم حفظ {{ key }}",
+			"SAVE_FAILED": "تعذر حفظ التغيير. حاول مرة أخرى.",
+			"OFF": "المستندات التجارية متوقفة لهذه المؤسسة. يمكن للمسؤول تشغيلها من «الإعدادات» ثم «ميزات».",
+			"FORBIDDEN": "ليس لديك حق الوصول إلى سلاسل ترقيم هذه المؤسسة",
+			"LOAD_FAILED": "تعذر تحميل سلاسل الترقيم",
+			"NO_MATCH": "لا يوجد مفتاح سلسلة يبدأ بـ «{{ text }}»",
+			"NO_ORGANIZATION": "لم يتم اختيار أي مؤسسة، لذلك لا توجد سلاسل ترقيم لعرضها.",
+			"ONLY_ELSEWHERE": "لا توجد سلاسل ترقيم لعرضها لهذه المؤسسة. إذا كنت تتوقع وجود بعضها، فاختر مؤسسة أخرى من أعلى الصفحة ثم اختر هذه المؤسسة مجددًا.",
+			"EMPTY_TITLE": "لا توجد سلاسل ترقيم بعد",
+			"EMPTY_HINT": "تظهر السلسلة هنا عندما ترقّم إحدى الميزات مستنداتها، مثل الطلبات أو المرتجعات"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "المُرسِل",
 		"BROWSE": "تصفح",
@@ -5750,6 +6125,165 @@
 		"PAYMENT_METHOD": "طريقة الدفع",
 		"PROJECT": "مشروع",
 		"TAGS": "العلامات"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "الرواتب",
+			"RUNS": "دورات الرواتب"
+		},
+		"STATISTICS": {
+			"PAID_IN": "المدفوع بعملة {{ currency }}",
+			"ERROR": "تعذر تحميل الإجماليات المدفوعة."
+		},
+		"RUNS": {
+			"NEW": "دورة رواتب جديدة",
+			"EMPTY": "لا توجد دورات رواتب بعد. تضم دورة الرواتب مستحقات كل موظف واستقطاعاته في فترة واحدة."
+		},
+		"RUN": {
+			"BACK": "العودة إلى دورات الرواتب",
+			"TITLE": "دورة الرواتب",
+			"NEW_HINT": "حدد الفترة وتاريخ الدفع أولًا، ثم أضف بنود كل موظف.",
+			"EDIT_DETAILS": "تعديل البيانات",
+			"PER_EMPLOYEE": "لكل موظف",
+			"NAMES_MISSING": "تعذر تحميل أسماء الموظفين. قد لا يسمح دورك برؤيتها."
+		},
+		"UNKNOWN_EMPLOYEE": "الاسم غير متاح",
+		"FIELDS": {
+			"PERIOD": "الفترة",
+			"PERIOD_START": "بداية الفترة",
+			"PERIOD_END": "نهاية الفترة",
+			"PAY_DATE": "تاريخ الدفع",
+			"FREQUENCY": "التكرار",
+			"STATUS": "الحالة",
+			"CURRENCY": "العملة",
+			"NOTES": "ملاحظات",
+			"APPROVED_AT": "تاريخ الاعتماد",
+			"PAID_AT": "تاريخ التعليم كمدفوعة",
+			"GROSS": "الإجمالي",
+			"DEDUCTIONS": "الاستقطاعات",
+			"NET": "الصافي",
+			"NET_PAID": "الصافي المدفوع",
+			"RUN_COUNT": "الدورات المدفوعة",
+			"EMPLOYEE_COUNT": "الموظفون المدفوع لهم",
+			"EMPLOYEE": "الموظف",
+			"TYPE": "النوع",
+			"CATEGORY": "يُحتسب كـ",
+			"QUANTITY": "الكمية",
+			"UNIT_PRICE": "المعدل لكل وحدة",
+			"AMOUNT": "المبلغ",
+			"DESCRIPTION": "الوصف",
+			"TAXABLE": "خاضع للضريبة"
+		},
+		"STATUS": {
+			"DRAFT": "مسودة",
+			"PENDING_APPROVAL": "بانتظار الاعتماد",
+			"APPROVED": "معتمدة",
+			"PROCESSING": "قيد الدفع",
+			"PAID": "مدفوعة",
+			"CANCELLED": "ملغاة"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "أسبوعيًا",
+			"BI_WEEKLY": "كل أسبوعين",
+			"SEMI_MONTHLY": "مرتين في الشهر",
+			"MONTHLY": "شهريًا",
+			"QUARTERLY": "كل ثلاثة أشهر",
+			"ANNUALLY": "سنويًا"
+		},
+		"CATEGORY": {
+			"EARNING": "مستحق",
+			"DEDUCTION": "استقطاع"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "الراتب الأساسي",
+			"ALLOWANCE": "بدل",
+			"BONUS": "مكافأة",
+			"COMMISSION": "عمولة",
+			"OVERTIME": "عمل إضافي",
+			"OTHER_ADDITION": "مستحق آخر",
+			"TAX_DEDUCTION": "ضريبة",
+			"SOCIAL_SECURITY": "التأمينات الاجتماعية",
+			"HEALTH_INSURANCE": "التأمين الصحي",
+			"LOAN_DEDUCTION": "سداد قرض",
+			"ADVANCE_DEDUCTION": "سلفة على الراتب",
+			"LEAVE_DEDUCTION": "إجازة غير مدفوعة",
+			"OTHER_DEDUCTION": "استقطاع آخر"
+		},
+		"LINES": {
+			"TITLE": "البنود",
+			"ADD": "إضافة بند",
+			"EDIT": "تعديل البند",
+			"EARNINGS": "المستحقات",
+			"DEDUCTIONS": "الاستقطاعات",
+			"EMPTY": "لا توجد بنود في دورة الرواتب هذه.",
+			"EMPTY_DRAFT": "لا توجد بنود بعد. أضف مستحقات كل موظف واستقطاعاته.",
+			"SAVED_NEXT": "تمت إضافة البند. يمكنك إدخال البند التالي.",
+			"SAVE_AND_ADD": "حفظ وإضافة بند آخر",
+			"NOT_TAXABLE": "غير خاضع للضريبة"
+		},
+		"ACTIONS": {
+			"SUBMIT": "إرسال للاعتماد",
+			"APPROVE": "اعتماد",
+			"PROCESS": "تعليم كمدفوعة",
+			"CANCEL": "إلغاء دورة الرواتب",
+			"REMOVE": "إزالة",
+			"SAVE": "حفظ",
+			"CREATE": "إنشاء دورة رواتب",
+			"DISMISS": "رجوع"
+		},
+		"CONFIRM": {
+			"SUBMIT": "هل تريد إرسال دورة الرواتب هذه للاعتماد؟ لن يمكن تغيير بنودها بعد ذلك. إجمالي الصافي: {{ net }}.",
+			"SUBMIT_EMPTY": "لا توجد بنود في دورة الرواتب هذه، لذلك لن يُدفع لأحد. لا يمكن إضافة بنود بعد الإرسال. هل تريد إرسالها على أي حال؟",
+			"APPROVE": "هل تريد اعتماد دورة الرواتب هذه؟ إجمالي الصافي: {{ net }}.",
+			"PROCESS": "هل تريد تعليم دورة الرواتب هذه كمدفوعة؟ يُسجَّل دفع {{ net }} فقط، ولا تُرسل أي أموال. لا يمكن التراجع عن ذلك.",
+			"CANCEL": "هل تريد إلغاء دورة الرواتب هذه؟ لا يمكن إعادة فتحها.",
+			"REMOVE_LINE": "هل تريد إزالة هذا البند بقيمة {{ amount }} من دورة الرواتب؟"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "دورة الرواتب هذه بانتظار الاعتماد. لم يعد بالإمكان تغيير بنودها.",
+			"APPROVED": "دورة الرواتب هذه معتمدة. علّمها كمدفوعة بعد أن يستلم الموظفون أموالهم.",
+			"PROCESSING": "دفع دورة الرواتب هذه جارٍ. علّمها كمدفوعة بعد أن يستلم الموظفون أموالهم.",
+			"CANCELLED": "أُلغيت دورة الرواتب هذه. لا تُحتسب ضمن الإجماليات المدفوعة."
+		},
+		"TOAST": {
+			"CREATED": "أُنشئت دورة الرواتب",
+			"SAVED": "حُفظت دورة الرواتب",
+			"LINE_SAVED": "حُفظ البند",
+			"LINE_REMOVED": "أُزيل البند",
+			"SUBMIT": "أُرسلت دورة الرواتب للاعتماد",
+			"APPROVE": "اعتُمدت دورة الرواتب",
+			"PROCESS": "عُلّمت دورة الرواتب كمدفوعة",
+			"CANCEL": "أُلغيت دورة الرواتب"
+		},
+		"FILTERS": {
+			"ALL": "الكل",
+			"STARTS_FROM": "بداية الفترة من",
+			"STARTS_UNTIL": "بداية الفترة حتى",
+			"NO_MATCH": "لا شيء يطابق عوامل التصفية هذه",
+			"CLEAR": "مسح عوامل التصفية"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} من {{ total }}",
+			"PREVIOUS": "الصفحة السابقة",
+			"NEXT": "الصفحة التالية"
+		},
+		"STATE": {
+			"NOT_FOUND": "دورة الرواتب هذه غير موجودة في المؤسسة المحددة.",
+			"FORBIDDEN": "ليس لديك إذن لعرض هذه الصفحة.",
+			"ERROR": "تعذّر تحميل هذه الصفحة.",
+			"RETRY": "حاول مجددًا"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "ليس لديك إذن للقيام بذلك.",
+			"ACTION": "تعذّر الحفظ."
+		},
+		"VALIDATION": {
+			"REQUIRED": "املأ هذا الحقل.",
+			"END_BEFORE_START": "لا يمكن أن تنتهي الفترة قبل بدايتها.",
+			"PAY_BEFORE_START": "لا يمكن أن يسبق تاريخ الدفع بداية الفترة.",
+			"QUANTITY": "أدخل رقمًا بأربع منازل عشرية كحد أقصى، من دون فاصل للآلاف، مثل 7.5.",
+			"AMOUNT": "أدخل مبلغًا بمنزلتين عشريتين كحد أقصى، من دون إشارة ناقص أو فاصل للآلاف، مثل 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "موظف",
@@ -6038,7 +6572,12 @@
 		"INTEGRATION_HUB": "مركز التكاملات",
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
+		"TIME-OFF_POLICIES": "سياسات الإجازات",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "الموارد البشرية ودورة حياة الموظف",
+		"ATTENDANCE": "الحضور",
+		"SHIFTS": "الورديات",
+		"PAYROLL": "الرواتب",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
@@ -6060,6 +6599,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "مدفوعات البائعين المجدولة",
 		"ITEM_MASTER": "سجل الأصناف",
 		"PRICING_RULES": "قواعد التسعير",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "الخدمة الذاتية للموظفين في Ever Teams",
 		"RECORD_ACCESS_RULES": "قواعد الوصول إلى السجلات",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "تسجيل الدخول عبر الدليل والتزويد",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "طلبات البيانات الشخصية والاحتفاظ",
@@ -6227,8 +6767,23 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "سلاسل الترقيم وتدفق المستندات ومجموعات التغييرات والتكرار والتشغيل المجمّع للمستندات التجارية."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "أرصدة لها سجل حركات، وتعيين السياسات، والاستحقاق التدريجي، وتقاويم العطلات، وأنصاف الأيام والساعات."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "سجلات الموارد البشرية والبيانات الشخصية والمجموعات والموافِقون والمهارات، وأحداث الموارد البشرية المؤرخة، والتهيئة وإنهاء الخدمة."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "تسجيلات الدخول وأيام الحضور والاستثناءات والعمل عن بُعد والتصحيحات والعمل الإضافي."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "قوالب الورديات وأنماطها وجدول الورديات والورديات المفتوحة والمبادلات وقواعد وقت العمل والطلب."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "دورات الرواتب بمستحقات كل موظف واستقطاعاته، واعتمادها، والإجماليات المدفوعة لكل عملة."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "عمليات استيراد من Hubstaff تعمل في الخلفية، مع خيارات لكل اتصال وتقدّم العملية والمشكلات ومعاينة."
@@ -6292,6 +6847,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "قواعد التسعير وسلاسل قوائم الأسعار وضوابط الأسعار وتسعير السلة في مستندات البيع والشراء."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "شاشات الوقت والحضور والإجازات التي يستخدمها الموظفون في Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "قواعد تحدد السجلات التي يقرؤها ويعدّلها كل جمهور من كل نوع، وقيود المستخدمين."
@@ -9082,10 +9640,12 @@
 			"CHAT_WEBHOOK": "خطافات الويب",
 			"COMMENT": "التعليقات",
 			"CONTACT": "بيانات الاتصال",
+			"CRM_CONTRACT": "العقود",
 			"CURRENCY": "العملات",
 			"DAILY_PLAN": "الخطط اليومية",
 			"DASHBOARD": "لوحات المعلومات",
 			"DASHBOARD_WIDGET": "الأدوات",
+			"DEAL": "الصفقات",
 			"DOCUMENT": "المستندات",
 			"EMPLOYEE": "الموظفون",
 			"EMPLOYEE_APPOINTMENT": "المواعيد",
@@ -9129,10 +9689,12 @@
 			"CHAT_WEBHOOK": "خطاف ويب",
 			"COMMENT": "تعليق",
 			"CONTACT": "بيانات الاتصال",
+			"CRM_CONTRACT": "عقد",
 			"CURRENCY": "عملة",
 			"DAILY_PLAN": "خطة يومية",
 			"DASHBOARD": "لوحة معلومات",
 			"DASHBOARD_WIDGET": "أداة",
+			"DEAL": "صفقة",
 			"DOCUMENT": "مستند",
 			"EMPLOYEE": "موظف",
 			"EMPLOYEE_APPOINTMENT": "موعد",

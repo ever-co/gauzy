@@ -1,0 +1,92 @@
+@use '../../styles/catalog' as *;
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.tree {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // Each level is one step in from the one above, along a line that ties it to its parent.
+  li > ul {
+    margin-inline-start: 0.75rem;
+    padding-inline-start: 0.5rem;
+    border-inline-start: $hairline;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: $radius;
+    color: var(--text-basic-color);
+    text-decoration: none;
+
+    &:hover {
+      background: $hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-default);
+      outline-offset: -2px;
+    }
+
+    &.active {
+      background: $active;
+      font-weight: 600;
+    }
+  }
+
+  ngx-catalog-status {
+    flex: none;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    line-height: 1rem;
+    color: $muted;
+  }
+}
+
+.node-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chosen {
+  min-width: 0;
+}
+
+.chosen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+  margin-bottom: 0.25rem;
+
+  .section-title {
+    margin: 0;
+  }
+}
+
+.section .hint {
+  margin: 0 0 0.75rem;
+}
+
+@media (max-width: 60rem) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}

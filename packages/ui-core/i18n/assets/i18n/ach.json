@@ -4433,6 +4433,316 @@
 			"ERR_UPDATE_RECORD": "crwdns7800:0crwdne7800:0"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Subscriptions",
+		"LOADING": "Loading",
+		"LIST": {
+			"EMPTY": "No subscriptions yet. A subscription appears here once a customer is put on a plan.",
+			"UNNAMED": "Subscription {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Any state",
+			"ANY_PLAN": "Any plan",
+			"ANY_CUSTOMER": "Any customer",
+			"NO_MATCH": "Nothing matches this filter"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Not started",
+			"ACTIVE": "Active",
+			"PAUSED": "Paused",
+			"FAILED": "Payment failed",
+			"CANCELED": "Canceled",
+			"EXPIRED": "Expired"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Paid",
+			"INVOICED": "Invoiced",
+			"PENDING": "Not billed yet",
+			"FAILED": "Failed",
+			"WAIVED": "Waived",
+			"REFUNDED": "Refunded"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Waiting",
+			"RUNNING": "Running",
+			"COMPLETED": "Finished",
+			"FAILED": "Failed",
+			"COMPENSATING": "Being undone",
+			"COMPENSATED": "Undone",
+			"CANCELED": "Canceled"
+		},
+		"PERIOD": {
+			"DAILY": "Day",
+			"WEEKLY": "Week",
+			"MONTHLY": "Month",
+			"QUARTERLY": "Quarter",
+			"YEARLY": "Year"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Every day",
+				"MANY": "Every {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Every week",
+				"MANY": "Every {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Every month",
+				"MANY": "Every {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Every quarter"
+			},
+			"YEARLY": {
+				"ONE": "Every year",
+				"MANY": "Every {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Ends on {{ date }}",
+			"RESUMES_ON": "Resumes on {{ date }}",
+			"TRIAL_UNTIL": "On trial until {{ date }}",
+			"MOVES_TO": "Moves to {{ plan }} on {{ date }}",
+			"RETRY_ON": "Next attempt on {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Customer",
+			"PLAN": "Plan",
+			"STATE": "State",
+			"QUANTITY": "Quantity",
+			"NEXT_BILL": "Next bill",
+			"PERIODS_BILLED": "Bills settled",
+			"CREATED_ON": "Created on",
+			"CANCELED_ON": "Canceled on",
+			"CURRENT_PERIOD": "Current period",
+			"ITEM": "Item",
+			"UNIT_PRICE": "Unit price",
+			"PERIOD": "Billing period",
+			"AMOUNT": "Amount",
+			"DUE_ON": "Due on",
+			"PAID_ON": "Paid on",
+			"ATTEMPTS": "Attempts",
+			"ACTIONS": "Actions",
+			"NAME": "Name",
+			"CODE": "Code",
+			"DESCRIPTION": "Description",
+			"SELLS": "Product",
+			"BILLS": "Bills",
+			"INTERVAL": "Periods per bill",
+			"PERIODS_LIMIT": "Number of bills",
+			"TRIAL_DAYS": "Trial days",
+			"CURRENCY": "Currency",
+			"SETUP_FEE": "Setup fee",
+			"DISCOUNT": "Discount",
+			"DISCOUNT_PERCENT": "Discount (%)",
+			"OFFERED": "Offered",
+			"DUE_BY": "Due by",
+			"DECISION": "What happens",
+			"STARTED_ON": "Started",
+			"BILLED": "Billed",
+			"LEFT_OUT": "Skipped",
+			"FAILED": "Failed"
+		},
+		"DETAIL": {
+			"ALL": "All subscriptions",
+			"LINES": "Lines",
+			"LINE": "Line {{ number }}",
+			"NO_LINES": "No lines, so there is nothing to bill.",
+			"HISTORY": "Billing history",
+			"NO_HISTORY": "Nothing has been billed yet.",
+			"ONLY_MONTH": "Only {{ month }}",
+			"ALL_MONTHS": "Show all months"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Bills of the last 36 months",
+			"LEGEND": "What the squares mean",
+			"NOTHING": "no bill"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activate",
+				"TITLE": "Activate the subscription",
+				"MESSAGE": "It starts now. A billing run bills it when it is due.",
+				"DONE": "The subscription is active."
+			},
+			"PAUSE": {
+				"BUTTON": "Pause",
+				"TITLE": "Pause the subscription",
+				"MESSAGE": "Nothing is billed while it is paused.",
+				"DAY": "Resume on (optional)",
+				"DONE": "The subscription is paused."
+			},
+			"RESUME": {
+				"BUTTON": "Resume",
+				"TITLE": "Resume the subscription",
+				"MESSAGE": "It is billed again from now on.",
+				"DONE": "The subscription is active again."
+			},
+			"CANCEL": {
+				"BUTTON": "Cancel",
+				"CONFIRM": "Cancel the subscription",
+				"TITLE": "Cancel the subscription",
+				"MESSAGE": "The customer is not billed after it ends.",
+				"WHEN": "When it ends",
+				"AT_PERIOD_END": "When the current period is over ({{ date }})",
+				"NOW": "Now",
+				"DONE": "The cancellation is saved."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Undo cancellation",
+				"TITLE": "Undo the cancellation",
+				"MESSAGE": "The subscription goes on after {{ date }} and is billed as before.",
+				"DONE": "The cancellation is undone."
+			},
+			"EXPIRE": {
+				"BUTTON": "Expire",
+				"TITLE": "Expire the subscription",
+				"MESSAGE": "It ends now and cannot be started again.",
+				"DONE": "The subscription is expired."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Change plan",
+				"TITLE": "Change the plan",
+				"PLAN": "New plan",
+				"PLAN_REQUIRED": "Choose a plan",
+				"NONE": "There is no other plan in {{ currency }} to move to.",
+				"WHEN": "When the plan changes",
+				"IMMEDIATE": "Now, with the rest of this period settled",
+				"NEXT_PERIOD": "When the next period begins",
+				"CHARGED": "The plan is changed. {{ amount }} is charged for the rest of this period.",
+				"DEFERRED": "The plan is changed. {{ amount }} is taken off the next bill.",
+				"WAIVED": "The plan is changed. Nothing is charged for the rest of this period.",
+				"SCHEDULED": "The plan changes on {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Mark paid",
+				"TITLE": "Mark the period as paid",
+				"MESSAGE": "Records that {{ amount }} arrived for {{ period }}. No money is taken from the customer.",
+				"DAY": "Paid on",
+				"DONE": "The period is marked as paid."
+			},
+			"WAIVE": {
+				"BUTTON": "Waive",
+				"TITLE": "Waive the bill",
+				"MESSAGE": "The customer does not have to pay {{ amount }} for {{ period }}.",
+				"DONE": "The bill is waived."
+			},
+			"REFUND": {
+				"BUTTON": "Mark refunded",
+				"TITLE": "Mark the period as refunded",
+				"MESSAGE": "Records that {{ amount }} for {{ period }} was given back. The money itself is not sent from here.",
+				"DONE": "The period is marked as refunded."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plans",
+			"ALL": "All plans",
+			"NEW": "New plan",
+			"EDIT": "Edit plan",
+			"EMPTY": "No plans yet. Customers subscribe to a plan, so begin by making one.",
+			"ANY": "All plans",
+			"OFFERED": "Offered",
+			"NOT_OFFERED": "Not offered",
+			"CODE_HINT": "A short name of your own, for example in reports. It cannot change while customers are on the plan.",
+			"SELLS_HINT": "The product or variant the customer pays for. Leave it empty for a plan that sells no product.",
+			"SELLS_HIDDEN": "You need permission to see the inventory to choose a product.",
+			"TIMING": "Billing",
+			"PERIODS_LIMIT_HINT": "How many bills there are in all. Leave it empty for a plan without an end.",
+			"PRICE": "Price",
+			"SETUP_FEE_HINT": "Charged once, with the first bill.",
+			"DISCOUNT_HINT": "Taken off every bill.",
+			"OFFER": "Offer this plan to customers"
+		},
+		"RUNS": {
+			"TITLE": "Billing runs",
+			"NEW": "New billing run",
+			"HINT": "A run bills every subscription that is due. Look at what it would do first, then start it.",
+			"PREVIEW": "Preview",
+			"PREVIEW_OF": "Due by {{ date }}",
+			"SUMMARY": "Subscriptions in the run: {{ count }}. Would fail: {{ failures }}. Total: {{ totals }}.",
+			"RESUMES": "Its pause ends with the run",
+			"NOTHING_TO_DO": "Nothing here can be billed now.",
+			"NOTHING_DUE": "No subscription is due.",
+			"MORE": "Only the first {{ count }} are shown. Run it again for the rest.",
+			"START": {
+				"BUTTON": "Start the run",
+				"TITLE": "Start the billing run"
+			},
+			"STARTED": "The run has started. It is the first one in the list below.",
+			"STARTED_UNSEEN": "The run has started. The subscriptions show what it billed.",
+			"HISTORY": "Past runs",
+			"HISTORY_HIDDEN": "You need permission to view operations to see past runs and how far a run is.",
+			"NONE": "No billing runs yet.",
+			"PROGRESS": "{{ done }} of {{ total }}",
+			"SHOW_FAILURES": "Show failures",
+			"HIDE_FAILURES": "Hide failures",
+			"OFF": "Recurring billing is switched off here, or you may not bill."
+		},
+		"DECISION": {
+			"BILL": "Will be billed",
+			"CANCEL": "Will be canceled",
+			"EXPIRE": "Will expire",
+			"HOLD": "Waits",
+			"SKIP": "Skipped",
+			"REFUSE": "Cannot be billed",
+			"FAIL": "Would fail"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "All periods of the plan are billed",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Canceled for the end of the period",
+			"SUBSCRIPTION_ENDED": "The subscription has ended",
+			"SUBSCRIPTION_INVOICE_OPEN": "An earlier invoice is still open",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "The subscription has no lines to bill",
+			"SUBSCRIPTION_NOT_DUE": "Not due yet",
+			"SUBSCRIPTION_NOT_FOUND": "The subscription no longer exists",
+			"SUBSCRIPTION_NOT_STARTED": "The subscription has not started",
+			"SUBSCRIPTION_PAUSED": "The subscription is paused",
+			"SUBSCRIPTION_PERIOD_SETTLED": "The period is already settled",
+			"SUBSCRIPTION_RETRY_PENDING": "The next attempt is planned for later"
+		},
+		"DIALOG": {
+			"BACK": "Go back",
+			"WORKING": "Saving",
+			"REASON": "Reason",
+			"REASON_OPTIONAL": "Reason (optional)",
+			"REASON_REQUIRED": "Enter a reason",
+			"NOTE": "Note (optional)",
+			"DAY_TOO_EARLY": "Choose a later day",
+			"DAY_TOO_LATE": "The day cannot be in the future"
+		},
+		"NOTICE": {
+			"OFF": "Subscriptions are switched off here.",
+			"PERMISSION": "You do not have permission to see this.",
+			"NOT_FOUND": "This does not exist here, or it was removed.",
+			"FAILED": "This could not be loaded."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Somebody changed this in the meantime. Look at it again before you go on.",
+			"IN_PROGRESS": "This is being worked on right now. Try again in a moment.",
+			"RUN_IN_PROGRESS": "Another billing run is still under way. Start this one when it has finished.",
+			"OTHER_CURRENCY": "The plan has another currency than the subscription.",
+			"CODE_IN_USE": "The code cannot change while customers are on the plan.",
+			"CODE_TAKEN": "Another plan already has this code.",
+			"CURRENCY_IN_USE": "The currency cannot change while customers are on the plan.",
+			"HAS_SUBSCRIBERS": "Customers are still on this plan. Move or cancel their subscriptions before you stop offering it.",
+			"PLAN_NOT_OFFERED": "This plan is no longer offered.",
+			"NO_ANSWER": "There was no answer, so it may have been saved. Look at the page before you try again.",
+			"NOT_SAVED": "This was not saved.",
+			"NAME": "Enter a name",
+			"CODE": "Enter a code",
+			"CURRENCY": "Choose a currency",
+			"QUANTITY": "Enter a quantity above zero",
+			"WHOLE": "Enter a whole number",
+			"WHOLE_FROM_ONE": "Enter a whole number from 1",
+			"AMOUNT": "Enter an amount with at most {{ decimals }} decimals",
+			"PERCENT": "Enter a percentage from 0 to 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "crwdns2863:0crwdne2863:0",
 		"ADD_TAGS": "crwdns2921:0crwdne2921:0",
@@ -4733,7 +5043,15 @@
 		"IMAGE_WAS_DELETED": "crwdns11239:0crwdne11239:0",
 		"UPLOAD_IMAGE": "Upload an image",
 		"IMAGES": "Images",
-		"NO_IMAGES": "No images yet"
+		"NO_IMAGES": "No images yet",
+		"PARENT_CATEGORY": "Parent category",
+		"NO_PARENT_CATEGORY": "Top level",
+		"CATEGORY_ORDER": "Order on its level",
+		"CATEGORY_ORDER_PROBLEM": "Enter a whole number, 0 or more",
+		"REMOVE_CATEGORY_IMAGE": "Remove image",
+		"CATEGORY_LANGUAGES": "Named in: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Give the category a name in at least one language, and in every language it is described in",
+		"CATEGORY_NOT_SAVED": "The category was not saved."
 	},
 	"PURCHASING": {
 		"MENU": {
@@ -5262,6 +5580,63 @@
 			"CONFIRM": "Delete invitation"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numbering",
+			"TITLE": "Numbering",
+			"SUBTITLE": "Every number series of the organization, with the number its next document gets",
+			"KEY_FILTER": "Key starts with",
+			"COLUMNS": {
+				"SERIES": "Series",
+				"NEXT_NUMBER": "Next number",
+				"PREFIX": "Prefix",
+				"DIGITS": "Digits",
+				"NEXT_VALUE": "Next value",
+				"STEP": "Step",
+				"RESTARTS": "Restarts",
+				"ACTIONS": "Actions"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Never",
+				"YEARLY": "Every year",
+				"MONTHLY": "Every month",
+				"DAILY": "Every day"
+			},
+			"RESTART_DUE": "Due with the next document",
+			"NEVER_RESTARTS": "This series never restarts",
+			"INACTIVE": "Switched off",
+			"CHANNEL": "Sales channel: {{ name }}",
+			"CHANNEL_UNNAMED": "For one sales channel",
+			"ADVANCE": "Move forward",
+			"RESTART": "Restart",
+			"EDIT_TITLE": "Edit {{ key }}",
+			"ADVANCE_TITLE": "Move {{ key }} forward",
+			"RESTART_TITLE": "Restart {{ key }}",
+			"DIGITS_HINT": "Shorter values are filled with zeros, at most {{ max }} digits",
+			"STEP_HINT": "How far the counter moves with each document",
+			"RESTARTS_HINT": "The counter starts at 1 again in each new period (UTC)",
+			"DESCRIPTION": "Description",
+			"ACTIVE": "Numbers new documents",
+			"ACTIVE_HINT": "While this is off, documents that need a number from this series are refused",
+			"ADVANCE_HINT": "The numbers in between are skipped. A counter cannot be moved back.",
+			"RESTART_HINT": "The counter starts at 1 again, at most once in each period. If the prefix stays the same, the new numbers repeat earlier ones.",
+			"NEXT_NOW": "Next number now",
+			"COUNTER_NOW": "Counter now",
+			"NEXT_AFTERWARDS": "Next number afterwards",
+			"THEN": "then",
+			"OFF_AFTERWARDS": "Not given out while the series is switched off",
+			"SAVED": "{{ key }} saved",
+			"SAVE_FAILED": "The change could not be saved. Try again.",
+			"OFF": "Business documents are switched off for this organization. An administrator can switch them on under Settings, Features.",
+			"FORBIDDEN": "You do not have access to the number series of this organization",
+			"LOAD_FAILED": "The number series could not be loaded",
+			"NO_MATCH": "No series key starts with “{{ text }}”",
+			"NO_ORGANIZATION": "No organization is selected, so there are no number series to show.",
+			"ONLY_ELSEWHERE": "There are no number series to show for this organization. If you expect some, select another organization in the header, then this one again.",
+			"EMPTY_TITLE": "No number series yet",
+			"EMPTY_HINT": "A series appears here once a feature numbers its documents, such as orders or returns"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "crwdns11020:0crwdne11020:0",
 		"BROWSE": "crwdns11010:0crwdne11010:0",
@@ -5522,6 +5897,165 @@
 		"PAYMENT_METHOD": "crwdns9770:0crwdne9770:0",
 		"PROJECT": "crwdns9772:0crwdne9772:0",
 		"TAGS": "crwdns9774:0crwdne9774:0"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Payroll",
+			"RUNS": "Pay runs"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Paid out in {{ currency }}",
+			"ERROR": "The totals paid could not be loaded."
+		},
+		"RUNS": {
+			"NEW": "New pay run",
+			"EMPTY": "There are no pay runs yet. A pay run holds what each employee earns and is deducted in one period."
+		},
+		"RUN": {
+			"BACK": "Back to pay runs",
+			"TITLE": "Pay run",
+			"NEW_HINT": "Set the period and the pay date first. The lines of each employee come next.",
+			"EDIT_DETAILS": "Edit details",
+			"PER_EMPLOYEE": "Per employee",
+			"NAMES_MISSING": "The names of the employees could not be loaded. Your role may not be allowed to see them."
+		},
+		"UNKNOWN_EMPLOYEE": "Name not available",
+		"FIELDS": {
+			"PERIOD": "Period",
+			"PERIOD_START": "Period start",
+			"PERIOD_END": "Period end",
+			"PAY_DATE": "Pay date",
+			"FREQUENCY": "Frequency",
+			"STATUS": "Status",
+			"CURRENCY": "Currency",
+			"NOTES": "Notes",
+			"APPROVED_AT": "Approved on",
+			"PAID_AT": "Marked as paid on",
+			"GROSS": "Gross pay",
+			"DEDUCTIONS": "Deductions",
+			"NET": "Net pay",
+			"NET_PAID": "Net paid",
+			"RUN_COUNT": "Paid runs",
+			"EMPLOYEE_COUNT": "Employees paid",
+			"EMPLOYEE": "Employee",
+			"TYPE": "Type",
+			"CATEGORY": "Counts as",
+			"QUANTITY": "Quantity",
+			"UNIT_PRICE": "Rate per unit",
+			"AMOUNT": "Amount",
+			"DESCRIPTION": "Description",
+			"TAXABLE": "Taxable"
+		},
+		"STATUS": {
+			"DRAFT": "Draft",
+			"PENDING_APPROVAL": "Waiting for approval",
+			"APPROVED": "Approved",
+			"PROCESSING": "Being paid",
+			"PAID": "Paid",
+			"CANCELLED": "Canceled"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Weekly",
+			"BI_WEEKLY": "Every two weeks",
+			"SEMI_MONTHLY": "Twice a month",
+			"MONTHLY": "Monthly",
+			"QUARTERLY": "Quarterly",
+			"ANNUALLY": "Annually"
+		},
+		"CATEGORY": {
+			"EARNING": "Earning",
+			"DEDUCTION": "Deduction"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Basic salary",
+			"ALLOWANCE": "Allowance",
+			"BONUS": "Bonus",
+			"COMMISSION": "Commission",
+			"OVERTIME": "Overtime",
+			"OTHER_ADDITION": "Other earning",
+			"TAX_DEDUCTION": "Tax",
+			"SOCIAL_SECURITY": "Social security",
+			"HEALTH_INSURANCE": "Health insurance",
+			"LOAN_DEDUCTION": "Loan repayment",
+			"ADVANCE_DEDUCTION": "Salary advance",
+			"LEAVE_DEDUCTION": "Unpaid leave",
+			"OTHER_DEDUCTION": "Other deduction"
+		},
+		"LINES": {
+			"TITLE": "Lines",
+			"ADD": "Add line",
+			"EDIT": "Edit line",
+			"EARNINGS": "Earnings",
+			"DEDUCTIONS": "Deductions",
+			"EMPTY": "This pay run has no lines.",
+			"EMPTY_DRAFT": "No lines yet. Add what each employee earns and what is deducted.",
+			"SAVED_NEXT": "The line was added. You can enter the next one.",
+			"SAVE_AND_ADD": "Save and add another",
+			"NOT_TAXABLE": "Not taxable"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Submit for approval",
+			"APPROVE": "Approve",
+			"PROCESS": "Mark as paid",
+			"CANCEL": "Cancel pay run",
+			"REMOVE": "Remove",
+			"SAVE": "Save",
+			"CREATE": "Create pay run",
+			"DISMISS": "Back"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Submit this pay run for approval? Its lines can no longer be changed after that. Net total: {{ net }}.",
+			"SUBMIT_EMPTY": "This pay run has no lines, so nobody would be paid. Lines cannot be added after it is submitted. Submit it anyway?",
+			"APPROVE": "Approve this pay run? Net total: {{ net }}.",
+			"PROCESS": "Mark this pay run as paid? This only records the payment of {{ net }}: no money is sent. It cannot be undone.",
+			"CANCEL": "Cancel this pay run? It cannot be reopened.",
+			"REMOVE_LINE": "Remove this line of {{ amount }} from the pay run?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "This pay run waits for approval. Its lines can no longer be changed.",
+			"APPROVED": "This pay run is approved. Mark it as paid once the employees have their money.",
+			"PROCESSING": "The payment of this pay run is under way. Mark it as paid once the employees have their money.",
+			"CANCELLED": "This pay run was canceled. It does not count toward the totals paid."
+		},
+		"TOAST": {
+			"CREATED": "Pay run created",
+			"SAVED": "Pay run saved",
+			"LINE_SAVED": "Line saved",
+			"LINE_REMOVED": "Line removed",
+			"SUBMIT": "Pay run submitted for approval",
+			"APPROVE": "Pay run approved",
+			"PROCESS": "Pay run marked as paid",
+			"CANCEL": "Pay run canceled"
+		},
+		"FILTERS": {
+			"ALL": "All",
+			"STARTS_FROM": "Period starts from",
+			"STARTS_UNTIL": "Period starts until",
+			"NO_MATCH": "Nothing matches these filters",
+			"CLEAR": "Clear filters"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}",
+			"PREVIOUS": "Previous page",
+			"NEXT": "Next page"
+		},
+		"STATE": {
+			"NOT_FOUND": "This pay run does not exist in the selected organization.",
+			"FORBIDDEN": "You do not have permission to view this page.",
+			"ERROR": "This page could not be loaded.",
+			"RETRY": "Try again"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "You do not have permission to do this.",
+			"ACTION": "This could not be saved."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Fill in this field.",
+			"END_BEFORE_START": "The period cannot end before it starts.",
+			"PAY_BEFORE_START": "The pay date cannot be before the period starts.",
+			"QUANTITY": "Enter a number with up to four decimals, without a thousands separator, such as 7.5.",
+			"AMOUNT": "Enter an amount with up to two decimals, without a minus sign or a thousands separator, such as 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "crwdns2639:0crwdne2639:0",
@@ -5802,7 +6336,12 @@
 		"INTEGRATION_HUB": "Integration hub",
 		"GLOBAL_SEARCH": "Global search",
 		"BUSINESS_DOCUMENTS": "Business documents",
+		"TIME-OFF_POLICIES": "Time-off policies",
 		"ORGANIZATION_STRUCTURE": "Organization structure",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "HR and employee lifecycle",
+		"ATTENDANCE": "Attendance",
+		"SHIFTS": "Shifts",
+		"PAYROLL": "Payroll",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
@@ -5824,6 +6363,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Scheduled seller payouts",
 		"ITEM_MASTER": "Item master",
 		"PRICING_RULES": "Pricing rules",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "People self-service in Ever Teams",
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
@@ -5991,8 +6531,23 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Numbering series, document flow, change sets, recurrence and bulk runs for business documents."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Balances with a ledger, policy assignments, accrual, holiday calendars, half days and hours."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Company profiles, group trees, inherited defaults and records shared across organizations."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "HR records, personal data, groups, approvers and skills, dated HR events, onboarding and separation."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Check-ins, attendance days, exceptions, remote work, corrections and overtime."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Shift templates and patterns, the roster, open shifts and trades, working-time rules and demand."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Pay runs with earnings and deductions per employee, their approval and the totals paid per currency."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff imports that run in the background, with options per connection, progress, issues and a preview."
@@ -6056,6 +6611,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Pricing rules, list chains, price guards and the basket quote on selling and buying documents."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "The time, attendance and leave screens employees use in Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Rules on which records of a type each audience reads and changes, and user restrictions."
@@ -8087,10 +8645,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "Comments",
 			"CONTACT": "Contact details",
+			"CRM_CONTRACT": "Contracts",
 			"CURRENCY": "Currencies",
 			"DAILY_PLAN": "Daily plans",
 			"DASHBOARD": "Dashboards",
 			"DASHBOARD_WIDGET": "Widgets",
+			"DEAL": "Deals",
 			"DOCUMENT": "Documents",
 			"EMPLOYEE": "Employees",
 			"EMPLOYEE_APPOINTMENT": "Appointments",
@@ -8134,10 +8694,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "Comment",
 			"CONTACT": "Contact details",
+			"CRM_CONTRACT": "Contract",
 			"CURRENCY": "Currency",
 			"DAILY_PLAN": "Daily plan",
 			"DASHBOARD": "Dashboard",
 			"DASHBOARD_WIDGET": "Widget",
+			"DEAL": "Deal",
 			"DOCUMENT": "Document",
 			"EMPLOYEE": "Employee",
 			"EMPLOYEE_APPOINTMENT": "Appointment",

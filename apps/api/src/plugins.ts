@@ -87,8 +87,13 @@ import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
+import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
+import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
+import { PayrollPlugin } from '@gauzy/plugin-payroll';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
+import { AttendancePlugin } from '@gauzy/plugin-attendance';
+import { ShiftsPlugin } from '@gauzy/plugin-shifts';
 
 import { SentryTracing as SentryPlugin } from './sentry';
 import { PosthogAnalytics as PosthogPlugin } from './posthog';
@@ -393,12 +398,33 @@ export const plugins = [
 	// FEATURE_BUSINESS_DOCUMENTS toggle is on, and owners keep their own numbering and statuses until then.
 	BusinessDocumentsPlugin,
 
+	// Time-off policies (the balance ledger, policy assignments and rules, accrual, counting in days and hours). Loaded
+	// on every installation; its FEATURE_TIME_OFF_POLICIES toggle is off by default, and until a tenant turns it on
+	// requests and balances are kept and counted by the core module alone.
+	TimeOffPoliciesPlugin,
+
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.
 	OrganizationStructurePlugin,
+
+	// HR and employee lifecycle (branches, HR profiles, personal data, groups, approvers, skills). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_HR_LIFECYCLE toggle is on, off by default.
+	HrLifecyclePlugin,
+
+	// Payroll (its feature toggle, permissions and organization settings). Loaded on every installation; its pages
+	// appear only for tenants whose FEATURE_PAYROLL toggle is on, off by default. The core payroll run register has
+	// no toggle and stays as it is.
+	PayrollPlugin,
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,
+
+	// Attendance (check-ins, attendance days, exceptions, overtime). Loaded on every installation; its routes answer
+	// only tenants whose FEATURE_ATTENDANCE toggle is on, off by default. The timer and timesheets stay as they are.
+	AttendancePlugin,
+	// Shifts (templates, patterns, the roster, open shifts, demand). Loaded on every installation; its routes answer
+	// only tenants whose FEATURE_SHIFTS toggle is on, off by default. It works with and without attendance.
+	ShiftsPlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities

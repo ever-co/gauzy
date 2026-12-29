@@ -50,6 +50,12 @@ describe('OAuth2ClientManager — collaboration scopes', () => {
 		]);
 	});
 
+	it('registers the stock scope, a read scope only', async () => {
+		const manager = new OAuth2ClientManager();
+		const response = await manager.registerClient(request('mcp.read stock:read stock:write'));
+		expect(manager.getClient(response.client_id)?.scopes).toEqual(['mcp.read', 'stock:read']);
+	});
+
 	it('registers the subscriptions scopes, the write that charges customers among them', async () => {
 		const manager = new OAuth2ClientManager();
 		const response = await manager.registerClient(request('mcp.read subscriptions:read subscriptions:write'));

@@ -33,6 +33,7 @@ import { registerTimesheetTools } from './timesheets';
 import { registerPayrollProcessingTools } from './payroll-processing';
 import { registerPricingTools } from './pricing';
 import { registerPromotionTools } from './promotions';
+import { registerStockTools } from './stock';
 import { registerSubscriptionTools } from './subscriptions';
 import { registerAdminConsoleTools } from './admin-console';
 import { registerHubstaffSyncTools } from './hubstaff-sync';
@@ -93,6 +94,7 @@ const REGISTER_OPT_IN_GROUP: Readonly<Record<OptInToolGroupKey, RegisterGroup>> 
 	payroll: registerPayrollProcessingTools,
 	pricing: registerPricingTools,
 	promotions: registerPromotionTools,
+	stock: registerStockTools,
 	subscriptions: registerSubscriptionTools,
 	'admin-console': registerAdminConsoleTools,
 	'hubstaff-sync': registerHubstaffSyncTools

@@ -90,6 +90,7 @@ describe('the switch of a tool group', () => {
 			'payroll',
 			'pricing',
 			'promotions',
+			'stock',
 			'subscriptions',
 			'admin-console',
 			'hubstaff-sync'
@@ -221,6 +222,21 @@ const PROMOTION_TOOLS = ['get_gift_card_balance', 'list_promotions', 'validate_c
 const isPricingToolName = (name: string) => PRICING_TOOLS.includes(name);
 const isPromotionToolName = (name: string) => PROMOTION_TOOLS.includes(name);
 const isCommerceToolName = (name: string) => isPricingToolName(name) || isPromotionToolName(name);
+
+/** The tools of the stock group, sorted as `toolNames` answers them: all of them read. */
+const STOCK_TOOLS = [
+	'find_item_locations',
+	'get_stock_availability',
+	'get_stock_count',
+	'get_stock_transfer',
+	'list_stock_adjustments',
+	'list_stock_alerts',
+	'list_stock_counts',
+	'list_stock_movements',
+	'list_stock_reservations',
+	'list_stock_transfers'
+];
+const isStockToolName = (name: string) => STOCK_TOOLS.includes(name);
 
 /** The tools of the subscriptions group, sorted as `toolNames` answers them. */
 const SUBSCRIPTION_READS = [
@@ -466,6 +482,29 @@ describe('the groups every server registers', () => {
 
 		expect(determineAt).toBeGreaterThanOrEqual(0);
 		expect(determineAt).toBeLessThan(firstPurchasingAt);
+	});
+
+	it('registers the stock tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'true' });
+
+		expect(toolGroupSwitch('stock')).toBe('GAUZY_MCP_TOOLS_STOCK');
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'TRUE' })).toEqual(domainToolsOfToday);
+		expect(switchedOn.filter(isStockToolName)).toEqual(STOCK_TOOLS);
+		expect(switchedOn.filter((name) => !isStockToolName(name))).toEqual(domainToolsOfToday);
+		expect(STOCK_TOOLS.every((name) => toolGroupOf(name) === 'stock')).toBe(true);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'true' }, 'session-marie')).toEqual(switchedOn);
+	});
+
+	it('grants the stock tools under stock:read, never to a session whose scopes name only other groups', () => {
+		const env = { GAUZY_MCP_TOOLS_STOCK: 'true' };
+		const tasksOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'tasks:write' }, 'session-omar');
+		const purchasingOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'purchasing:write' }, 'session-omar');
+		const stockOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'stock:read' }, 'session-omar');
+
+		expect(tasksOnly.filter(isStockToolName)).toEqual([]);
+		expect(purchasingOnly.filter(isStockToolName)).toEqual([]);
+		expect(stockOnly.filter(isStockToolName)).toEqual(STOCK_TOOLS);
+		expect(stockOnly.filter((name) => !isStockToolName(name))).toEqual(domainToolsOfToday);
 	});
 
 	it('registers the subscription tools only once switched on exactly true, every tool of today kept', () => {

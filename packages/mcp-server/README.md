@@ -113,7 +113,7 @@ const status = manager.getStatus();
 - **Token Validation**: JWT and token introspection support with audience validation
 - **Scope Management**: Fine-grained access control with OAuth 2.0 scopes
 
-### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 3 payroll tools, the 4 pricing and promotions tools, the 6 subscription tools, the 16 admin console tools and the 3 Hubstaff sync tools below when enabled)
+### 🛠️ Comprehensive Tool Suite (323 tools across 22 categories, plus the 14 collaboration tools in 3 groups, the tax tool, the 5 purchasing tools, the 2 timesheet tools, the 3 payroll tools, the 4 pricing and promotions tools, the 10 stock tools, the 6 subscription tools, the 16 admin console tools and the 3 Hubstaff sync tools below when enabled)
 
 <!-- TODO: Consider automating this section generation from source code to keep tool counts in sync -->
 <!-- Tool counts last updated: 2025-08-05 -->
@@ -443,6 +443,46 @@ the signed-in user's organization, so a gift card of another organization is "no
 sends the code and the PIN in the request body, never in the URL (the API keeps `GET /gift-cards/balance`, with both in
 the query, for its other callers). The server and its transports log the names of the arguments of
 `get_gift_card_balance` and `validate_coupon`, never the codes, the PIN or the answers.
+
+#### Stock tool group (10 tools, off by default)
+
+Switched on by `GAUZY_MCP_TOOLS_STOCK=true`, granted by `stock:read`, and checked for each caller on every transport as
+the pricing group above is. The bundled OAuth server registers and lists `stock:read`, so an OAuth client can ask for
+it. Every tool only reads, and calls an existing inventory route as the signed-in user, under that route's permission,
+where the tenant has `FEATURE_INVENTORY` on:
+
+| Tool | Route | Permission |
+| --- | --- | --- |
+| `get_stock_availability` | `GET /stock-levels` | `STOCK_VIEW` |
+| `find_item_locations` | `GET /stock-levels` | `STOCK_VIEW` |
+| `list_stock_movements` | `GET /stock-movements` | `STOCK_VIEW` |
+| `list_stock_transfers` | `GET /stock-transfers` | `STOCK_TRANSFER_VIEW` |
+| `get_stock_transfer` | `GET /stock-transfers/:id` and `GET /stock-transfer-lines` | `STOCK_TRANSFER_VIEW` |
+| `list_stock_adjustments` | `GET /stock-adjustments` | `STOCK_VIEW` |
+| `list_stock_reservations` | `GET /stock-reservations` | `STOCK_VIEW` |
+| `list_stock_alerts` | `GET /stock-alerts` | `STOCK_VIEW` |
+| `list_stock_counts` | `GET /stock-counts` | `STOCK_VIEW` |
+| `get_stock_count` | `GET /stock-counts/:id` and `/:id/lines` | `STOCK_VIEW` |
+
+The lists take a `page` (from 1) and a `limit` (from 1 to 100, 20 by default; 100 for the lines of a transfer or a
+count) and answer the total and the next page. Two routes page less than that:
+
+- `GET /stock-levels` counts nothing, so `get_stock_availability` answers no total, and names a next page after every
+  full page, which may turn out empty.
+- `GET /stock-movements` answers the newest movements of one variant at one location and has no second page, so
+  `list_stock_movements` takes a `limit` of up to 500 and says how many older movements it left out.
+
+`get_stock_availability` and `find_item_locations` read the levels of the whole tenant, as their route does; name a
+location in `get_stock_availability` to stay in one organization. `list_stock_movements` answers the location it is
+given, as far as the user may read it: a tenant administrator also reads the locations of the other organizations. The
+other lists answer the organization the user is signed in to.
+`find_item_locations` answers the locations with units of the variant on hand, and those that sell it as unlimited
+(`isUnlimited`), which may have none; `locationsWithoutUnits` counts the rest.
+`list_stock_alerts` answers the alert rules, with when each last fired, not what is low right now.
+`get_stock_count` reads the lines from the count's own route, which leaves the expected quantity and the variance out of
+a blind count. Both count tools also leave out the total variance (`varianceUnits`) of a blind count until it is closed
+or canceled, and always `varianceValue`, which the API does not compute yet. Creating, confirming and canceling stock
+documents are not offered by these tools yet.
 
 #### Subscriptions tool group (6 tools, off by default)
 
@@ -812,6 +852,7 @@ API_BASE_URL=https://api.gauzy.co    # Gauzy API endpoint
 - `GAUZY_MCP_TOOLS_PURCHASING`: `true` enables the purchasing tool group (off by default)
 - `GAUZY_MCP_TOOLS_TIMESHEETS`: `true` enables the timesheets tool group (off by default)
 - `GAUZY_MCP_TOOLS_PAYROLL`: `true` enables the payroll tool group (off by default)
+- `GAUZY_MCP_TOOLS_STOCK`: `true` enables the stock tool group (off by default)
 - `GAUZY_MCP_TOOLS_SUBSCRIPTIONS`: `true` enables the subscriptions tool group (off by default)
 - `GAUZY_MCP_TOOLS_ADMIN_CONSOLE`: `true` enables the admin console tool group (off by default)
 - `GAUZY_MCP_TOOLS_<GROUP>` for the other groups (`GAUZY_MCP_TOOLS_TASKS`,
@@ -828,6 +869,7 @@ API_BASE_URL=https://api.gauzy.co    # Gauzy API endpoint
 - `GAUZY_MCP_PREVIEW_TOKEN_TTL_SECONDS`: how long a `previewToken` can commit,
   in seconds (default `900`, 15 minutes)
 - `GAUZY_MCP_TOOLS_SCOPES`: the collaboration, tax, purchasing, timesheets, payroll, pricing, promotions, subscriptions and admin-console scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
+- `GAUZY_MCP_TOOLS_SCOPES`: the collaboration, tax, purchasing, timesheets, pricing, promotions, stock, subscriptions and admin-console scopes of a caller without a bearer token — stdio, a loopback caller, or a server with authorization off (default: every scope of the enabled groups); a token's own scopes always come first
 - `MCP_AUTH_REQUIRED_SCOPES`: the scopes every bearer token must hold (default `mcp.read`); while it is unset, a token holding collaboration scopes alone is admitted for the collaboration tools only
 
 ```bash

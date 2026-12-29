@@ -80,6 +80,7 @@ export const buildListQuery = (
 /**
  * Reads a list route page by page, for the tools that search or count rows the API only lists.
  * `query` builds the query of one page; `stop` ends the read before the rows run out; `headers` go with every page.
+ * A route may answer `{ items, total }` or, as `GET /stock-levels` does, the rows alone.
  */
 export const readAllPages = async <T>(
 	path: string,
@@ -91,10 +92,11 @@ export const readAllPages = async <T>(
 	const items: T[] = [];
 
 	for (let page = 1; ; page++) {
-		const response = await apiClient.get<{ items?: T[]; total?: number }>(path, {
+		const answer = await apiClient.get<T[] | { items?: T[]; total?: number }>(path, {
 			params: query(page, take),
 			...(headers && { headers })
 		});
+		const response = Array.isArray(answer) ? { items: answer } : answer;
 		const batch = response?.items ?? [];
 		items.push(...batch);
 

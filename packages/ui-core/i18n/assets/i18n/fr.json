@@ -4606,6 +4606,316 @@
 			"ERR_UPDATE_RECORD": "Impossible de mettre à jour le compte de congés."
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abonnements",
+		"LOADING": "Chargement",
+		"LIST": {
+			"EMPTY": "Aucun abonnement pour l’instant. Un abonnement apparaît ici dès qu’un client reçoit une formule.",
+			"UNNAMED": "Abonnement {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Tous les états",
+			"ANY_PLAN": "Toutes les formules",
+			"ANY_CUSTOMER": "Tous les clients",
+			"NO_MATCH": "Rien ne correspond à ce filtre"
+		},
+		"PAGER": {
+			"LABEL": "Pages",
+			"RANGE": "{{ from }}–{{ to }} sur {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Pas commencé",
+			"ACTIVE": "Actif",
+			"PAUSED": "Suspendu",
+			"FAILED": "Paiement échoué",
+			"CANCELED": "Résilié",
+			"EXPIRED": "Expiré"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Payé",
+			"INVOICED": "Facturé",
+			"PENDING": "Pas encore facturé",
+			"FAILED": "Échoué",
+			"WAIVED": "Abandonné",
+			"REFUNDED": "Remboursé"
+		},
+		"RUN_STATUS": {
+			"PENDING": "En attente",
+			"RUNNING": "En cours",
+			"COMPLETED": "Terminée",
+			"FAILED": "Échouée",
+			"COMPENSATING": "Annulation en cours",
+			"COMPENSATED": "Défaite",
+			"CANCELED": "Annulée"
+		},
+		"PERIOD": {
+			"DAILY": "Jour",
+			"WEEKLY": "Semaine",
+			"MONTHLY": "Mois",
+			"QUARTERLY": "Trimestre",
+			"YEARLY": "Année"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Chaque jour",
+				"MANY": "Tous les {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Chaque semaine",
+				"MANY": "Toutes les {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Chaque mois",
+				"MANY": "Tous les {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Chaque trimestre"
+			},
+			"YEARLY": {
+				"ONE": "Chaque année",
+				"MANY": "Tous les {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Se termine le {{ date }}",
+			"RESUMES_ON": "Reprend le {{ date }}",
+			"TRIAL_UNTIL": "En période d’essai jusqu’au {{ date }}",
+			"MOVES_TO": "Passe à {{ plan }} le {{ date }}",
+			"RETRY_ON": "Prochaine tentative le {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Client",
+			"PLAN": "Formule",
+			"STATE": "État",
+			"QUANTITY": "Quantité",
+			"NEXT_BILL": "Prochaine facture",
+			"PERIODS_BILLED": "Factures réglées",
+			"CREATED_ON": "Créé le",
+			"CANCELED_ON": "Résilié le",
+			"CURRENT_PERIOD": "Période en cours",
+			"ITEM": "Article",
+			"UNIT_PRICE": "Prix unitaire",
+			"PERIOD": "Période de facturation",
+			"AMOUNT": "Montant",
+			"DUE_ON": "Échéance",
+			"PAID_ON": "Payé le",
+			"ATTEMPTS": "Tentatives",
+			"ACTIONS": "Actions",
+			"NAME": "Nom",
+			"CODE": "Code",
+			"DESCRIPTION": "Description",
+			"SELLS": "Produit",
+			"BILLS": "Facturation",
+			"INTERVAL": "Périodes par facture",
+			"PERIODS_LIMIT": "Nombre de factures",
+			"TRIAL_DAYS": "Jours d’essai",
+			"CURRENCY": "Devise",
+			"SETUP_FEE": "Frais de mise en service",
+			"DISCOUNT": "Remise",
+			"DISCOUNT_PERCENT": "Remise (%)",
+			"OFFERED": "Proposée",
+			"DUE_BY": "À facturer au plus tard le",
+			"DECISION": "Ce qui se passe",
+			"STARTED_ON": "Début",
+			"BILLED": "Facturés",
+			"LEFT_OUT": "Ignorés",
+			"FAILED": "Échoués"
+		},
+		"DETAIL": {
+			"ALL": "Tous les abonnements",
+			"LINES": "Lignes",
+			"LINE": "Ligne {{ number }}",
+			"NO_LINES": "Aucune ligne, il n’y a donc rien à facturer.",
+			"HISTORY": "Historique de facturation",
+			"NO_HISTORY": "Rien n’a encore été facturé.",
+			"ONLY_MONTH": "Seulement {{ month }}",
+			"ALL_MONTHS": "Afficher tous les mois"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Factures des 36 derniers mois",
+			"LEGEND": "Signification des cases",
+			"NOTHING": "aucune facture"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activer",
+				"TITLE": "Activer l’abonnement",
+				"MESSAGE": "Il commence maintenant. Une session de facturation le facture le moment venu.",
+				"DONE": "L’abonnement est actif."
+			},
+			"PAUSE": {
+				"BUTTON": "Suspendre",
+				"TITLE": "Suspendre l’abonnement",
+				"MESSAGE": "Rien n’est facturé pendant la suspension.",
+				"DAY": "Reprendre le (facultatif)",
+				"DONE": "L’abonnement est suspendu."
+			},
+			"RESUME": {
+				"BUTTON": "Reprendre",
+				"TITLE": "Reprendre l’abonnement",
+				"MESSAGE": "Il est de nouveau facturé à partir de maintenant.",
+				"DONE": "L’abonnement est de nouveau actif."
+			},
+			"CANCEL": {
+				"BUTTON": "Résilier",
+				"CONFIRM": "Résilier l’abonnement",
+				"TITLE": "Résilier l’abonnement",
+				"MESSAGE": "Le client n’est plus facturé une fois l’abonnement terminé.",
+				"WHEN": "Quand il se termine",
+				"AT_PERIOD_END": "À la fin de la période en cours ({{ date }})",
+				"NOW": "Maintenant",
+				"DONE": "La résiliation est enregistrée."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Annuler la résiliation",
+				"TITLE": "Annuler la résiliation",
+				"MESSAGE": "L’abonnement continue après le {{ date }} et reste facturé comme avant.",
+				"DONE": "La résiliation est annulée."
+			},
+			"EXPIRE": {
+				"BUTTON": "Mettre fin",
+				"TITLE": "Mettre fin à l’abonnement",
+				"MESSAGE": "Il se termine maintenant et ne peut pas être relancé.",
+				"DONE": "L’abonnement est terminé."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Changer de formule",
+				"TITLE": "Changer de formule",
+				"PLAN": "Nouvelle formule",
+				"PLAN_REQUIRED": "Choisissez une formule",
+				"NONE": "Il n’existe aucune autre formule en {{ currency }}.",
+				"WHEN": "Quand la formule change",
+				"IMMEDIATE": "Maintenant, en réglant le reste de cette période",
+				"NEXT_PERIOD": "Au début de la prochaine période",
+				"CHARGED": "La formule est changée. {{ amount }} sont facturés pour le reste de cette période.",
+				"DEFERRED": "La formule est changée. {{ amount }} seront déduits de la prochaine facture.",
+				"WAIVED": "La formule est changée. Rien n’est facturé pour le reste de cette période.",
+				"SCHEDULED": "La formule change le {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Marquer comme payée",
+				"TITLE": "Marquer la période comme payée",
+				"MESSAGE": "Enregistre que {{ amount }} ont été reçus pour {{ period }}. Aucun argent n’est prélevé au client.",
+				"DAY": "Payée le",
+				"DONE": "La période est marquée comme payée."
+			},
+			"WAIVE": {
+				"BUTTON": "Abandonner",
+				"TITLE": "Abandonner la facture",
+				"MESSAGE": "Le client n’a pas à payer {{ amount }} pour {{ period }}.",
+				"DONE": "La facture est abandonnée."
+			},
+			"REFUND": {
+				"BUTTON": "Marquer comme remboursée",
+				"TITLE": "Marquer la période comme remboursée",
+				"MESSAGE": "Enregistre que {{ amount }} ont été rendus pour {{ period }}. L’argent lui-même n’est pas envoyé d’ici.",
+				"DONE": "La période est marquée comme remboursée."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Formules",
+			"ALL": "Toutes les formules",
+			"NEW": "Nouvelle formule",
+			"EDIT": "Modifier la formule",
+			"EMPTY": "Aucune formule pour l’instant. Les clients s’abonnent à une formule, commencez donc par en créer une.",
+			"ANY": "Toutes les formules",
+			"OFFERED": "Proposées",
+			"NOT_OFFERED": "Non proposées",
+			"CODE_HINT": "Un nom court de votre choix, par exemple pour les rapports. Il ne peut pas changer tant que des clients ont cette formule.",
+			"SELLS_HINT": "Le produit ou la variante que le client paie. Laissez vide pour une formule qui ne vend aucun produit.",
+			"SELLS_HIDDEN": "Il vous faut l’autorisation de voir l’inventaire pour choisir un produit.",
+			"TIMING": "Facturation",
+			"PERIODS_LIMIT_HINT": "Le nombre total de factures. Laissez vide pour une formule sans fin.",
+			"PRICE": "Prix",
+			"SETUP_FEE_HINT": "Facturés une seule fois, avec la première facture.",
+			"DISCOUNT_HINT": "Déduite de chaque facture.",
+			"OFFER": "Proposer cette formule aux clients"
+		},
+		"RUNS": {
+			"TITLE": "Sessions de facturation",
+			"NEW": "Nouvelle session de facturation",
+			"HINT": "Une session traite tous les abonnements à facturer. Regardez d’abord ce qu’elle ferait, puis lancez-la.",
+			"PREVIEW": "Aperçu",
+			"PREVIEW_OF": "À facturer au {{ date }}",
+			"SUMMARY": "Abonnements dans la session : {{ count }}. Échoueraient : {{ failures }}. Total : {{ totals }}.",
+			"RESUMES": "Sa suspension prend fin avec la session",
+			"NOTHING_TO_DO": "Rien ici ne peut être facturé pour le moment.",
+			"NOTHING_DUE": "Aucun abonnement n’est à facturer.",
+			"MORE": "Seuls les {{ count }} premiers sont affichés. Lancez une autre session pour les suivants.",
+			"START": {
+				"BUTTON": "Lancer la session",
+				"TITLE": "Lancer la session de facturation"
+			},
+			"STARTED": "La session est lancée. C’est la première de la liste ci-dessous.",
+			"STARTED_UNSEEN": "La session est lancée. Les abonnements montrent ce qu’elle a facturé.",
+			"HISTORY": "Sessions passées",
+			"HISTORY_HIDDEN": "Il vous faut l’autorisation de voir les opérations pour consulter les sessions passées et l’avancement d’une session.",
+			"NONE": "Aucune session de facturation pour l’instant.",
+			"PROGRESS": "{{ done }} sur {{ total }}",
+			"SHOW_FAILURES": "Afficher les échecs",
+			"HIDE_FAILURES": "Masquer les échecs",
+			"OFF": "La facturation récurrente est désactivée ici, ou vous n’avez pas le droit de facturer."
+		},
+		"DECISION": {
+			"BILL": "Sera facturé",
+			"CANCEL": "Sera résilié",
+			"EXPIRE": "Expirera",
+			"HOLD": "Attend",
+			"SKIP": "Ignoré",
+			"REFUSE": "Ne peut pas être facturé",
+			"FAIL": "Échouerait"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Toutes les périodes de la formule sont facturées",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Résilié pour la fin de la période",
+			"SUBSCRIPTION_ENDED": "L’abonnement est terminé",
+			"SUBSCRIPTION_INVOICE_OPEN": "Une facture précédente est encore ouverte",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "L’abonnement n’a aucune ligne à facturer",
+			"SUBSCRIPTION_NOT_DUE": "Pas encore à facturer",
+			"SUBSCRIPTION_NOT_FOUND": "L’abonnement n’existe plus",
+			"SUBSCRIPTION_NOT_STARTED": "L’abonnement n’a pas commencé",
+			"SUBSCRIPTION_PAUSED": "L’abonnement est suspendu",
+			"SUBSCRIPTION_PERIOD_SETTLED": "La période est déjà réglée",
+			"SUBSCRIPTION_RETRY_PENDING": "La prochaine tentative est prévue plus tard"
+		},
+		"DIALOG": {
+			"BACK": "Revenir",
+			"WORKING": "Enregistrement",
+			"REASON": "Motif",
+			"REASON_OPTIONAL": "Motif (facultatif)",
+			"REASON_REQUIRED": "Saisissez un motif",
+			"NOTE": "Note (facultatif)",
+			"DAY_TOO_EARLY": "Choisissez un jour plus tardif",
+			"DAY_TOO_LATE": "Le jour ne peut pas être dans le futur"
+		},
+		"NOTICE": {
+			"OFF": "Les abonnements sont désactivés ici.",
+			"PERMISSION": "Vous n’avez pas l’autorisation de voir ceci.",
+			"NOT_FOUND": "Ceci n’existe pas ici, ou a été supprimé.",
+			"FAILED": "Le chargement a échoué."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Quelqu’un a modifié ceci entre-temps. Regardez à nouveau avant de continuer.",
+			"IN_PROGRESS": "Une modification est en cours. Réessayez dans un instant.",
+			"RUN_IN_PROGRESS": "Une autre session de facturation est encore en cours. Lancez celle-ci quand elle sera terminée.",
+			"OTHER_CURRENCY": "La formule n’a pas la même devise que l’abonnement.",
+			"CODE_IN_USE": "Le code ne peut pas changer tant que des clients ont cette formule.",
+			"CODE_TAKEN": "Une autre formule a déjà ce code.",
+			"CURRENCY_IN_USE": "La devise ne peut pas changer tant que des clients ont cette formule.",
+			"HAS_SUBSCRIBERS": "Des clients ont encore cette formule. Déplacez ou résiliez leurs abonnements avant de cesser de la proposer.",
+			"PLAN_NOT_OFFERED": "Cette formule n’est plus proposée.",
+			"NO_ANSWER": "Il n’y a pas eu de réponse, l’enregistrement a donc peut-être eu lieu. Regardez la page avant de réessayer.",
+			"NOT_SAVED": "Ceci n’a pas été enregistré.",
+			"NAME": "Saisissez un nom",
+			"CODE": "Saisissez un code",
+			"CURRENCY": "Choisissez une devise",
+			"QUANTITY": "Saisissez une quantité supérieure à zéro",
+			"WHOLE": "Saisissez un nombre entier",
+			"WHOLE_FROM_ONE": "Saisissez un nombre entier à partir de 1",
+			"AMOUNT": "Saisissez un montant avec {{ decimals }} décimales au maximum",
+			"PERCENT": "Saisissez un pourcentage de 0 à 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Balises",
 		"ADD_TAGS": "Ajouter des mots-clés",
@@ -4907,7 +5217,15 @@
 		"IMAGE_WAS_DELETED": "L'image a été supprimée.",
 		"UPLOAD_IMAGE": "Téléverser une image",
 		"IMAGES": "Images",
-		"NO_IMAGES": "Aucune image pour l'instant"
+		"NO_IMAGES": "Aucune image pour l'instant",
+		"PARENT_CATEGORY": "Catégorie parente",
+		"NO_PARENT_CATEGORY": "Premier niveau",
+		"CATEGORY_ORDER": "Ordre à son niveau",
+		"CATEGORY_ORDER_PROBLEM": "Saisissez un nombre entier, 0 ou plus",
+		"REMOVE_CATEGORY_IMAGE": "Retirer l’image",
+		"CATEGORY_LANGUAGES": "Nommée en : {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Donnez un nom à la catégorie dans au moins une langue, et dans chaque langue où elle a une description",
+		"CATEGORY_NOT_SAVED": "La catégorie n’a pas été enregistrée."
 	},
 	"PURCHASING": {
 		"MENU": {
@@ -5489,6 +5807,63 @@
 			"CONFIRM": "Supprimer l’invitation"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numérotation",
+			"TITLE": "Numérotation",
+			"SUBTITLE": "Toutes les séries de numérotation de l’organisation, avec le numéro que recevra le prochain document",
+			"KEY_FILTER": "La clé commence par",
+			"COLUMNS": {
+				"SERIES": "Série",
+				"NEXT_NUMBER": "Prochain numéro",
+				"PREFIX": "Préfixe",
+				"DIGITS": "Chiffres",
+				"NEXT_VALUE": "Prochaine valeur",
+				"STEP": "Pas",
+				"RESTARTS": "Redémarrage",
+				"ACTIONS": "Actions"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Jamais",
+				"YEARLY": "Chaque année",
+				"MONTHLY": "Chaque mois",
+				"DAILY": "Chaque jour"
+			},
+			"RESTART_DUE": "Prévu avec le prochain document",
+			"NEVER_RESTARTS": "Cette série ne redémarre jamais",
+			"INACTIVE": "Désactivée",
+			"CHANNEL": "Canal de vente : {{ name }}",
+			"CHANNEL_UNNAMED": "Pour un seul canal de vente",
+			"ADVANCE": "Avancer",
+			"RESTART": "Redémarrer",
+			"EDIT_TITLE": "Modifier {{ key }}",
+			"ADVANCE_TITLE": "Avancer {{ key }}",
+			"RESTART_TITLE": "Redémarrer {{ key }}",
+			"DIGITS_HINT": "Les valeurs plus courtes sont complétées par des zéros, {{ max }} chiffres au plus",
+			"STEP_HINT": "De combien le compteur avance à chaque document",
+			"RESTARTS_HINT": "Le compteur repart à 1 à chaque nouvelle période (UTC)",
+			"DESCRIPTION": "Description",
+			"ACTIVE": "Numérote les nouveaux documents",
+			"ACTIVE_HINT": "Tant que cette option est désactivée, les documents qui ont besoin d’un numéro de cette série sont refusés",
+			"ADVANCE_HINT": "Les numéros intermédiaires sont sautés. Un compteur ne peut pas revenir en arrière.",
+			"RESTART_HINT": "Le compteur repart à 1, une seule fois au plus par période. Si le préfixe reste le même, les nouveaux numéros répètent les anciens.",
+			"NEXT_NOW": "Prochain numéro actuel",
+			"COUNTER_NOW": "Compteur actuel",
+			"NEXT_AFTERWARDS": "Prochain numéro ensuite",
+			"THEN": "puis",
+			"OFF_AFTERWARDS": "Non attribué tant que la série est désactivée",
+			"SAVED": "{{ key }} enregistrée",
+			"SAVE_FAILED": "La modification n’a pas pu être enregistrée. Réessayez.",
+			"OFF": "Les documents commerciaux sont désactivés pour cette organisation. Un administrateur peut les activer dans Paramètres, Caractéristiques.",
+			"FORBIDDEN": "Vous n’avez pas accès aux séries de numérotation de cette organisation",
+			"LOAD_FAILED": "Les séries de numérotation n’ont pas pu être chargées",
+			"NO_MATCH": "Aucune clé de série ne commence par « {{ text }} »",
+			"NO_ORGANIZATION": "Aucune organisation n’est sélectionnée, il n’y a donc aucune série de numérotation à afficher.",
+			"ONLY_ELSEWHERE": "Aucune série de numérotation à afficher pour cette organisation. Si vous en attendez, sélectionnez une autre organisation dans l’en-tête, puis de nouveau celle-ci.",
+			"EMPTY_TITLE": "Aucune série de numérotation pour le moment",
+			"EMPTY_HINT": "Une série apparaît ici dès qu’une fonctionnalité numérote ses documents, comme les commandes ou les retours"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Expéditeur",
 		"BROWSE": "Parcourir",
@@ -5753,6 +6128,165 @@
 		"PAYMENT_METHOD": "Méthode de paiement",
 		"PROJECT": "Projet",
 		"TAGS": "Balises"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Paie",
+			"RUNS": "Cycles de paie"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Versé en {{ currency }}",
+			"ERROR": "Les totaux payés n'ont pas pu être chargés."
+		},
+		"RUNS": {
+			"NEW": "Nouveau cycle de paie",
+			"EMPTY": "Il n'y a pas encore de cycle de paie. Un cycle réunit les gains et les retenues de chaque employé pour une période."
+		},
+		"RUN": {
+			"BACK": "Retour aux cycles de paie",
+			"TITLE": "Cycle de paie",
+			"NEW_HINT": "Définissez d'abord la période et la date de paiement. Les lignes de chaque employé viennent ensuite.",
+			"EDIT_DETAILS": "Modifier les informations",
+			"PER_EMPLOYEE": "Par employé",
+			"NAMES_MISSING": "Les noms des employés n'ont pas pu être chargés. Votre rôle ne permet peut-être pas de les voir."
+		},
+		"UNKNOWN_EMPLOYEE": "Nom non disponible",
+		"FIELDS": {
+			"PERIOD": "Période",
+			"PERIOD_START": "Début de la période",
+			"PERIOD_END": "Fin de la période",
+			"PAY_DATE": "Date de paiement",
+			"FREQUENCY": "Fréquence",
+			"STATUS": "Statut",
+			"CURRENCY": "Devise",
+			"NOTES": "Notes",
+			"APPROVED_AT": "Approuvé le",
+			"PAID_AT": "Marqué comme payé le",
+			"GROSS": "Brut",
+			"DEDUCTIONS": "Retenues",
+			"NET": "Net",
+			"NET_PAID": "Net versé",
+			"RUN_COUNT": "Cycles payés",
+			"EMPLOYEE_COUNT": "Employés payés",
+			"EMPLOYEE": "Employé",
+			"TYPE": "Type",
+			"CATEGORY": "Compte comme",
+			"QUANTITY": "Quantité",
+			"UNIT_PRICE": "Taux unitaire",
+			"AMOUNT": "Montant",
+			"DESCRIPTION": "Description",
+			"TAXABLE": "Imposable"
+		},
+		"STATUS": {
+			"DRAFT": "Brouillon",
+			"PENDING_APPROVAL": "En attente d'approbation",
+			"APPROVED": "Approuvé",
+			"PROCESSING": "Paiement en cours",
+			"PAID": "Payé",
+			"CANCELLED": "Annulé"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Hebdomadaire",
+			"BI_WEEKLY": "Toutes les deux semaines",
+			"SEMI_MONTHLY": "Deux fois par mois",
+			"MONTHLY": "Mensuel",
+			"QUARTERLY": "Trimestriel",
+			"ANNUALLY": "Annuel"
+		},
+		"CATEGORY": {
+			"EARNING": "Gain",
+			"DEDUCTION": "Retenue"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Salaire de base",
+			"ALLOWANCE": "Indemnité",
+			"BONUS": "Prime",
+			"COMMISSION": "Commission",
+			"OVERTIME": "Heures supplémentaires",
+			"OTHER_ADDITION": "Autre gain",
+			"TAX_DEDUCTION": "Impôt",
+			"SOCIAL_SECURITY": "Sécurité sociale",
+			"HEALTH_INSURANCE": "Assurance maladie",
+			"LOAN_DEDUCTION": "Remboursement de prêt",
+			"ADVANCE_DEDUCTION": "Avance sur salaire",
+			"LEAVE_DEDUCTION": "Congé sans solde",
+			"OTHER_DEDUCTION": "Autre retenue"
+		},
+		"LINES": {
+			"TITLE": "Lignes",
+			"ADD": "Ajouter une ligne",
+			"EDIT": "Modifier la ligne",
+			"EARNINGS": "Gains",
+			"DEDUCTIONS": "Retenues",
+			"EMPTY": "Ce cycle de paie n'a aucune ligne.",
+			"EMPTY_DRAFT": "Aucune ligne pour l'instant. Ajoutez les gains et les retenues de chaque employé.",
+			"SAVED_NEXT": "La ligne a été ajoutée. Vous pouvez saisir la suivante.",
+			"SAVE_AND_ADD": "Enregistrer et en ajouter une autre",
+			"NOT_TAXABLE": "Non imposable"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Soumettre à l'approbation",
+			"APPROVE": "Approuver",
+			"PROCESS": "Marquer comme payé",
+			"CANCEL": "Annuler le cycle de paie",
+			"REMOVE": "Retirer",
+			"SAVE": "Enregistrer",
+			"CREATE": "Créer le cycle de paie",
+			"DISMISS": "Retour"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Soumettre ce cycle de paie à l'approbation ? Ses lignes ne pourront plus être modifiées ensuite. Total net : {{ net }}.",
+			"SUBMIT_EMPTY": "Ce cycle de paie n'a aucune ligne : personne ne serait payé. Après l'envoi, aucune ligne ne peut être ajoutée. Le soumettre quand même ?",
+			"APPROVE": "Approuver ce cycle de paie ? Total net : {{ net }}.",
+			"PROCESS": "Marquer ce cycle de paie comme payé ? Le paiement de {{ net }} est seulement enregistré : aucun argent n'est envoyé. Cette action est irréversible.",
+			"CANCEL": "Annuler ce cycle de paie ? Il ne pourra pas être rouvert.",
+			"REMOVE_LINE": "Retirer cette ligne de {{ amount }} du cycle de paie ?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Ce cycle de paie attend l'approbation. Ses lignes ne peuvent plus être modifiées.",
+			"APPROVED": "Ce cycle de paie est approuvé. Marquez-le comme payé une fois que les employés ont reçu leur argent.",
+			"PROCESSING": "Le paiement de ce cycle de paie est en cours. Marquez-le comme payé une fois que les employés ont reçu leur argent.",
+			"CANCELLED": "Ce cycle de paie a été annulé. Il ne compte pas dans les totaux payés."
+		},
+		"TOAST": {
+			"CREATED": "Cycle de paie créé",
+			"SAVED": "Cycle de paie enregistré",
+			"LINE_SAVED": "Ligne enregistrée",
+			"LINE_REMOVED": "Ligne retirée",
+			"SUBMIT": "Cycle de paie soumis à l'approbation",
+			"APPROVE": "Cycle de paie approuvé",
+			"PROCESS": "Cycle de paie marqué comme payé",
+			"CANCEL": "Cycle de paie annulé"
+		},
+		"FILTERS": {
+			"ALL": "Tous",
+			"STARTS_FROM": "La période commence à partir du",
+			"STARTS_UNTIL": "La période commence jusqu'au",
+			"NO_MATCH": "Rien ne correspond à ces filtres",
+			"CLEAR": "Effacer les filtres"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} sur {{ total }}",
+			"PREVIOUS": "Page précédente",
+			"NEXT": "Page suivante"
+		},
+		"STATE": {
+			"NOT_FOUND": "Ce cycle de paie n'existe pas dans l'organisation sélectionnée.",
+			"FORBIDDEN": "Vous n'avez pas l'autorisation de voir cette page.",
+			"ERROR": "Cette page n'a pas pu être chargée.",
+			"RETRY": "Réessayer"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Vous n'avez pas l'autorisation de faire cela.",
+			"ACTION": "L'enregistrement n'a pas abouti."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Remplissez ce champ.",
+			"END_BEFORE_START": "La période ne peut pas se terminer avant de commencer.",
+			"PAY_BEFORE_START": "La date de paiement ne peut pas précéder le début de la période.",
+			"QUANTITY": "Saisissez un nombre avec quatre décimales au plus, sans séparateur de milliers, par exemple 7.5.",
+			"AMOUNT": "Saisissez un montant avec deux décimales au plus, sans signe moins ni séparateur de milliers, par exemple 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Employé",
@@ -6041,7 +6575,12 @@
 		"INTEGRATION_HUB": "Hub d'intégrations",
 		"GLOBAL_SEARCH": "Recherche globale",
 		"BUSINESS_DOCUMENTS": "Documents commerciaux",
+		"TIME-OFF_POLICIES": "Politiques de congés",
 		"ORGANIZATION_STRUCTURE": "Structure des organisations",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "RH et cycle de vie de l'employé",
+		"ATTENDANCE": "Présence",
+		"SHIFTS": "Quarts de travail",
+		"PAYROLL": "Paie",
 		"HUBSTAFF_SYNC_RUNS": "Synchronisations Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Contrôle d'accès avancé",
 		"MULTI-CURRENCY_PRICING": "Tarification multidevise",
@@ -6063,6 +6602,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Versements programmés aux vendeurs",
 		"ITEM_MASTER": "Référentiel articles",
 		"PRICING_RULES": "Règles de tarification",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Libre-service du personnel dans Ever Teams",
 		"RECORD_ACCESS_RULES": "Règles d'accès aux enregistrements",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Connexion par annuaire et provisionnement",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Demandes sur les données personnelles et conservation",
@@ -6230,8 +6770,23 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Séries de numérotation, flux des documents, ensembles de modifications, récurrence et traitements en masse pour les documents commerciaux."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Soldes avec journal des mouvements, attribution des politiques, acquisition, calendriers de jours fériés, demi-journées et heures."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Profils d'entreprise, arborescences de groupes, valeurs par défaut héritées et fiches partagées entre organisations."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Dossiers RH, données personnelles, groupes, approbateurs et compétences, événements RH datés, intégration et départ."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Pointages, jours de présence, exceptions, télétravail, corrections et heures supplémentaires."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Modèles et cycles de quarts de travail, planning, quarts ouverts et échanges, règles de temps de travail et besoins."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Cycles de paie avec gains et retenues par employé, leur approbation et les totaux payés par devise."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importations Hubstaff exécutées en arrière-plan, avec des options par connexion, la progression, les problèmes et un aperçu."
@@ -6295,6 +6850,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Règles de tarification, chaînes de listes de prix, contrôles de prix et devis de panier pour les documents de vente et d'achat."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "Les écrans de temps, de présence et de congés que les employés utilisent dans Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Règles indiquant quels enregistrements d'un type chaque audience lit et modifie, et restrictions des utilisateurs."
@@ -9087,10 +9645,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "Commentaires",
 			"CONTACT": "Coordonnées",
+			"CRM_CONTRACT": "Contrats",
 			"CURRENCY": "Devises",
 			"DAILY_PLAN": "Plans quotidiens",
 			"DASHBOARD": "Tableaux de bord",
 			"DASHBOARD_WIDGET": "Widgets",
+			"DEAL": "Affaires",
 			"DOCUMENT": "Documents",
 			"EMPLOYEE": "Employés",
 			"EMPLOYEE_APPOINTMENT": "Rendez-vous",
@@ -9134,10 +9694,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "Commentaire",
 			"CONTACT": "Coordonnées",
+			"CRM_CONTRACT": "Contrat",
 			"CURRENCY": "Devise",
 			"DAILY_PLAN": "Plan quotidien",
 			"DASHBOARD": "Tableau de bord",
 			"DASHBOARD_WIDGET": "Widget",
+			"DEAL": "Affaire",
 			"DOCUMENT": "Document",
 			"EMPLOYEE": "Employé",
 			"EMPLOYEE_APPOINTMENT": "Rendez-vous",
