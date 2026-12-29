@@ -27,6 +27,9 @@ const PLUGINS_ROOT = path.join(REPO_ROOT, 'packages', 'plugins');
 /** An import, export or require of a path inside the kernel's sources. */
 const DEEP_IMPORT = /(?:from\s+|import\s+|require\(\s*)['"]@gauzy\/core\/src\//;
 
+/** An import, export or require of a relative path that leads into a `testing` directory. */
+const TESTING_IMPORT = /(?:from\s+|import\s*\(?\s*|require\(\s*)['"]\.{1,2}\/(?:[^'"]*\/)?testing(?:\/[^'"]*)?['"]/;
+
 /** Whether a directory holds test helpers only: a `testing` directory that its plugin does not ship. */
 function isUnshippedTesting(directory: string): boolean {
 	if (path.basename(directory) !== 'testing') {
@@ -85,5 +88,13 @@ describe('FEATURE_GRAPHQL is public API', () => {
 		// The control: the scan reads the plugin tree, resolvers included.
 		expect(files.filter((file) => file.endsWith('.resolver.ts')).length).toBeGreaterThan(80);
 		expect(deep).toEqual([]);
+	});
+
+	it('leaves out no helper that a plugin ships after all, by importing it from its own sources', () => {
+		const importing = sources(PLUGINS_ROOT)
+			.filter((file) => TESTING_IMPORT.test(fs.readFileSync(file, 'utf8')))
+			.map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'));
+
+		expect(importing).toEqual([]);
 	});
 });
