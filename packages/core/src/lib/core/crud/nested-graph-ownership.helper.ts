@@ -156,7 +156,9 @@ export async function namesStoredChildRow(
 				return true;
 			}
 
-			for (const { value, node } of refs) {
+			// Without a cascade nothing below the listed rows is saved.
+			const listed = cascadesInto(relation) ? refs : [];
+			for (const { value, node } of listed) {
 				if (isObject(value) && node.depth < GRAPH_CHECK_MAX_DEPTH) {
 					next.push({ metadata: target, entity: value, depth: node.depth + 1 });
 				}

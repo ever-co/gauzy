@@ -232,6 +232,17 @@ describe('assertGraphNotForeign (GHSA-jh6m-9fxr-rx3c)', () => {
 			await expect(checkLists(payload)).rejects.toThrow(ForbiddenException);
 		});
 
+		it('asks nothing about what hangs below a list without cascade, which saving leaves alone', async () => {
+			const stored = await grandChildren.save({ tenantId: TENANT_A, note: 'ours' });
+			const lists = parents.metadata.relations.find(({ propertyName }) => propertyName === 'children');
+			jest.replaceProperty(lists, 'isCascadeInsert', false);
+			jest.replaceProperty(lists, 'isCascadeUpdate', false);
+
+			const payload = { children: [{ price: 1, grandChildren: [{ id: stored.id }] }] };
+
+			await expect(checkLists(payload)).resolves.toBeUndefined();
+		});
+
 		it('lets a caller who may edit change it', async () => {
 			const { ownChild } = await seed();
 			permissions.push(EDIT);
