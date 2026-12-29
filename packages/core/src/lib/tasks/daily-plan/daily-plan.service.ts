@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { DeleteResult, FindOptionsRelations, FindOptionsWhere, In, SelectQueryBuilder, UpdateResult } from 'typeorm';
 import { isUUID } from 'class-validator';
-import { chunk, memoize, uniq } from 'lodash';
+import { chunk, memoize, uniq } from 'underscore';
 import * as moment from 'moment';
 import {
 	ID,
