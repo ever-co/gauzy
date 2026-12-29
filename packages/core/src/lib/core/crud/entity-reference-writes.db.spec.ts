@@ -171,7 +171,10 @@ describe('writes that point at a record by its type and its id', () => {
 				})
 		},
 		{ write: 'FavoriteService.create', run: (entityId) => favorites().create({ entity: task, entityId }) },
-		{ write: 'ResourceLinkService.create', run: (entityId) => links().create({ entity: task, entityId }) },
+		{
+			write: 'ResourceLinkService.create',
+			run: (entityId) => links().create({ entity: task, entityId, url: 'https://example.com' })
+		},
 		{ write: 'BroadcastService.create', run: (entityId) => broadcasts().create({ entity: task, entityId }) },
 		{ write: 'EmployeeSettingService.create', run: (entityId) => settings().create({ entity: task, entityId }) },
 		{
