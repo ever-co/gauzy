@@ -6603,6 +6603,8 @@
 		"TIME-OFF_POLICIES": "Time-off policies",
 		"ORGANIZATION_STRUCTURE": "Organization structure",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "HR and employee lifecycle",
+		"ATTENDANCE": "Attendance",
+		"SHIFTS": "Shifts",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
@@ -6624,6 +6626,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Scheduled seller payouts",
 		"ITEM_MASTER": "Item master",
 		"PRICING_RULES": "Pricing rules",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "People self-service in Ever Teams",
 		"RECORD_ACCESS_RULES": "Record access rules",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Directory sign-in and provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Personal data requests and retention",
@@ -6800,6 +6803,12 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": {
 			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "HR records, personal data, groups, approvers and skills, dated HR events, onboarding and separation."
 		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Check-ins, attendance days, exceptions, remote work, corrections and overtime."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Shift templates and patterns, the roster, open shifts and trades, working-time rules and demand."
+		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff imports that run in the background, with options per connection, progress, issues and a preview."
 		},
@@ -6862,6 +6871,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Pricing rules, list chains, price guards and the basket quote on selling and buying documents."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "The time, attendance and leave screens employees use in Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Rules on which records of a type each audience reads and changes, and user restrictions."

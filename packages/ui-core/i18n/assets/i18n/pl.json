@@ -6042,6 +6042,8 @@
 		"TIME-OFF_POLICIES": "Polityki urlopowe",
 		"ORGANIZATION_STRUCTURE": "Struktura organizacji",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Kadry i cykl życia pracownika",
+		"ATTENDANCE": "Obecność",
+		"SHIFTS": "Zmiany",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
@@ -6063,6 +6065,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Zaplanowane wypłaty dla sprzedawców",
 		"ITEM_MASTER": "Kartoteka towarów",
 		"PRICING_RULES": "Reguły cenowe",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Samoobsługa pracowników w Ever Teams",
 		"RECORD_ACCESS_RULES": "Reguły dostępu do rekordów",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Logowanie przez katalog i aprowizacja",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Wnioski o dane osobowe i retencja",
@@ -6239,6 +6242,12 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": {
 			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Akta pracownicze, dane osobowe, grupy, osoby zatwierdzające i umiejętności, datowane zdarzenia kadrowe, wdrażanie i odejście pracownika."
 		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Rejestracja wejść i wyjść, dni obecności, wyjątki, praca zdalna, korekty i nadgodziny."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Szablony i cykle zmian, grafik, wolne zmiany i zamiany, zasady czasu pracy i zapotrzebowanie."
+		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importy z Hubstaff działające w tle, z opcjami dla każdego połączenia, postępem, problemami i podglądem."
 		},
@@ -6301,6 +6310,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Reguły cenowe, łańcuchy cenników, kontrole cen i wycena koszyka w dokumentach sprzedaży i zakupu."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "Ekrany czasu, obecności i urlopów, z których pracownicy korzystają w Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Reguły określające, które rekordy danego typu każda grupa odbiorców odczytuje i zmienia, oraz ograniczenia użytkowników."

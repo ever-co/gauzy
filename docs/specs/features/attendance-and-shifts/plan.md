@@ -79,12 +79,12 @@ flowchart LR
 | ------- | ------ | --------- |
 | Packages | new `packages/plugins/attendance`, `attendance-ui`, `shifts`, `shifts-ui`; Ever Teams uses the API | Principle I; [platform architecture](../../architecture/business-suite.md) §2.5 names both plugins |
 | Flags | tenant features `FEATURE_ATTENDANCE` (`attendance.features.ts`), `FEATURE_SHIFTS` (`shifts.features.ts`), `defaultEnabled: false`; `FEATURE_TEAMS_PEOPLE_SELF_SERVICE` (`attendance.features.ts`, `defaultEnabled: false`) is the tenant switch the Ever Teams time, attendance and leave screens read from `GET /user/me` and gates no route of these plugins; `@FeatureFlag` + `FeatureFlagGuard` on every controller and resolver; menus read the same codes | default off, pattern of `subscription.features.ts` |
-| Permissions | contributions `attendance.permissions.ts`, `shifts.permissions.ts` with `defaultFor` | pattern of `subscription.permissions.ts`; no seed migration |
+| Permissions | contributions `attendance.permissions.ts`, `shifts.permissions.ts` with `defaultFor` | pattern of `subscription.permissions.ts`; existing tenants get their role grants with the first route that checks them |
 | Settings | `attendance.settings.ts`, `shifts.settings.ts` setting contributions in `tenant_setting` at `ORGANIZATION` scope (the organization level of `organization-setup`); branch overrides are one `attendance.branchOverrides` value (branch id → overridden keys) | no settings table |
 | Runs | scheduled passes are core `job_execution` rows; on-demand processing, roster proposals and demand forecasts are core operations (`ATTENDANCE_PROCESS`, `SHIFTS_ROSTER_PROPOSAL`, `SHIFTS_DEMAND_FORECAST`) with progress; the plugins keep only their results keyed by `operationId` | one run ledger |
 | Notices | `NOTIFICATION_DISPATCHER.notify({ …, dedupeKey })` (keys `attendance:reminder:<employee>:<assignment>:<date>:<kind>`, `…:exception:<exceptionKey>:<stage>`); without `automation-and-notifications`, `INBOX_ITEM_WRITER` with the key as `externalId` | no notice store |
 | Persistence | MultiORM entities on `TenantOrganizationBaseEntity`; the shared core migration helpers of `@gauzy/core`; tri-dialect migrations; JSON as `text` | Principle III |
-| Day engine | pure functions in `attendance/src/lib/engine/` (pairing, summing, thresholds, lateness, overtime split, night minutes, merge of intervals), golden-case tested; breaks: recorded breaks (timer `BREAK` logs as judged by `break-rules.ts`, break check-ins) count first, and a template's unpaid break is deducted only for the part no recorded break covers | one rule set for jobs, previews and MCP |
+| Day engine | pure functions in `attendance/src/lib/engine/` (pairing, summing, thresholds, lateness, overtime split, night minutes, merge of intervals), golden-case tested; `FIRST_LAST` counts all time from the start of the first pair to the end of the last, less the breaks, so a check-in or check-out missing in between changes no figure and is still named; breaks: recorded breaks (timer `BREAK` logs as judged by `break-rules.ts`, break check-ins) count first, and a template's unpaid break is deducted only for the part no recorded break and no other uncounted time between check-ins covers, and only from the time beyond half of the day's paid time (half a day worked has no lunch break) | one rule set for jobs, previews and MCP |
 | Timer capture | CQRS `@EventsHandler(TimerStartedEvent, TimerStoppedEvent)` + sweep of `time_log` by `updatedAt` (with deleted rows); the sweep's watermark is the start of the organization's last succeeded `job_execution` of the sweep (5-minute overlap, harmless through `sourceKey`) | no core change; manual edits and offline uploads covered |
 | Events | `EventOutboxService.append` in the writing transaction; consumers `subscriber:attendance`, `subscriber:shifts` in `EventConsumerRegistry` | at-least-once, deduplicated |
 | Background work | `@ScheduledJob` + `@QueueWorker` (`@gauzy/scheduler`); schedule-only plugins in the worker; in-process timers without a queue root; advisory lock per organization and job (Postgres advisory, MySQL `GET_LOCK`, in-process on SQLite) | pattern of `task-automations` |
@@ -123,8 +123,10 @@ Day changes (who, when, cause, before, after, reason) are core `activity_log` ro
 Settings (`attendance.settings.ts`, `ORGANIZATION` scope, `attendance.branchOverrides` for branches):
 `attendance.sources`, `.manualTimeMode`, `.dayBoundaryHour`, `.defaultStart` / `.defaultEnd` /
 `.defaultBreakMinutes`, `.fullDayMinutes` (unset = `organization.standardWorkHoursPerDay` × 60, followed when it
-changes), `.halfDayMinutes` (unset = half of the full day), `.absentDelayDays`, `.channels`, `.locationMode`
-(`OFF`/`FLAG`/`REFUSE`), `.keepCoordinates`, `.coordinateRetentionDays`, `.deviceMaxWaitMinutes`,
+changes, and never more than the paid time of the day less its graces; a set value is never more than the paid time),
+`.halfDayMinutes` (unset = half of the full day; a set value is never more than the full day, or than the paid time
+where the full day is set to 0), `.absentDelayDays`,
+`.channels`, `.locationMode` (`OFF`/`FLAG`/`REFUSE`), `.keepCoordinates`, `.coordinateRetentionDays`, `.deviceMaxWaitMinutes`,
 `.offlineMaxAgeDays`, `.conflictToleranceMinutes`, `.exceptionRules`, `.escalationHours`, `.presenceVisibility`,
 `.reminderMinutes`, `.allowSeveralShiftsPerDay`.
 
@@ -156,11 +158,13 @@ changes), `.halfDayMinutes` (unset = half of the full day), `.absentDelayDays`, 
 - Shifts: `1791000096200-CreateShiftTemplateTables` (templates, versions, profiles, patterns, assignments, requests),
   `1791000096210-CreateShiftMarketplaceTables` (open shifts, trades, rules, overrides), `1791000096220-CreateShiftPlanningTables`
   (targets, forecasts, proposals, actions).
+- Catalogue rows of the features, and each existing tenant's switches turned off: `1791000096190-SeedAttendanceFeatures`,
+  `1791000096290-SeedShiftsFeature`, with `seedDefaultOffFeatures` of `@gauzy/core`.
 - Core: none; `AddressOwnerType.WORK_LOCATION` and `ApprovalPolicyTypesStringEnum.ATTENDANCE_REQUEST`,
   `OVERTIME_REQUEST`, `OVERTIME_STATEMENT`, `SHIFT_REQUEST`, `SHIFT_TRADE` are varchar values.
 - Idempotent and additive with the plugin helpers on PostgreSQL, MySQL and SQLite; partial uniqueness through nullable
   key columns (`dedupeKey`, `liveKey`, `generationKey`); registered with tenant export and import and factory reset.
-  Feature, permissions, role grants and settings are contributions; no seed migration.
+  Features, permissions, role defaults and settings are contributions.
 
 ### Contracts
 

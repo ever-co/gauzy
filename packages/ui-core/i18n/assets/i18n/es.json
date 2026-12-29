@@ -6045,6 +6045,8 @@
 		"TIME-OFF_POLICIES": "Políticas de tiempo libre",
 		"ORGANIZATION_STRUCTURE": "Estructura organizativa",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "RR. HH. y ciclo de vida del empleado",
+		"ATTENDANCE": "Asistencia",
+		"SHIFTS": "Turnos",
 		"HUBSTAFF_SYNC_RUNS": "Ejecuciones de sincronización de Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Control de acceso avanzado",
 		"MULTI-CURRENCY_PRICING": "Precios en varias monedas",
@@ -6066,6 +6068,7 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Pagos programados a vendedores",
 		"ITEM_MASTER": "Maestro de artículos",
 		"PRICING_RULES": "Reglas de precios",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Autoservicio del personal en Ever Teams",
 		"RECORD_ACCESS_RULES": "Reglas de acceso a registros",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Inicio de sesión con directorio y aprovisionamiento",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Solicitudes de datos personales y retención",
@@ -6242,6 +6245,12 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": {
 			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Expedientes de RR. HH., datos personales, grupos, aprobadores y habilidades, eventos de RR. HH. con fecha, incorporación y salida."
 		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Fichajes, días de asistencia, excepciones, trabajo remoto, correcciones y horas extra."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Plantillas y patrones de turnos, el cuadrante, turnos abiertos e intercambios, reglas de jornada y demanda."
+		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importaciones de Hubstaff que se ejecutan en segundo plano, con opciones por conexión, progreso, incidencias y una vista previa."
 		},
@@ -6304,6 +6313,9 @@
 		},
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Reglas de precios, cadenas de listas de precios, controles de precios y la cotización de la cesta en documentos de venta y de compra."
+		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "Las pantallas de tiempo, asistencia y ausencias que los empleados usan en Ever Teams."
 		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Reglas sobre qué registros de un tipo lee y modifica cada audiencia, y restricciones de usuarios."

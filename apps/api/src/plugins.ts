@@ -91,6 +91,8 @@ import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
+import { AttendancePlugin } from '@gauzy/plugin-attendance';
+import { ShiftsPlugin } from '@gauzy/plugin-shifts';
 
 import { SentryTracing as SentryPlugin } from './sentry';
 import { PosthogAnalytics as PosthogPlugin } from './posthog';
@@ -410,6 +412,13 @@ export const plugins = [
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,
+
+	// Attendance (check-ins, attendance days, exceptions, overtime). Loaded on every installation; its routes answer
+	// only tenants whose FEATURE_ATTENDANCE toggle is on, off by default. The timer and timesheets stay as they are.
+	AttendancePlugin,
+	// Shifts (templates, patterns, the roster, open shifts, demand). Loaded on every installation; its routes answer
+	// only tenants whose FEATURE_SHIFTS toggle is on, off by default. It works with and without attendance.
+	ShiftsPlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities

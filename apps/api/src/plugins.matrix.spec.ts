@@ -38,6 +38,8 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-time-off-policies' &&
 		name !== '@gauzy/plugin-organization-structure' &&
 		name !== '@gauzy/plugin-hr-lifecycle' &&
+		name !== '@gauzy/plugin-attendance' &&
+		name !== '@gauzy/plugin-shifts' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -74,6 +76,8 @@ class TimeOffPoliciesPlugin {}
 class OrganizationStructurePlugin {}
 class HrLifecyclePlugin {}
 class AdminConsolePlugin {}
+class AttendancePlugin {}
+class ShiftsPlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -214,6 +218,8 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-hr-lifecycle', () => ({ HrLifecyclePlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
+			jest.doMock('@gauzy/plugin-attendance', () => ({ AttendancePlugin }));
+			jest.doMock('@gauzy/plugin-shifts', () => ({ ShiftsPlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -707,6 +713,22 @@ describe('API plugin list: administration console', () => {
 		try {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === AdminConsolePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: attendance and shifts', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('are loaded once each %s: they have no switch of their own and wait for their feature toggles', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === AttendancePlugin)).toHaveLength(1);
+			expect(plugins.filter((plugin) => plugin === ShiftsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
