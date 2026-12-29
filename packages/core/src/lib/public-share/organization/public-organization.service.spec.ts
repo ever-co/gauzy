@@ -15,11 +15,15 @@ describe('the public list of an organization’s clients', () => {
 			name: 'The Mill',
 			...Object.fromEntries(ORGANIZATION_CONTACT_CRM_FIELDS.map((field) => [field, `the ${field}`]))
 		});
-		const findAndCountBy = jest.fn().mockResolvedValue([[stored], 1]);
+		const findAndCount = jest.fn(async ({ select }: { select?: object }) => {
+			const selected = Object.keys(select ?? stored).map((field) => [field, stored[field]]);
+
+			return [[Object.assign(new OrganizationContact(), Object.fromEntries(selected))], 1];
+		});
 		const service = new PublicOrganizationService(
 			undefined as never,
 			undefined as never,
-			{ findAndCountBy } as never,
+			{ findAndCount } as never,
 			undefined as never,
 			undefined as never,
 			undefined as never
@@ -27,7 +31,9 @@ describe('the public list of an organization’s clients', () => {
 
 		const { items, total } = await service.findPublicClientsByOrganization({ organizationId: 'organization-1' });
 
-		expect(findAndCountBy).toHaveBeenCalledWith({ organizationId: 'organization-1' });
+		expect(findAndCount).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { organizationId: 'organization-1' } })
+		);
 		expect(total).toBe(1);
 		expect(items[0]).toBeInstanceOf(OrganizationContact);
 		expect(items[0]).toMatchObject({ id: 'client-1', name: 'The Mill' });
