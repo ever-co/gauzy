@@ -69,7 +69,7 @@ flowchart LR
 | Package | `packages/plugins/hr-lifecycle` (new), `hr-lifecycle-ui` (new Angular); no React package | Principle I; HR is a Gauzy web app feature |
 | Core changes | nullable columns on `employee`, `organization_department`, `organization_position`, `employee_level`, `employee_phone` (`hrGroup`); additive enum values (address owner types and roles, rule owner types, an approval type); two optional core ports (`MANAGED_EMPLOYEE_SOURCES`, `EMPLOYEE_RATE_CHANGE_HANDLER`); core DTOs and route contracts untouched (a department delete moves its sub-departments up, which exist only once this feature is used) | the employee stays in core; other plugins read the columns |
 | Flag | tenant feature `FEATURE_HR_LIFECYCLE` in `hr-lifecycle.features.ts`, `@FeatureFlag` + `FeatureFlagGuard` on every controller and resolver (pattern `subscription.features.ts`) | default off |
-| Permissions and settings | `hr-lifecycle.permissions.ts` contributions with `defaultFor` (pattern `subscription.permissions.ts`); `hr-lifecycle.settings.ts` setting contributions stored in `tenant_setting` at `ORGANIZATION` scope (the organization level of `organization-setup`) | no seed migration, no settings table |
+| Permissions and settings | `hr-lifecycle.permissions.ts` contributions with `defaultFor` (pattern `subscription.permissions.ts`); `hr-lifecycle.settings.ts` setting contributions stored in `tenant_setting` at `ORGANIZATION` scope (the organization level of `organization-setup`) | no settings table; only existing installations need the seed and grant steps of §3 |
 | Persistence | MultiORM entities on `TenantOrganizationBaseEntity`; the shared core migration helpers of `@gauzy/core`; tri-dialect migrations | Principle III |
 | Sensitive data | fields carry core `@VisibleWith(<group key>)` (`api/visible-with.decorator.ts`, applied by `field-visibility.service.ts` on REST, GraphQL, exports and MCP) plus default `access_field_rule` rows (`MASKED`, `isSensitive`) contributed to `access-control-and-security` through `FIELD_ACCESS_POLICY`; each read of a sensitive group by someone other than the employee is one `AUDIT_EVENT_SINK` event (category sensitive-read, record = employee, field group, surface); identity numbers encrypted with core `EncryptionService` (AES-256-GCM) with `last4` columns; bank numbers live in `party_bank_account` | one masking path and one access log for the platform |
 | Conditions | core `rule` rows with new `RuleOwnerType` values `EMPLOYEE_GROUP`, `LIFECYCLE_TEMPLATE`, `HR_DOCUMENT_TYPE`, evaluated by `rule.evaluator.ts` against the employee context `HR_EMPLOYEE_RULE_CONTEXT` (department, branch, position, level, employment type, tenure, kind, country), which other features' owner types use too | no condition column |
@@ -186,9 +186,12 @@ Kept elsewhere, not in plugin tables:
   processes, activities, separation, questionnaire versions, exit interview, questions),
   `1791000095130-CreateHrGrievanceAndSettlementTables`, `1791000095140-CreateHrDocumentTables` (types, documents, signatures, contracts),
   `1791000095150-CreateHrChartTables` (scenarios, snapshots). Permissions, role grants, feature and settings are contributions;
-  no seed migration.
-- Additive and idempotent per dialect with the plugin helpers; partial unique indexes become nullable `liveKey`
-  columns with plain unique indexes on MySQL and SQLite; SQLite tables are created whole. No backfill of `NOT NULL`.
+  for installations that exist already, `1791000095190-SeedHrLifecycleFeature` writes the feature's catalogue row with a
+  disabled toggle per tenant, and `1791000095195-SeedHrLifecycleRolePermissions` gives existing roles the default grants.
+- Additive and idempotent per dialect with the plugin helpers. A rule among the rows that are not deleted is a partial
+  unique index on PostgreSQL and SQLite and a generated `deletedKey` in the unique index on MySQL; the one-live-row rules
+  of processes and interviews are nullable `liveKey` columns with plain unique indexes on every dialect. SQLite tables are
+  created whole. No backfill of `NOT NULL`.
 
 ### Contracts
 

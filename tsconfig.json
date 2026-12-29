@@ -141,6 +141,7 @@
 			"@gauzy/plugin-returns": ["./packages/plugins/returns/src/index.ts"],
 			"@gauzy/plugin-search": ["./packages/plugins/search/src/index.ts"],
 			"@gauzy/plugin-organization-structure": ["./packages/plugins/organization-structure/src/index.ts"],
+			"@gauzy/plugin-hr-lifecycle": ["./packages/plugins/hr-lifecycle/src/index.ts"],
 			"@gauzy/plugin-admin-console": ["./packages/plugins/admin-console/src/index.ts"],
 			"@gauzy/plugin-tax": ["./packages/plugins/tax/src/index.ts"],
 			"@gauzy/plugin-warehouse": ["./packages/plugins/warehouse/src/index.ts"],

@@ -6066,6 +6066,7 @@
 		"GLOBAL_SEARCH": "Глобальный поиск",
 		"BUSINESS_DOCUMENTS": "Деловые документы",
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "Кадры и жизненный цикл сотрудника",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
@@ -6256,6 +6257,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Кадровые записи, персональные данные, группы, согласующие и навыки, датированные кадровые события, адаптация и увольнение."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорт из Hubstaff в фоновом режиме с параметрами для каждого подключения, ходом выполнения, проблемами и предпросмотром."

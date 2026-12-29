@@ -6601,6 +6601,7 @@
 		"GLOBAL_SEARCH": "Pesquisa global",
 		"BUSINESS_DOCUMENTS": "Documentos comerciais",
 		"ORGANIZATION_STRUCTURE": "Estrutura organizacional",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "RH e ciclo de vida do funcionário",
 		"HUBSTAFF_SYNC_RUNS": "Execuções de sincronização do Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controle de acesso avançado",
 		"MULTI-CURRENCY_PRICING": "Preços em várias moedas",
@@ -6791,6 +6792,9 @@
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Perfis de empresa, árvores de grupos, valores padrão herdados e registros compartilhados entre organizações."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Registros de RH, dados pessoais, grupos, aprovadores e habilidades, eventos de RH datados, integração e desligamento."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importações do Hubstaff executadas em segundo plano, com opções por conexão, progresso, problemas e uma prévia."
