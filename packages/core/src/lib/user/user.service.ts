@@ -82,6 +82,7 @@ import {
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
 import { LoginAttemptScope, LoginAttemptService } from '../auth/login-attempt.service';
 import { awaitingOwnerToken, holdsProvenAddress } from '../auth/proven-address';
+import { accountsOfAddress } from '../auth/same-address';
 import { CurrentPasswordException, accountChangeRequiresPassword } from './current-password';
 import {
 	detachEmployeeReferences,
@@ -425,7 +426,8 @@ export class UserService extends TenantAwareCrudService<User> {
 			this.ormType === MultiORMEnum.MikroORM
 				? ((await this.mikroOrmRepository.find({ email, ...ACTIVE_ACCOUNT } as any)) as IUser[])
 				: await this.typeOrmRepository.find({ where: { email, ...ACTIVE_ACCOUNT } });
-		const proven = rows.filter((row) => !!row.tenantId || !!row.emailVerifiedAt);
+		const accounts = accountsOfAddress(rows, email);
+		const proven = accounts.filter((row) => !!row.tenantId || !!row.emailVerifiedAt);
 
 		return proven.find((row) => !!row.emailVerifiedAt) ?? proven[0] ?? null;
 	}
@@ -455,7 +457,7 @@ export class UserService extends TenantAwareCrudService<User> {
 				? ((await this.mikroOrmRepository.find(where as any)) as IUser[])
 				: await this.typeOrmRepository.find({ where });
 
-		return rows.filter((row) =>
+		return accountsOfAddress(rows, email).filter((row) =>
 			requireVerifiedAccount ? !!row.emailVerifiedAt : !!row.emailVerifiedAt || !!row.tenantId
 		);
 	}
