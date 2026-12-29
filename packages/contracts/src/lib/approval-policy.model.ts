@@ -36,5 +36,7 @@ export enum ApprovalPolicyTypesStringEnum {
 	BUSINESS_TRIP = 'BUSINESS_TRIP',
 	PURCHASE_ORDER = 'PURCHASE_ORDER',
 	/** A sales order a B2B buyer placed for the seller's approval before it is confirmed. */
-	SALES_ORDER = 'SALES_ORDER'
+	SALES_ORDER = 'SALES_ORDER',
+	/** A change request for manufacturing structures: new versions, replacements or retirements to release. */
+	STRUCTURE_CHANGE = 'STRUCTURE_CHANGE'
 }

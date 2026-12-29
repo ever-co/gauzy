@@ -326,6 +326,13 @@ function controlWarningsOf(job: JobRow, args: JobControlArgs): string[] {
 	if (!statesChange) {
 		warnings.push('The change states neither paused nor scheduleOverride: the route will refuse it.');
 	}
+	const statedSchedule = overrideAfter(null, args.scheduleOverride);
+	if (statedSchedule !== null) {
+		warnings.push(
+			`This preview does not check the schedule "${statedSchedule}": the route checks it, and may refuse it with ` +
+				'ADMIN_SCHEDULE_INVALID.'
+		);
+	}
 	return warnings;
 }
 
@@ -525,10 +532,16 @@ const PAGE_SCHEMA = {
 	limit: z.number().int().min(1).max(100).optional().describe('Rows per page (default 20, at most 100)')
 };
 
+/** Whether a job id stays in its own segment of the path: `.` and `..` are collapsed out of a URL, encoded or not. */
+function isPathSafeJobId(jobId: string): boolean {
+	return jobId !== '.' && jobId !== '..';
+}
+
 const JOB_ID = z
 	.string()
 	.min(1)
 	.max(LONGEST_JOB_ID)
+	.refine(isPathSafeJobId, 'A job id cannot be "." or ".."')
 	.describe('The job, by its id, for example a jobId admin_jobs_list answers');
 
 /** Said of every route the operator guard keeps: who reaches it besides the permission. */

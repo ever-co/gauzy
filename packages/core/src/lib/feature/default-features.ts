@@ -648,6 +648,17 @@ export const DEFAULT_FEATURES: IFeatureCreateInput[] = [
 		status: 'info'
 	},
 	{
+		name: 'Drive',
+		code: FeatureEnum.FEATURE_DRIVE,
+		description:
+			'Drive for the Documents hub: large uploads, folder sharing, public links, file versions, trash and quotas',
+		image: 'documents.png',
+		link: 'pages/documents',
+		isEnabled: features.FEATURE_DRIVE,
+		icon: 'hard-drive-outline',
+		status: 'info'
+	},
+	{
 		name: 'Chat',
 		code: FeatureEnum.FEATURE_CHAT,
 		description: 'Chat between employees: channels, direct and group messages, threads, mentions and task cards',

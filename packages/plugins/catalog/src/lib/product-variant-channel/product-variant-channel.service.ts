@@ -130,10 +130,13 @@ export class ProductVariantChannelService extends CatalogCrudService<ProductVari
 				const publishedAt = isActive ? row?.publishedAt ?? item.publishedAt ?? new Date() : row?.publishedAt;
 
 				if (row) {
+					// The set is written whole, so a channel that was off already keeps the moment it was taken off.
+					const unpublishedAt = (row.status === item.status && row.unpublishedAt) || new Date();
+
 					await manager.update(ProductVariantChannel, row.id, {
 						status: item.status,
 						publishedAt,
-						unpublishedAt: isActive ? null : new Date()
+						unpublishedAt: isActive ? null : unpublishedAt
 					});
 
 					continue;

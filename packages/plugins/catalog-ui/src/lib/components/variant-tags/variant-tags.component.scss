@@ -1,0 +1,20 @@
+@use '../../styles/catalog' as *;
+
+.tags {
+  display: block;
+  max-width: 32rem;
+}
+
+.actions {
+  margin-top: 0.5rem;
+}
+
+.read-only {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: $muted;
+}

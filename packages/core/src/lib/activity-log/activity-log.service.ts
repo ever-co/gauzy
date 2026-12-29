@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
-import { FindManyOptions, FindOptionsOrder, FindOptionsWhere, In, Not } from 'typeorm';
+import { And, FindManyOptions, FindOperator, FindOptionsOrder, FindOptionsWhere, In, Like, Not } from 'typeorm';
 import {
 	ActionTypeEnum,
 	ActorTypeEnum,
 	BaseEntityEnum,
+	DOCUMENT_HISTORY_ENTITY_PREFIX,
 	IActivityLog,
 	IActivityLogInput,
 	ID,
@@ -107,7 +108,12 @@ export class ActivityLogService extends TenantAwareCrudService<ActivityLog> {
 			return { items: [], total: 0 };
 		}
 
-		let entityCondition: FindOptionsWhere<ActivityLog>['entity'] = entity ?? Not(BaseEntityEnum.TimeLog);
+		// A business document's history is read under the view permission of its type, so it is left out here as well.
+		const generalEntities = And<string>(
+			Not(BaseEntityEnum.TimeLog),
+			Not(Like(`${DOCUMENT_HISTORY_ENTITY_PREFIX}%`))
+		) as FindOperator<BaseEntityEnum>;
+		let entityCondition: FindOptionsWhere<ActivityLog>['entity'] = entity ?? generalEntities;
 		if (isHistoryReadByGrant()) {
 			const kinds = historyKindsReadByGrant(entityId).filter((kind) => !entity || kind === entity);
 			if (kinds.length === 0) {

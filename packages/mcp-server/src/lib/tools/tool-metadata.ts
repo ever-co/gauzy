@@ -37,7 +37,10 @@ export interface McpToolMetadata {
 	derivedEffects: boolean;
 	/** Registered before this metadata existed: derived from the tool's hints, nothing declared. */
 	legacy: boolean;
-	/** The arguments hold a secret, such as a gift card's code and PIN: only their names are logged, never the answer. */
+	/**
+	 * The arguments or the answer are private, such as a gift card's code and PIN or what people are paid: only the
+	 * names of the arguments are logged, never the answer.
+	 */
 	privateArguments?: boolean;
 }
 
@@ -48,17 +51,29 @@ export type McpToolDeclaration = Omit<McpToolMetadata, 'writes' | 'preview' | 'l
 const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
 /**
- * Existing writing tools whose route derives records the request does not name, each documented with its hints in
- * `tool-hints.all-tools.spec.ts`: an email or an invitation sent, the run going ended and the entries it overlaps cut,
- * a key result and its goal moved to the value reported.
+ * Existing writing tools whose route derives records the request does not name: an email or an invitation sent, the run
+ * going ended and the entries it overlaps cut, a key result and its goal moved to the value reported, the account of a
+ * candidate, or of an employee who has none, made and welcomed by email, the approval request of a leave or of a sharing
+ * filed, a leave balance charged or given back, a project's own statuses, priorities, sizes and issue types made.
  */
 export const LEGACY_DERIVED_EFFECT_TOOLS: ReadonlySet<string> = new Set([
+	'approve_time_off_request',
+	'bulk_create_employees',
+	'bulk_create_projects',
+	'create_candidate',
+	'create_employee',
 	'create_key_result_update',
+	'create_project',
+	'create_time_off_request',
+	'delete_time_off_request',
+	'deny_time_off_request',
 	'invite_organization_contact',
+	'request_equipment_sharing',
 	'send_invoice_email',
 	'start_timer',
 	'stop_timer',
-	'update_candidate_status'
+	'update_candidate_status',
+	'update_time_off_request'
 ]);
 
 const declaredTools = new Map<string, McpToolMetadata>();

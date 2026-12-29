@@ -1,3 +1,4 @@
+import { PermissionsEnum } from '@gauzy/contracts';
 import { GoalLeadComponent } from './goal-lead.component';
 
 /** Only the keyboard's wait for the reads is exercised, on a bare instance: no template or DI is needed. */
@@ -12,7 +13,7 @@ describe('GoalLeadComponent — a key pressed before the card is ready', () => {
 		component = Object.create(GoalLeadComponent.prototype);
 		Object.assign(component, {
 			lead: { id: 'lead' },
-			store: { selectedOrganization: { id: 'org', tenantId: 'tenant' } },
+			store: { selectedOrganization: { id: 'org', tenantId: 'tenant' }, hasPermission: () => true },
 			timeZoneService: { currentTimeZone: 'UTC' },
 			asked: null,
 			ready: false,
@@ -105,7 +106,7 @@ describe('GoalLeadComponent — a read reused within the minute', () => {
 		component = Object.create(GoalLeadComponent.prototype);
 		Object.assign(component, {
 			lead: { id: 'lead' },
-			store: { selectedOrganization: { id: 'org', tenantId: 'tenant' } },
+			store: { selectedOrganization: { id: 'org', tenantId: 'tenant' }, hasPermission: () => true },
 			timeZoneService: { currentTimeZone: 'UTC' },
 			asked: null,
 			ready: false,
@@ -186,5 +187,92 @@ describe('GoalLeadComponent — a read reused within the minute', () => {
 		await component.load();
 
 		expect(reads().map(([, , startDate]) => startDate)).toEqual(['2026-12-01 00:00:00', '2026-12-02 00:00:00']);
+	});
+});
+
+describe('GoalLeadComponent — whose time may be read', () => {
+	const CALLER = 'caller';
+	const lead = { id: 'lead', user: { name: 'Lead' } };
+	const leadLog = { employeeId: 'lead', duration: 3600, timeSlots: [] };
+	const callerLog = { employeeId: CALLER, duration: 7200, timeSlots: [] };
+	const member = (employeeId: string, values: object = {}) => ({ employeeId, ...values });
+	const team = (...members: object[]) => ({ id: 'team', name: 'Team', members });
+
+	/**
+	 * Reads the lead's card for a caller, against a time-log read that answers as the server does: the lead's logs
+	 * where the caller may read them, else the caller's own.
+	 */
+	const read = async (options: {
+		employeeId?: string;
+		permissions?: PermissionsEnum[];
+		teams?: object[] | null;
+		answered?: object[];
+	}) => {
+		const { employeeId = CALLER, permissions = [], teams = [], answered = [callerLog] } = options;
+		const readTeams = async () => {
+			if (!teams) {
+				throw new Error('403');
+			}
+			return { items: teams };
+		};
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const component: any = Object.create(GoalLeadComponent.prototype);
+		Object.assign(component, {
+			lead,
+			store: {
+				selectedOrganization: { id: 'org', tenantId: 'tenant' },
+				user: { employeeId },
+				hasPermission: (permission: PermissionsEnum) =>
+					[PermissionsEnum.ORG_EMPLOYEES_VIEW, ...permissions].includes(permission)
+			},
+			timeZoneService: { currentTimeZone: 'UTC' },
+			timesheetService: { getTimeLogs: jest.fn(async () => answered) },
+			organizationTeamsService: { getAll: jest.fn(readTeams) },
+			cdr: { detectChanges: jest.fn() },
+			asked: null,
+			ready: false,
+			wanted: false,
+			pendingTrigger: null
+		});
+		await component.load();
+		return component;
+	};
+
+	it('asks for no logs, and shows no day, for a caller who may not read them', async () => {
+		const component = await read({ teams: [team(member(CALLER), member('lead'))] });
+
+		expect(component.timesheetService.getTimeLogs).not.toHaveBeenCalled();
+		expect(component.person.day).toBeNull();
+		// The rest of the card is read as before.
+		expect(component.person.teamName).toBe('Team');
+		expect(component.ready).toBe(true);
+	});
+
+	it('is ready without a day when the teams cannot be read either', async () => {
+		const component = await read({ teams: null });
+
+		expect(component.timesheetService.getTimeLogs).not.toHaveBeenCalled();
+		expect(component.person).toMatchObject({ name: 'Lead', day: null, teamName: null });
+		expect(component.ready).toBe(true);
+	});
+
+	it.each([
+		['the lead themself', { employeeId: 'lead' }],
+		['a caller who may read every employee', { permissions: [PermissionsEnum.CHANGE_SELECTED_EMPLOYEE] }],
+		[
+			'a manager of a team the lead is on',
+			{ teams: [team(member(CALLER, { isManager: true, isActive: true }), member('lead', { isActive: true }))] }
+		]
+	])('shows the day to %s', async (_, caller) => {
+		const component = await read({ ...caller, answered: [leadLog] });
+
+		expect(component.timesheetService.getTimeLogs).toHaveBeenCalledTimes(1);
+		expect(component.person.day.duration).toBe(3600);
+	});
+
+	it('shows a day without time to those who may read it', async () => {
+		const component = await read({ permissions: [PermissionsEnum.CHANGE_SELECTED_EMPLOYEE], answered: [] });
+
+		expect(component.person.day.duration).toBe(0);
 	});
 });

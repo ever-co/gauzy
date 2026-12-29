@@ -261,6 +261,23 @@ describe('ContactBuyerResolver — one concept, two protocols, the same writes',
 		expect(contactBuyerService.removeBuyer).toHaveBeenCalledWith(MEMBERSHIP);
 	});
 
+	it('attaches nobody as a buyer with the role of a person who only works at the company', async () => {
+		const { resolver, contactBuyerService } = surfaces();
+
+		const error = await resolver
+			.createContactBuyer({
+				organizationId: ORGANIZATION,
+				companyCustomerId: COMPANY,
+				buyerCustomerId: BUYER,
+				role: ContactBuyerRole.CONTACT
+			})
+			.catch((thrown) => thrown);
+
+		expect(isRefusal(error)).toBe(true);
+		expect((error as Error).message).toContain('CONTACT_BUYER_TERMS_INVALID');
+		expect(contactBuyerService.addBuyer).not.toHaveBeenCalled();
+	});
+
 	it('surfaces the refusal of an individual account as a 4xx that is not a 404', async () => {
 		const refusal = new BadRequestException(
 			"COMPANY_ACCOUNT_REQUIRED: 'Ada' is an individual account, and a buyer list belongs to a company."

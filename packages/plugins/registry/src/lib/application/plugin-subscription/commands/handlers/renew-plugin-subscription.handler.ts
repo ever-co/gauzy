@@ -124,6 +124,8 @@ export class RenewPluginSubscriptionCommandHandler implements ICommandHandler<Re
 		// Skip if this is a child subscription (no cascade needed)
 		if (subscription.isInherited()) return [];
 
-		return subscription.children.map((child) => child.renew(newEndDate));
+		return (subscription.children as PluginSubscription[])
+			.filter((child) => child.canBeRenewedWithParent())
+			.map((child) => child.renewWithParent(newEndDate));
 	}
 }

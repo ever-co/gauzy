@@ -353,6 +353,13 @@ export class PluginSubscription extends TenantOrganizationBaseEntity implements 
 	}
 
 	/**
+	 * Validates if a child subscription follows the renewal of its parent: a cancelled or suspended one does not
+	 */
+	canBeRenewedWithParent(): boolean {
+		return [PluginSubscriptionStatus.ACTIVE, PluginSubscriptionStatus.EXPIRED].includes(this.status);
+	}
+
+	/**
 	 * Validates if the subscription can be upgraded
 	 */
 	canBeUpgraded(): boolean {
@@ -479,6 +486,27 @@ export class PluginSubscription extends TenantOrganizationBaseEntity implements 
 	renew(newEndDate: Date): PluginSubscription {
 		if (!this.canBeRenewed()) {
 			throw new Error(`Cannot renew subscription in ${this.status} status`);
+		}
+
+		this.status = PluginSubscriptionStatus.ACTIVE;
+		this.endDate = newEndDate;
+		this.metadata = {
+			...this.metadata,
+			lastRenewalDate: new Date().toISOString()
+		};
+		this.updatedAt = new Date();
+		return this;
+	}
+
+	/**
+	 * Renews a child subscription together with its parent.
+	 *
+	 * A child is created with `autoRenew: false`, because it never renews on its own: `renew()` always refuses it.
+	 * It follows its parent, whose own renewal has been validated.
+	 */
+	renewWithParent(newEndDate: Date): PluginSubscription {
+		if (!this.canBeRenewedWithParent()) {
+			throw new Error(`Cannot renew subscription in ${this.status} status with its parent`);
 		}
 
 		this.status = PluginSubscriptionStatus.ACTIVE;

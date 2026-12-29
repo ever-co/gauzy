@@ -1,0 +1,134 @@
+$divider: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
+
+// Global styles align the app's text left; in a right-to-left language it belongs at the start of the line.
+:host {
+  display: block;
+  text-align: start;
+}
+
+h4 {
+  margin: 0;
+}
+
+.subtitle,
+.detail,
+.notice {
+  color: var(--text-hint-color);
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.loading {
+  min-height: 6rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+
+  .label {
+    margin: 0;
+  }
+}
+
+.key-filter {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.notice,
+.notice p {
+  margin: 0;
+}
+
+.notice .notice-title {
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+  color: var(--text-basic-color);
+}
+
+.table-panel {
+  overflow-x: auto;
+  border: $divider;
+  border-radius: var(--border-radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  color: var(--text-basic-color);
+}
+
+th,
+td {
+  padding: 0.5rem 1rem;
+  line-height: 1.25rem;
+  text-align: start;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+thead th {
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--text-hint-color);
+}
+
+tbody tr {
+  border-top: $divider;
+
+  &:hover {
+    background: var(--gauzy-hover-tint, var(--background-basic-color-2));
+  }
+}
+
+.series {
+  min-width: 12rem;
+}
+
+.key {
+  font-weight: 500;
+}
+
+.state {
+  margin-inline-start: 0.5rem;
+  color: var(--color-warning-default);
+}
+
+.detail {
+  display: block;
+}
+
+// The number the next document gets is what people come here for, so it is the one thing set apart.
+code {
+  padding: 0;
+  background: none;
+  font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-basic-color);
+}
+
+.inactive code {
+  font-weight: 400;
+  color: var(--text-hint-color);
+}
+
+.numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: end;
+}

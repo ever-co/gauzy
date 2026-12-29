@@ -55,9 +55,17 @@ const SKIP_PACKAGES = new Set([
 	'plugin-ever-connect-ui',
 	'docs-ui',
 	'plugin-inbox-ui',
+	'plugin-admin-console-ui',
+	'plugin-catalog-ui',
 	'plugin-chat-ui',
+	'plugin-purchasing-ui',
+	'plugin-subscription-ui',
 	'plugin-task-automations-ui',
+	'plugin-returns-ui',
 	'plugin-task-views-ui',
+	'plugin-tax-ui',
+	'plugin-payroll-ui',
+	'plugin-business-documents-ui',
 	'dashboard-time-track-angular-ui',
 	'dashboard-time-track-react-ui'
 ]);

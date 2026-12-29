@@ -1504,6 +1504,7 @@
 		"APPS_AND_URLS_REPORT": "Apps & URL's Rapport",
 		"ACTIVITY": "Activiteit",
 		"TOTAL_HOURS": "Totaal aantal uren",
+		"TOTAL_OWED": "Totaal verschuldigd",
 		"EMPLOYEE": "Werknemer",
 		"EMPLOYEES/TEAMS": "Werknemers / Teams",
 		"NO_PROJECT": "Geen project",
@@ -1607,7 +1608,105 @@
 			"CLIENT_ID": "Hubstaff Klant-ID",
 			"CLIENT_SECRET": "Hubstaff Klant Geheim",
 			"GRANT_PERMISSION": "Hierna word je naar Hubstaff geleid om toestemming te verlenen aan Gauzy.",
-			"ENTER_CLIENT_SECRET": "Voer de geheime code van de klant in om een toegangstoken te krijgen."
+			"ENTER_CLIENT_SECRET": "Voer de geheime code van de klant in om een toegangstoken te krijgen.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff accepteert deze verbinding niet meer",
+				"TEXT": "Autoriseer haar opnieuw om uit Hubstaff te lezen. Wat al is geïmporteerd, blijft bewaard.",
+				"ACTION": "Opnieuw autoriseren"
+			},
+			"OPTIONS": {
+				"MODE": "Wat een synchronisatie leest",
+				"RANGE": "Alles in de periode",
+				"RANGE_HINT": "Elke synchronisatie leest alle records en de tijd van de dagen die u kiest",
+				"CHANGES": "Wijzigingen sinds de laatste synchronisatie",
+				"CHANGES_HINT": "Elke synchronisatie gaat verder waar de vorige eindigde. Ze leest de taken van nieuwe projecten en van projecten met tijd in haar dagen.",
+				"MARGIN": "Uren vóór de laatste synchronisatie die opnieuw worden gelezen",
+				"FULL_RUN_EVERY": "Dagen tussen volledige synchronisaties",
+				"LIMITS": "Een geheel getal van {{ min }} tot en met {{ max }}",
+				"NOT_SAVED": "De andere instellingen zijn opgeslagen, maar de synchronisatieopties niet"
+			},
+			"RUNS": {
+				"TITLE": "Synchronisaties",
+				"EMPTY": "Nog geen synchronisaties. Automatisch synchroniseren start er een.",
+				"LOAD_FAILED": "De synchronisaties konden niet worden geladen",
+				"PROGRESS_LOST": "De voortgang van deze synchronisatie kan nu niet worden gelezen",
+				"EARLIER": "Eerdere synchronisaties tonen",
+				"STARTED": "Gestart",
+				"DAYS": "Dagen",
+				"STATUS": "Status",
+				"IMPORTED": "Geïmporteerd",
+				"NOT_IMPORTED": "Niet geïmporteerd",
+				"FULL": "Volledige synchronisatie",
+				"CANCEL": "Synchronisatie annuleren",
+				"CANCELING": "Wordt gestopt",
+				"WAITING": "Wacht op de start",
+				"RUNNING": "Bezig",
+				"STOPPED_AT": "Gestopt bij: {{ step }}",
+				"ALREADY_RUNNING": "Voor deze verbinding loopt al een synchronisatie. Ze wordt hier getoond.",
+				"STEPS": {
+					"PROJECTS": "Projecten lezen",
+					"CLIENTS": "Klanten lezen",
+					"TASKS": "Taken lezen",
+					"TIME": "Tijd lezen",
+					"ACTIVITIES": "Apps en websites lezen",
+					"SCREENSHOTS": "Schermafbeeldingen lezen",
+					"FINISH": "Afronden"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Geslaagd",
+					"RATE_LIMITED": "Gestopt door de aanvraaglimiet van Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Gestopt omdat de autorisatie is verlopen",
+					"CANCELLED": "Geannuleerd",
+					"FAILED": "Mislukt"
+				},
+				"COUNTS": {
+					"PROJECT": "Projecten",
+					"CLIENT": "Klanten",
+					"TASK": "Taken",
+					"ACTIVITY": "Tijdregistraties",
+					"APPLICATION": "Apps",
+					"URL": "Websites",
+					"SCREENSHOT": "Schermafbeeldingen"
+				},
+				"START": {
+					"TITLE": "Een synchronisatie starten",
+					"ORGANIZATION": "Hubstaff-organisatie",
+					"ORGANIZATION_REQUIRED": "Kies een Hubstaff-organisatie",
+					"FIRST_DAY": "Eerste dag",
+					"LAST_DAY": "Laatste dag",
+					"DAYS_LIMIT": "Een synchronisatie leest hoogstens {{ days }} dagen",
+					"DAYS_OPTIONAL": "De laatste synchronisatie las tot en met {{ date }}. Laat beide dagen leeg om daar verder te gaan, of kies hoogstens {{ days }} dagen.",
+					"DAYS_UTC": "De dagen beginnen en eindigen om middernacht UTC",
+					"FULL_HINT": "Leest de taken van alle projecten, niet alleen van de gewijzigde",
+					"ALWAYS_FULL": "Elke synchronisatie van deze verbinding is volledig: ze leest alles in de periode",
+					"SUBMIT": "Starten",
+					"REFUSED": "De synchronisatie kon niet worden gestart",
+					"RANGE": {
+						"REQUIRED": "Kies de eerste en de laatste dag",
+						"ORDER": "De laatste dag ligt vóór de eerste",
+						"TOO_LONG": "Een synchronisatie leest hoogstens {{ days }} dagen"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Records: {{ count }}",
+				"RECORD": "Record",
+				"HUBSTAFF_ID": "Hubstaff-ID",
+				"REASON": "Reden",
+				"NOT_LISTED": "Records die hier niet staan: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Tijdregistratie",
+					"CLIENT": "Klant"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "Dezelfde tijd bestaat al en is niet door deze verbinding geïmporteerd",
+					"LOCKED": "De tijdregistratie staat op een goedgekeurde of gefactureerde urenstaat",
+					"EDITED": "Iemand heeft de tijdregistratie na de import gewijzigd",
+					"SLOTS_NOT_SAVED": "Een deel van de tijd kon niet worden opgeslagen. De volgende volledige synchronisatie die deze dagen leest, probeert het opnieuw.",
+					"SEVERAL_CONTACTS": "Meerdere contacten hebben de naam van deze klant",
+					"LINKING_NOT_CONFIRMED": "Klanten koppelen op naam wacht tot het voorbeeld is bevestigd"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activiteiten",
@@ -3264,6 +3363,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "Volledige tracking van toetsenbord- en muisactiviteit inschakelen, inclusief toetsaanslagen en exacte muisbewegingen in alle desktop apps en agent.",
 				"TRACK_ALL_DISPLAYS": "Alle schermen volgen",
 				"TRACK_ALL_DISPLAYS_INFO": "Tracking op alle schermen inschakelen of beperken tot alleen het hoofdscherm.",
+				"TIME_FOLLOWS_TASK_PROJECT": "Tijd volgt het project van de taak",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "Ingeschakeld: bijgehouden tijd komt onder het project van de taak te staan, welk project er ook is gekozen, en een handmatige invoer met een ander project wordt geweigerd. Uitgeschakeld: de tijd blijft onder het gekozen project.",
+				"ALLOW_WEB_TIMER": "Timer in de webapp",
+				"ALLOW_WEB_TIMER_INFO": "Uitgeschakeld: niemand kan de timer in de webapp starten. De desktop-, mobiele en andere timers blijven werken, en een timer die al loopt kan worden gestopt.",
+				"MEASURE_ACTIVITY_LEVEL": "Activiteitsniveaus meten",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "Uitgeschakeld: toetsenbord- en muisactiviteit wordt niet gemeten. Schermafbeeldingen en inactiviteitsdetectie houden hun eigen instellingen.",
 				"ALLOW_MANUAL_TIME": "Toestaan van handmatige tijd",
 				"ALLOW_MANUAL_TIME_INFO": "Toestaan dat werknemer handmatige tijd toevoegt.",
 				"REQUIRE_REASON": "Vereis reden",
@@ -4500,6 +4605,316 @@
 			"ERR_UPDATE_RECORD": "Niet mogelijk om Time off record bij te werken"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Abonnementen",
+		"LOADING": "Laden",
+		"LIST": {
+			"EMPTY": "Nog geen abonnementen. Een abonnement verschijnt hier zodra een klant een plan krijgt.",
+			"UNNAMED": "Abonnement {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Elke status",
+			"ANY_PLAN": "Elk plan",
+			"ANY_CUSTOMER": "Elke klant",
+			"NO_MATCH": "Niets voldoet aan dit filter"
+		},
+		"PAGER": {
+			"LABEL": "Pagina’s",
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Niet begonnen",
+			"ACTIVE": "Actief",
+			"PAUSED": "Gepauzeerd",
+			"FAILED": "Betaling mislukt",
+			"CANCELED": "Geannuleerd",
+			"EXPIRED": "Verlopen"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Betaald",
+			"INVOICED": "Gefactureerd",
+			"PENDING": "Nog niet in rekening gebracht",
+			"FAILED": "Mislukt",
+			"WAIVED": "Kwijtgescholden",
+			"REFUNDED": "Terugbetaald"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Wacht",
+			"RUNNING": "Loopt",
+			"COMPLETED": "Voltooid",
+			"FAILED": "Mislukt",
+			"COMPENSATING": "Wordt teruggedraaid",
+			"COMPENSATED": "Teruggedraaid",
+			"CANCELED": "Geannuleerd"
+		},
+		"PERIOD": {
+			"DAILY": "Dag",
+			"WEEKLY": "Week",
+			"MONTHLY": "Maand",
+			"QUARTERLY": "Kwartaal",
+			"YEARLY": "Jaar"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Elke dag",
+				"MANY": "Elke {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Elke week",
+				"MANY": "Elke {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Elke maand",
+				"MANY": "Elke {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Elk kwartaal"
+			},
+			"YEARLY": {
+				"ONE": "Elk jaar",
+				"MANY": "Elke {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Eindigt op {{ date }}",
+			"RESUMES_ON": "Wordt hervat op {{ date }}",
+			"TRIAL_UNTIL": "Proefperiode tot {{ date }}",
+			"MOVES_TO": "Gaat op {{ date }} over naar {{ plan }}",
+			"RETRY_ON": "Volgende poging op {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Klant",
+			"PLAN": "Plan",
+			"STATE": "Status",
+			"QUANTITY": "Aantal",
+			"NEXT_BILL": "Volgende rekening",
+			"PERIODS_BILLED": "Afgehandelde rekeningen",
+			"CREATED_ON": "Aangemaakt op",
+			"CANCELED_ON": "Geannuleerd op",
+			"CURRENT_PERIOD": "Huidige periode",
+			"ITEM": "Artikel",
+			"UNIT_PRICE": "Prijs per stuk",
+			"PERIOD": "Factureringsperiode",
+			"AMOUNT": "Bedrag",
+			"DUE_ON": "Vervalt op",
+			"PAID_ON": "Betaald op",
+			"ATTEMPTS": "Pogingen",
+			"ACTIONS": "Acties",
+			"NAME": "Naam",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschrijving",
+			"SELLS": "Product",
+			"BILLS": "Facturering",
+			"INTERVAL": "Perioden per rekening",
+			"PERIODS_LIMIT": "Aantal rekeningen",
+			"TRIAL_DAYS": "Proefdagen",
+			"CURRENCY": "Valuta",
+			"SETUP_FEE": "Opstartkosten",
+			"DISCOUNT": "Korting",
+			"DISCOUNT_PERCENT": "Korting (%)",
+			"OFFERED": "Aangeboden",
+			"DUE_BY": "Aan de beurt op of vóór",
+			"DECISION": "Wat er gebeurt",
+			"STARTED_ON": "Begonnen",
+			"BILLED": "Gefactureerd",
+			"LEFT_OUT": "Overgeslagen",
+			"FAILED": "Mislukt"
+		},
+		"DETAIL": {
+			"ALL": "Alle abonnementen",
+			"LINES": "Regels",
+			"LINE": "Regel {{ number }}",
+			"NO_LINES": "Geen regels, dus er valt niets in rekening te brengen.",
+			"HISTORY": "Factureringsgeschiedenis",
+			"NO_HISTORY": "Er is nog niets in rekening gebracht.",
+			"ONLY_MONTH": "Alleen {{ month }}",
+			"ALL_MONTHS": "Alle maanden tonen"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Rekeningen van de laatste 36 maanden",
+			"LEGEND": "Wat de vakjes betekenen",
+			"NOTHING": "geen rekening"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Activeren",
+				"TITLE": "Abonnement activeren",
+				"MESSAGE": "Het begint nu. Een factureringsronde brengt het in rekening zodra het aan de beurt is.",
+				"DONE": "Het abonnement is actief."
+			},
+			"PAUSE": {
+				"BUTTON": "Pauzeren",
+				"TITLE": "Abonnement pauzeren",
+				"MESSAGE": "Tijdens de pauze wordt niets in rekening gebracht.",
+				"DAY": "Hervatten op (optioneel)",
+				"DONE": "Het abonnement is gepauzeerd."
+			},
+			"RESUME": {
+				"BUTTON": "Hervatten",
+				"TITLE": "Abonnement hervatten",
+				"MESSAGE": "Vanaf nu wordt het weer in rekening gebracht.",
+				"DONE": "Het abonnement is weer actief."
+			},
+			"CANCEL": {
+				"BUTTON": "Annuleren",
+				"CONFIRM": "Abonnement annuleren",
+				"TITLE": "Abonnement annuleren",
+				"MESSAGE": "Na het einde wordt de klant niets meer in rekening gebracht.",
+				"WHEN": "Wanneer het eindigt",
+				"AT_PERIOD_END": "Als de huidige periode voorbij is ({{ date }})",
+				"NOW": "Nu",
+				"DONE": "De annulering is opgeslagen."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Annulering intrekken",
+				"TITLE": "Annulering intrekken",
+				"MESSAGE": "Het abonnement loopt door na {{ date }} en wordt zoals voorheen in rekening gebracht.",
+				"DONE": "De annulering is ingetrokken."
+			},
+			"EXPIRE": {
+				"BUTTON": "Beëindigen",
+				"TITLE": "Abonnement beëindigen",
+				"MESSAGE": "Het eindigt nu en kan niet opnieuw worden gestart.",
+				"DONE": "Het abonnement is beëindigd."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Plan wijzigen",
+				"TITLE": "Plan wijzigen",
+				"PLAN": "Nieuw plan",
+				"PLAN_REQUIRED": "Kies een plan",
+				"NONE": "Er is geen ander plan in {{ currency }} om naar over te gaan.",
+				"WHEN": "Wanneer het plan wijzigt",
+				"IMMEDIATE": "Nu, met verrekening van de rest van deze periode",
+				"NEXT_PERIOD": "Als de volgende periode begint",
+				"CHARGED": "Het plan is gewijzigd. Voor de rest van deze periode wordt {{ amount }} in rekening gebracht.",
+				"DEFERRED": "Het plan is gewijzigd. {{ amount }} gaat van de volgende rekening af.",
+				"WAIVED": "Het plan is gewijzigd. Voor de rest van deze periode wordt niets in rekening gebracht.",
+				"SCHEDULED": "Het plan wijzigt op {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Als betaald markeren",
+				"TITLE": "Periode als betaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is ontvangen. Er wordt geen geld van de klant afgeschreven.",
+				"DAY": "Betaald op",
+				"DONE": "De periode is als betaald gemarkeerd."
+			},
+			"WAIVE": {
+				"BUTTON": "Kwijtschelden",
+				"TITLE": "Rekening kwijtschelden",
+				"MESSAGE": "De klant hoeft {{ amount }} voor {{ period }} niet te betalen.",
+				"DONE": "De rekening is kwijtgescholden."
+			},
+			"REFUND": {
+				"BUTTON": "Als terugbetaald markeren",
+				"TITLE": "Periode als terugbetaald markeren",
+				"MESSAGE": "Legt vast dat {{ amount }} voor {{ period }} is teruggegeven. Het geld zelf wordt niet van hieruit overgemaakt.",
+				"DONE": "De periode is als terugbetaald gemarkeerd."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Plannen",
+			"ALL": "Alle plannen",
+			"NEW": "Nieuw plan",
+			"EDIT": "Plan bewerken",
+			"EMPTY": "Nog geen plannen. Klanten nemen een abonnement op een plan, dus maak er eerst een aan.",
+			"ANY": "Alle plannen",
+			"OFFERED": "Aangeboden",
+			"NOT_OFFERED": "Niet aangeboden",
+			"CODE_HINT": "Een eigen korte naam, bijvoorbeeld voor rapporten. Die kan niet veranderen zolang klanten dit plan hebben.",
+			"SELLS_HINT": "Het product of de variant waarvoor de klant betaalt. Laat dit leeg voor een plan dat geen product verkoopt.",
+			"SELLS_HIDDEN": "Om een product te kiezen hebt u toestemming nodig om de voorraad te bekijken.",
+			"TIMING": "Facturering",
+			"PERIODS_LIMIT_HINT": "Hoeveel rekeningen er in totaal zijn. Laat dit leeg voor een plan zonder einde.",
+			"PRICE": "Prijs",
+			"SETUP_FEE_HINT": "Eenmalig in rekening gebracht, met de eerste rekening.",
+			"DISCOUNT_HINT": "Gaat van elke rekening af.",
+			"OFFER": "Dit plan aan klanten aanbieden"
+		},
+		"RUNS": {
+			"TITLE": "Factureringsrondes",
+			"NEW": "Nieuwe factureringsronde",
+			"HINT": "Een ronde brengt elk abonnement in rekening dat aan de beurt is. Bekijk eerst wat de ronde zou doen en start die daarna.",
+			"PREVIEW": "Voorbeeld",
+			"PREVIEW_OF": "Aan de beurt op of vóór {{ date }}",
+			"SUMMARY": "Abonnementen in de ronde: {{ count }}. Zouden mislukken: {{ failures }}. Totaal: {{ totals }}.",
+			"RESUMES": "De pauze eindigt met de ronde",
+			"NOTHING_TO_DO": "Hier kan nu niets in rekening worden gebracht.",
+			"NOTHING_DUE": "Er is geen abonnement aan de beurt.",
+			"MORE": "Alleen de eerste {{ count }} worden getoond. Start voor de rest nog een ronde.",
+			"START": {
+				"BUTTON": "Ronde starten",
+				"TITLE": "Factureringsronde starten"
+			},
+			"STARTED": "De ronde is gestart. Het is de eerste in de lijst hieronder.",
+			"STARTED_UNSEEN": "De ronde is gestart. Bij de abonnementen ziet u wat er in rekening is gebracht.",
+			"HISTORY": "Eerdere rondes",
+			"HISTORY_HIDDEN": "Om eerdere rondes en de voortgang van een ronde te zien, hebt u toestemming nodig om bewerkingen te bekijken.",
+			"NONE": "Nog geen factureringsrondes.",
+			"PROGRESS": "{{ done }} van {{ total }}",
+			"SHOW_FAILURES": "Fouten tonen",
+			"HIDE_FAILURES": "Fouten verbergen",
+			"OFF": "Terugkerende facturering is hier uitgeschakeld, of u mag niet factureren."
+		},
+		"DECISION": {
+			"BILL": "Wordt in rekening gebracht",
+			"CANCEL": "Wordt geannuleerd",
+			"EXPIRE": "Verloopt",
+			"HOLD": "Wacht",
+			"SKIP": "Overgeslagen",
+			"REFUSE": "Kan niet in rekening worden gebracht",
+			"FAIL": "Zou mislukken"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Alle perioden van het plan zijn in rekening gebracht",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Geannuleerd per het einde van de periode",
+			"SUBSCRIPTION_ENDED": "Het abonnement is geëindigd",
+			"SUBSCRIPTION_INVOICE_OPEN": "Er staat nog een eerdere factuur open",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "Het abonnement heeft geen regels om in rekening te brengen",
+			"SUBSCRIPTION_NOT_DUE": "Nog niet aan de beurt",
+			"SUBSCRIPTION_NOT_FOUND": "Het abonnement bestaat niet meer",
+			"SUBSCRIPTION_NOT_STARTED": "Het abonnement is niet begonnen",
+			"SUBSCRIPTION_PAUSED": "Het abonnement is gepauzeerd",
+			"SUBSCRIPTION_PERIOD_SETTLED": "De periode is al vereffend",
+			"SUBSCRIPTION_RETRY_PENDING": "De volgende poging staat gepland voor later"
+		},
+		"DIALOG": {
+			"BACK": "Terug",
+			"WORKING": "Opslaan",
+			"REASON": "Reden",
+			"REASON_OPTIONAL": "Reden (optioneel)",
+			"REASON_REQUIRED": "Vul een reden in",
+			"NOTE": "Notitie (optioneel)",
+			"DAY_TOO_EARLY": "Kies een latere dag",
+			"DAY_TOO_LATE": "De dag mag niet in de toekomst liggen"
+		},
+		"NOTICE": {
+			"OFF": "Abonnementen zijn hier uitgeschakeld.",
+			"PERMISSION": "U hebt geen toestemming om dit te zien.",
+			"NOT_FOUND": "Dit bestaat hier niet, of het is verwijderd.",
+			"FAILED": "Dit kon niet worden geladen."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft dit ondertussen gewijzigd. Bekijk het opnieuw voordat u verdergaat.",
+			"IN_PROGRESS": "Hier wordt op dit moment aan gewerkt. Probeer het zo meteen opnieuw.",
+			"RUN_IN_PROGRESS": "Er loopt nog een andere factureringsronde. Start deze als die klaar is.",
+			"OTHER_CURRENCY": "Het plan heeft een andere valuta dan het abonnement.",
+			"CODE_IN_USE": "De code kan niet veranderen zolang klanten dit plan hebben.",
+			"CODE_TAKEN": "Een ander plan heeft deze code al.",
+			"CURRENCY_IN_USE": "De valuta kan niet veranderen zolang klanten dit plan hebben.",
+			"HAS_SUBSCRIBERS": "Er zijn nog klanten met dit plan. Zet hun abonnementen over of annuleer ze voordat u het niet meer aanbiedt.",
+			"PLAN_NOT_OFFERED": "Dit plan wordt niet meer aangeboden.",
+			"NO_ANSWER": "Er kwam geen antwoord, dus misschien is het opgeslagen. Bekijk de pagina voordat u het opnieuw probeert.",
+			"NOT_SAVED": "Dit is niet opgeslagen.",
+			"NAME": "Vul een naam in",
+			"CODE": "Vul een code in",
+			"CURRENCY": "Kies een valuta",
+			"QUANTITY": "Vul een aantal groter dan nul in",
+			"WHOLE": "Vul een geheel getal in",
+			"WHOLE_FROM_ONE": "Vul een geheel getal vanaf 1 in",
+			"AMOUNT": "Vul een bedrag met maximaal {{ decimals }} decimalen in",
+			"PERCENT": "Vul een percentage van 0 tot 100 in"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Voeg tags toe",
@@ -4801,7 +5216,226 @@
 		"IMAGE_WAS_DELETED": "De afbeelding is verwijderd",
 		"UPLOAD_IMAGE": "Afbeelding uploaden",
 		"IMAGES": "Afbeeldingen",
-		"NO_IMAGES": "Nog geen afbeeldingen"
+		"NO_IMAGES": "Nog geen afbeeldingen",
+		"PARENT_CATEGORY": "Bovenliggende categorie",
+		"NO_PARENT_CATEGORY": "Hoogste niveau",
+		"CATEGORY_ORDER": "Volgorde op het eigen niveau",
+		"CATEGORY_ORDER_PROBLEM": "Voer een geheel getal in, 0 of hoger",
+		"REMOVE_CATEGORY_IMAGE": "Afbeelding verwijderen",
+		"CATEGORY_LANGUAGES": "Heeft een naam in: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Geef de categorie een naam in minstens één taal, en in elke taal waarin ze een beschrijving heeft",
+		"CATEGORY_NOT_SAVED": "De categorie is niet opgeslagen."
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "Inkoop",
+			"ORDERS": "Inkooporders",
+			"RECEIPTS": "Goederenontvangsten",
+			"TERMS": "Leveranciersvoorwaarden"
+		},
+		"UNKNOWN_PRODUCT": "Onbekend product",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "Concept",
+				"SENT": "Verzonden",
+				"ACKNOWLEDGED": "Bevestigd",
+				"PARTIALLY_RECEIVED": "Deels ontvangen",
+				"RECEIVED": "Ontvangen",
+				"CLOSED": "Afgesloten",
+				"CANCELED": "Geannuleerd"
+			},
+			"RECEIPT": {
+				"POSTED": "Vastgelegd",
+				"CANCELED": "Geannuleerd"
+			},
+			"TERM": {
+				"DRAFT": "Concept",
+				"ACTIVE": "Actief",
+				"INACTIVE": "Inactief"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "Terug",
+			"APPROVE": "Goedkeuren",
+			"SEND": "Markeren als verzonden",
+			"ACKNOWLEDGE": "Markeren als bevestigd",
+			"RECEIVE": "Ontvangst vastleggen",
+			"CLOSE": "Order afsluiten",
+			"CANCEL": "Order annuleren",
+			"REVERSE": "Ontvangst annuleren",
+			"CREATE_DRAFT": "Concept maken",
+			"ADD_LINE": "Regel toevoegen",
+			"REMOVE_LINE": "Regel {{ line }} verwijderen"
+		},
+		"STEPS": {
+			"APPROVE": "Order {{ number }} kan na goedkeuring als verzonden worden gemarkeerd. Een latere wijziging trekt de goedkeuring in.",
+			"SEND": "Hiermee legt u vast dat order {{ number }} is verzonden en gelden de goederen als onderweg. Er gaat geen e-mail of pdf naar de leverancier; stuur de order zelf.",
+			"ACKNOWLEDGE": "Leg vast dat de leverancier order {{ number }} heeft bevestigd.",
+			"CLOSE": "Voor order {{ number }} wordt niets meer verwacht. Aantallen die niet zijn aangekomen blijven niet langer open, en een afgesloten order kan niet opnieuw worden geopend.",
+			"CANCEL": "Order {{ number }} wordt opgegeven. Een geannuleerde order kan niet opnieuw worden geopend.",
+			"DELETE": "Concept {{ number }} wordt met de regels verwijderd.",
+			"REVERSE": "De goederen van ontvangst {{ number }} gaan weer uit de voorraad en de order wacht er opnieuw op.",
+			"REASON_REPLACES_NOTE": "De reden vervangt de huidige notitie"
+		},
+		"STATE": {
+			"NOT_FOUND": "Dit record bestaat niet in de geselecteerde organisatie.",
+			"FORBIDDEN": "U hebt geen toestemming om deze pagina te bekijken.",
+			"ERROR": "Deze pagina kon niet worden geladen.",
+			"RETRY": "Opnieuw proberen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}",
+			"PREVIOUS": "Vorige pagina",
+			"NEXT": "Volgende pagina"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"FULL_NUMBER": "Volledig nummer",
+			"NO_MATCH": "Niets voldoet aan deze filters"
+		},
+		"FIELDS": {
+			"NUMBER": "Nummer",
+			"ORDER_NUMBER": "Ordernummer",
+			"RECEIPT_NUMBER": "Ontvangstnummer",
+			"ORDER": "Inkooporder",
+			"VENDOR": "Leverancier",
+			"WAREHOUSE": "Magazijn",
+			"CURRENCY": "Valuta",
+			"STATUS": "Status",
+			"DATE": "Datum",
+			"ORDERED_AT": "Besteld op",
+			"APPROVED_AT": "Goedgekeurd op",
+			"SENT_AT": "Verzonden op",
+			"ACKNOWLEDGED_AT": "Bevestigd op",
+			"EXPECTED_AT": "Verwacht op",
+			"DUE_AT": "Te betalen voor",
+			"RECEIVED_AT": "Ontvangen op",
+			"REVERSED_AT": "Geannuleerd op",
+			"EXPIRES_AT": "Houdbaar tot",
+			"VENDOR_REFERENCE": "Referentie van de leverancier",
+			"PAYMENT_DAYS": "Betaaltermijn in dagen",
+			"NOTE": "Notitie",
+			"REASON": "Reden",
+			"PRODUCT": "Product",
+			"QUANTITY": "Aantal",
+			"ORDERED": "Besteld",
+			"RECEIVED": "Ontvangen",
+			"DAMAGED": "Beschadigd",
+			"OPEN": "Open",
+			"BILLED": "Gefactureerd",
+			"UNIT_COST": "Kosten per eenheid",
+			"DISCOUNT": "Korting",
+			"DISCOUNT_PERCENT": "Korting, %",
+			"TAX": "Belasting",
+			"TAX_PERCENT": "Belasting, %",
+			"SHIPPING": "Verzendkosten",
+			"SUBTOTAL": "Subtotaal",
+			"TOTAL": "Totaal",
+			"BATCH": "Partijnummer",
+			"MIN_QUANTITY": "Vanaf aantal",
+			"PACK_SIZE": "Eenheden per verpakking",
+			"PACK_LABEL": "Naam van de verpakking",
+			"LEAD_TIME": "Levertijd, dagen",
+			"TOLERANCE": "Toegestane overlevering, %",
+			"PRIORITY": "Prioriteit",
+			"VENDOR_CODE": "Productcode van de leverancier",
+			"VENDOR_PRODUCT_NAME": "Productnaam van de leverancier"
+		},
+		"ORDERS": {
+			"NEW": "Nieuwe order",
+			"EMPTY": "Nog geen inkooporders",
+			"BACK": "Alle inkooporders",
+			"BACK_TO_ORDER": "Terug naar de order",
+			"EDIT_TITLE": "Order {{ number }} bewerken",
+			"CREATED": "Concept {{ number }} gemaakt",
+			"SAVED": "Order {{ number }} opgeslagen",
+			"DELETED": "Concept {{ number }} verwijderd",
+			"LINES": "Regels",
+			"NEEDS_APPROVAL": "Dit concept moet worden goedgekeurd voordat het als verzonden kan worden gemarkeerd.",
+			"READY_TO_SEND": "Deze order is goedgekeurd. Stuur hem zelf naar de leverancier en markeer hem daarna als verzonden: vanaf hier gaat er geen e-mail of pdf uit.",
+			"PRICED_FROM_TERMS": "Prijs uit de leveranciersvoorwaarden",
+			"AUTOMATIC": "Automatisch",
+			"FROM_VENDOR": "Zoals ingesteld bij de leverancier",
+			"PRICE_HINT": "Laat kosten per eenheid en korting leeg om de leveranciersvoorwaarden of de kostprijs van het product te gebruiken. De totalen worden bij het opslaan berekend.",
+			"EDIT_WITHDRAWS_APPROVAL": "Deze order is goedgekeurd. Een wijziging opslaan trekt de goedkeuring in, en de order heeft dan een nieuwe nodig.",
+			"LINES_CLEAR_DATES": "Gewijzigde regels opslaan verwijdert de verwachte datums van afzonderlijke regels. Die worden op basis van de levertijden opnieuw bepaald wanneer de order als verzonden wordt gemarkeerd.",
+			"NOT_A_DRAFT": "Alleen een concept kan worden bewerkt. Deze order is al verder."
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "Leveringen worden vastgelegd bij de inkooporder waar ze bij horen",
+			"EMPTY": "Nog geen goederenontvangsten",
+			"BACK": "Alle goederenontvangsten",
+			"LINES": "Ontvangen goederen",
+			"CANCELED": "Ontvangst {{ number }} geannuleerd"
+		},
+		"RECEIVE": {
+			"TITLE": "Ontvangst vastleggen voor order {{ number }}",
+			"TEXT": "Tel wat er is aangekomen. Goede eenheden gaan naar de voorraad van {{ warehouse }}; beschadigde worden vastgelegd, maar niet als verkoopbare voorraad.",
+			"GOOD": "Goed",
+			"NOTHING": "Vul voor minstens één regel in wat er is aangekomen.",
+			"DONE": "Ontvangst vastgelegd voor order {{ number }}"
+		},
+		"FLOW": {
+			"TITLE": "Ontvangsten en inkoopfacturen",
+			"DOCUMENT": "Document",
+			"RECEIPT": "Goederenontvangst",
+			"BILL": "Inkoopfactuur",
+			"EMPTY": "Er is nog niets ontvangen of gefactureerd",
+			"ERROR": "Ontvangsten en inkoopfacturen konden niet worden geladen.",
+			"HIDDEN_BILLS": "Facturen die u niet mag bekijken: {{ count }}"
+		},
+		"TERMS": {
+			"NEW": "Nieuwe leveranciersvoorwaarde",
+			"EDIT_TITLE": "Leveranciersvoorwaarde bewerken",
+			"SUBTITLE": "Wat elke leverancier voor een product rekent. Inkooporders nemen hun prijzen hiervan over.",
+			"EMPTY": "Nog geen leveranciersvoorwaarden",
+			"BACK": "Alle leveranciersvoorwaarden",
+			"VALID": "Geldig",
+			"SAVED": "Leveranciersvoorwaarde opgeslagen",
+			"REMOVED": "Leveranciersvoorwaarde verwijderd",
+			"REMOVE_TEXT": "De voorwaarde van {{ vendor }} voor {{ product }} wordt verwijderd. Is die al in een order gebruikt, dan wordt ze inactief.",
+			"PRICE_PER": "Prijs geldt voor",
+			"PER_UNIT": "Eén eenheid",
+			"PER_PACK": "Eén verpakking",
+			"PACK_PRICE": "Prijs van de verpakking",
+			"PRIORITY_HINT": "Als twee voorwaarden passen, wint het laagste getal",
+			"WINDOW_KEPT": "De geldigheidsdata van deze voorwaarde blijven ongewijzigd",
+			"BULK": "Prijslijst invoeren",
+			"BULK_HINT": "Eén leverancier, veel producten. Een voorwaarde voor hetzelfde product, dezelfde valuta en hetzelfde aantal wordt bijgewerkt.",
+			"BULK_SAVED": "Leveranciersvoorwaarden opgeslagen: {{ count }}",
+			"BULK_PARTLY_SAVED": "Mogelijk zijn sommige regels al opgeslagen. Verhelp het probleem en sla opnieuw op: opgeslagen regels worden bijgewerkt, niet verdubbeld."
+		},
+		"VALIDATION": {
+			"HEADER": "Kies een leverancier, een magazijn en een valuta.",
+			"PAYMENT_DAYS": "Vul de betaaltermijn in als een heel getal.",
+			"SHIPPING": "Vul de verzendkosten in als een getal. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
+			"NO_LINE": "Vul minstens één regel in.",
+			"LINES": "Elke regel heeft een product en een aantal boven nul nodig. Kosten, kortingen en belastingen zijn getallen met hoogstens zes decimalen. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
+			"DUPLICATE": "Een product staat op meer dan één regel. Zet het hele aantal op één regel.",
+			"QUANTITY": "Aantallen zijn getallen met hoogstens zes decimalen. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
+			"CHOICES": "Sommige lijsten konden niet worden geladen. Voor producten en magazijnen is toestemming nodig om de voorraad te bekijken.",
+			"TERM": "Controleer de gemarkeerde velden. Een prijs per verpakking heeft de eenheden per verpakking nodig. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
+			"BULK_HEADER": "Kies een leverancier en een valuta.",
+			"BULK_LINES": "Elke regel heeft een product en kosten per eenheid nodig. Schrijf getallen zonder scheidingsteken voor duizendtallen, bijvoorbeeld 1234.5.",
+			"BULK_DUPLICATE": "Een product staat met hetzelfde aantal op meer dan één regel."
+		},
+		"ERRORS": {
+			"ACTION": "Dit kon niet worden opgeslagen.",
+			"FORBIDDEN": "U hebt hier geen toestemming voor.",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "Iemand heeft deze order intussen gewijzigd. Ga terug en bekijk hem opnieuw.",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "Iemand heeft deze ontvangst intussen gewijzigd. Ga terug en bekijk haar opnieuw.",
+			"PURCHASE_ORDER_INVALID_STATE": "De status van de order laat dit niet meer toe. Ga terug en bekijk hem opnieuw.",
+			"PURCHASE_ORDER_NOT_APPROVED": "De order moet eerst worden goedgekeurd.",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "Een product heeft geen leveranciersvoorwaarde en geen kostprijs. Vul de kosten per eenheid in.",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "Deze leverancier is niet actief.",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "De organisatie heeft geen nummerreeks voor inkooporders. Vraag een beheerder er een in te stellen.",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "De organisatie heeft geen nummerreeks voor goederenontvangsten. Vraag een beheerder er een in te stellen.",
+			"PRICE_EXCHANGE_RATE_MISSING": "De leveranciersvoorwaarde is in een andere valuta en er is geen wisselkoers. Vul de kosten per eenheid in.",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "De voorraad kan nu niet worden bijgewerkt, dus er is niets vastgelegd.",
+			"RECEIPT_OVER_TOLERANCE": "Dit is meer dan besteld en meer dan de leverancier extra mag leveren.",
+			"RECEIPT_STOCK_MOVED": "Een deel van deze goederen heeft het magazijn al verlaten, dus de ontvangst kan niet worden geannuleerd.",
+			"VENDOR_TERM_OVERLAP": "Een actieve voorwaarde dekt deze leverancier, dit product, deze valuta en dit aantal al."
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Taken",
@@ -5177,6 +5811,63 @@
 			"CONFIRM": "Uitnodiging verwijderen"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Nummering",
+			"TITLE": "Nummering",
+			"SUBTITLE": "Alle nummerreeksen van de organisatie, met het nummer dat het volgende document krijgt",
+			"KEY_FILTER": "Sleutel begint met",
+			"COLUMNS": {
+				"SERIES": "Reeks",
+				"NEXT_NUMBER": "Volgend nummer",
+				"PREFIX": "Voorvoegsel",
+				"DIGITS": "Cijfers",
+				"NEXT_VALUE": "Volgende waarde",
+				"STEP": "Stap",
+				"RESTARTS": "Herstart",
+				"ACTIONS": "Acties"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nooit",
+				"YEARLY": "Elk jaar",
+				"MONTHLY": "Elke maand",
+				"DAILY": "Elke dag"
+			},
+			"RESTART_DUE": "Bij het volgende document",
+			"NEVER_RESTARTS": "Deze reeks begint nooit opnieuw",
+			"INACTIVE": "Uitgeschakeld",
+			"CHANNEL": "Verkoopkanaal: {{ name }}",
+			"CHANNEL_UNNAMED": "Voor één verkoopkanaal",
+			"ADVANCE": "Vooruitzetten",
+			"RESTART": "Opnieuw beginnen",
+			"EDIT_TITLE": "{{ key }} bewerken",
+			"ADVANCE_TITLE": "{{ key }} vooruitzetten",
+			"RESTART_TITLE": "{{ key }} opnieuw beginnen",
+			"DIGITS_HINT": "Kortere waarden worden aangevuld met nullen, maximaal {{ max }} cijfers",
+			"STEP_HINT": "Hoeveel de teller bij elk document oploopt",
+			"RESTARTS_HINT": "De teller begint in elke nieuwe periode (UTC) weer bij 1",
+			"DESCRIPTION": "Beschrijving",
+			"ACTIVE": "Nummert nieuwe documenten",
+			"ACTIVE_HINT": "Zolang dit is uitgeschakeld, worden documenten geweigerd die een nummer uit deze reeks nodig hebben",
+			"ADVANCE_HINT": "De nummers ertussen worden overgeslagen. Een teller kan niet worden teruggezet.",
+			"RESTART_HINT": "De teller begint weer bij 1, hoogstens één keer per periode. Blijft het voorvoegsel gelijk, dan herhalen de nieuwe nummers eerdere.",
+			"NEXT_NOW": "Volgend nummer nu",
+			"COUNTER_NOW": "Teller nu",
+			"NEXT_AFTERWARDS": "Volgend nummer daarna",
+			"THEN": "dan",
+			"OFF_AFTERWARDS": "Wordt niet uitgegeven zolang de reeks is uitgeschakeld",
+			"SAVED": "{{ key }} opgeslagen",
+			"SAVE_FAILED": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+			"OFF": "Zakelijke documenten zijn uitgeschakeld voor deze organisatie. Een beheerder kan ze inschakelen onder Instellingen, Kenmerken.",
+			"FORBIDDEN": "U hebt geen toegang tot de nummerreeksen van deze organisatie",
+			"LOAD_FAILED": "De nummerreeksen konden niet worden geladen",
+			"NO_MATCH": "Geen sleutel begint met ‘{{ text }}’",
+			"NO_ORGANIZATION": "Er is geen organisatie geselecteerd, dus er zijn geen nummerreeksen om te tonen.",
+			"ONLY_ELSEWHERE": "Er zijn geen nummerreeksen om te tonen voor deze organisatie. Verwacht u er wel, kies dan in de koptekst een andere organisatie en daarna deze opnieuw.",
+			"EMPTY_TITLE": "Nog geen nummerreeksen",
+			"EMPTY_HINT": "Een reeks verschijnt hier zodra een functie haar documenten nummert, zoals bestellingen of retouren"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Afzender",
 		"BROWSE": "Bladeren",
@@ -5441,6 +6132,165 @@
 		"PAYMENT_METHOD": "Betaalmethode",
 		"PROJECT": "Project",
 		"TAGS": "Tags"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Salarisadministratie",
+			"RUNS": "Salarisrondes"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Uitbetaald in {{ currency }}",
+			"ERROR": "De betaalde totalen konden niet worden geladen."
+		},
+		"RUNS": {
+			"NEW": "Nieuwe salarisronde",
+			"EMPTY": "Er zijn nog geen salarisrondes. Een salarisronde bevat wat elke medewerker in één periode verdient en wat wordt ingehouden."
+		},
+		"RUN": {
+			"BACK": "Terug naar de salarisrondes",
+			"TITLE": "Salarisronde",
+			"NEW_HINT": "Stel eerst de periode en de betaaldatum in. Daarna volgen de regels van elke medewerker.",
+			"EDIT_DETAILS": "Gegevens bewerken",
+			"PER_EMPLOYEE": "Per medewerker",
+			"NAMES_MISSING": "De namen van de medewerkers konden niet worden geladen. Mogelijk mag uw rol ze niet zien."
+		},
+		"UNKNOWN_EMPLOYEE": "Naam niet beschikbaar",
+		"FIELDS": {
+			"PERIOD": "Periode",
+			"PERIOD_START": "Begin van de periode",
+			"PERIOD_END": "Einde van de periode",
+			"PAY_DATE": "Betaaldatum",
+			"FREQUENCY": "Frequentie",
+			"STATUS": "Status",
+			"CURRENCY": "Valuta",
+			"NOTES": "Notities",
+			"APPROVED_AT": "Goedgekeurd op",
+			"PAID_AT": "Als betaald gemarkeerd op",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Inhoudingen",
+			"NET": "Netto",
+			"NET_PAID": "Netto betaald",
+			"RUN_COUNT": "Betaalde rondes",
+			"EMPLOYEE_COUNT": "Betaalde medewerkers",
+			"EMPLOYEE": "Medewerker",
+			"TYPE": "Soort",
+			"CATEGORY": "Telt als",
+			"QUANTITY": "Aantal",
+			"UNIT_PRICE": "Tarief per eenheid",
+			"AMOUNT": "Bedrag",
+			"DESCRIPTION": "Omschrijving",
+			"TAXABLE": "Belastbaar"
+		},
+		"STATUS": {
+			"DRAFT": "Concept",
+			"PENDING_APPROVAL": "Wacht op goedkeuring",
+			"APPROVED": "Goedgekeurd",
+			"PROCESSING": "Wordt betaald",
+			"PAID": "Betaald",
+			"CANCELLED": "Geannuleerd"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Wekelijks",
+			"BI_WEEKLY": "Elke twee weken",
+			"SEMI_MONTHLY": "Twee keer per maand",
+			"MONTHLY": "Maandelijks",
+			"QUARTERLY": "Per kwartaal",
+			"ANNUALLY": "Jaarlijks"
+		},
+		"CATEGORY": {
+			"EARNING": "Inkomsten",
+			"DEDUCTION": "Inhouding"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Basissalaris",
+			"ALLOWANCE": "Toeslag",
+			"BONUS": "Bonus",
+			"COMMISSION": "Provisie",
+			"OVERTIME": "Overuren",
+			"OTHER_ADDITION": "Overige inkomsten",
+			"TAX_DEDUCTION": "Belasting",
+			"SOCIAL_SECURITY": "Sociale verzekeringen",
+			"HEALTH_INSURANCE": "Zorgverzekering",
+			"LOAN_DEDUCTION": "Aflossing van een lening",
+			"ADVANCE_DEDUCTION": "Voorschot op salaris",
+			"LEAVE_DEDUCTION": "Onbetaald verlof",
+			"OTHER_DEDUCTION": "Overige inhouding"
+		},
+		"LINES": {
+			"TITLE": "Regels",
+			"ADD": "Regel toevoegen",
+			"EDIT": "Regel bewerken",
+			"EARNINGS": "Inkomsten",
+			"DEDUCTIONS": "Inhoudingen",
+			"EMPTY": "Deze salarisronde heeft geen regels.",
+			"EMPTY_DRAFT": "Nog geen regels. Voeg toe wat elke medewerker verdient en wat wordt ingehouden.",
+			"SAVED_NEXT": "De regel is toegevoegd. U kunt de volgende invoeren.",
+			"SAVE_AND_ADD": "Opslaan en nog een toevoegen",
+			"NOT_TAXABLE": "Onbelast"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Ter goedkeuring indienen",
+			"APPROVE": "Goedkeuren",
+			"PROCESS": "Als betaald markeren",
+			"CANCEL": "Salarisronde annuleren",
+			"REMOVE": "Verwijderen",
+			"SAVE": "Opslaan",
+			"CREATE": "Salarisronde aanmaken",
+			"DISMISS": "Terug"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Deze salarisronde ter goedkeuring indienen? Daarna kunnen de regels niet meer worden gewijzigd. Nettototaal: {{ net }}.",
+			"SUBMIT_EMPTY": "Deze salarisronde heeft geen regels, dus niemand zou worden betaald. Na het indienen kunnen er geen regels meer bij. Toch indienen?",
+			"APPROVE": "Deze salarisronde goedkeuren? Nettototaal: {{ net }}.",
+			"PROCESS": "Deze salarisronde als betaald markeren? De betaling van {{ net }} wordt alleen vastgelegd: er wordt geen geld overgemaakt. Dit kan niet ongedaan worden gemaakt.",
+			"CANCEL": "Deze salarisronde annuleren? Ze kan niet opnieuw worden geopend.",
+			"REMOVE_LINE": "Deze regel van {{ amount }} uit de salarisronde verwijderen?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Deze salarisronde wacht op goedkeuring. De regels kunnen niet meer worden gewijzigd.",
+			"APPROVED": "Deze salarisronde is goedgekeurd. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"PROCESSING": "De betaling van deze salarisronde loopt. Markeer ze als betaald zodra de medewerkers hun geld hebben.",
+			"CANCELLED": "Deze salarisronde is geannuleerd. Ze telt niet mee in de betaalde totalen."
+		},
+		"TOAST": {
+			"CREATED": "Salarisronde aangemaakt",
+			"SAVED": "Salarisronde opgeslagen",
+			"LINE_SAVED": "Regel opgeslagen",
+			"LINE_REMOVED": "Regel verwijderd",
+			"SUBMIT": "Salarisronde ter goedkeuring ingediend",
+			"APPROVE": "Salarisronde goedgekeurd",
+			"PROCESS": "Salarisronde als betaald gemarkeerd",
+			"CANCEL": "Salarisronde geannuleerd"
+		},
+		"FILTERS": {
+			"ALL": "Alle",
+			"STARTS_FROM": "Periode begint vanaf",
+			"STARTS_UNTIL": "Periode begint tot en met",
+			"NO_MATCH": "Niets voldoet aan deze filters",
+			"CLEAR": "Filters wissen"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}",
+			"PREVIOUS": "Vorige pagina",
+			"NEXT": "Volgende pagina"
+		},
+		"STATE": {
+			"NOT_FOUND": "Deze salarisronde bestaat niet in de geselecteerde organisatie.",
+			"FORBIDDEN": "U hebt geen toestemming om deze pagina te bekijken.",
+			"ERROR": "Deze pagina kon niet worden geladen.",
+			"RETRY": "Opnieuw proberen"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "U hebt hier geen toestemming voor.",
+			"ACTION": "Dit kon niet worden opgeslagen."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Vul dit veld in.",
+			"END_BEFORE_START": "De periode kan niet eindigen voordat ze begint.",
+			"PAY_BEFORE_START": "De betaaldatum kan niet voor het begin van de periode liggen.",
+			"QUANTITY": "Voer een getal in met hoogstens vier decimalen, zonder scheidingsteken voor duizendtallen, bijvoorbeeld 7.5.",
+			"AMOUNT": "Voer een bedrag in met hoogstens twee decimalen, zonder minteken of scheidingsteken voor duizendtallen, bijvoorbeeld 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Medewerker",
@@ -5725,13 +6575,22 @@
 		"ADMINISTRATION_CONSOLE": "Beheerconsole",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Gebruiksrechten, activeringen en licentiesleutels",
 		"REPORT_BUILDER": "Rapportbouwer",
+		"MANUFACTURING": "Productie",
 		"MARKETPLACE": "Marktplaats",
 		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
 		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
+		"TIME-OFF_POLICIES": "Verlofbeleid",
+		"PERFORMANCE_REVIEWS": "Prestatiebeoordelingen",
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "HR en levenscyclus van medewerkers",
+		"ATTENDANCE": "Aanwezigheid",
+		"SHIFTS": "Diensten",
+		"PAYROLL": "Salarisadministratie",
+		"FIXED_ASSETS": "Vaste activa",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
 		"ADVANCED_ACCESS_CONTROL": "Geavanceerd toegangsbeheer",
+		"ACCOUNTING": "Boekhouding",
 		"MULTI-CURRENCY_PRICING": "Prijzen in meerdere valuta's",
 		"MULTI-REGION_PRICING": "Prijzen in meerdere regio's",
 		"MULTI-LOCATION_ALLOCATION": "Toewijzing over meerdere locaties",
@@ -5751,10 +6610,12 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Geplande uitbetalingen aan verkopers",
 		"ITEM_MASTER": "Artikelstam",
 		"PRICING_RULES": "Prijsregels",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Selfservice voor medewerkers in Ever Teams",
 		"RECORD_ACCESS_RULES": "Toegangsregels voor records",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Aanmelden via directory en provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Verzoeken over persoonsgegevens en bewaring",
 		"DOCUMENTS": "Documenten",
+		"DRIVE": "Drive",
 		"TIME_TRACKING_CONTROLS": "Instellingen voor tijdregistratie"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5905,6 +6766,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Rapportdefinities over elke dataset, rapportkaarten op dashboards, planningen en exports."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Stuklijsten, bewerkingen, routings en wat het maken van elk artikel kost."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Verkopers, aanbiedingen, commissies, uitbetalingen en afrekeningen."
 		},
@@ -5917,14 +6781,38 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummerreeksen, documentstroom, wijzigingssets, herhaling en bulkuitvoeringen voor zakelijke documenten."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldi met een mutatieoverzicht, toewijzing van beleid, opbouw, feestdagenkalenders, halve dagen en uren."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Aandachtsgebieden, beoordelingscriteria en -schalen, beoordelingssjablonen, beoordelingscycli, kalibratie en feedback."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "HR-dossiers, persoonsgegevens, groepen, goedkeurders en vaardigheden, gedateerde HR-gebeurtenissen, onboarding en uitdiensttreding."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "In- en uitchecken, aanwezigheidsdagen, uitzonderingen, werken op afstand, correcties en overwerk."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Dienstsjablonen en -patronen, het rooster, open diensten en ruilingen, werktijdregels en personeelsbehoefte."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Salarisrondes met inkomsten en inhoudingen per medewerker, de goedkeuring ervan en de betaalde totalen per valuta."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Het activaregister, afschrijvingen, verplaatsingen, reparaties, afstotingen, onderhoud en inventarisaties."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-imports die op de achtergrond draaien, met opties per verbinding, voortgang, problemen en een voorbeeld."
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Rolbundels, toegangsprofielen, veldregels, delen, gebruikerstypen, aanmeld- en sleutelbeleid en het auditlogboek."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Rekeningschema, fiscale kalender, grootboeken, analytische dimensies en openingssaldi van een organisatie."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Meer dan één valuta per kanaal: gebruik van wisselkoersen, valuta-overschrijvingen en valutaomrekening."
@@ -5983,6 +6871,9 @@
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Prijsregels, ketens van prijslijsten, prijscontroles en de offerte van een winkelmand op verkoop- en inkoopdocumenten."
 		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "De schermen voor tijd, aanwezigheid en verlof die medewerkers in Ever Teams gebruiken."
+		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regels over welke records van een type elke doelgroep leest en wijzigt, en gebruikersbeperkingen."
 		},
@@ -5994,6 +6885,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centrale plek voor bedrijfsdocumenten: uploads, wikipagina's, beoordeling en AI-kennis"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Drive voor de documentenhub: grote uploads, mappen delen, openbare links, bestandsversies, prullenbak en quota"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisatie-instellingen: tijd onder het project van de taak, de webtimer, activiteitsmeting"
@@ -6975,6 +7869,21 @@
 			"PLEASE_HOLD": "Even geduld aub...",
 			"SHUTTING_DOWN": "Applicatie wordt afgesloten",
 			"LOGOUT_IN_PROGRESS": "Uitloggen bezig"
+		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "Wat er wordt gemeten",
+			"DESCRIPTION": "De instellingen die de timer toepast voor screenshots, activiteitsniveau en inactiviteit",
+			"SCREENSHOTS": "Screenshots",
+			"SCREENSHOTS_OFF": "Worden niet gemaakt",
+			"SCREENSHOTS_EVERY": "Worden elke {{ minutes }} min gemaakt",
+			"SCREENSHOTS_RANDOM": "Worden op willekeurige momenten gemaakt, met hoogstens {{ minutes }} min ertussen",
+			"ACTIVITY_LEVEL": "Activiteitsniveau",
+			"ACTIVITY_LEVEL_ON": "Hoeveel van de tijd het toetsenbord of de muis wordt gebruikt, niet welke toetsen worden ingedrukt",
+			"ACTIVITY_LEVEL_OFF": "Wordt niet gemeten, het gebruik van toetsenbord en muis wordt niet geteld",
+			"INACTIVITY": "Inactiviteit",
+			"INACTIVITY_OFF": "Wordt niet gedetecteerd",
+			"INACTIVITY_ON": "Na {{ limit }} min zonder invoer vraagt de timer of er nog wordt gewerkt, en stopt als er binnen {{ proof }} min geen antwoord komt",
+			"INACTIVITY_REMOVED": "De inactieve tijd wordt van de bijgehouden tijd afgehaald"
 		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Systeemmachtigingen",
@@ -8760,10 +9669,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "Opmerkingen",
 			"CONTACT": "Contactgegevens",
+			"CRM_CONTRACT": "Contracten",
 			"CURRENCY": "Valuta",
 			"DAILY_PLAN": "Dagplannen",
 			"DASHBOARD": "Dashboards",
 			"DASHBOARD_WIDGET": "Widgets",
+			"DEAL": "Deals",
 			"DOCUMENT": "Documenten",
 			"EMPLOYEE": "Medewerkers",
 			"EMPLOYEE_APPOINTMENT": "Afspraken",
@@ -8807,10 +9718,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "Opmerking",
 			"CONTACT": "Contactgegevens",
+			"CRM_CONTRACT": "Contract",
 			"CURRENCY": "Valuta",
 			"DAILY_PLAN": "Dagplan",
 			"DASHBOARD": "Dashboard",
 			"DASHBOARD_WIDGET": "Widget",
+			"DEAL": "Deal",
 			"DOCUMENT": "Document",
 			"EMPLOYEE": "Medewerker",
 			"EMPLOYEE_APPOINTMENT": "Afspraak",
@@ -8861,6 +9774,714 @@
 		"ACCEPT_FAILED": "We konden uw acceptatie niet vastleggen. Probeer het opnieuw.",
 		"VERSION_1_2_0": {
 			"SUMMARY": "Ze noemen beveiligingsincidenten in de delen over garantie en aansprakelijkheid."
+		}
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "Beheer",
+		"LOADING": "Laden",
+		"NONE": "Geen",
+		"STATE": "Status",
+		"PROCESS": "Proces",
+		"STARTED": "Gestart",
+		"ERROR": "Fout",
+		"DETAILS": "Details",
+		"BY_YOU": "U",
+		"BY_OPERATOR": "Een andere beheerder",
+		"OVERVIEW": {
+			"TITLE": "Overzicht",
+			"HINT": "Het achtergrondwerk van deze installatie en de beheerpagina's die elders staan",
+			"OPERATOR_ONLY": "Achtergrondtaken, workers, wachtrijen en mislukte taken zijn alleen toegankelijk voor de beheerder van deze installatie",
+			"NO_ACCESS": "Niet toegankelijk voor u",
+			"NO_ANSWER": "Geen antwoord, open de pagina om het opnieuw te proberen",
+			"JOBS": "Totaal: {{total}}, met fouten: {{failing}}, gepauzeerd: {{paused}}",
+			"WORKERS": "Totaal: {{total}}, zonder signaal: {{lost}}",
+			"QUEUES": "Wachtrijen: {{total}}, wachtende taken: {{waiting}}, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
+			"QUEUES_PARTIAL": "Wachtrijen: {{total}}, niet geteld: {{uncounted}}, wachtende taken in de andere: {{waiting}}, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
+			"QUEUES_INLINE": "Geen wachtrijen in gebruik, openstaande gebeurtenissen en bezorgingen: {{pending}}, met fouten: {{failing}}",
+			"DEAD_LETTERS": "Wacht op een beslissing: {{total}}",
+			"RELATED": "Andere beheerpagina's"
+		},
+		"NOTICE": {
+			"OFF": "De beheerconsole staat niet aan",
+			"PERMISSION": "U hebt geen toestemming om deze pagina te bekijken",
+			"OPERATOR": "Alleen de beheerder van deze installatie kan deze pagina openen",
+			"OPERATOR_NOT_NAMED": "Deze installatie heeft meerdere tenants en noemt geen beheerder, dus niemand kan deze pagina openen. Vul de beheerders in bij EVER_OPERATOR_USER_IDS op de server.",
+			"NOT_FOUND": "Niet gevonden, mogelijk is het verwijderd",
+			"FAILED": "De server heeft niet geantwoord. Wat hieronder staat kan verouderd zijn."
+		},
+		"FILTERS": {
+			"LABEL": "Filters",
+			"ANY": "Alle",
+			"APPLY": "Toepassen",
+			"FROM": "Van",
+			"TO": "Tot en met",
+			"NO_MATCH": "Niets komt overeen met deze filters"
+		},
+		"PAGER": {
+			"LABEL": "Pagina's",
+			"RANGE": "{{from}}–{{to}} van {{total}}",
+			"PREVIOUS": "Vorige",
+			"NEXT": "Volgende"
+		},
+		"DIALOG": {
+			"REASON": "Reden",
+			"REASON_REQUIRED": "Geef een reden op",
+			"WORKING": "Bezig"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft deze taak intussen gewijzigd. Sluit dit venster en controleer de status.",
+			"ALREADY_RUNNING": "Deze taak loopt al, of er is al een uitvoering aangevraagd",
+			"ALREADY_HANDLED": "Al opnieuw uitgevoerd of verworpen",
+			"LETTER_NOT_FOUND": "Bestaat niet meer",
+			"QUEUE_UNAVAILABLE": "De wachtrij is nu niet bereikbaar, probeer het later opnieuw",
+			"NOT_SAVED": "De wijziging is niet doorgevoerd"
+		},
+		"JOBS": {
+			"TITLE": "Achtergrondtaken",
+			"HINT": "Alle geplande taken van deze installatie, met de laatste uitkomst en de laatste 14 dagen",
+			"SEARCH": "Naam of ID",
+			"PLUGIN": "Plug-in",
+			"COUNT": "{{shown}} van {{total}} taken",
+			"JOB": "Taak",
+			"SCHEDULE": "Schema",
+			"EVERY": "Elke {{interval}}",
+			"NO_SCHEDULE": "Geen schema",
+			"LAST_RUN": "Laatste uitvoering",
+			"LAST_DURATION": "Laatste duur",
+			"NEXT_RUN": "Volgende uitvoering",
+			"FAILED_14D": "Mislukt, 14 dagen",
+			"FAILED_OF_RUNS": "{{failed}} van {{runs}}",
+			"FAILURES_IN_A_ROW": "Fouten op rij",
+			"PAUSED": "Gepauzeerd",
+			"NEVER_RAN": "Nooit uitgevoerd",
+			"NOT_KNOWN": "Nog niet bekend",
+			"FILTER_FAILING": "Met fouten",
+			"RUN_REQUESTED": "Uitvoering aangevraagd",
+			"EMPTY": "Nog geen proces heeft een taak gemeld"
+		},
+		"JOB": {
+			"ALL_JOBS": "Alle achtergrondtaken",
+			"PAUSE": "Pauzeren",
+			"PAUSE_TITLE": "{{name}} pauzeren",
+			"PAUSE_MESSAGE": "De geplande uitvoeringen worden overgeslagen tot de taak wordt hervat. Een lopende uitvoering wordt afgemaakt.",
+			"RESUME": "Hervatten",
+			"RESUME_TITLE": "{{name}} hervatten",
+			"RESUME_MESSAGE": "De taak volgt weer het schema, vanaf het volgende geplande moment",
+			"RUN": "Nu uitvoeren",
+			"RUN_TITLE": "{{name}} nu uitvoeren",
+			"RUN_MESSAGE": "Het volgende vrije proces start één uitvoering, naast het schema",
+			"RUN_PAUSED_MESSAGE": "De taak is gepauzeerd. Er wordt toch één uitvoering gestart en de taak blijft gepauzeerd.",
+			"PAUSE_REASON": "Reden van de pauze",
+			"RESUME_REASON": "Reden van de laatste wijziging",
+			"PAUSED": "Taak gepauzeerd",
+			"RESUMED": "Taak hervat"
+		},
+		"RUNS": {
+			"TITLE": "Uitvoeringsgeschiedenis",
+			"TRIGGER": "Gestart door",
+			"ATTEMPT": "Poging",
+			"DURATION": "Duur",
+			"COUNTERS": "Tellers",
+			"EMPTY": "Er is geen uitvoering vastgelegd"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "Loopt",
+			"SUCCEEDED": "Geslaagd",
+			"FAILED": "Mislukt",
+			"CANCELLED": "Geannuleerd",
+			"SKIPPED_OVERLAP": "Overgeslagen, loopt nog",
+			"SKIPPED_PAUSED": "Overgeslagen, gepauzeerd"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "Schema",
+			"MANUAL": "Beheerder",
+			"RETRY": "Nieuwe poging",
+			"FAN_OUT": "Bovenliggende uitvoering"
+		},
+		"CHART": {
+			"TITLE": "Uitvoeringen van de laatste 14 dagen",
+			"EMPTY": "Geen uitvoering in de laatste 14 dagen",
+			"SUMMARY": "Uitvoeringen in deze periode: {{succeeded}} geslaagd, {{failed}} mislukt, {{other}} overig. De tabel hieronder geeft de cijfers.",
+			"SUCCEEDED": "Geslaagd",
+			"FAILED": "Mislukt",
+			"OTHER": "Overig",
+			"DURATION": "Gemiddelde duur",
+			"PARTIAL": "Deze taak loopt vaak, daarom begint de grafiek op {{since}}",
+			"SHOW_TABLE": "Als tabel tonen",
+			"HIDE_TABLE": "Tabel verbergen",
+			"DAY": "Dag",
+			"HOUR": "Uur"
+		},
+		"WORKERS": {
+			"TITLE": "Workers",
+			"HINT": "De processen van deze installatie die zich melden, met de taken en wachtrijen die elk bedient",
+			"KIND_API": "API",
+			"KIND_WORKER": "Worker",
+			"REPORTING": "Meldt zich",
+			"LOST": "Meldt zich niet",
+			"LAST_SEEN": "Laatst gezien {{ago}}",
+			"RELEASE": "Versie",
+			"SERVES_JOBS": "Taken",
+			"SERVES_QUEUES": "Wachtrijen",
+			"JOB_COUNT": "Taken: {{total}}",
+			"JOB_RUNNING": "loopt",
+			"JOB_DISABLED": "uitgeschakeld",
+			"EMPTY": "Nog geen proces heeft zich gemeld"
+		},
+		"QUEUES": {
+			"TITLE": "Wachtrijen",
+			"HINT": "Wat in elke wachtrij wacht, loopt en mislukt is, en wat daarbuiten wacht",
+			"READ_AT": "Geteld op {{time}}",
+			"INLINE": "Deze installatie gebruikt geen wachtrijen: elk proces doet zijn achtergrondwerk zelf",
+			"EMPTY": "Geen proces bedient een wachtrij",
+			"QUEUE": "Wachtrij",
+			"WAITING": "Wachtend",
+			"ACTIVE": "Actief",
+			"DELAYED": "Uitgesteld",
+			"FAILED": "Mislukt",
+			"COMPLETED": "Voltooid",
+			"OLDEST_WAITING": "Oudste wachtende",
+			"PER_MINUTE": "Per minuut",
+			"SERVED_BY": "Bediend door",
+			"SERVED_BY_NONE": "Geen proces",
+			"NOT_VISIBLE": "Bediend door een ander proces, hier niet geteld",
+			"UNREACHABLE": "De opslag van de wachtrijen heeft niet geantwoord",
+			"OUTBOX": "Te verwerken gebeurtenissen",
+			"OUTBOX_HINT": "Gebeurtenissen die een ontvanger nog niet heeft verwerkt",
+			"CONSUMER": "Ontvanger",
+			"WEBHOOKS": "Webhookbezorgingen",
+			"WEBHOOKS_HINT": "Bezorgingen die hun eindpunt nog niet hebben bereikt",
+			"SUBSCRIPTION": "Abonnement",
+			"PENDING": "Openstaand",
+			"FAILING": "Met fouten",
+			"OLDEST": "Oudste",
+			"ALL_EVENTS": "Alle gebeurtenissen, elk één keer geteld",
+			"ALL_SUBSCRIPTIONS": "Alle abonnementen, met of zonder fouten",
+			"CONSUMERS_LISTED": "Getoond worden de ontvangers met de grootste achterstand, hooguit {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "Getoond worden de abonnementen met fouten, hooguit {{limit}}",
+			"NOTHING_PENDING": "Er staat niets open"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "Mislukte taken",
+			"HINT": "Taken waarvan alle pogingen op zijn: voer er een opnieuw uit, of verwerp deze met een reden",
+			"FAILED_AT": "Mislukt op",
+			"ATTEMPTS": "Pogingen",
+			"SIZE": "Grootte van de gegevens",
+			"SELECT": "Selecteren",
+			"SELECT_ALL": "Alles selecteren",
+			"SELECT_ONE": "{{name}} selecteren",
+			"SELECTED": "Geselecteerd: {{total}}",
+			"REPLAY": "Opnieuw uitvoeren",
+			"REPLAY_TITLE": "Mislukte taken opnieuw uitvoeren: {{total}}",
+			"REPLAY_MESSAGE": "Elke taak gaat één keer terug naar de wachtrij en loopt opnieuw met dezelfde gegevens",
+			"REPLAYED_COUNT": "Opnieuw uitgevoerd: {{total}}",
+			"REPLAYED_AT": "Opnieuw uitgevoerd op {{time}}",
+			"DISCARD": "Verwerpen",
+			"DISCARD_TITLE": "Mislukte taken verwerpen: {{total}}",
+			"DISCARD_MESSAGE": "Ze worden niet meer uitgevoerd. Ze blijven als verworpen in deze lijst staan, met uw reden.",
+			"DISCARDED_COUNT": "Verworpen: {{total}}",
+			"DISCARDED_AT": "Verworpen op {{time}}",
+			"PAYLOAD": "Gegevens van de taak ({{size}})",
+			"NO_PAYLOAD": "Deze taak had geen gegevens",
+			"METADATA": "Details van de fout",
+			"EMPTY": "Geen mislukte taak wacht op een beslissing"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "Nieuw",
+			"REPLAYED": "Opnieuw uitgevoerd",
+			"DISCARDED": "Verworpen"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "Retouren",
+		"LOADING": "Laden",
+		"LIST": {
+			"EMPTY": "Nog geen retouren. Een retour verschijnt hier wanneer een klant goederen wil terugsturen.",
+			"PROGRESS": "{{ received }} van {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Status",
+			"ANY": "Elke status",
+			"NO_MATCH": "Niets met deze status"
+		},
+		"PAGER": {
+			"LABEL": "Pagina’s",
+			"RANGE": "{{ from }}–{{ to }} van {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Open",
+			"REQUESTED": "Aangevraagd",
+			"APPROVED": "Goedgekeurd",
+			"PARTIALLY_RECEIVED": "Deels ontvangen",
+			"RECEIVED": "Ontvangen",
+			"CLOSED": "Afgesloten",
+			"REJECTED": "Afgewezen",
+			"CANCELED": "Geannuleerd"
+		},
+		"FIELDS": {
+			"RETURN": "Retour",
+			"CLAIM": "Klacht",
+			"EXCHANGE": "Ruil",
+			"STATE": "Status",
+			"ORDER": "Bestelling",
+			"CUSTOMER": "Klant",
+			"REASON": "Reden",
+			"RECEIVED": "Ontvangen",
+			"REFUND": "Terugbetaling",
+			"LOCATION": "Locatie",
+			"EXPLANATION": "Toelichting",
+			"NOTE": "Notitie",
+			"REQUESTED_ON": "Aangevraagd op",
+			"APPROVED_ON": "Goedgekeurd op",
+			"RECEIVED_ON": "Ontvangen op",
+			"CANCELED_ON": "Geannuleerd op",
+			"CLOSED_ON": "Afgesloten op",
+			"CREATED_ON": "Aangemaakt op",
+			"ITEM": "Artikel",
+			"ASKED_BACK": "Komt terug",
+			"RECEIVED_SOUND": "Heel aangekomen",
+			"RECEIVED_DAMAGED": "Beschadigd aangekomen",
+			"OUTSTANDING": "Nog verwacht",
+			"PROBLEM": "Probleem",
+			"ASKS_FOR": "Vraagt om",
+			"QUANTITY": "Aantal",
+			"UNIT_PRICE": "Prijs per stuk",
+			"GOING_OUT": "Gaat uit",
+			"COMING_BACK": "Komt terug met",
+			"DIFFERENCE": "Prijsverschil",
+			"BACKORDER": "Als niet op voorraad",
+			"CODE": "Code",
+			"ACTIONS": "Acties"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Goedkeuren",
+				"TITLE": "{{ number }} goedkeuren"
+			},
+			"REJECT": {
+				"BUTTON": "Afwijzen",
+				"TITLE": "{{ number }} afwijzen"
+			},
+			"CANCEL": {
+				"BUTTON": "Annuleren",
+				"TITLE": "{{ number }} annuleren",
+				"CONFIRM": "Ja, annuleren"
+			},
+			"CLOSE": {
+				"BUTTON": "Afsluiten",
+				"TITLE": "{{ number }} afsluiten"
+			},
+			"RECEIVE": {
+				"BUTTON": "Goederen ontvangen",
+				"TITLE": "Goederen van {{ number }} ontvangen"
+			},
+			"REFUND": {
+				"BUTTON": "Terugbetalen",
+				"TITLE": "{{ number }} terugbetalen"
+			},
+			"SHIPPING": {
+				"BUTTON": "Retourzending maken",
+				"TITLE": "Retourzending voor {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Alle retouren",
+			"ITEMS": "Artikelen",
+			"ITEM_NUMBER": "Artikel {{ number }}",
+			"OPEN_CLAIM": "Klacht openen",
+			"OPEN_EXCHANGE": "Ruil openen",
+			"TRACKING": "Trackingnummer: {{ number }}.",
+			"LABEL": "Verzendlabel openen",
+			"APPROVE": {
+				"MESSAGE": "De klant mag de goederen terugsturen en u kunt ze hier ontvangen.",
+				"DONE": "De retour is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De goederen worden niet teruggenomen. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De retour is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De goederen worden niet meer verwacht. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De retour is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "Alles is teruggekomen. Terugbetalen kan ook na het afsluiten nog.",
+				"MESSAGE_SHORT": "Niet alles is teruggekomen (ontbreekt: {{ missing }}). Na het afsluiten kan er niets meer worden ontvangen. Terugbetalen kan nog wel.",
+				"DONE": "De retour is afgesloten."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Tel wat er is aangekomen en kies wat ermee gebeurt.",
+				"DONE": "De goederen zijn ontvangen."
+			},
+			"REFUND": {
+				"MESSAGE": "De klant krijgt dit bedrag terug. Het komt bij de terugbetaling van de retour, nu {{ recorded }}.",
+				"DONE": "De terugbetaling is vastgelegd."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Hiermee maakt u de zending die de goederen naar u terugbrengt.",
+				"DONE": "De retourzending is gemaakt."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Bedrag",
+			"AMOUNT_REQUIRED": "Voer een bedrag boven nul in, zonder scheidingstekens voor duizendtallen",
+			"NOTE": "Notitie (optioneel)",
+			"REASON": "Reden",
+			"REASON_OPTIONAL": "Reden (optioneel)",
+			"REASON_REQUIRED": "Voer een reden in",
+			"REPLACES": "Dit vervangt wat er nu staat: {{ text }}",
+			"REPEATS": "Opnieuw proberen is hier veilig, want hetzelfde verzoek wordt verstuurd. Wilt u iets wijzigen, ga dan terug en controleer eerst.",
+			"ENDED": "Vanaf hier wordt niets meer verstuurd. Ga terug om opnieuw te beginnen.",
+			"BACK": "Terug",
+			"WORKING": "Opslaan…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Nog verwacht: {{ quantity }}",
+			"QUANTITY": "Aangekomen",
+			"GOODS": "Wat ermee gebeurt",
+			"TOO_MANY": "Er kunnen hoogstens {{ quantity }} worden ontvangen",
+			"NOT_A_QUANTITY": "Voer een aantal in, bijvoorbeeld 2",
+			"THOUSANDS": "Voer het aantal in zonder scheidingstekens voor duizendtallen",
+			"MIXED_HINT": "Is maar een deel van een artikel beschadigd, ontvang dan eerst de hele en in een tweede stap de beschadigde.",
+			"CHOOSE_LOCATION": "Kies een locatie",
+			"LOCATION_REQUIRED": "Kies waar de goederen zijn aangekomen",
+			"NO_LOCATION": "De retour noemt geen locatie en er is er geen die u kunt kiezen. Vraag het aan iemand die de voorraad beheert.",
+			"OWN_LOCATION": "Gaat naar de eigen locatie: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Gaat naar een eigen locatie",
+			"NOTHING_ARRIVED": "Voer minstens één aangekomen artikel in",
+			"ALL_RECEIVED": "Er wordt niets meer verwacht.",
+			"OUTCOME": {
+				"STOCK": "Terug op voorraad",
+				"WRITE_OFF": "Afschrijven",
+				"DAMAGED": "Beschadigd"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Verzendoptie",
+			"CHOOSE_OPTION": "Kies een optie",
+			"TO": "Gaat terug naar",
+			"TRACKING": "Trackingnummer (optioneel)"
+		},
+		"CLAIMS": {
+			"TITLE": "Klachten",
+			"ALL_CLAIMS": "Alle klachten",
+			"EMPTY": "Nog geen klachten. Een klacht verschijnt hier wanneer een klant een probleem met een bestelling meldt.",
+			"REPLACEMENT": "Als vervanging verstuurd",
+			"REFUND_UNFINISHED": "De terugbetaling is gestart maar niet bevestigd. Afronden betaalt niet dubbel.",
+			"FINISH_REFUND": "Terugbetaling afronden",
+			"CHECK_REFUND": "Voor deze klacht is een terugbetaling gestart maar niet bevestigd. Controleer of het geld is terugbetaald voordat u verdergaat. Dit kan niet ongedaan worden gemaakt.",
+			"TYPE": {
+				"REFUND": "Geld terug",
+				"REPLACE": "Vervanging"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Ontbrekend artikel",
+				"WRONG_ITEM": "Verkeerd artikel",
+				"PRODUCTION_FAILURE": "Productiefout",
+				"DAMAGED": "Beschadigd",
+				"OTHER": "Anders"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "De klant krijgt dit bedrag terug en de klacht wordt afgesloten.",
+				"DONE": "De klacht is goedgekeurd en de terugbetaling is vastgelegd."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "De klant krijgt een vervanging. Sluit de klacht af zodra die is verstuurd.",
+				"DONE": "De klacht is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De klant krijgt niets voor deze klacht. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De klacht is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De klacht wordt ingetrokken. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De klacht is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "De vervanging is verstuurd en er hoeft niets meer te gebeuren.",
+				"DONE": "De klacht is afgesloten."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Ruilingen",
+			"ALL_EXCHANGES": "Alle ruilingen",
+			"EMPTY": "Nog geen ruilingen. Een ruil verschijnt hier wanneer een klant goederen voor andere ruilt.",
+			"GOODS_OUT": "Goederen die uitgaan",
+			"NO_GOODS_OUT": "Nog geen goederen vermeld",
+			"NEEDS_ITEMS": "Goedkeuren kan zodra de uitgaande goederen zijn vermeld.",
+			"NEEDS_RETURN": "Goedkeuren kan zodra de ruil is gekoppeld aan de retour die de goederen terugbrengt.",
+			"BACKORDER_YES": "Later versturen",
+			"BACKORDER_NO": "Niet op wachten",
+			"DIFFERENCE": {
+				"UNKNOWN": "Bekend na goedkeuring",
+				"NONE": "Geen",
+				"PAYS": "Klant betaalt {{ amount }}",
+				"GETS_BACK": "Klant krijgt {{ amount }} terug"
+			},
+			"APPROVE": {
+				"MESSAGE": "Hiermee wordt het prijsverschil berekend. Het innen of terugbetalen is een aparte stap.",
+				"DONE": "De ruil is goedgekeurd."
+			},
+			"REJECT": {
+				"MESSAGE": "De goederen worden niet geruild. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De ruil is afgewezen."
+			},
+			"CANCEL": {
+				"MESSAGE": "De ruil wordt ingetrokken. Dit kan niet ongedaan worden gemaakt.",
+				"DONE": "De ruil is geannuleerd."
+			},
+			"CLOSE": {
+				"MESSAGE": "De goederen zijn terug, de nieuwe zijn verstuurd en er hoeft niets meer te gebeuren.",
+				"DONE": "De ruil is afgesloten."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Retourredenen",
+			"HINT": "De redenen waaronder een retour kan worden vastgelegd. Een inactieve reden blijft staan op de retouren die hem al noemen.",
+			"ADD": "Reden toevoegen",
+			"EMPTY": "Nog geen redenen. Begin met de redenen die klanten het vaakst geven.",
+			"OFFERED": "Actief",
+			"NOT_OFFERED": "Inactief",
+			"EDIT_ONE": "{{ label }} bewerken",
+			"ACTIVATE_ONE": "{{ label }} activeren",
+			"DEACTIVATE_ONE": "{{ label }} deactiveren",
+			"ACTIVATED": "{{ label }}: nu actief.",
+			"DEACTIVATED": "{{ label }}: nu inactief.",
+			"ADDED": "{{ label }}: toegevoegd.",
+			"SAVED": "{{ label }}: opgeslagen.",
+			"DIALOG_ADD": "Retourreden toevoegen",
+			"DIALOG_EDIT": "Retourreden bewerken",
+			"LABEL": "Naam",
+			"LABEL_REQUIRED": "Voer een naam in",
+			"CODE_REQUIRED": "Voer een code in",
+			"CODE_HINT": "Rapporten groeperen retouren op deze code. Hij kan later niet worden gewijzigd.",
+			"PARENT": "Onderdeel van",
+			"NO_PARENT": "Geen andere reden",
+			"DESCRIPTION": "Beschrijving (optioneel)"
+		},
+		"NOTICE": {
+			"OFF": "Retouren zijn hier uitgeschakeld. Een beheerder kan ze inschakelen bij Functies in de instellingen.",
+			"PERMISSION": "U hebt geen toegang tot deze pagina. Vraag een beheerder erom.",
+			"NOT_FOUND": "Dit item bestaat niet in de gekozen organisatie.",
+			"FAILED": "Het laden is niet gelukt."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Iemand heeft deze retour intussen gewijzigd. De pagina toont nu de laatste stand. Controleer die en probeer het opnieuw.",
+			"IN_PROGRESS": "Deze wijziging wordt nog uitgevoerd. Wacht even en probeer het opnieuw.",
+			"REFUND_PERMISSION": "U mag geen terugbetalingen doen. Vraag een beheerder om die bevoegdheid.",
+			"REFUND_UNAVAILABLE": "Betalingen zijn hier niet ingesteld, dus er is geen geld terugbetaald.",
+			"SHIPPING_UNAVAILABLE": "Verzending is hier niet ingesteld, dus er is geen zending gemaakt.",
+			"STOCK_UNAVAILABLE": "De voorraad is hier niet ingesteld, dus de goederen zijn niet ontvangen.",
+			"NOT_SAVED": "De wijziging is niet doorgevoerd.",
+			"UNCERTAIN": "Er ging iets mis, dus de wijziging is misschien wel, misschien niet doorgevoerd. Ga terug en controleer het voordat u het opnieuw probeert.",
+			"NO_ANSWER": "Er kwam geen antwoord, dus de wijziging is misschien wel, misschien niet doorgevoerd. Controleer het voordat u het opnieuw probeert."
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "Belastingcategorieën",
+			"RATES": "Belastingtarieven",
+			"REGIMES": "Belastingregimes",
+			"TEST_BENCH": "Belasting testen"
+		},
+		"COMMON": {
+			"NAME": "Naam",
+			"CODE": "Code",
+			"DESCRIPTION": "Beschrijving",
+			"CATEGORY": "Belastingcategorie",
+			"CURRENCY": "Valuta",
+			"PRIORITY": "Prioriteit",
+			"ACTIONS": "Acties",
+			"SEARCH": "Zoeken",
+			"SHOW_DELETED": "Verwijderde tonen",
+			"IS_DELETED": "Verwijderd",
+			"NO_MATCH": "Niets gevonden",
+			"CLEAR": "Wissen",
+			"LOADING": "Laden",
+			"SAVE": "Opslaan",
+			"SAVED": "Opgeslagen",
+			"CANCEL": "Annuleren",
+			"CLOSE": "Sluiten",
+			"EDIT": "Bewerken",
+			"VIEW": "Bekijken",
+			"DELETE": "Verwijderen",
+			"DELETED": "Verwijderd. U kunt dit vanuit deze lijst herstellen",
+			"CONFIRM_DELETE": "Verwijderen?",
+			"KEEP": "Behouden",
+			"RECOVER": "Herstellen",
+			"RECOVERED": "Hersteld",
+			"RETRY": "Opnieuw proberen",
+			"UNAVAILABLE": "Belasting staat uit voor deze organisatie",
+			"FORBIDDEN": "U hebt geen toestemming om deze pagina te bekijken",
+			"LOAD_FAILED": "De belastinginstellingen konden niet worden geladen",
+			"SAVE_FAILED": "De wijziging kon niet worden opgeslagen"
+		},
+		"ZONE": {
+			"TITLE": "Waar het geldt",
+			"COUNTRY": "Land",
+			"NOT_SET": "Niet ingesteld",
+			"ANY_COUNTRY": "Elk land",
+			"PROVINCE": "Staat of provincie",
+			"PROVINCE_HINT": "De code, bijvoorbeeld QC",
+			"POSTAL_PATTERN": "Postcodepatroon",
+			"POSTAL_PATTERN_HINT": "Een reguliere expressie voor de hele postcode, bijvoorbeeld 10[0-9]{3}",
+			"REGION": "Beperkt tot één regio"
+		},
+		"PERIOD": {
+			"TITLE": "Wanneer het geldt",
+			"STARTS": "Eerste dag",
+			"ENDS": "Einddag",
+			"HINT": "De einddag telt niet mee. Dagen wisselen om middernacht UTC",
+			"ALWAYS": "Altijd",
+			"FROM": "Vanaf {{ date }}",
+			"BEFORE": "Vóór {{ date }}"
+		},
+		"DIRECTION": {
+			"LABEL": "Gebruikt voor",
+			"SALE": "Verkopen",
+			"PURCHASE": "Inkopen",
+			"BOTH": "Verkopen en inkopen"
+		},
+		"CATEGORIES": {
+			"TITLE": "Belastingcategorieën",
+			"SUBTITLE": "Hoe wordt belast wat u verkoopt en inkoopt",
+			"NEW": "Nieuwe categorie",
+			"EDIT_TITLE": "Belastingcategorie",
+			"CODE_HINT": "Uniek in de organisatie, bijvoorbeeld STANDARD",
+			"DEFAULT": "Standaardcategorie",
+			"DEFAULT_HINT": "Voor artikelen en klanten zonder categorie. Deze vervangt de huidige standaard",
+			"EMPTY": "Nog geen belastingcategorieën",
+			"EMPTY_HINT": "Maak er een voor elke soort belasting, zoals normaal, verlaagd en nul, en voeg daarna de tarieven toe"
+		},
+		"RATES": {
+			"TITLE": "Belastingtarieven",
+			"SUBTITLE": "Hoeveel belasting wordt gerekend, waar en vanaf wanneer",
+			"NEW": "Nieuw tarief",
+			"EDIT_TITLE": "Belastingtarief",
+			"RATE": "Tarief",
+			"AMOUNT_TYPE": "Berekend als",
+			"PERCENTAGE": "Percentage",
+			"FIXED": "Vast bedrag",
+			"PERCENT": "Tarief (%)",
+			"CODE_HINT": "Wordt op de belastingregels gezet, bijvoorbeeld CA-QC-QST",
+			"INCLUSION": "Prijzen",
+			"INCLUSION_REGION": "Zoals de regio bepaalt",
+			"INCLUSION_INCLUDED": "Inclusief deze belasting",
+			"INCLUSION_EXCLUDED": "Exclusief deze belasting",
+			"PRIORITY_HINT": "Tarieven voor dezelfde plaats gelden samen, het hoogste getal eerst. Samengestelde tarieven komen na de andere, het laagste getal eerst",
+			"DEFAULT": "Standaardtarief, gebruikt als geen tarief beter bij de bestemming past",
+			"IS_DEFAULT": "Standaard",
+			"COMPOUND": "Samengesteld, berekend over het bedrag plus de belastingen ervoor",
+			"IS_COMPOUND": "Samengesteld",
+			"LIMITED_TO": "Alleen in {{ regimes }}",
+			"NO_PLACE": "Nog nergens",
+			"UNREACHABLE": "Zo geldt dit tarief nooit. Kies een land, voeg de provincie toe als u een postcodepatroon gebruikt, of maak er het standaardtarief van",
+			"EMPTY": "Nog geen belastingtarieven",
+			"EMPTY_HINT": "Maak eerst de belastingcategorieën en daarna de tarieven per categorie"
+		},
+		"PARTS": {
+			"TITLE": "Delen",
+			"NONE": "Zonder delen is het hele tarief één belastingregel",
+			"IDLE_SHARE": "In een vast tarief rekent een belastingregel die een aandeel in het tarief is niets. Geef die een vast bedrag per eenheid",
+			"PART": "Deel {{ number }}",
+			"ADD": "Deel toevoegen",
+			"REMOVE": "Weghalen",
+			"MOVE_UP": "Omhoog",
+			"MOVE_DOWN": "Omlaag",
+			"TYPE": "Soort",
+			"TYPE_TAX": "Belastingregel",
+			"TYPE_BASE": "Alleen belastbare grondslag",
+			"SHARE": "Aandeel in het tarief (%)",
+			"BASE": "Belast deel van het bedrag (%)",
+			"AMOUNT_TYPE": "Berekening",
+			"SHARE_OF_RATE": "Aandeel in het tarief",
+			"AMOUNT_PER_UNIT": "Vast bedrag per eenheid",
+			"FIXED_AMOUNT": "Bedrag per eenheid",
+			"LABEL": "Tekst op de belastingregel",
+			"POSTING_KEY": "Boekingssleutel",
+			"TOTALS": "De aandelen zijn samen {{ positive }}%",
+			"TOTALS_SIGNED": "De aandelen zijn samen {{ positive }}% en {{ negative }}%"
+		},
+		"REGIMES": {
+			"TITLE": "Belastingregimes",
+			"SUBTITLE": "Tarieven voor bepaalde klanten of bestemmingen, naast de algemene",
+			"NEW": "Nieuw regime",
+			"EDIT_TITLE": "Belastingregime",
+			"CODE_HINT": "Uniek in de organisatie, bijvoorbeeld EXPORT",
+			"PRIORITY_HINT": "Beslist tussen regimes voor dezelfde plaats, het hoogste getal wint",
+			"RATES": "Tarieven",
+			"RATES_HINT": "Tarieven die in geen enkel regime zitten, tellen ook mee voor documenten in dit regime",
+			"CONFIRM_DELETE": "Verwijderen? Tarieven die alleen in dit regime zitten, gelden dan voor geen enkel document meer",
+			"NARROWED": "Deze tarieven zitten nu in geen enkel regime. Na het opslaan gelden ze alleen nog voor documenten van hun regimes: {{ rates }}",
+			"REQUIRES_REGISTRATION": "Alleen voor klanten en leveranciers met een belastingnummer",
+			"REGISTERED_ONLY": "Met een belastingnummer",
+			"ASSIGNED_ONLY": "Alleen waar toegewezen",
+			"UNREACHABLE": "Geen bestemming leidt naar dit regime. Het geldt alleen voor klanten en leveranciers aan wie het is toegewezen",
+			"EMPTY": "Nog geen belastingregimes",
+			"EMPTY_HINT": "Zonder regimes gebruikt elk document de algemene tarieven"
+		},
+		"TEST_BENCH": {
+			"TITLE": "Belasting testen",
+			"SUBTITLE": "Hoe een verkoop of inkoop met de huidige instellingen zou worden belast. Er wordt niets opgeslagen",
+			"DOCUMENT": "Document",
+			"DEFAULT_CATEGORY": "Standaardcategorie",
+			"SIDE": "Soort document",
+			"SALE": "Verkoop",
+			"PURCHASE": "Inkoop",
+			"AMOUNT": "Bedrag",
+			"QUANTITY": "Aantal",
+			"QUANTITY_HINT": "Voor vaste bedragen per eenheid",
+			"DATE": "Datum",
+			"DATE_HINT": "Nu, als dit leeg is",
+			"PARTY": "Klant of leverancier",
+			"POSTAL_CODE": "Postcode",
+			"REGIME": "Belastingregime",
+			"REGIME_BY_DESTINATION": "Gekozen op basis van de bestemming",
+			"REGISTERED": "Heeft een belastingnummer",
+			"PRICES_INCLUDE_TAX": "Prijzen in deze regio zijn inclusief belasting",
+			"ASK": "Berekenen",
+			"NO_ANSWER": "Er kwam geen antwoord. Probeer het opnieuw",
+			"NO_REGIME": "Er geldt geen regime, dus alleen de algemene tarieven worden gebruikt",
+			"CALCULATION": "Berekening",
+			"CALCULATION_NOTE": "Kiest uit de tarieven van het regime hierboven, als dat er is, en de algemene tarieven",
+			"NET": "Netto",
+			"TAX": "Belasting",
+			"GROSS": "Totaal",
+			"TAX_LINE": "Belastingregel",
+			"TAXED_AMOUNT": "Belast bedrag",
+			"GENERAL_RATES": "Algemene tarieven",
+			"GENERAL_RATES_NOTE": "Deze lijst houdt geen rekening met het regime: tarieven die bij een regime horen, ontbreken. De berekening hierboven houdt er wel rekening mee",
+			"MATCHED_BY": "Gevonden op"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "Land, provincie en postcode",
+			"COUNTRY_PROVINCE": "Land en provincie",
+			"COUNTRY": "Land",
+			"REGION": "Regio",
+			"DEFAULT": "Standaardtarief",
+			"PARTY_OVERRIDE": "Rechtstreeks gekozen"
+		},
+		"ERRORS": {
+			"REQUIRED": "Vul dit veld in",
+			"NOT_ALLOWED": "U hebt hiervoor geen toestemming",
+			"HALF_SAVED": "Slechts een deel van de wijziging is opgeslagen. Controleer de velden en sla opnieuw op",
+			"CHECK_FIELDS": "Controleer de gemarkeerde velden",
+			"PRIORITY": "Voer een geheel getal in, 0 of hoger",
+			"WINDOW": "De einddag moet na de eerste dag liggen",
+			"PATTERN": "Dit patroon is niet geldig",
+			"PERCENT": "Voer 0 of meer in, met hoogstens 4 decimalen",
+			"SHARE": "Voer een aandeel in dat niet 0 is, met hoogstens 6 decimalen",
+			"BASE": "Voer meer dan 0 in, met hoogstens 4 decimalen",
+			"FIXED_AMOUNT": "Voer een bedrag in met hoogstens 6 decimalen",
+			"CURRENCY": "Kies een valuta",
+			"QUANTITY": "Voer meer dan 0 in",
+			"PARTS": "Controleer de gemarkeerde delen",
+			"POSITIVE_SHARES": "De positieve aandelen van de belastingregels moeten samen 100% zijn",
+			"NEGATIVE_SHARES": "De negatieve aandelen van de belastingregels moeten samen -100% zijn",
+			"FIXED_PART": "Een vast tarief heeft minstens één deel met een vast bedrag nodig",
+			"REGIME_RATES": "Kies minstens één tarief",
+			"CODE_TAKEN": "Een ander item gebruikt deze code al. Wijzig dat eerst en herstel daarna dit item",
+			"DEFAULT_TAKEN": "Een andere categorie is nu de standaard. Zet dat daar eerst uit en herstel daarna deze"
 		}
 	}
 }

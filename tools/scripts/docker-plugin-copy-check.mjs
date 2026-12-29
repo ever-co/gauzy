@@ -15,11 +15,16 @@
  * stage that copies `apps/<app>/package.json`). That includes the plugins those plugins depend on, at any depth:
  * `@gauzy/plugin-chat` came to need `@gauzy/plugin-search`, which the worker image did not copy (develop `4494d2f`).
  *
+ * It also finds a line that no longer belongs to the `RUN` above it. A plugin has a copy command in one long `RUN` too,
+ * and a command added after its last line, without `&& \` on the line before, is read as an instruction of its own:
+ *
+ *   dockerfile parse error on line 602: unknown instruction: if
+ *
  * Usage:
  *   node tools/scripts/docker-plugin-copy-check.mjs [repoRoot]
  *   node tools/scripts/docker-plugin-copy-check.mjs --self-test
  *
- * Exits 0 when every dependency is copied, 1 otherwise.
+ * Exits 0 when every dependency is copied and every line is part of a Dockerfile instruction, 1 otherwise.
  */
 'use strict';
 
@@ -31,6 +36,15 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT =
 	process.argv[2] && !process.argv[2].startsWith('--') ? resolve(process.argv[2]) : resolve(HERE, '..', '..');
 const APPS = ['api', 'worker'];
+
+// cspell:ignore ONBUILD STOPSIGNAL
+/** Every instruction a Dockerfile may hold. */
+const DOCKER_INSTRUCTIONS = new Set(
+	(
+		'ADD ARG CMD COPY ENTRYPOINT ENV EXPOSE FROM HEALTHCHECK LABEL MAINTAINER ONBUILD RUN SHELL STOPSIGNAL USER ' +
+		'VOLUME WORKDIR'
+	).split(' ')
+);
 
 /** `{ packageName: dir }` of every package under packages/plugins. */
 function pluginDirs() {
@@ -82,15 +96,15 @@ function stages(text) {
 }
 
 /**
- * A stage's instructions, one string each. A line ending in `\` continues on the next one, and comment lines,
- * inside a continuation too, are dropped, as Docker does.
+ * A stage's instructions, one string each. A line ending in `\` continues on the next one, and comment lines and
+ * empty ones, inside a continuation too, are dropped, as Docker does.
  */
 function instructions(stage) {
 	const out = [];
 	let current = '';
 	for (const raw of stage.split(/\r?\n/)) {
 		const line = raw.trim();
-		if (line.startsWith('#')) continue;
+		if (line === '' || line.startsWith('#')) continue;
 		const continued = line.endsWith('\\');
 		const part = continued ? line.slice(0, -1).trim() : line;
 		current = current ? `${current} ${part}` : part;
@@ -129,6 +143,16 @@ export function copiedSources(stage) {
 		for (const src of paths.slice(0, -1)) out.add(src.replace(/^\.\//, ''));
 	}
 	return out;
+}
+
+/** Problems for each instruction Docker does not know, such as a shell command cut off from the `RUN` above it. */
+export function unknownInstructions(dockerfileText, label) {
+	return instructions(dockerfileText)
+		.filter((instruction) => !DOCKER_INSTRUCTIONS.has(instruction.split(/\s/, 1)[0].toUpperCase()))
+		.map(
+			(instruction) =>
+				`${label}: not a Dockerfile instruction; is \`&& \\\` missing on the line before it?\n    ${instruction}`
+		);
 }
 
 /**
@@ -236,8 +260,23 @@ function selfTest() {
 		failed++;
 		console.error(`self-test FAILED: a copied plugin's dependency: ${copiedOnly.problems.length} problem(s)`);
 	}
+	// a command after the last line of a RUN is cut off from it, unless that line continues
+	const copies = (end) => `FROM node\nRUN cp -r /mnt/a ./a${end}\n    if [ -d /mnt/b ]; then cp -r /mnt/b ./b; fi\n`;
+	const commands = [
+		['a command cut off from its RUN', copies(''), 1],
+		['a command its RUN continues to', copies(' && \\'), 0],
+		['a RUN continued over a comment and an empty line', copies(' && \\\n# a comment\n'), 0],
+		['an instruction in lower case', 'from node\nrun true\n', 0]
+	];
+	for (const [name, text, want] of commands) {
+		const got = unknownInstructions(text, 'fixture').length;
+		if (got !== want) {
+			failed++;
+			console.error(`self-test FAILED: ${name}: ${got} problem(s), expected ${want}`);
+		}
+	}
 	if (failed) process.exit(1);
-	console.log(`docker-plugin-copy-check self-test ok: ${cases.length + 2} cases`);
+	console.log(`docker-plugin-copy-check self-test ok: ${cases.length + 2 + commands.length} cases`);
 }
 
 if (process.argv.includes('--self-test')) {
@@ -251,12 +290,13 @@ if (process.argv.includes('--self-test')) {
 		const direct = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((n) => plugins.has(n));
 		const depsOf = pluginDepsOf(plugins);
 		const deps = withPluginDeps(direct, depsOf);
-		const result = check(readFileSync(join(ROOT, dockerfile), 'utf8'), app, deps, plugins, dockerfile, depsOf);
-		problems.push(...result.problems);
+		const text = readFileSync(join(ROOT, dockerfile), 'utf8');
+		const result = check(text, app, deps, plugins, dockerfile, depsOf);
+		problems.push(...result.problems, ...unknownInstructions(text, dockerfile));
 		console.log(`${dockerfile}: ${deps.length} plugin dependencies, ${result.stages} dependency stage(s) checked`);
 	}
 	if (problems.length) {
-		console.error(`\n${problems.length} plugin package(s) missing from the image dependency stages:\n`);
+		console.error(`\n${problems.length} problem(s) that stop an image build:\n`);
 		for (const p of problems) console.error(`- ${p}`);
 		process.exit(1);
 	}

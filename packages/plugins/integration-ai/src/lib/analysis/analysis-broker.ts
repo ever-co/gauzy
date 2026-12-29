@@ -31,6 +31,7 @@ type Job = {
 	proof: string;
 	version: string;
 	policy: string;
+	peer: string;
 	state: 'queued' | 'reading' | 'running' | 'returning' | 'returned' | 'denied';
 	fields?: Record<string, string>;
 	result?: Outcome;
@@ -85,6 +86,7 @@ export class AnalysisBroker {
 					timestamp() < grant.exp &&
 					live !== null &&
 					row.version === live.version &&
+					row.peer === process.env.GAUZY_ANALYSIS_PEER_ORIGIN &&
 					row.policy === sha(currentPolicy(grant, grant.purpose)) &&
 					row.state !== 'denied'
 			);
@@ -101,9 +103,15 @@ export class AnalysisBroker {
 		const { employee, purpose } = body;
 		const scope = { tenant: principal.tenant, org: principal.org, actor: principal.actor, employee };
 		const policy = currentPolicy(scope, purpose);
+		const policyHash = sha(policy);
 		const origin = destination(process.env.GAUZY_ANALYSIS_PEER_ORIGIN);
 		const live = await this.access.load(scope, purpose);
-		requireValid(live);
+		// The roster lookup can outlive a policy change or a peer withdrawal.
+		requireValid(
+			live &&
+				process.env.GAUZY_ANALYSIS_PEER_ORIGIN === origin &&
+				sha(currentPolicy(scope, purpose)) === policyHash
+		);
 		const fields = inputs(body, purpose, live.profile);
 		const iat = timestamp();
 		const exp = Math.min(iat + 120, policy.expires);
@@ -135,7 +143,8 @@ export class AnalysisBroker {
 		const row: Job = {
 			grant,
 			version: live.version,
-			policy: sha(policy),
+			policy: policyHash,
+			peer: origin,
 			fields,
 			proof: sha(token),
 			state: 'queued'

@@ -1,3 +1,4 @@
+import { DOCUMENT_HUB_SHARE_ACCESS } from '@gauzy/contracts';
 import { prepareSQLQuery as p } from '@gauzy/core';
 
 /**
@@ -46,8 +47,14 @@ export interface IShareScopeParameters {
 }
 
 /**
- * Builds the `EXISTS (...)` fragment that is true when the requesting subject holds ANY
- * share (employee grant or a team they currently belong to) on the aliased document.
+ * The share levels that grant reading, as SQL literals: those the predicate ranks. A share at a level of the drive
+ * grants nothing here either. The values are constants of the platform, never input.
+ */
+const READING_LEVELS = DOCUMENT_HUB_SHARE_ACCESS.map((access) => `'${access}'`).join(', ');
+
+/**
+ * Builds the `EXISTS (...)` fragment that is true when the requesting subject holds a share that
+ * grants reading (employee grant or a team they currently belong to) on the aliased document.
  *
  * Bind `shareEmployeeId` + `shareTenantId` alongside it — see `IShareScopeParameters`.
  *
@@ -60,6 +67,7 @@ export function buildShareGrantExistsSql(documentAlias: string): string {
 			`WHERE "docShare"."documentId" = "${documentAlias}"."id" ` +
 			`AND "docShare"."tenantId" = :shareTenantId ` +
 			`AND "docShare"."deletedAt" IS NULL ` +
+			`AND "docShare"."access" IN (${READING_LEVELS}) ` +
 			`AND ("docShare"."employeeId" = :shareEmployeeId ` +
 			`OR "docShare"."teamId" IN (` +
 			`SELECT "shareTeam"."organizationTeamId" FROM "organization_team_employee" "shareTeam" ` +

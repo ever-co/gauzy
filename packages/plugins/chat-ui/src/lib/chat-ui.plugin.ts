@@ -9,9 +9,11 @@ import {
 	CHAT_HEADER_ACTION_ID,
 	CHAT_MESSAGE_EMPLOYEE_EXTENSION_ID,
 	CHAT_LINK,
+	CHAT_MESSAGE_PATH,
 	CHAT_NAV_BEFORE,
 	CHAT_NAV_ID,
 	CHAT_PATH,
+	CHAT_SEARCH_PATH,
 	CHAT_SECTIONS_LOCATION,
 	CHAT_SEND_TASK_EXTENSION_ID,
 	CHAT_TASK_ACTIONS_SLOT,
@@ -27,13 +29,17 @@ import { ChatUnreadService } from './services/chat-unread.service';
 import en from '../i18n/en.json';
 
 /**
- * The page's views: home, Unreads, Threads, a conversation. They carry only the URL (the view's name, the
- * conversation id) and render nothing themselves (no component, empty children): the page reads the active one.
+ * The page's views: home, Unreads, Threads, the message search, a conversation, and a conversation at one of its
+ * messages (the message's permalink). They carry only the URL (the view's name, the conversation and message ids) and
+ * render nothing themselves (no component, empty children): the page reads the active one. The named views come before
+ * `:conversationId`, which takes any word.
  */
 export const CHAT_VIEW_ROUTES: Routes = [
 	{ path: '', children: [] },
 	{ path: CHAT_UNREADS_PATH, data: { view: 'unreads' }, children: [] },
 	{ path: CHAT_THREADS_PATH, data: { view: 'threads' }, children: [] },
+	{ path: CHAT_SEARCH_PATH, data: { view: 'search' }, children: [] },
+	{ path: `:conversationId/${CHAT_MESSAGE_PATH}/:messageId`, children: [] },
 	{ path: ':conversationId', children: [] }
 ];
 

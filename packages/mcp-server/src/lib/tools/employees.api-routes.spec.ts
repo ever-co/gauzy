@@ -2,7 +2,7 @@
  * Four employee tools called routes the API never served: `/employee/me` and `/employee/statistics` were read as an
  * employee id and refused, and `/employee/:id/restore` answered 404. The person's own employee is now read and
  * updated through their employee id, the statistics through the employee statistics route, and a restore through
- * the recover route.
+ * the recover route. A fifth, the bulk create, sent its employees inside an object, which its route refuses.
  *
  * Env for mcp-server module load is set in `src/test-setup.ts`.
  */
@@ -15,6 +15,8 @@ const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const OWN_EMPLOYEE = '00000000-0000-4000-8000-000000000031';
 const OTHER_EMPLOYEE = '00000000-0000-4000-8000-000000000032';
+const FIRST_USER = '00000000-0000-4000-8000-000000000041';
+const SECOND_USER = '00000000-0000-4000-8000-000000000042';
 const SCOPE = { organizationId: ORGANIZATION, tenantId: TENANT };
 
 type ToolCallback = (args: Record<string, unknown>) => Promise<{ content: Array<{ type: string; text: string }> }>;
@@ -105,5 +107,19 @@ describe('employee tools: the routes they call', () => {
 		await call('restore_employee', { id: OTHER_EMPLOYEE });
 
 		expect(put).toHaveBeenCalledWith(`/api/employee/${OTHER_EMPLOYEE}/recover`, SCOPE);
+	});
+
+	it('creates employees in bulk with the array itself as the body, each in the scope of the caller', async () => {
+		const post = jest.spyOn(apiClient, 'post').mockResolvedValue([] as never);
+
+		await call('bulk_create_employees', {
+			employees: [{ userId: FIRST_USER, startedWorkOn: '2026-10-01' }, { userId: SECOND_USER }]
+		});
+
+		expect(post).toHaveBeenCalledTimes(1);
+		expect(post).toHaveBeenCalledWith('/api/employee/bulk', [
+			{ userId: FIRST_USER, startedWorkOn: new Date('2026-10-01'), ...SCOPE },
+			{ userId: SECOND_USER, ...SCOPE }
+		]);
 	});
 });

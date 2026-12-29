@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { EmployeeModule } from '../employee/employee.module';
+import { RecordTypeModule } from '../record-type/record-type.module';
 import { CommandHandlers } from './commands/handlers';
 import { ResourceLink } from './resource-link.entity';
 import { ResourceLinkService } from './resource-link.service';
@@ -26,6 +27,7 @@ import { MikroOrmResourceLinkRepository } from './repository/mikro-orm-resource-
 		MikroOrmModule.forFeature([ResourceLink]),
 		RolePermissionModule,
 		EmployeeModule,
+		RecordTypeModule,
 		CqrsModule
 	],
 	controllers: [ResourceLinkController],

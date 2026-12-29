@@ -8,6 +8,7 @@ import { CustomTrackingController } from '../time-tracking/custom-tracking/custo
 import { StatisticController } from '../time-tracking/statistic/statistic.controller';
 import { StatisticResolver } from '../time-tracking/statistic/statistic.resolver';
 import { TimeLogController } from '../time-tracking/time-log/time-log.controller';
+import { TimeLogResolver } from '../time-tracking/time-log/time-log.resolver';
 import { TimeSlotController } from '../time-tracking/time-slot/time-slot.controller';
 import { TimerController } from '../time-tracking/timer/timer.controller';
 import { HIDDEN_PROJECT_ROWS, HiddenProjectsInterceptor } from './hidden-projects.interceptor';
@@ -53,5 +54,12 @@ describe('the routes that withhold hidden projects', () => {
 		expect(Reflect.getMetadata(HIDDEN_PROJECT_ROWS, TimeLogController.prototype.getProjectBudgetLimit)).toEqual({
 			withheldWithProject: ['budgetType', 'budget', 'remainingBudget', 'spentPercentage']
 		});
+	});
+
+	it('withholds the same of the budget report over GraphQL as over REST', () => {
+		expect(Reflect.getMetadata(INTERCEPTORS_METADATA, TimeLogResolver)).toContain(HiddenProjectsInterceptor);
+		expect(Reflect.getMetadata(HIDDEN_PROJECT_ROWS, TimeLogResolver.prototype.projectBudgetLimit)).toEqual(
+			Reflect.getMetadata(HIDDEN_PROJECT_ROWS, TimeLogController.prototype.getProjectBudgetLimit)
+		);
 	});
 });

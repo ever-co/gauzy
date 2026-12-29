@@ -1,0 +1,142 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'CATALOG.COLLECTIONS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'CATALOG.COLLECTIONS.HINT' | translate }}</p>
+	</div>
+	@if (mayCreate()) {
+		<a
+			nbButton
+			size="small"
+			status="primary"
+			data-test="new"
+			routerLink="."
+			[queryParams]="{ collection: newAddress, under: chosen()?.id }"
+			>{{ 'CATALOG.COLLECTIONS.NEW' | translate }}</a
+		>
+	}
+</div>
+
+<ngx-catalog-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-catalog-notice>
+
+<ng-template #level let-nodes>
+	<ul>
+		@for (node of nodes; track node.collection.id) {
+			<li>
+				<a
+					routerLink="."
+					[queryParams]="{ collection: node.collection.id }"
+					[class.active]="isChosen(node)"
+					[attr.aria-current]="isChosen(node) ? 'true' : null"
+					[attr.data-test]="'node-' + node.collection.slug"
+				>
+					<span class="node-name">{{ node.collection.name }}</span>
+					<ngx-catalog-status [status]="node.collection.status"></ngx-catalog-status>
+				</a>
+				@if (node.children.length) {
+					<ng-container *ngTemplateOutlet="level; context: { $implicit: node.children }"></ng-container>
+				}
+			</li>
+		}
+	</ul>
+</ng-template>
+
+@if (read.answer(); as all) {
+	@if (!all.length && !isNew()) {
+		<p class="empty" data-test="empty">{{ 'CATALOG.COLLECTIONS.EMPTY' | translate }}</p>
+	} @else {
+		<div class="columns">
+			<nav class="tree" data-test="tree" [attr.aria-label]="'CATALOG.COLLECTIONS.TITLE' | translate">
+				<ng-container *ngTemplateOutlet="level; context: { $implicit: tree() }"></ng-container>
+			</nav>
+
+			<div class="chosen">
+				@if (isNew()) {
+					<h6 class="section-title" data-test="chosen">{{ 'CATALOG.COLLECTIONS.NEW' | translate }}</h6>
+					<ngx-collection-form
+						[parents]="parents()"
+						[startsUnder]="newUnder()"
+						[mayEdit]="true"
+						(saved)="saved($event)"
+						(canceled)="leaveNew()"
+					></ngx-collection-form>
+				} @else if (chosen(); as collection) {
+					<div class="chosen-header">
+						<h6 class="section-title" data-test="chosen">{{ collection.name }}</h6>
+						@if (mayDelete()) {
+							<button
+								nbButton
+								ghost
+								size="small"
+								status="danger"
+								type="button"
+								data-test="delete"
+								[ngxCatalogInactive]="change.saving()"
+								(click)="remove(collection)"
+							>
+								{{ 'BUTTONS.DELETE' | translate }}
+							</button>
+						}
+					</div>
+					<ngx-catalog-refused [change]="change"></ngx-catalog-refused>
+					<ngx-collection-form
+						[collection]="collection"
+						[parents]="parents()"
+						[mayEdit]="mayEdit()"
+						(saved)="saved($event)"
+					></ngx-collection-form>
+
+					@if (hasRules()) {
+						<section class="section" data-test="rules">
+							<h6 class="section-title">{{ 'CATALOG.COLLECTIONS.RULES' | translate }}</h6>
+							<p class="hint">
+								{{
+									(isOnlyRules()
+										? 'CATALOG.COLLECTIONS.RULES_ONLY'
+										: 'CATALOG.COLLECTIONS.RULES_AND_CHOSEN'
+									) | translate
+								}}
+							</p>
+						</section>
+					}
+					@if (!isOnlyRules()) {
+						<section class="section">
+							<h6 class="section-title">{{ 'CATALOG.COLLECTIONS.ITEMS' | translate }}</h6>
+							<ngx-collection-members
+								kind="products"
+								[collectionId]="collection.id"
+								[mayEdit]="mayEdit()"
+							></ngx-collection-members>
+						</section>
+						<section class="section">
+							<h6 class="section-title">{{ 'CATALOG.COLLECTIONS.VARIANTS' | translate }}</h6>
+							<p class="hint">{{ 'CATALOG.COLLECTIONS.VARIANTS_HINT' | translate }}</p>
+							<ngx-collection-members
+								kind="variants"
+								[collectionId]="collection.id"
+								[mayEdit]="mayEdit()"
+							></ngx-collection-members>
+						</section>
+					}
+					<section class="section">
+						<h6 class="section-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
+						@if (isHidden()) {
+							<p class="hint" data-test="hidden">{{ 'CATALOG.COLLECTIONS.HIDDEN' | translate }}</p>
+						}
+						<ngx-collection-channels
+							[collectionId]="collection.id"
+							[mayEdit]="mayEdit()"
+						></ngx-collection-channels>
+					</section>
+				} @else {
+					<p class="empty" data-test="choose">
+						{{ (isGone() ? 'CATALOG.COLLECTIONS.GONE' : 'CATALOG.COLLECTIONS.CHOOSE') | translate }}
+					</p>
+				}
+			</div>
+		</div>
+	}
+}

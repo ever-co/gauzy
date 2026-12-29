@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { Observable, from, lastValueFrom } from 'rxjs';
 import type { ID, JsonData } from '@gauzy/contracts';
+import { RequestContext } from '../core/context/request-context';
 import { executionRequest, executionResponse, readRequestHeader, setResponseHeader } from '../core/context/execution-context.util';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException, reasonPhrase } from '../core/errors/api-exception';
@@ -17,6 +18,7 @@ import {
 	IDEMPOTENCY_ORIGINAL_REQUEST_HEADER,
 	IDEMPOTENCY_REPLAYED_HEADER,
 	RETRY_AFTER_HEADER,
+	buildCallerRequestHash,
 	buildGraphqlRequestHash,
 	buildRequestHash,
 	clampRetentionSeconds,
@@ -43,6 +45,13 @@ export interface IIdempotentOptions {
 	 * the record alone does not yield them, and a retry is still answered with them.
 	 */
 	secretFields?: readonly string[];
+
+	/**
+	 * Whether the answer is its caller's alone, as one that leaves out what they may not see. A key is stored per
+	 * tenant and organization, so without this another member who sends the same key and body is replayed the first
+	 * one's answer; with it they are refused as with any reused key.
+	 */
+	perCaller?: boolean;
 }
 
 /**
@@ -115,7 +124,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 			? idempotencyKeyFromResolverArgs(context.getArgByIndex?.(1))
 			: readRequestHeader(request, IDEMPOTENCY_KEY_HEADER);
 
-		const requestHash = isGraphql
+		const operationHash = isGraphql
 			? buildGraphqlRequestHash({
 					operation: graphqlOperationOf(context),
 					fieldName: graphqlFieldOf(context),
@@ -128,6 +137,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
 					rawBody: request?.rawBody,
 					body: request?.body
 			  });
+		const requestHash = options.perCaller
+			? buildCallerRequestHash(operationHash, RequestContext.currentUserId())
+			: operationHash;
 
 		const decision = planIdempotentRequest({ method, key: header, required: options.required, requestHash });
 

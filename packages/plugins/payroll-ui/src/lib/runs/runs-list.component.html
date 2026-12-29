@@ -1,0 +1,138 @@
+<ngx-register-statistics-card></ngx-register-statistics-card>
+
+<nb-card data-test="payroll-runs">
+	<nb-card-header>
+		<div class="head">
+			<h4>{{ 'PAYROLL.MENU.RUNS' | translate }}</h4>
+			@if (canCreate()) {
+				<a nbButton size="small" status="primary" data-test="new-run" [routerLink]="[link, 'new']">
+					<nb-icon icon="plus-outline"></nb-icon>{{ 'PAYROLL.RUNS.NEW' | translate }}
+				</a>
+			}
+		</div>
+	</nb-card-header>
+	<nb-card-body>
+		<div class="filters">
+			<div class="field">
+				<label for="run-status">{{ 'PAYROLL.FIELDS.STATUS' | translate }}</label>
+				<nb-select
+					id="run-status"
+					data-test="filter-status"
+					[placeholder]="'PAYROLL.FILTERS.ALL' | translate"
+					[selected]="list.filter().status"
+					(selectedChange)="list.narrow({ status: $event })"
+				>
+					<nb-option [value]="null">{{ 'PAYROLL.FILTERS.ALL' | translate }}</nb-option>
+					@for (status of statuses; track status) {
+						<nb-option [value]="status">{{ 'PAYROLL.STATUS.' + status | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+			<div class="field">
+				<label for="run-frequency">{{ 'PAYROLL.FIELDS.FREQUENCY' | translate }}</label>
+				<nb-select
+					id="run-frequency"
+					data-test="filter-frequency"
+					[placeholder]="'PAYROLL.FILTERS.ALL' | translate"
+					[selected]="list.filter().frequency"
+					(selectedChange)="list.narrow({ frequency: $event })"
+				>
+					<nb-option [value]="null">{{ 'PAYROLL.FILTERS.ALL' | translate }}</nb-option>
+					@for (frequency of frequencies; track frequency) {
+						<nb-option [value]="frequency">{{ 'PAYROLL.FREQUENCY.' + frequency | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+			<div class="field">
+				<label for="run-from">{{ 'PAYROLL.FILTERS.STARTS_FROM' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					type="date"
+					id="run-from"
+					data-test="filter-from"
+					[value]="list.filter().periodStart"
+					(change)="list.narrow({ periodStart: $any($event.target).value })"
+				/>
+			</div>
+			<div class="field">
+				<label for="run-until">{{ 'PAYROLL.FILTERS.STARTS_UNTIL' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					type="date"
+					id="run-until"
+					data-test="filter-until"
+					[value]="list.filter().periodEnd"
+					(change)="list.narrow({ periodEnd: $any($event.target).value })"
+				/>
+			</div>
+		</div>
+
+		<ngx-payroll-load-state [view]="list.view()" (retry)="list.reload()"></ngx-payroll-load-state>
+
+		@if (list.view() === 'ready') {
+			@if (!list.rows().length) {
+				<div class="empty" data-test="empty">
+					<p>{{ (list.isNarrowed() ? 'PAYROLL.FILTERS.NO_MATCH' : 'PAYROLL.RUNS.EMPTY') | translate }}</p>
+					@if (list.isNarrowed()) {
+						<button
+							nbButton
+							ghost
+							size="small"
+							type="button"
+							data-test="clear-filters"
+							(click)="list.reset()"
+						>
+							{{ 'PAYROLL.FILTERS.CLEAR' | translate }}
+						</button>
+					}
+				</div>
+			} @else {
+				<div class="table-scroll">
+					<table data-test="runs">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PAYROLL.FIELDS.PERIOD' | translate }}</th>
+								<th scope="col">{{ 'PAYROLL.FIELDS.PAY_DATE' | translate }}</th>
+								<th scope="col">{{ 'PAYROLL.FIELDS.FREQUENCY' | translate }}</th>
+								<th scope="col">{{ 'PAYROLL.FIELDS.STATUS' | translate }}</th>
+								<th scope="col" class="number">{{ 'PAYROLL.FIELDS.GROSS' | translate }}</th>
+								<th scope="col" class="number">{{ 'PAYROLL.FIELDS.DEDUCTIONS' | translate }}</th>
+								<th scope="col" class="number">{{ 'PAYROLL.FIELDS.NET' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (run of list.rows(); track run.id) {
+								<tr [attr.data-test]="'run-' + run.id">
+									<td class="period">
+										<a [routerLink]="[link, run.id]"
+											>{{ dayShown(run.periodStart) | dateFormat }} –
+											{{ dayShown(run.periodEnd) | dateFormat }}</a
+										>
+									</td>
+									<td>{{ dayShown(run.payDate) | dateFormat }}</td>
+									<td>{{ 'PAYROLL.FREQUENCY.' + run.frequency | translate }}</td>
+									<td><ngx-payroll-status [status]="run.status"></ngx-payroll-status></td>
+									<td class="number">{{ run.totalGross | payrollMoney: run.currency }}</td>
+									<td class="number">
+										{{
+											(run.totalDeductions ? -run.totalDeductions : 0)
+												| payrollMoney: run.currency
+										}}
+									</td>
+									<td class="number">{{ run.totalNet | payrollMoney: run.currency }}</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<ngx-payroll-pager
+					[total]="list.total()"
+					[page]="list.page()"
+					(go)="list.goTo($event)"
+				></ngx-payroll-pager>
+			}
+		}
+	</nb-card-body>
+</nb-card>

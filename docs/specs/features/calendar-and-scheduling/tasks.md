@@ -97,7 +97,8 @@
   `packages/core/src/lib/recurrence/recurrence-expand.spec.ts` (property tests across offset changes; month-end skips;
   empty rules refused), `packages/core/src/lib/recurrence/recurrence-describe.spec.ts` (two locales),
   `ical/ical-recurrence.mapper.spec.ts`; existing `packages/core/src/lib/invoice-schedule/invoice-schedule.rules.spec.ts`
-  unchanged.
+  unchanged. (The core part is built, with its texts for the API in `packages/core/src/lib/i18n/<language>/RECURRENCE.json`;
+  the `ical/` mapper follows with the calendar plugin.)
 - [ ] **T12**. Calendars and sharing `calendars/calendar.service.ts`, `sharing/calendar-access.service.ts` (levels,
   organization free/busy default, private filtering), controllers with default personal calendar creation and soft
   delete with undo. Files: `calendars/calendar.controller.ts`, `calendars/calendar-user-setting.service.ts` (personal

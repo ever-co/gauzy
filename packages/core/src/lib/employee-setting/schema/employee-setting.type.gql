@@ -24,8 +24,8 @@ One employee's stored settings.
 type EmployeeSetting {
 	id: ID!
 	"""
-	What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View` or
-	`Custom`. Carried as its value rather than declared as a schema enum, because the value set belongs
+	What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View`,
+	`Custom` or `Docs-View`. Carried as its value rather than declared as a schema enum, because the value set belongs
 	to the column that stores it.
 	"""
 	settingType: String

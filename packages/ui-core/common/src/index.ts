@@ -16,5 +16,6 @@ export * from './lib/utils/latest-request';
 export * from './lib/utils/placeholder-image';
 export * from './lib/utils/redact-url-secrets';
 export * from './lib/utils/safe-url';
+export * from './lib/utils/sentry-sample-rate';
 export * from './lib/utils/shared-utils';
 export * from './lib/utils/version-conflict';

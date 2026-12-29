@@ -1,7 +1,14 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
 import { EntityManager } from 'typeorm';
-import { FeatureEnum, ID, IManualTimeInput, IOrganization, TimeLogSourceEnum } from '@gauzy/contracts';
+import {
+	FeatureEnum,
+	ID,
+	IManualTimeInput,
+	IOrganization,
+	TimeLogSourceEnum,
+	WEB_TIMER_DISABLED
+} from '@gauzy/contracts';
 import { OrganizationProject, OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
 import { activeGroupWhere, activeMembershipWhere } from '../../employee/managed-employee.service';
 import type { FeatureService, IFeatureToggleScope } from '../../feature/feature.service';
@@ -12,8 +19,7 @@ export const TRACKING_FIELD_REQUIRED = 'TRACKING_FIELD_REQUIRED';
 /** The code of the refusal of a typed time entry whose task belongs to another project. */
 export const TASK_PROJECT_MISMATCH = 'TASK_PROJECT_MISMATCH';
 
-/** The code of a timer start from the web app refused while the organization turned the web app's timer off. */
-export const WEB_TIMER_DISABLED = 'WEB_TIMER_DISABLED';
+export { WEB_TIMER_DISABLED };
 
 /** The translation of the refusal's message, with the two project names as `taskProject` and `entryProject`. */
 export const TASK_PROJECT_MISMATCH_MESSAGE_KEY = 'TIME_TRACKING.TASK_PROJECT_MISMATCH';

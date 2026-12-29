@@ -39,6 +39,7 @@ export * from './lib/password-hash';
 export * from './lib/pattern-safety';
 export * from './lib/pattern-screen';
 export * from './lib/question-set';
+export * from './lib/redis-connection';
 export * from './lib/slugify';
 export * from './lib/sleep';
 export * from './lib/spreadsheet-safe';

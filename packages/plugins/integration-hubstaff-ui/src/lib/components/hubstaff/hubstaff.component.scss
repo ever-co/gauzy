@@ -6,6 +6,25 @@
   min-height: 200px;
 }
 
+.authorize-again {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.authorize-title,
+.authorize-text {
+  margin: 0;
+  color: inherit;
+}
+
+.authorize-title {
+  font-weight: 600;
+}
+
 .card-header {
   display: flex;
   justify-content: space-between;

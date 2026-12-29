@@ -163,6 +163,9 @@ export class PublicOrganizationService {
 	/**
 	 * GET all public clients by organization condition
 	 *
+	 * What the CRM keeps on a contact, such as the score of a lead or its owner, is the organization's own and is not
+	 * served here.
+	 *
 	 * @param options
 	 * @returns
 	 */

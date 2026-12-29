@@ -107,7 +107,7 @@ dialect; `viewId` always points at a `task_view` row.
 | `record_tag` | `recordType`, `recordId`, `tagId` FK `tag` cascade | unique `(recordType, recordId, tagId)`; idx `(tenantId, tagId)`; only for types without their own tags |
 | existing `comment` + columns | `kind` varchar(8) default `COMMENT` (`NOTE`), `visibility` varchar(8) default `READERS` (`PRIVATE`), `isPinned` bool default false | + idx `(tenantId, entity, entityId, kind)` |
 | existing `employee_recent_visit` + columns | `visits` int default 1, `userId` uuid null | + unique `(tenantId, employeeId, entity, entityId)` for upserts (and `(tenantId, userId, entity, entityId)` where `employeeId` is null), created only where existing rows hold no duplicate (no row is deleted to make room; elsewhere the service's existing find-then-update path stays) |
-| existing `resource_link` + columns (the record link) | `targetEntity` varchar(50) (a `BaseEntityEnum` value or a registered record type key), `targetEntityId` uuid, `role` varchar(32) (`PRIMARY`, `RELATED` or a feature's role), `linkedBy` varchar(16) (`PERSON`, `SYSTEM`, `MATCH`, `INTAKE`); `url` becomes nullable (a row has a URL or a record target) | + unique (`entity`,`entityId`,`targetEntity`,`targetEntityId`) where `targetEntityId` is not null; idx (`tenantId`,`targetEntity`,`targetEntityId`) |
+| existing `resource_link` + columns (the record link) | `targetEntity` varchar(64) (a `BaseEntityEnum` value or a registered record type key), `targetEntityId` uuid, `role` varchar(32) (`PRIMARY`, `RELATED` or a feature's role), `linkedBy` varchar(16) (`PERSON`, `SYSTEM`, `MATCH`, `INTAKE`); `url` becomes nullable (a row has a URL or a record target) | + unique (`entity`,`entityId`,`targetEntity`,`targetEntityId`) where `targetEntityId` is not null; idx (`tenantId`,`targetEntity`,`targetEntityId`) |
 | existing core `search_document` (`packages/core/src/lib/search/search-document.entity.ts`, created by core `1791000000080-CreateSearchTables`) + columns (migrations of the search plugin) | `embedding` (vector(1536) with the PostgreSQL extension, else text null), `embeddingModel` varchar(64) null, `embeddingHash` varchar(64) null, `restrictedToUserId` uuid null (set only on a private note's document: its author, written on creation and set or cleared by the consumer on every comment update that changes `visibility`; every query adds `restrictedToUserId IS NULL OR restrictedToUserId = :caller` beside the record access, and, since that update follows the write, the same filter also excludes every comment document whose note is currently private to another author, through one `NOT EXISTS` sub-select on `comment` (`visibility = 'PRIVATE'` and `createdByUserId` not the caller), so the result page, the total and every facet count are computed without it, only the author finds it, and no changed total or facet bucket reveals it, also while the consumer lags) | vector index on PostgreSQL; idx `(tenantId, restrictedToUserId)` |
 
 Not tables of this plugin, by design: views (`task_view`), personal pins (`favorite`), recents
@@ -125,7 +125,8 @@ task and project resource link panels) keep answering only rows with a `url`, as
 `linksOf`. Features write their own rows and add no link table: communications
 (`entity = Communication`), calls (`TelephonyCall`), deals and their documents, tasks raised from CRM records and
 tickets (tickets are tasks), calendar events, meeting rooms, tasks made from discussions, asset work and project sales
-orders.
+orders. A tenant import leaves record links out: it gives every record a new id and does not follow the two ids a link
+consists of.
 
 **Core and shared changes (additive):**
 
@@ -146,7 +147,7 @@ orders.
   `TaskUpdateCommand`), shared with `automation-and-notifications`.
 - `IUserUiPreferences.recordViews` (per-user view preferences); `keyboard.bindings` keeps its shape.
 
-**Migration timestamps**: `packages/plugins/record-views` `1791000036100` to `1791000036199`; `packages/plugins/search` `1791000036200` to `1791000036299`; `packages/core` `1791000036300` to `1791000036399`.
+**Migration timestamps**: `packages/plugins/record-views` `1791000036100` to `1791000036199`; `packages/plugins/search` `1791000036200` to `1791000036299`; `packages/core` `1791000036300` to `1791000036399`, `packages/core` `1791000201500` to `1791000201599` (record links).
 
 **Migrations** (shared core migration helpers of `@gauzy/core`; PostgreSQL, SQLite and MySQL branches; idempotent,
 forward-only, both ORMs):
@@ -158,7 +159,7 @@ forward-only, both ORMs):
    existing core `tag` row; no tag table is created.
 3. Core: `1791000036300-ExtendTaskViewCommentRecentVisit` — the additive columns and indexes on `task_view`, `comment`
    and `employee_recent_visit`.
-4. Core: `1791000036310-AddResourceLinkRecordTarget` — the record target columns and keys of `resource_link`, guarded by
+4. Core: `1791000201500-AddResourceLinkRecordTarget` — the record target columns and keys of `resource_link`, guarded by
    `hasColumn` so that it is safe from any feature that uses it (this one, `email-and-communications`,
    `crm-leads-and-deals`, `telephony`).
 6. Search plugin: `1791000036200-AddSearchDocumentEmbedding` (vector column and index only where the extension exists).

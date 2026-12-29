@@ -20,6 +20,7 @@ import { BackfillStockRowScope1791000000405 } from './database/migrations/179100
 import { AddWarehouseSellerColumn1791000000436 } from './database/migrations/1791000000436-AddWarehouseSellerColumn';
 import { EnableInventoryForActiveTenants1791000085100 } from './database/migrations/1791000085100-EnableInventoryForActiveTenants';
 import { SeedInventoryRolePermissions1791000085105 } from './database/migrations/1791000085105-SeedInventoryRolePermissions';
+import { AddStockMovementReferenceLine1791000085120 } from './database/migrations/1791000085120-AddStockMovementReferenceLine';
 import {
 	inventorySchemaExtensions,
 	StockMovementResolver,
@@ -72,7 +73,8 @@ const pluginMetadata = {
 		BackfillStockRowScope1791000000405,
 		AddWarehouseSellerColumn1791000000436,
 		EnableInventoryForActiveTenants1791000085100,
-		SeedInventoryRolePermissions1791000085105
+		SeedInventoryRolePermissions1791000085105,
+		AddStockMovementReferenceLine1791000085120
 	],
 	permissions: INVENTORY_PERMISSIONS,
 	features: INVENTORY_FEATURES,

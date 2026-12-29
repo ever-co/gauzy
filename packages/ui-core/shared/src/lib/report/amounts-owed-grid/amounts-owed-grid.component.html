@@ -6,7 +6,31 @@
 		nbSpinnerStatus="primary"
 	>
 		@if (dailyData?.length > 0) {
-			@for (day of dailyData; track day) {
+			<div class="summary-cards">
+				<nb-card class="summary-card">
+					<nb-card-body>
+						<p>{{ 'REPORT_PAGE.TOTAL_OWED' | translate }}</p>
+						<div class="h1 total-owed">
+							@for (total of grandTotal.amounts; track total.currency) {
+								<div>
+									{{
+										total.amount
+											| currency: total.currency
+											| position: $safeNavigationMigration(organization?.currencyPosition)
+									}}
+								</div>
+							}
+						</div>
+					</nb-card-body>
+				</nb-card>
+				<nb-card class="summary-card">
+					<nb-card-body>
+						<p>{{ 'REPORT_PAGE.TOTAL_HOURS' | translate }}</p>
+						<div class="h1">{{ grandTotal.duration | durationFormat }}</div>
+					</nb-card-body>
+				</nb-card>
+			</div>
+			@for (day of dailyData; track day; let dayIndex = $index) {
 				<nb-card class="card">
 					<nb-card-header class="card-title">
 						{{ day.date | dateFormat }}
@@ -88,6 +112,27 @@
 								</div>
 							</div>
 						}
+						<div class="cart-body day-total-row">
+							<div class="table-row">
+								<div class="table-inner-wrapper font-weight-bold">
+									<div class="responsive-table-row employee-column">
+										{{ 'REPORT_PAGE.TIME_ACTIVITY.CHART.TOTAL' | translate }}
+									</div>
+									<div class="responsive-table-row rate-column"></div>
+									<div class="responsive-table-row duration-column">
+										{{ dayTotals[dayIndex]?.duration | durationFormat }}
+									</div>
+									<div class="responsive-table-row amount-column">
+										<div>
+											<ng-container
+												[ngTemplateOutlet]="amountsEl"
+												[ngTemplateOutletContext]="{ $implicit: dayTotals[dayIndex]?.amounts }"
+											></ng-container>
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
 					</nb-card-body>
 				</nb-card>
 			}
@@ -95,6 +140,18 @@
 			<ngx-no-data-message [loading]="loading" [message]="'REPORT_PAGE.NO_DATA.AMOUNT_OWED' | translate"></ngx-no-data-message>
 		}
 	</div>
+
+	<ng-template let-amounts #amountsEl>
+		@for (total of amounts; track total.currency) {
+			<div>
+				{{
+					total.amount
+						| currency: total.currency
+						| position: $safeNavigationMigration(organization?.currencyPosition)
+				}}
+			</div>
+		}
+	</ng-template>
 
 	<ng-template let-project #projectEl>
 		@if (project) {

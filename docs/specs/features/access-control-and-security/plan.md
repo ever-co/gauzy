@@ -149,7 +149,7 @@ interface IRecordAccessFilter {                    // RECORD_ACCESS_FILTER; also
     explain(recordType: string, recordId: ID | null, viewer: IViewer): Promise<IAccessExplanation>;
 }
 interface IFieldAccessPolicy {                     // FIELD_ACCESS_POLICY (core slot)
-    decide(recordType: string, fieldPaths: string[], viewer: IViewer, record?: object): Promise<Record<string, FieldAccessMode>>;
+    decide(recordType: string, fieldPaths: string[], viewer: IViewer, record?: object): Promise<Record<string, IFieldAccessDecision>>;   // { mode, maskKeep } per field
 }
 interface ISignInPolicy {                          // SIGN_IN_POLICY, PASSWORD_POLICY, SESSION_POLICY (core slots)
     beforePrimary(ctx: ISignInContext): Promise<ISignInDecision>;          // methods, networks, hours, lockout

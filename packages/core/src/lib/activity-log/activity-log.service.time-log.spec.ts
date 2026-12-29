@@ -1,14 +1,15 @@
 // Must stay first: loads the entity graph before the service pulls an entity (see activity.controller.spec.ts).
 import '../core/entities/internal';
 
-import { Not } from 'typeorm';
+import { And, Like, Not } from 'typeorm';
 import { BaseEntityEnum } from '@gauzy/contracts';
 import { ActivityLogService } from './activity-log.service';
 
 /**
  * `GET /activity-log` (and its GraphQL field) checks no permission beyond the organization's membership. A time
  * entry's history (ever-co/ever-gauzy#11922) is read through the time log routes, which apply the time scoping, so
- * this read never answers TimeLog rows. Every other entity's rows are read as before.
+ * this read never answers TimeLog rows. The history of a business document (`document.<type>`) is read under the view
+ * permission of its type, so it is left out too. Every other entity's rows are read as before.
  */
 describe('ActivityLogService.findActivityLogs and time entry history', () => {
 	function setup() {
@@ -37,13 +38,13 @@ describe('ActivityLogService.findActivityLogs and time entry history', () => {
 		expect(findAll).not.toHaveBeenCalled();
 	});
 
-	it('leaves TimeLog rows out of a read that names no entity', async () => {
+	it('leaves TimeLog rows and the history of documents out of a read that names no entity', async () => {
 		const { service, findAll } = setup();
 
 		await service.findActivityLogs({ organizationId: 'org-1' } as never);
 
 		const [{ where }] = findAll.mock.calls[0] as [{ where: Record<string, unknown> }];
-		expect(where.entity).toEqual(Not(BaseEntityEnum.TimeLog));
+		expect(where.entity).toEqual(And(Not(BaseEntityEnum.TimeLog), Not(Like('document.%'))));
 	});
 
 	it('reads the rows of another entity as before', async () => {

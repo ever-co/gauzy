@@ -503,6 +503,19 @@ describe('ContactBuyerService — what a buyer may do', () => {
 		expect(await refusalOf(() => service.assertMayPurchase(BUYER, 10))).toContain('BUYER_NOT_AUTHORISED');
 	});
 
+	it('gives a person who only works at the company no authority, and refuses their order', async () => {
+		const contact = membershipRow('membership-1', { role: ContactBuyerRole.CONTACT });
+		const { service } = world({ companies: [companyRow(COMPANY)], buyers: [contact] });
+
+		expect(service.resolveAuthority(contact as never)).toMatchObject({
+			mayPurchase: false,
+			mayApprove: false,
+			mayAdminister: false
+		});
+		expect(await refusalOf(() => service.assertMayPurchase(BUYER))).toContain('BUYER_NOT_AUTHORISED');
+		expect(await refusalOf(() => service.assertMayPurchase(BUYER, 10))).toContain('BUYER_NOT_AUTHORISED');
+	});
+
 	it('refuses an order above the per-order ceiling and names the ceiling', async () => {
 		const { service } = world({
 			companies: [companyRow(COMPANY)],

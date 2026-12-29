@@ -455,6 +455,11 @@ export interface IRepositoryModel<T = any> {
 	repository: Repository<T>;
 	relations?: IColumnRelationMetadata<T>[];
 	foreignKeys?: IForeignKey<any>[];
+	/**
+	 * The columns that hold the id of another imported row without a relation on the entity. The graph adds them to
+	 * the foreign keys it reads from the relations.
+	 */
+	plainReferences?: IForeignKey<any>[];
 	uniqueIdentifiers?: { column: string }[];
 	/** Property names of every column of each unique constraint, one entry per constraint. */
 	uniqueConstraints?: string[][];
@@ -1292,7 +1297,7 @@ export class RepositoriesService implements OnModuleInit {
 	async buildRepositoriesRelationsGraph() {
 		const result: IRepositoryModel[] = [];
 		for await (const item of this.repositories) {
-			const { repository, isStatic, substitute, excludeGlobalDefaults } = item;
+			const { repository, isStatic, substitute, excludeGlobalDefaults, plainReferences = [] } = item;
 
 			// A core entity marked with `SkipExport` stays out exactly like a plugin one: registering its repository
 			// above must not be enough to put its rows in an archive, or to let an import write them.
@@ -1301,9 +1306,12 @@ export class RepositoriesService implements OnModuleInit {
 			}
 
 			const repositoryRelationsGraph = await this.getRepositoryRelationsGraph(repository);
+			const foreignKeys = [...(repositoryRelationsGraph.foreignKeys ?? []), ...plainReferences];
 
 			result.push({
 				...repositoryRelationsGraph,
+				foreignKeys,
+				isCheckRelation: foreignKeys.length > 0,
 				isStatic,
 				substitute,
 				excludeGlobalDefaults
@@ -1738,7 +1746,15 @@ export class RepositoriesService implements OnModuleInit {
 				repository: this.typeOrmProductVariantRepository
 			},
 			{
-				repository: this.typeOrmWarehouseRepository
+				repository: this.typeOrmWarehouseRepository,
+				// Plain columns on the entity. An archive states them as it likes: without the mapping, a row could name
+				// the location, customer or supplier of another tenant.
+				plainReferences: [
+					{ column: 'parentId', repository: this.typeOrmWarehouseRepository },
+					{ column: 'inTransitWarehouseId', repository: this.typeOrmWarehouseRepository },
+					{ column: 'ownerContactId', repository: this.typeOrmOrganizationContactRepository },
+					{ column: 'ownerVendorId', repository: this.typeOrmOrganizationVendorRepository }
+				]
 			},
 			{
 				repository: this.typeOrmMerchantRepository

@@ -56,7 +56,9 @@ export enum WarehouseType {
 	/** Stock that ships from the supplier directly; the level is informational. */
 	DROPSHIP = 'DROPSHIP',
 	/** An aggregation or accounting location that never ships and holds no physical stock. */
-	VIRTUAL = 'VIRTUAL'
+	VIRTUAL = 'VIRTUAL',
+	/** Goods dispatched from one location and not yet received at the next; never offered for sale. */
+	TRANSIT = 'TRANSIT'
 }
 
 /**

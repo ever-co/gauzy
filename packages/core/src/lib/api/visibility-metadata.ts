@@ -233,7 +233,7 @@ export function lowerFirst(value: string): string {
  * @param property The property name.
  * @returns True when the value is no longer readable from the row.
  */
-function dropProperty(target: object, property: string): boolean {
+export function dropProperty(target: object, property: string): boolean {
 	if (!(property in target)) {
 		return false;
 	}

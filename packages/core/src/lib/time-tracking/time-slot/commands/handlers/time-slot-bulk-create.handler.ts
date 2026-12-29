@@ -9,13 +9,15 @@ import { RequestContext } from '../../../../core/context';
 import { getDateRangeFormat } from './../../../../core/utils';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { TypeOrmTimeLogRepository } from '../../../time-log/repository/type-orm-time-log.repository';
+import { ActivityMeasurement } from '../../activity-measurement';
 
 @CommandHandler(TimeSlotBulkCreateCommand)
 export class TimeSlotBulkCreateHandler implements ICommandHandler<TimeSlotBulkCreateCommand> {
 	constructor(
 		private readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
-		private readonly commandBus: CommandBus
+		private readonly commandBus: CommandBus,
+		private readonly activityMeasurement: ActivityMeasurement
 	) {}
 
 	public async execute(command: TimeSlotBulkCreateCommand): Promise<TimeSlot[]> {
@@ -54,6 +56,9 @@ export class TimeSlotBulkCreateHandler implements ICommandHandler<TimeSlotBulkCr
 		if (slots.length === 0) {
 			return await this.mergeSlots(insertedSlots, organizationId, employeeId);
 		}
+
+		// Only the slots about to be inserted: the ones already stored keep the activity they were stored with
+		await this.activityMeasurement.discardUnmeasured(slots, { tenantId, organizationId });
 
 		const timeLogs = await this.typeOrmTimeLogRepository.find({
 			where: {

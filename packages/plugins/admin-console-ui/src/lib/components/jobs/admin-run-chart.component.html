@@ -1,0 +1,100 @@
+@if (mostRuns() === 0) {
+	<p class="empty" data-test="chart-empty">{{ 'ADMIN_CONSOLE.CHART.EMPTY' | translate }}</p>
+} @else {
+	<div class="chart" [class.dense]="chart().buckets.length > 100">
+		<div
+			class="plot"
+			role="img"
+			data-test="chart"
+			[attr.aria-label]="'ADMIN_CONSOLE.CHART.SUMMARY' | translate: figures()"
+		>
+			<div class="lane runs">
+				<span class="scale">{{ format.number(mostRuns()) }}</span>
+				@for (bucket of chart().buckets; track bucket.start.getTime()) {
+					<span class="column" data-test="column" [title]="labelOf(bucket.start)">
+						<span class="bar other" [style.height.%]="share(bucket.other, mostRuns())"></span>
+						<span class="bar failed" [style.height.%]="share(bucket.failed, mostRuns())"></span>
+						<span class="bar succeeded" [style.height.%]="share(bucket.succeeded, mostRuns())"></span>
+					</span>
+				}
+			</div>
+			<div class="lane durations">
+				<span class="scale">{{ format.duration(longestMs()) }}</span>
+				@for (bucket of chart().buckets; track bucket.start.getTime()) {
+					<span class="column">
+						<span class="bar duration" [style.height.%]="share(bucket.averageMs, longestMs())"></span>
+					</span>
+				}
+			</div>
+			<div class="axis">
+				<span>{{ labelOf(chart().buckets[0].start) }}</span>
+				<span>{{ labelOf(chart().buckets[chart().buckets.length - 1].start) }}</span>
+			</div>
+		</div>
+
+		<ul class="legend" aria-hidden="true">
+			<li><span class="key succeeded"></span>{{ 'ADMIN_CONSOLE.CHART.SUCCEEDED' | translate }}</li>
+			<li><span class="key failed"></span>{{ 'ADMIN_CONSOLE.CHART.FAILED' | translate }}</li>
+			<li><span class="key other"></span>{{ 'ADMIN_CONSOLE.CHART.OTHER' | translate }}</li>
+			<li><span class="key duration"></span>{{ 'ADMIN_CONSOLE.CHART.DURATION' | translate }}</li>
+		</ul>
+
+		@if (chart().partialSince; as since) {
+			<p class="hint" data-test="partial">
+				{{ 'ADMIN_CONSOLE.CHART.PARTIAL' | translate: { since: format.dayAndHour(since) } }}
+			</p>
+		}
+	</div>
+
+	<button
+		nbButton
+		size="tiny"
+		status="basic"
+		type="button"
+		data-test="toggle-table"
+		aria-controls="admin-run-chart-table"
+		[attr.aria-expanded]="tableOpen()"
+		(click)="tableOpen.set(!tableOpen())"
+	>
+		{{ (tableOpen() ? 'ADMIN_CONSOLE.CHART.HIDE_TABLE' : 'ADMIN_CONSOLE.CHART.SHOW_TABLE') | translate }}
+	</button>
+
+	<div id="admin-run-chart-table">
+		@if (tableOpen()) {
+			<div
+				class="table-panel"
+				role="region"
+				tabindex="0"
+				[attr.aria-label]="'ADMIN_CONSOLE.CHART.TITLE' | translate"
+			>
+				<table class="console-table" data-test="chart-table">
+					<thead>
+						<tr>
+							<th scope="col">
+								{{
+									(chart().unit === 'day' ? 'ADMIN_CONSOLE.CHART.DAY' : 'ADMIN_CONSOLE.CHART.HOUR')
+										| translate
+								}}
+							</th>
+							<th scope="col" class="num">{{ 'ADMIN_CONSOLE.CHART.SUCCEEDED' | translate }}</th>
+							<th scope="col" class="num">{{ 'ADMIN_CONSOLE.CHART.FAILED' | translate }}</th>
+							<th scope="col" class="num">{{ 'ADMIN_CONSOLE.CHART.OTHER' | translate }}</th>
+							<th scope="col" class="num">{{ 'ADMIN_CONSOLE.CHART.DURATION' | translate }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (bucket of chart().buckets; track bucket.start.getTime()) {
+							<tr>
+								<th scope="row" class="nowrap">{{ labelOf(bucket.start) }}</th>
+								<td class="num">{{ format.number(bucket.succeeded) }}</td>
+								<td class="num">{{ format.number(bucket.failed) }}</td>
+								<td class="num">{{ format.number(bucket.other) }}</td>
+								<td class="num">{{ format.duration(bucket.averageMs) }}</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}

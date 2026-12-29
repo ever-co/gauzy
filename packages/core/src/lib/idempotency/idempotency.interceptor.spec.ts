@@ -12,6 +12,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Exclude } from 'class-transformer';
 import { from, lastValueFrom } from 'rxjs';
+import { RequestContext } from '../core/context/request-context';
 import { ApiException } from '../core/errors/api-exception';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { IDEMPOTENT_METADATA_KEY } from './idempotency.policy';
@@ -29,6 +30,10 @@ function keyStore() {
 		rows,
 		claim: jest.fn(async (input: any) => {
 			const existing = rows.get(`${input.scope}:${input.key}`);
+
+			if (existing && existing.requestHash !== input.requestHash) {
+				return { outcome: 'REUSED_KEY', record: existing };
+			}
 
 			if (existing) {
 				return {
@@ -180,6 +185,47 @@ describe('a key whose request was refused', () => {
 		// A non-HTTP failure has no body of its own — the filter builds one — so nothing is invented here.
 		expect(row.responseStatus).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
 		expect(row.responseBody).toBeUndefined();
+	});
+});
+
+/**
+ * An answer that leaves out what its caller may not see is no answer for another member of the organization, who may
+ * see less. A route says so with `perCaller`; without it a key is replayed to whoever sends the same request.
+ */
+describe('a key another caller presents', () => {
+	const sentBy = (id: string) => jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(id);
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it("is refused on a route whose answer is its caller's alone, and still replayed to that caller", async () => {
+		const handler = jest.fn(async () => ({ project: 'Seen by the first caller' }));
+		const { send } = surface(handler, { perCaller: true });
+
+		sentBy('user-1');
+		await send(request(KEY));
+		sentBy('user-2');
+		const other = await send(request(KEY));
+		sentBy('user-1');
+		const retry = await send(request(KEY));
+
+		expect(handler).toHaveBeenCalledTimes(1);
+		expect(other.thrown).toBe(true);
+		expect((other.body as ApiException).getStatus()).toBe(HttpStatus.CONFLICT);
+		expect((other.body as ApiException).code).toBe(ApiErrorCode.IDEMPOTENCY_KEY_REUSED);
+		expect(retry).toMatchObject({ thrown: false, body: { project: 'Seen by the first caller' } });
+	});
+
+	it('is replayed on every other route, as before', async () => {
+		const handler = jest.fn(async () => ({ id: 'invoice-1' }));
+		const { send } = surface(handler);
+
+		sentBy('user-1');
+		await send(request(KEY));
+		sentBy('user-2');
+		const other = await send(request(KEY));
+
+		expect(handler).toHaveBeenCalledTimes(1);
+		expect(other).toMatchObject({ thrown: false, body: { id: 'invoice-1' } });
 	});
 });
 

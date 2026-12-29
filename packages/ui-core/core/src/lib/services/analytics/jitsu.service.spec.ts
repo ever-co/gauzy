@@ -27,7 +27,8 @@ describe('JitsuService page views', () => {
 	it.each([
 		'/auth/delete-account/confirm?token=abc123',
 		'/auth/reset-password?token=abc123&email=x',
-		'/auth/magic-sign-in?email=x&code=123456'
+		'/auth/magic-sign-in?email=x&code=123456',
+		'/sign-in/success?jwt=abc123&userId=u1'
 	])('does not send %s', (path) => {
 		expect(track(path)).not.toHaveBeenCalled();
 	});

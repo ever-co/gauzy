@@ -1,0 +1,27 @@
+@use '../../styles/catalog' as *;
+
+.group-title {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: $muted;
+
+  &:first-of-type {
+    margin-top: 0;
+  }
+}
+
+.add {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(14rem, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .add {
+    grid-template-columns: 1fr;
+  }
+}

@@ -103,6 +103,13 @@ describe('the operator and scope tables', () => {
 		expect(othersReadingEvents).toEqual([]);
 	});
 
+	it('lets a lead score rule read the lead, and only it', () => {
+		expect(isScopeAllowedForOwnerType(RuleOwnerType.CRM_SCORE, RuleScope.CUSTOMER)).toBe(true);
+		for (const scope of Object.values(RuleScope).filter((it) => it !== RuleScope.CUSTOMER)) {
+			expect(isScopeAllowedForOwnerType(RuleOwnerType.CRM_SCORE, scope)).toBe(false);
+		}
+	});
+
 	it('accepts a filter on an event payload field', () => {
 		const filter = rule({
 			ownerType: RuleOwnerType.WEBHOOK_SUBSCRIPTION,

@@ -1,5 +1,6 @@
 import { Global, Logger, Module, OnModuleDestroy, Inject, Optional } from '@nestjs/common';
 import { createClient } from 'redis';
+import { buildRedisUrl } from '@gauzy/utils';
 
 export const EVER_REDIS_CLIENT = 'EVER_REDIS_CLIENT';
 
@@ -11,18 +12,8 @@ export const EVER_REDIS_CLIENT = 'EVER_REDIS_CLIENT';
 			useFactory: async () => {
 				if (process.env.REDIS_ENABLED !== 'true') return null;
 
-				const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } = process.env;
-				if (!REDIS_URL && (!REDIS_HOST || !REDIS_PORT)) return null;
-
-				const url =
-					REDIS_URL ||
-					(() => {
-						const proto = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-						const auth = REDIS_PASSWORD
-							? `${REDIS_USER || ''}:${REDIS_PASSWORD}@`
-							: '';
-						return `${proto}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
-					})();
+				const url = buildRedisUrl(process.env);
+				if (!url) return null;
 
 				try {
 					const client = createClient({ url });

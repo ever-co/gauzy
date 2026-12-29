@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EventSubscriber } from 'typeorm';
 import { OrganizationContact } from './organization-contact.entity';
+import { nameKeyOf, phoneKeyOf, websiteDomainOf } from './organization-contact-keys';
 import { BaseEntityEventSubscriber } from '../core/entities/subscribers/base-entity-event.subscriber';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { getDummyImage } from './../core/utils';
@@ -8,7 +9,7 @@ import { imageAssetUrlsReady } from '../image-asset/image-asset-urls';
 import { replaceDummyImageUrl } from '../placeholder-image/placeholder-image-url';
 
 /**
- * The two rules a party row is written through, on every path that writes one.
+ * The three rules a party row is written through, on every path that writes one.
  *
  * **1. `emailKey` mirrors `primaryEmail`.** The column is the normalised (trimmed, lower-cased) form of
  * the address, and it is what the two email indexes on the table are built from — lookups rather than
@@ -24,7 +25,12 @@ import { replaceDummyImageUrl } from '../placeholder-image/placeholder-image-url
  * dialect cannot add a `CHECK` to an existing table, so here the rule is enforced for every dialect at
  * the point of write, and the nightly audit is what checks the rows already stored.
  *
- * Both rules are checked on create and on update, because a rule that only held on insert would be a
+ * **3. `phoneKey`, `nameKey` and `websiteDomain` mirror the phone, the name and the website** the way
+ * `emailKey` mirrors the address, for the same duplicate lookups. The website is a member of the contact
+ * details, so it is read when the write carries them; `ContactService` keeps the domain for a write or a
+ * delete of the details alone.
+ *
+ * The rules are checked on create and on update, because a rule that only held on insert would be a
  * rule about a row's first state rather than about the row.
  */
 @EventSubscriber()
@@ -88,7 +94,7 @@ export class OrganizationContactSubscriber extends BaseEntityEventSubscriber<Org
 	}
 
 	/**
-	 * Called before an OrganizationContact entity is updated, so that the two rules below hold for a
+	 * Called before an OrganizationContact entity is updated, so that the rules below hold for a
 	 * change to a row the same way they hold for its first state.
 	 *
 	 * @param entity The OrganizationContact entity that is about to be updated.
@@ -108,6 +114,7 @@ export class OrganizationContactSubscriber extends BaseEntityEventSubscriber<Org
 		// A dummyimage.com placeholder sent by a client is stored as the API's own (a first-party URL).
 		replaceDummyImageUrl(entity, 'imageUrl');
 		this.mirrorEmailKey(entity);
+		this.mirrorLookupKeys(entity);
 		this.assertLoyaltyPointsAreNotNegative(entity);
 	}
 
@@ -130,6 +137,25 @@ export class OrganizationContactSubscriber extends BaseEntityEventSubscriber<Org
 		// is nullable precisely so that "this party has no address" is expressible. The write is null and
 		// not `undefined`, because `undefined` means "leave this column as it is" to both mappers.
 		entity.emailKey = address.length ? address.slice(0, 320) : (null as unknown as string);
+	}
+
+	/**
+	 * Keeps `phoneKey`, `nameKey` and `websiteDomain` equal to what the phone, the name and the website say. A
+	 * value the write does not state leaves its key as it was, and one that is stated but empty clears it.
+	 *
+	 * @param entity The row about to be written.
+	 */
+	private mirrorLookupKeys(entity: OrganizationContact): void {
+		if (entity?.primaryPhone !== undefined) {
+			entity.phoneKey = phoneKeyOf(entity.primaryPhone);
+		}
+		if (entity?.name !== undefined) {
+			entity.nameKey = nameKeyOf(entity.name);
+		}
+		const website = entity?.contact?.website;
+		if (website !== undefined) {
+			entity.websiteDomain = websiteDomainOf(website);
+		}
 	}
 
 	/**

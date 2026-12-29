@@ -27,8 +27,8 @@ export class AssignPluginSubscriptionUsersCommandHandler
 	 * 1. Validate assignment permission
 	 * 2. Find parent subscription (org/tenant level)
 	 * 3. Find or create PluginTenant for tracking
-	 * 4. Create child USER-scoped subscriptions
-	 * 5. Create user assignments in PluginTenant
+	 * 4. Assign the users who are not assigned yet in PluginTenant, within its user quota
+	 * 5. Create child USER-scoped subscriptions
 	 */
 	async execute(command: AssignPluginSubscriptionUsersCommand): Promise<{ message: string; assignedUsers: number }> {
 		const { pluginId, assignDto, tenantId, organizationId, requestingUserId } = command;
@@ -60,20 +60,30 @@ export class AssignPluginSubscriptionUsersCommandHandler
 				organizationId
 			});
 
+			// Only users who are not assigned yet take a seat of the quota
+			const assignedUserIds = new Set(
+				await this.subscriptionService.findAssignedUserIds(parentSubscription.id, assignDto.userIds, tenantId)
+			);
+			const newUserIds = assignDto.userIds.filter((userId) => !assignedUserIds.has(userId));
+			if (newUserIds.length === 0) {
+				return { message: 'The user(s) are already assigned to the plugin', assignedUsers: 0 };
+			}
+
+			// Assign users to the plugin using the PluginTenant ID. This checks the user quota, so it comes before the
+			// child subscriptions: they grant access, and must not be left behind by a refused assignment.
+			const assignments: UserAssignmentRecord[] = await this.userAssignmentService.assignUsersToPlugin(
+				pluginTenantId,
+				newUserIds,
+				assignDto.reason
+			);
+
 			// Create child subscriptions for the assigned users
 			// These are USER-scoped subscriptions linked to the parent subscription
 			const childSubscriptions = await this.subscriptionService.createChildSubscriptions(
 				parentSubscription.id,
-				assignDto.userIds,
+				newUserIds,
 				tenantId,
 				organizationId
-			);
-
-			// Assign users to the plugin using the PluginTenant ID
-			const assignments: UserAssignmentRecord[] = await this.userAssignmentService.assignUsersToPlugin(
-				pluginTenantId,
-				assignDto.userIds,
-				assignDto.reason
 			);
 
 			return {

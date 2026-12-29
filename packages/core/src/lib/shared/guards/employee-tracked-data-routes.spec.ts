@@ -98,6 +98,7 @@ const GUARDED: [Function, string, string[]][] = [
 			'getOwedAmountReport',
 			'getOwedAmountReportChartData',
 			'getWeeklyReport',
+			'getProjectMismatch',
 			'getTimeLimitReport',
 			'getProjectBudgetLimit',
 			'clientBudgetLimit',

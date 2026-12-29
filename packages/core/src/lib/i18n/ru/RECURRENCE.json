@@ -1,0 +1,126 @@
+{
+	"EVERY_DAY": "Каждый день",
+	"EVERY_N_DAYS": {
+		"one": "Каждый {count} день",
+		"few": "Каждые {count} дня",
+		"many": "Каждые {count} дней",
+		"other": "Каждые {count} дня"
+	},
+	"EVERY_WEEK": "Каждую неделю: {weekdays}",
+	"EVERY_N_WEEKS": {
+		"one": "Каждую {count} неделю: {weekdays}",
+		"few": "Каждые {count} недели: {weekdays}",
+		"many": "Каждые {count} недель: {weekdays}",
+		"other": "Каждые {count} недели: {weekdays}"
+	},
+	"EVERY_MONTH": "Каждый месяц {on}",
+	"EVERY_N_MONTHS": {
+		"one": "Каждый {count} месяц {on}",
+		"few": "Каждые {count} месяца {on}",
+		"many": "Каждые {count} месяцев {on}",
+		"other": "Каждые {count} месяца {on}"
+	},
+	"EVERY_YEAR": "Каждый год {on}",
+	"EVERY_N_YEARS": {
+		"one": "Каждый {count} год {on}",
+		"few": "Каждые {count} года {on}",
+		"many": "Каждые {count} лет {on}",
+		"other": "Каждые {count} года {on}"
+	},
+	"DAY_OF_MONTH": "{day}-го числа",
+	"LAST_DAY_OF_MONTH": "в последний день",
+	"DAY_OF_YEAR": "{day} {month}",
+	"LAST_DAY_OF_YEAR_MONTH": "в последний день {month}",
+	"WEEKDAY_OF_YEAR": "{weekday} {month}",
+	"MONTH_WITHOUT_DAY_SKIPPED": "Месяц без такого дня пропускается",
+	"MONTH_WITHOUT_DAY_ENDS_ON_LAST": "В месяце без такого дня берётся его последний день",
+	"YEAR_WITHOUT_DAY_SKIPPED": "Год без такого дня пропускается",
+	"YEAR_WITHOUT_DAY_ENDS_ON_LAST": "В году без такого дня берётся последний день месяца",
+	"UNTIL": "До {day} включительно",
+	"TIMES": {
+		"one": "{count} раз",
+		"few": "{count} раза",
+		"many": "{count} раз",
+		"other": "{count} раза"
+	},
+	"EXCEPT": "Кроме {days}",
+	"WEEKDAY": {
+		"MONDAY": "понедельник",
+		"TUESDAY": "вторник",
+		"WEDNESDAY": "среда",
+		"THURSDAY": "четверг",
+		"FRIDAY": "пятница",
+		"SATURDAY": "суббота",
+		"SUNDAY": "воскресенье"
+	},
+	"WEEKDAY_OF_MONTH": {
+		"FIRST": {
+			"MONDAY": "в первый понедельник",
+			"TUESDAY": "в первый вторник",
+			"WEDNESDAY": "в первую среду",
+			"THURSDAY": "в первый четверг",
+			"FRIDAY": "в первую пятницу",
+			"SATURDAY": "в первую субботу",
+			"SUNDAY": "в первое воскресенье"
+		},
+		"SECOND": {
+			"MONDAY": "во второй понедельник",
+			"TUESDAY": "во второй вторник",
+			"WEDNESDAY": "во вторую среду",
+			"THURSDAY": "во второй четверг",
+			"FRIDAY": "во вторую пятницу",
+			"SATURDAY": "во вторую субботу",
+			"SUNDAY": "во второе воскресенье"
+		},
+		"THIRD": {
+			"MONDAY": "в третий понедельник",
+			"TUESDAY": "в третий вторник",
+			"WEDNESDAY": "в третью среду",
+			"THURSDAY": "в третий четверг",
+			"FRIDAY": "в третью пятницу",
+			"SATURDAY": "в третью субботу",
+			"SUNDAY": "в третье воскресенье"
+		},
+		"FOURTH": {
+			"MONDAY": "в четвёртый понедельник",
+			"TUESDAY": "в четвёртый вторник",
+			"WEDNESDAY": "в четвёртую среду",
+			"THURSDAY": "в четвёртый четверг",
+			"FRIDAY": "в четвёртую пятницу",
+			"SATURDAY": "в четвёртую субботу",
+			"SUNDAY": "в четвёртое воскресенье"
+		},
+		"FIFTH": {
+			"MONDAY": "в пятый понедельник",
+			"TUESDAY": "в пятый вторник",
+			"WEDNESDAY": "в пятую среду",
+			"THURSDAY": "в пятый четверг",
+			"FRIDAY": "в пятую пятницу",
+			"SATURDAY": "в пятую субботу",
+			"SUNDAY": "в пятое воскресенье"
+		},
+		"LAST": {
+			"MONDAY": "в последний понедельник",
+			"TUESDAY": "в последний вторник",
+			"WEDNESDAY": "в последнюю среду",
+			"THURSDAY": "в последний четверг",
+			"FRIDAY": "в последнюю пятницу",
+			"SATURDAY": "в последнюю субботу",
+			"SUNDAY": "в последнее воскресенье"
+		}
+	},
+	"MONTH": {
+		"JANUARY": "января",
+		"FEBRUARY": "февраля",
+		"MARCH": "марта",
+		"APRIL": "апреля",
+		"MAY": "мая",
+		"JUNE": "июня",
+		"JULY": "июля",
+		"AUGUST": "августа",
+		"SEPTEMBER": "сентября",
+		"OCTOBER": "октября",
+		"NOVEMBER": "ноября",
+		"DECEMBER": "декабря"
+	}
+}

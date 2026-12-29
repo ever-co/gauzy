@@ -18,6 +18,7 @@ import { MikroOrmTimeLogRepository } from '../../../time-log/repository/mikro-or
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { MikroOrmTimeSlotRepository } from '../../repository/mikro-orm-time-slot.repository';
 import { TimeSlot } from './../../time-slot.entity';
+import { ActivityMeasurement } from '../../activity-measurement';
 
 /**
  * The columns a new slot takes from the request: the tracked values the desktop timer and the agents send, and
@@ -52,7 +53,8 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 		readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		readonly mikroOrmTimeLogRepository: MikroOrmTimeLogRepository,
 		readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
-		private readonly _commandBus: CommandBus
+		private readonly _commandBus: CommandBus,
+		private readonly _activityMeasurement: ActivityMeasurement
 	) {}
 
 	/**
@@ -165,8 +167,10 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 			}
 		} catch (error) {
 			// Create a new TimeSlot instance if not found, from the slot's own values only (see NEW_SLOT_COLUMNS)
+			const tracked: Partial<ITimeSlot> = pick(input, NEW_SLOT_COLUMNS);
+			await this._activityMeasurement.discardUnmeasured([tracked], { tenantId, organizationId });
 			timeSlot = new TimeSlot({
-				...pick(input, NEW_SLOT_COLUMNS),
+				...tracked,
 				tenantId,
 				organizationId,
 				employeeId,
