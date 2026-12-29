@@ -197,7 +197,7 @@ describe('AddCrmColumnsToContactsAndDeals1791000051100 on SQLite', () => {
 			await Promise.all(
 				Object.keys(NULLABLE_COLUMNS)
 					.concat('pipeline')
-					.map(async (table) => [table, (await columnsOf(table)).map((it) => it.name)])
+					.map(async (table): Promise<[string, string[]]> => [table, (await columnsOf(table)).map((it) => it.name)])
 			)
 		);
 
