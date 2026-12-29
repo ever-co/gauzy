@@ -277,6 +277,18 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(dialogs.open).not.toHaveBeenCalled();
 	});
 
+	it('says why when the page only saves and the invoice cannot be stored', async () => {
+		const { page, invoices, toastr, router } = openPage();
+		const refusal = { status: 409 };
+		invoices.updateWithItems.mockRejectedValue(refusal);
+
+		await expect(page.updateInvoice(InvoiceStatusTypesEnum.DRAFT)).rejects.toBe(refusal);
+
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(3);
+		expect(toastr.danger).toHaveBeenCalledWith(refusal);
+		expect(router.navigate).not.toHaveBeenCalled();
+	});
+
 	it('is busy until the edit is stored, so a second click stores nothing more', async () => {
 		const { page, dialog, dialogs, invoices } = openPage();
 		let store: () => void;

@@ -500,7 +500,14 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 	async updateInvoice(status: string, sendTo?: string) {
 		const stored = await this.refreshAlreadyPaid();
-		const isSaved = await this.saveOverStored(stored, status, sendTo);
+		let isSaved: boolean;
+		try {
+			isSaved = await this.saveOverStored(stored, status, sendTo);
+		} catch (error) {
+			this.toastrService.danger(error);
+			// Rethrown so the caller stops: an invoice that was not saved is not logged as sent.
+			throw error;
+		}
 		if (isSaved) {
 			this.showSaved();
 			this.goBackToList();
