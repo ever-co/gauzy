@@ -73,9 +73,25 @@ describe('WorkspacesComponent, a list that waits for the address to be confirmed
 		expect(store.workspaces.map(({ id }) => id)).toEqual(['inviter', 'home']);
 	}));
 
-	it('asks nothing where no link can be sent', fakeAsync(() => {
-		getUserWorkspaces.mockReturnValue(listOf(['inviter'], { ...awaiting, canSendConfirmationLink: false }));
-		expect(hasNotice(open())).toBe(false);
+	it('asks nothing while no link can be sent, and asks the next time it opens once one can', fakeAsync(() => {
+		getUserWorkspaces.mockReturnValueOnce(listOf(['inviter'], { ...awaiting, canSendConfirmationLink: false }));
+		const first = open();
+		expect(hasNotice(first)).toBe(false);
+		first.destroy();
+
+		getUserWorkspaces.mockReturnValueOnce(listOf(['inviter'], awaiting));
+		expect(hasNotice(open())).toBe(true);
+	}));
+
+	it('still asks after a workspace was added to the list, and keeps no token of the answer', fakeAsync(() => {
+		getUserWorkspaces.mockReturnValueOnce(listOf(['inviter'], awaiting));
+		const fixture = open();
+
+		store.setWorkspaces([...store.workspaces, { id: 'added', name: 'added' } as never], 'added');
+		fixture.detectChanges();
+
+		expect(hasNotice(fixture)).toBe(true);
+		expect(store.workspacesConfirmation).toEqual(awaiting);
 	}));
 
 	it('reads a complete list once', fakeAsync(() => {

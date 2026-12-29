@@ -1,17 +1,21 @@
 import { IUserSigninWorkspaceResponse } from '@gauzy/contracts';
 
-type IAddressConfirmation = Pick<IUserSigninWorkspaceResponse, 'awaitsAddressConfirmation' | 'canSendConfirmationLink'>;
+/** What the list of workspaces says about the user's address; an API that knows neither field leaves both out. */
+export type IAddressConfirmation = Pick<
+	IUserSigninWorkspaceResponse,
+	'awaitsAddressConfirmation' | 'canSendConfirmationLink'
+>;
 
 /**
  * Whether to ask the user to confirm their address next to the list of their workspaces.
  *
  * Where the API sends no confirmation link there is nothing to offer, so nothing is asked.
  *
- * @param response - The answer of `GET /auth/workspaces`; an older API leaves both fields out.
+ * @param confirmation - What the list of workspaces says about the user's address.
  * @returns Whether the list is incomplete and a link can complete it.
  */
-export function asksToConfirmAddress(response: IAddressConfirmation): boolean {
-	const isIncomplete = response.awaitsAddressConfirmation === true;
-	const canSendLink = response.canSendConfirmationLink === true;
+export function asksToConfirmAddress(confirmation: IAddressConfirmation): boolean {
+	const isIncomplete = confirmation.awaitsAddressConfirmation === true;
+	const canSendLink = confirmation.canSendConfirmationLink === true;
 	return isIncomplete && canSendLink;
 }

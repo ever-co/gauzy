@@ -22,7 +22,9 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 	public selectedWorkspace$: Observable<IWorkSpace> = this.store.selectedWorkspace$;
 	public loading$: Observable<boolean> = this.store.workspacesLoading$;
 	public error$: Observable<string | null> = this.store.workspacesError$;
-	public awaitsAddress$: Observable<boolean> = this.store.workspacesAwaitAddress$;
+	public asksToConfirmAddress$: Observable<boolean> = this.store.workspacesConfirmation$.pipe(
+		map(asksToConfirmAddress)
+	);
 
 	/**
 	 * The workspaces this panel offers to SWITCH TO. The active one is already
@@ -87,7 +89,7 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 		}
 
 		// The address may have been confirmed since, in the e-mail: an incomplete list is read again behind the shown one
-		const isComplete = isLoaded && !this.store.workspacesAwaitAddress;
+		const isComplete = isLoaded && !this.store.workspacesConfirmation.awaitsAddressConfirmation;
 		if (isComplete) {
 			return;
 		}
@@ -110,7 +112,7 @@ export class WorkspacesComponent extends TranslationBaseComponent implements Aft
 					}));
 
 					// Update store with workspaces
-					this.store.setWorkspaces(mappedWorkspaces, this.user.tenantId, asksToConfirmAddress(response));
+					this.store.setWorkspaces(mappedWorkspaces, this.user.tenantId, response);
 
 					// Set the selected workspace locally for immediate UI update
 					this.selected = mappedWorkspaces.find((w) => w.isSelected) || mappedWorkspaces[0];

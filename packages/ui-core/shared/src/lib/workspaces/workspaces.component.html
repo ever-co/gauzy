@@ -30,7 +30,7 @@
 	</div>
 </div>
 }
-@if (awaitsAddress$ | async) {
+@if (asksToConfirmAddress$ | async) {
 <ngx-email-verification-notice
 	variant="inline"
 	messageKey="WORKSPACES.CONFIRM_ADDRESS"

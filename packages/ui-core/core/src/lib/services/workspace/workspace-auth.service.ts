@@ -9,7 +9,6 @@ import { Store } from '../store';
 import { TenantService } from '../tenant';
 import { OrganizationsService } from '../organizations';
 import { UsersService } from '../users';
-import { asksToConfirmAddress } from './asks-to-confirm-address';
 import { WorkspaceSyncService } from './workspace-sync.service';
 
 /**
@@ -187,7 +186,7 @@ export class WorkspaceAuthService {
 					}));
 
 					// Update store with workspaces
-					this._store.setWorkspaces(mappedWorkspaces, selectedTenantId, asksToConfirmAddress(response));
+					this._store.setWorkspaces(mappedWorkspaces, selectedTenantId, response);
 				}),
 				catchError(() => {
 					this._store.setWorkspacesLoading(false, 'Failed to load workspaces');
