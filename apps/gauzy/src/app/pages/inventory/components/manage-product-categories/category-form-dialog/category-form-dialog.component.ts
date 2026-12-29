@@ -41,6 +41,8 @@ type ICategoryPlace = Pick<ICategoryRow, 'parentId' | 'sortOrder'>;
 		TranslatePipe
 	],
 	providers: [ImageAssetService, ProductCategoryService],
+	// The dialog of the app would close on Escape also while the answer is awaited.
+	host: { '(document:keyup.escape)': 'cancel()' },
 	templateUrl: './category-form-dialog.component.html',
 	styleUrl: './category-form-dialog.component.scss'
 })
@@ -83,6 +85,8 @@ export class CategoryFormDialogComponent implements OnInit {
 
 	/** A save or an upload is under way; the next one waits for it. */
 	protected readonly busy = signal(false);
+	/** The category itself is on its way. */
+	protected readonly saving = signal(false);
 	protected readonly wantsName = signal(false);
 	protected readonly refusal = signal<{ key: string; detail: string } | null>(null);
 
@@ -139,6 +143,7 @@ export class CategoryFormDialogComponent implements OnInit {
 			return;
 		}
 		await this.run('INVENTORY_PAGE.CATEGORY_NOT_SAVED', async () => {
+			this.saving.set(true);
 			const change = this.value();
 			// The page takes a close without a name for a cancel, and a name that was emptied leaves its language behind.
 			// It is the name that is sent: the field can be typed in until the answer is there.
@@ -151,8 +156,9 @@ export class CategoryFormDialogComponent implements OnInit {
 		});
 	}
 
+	/** Not while a category is being saved: the page takes it for a cancel, and the list would lack the category. */
 	protected cancel(): void {
-		this.ref.close();
+		if (!this.saving()) this.ref.close();
 	}
 
 	/** Without the others the category can still be changed where it stands, so a failed read is not in the way. */
@@ -221,6 +227,7 @@ export class CategoryFormDialogComponent implements OnInit {
 			this.refusal.set({ key: refusedKey, detail: messageOf(error) });
 		} finally {
 			this.busy.set(false);
+			this.saving.set(false);
 		}
 	}
 }

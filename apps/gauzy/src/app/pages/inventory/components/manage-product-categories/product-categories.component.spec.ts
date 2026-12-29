@@ -170,12 +170,16 @@ describe('ProductCategoriesComponent', () => {
 			void page.onEdit(MUGS as never);
 			await settle();
 			expect(dialogs.open.mock.calls).toEqual([
-				[CategoryFormDialogComponent, { context: { category: null }, closeOnBackdropClick: false }],
+				[
+					CategoryFormDialogComponent,
+					{ context: { category: null }, closeOnBackdropClick: false, closeOnEsc: false }
+				],
 				[
 					CategoryFormDialogComponent,
 					{
 						context: { category: expect.objectContaining({ id: 'mugs', parentId: 'kitchen' }) },
-						closeOnBackdropClick: false
+						closeOnBackdropClick: false,
+						closeOnEsc: false
 					}
 				]
 			]);

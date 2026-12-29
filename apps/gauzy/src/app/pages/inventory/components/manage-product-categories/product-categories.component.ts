@@ -265,8 +265,9 @@ export class ProductCategoriesComponent extends PaginationFilterBaseComponent im
 	private async openForm(category: IProductCategoryTranslatable | null): Promise<void> {
 		const dialog = this.dialogService.open(CategoryFormDialogComponent, {
 			context: { category },
-			// A click beside the dialog does not close it, so what was typed is not lost.
-			closeOnBackdropClick: false
+			// A click beside the dialog does not close it, so what was typed is not lost. It answers Escape itself.
+			closeOnBackdropClick: false,
+			closeOnEsc: false
 		});
 		const name = await firstValueFrom(dialog.onClose);
 		if (name) {
