@@ -103,15 +103,15 @@ describe('InvoiceEditComponent, save and send email', () => {
 			dialogs as unknown as NbDialogService,
 			history as unknown as InvoiceEstimateHistoryService,
 			{} as TranslatableService,
-			{ getDateFromOrganizationSettings: () => new Date('2026-12-01') } as unknown as OrganizationSettingService
+			{ getDateFromOrganizationSettings: () => new Date(2026, 11, 1) } as unknown as OrganizationSettingService
 		);
 		page.isEstimate = isEstimate;
 		page.organization = organization;
 		page.invoice = {
 			id: 'invoice-1',
 			invoiceNumber: 7,
-			invoiceDate: new Date('2026-12-01'),
-			dueDate: new Date('2026-12-31'),
+			invoiceDate: new Date(2026, 11, 1),
+			dueDate: new Date(2026, 11, 31),
 			currency: 'EUR',
 			discountValue: 0,
 			discountType: DiscountTaxTypeEnum.PERCENT,
