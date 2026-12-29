@@ -666,6 +666,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 		if (Array.isArray(where) && where.length === 0) {
 			where = undefined;
 		}
+		// Nor is anything but an object: a client's JSON may say `true` or `1`, which TypeORM takes for "every row".
+		if (typeof where !== 'object') {
+			where = undefined;
+		}
 		if (where && Array.isArray(where)) {
 			const wheres: FindOptionsWhere<T>[] = [];
 			where.forEach((options: FindOptionsWhere<T>) => {
@@ -716,19 +720,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 				where: this.findConditionsWithTenantByUser(user, read)
 			});
 		}
-		if (!filter.where) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenantByUser(user, read)
-			});
-		}
-		if (filter.where instanceof Object) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenant(user, filter.where, read)
-			});
-		}
-		return filter;
+		return this.optionsInsideOrganizationBoundary({
+			...filter,
+			where: this.findConditionsWithTenant(user, filter.where, read)
+		});
 	}
 
 	/**
@@ -748,19 +743,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 				where: this.findConditionsWithTenantByUser(user, read)
 			});
 		}
-		if (!filter.where) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenantByUser(user, read)
-			});
-		}
-		if (filter.where instanceof Object) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenant(user, filter.where, read)
-			});
-		}
-		return filter;
+		return this.optionsInsideOrganizationBoundary({
+			...filter,
+			where: this.findConditionsWithTenant(user, filter.where, read)
+		});
 	}
 
 	/**

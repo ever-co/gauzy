@@ -258,6 +258,31 @@ describe('TenantAwareCrudService scopes a TypeORM read without joining the tenan
 		);
 	});
 
+	// `?data={"findInput":true}` is valid JSON, and TypeORM takes such a filter for "every row" of the table.
+	it.each([true, 1, 'any text', [true], [1]])('keeps the filter %j inside the caller’s tenant', async (where) => {
+		const own = idsOf([{ id: A_EMPLOYEE_1 }, { id: A_RETIRED_EMPLOYEE }]);
+
+		expect(idsOf(await service.find({ where } as any))).toEqual(own);
+		expect(idsOf((await service.findAll({ where } as any)).items)).toEqual(own);
+		expect(idsOf((await service.paginate({ where } as any)).items)).toEqual(own);
+		expect(await service.count({ where } as any)).toBe(2);
+	});
+
+	it.each([true, 1])('counts by the condition %j inside the caller’s tenant', async (where) => {
+		expect(await service.countBy(where as any)).toBe(2);
+	});
+
+	it.each([true, 1, 'any text'])('finds no row of another tenant by its id beside the filter %j', async (where) => {
+		await expect(service.findOneByIdString(OF_TENANT_B, { where } as any)).rejects.toThrow();
+		await expect(service.findOneByIdString(A_EMPLOYEE_1, { where } as any)).resolves.toMatchObject({
+			id: A_EMPLOYEE_1
+		});
+	});
+
+	it('CONTROL: TypeORM itself answers the filter `true` with every tenant’s rows', async () => {
+		expect(await rows.find({ where: true as any })).toHaveLength(4);
+	});
+
 	it('CONTROL: TypeORM itself answers an empty list of alternatives with every tenant’s rows', async () => {
 		expect(idsOf(await rows.find({ where: [] }))).toEqual(
 			idsOf([{ id: A_EMPLOYEE_1 }, { id: A_RETIRED_EMPLOYEE }, { id: OF_RETIRED_TENANT }, { id: OF_TENANT_B }])
