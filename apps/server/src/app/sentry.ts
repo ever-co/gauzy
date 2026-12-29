@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/angular';
 import { Client, ClientOptions, BaseTransportOptions } from '@sentry/core';
+import { parseSentrySampleRate } from '@gauzy/ui-core/common';
 import { environment } from '../environments/environment';
 import { version } from '../../version';
 
@@ -8,6 +9,8 @@ import { version } from '../../version';
  * @returns The configured Sentry instance.
  */
 export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> {
+	const sampleRate = parseSentrySampleRate(environment.SENTRY_TRACES_SAMPLE_RATE);
+
 	return Sentry.init({
 		// Sentry 11 replaced `sendDefaultPii` with `dataCollection`, whose defaults now send cookies, request and
 		// response bodies, user info and more. This is the migration guide's "keep the v10 default" baseline, so the
@@ -50,16 +53,14 @@ export function initializeSentry(): Client<ClientOptions<BaseTransportOptions>> 
 		],
 		// The release identifier used when uploading respective source maps.
 		release: 'gauzy@' + version,
-		// Capture Replay for 10% of all sessions,
+		// Capture Replay for the configured share of all sessions,
 		// plus for 100% of sessions with an error
-		replaysSessionSampleRate: environment.SENTRY_TRACES_SAMPLE_RATE
-			? parseInt(environment.SENTRY_TRACES_SAMPLE_RATE)
-			: 0.01,
+		replaysSessionSampleRate: sampleRate,
 		replaysOnErrorSampleRate: 1.0,
 
 		// Set tracesSampleRate to 1.0 to capture 100%
 		// of transactions for performance monitoring.
 		// We recommend adjusting this value in production
-		tracesSampleRate: environment.SENTRY_TRACES_SAMPLE_RATE ? parseInt(environment.SENTRY_TRACES_SAMPLE_RATE) : 0.01
+		tracesSampleRate: sampleRate
 	});
 }

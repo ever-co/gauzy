@@ -56,6 +56,18 @@ const AWAITING_PROVIDER = {
 		owner: 'a carrier integration',
 		needs:
 			'A carrier label: the route hands the parcel\'s tracking number, the provider and the service to an adapter, and the adapter answers the label\'s URL and its document. That is a conversation with a carrier rather than a read of this platform\'s own tables, so no adapter ships with these packages — the port is declared, the token is exported, and an installation that binds nothing is answered the domain\'s own `502 FULFILLMENT_LABEL_UNAVAILABLE`, which is a refusal a caller can act on rather than a route that silently does nothing. The one thing this platform owns is the write: the label columns and the fulfilment\'s version increment are one statement, and the provider\'s document is projected out of the list read.'
+	},
+	STOCK_MOVEMENT_HOOKS: {
+		owner: 'inventory-valuation and lot and serial tracking',
+		needs: 'The work of another package that belongs to a stock movement: a value layer per movement, or the check of its lots and serial numbers. The stock ledger calls the hooks inside the transaction of the movement. The binding is one array, in the order the hooks run.'
+	},
+	STOCK_NEGATIVE_POLICY: {
+		owner: 'inventory-valuation',
+		needs: 'Whether an item may go below zero at a location, from the valuation policies of the organization, the item group and the item. Without it the ledger keeps its own rule: a counted level never goes below zero.'
+	},
+	STOCK_PERIOD_GUARD: {
+		owner: 'inventory-valuation',
+		needs: 'The stock closings and the freeze date of the organization, read against the business time of a movement. Without it every business time is open.'
 	}
 };
 

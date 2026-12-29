@@ -6,6 +6,7 @@ import { ID } from '@gauzy/contracts';
 import { ExpenseService } from '../../expense.service';
 import { EmployeeService } from '../../../employee/employee.service';
 import { EmployeeStatisticsService } from '../../../employee-statistics';
+import { ExpenseClaimOwnedException } from '../../expense-claim-owned.guard';
 import { ExpenseDeleteCommand } from '../expense.delete.command';
 
 @CommandHandler(ExpenseDeleteCommand)
@@ -21,6 +22,7 @@ export class ExpenseDeleteHandler implements ICommandHandler<ExpenseDeleteComman
 	 *
 	 * @param command - The command containing the expense ID to delete and the optional employee ID.
 	 * @returns A promise that resolves with the result of the delete operation.
+	 * @throws ExpenseClaimOwnedException (`409 EXPENSE_CLAIM_OWNED`) if an expense claim owns the expense.
 	 * @throws BadRequestException if there is an error updating employee average expenses.
 	 */
 	public async execute(command: ExpenseDeleteCommand): Promise<DeleteResult> {
@@ -52,6 +54,7 @@ export class ExpenseDeleteHandler implements ICommandHandler<ExpenseDeleteComman
 	 *
 	 * @param expenseId - The ID of the expense to delete
 	 * @returns Promise<DeleteResult> - The result of the delete operation
+	 * @throws ExpenseClaimOwnedException (`409 EXPENSE_CLAIM_OWNED`) if an expense claim owns the expense.
 	 */
 	public async deleteExpense(expenseId: ID): Promise<DeleteResult> {
 		// Tenant scoping and the "own records only" restriction for callers without
@@ -62,8 +65,13 @@ export class ExpenseDeleteHandler implements ICommandHandler<ExpenseDeleteComman
 		const query = { id: expenseId };
 
 		try {
+			await this.expenseService.assertNotClaimOwned(expenseId);
 			return await this.expenseService.delete(query);
 		} catch (error) {
+			// A claim's expense is refused with its own 409; every other failure is answered as a 403.
+			if (error instanceof ExpenseClaimOwnedException) {
+				throw error;
+			}
 			throw new ForbiddenException('You do not have permission to delete this expense.');
 		}
 	}

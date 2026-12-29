@@ -32,6 +32,8 @@ import {
 	IChatMessageUpdateInput,
 	IChatMessageWithRelations,
 	IChatReadAllResult,
+	IChatSearchQuery,
+	IChatSearchResult,
 	IChatSendResult,
 	IChatStates,
 	IChatTaskUpdateInput,
@@ -45,7 +47,7 @@ import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import { Store } from '@gauzy/ui-core/core';
 import { ChatTeam } from '../chat-team-suggestions';
 import { typingRefusalOf } from '../chat-typing';
-import { CHAT_PAGE_SIZE } from '../chat-ui.constants';
+import { CHAT_PAGE_SIZE, CHAT_SEARCH_PAGE_SIZE } from '../chat-ui.constants';
 
 const CHAT = `${API_PREFIX}/chat`;
 const path = (id: ID) => encodeURIComponent(String(id));
@@ -303,6 +305,18 @@ export class ChatUiService {
 	messages(conversationId: ID, query: IChatMessagesQuery = {}): Observable<IChatMessagePage> {
 		return this.http.get<IChatMessagePage>(`${CHAT}/conversations/${path(conversationId)}/messages`, {
 			params: toParams({ ...query, limit: query.limit ?? CHAT_PAGE_SIZE })
+		});
+	}
+
+	/**
+	 * The messages of my conversations that match the words, best match first; `conversationId` looks in one of them
+	 * (404 when I am not in it). A page is asked for by its place among the matches (`skip`), not by how many messages
+	 * the earlier pages answered: a message deleted since it was indexed is counted there and left out of the answer.
+	 */
+	search(query: IChatSearchQuery): Observable<IChatSearchResult> {
+		const { q, conversationId, limit = CHAT_SEARCH_PAGE_SIZE, skip = 0 } = query;
+		return this.http.get<IChatSearchResult>(`${CHAT}/search`, {
+			params: toParams({ q, ...(conversationId ? { conversationId } : {}), limit, skip })
 		});
 	}
 

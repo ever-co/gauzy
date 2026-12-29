@@ -7,6 +7,7 @@ import { ID, IOrganizationProject, IOrganizationTeam, ITaskStatus, TaskStatusEnu
 import { OrganizationProject, OrganizationTeam, TenantOrganizationBaseEntity } from '../../core/entities/internal';
 import {
 	ColumnIndex,
+	JsonColumn,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
@@ -85,6 +86,28 @@ export class TaskStatus extends TenantOrganizationBaseEntity implements ITaskSta
 	@IsBoolean()
 	@MultiORMColumn({ default: false })
 	isDone?: boolean;
+
+	/**
+	 * Waiting for the customer or a third party. Like the two columns below, it is the helpdesk's to set: the status
+	 * routes answer it and take it from no body (see `CreateStatusDTO`), and task screens do not read it.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false, readOnly: true })
+	@MultiORMColumn({ default: false })
+	isWaiting?: boolean;
+
+	/**
+	 * Beside `isDone`: done for good.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false, readOnly: true })
+	@MultiORMColumn({ default: false })
+	isClosed?: boolean;
+
+	/**
+	 * What a customer reads instead of `name`, per language code. A JSON object in a text column.
+	 */
+	@ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string' }, nullable: true, readOnly: true })
+	@JsonColumn<Record<string, string>>({ nullable: true, forceType: 'text' })
+	customerLabels?: Record<string, string> | null;
 
 	/** Additional virtual columns */
 	@ApiPropertyOptional({ type: () => String, enum: TaskStatusEnum })

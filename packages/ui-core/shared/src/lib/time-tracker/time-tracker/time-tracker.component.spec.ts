@@ -1,4 +1,7 @@
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { WEB_TIMER_DISABLED } from '@gauzy/contracts';
+import { ErrorHandlingService, TimeTrackerService } from '@gauzy/ui-core/core';
 import { TimeTrackerComponent } from './time-tracker.component';
 import { TimeTrackerModule } from '../time-tracker.module';
 
@@ -37,5 +40,23 @@ describe('TimeTrackerComponent', () => {
 	});
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	it("leaves the timer stopped and shows the server's reason when the organization turned the web timer off", async () => {
+		const timer = TestBed.inject(TimeTrackerService);
+		const handleError = jest.spyOn(TestBed.inject(ErrorHandlingService), 'handleError').mockImplementation();
+		const refusal = { code: WEB_TIMER_DISABLED, message: "The web app's timer is turned off" };
+
+		const start = component.toggleTimer(true);
+		TestBed.inject(HttpTestingController)
+			.expectOne(({ url }) => url.endsWith('/timesheet/timer/start'))
+			.flush(refusal, { status: 403, statusText: 'Forbidden' });
+		await start;
+
+		expect(timer.running).toBe(false);
+		expect(component.running).toBe(false);
+		expect(component.isDisable).toBe(false);
+		expect(handleError).toHaveBeenCalledTimes(1);
+		expect(handleError.mock.calls[0][0]).toMatchObject({ status: 403, error: refusal });
 	});
 });

@@ -10,8 +10,10 @@ import { DateRangePickerBuilderService, ExpensesService, Store, TimesheetFilterS
 import {
 	BaseSelectorFilterComponent,
 	ChartUtil,
+	ExpensesReportGridComponent,
 	GauzyFiltersComponent,
 	IChartData,
+	ReportExportFormatEnum,
 	TimeZoneService
 } from '@gauzy/ui-core/shared';
 
@@ -33,6 +35,7 @@ export class ExpensesReportComponent extends BaseSelectorFilterComponent impleme
 	public payloads$: BehaviorSubject<ITimeLogFilters> = new BehaviorSubject(null);
 
 	@ViewChild(GauzyFiltersComponent) gauzyFiltersComponent: GauzyFiltersComponent;
+	@ViewChild(ExpensesReportGridComponent) reportGrid: ExpensesReportGridComponent;
 
 	constructor(
 		public readonly translateService: TranslateService,
@@ -44,6 +47,22 @@ export class ExpensesReportComponent extends BaseSelectorFilterComponent impleme
 		protected readonly timeZoneService: TimeZoneService
 	) {
 		super(store, translateService, dateRangePickerBuilderService, timeZoneService);
+	}
+
+	/**
+	 * Whether the report has rows to export: the grid's latest request, for the current filters and grouping, has
+	 * answered with expenses (an older request that answers late never enables it).
+	 */
+	get canExport(): boolean {
+		return !!this.reportGrid?.canExport;
+	}
+
+	/**
+	 * Downloads the expenses the grid shows — for the current filters, in its current grouping — as a CSV file
+	 * named after the selected date range.
+	 */
+	exportToCsv(): void {
+		this.reportGrid?.exportReport(ReportExportFormatEnum.CSV);
 	}
 
 	ngOnInit() {

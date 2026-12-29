@@ -22,6 +22,43 @@ export class OrganizationContextService {
 	private readonly store = inject(Store);
 	private readonly authService = inject(AuthService);
 	private readonly toastrService = inject(ToastrService);
+	private pendingSwitch?: { generation: number };
+
+	/** The displayed choice alone does not establish a persisted organization context. */
+	isSelected(organization: IOrganization): boolean {
+		return (
+			!!organization.id &&
+			this.store.selectedOrganization?.id === organization.id &&
+			this.store.organizationId === organization.id
+		);
+	}
+
+	/** Discard a delayed membership list or switch result after a change of login or organization. */
+	captureContext(): () => boolean {
+		const { user, userId, tenantId, organizationId, loginGeneration } = this.store;
+		// The refresh interceptor rotates access tokens during the same login. Token loss
+		// and store.clear() advance loginGeneration, even for a return as the same member.
+		const authenticated = !!this.store.token;
+		const memberId = user?.id;
+		const memberTenant = user?.tenantId;
+		const lastOrganizationId = user?.lastOrganizationId;
+		const selectedId = this.store.selectedOrganization?.id;
+		return () => {
+			// A preferences save replaces the user object while the sign-in stays the same.
+			const current = this.store.user;
+			return (
+				this.store.loginGeneration === loginGeneration &&
+				current?.id === memberId &&
+				current?.tenantId === memberTenant &&
+				current?.lastOrganizationId === lastOrganizationId &&
+				this.store.userId === userId &&
+				this.store.tenantId === tenantId &&
+				!!this.store.token === authenticated &&
+				this.store.organizationId === organizationId &&
+				this.store.selectedOrganization?.id === selectedId
+			);
+		};
+	}
 
 	/**
 	 * Switch to a different organization within the same workspace.
@@ -31,19 +68,14 @@ export class OrganizationContextService {
 	 * @returns Promise that resolves when the switch is complete
 	 */
 	async switchOrganization(organization: IOrganization): Promise<boolean> {
+		const generation = this.store.loginGeneration;
+		if (!organization?.id || (this.pendingSwitch && this.pendingSwitch.generation === generation)) return false;
+		if (this.isSelected(organization)) return true;
+
+		const current = this.captureContext();
+		const pending = { generation };
+		this.pendingSwitch = pending;
 		try {
-			if (!organization?.id) {
-				console.warn('[OrganizationContextService] No organization provided');
-				return false;
-			}
-
-			// Check if we're already on this organization
-			const currentOrgId = this.store.selectedOrganization?.id;
-			if (currentOrgId === organization.id) {
-				console.info('[OrganizationContextService] Already on this organization');
-				return true;
-			}
-
 			// Call the backend to switch organization and get new tokens
 			const response = await firstValueFrom(
 				this.authService.switchOrganization(organization.id).pipe(
@@ -54,6 +86,7 @@ export class OrganizationContextService {
 				)
 			);
 
+			if (!current()) return false;
 			if (!response) {
 				this.toastrService.danger('WORKSPACES.SWITCH.ORGANIZATION_FAILED');
 				return false;
@@ -68,9 +101,13 @@ export class OrganizationContextService {
 
 			return true;
 		} catch (error) {
+			if (!current()) return false;
 			console.error('[OrganizationContextService] Error switching organization:', error);
 			this.toastrService.danger('WORKSPACES.SWITCH.ORGANIZATION_FAILED_TRY_AGAIN');
 			return false;
+		} finally {
+			// An earlier login's response cannot unlock a newer request.
+			if (this.pendingSwitch === pending) this.pendingSwitch = undefined;
 		}
 	}
 
@@ -85,8 +122,14 @@ export class OrganizationContextService {
 		const { user, token, refresh_token } = response;
 
 		// Validate required fields before updating store
-		if (!token || !user) {
-			console.error('[OrganizationContextService] Invalid response: missing token or user');
+		if (
+			!token ||
+			!user ||
+			(this.store.userId && user.id !== this.store.userId) ||
+			(this.store.tenantId && user.tenantId !== this.store.tenantId) ||
+			(user.lastOrganizationId && user.lastOrganizationId !== organization.id)
+		) {
+			console.error('[OrganizationContextService] Invalid organization switch response');
 			return false;
 		}
 

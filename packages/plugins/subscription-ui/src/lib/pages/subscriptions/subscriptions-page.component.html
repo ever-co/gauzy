@@ -1,0 +1,107 @@
+<div class="page-header">
+	<h5 class="page-title">{{ 'SUBSCRIPTIONS.TITLE' | translate }}</h5>
+	<div class="controls">
+		<nb-select
+			ngxSubscriptionSelectLabel
+			size="small"
+			data-test="status-filter"
+			[attr.aria-label]="'SUBSCRIPTIONS.FIELDS.STATE' | translate"
+			[selected]="status()"
+			(selectedChange)="narrow({ status: $event })"
+		>
+			<nb-option value="">{{ 'SUBSCRIPTIONS.FILTER.ANY_STATE' | translate }}</nb-option>
+			@for (one of statuses; track one) {
+				<nb-option [value]="one">{{ 'SUBSCRIPTIONS.STATUS.' + one | translate }}</nb-option>
+			}
+		</nb-select>
+		<ngx-subscription-picker
+			size="small"
+			data-test="plan-filter"
+			[choices]="planChoices()"
+			[value]="planId()"
+			[label]="'SUBSCRIPTIONS.FIELDS.PLAN' | translate"
+			[placeholder]="'SUBSCRIPTIONS.FILTER.ANY_PLAN' | translate"
+			(valueChange)="narrow({ planId: $event })"
+		></ngx-subscription-picker>
+		@if (mayReadCustomers()) {
+			<ngx-subscription-picker
+				size="small"
+				data-test="customer-filter"
+				[choices]="customerChoices()"
+				[value]="customerId()"
+				[label]="'SUBSCRIPTIONS.FIELDS.CUSTOMER' | translate"
+				[placeholder]="'SUBSCRIPTIONS.FILTER.ANY_CUSTOMER' | translate"
+				(letters)="letters.next($event)"
+				(valueChange)="narrow({ customerId: $event })"
+			></ngx-subscription-picker>
+		}
+		<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="list.load()">
+			{{ 'BUTTONS.REFRESH' | translate }}
+		</button>
+	</div>
+</div>
+
+<ngx-subscription-notice
+	[refusal]="list.read.refusal()"
+	[loading]="list.read.loading() && !list.read.answer()"
+	(retry)="list.load()"
+></ngx-subscription-notice>
+
+@if (list.read.answer(); as page) {
+	@if (page.items.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="list.read.loading()"
+			[attr.aria-label]="'SUBSCRIPTIONS.TITLE' | translate"
+		>
+			<table class="data-table" data-test="subscriptions">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.CUSTOMER' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PLAN' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.STATE' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.QUANTITY' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.NEXT_BILL' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.PERIODS_BILLED' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.CREATED_ON' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (record of page.items; track record.id) {
+						<tr [attr.data-test]="'subscription-' + record.id">
+							<th scope="row">
+								<a class="name" [routerLink]="[home, record.id]">{{
+									customerOf(record.customerId) ??
+										('SUBSCRIPTIONS.LIST.UNNAMED' | translate: { id: shortId(record.id) })
+								}}</a>
+							</th>
+							<td class="words">{{ planOf(record.planId) }}</td>
+							<td>
+								<ngx-subscription-status [status]="record.status"></ngx-subscription-status>
+								@if (noteOf(record); as note) {
+									<span class="sub">{{ note.key | translate: { date: format.day(note.date) } }}</span>
+								}
+							</td>
+							<td class="num">{{ format.quantity(record.quantity) }}</td>
+							<td class="nowrap">{{ format.day(nextBillOf(record)) }}</td>
+							<td class="num">{{ format.quantity(record.billingCycleCount) }}</td>
+							<td class="nowrap">{{ format.day(record.createdAt) }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (isNarrowed() ? 'SUBSCRIPTIONS.FILTER.NO_MATCH' : 'SUBSCRIPTIONS.LIST.EMPTY') | translate }}
+		</p>
+	}
+	<ngx-subscription-pager
+		[total]="page.total"
+		[offset]="list.offset()"
+		[limit]="list.pageSize"
+		(move)="list.goTo($event)"
+	></ngx-subscription-pager>
+}

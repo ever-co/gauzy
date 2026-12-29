@@ -33,5 +33,7 @@ export enum TaskTypeEnum {
 	STORY = 'story',
 	TASK = 'task',
 	BUG = 'bug',
-	MEMO = 'memo'
+	MEMO = 'memo',
+	/** A helpdesk ticket. Only a support project gets this issue type: it is not among the default ones. */
+	TICKET = 'ticket'
 }

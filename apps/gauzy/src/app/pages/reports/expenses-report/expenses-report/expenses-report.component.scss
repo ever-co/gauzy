@@ -32,3 +32,5 @@
 .report-body {
   height: calc(100% - 8rem) !important;
 }
+
+@include report-export-action();

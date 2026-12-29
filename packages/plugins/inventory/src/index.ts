@@ -8,6 +8,7 @@ export * from './lib/inventory.connection';
 export * from './lib/inventory.enums';
 export * from './lib/inventory.errors';
 export * from './lib/inventory.permissions';
+export * from './lib/inventory.ports';
 export * from './lib/inventory.features';
 export * from './lib/inventory.settings';
 export * from './lib/inventory-sequence.service';

@@ -89,6 +89,45 @@ export class WarehouseProductVariant extends TenantOrganizationBaseEntity
 	incomingQuantity: number;
 
 	/**
+	 * The part of `incomingQuantity` that has been dispatched and is on its way.
+	 */
+	@ApiPropertyOptional({ type: Number, default: 0 })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		default: 0,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	inTransitQuantity?: number;
+
+	/**
+	 * Quantity asked for on open requisitions.
+	 */
+	@ApiPropertyOptional({ type: Number, default: 0 })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		default: 0,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	requestedQuantity?: number;
+
+	/**
+	 * Quantity open work orders and the production plan are to add to this level.
+	 */
+	@ApiPropertyOptional({ type: Number, default: 0 })
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		default: 0,
+		transformer: new ColumnNumericTransformerPipe()
+	})
+	plannedQuantity?: number;
+
+	/**
 	 * How far a hold may exceed the quantity on hand. A null limit means no ceiling was set, which is
 	 * not the same as a ceiling of zero, so the column carries no default.
 	 */

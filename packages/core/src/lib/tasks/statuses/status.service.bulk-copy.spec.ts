@@ -8,17 +8,33 @@ import { TaskStatusService } from './status.service';
 /**
  * Copying the tenant's statuses to a new organization (`bulkCreateOrganizationStatus`) or to a new project or
  * team (`createBulkStatusesByEntity`) dropped `isTodo`, `isInProgress` and `isDone`, so the copied statuses lost
- * the workflow stage they stand for (the tenant defaults carry them). The copies now keep them.
+ * the workflow stage they stand for (the tenant defaults carry them). The copies now keep them, and with them what
+ * the helpdesk adds to a status: `isWaiting`, `isClosed` and `customerLabels`.
  */
 describe('TaskStatusService — copying statuses keeps the workflow flags', () => {
 	const fixture = createTenantFixture();
 	const source = [
 		{ name: 'Open', value: 'open', isTodo: true, isInProgress: false, isDone: false },
 		{ name: 'In Progress', value: 'in-progress', isTodo: false, isInProgress: true, isDone: false },
-		{ name: 'Done', value: 'done', isTodo: false, isInProgress: false, isDone: true }
+		{ name: 'Done', value: 'done', isTodo: false, isInProgress: false, isDone: true },
+		{
+			name: 'Awaiting customer',
+			value: 'awaiting-customer',
+			isWaiting: true,
+			customerLabels: { en: 'Over to you' }
+		},
+		{ name: 'Closed', value: 'closed', isDone: true, isClosed: true }
 	];
 	const flagsOf = (statuses: any[]) =>
-		statuses.map(({ value, isTodo, isInProgress, isDone }) => ({ value, isTodo, isInProgress, isDone }));
+		statuses.map(({ value, isTodo, isInProgress, isDone, isWaiting, isClosed, customerLabels }) => ({
+			value,
+			isTodo,
+			isInProgress,
+			isDone,
+			isWaiting,
+			isClosed,
+			customerLabels
+		}));
 
 	let restore: () => void;
 	let service: TaskStatusService;
@@ -37,7 +53,7 @@ describe('TaskStatusService — copying statuses keeps the workflow flags', () =
 		jest.restoreAllMocks();
 	});
 
-	it('bulkCreateOrganizationStatus copies isTodo, isInProgress and isDone', async () => {
+	it('bulkCreateOrganizationStatus copies the flags and the customer labels', async () => {
 		const saveMany = jest
 			.spyOn(TenantAwareCrudService.prototype, 'saveMany')
 			.mockImplementation(async (entities) => entities as never);
@@ -47,7 +63,7 @@ describe('TaskStatusService — copying statuses keeps the workflow flags', () =
 		expect(flagsOf(saveMany.mock.calls[0][0])).toEqual(flagsOf(source));
 	});
 
-	it('createBulkStatusesByEntity copies isTodo, isInProgress and isDone', async () => {
+	it('createBulkStatusesByEntity copies the flags and the customer labels', async () => {
 		const createMany = jest
 			.spyOn(TenantAwareCrudService.prototype, 'createMany')
 			.mockImplementation(async (entities) => entities as never);

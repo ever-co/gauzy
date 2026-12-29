@@ -1,0 +1,121 @@
+<form [formGroup]="form" (ngSubmit)="save()" data-test="collection-form">
+	<div class="fields">
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.NAME' | translate }}
+			<input
+				nbInput
+				fieldSize="small"
+				type="text"
+				maxlength="255"
+				formControlName="name"
+				data-test="name"
+				[attr.aria-invalid]="hasProblem('name')"
+				(input)="nameTyped()"
+			/>
+			@if (hasProblem('name')) {
+				<span class="field-problem">{{ 'CATALOG.FORM.REQUIRED' | translate }}</span>
+			}
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.SLUG' | translate }}
+			<input
+				nbInput
+				fieldSize="small"
+				type="text"
+				maxlength="255"
+				formControlName="slug"
+				data-test="slug"
+				[attr.aria-invalid]="hasProblem('slug')"
+			/>
+			@if (hasProblem('slug')) {
+				<span class="field-problem">{{ 'CATALOG.FORM.REQUIRED' | translate }}</span>
+			}
+		</label>
+		<label class="field wide">
+			{{ 'CATALOG.COLLECTIONS.DESCRIPTION' | translate }}
+			<textarea
+				nbInput
+				fieldSize="small"
+				rows="2"
+				formControlName="description"
+				data-test="description"
+			></textarea>
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.PARENT' | translate }}
+			<nb-select
+				size="small"
+				formControlName="parentId"
+				data-test="parent"
+				[placeholder]="'CATALOG.COLLECTIONS.TOP_LEVEL' | translate"
+			>
+				<nb-option [value]="null">{{ 'CATALOG.COLLECTIONS.TOP_LEVEL' | translate }}</nb-option>
+				@for (node of parents(); track node.collection.id) {
+					<nb-option [value]="node.collection.id">
+						<span [style.padding-inline-start.rem]="node.depth">{{ node.collection.name }}</span>
+					</nb-option>
+				}
+			</nb-select>
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.ORDER' | translate }}
+			<input
+				nbInput
+				fieldSize="small"
+				type="number"
+				min="0"
+				step="1"
+				formControlName="sortOrder"
+				data-test="order"
+				[attr.aria-invalid]="hasProblem('sortOrder')"
+			/>
+			@if (hasProblem('sortOrder')) {
+				<span class="field-problem">{{ 'CATALOG.FORM.WHOLE_NUMBER' | translate }}</span>
+			}
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.STATUS' | translate }}
+			<nb-select size="small" formControlName="status" data-test="status">
+				@for (status of statuses; track status) {
+					<nb-option [value]="status">{{ statusKeys[status] | translate }}</nb-option>
+				}
+			</nb-select>
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.STARTS' | translate }}
+			<input nbInput fieldSize="small" type="datetime-local" formControlName="startsAt" data-test="starts" />
+		</label>
+		<label class="field">
+			{{ 'CATALOG.COLLECTIONS.ENDS' | translate }}
+			<input nbInput fieldSize="small" type="datetime-local" formControlName="endsAt" data-test="ends" />
+			@if (form.hasError('ends')) {
+				<span class="field-problem" data-test="ends-problem">{{
+					'CATALOG.COLLECTIONS.ENDS_BEFORE' | translate
+				}}</span>
+			}
+		</label>
+		<nb-checkbox class="wide featured" formControlName="isFeatured" data-test="featured">
+			{{ 'CATALOG.COLLECTIONS.FEATURED' | translate }}
+		</nb-checkbox>
+	</div>
+	@if (mayEdit()) {
+		<div class="actions">
+			<button
+				nbButton
+				size="small"
+				status="primary"
+				type="submit"
+				data-test="save"
+				[ngxCatalogInactive]="change.saving()"
+			>
+				{{ (collection() ? 'BUTTONS.SAVE' : 'CATALOG.COLLECTIONS.CREATE') | translate }}
+			</button>
+			@if (!collection() || form.dirty) {
+				<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+					{{ 'BUTTONS.CANCEL' | translate }}
+				</button>
+			}
+		</div>
+	}
+	<ngx-catalog-refused [change]="change"></ngx-catalog-refused>
+</form>

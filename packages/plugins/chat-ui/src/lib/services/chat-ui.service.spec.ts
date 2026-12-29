@@ -3,6 +3,36 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ChatUiService } from './chat-ui.service';
 
+describe('ChatUiService.search', () => {
+	let api: ChatUiService;
+	let http: HttpTestingController;
+
+	beforeEach(() => {
+		TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+		api = TestBed.inject(ChatUiService);
+		http = TestBed.inject(HttpTestingController);
+	});
+
+	afterEach(() => http.verify());
+
+	const asked = () => {
+		const call = http.expectOne((request) => request.method === 'GET' && request.url.endsWith('/chat/search'));
+		const { params } = call.request;
+		call.flush({ messages: [], total: 0, hasMore: false });
+		return Object.fromEntries(params.keys().map((key) => [key, params.get(key)]));
+	};
+
+	it('asks for the first page of the words in every conversation of mine', () => {
+		api.search({ q: 'invoice & "tax"' }).subscribe();
+		expect(asked()).toEqual({ q: 'invoice & "tax"', limit: '20', skip: '0' });
+	});
+
+	it('asks for a later page in one conversation', () => {
+		api.search({ q: 'invoice', conversationId: 'c1', limit: 50, skip: 100 }).subscribe();
+		expect(asked()).toEqual({ q: 'invoice', conversationId: 'c1', limit: '50', skip: '100' });
+	});
+});
+
 describe('ChatUiService.signalTyping', () => {
 	let api: ChatUiService;
 	let http: HttpTestingController;

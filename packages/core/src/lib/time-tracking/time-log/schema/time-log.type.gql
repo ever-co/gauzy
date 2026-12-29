@@ -448,23 +448,30 @@ project's budget is stated in hours. `spentPercentage` is a percentage of the bu
 amount. `remainingBudget` is floored at zero by the delivered calculation: a project over its budget
 reports nothing remaining rather than a negative remainder, and the overrun is what `spentPercentage`
 above a hundred says.
+
+Where the organization keeps its private projects private, the line of a project the caller may not see
+carries its identifier and what was spent on it: `projectHidden` is then true, and `budgetType`, `budget`,
+`remainingBudget` and `spentPercentage` are null.
 """
 type ProjectBudgetLimit {
 	"The project the budget belongs to. The project is read from the project surface by this identifier."
 	projectId: ID!
+	"True for a private project the caller may not see (neither on it nor holding `ACCESS_PRIVATE_PROJECTS`), where the organization keeps its private projects private: the line then carries its identifier and what was spent on it, and nothing of its budget."
+	projectHidden: Boolean
 	"""
 	What the budget is measured in: the delivered vocabulary is `hours` or `cost`, carried as its value
-	because it is shared with the client's own budget column rather than owned here.
+	because it is shared with the client's own budget column rather than owned here. Null for a project the
+	caller may not see.
 	"""
 	budgetType: String
-	"The budget itself. Money, or a number of hours where `budgetType` says so."
-	budget: Decimal!
+	"The budget itself. Money, or a number of hours where `budgetType` says so. Null for a project the caller may not see."
+	budget: Decimal
 	"What the range consumed against it. Money, or hours, on the same terms."
 	spent: Decimal!
-	"What is left of the budget. Never negative."
-	remainingBudget: Decimal!
-	"What share of the budget was consumed, as a percentage."
-	spentPercentage: Float!
+	"What is left of the budget. Never negative. Null for a project the caller may not see."
+	remainingBudget: Decimal
+	"What share of the budget was consumed, as a percentage. Null for a project the caller may not see."
+	spentPercentage: Float
 }
 
 """

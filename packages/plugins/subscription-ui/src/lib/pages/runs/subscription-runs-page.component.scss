@@ -1,0 +1,48 @@
+@use '../../styles/subscriptions';
+
+.run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  .field {
+    flex: 0 1 14rem;
+  }
+
+  .wrong {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .missing {
+    color: var(--text-danger-color);
+  }
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+
+  p {
+    margin: 0;
+    font: inherit;
+  }
+}
+
+.past {
+  margin-top: 2rem;
+}

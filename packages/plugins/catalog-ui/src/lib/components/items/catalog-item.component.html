@@ -1,0 +1,93 @@
+<a class="link back" data-test="back" [routerLink]="itemsLink">{{ 'CATALOG.ITEM.BACK' | translate }}</a>
+
+<ngx-catalog-notice
+	permissionKey="CATALOG.NOTICE.ITEMS_PERMISSION"
+	[refusal]="refusal()"
+	[loading]="item.loading() && !item.answer()"
+	(retry)="load()"
+></ngx-catalog-notice>
+
+@if (item.answer(); as shown) {
+	<div class="page-header">
+		<div class="item">
+			<ngx-catalog-thumb [name]="shown.name" [url]="shown.imageUrl"></ngx-catalog-thumb>
+			<div>
+				<h5 class="page-title" data-test="name">{{ shown.name }}</h5>
+				<p class="mono sub code">{{ shown.code }}</p>
+			</div>
+		</div>
+		@if (mayEditInventory()) {
+			<a class="link inventory" data-test="inventory" [routerLink]="[inventoryLink, shown.id]">{{
+				'CATALOG.ITEM.OPEN_IN_INVENTORY' | translate
+			}}</a>
+		}
+	</div>
+}
+
+@if (shownId(); as id) {
+	<section class="section first">
+		<h6 class="section-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
+		@if (item.answer()?.notSold; as reason) {
+			<p class="hint" data-test="not-sold">{{ notSoldHints[reason] | translate }}</p>
+		}
+		<ngx-product-publication [productId]="id"></ngx-product-publication>
+	</section>
+
+	<section class="section">
+		<h6 class="section-title">{{ 'CATALOG.RELATIONS.TITLE' | translate }}</h6>
+		<p class="hint">{{ 'CATALOG.RELATIONS.HINT' | translate }}</p>
+		<ngx-product-relations [productId]="id"></ngx-product-relations>
+	</section>
+
+	<section class="section">
+		<h6 class="section-title">{{ 'CATALOG.ITEM.VARIANTS' | translate }}</h6>
+		<p class="hint">{{ 'CATALOG.ITEM.VARIANTS_HINT' | translate }}</p>
+		<ngx-catalog-notice
+			[refusal]="variants.refusal()"
+			[loading]="variants.loading() && !variants.answer()"
+			(retry)="loadVariants()"
+		></ngx-catalog-notice>
+		@if (variants.answer()) {
+			@if (variantRows().length) {
+				<ul class="variants" data-test="variants">
+					@for (row of variantRows(); track row.variant.id) {
+						<li>
+							<button
+								type="button"
+								class="variant"
+								[attr.aria-expanded]="openVariant() === row.variant.id"
+								[attr.data-test]="'variant-' + row.variant.id"
+								(click)="toggle(row.variant)"
+							>
+								<ngx-catalog-thumb [name]="row.label" [url]="row.imageUrl"></ngx-catalog-thumb>
+								<span class="name">{{ row.label }}</span>
+								<nb-icon icon="chevron-down-outline" aria-hidden="true"></nb-icon>
+							</button>
+							@if (openVariant() === row.variant.id) {
+								<div class="panels" data-test="variant-panels">
+									<section>
+										<h6 class="panel-title">{{ 'CATALOG.CHANNELS.TITLE' | translate }}</h6>
+										<ngx-variant-publication
+											[variantId]="row.variant.id"
+											[productId]="id"
+										></ngx-variant-publication>
+									</section>
+									<section>
+										<h6 class="panel-title">{{ 'CATALOG.MEDIA.TITLE' | translate }}</h6>
+										<ngx-variant-media [variantId]="row.variant.id"></ngx-variant-media>
+									</section>
+									<section>
+										<h6 class="panel-title">{{ 'CATALOG.TAGS.TITLE' | translate }}</h6>
+										<ngx-variant-tags [variantId]="row.variant.id"></ngx-variant-tags>
+									</section>
+								</div>
+							}
+						</li>
+					}
+				</ul>
+			} @else {
+				<p class="empty" data-test="no-variants">{{ 'CATALOG.ITEM.NO_VARIANTS' | translate }}</p>
+			}
+		}
+	</section>
+}

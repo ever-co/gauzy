@@ -1,0 +1,41 @@
+<ngx-catalog-notice
+	permissionKey="CATALOG.NOTICE.CHANNELS_PERMISSION"
+	[refusal]="channels.refusal() ?? rows.refusal()"
+	[loading]="!channels.answer() || !rows.answer()"
+	(retry)="load()"
+></ngx-catalog-notice>
+
+@if (channels.answer(); as list) {
+	@if (rows.answer(); as own) {
+		<div class="mode">
+			<p data-test="variant-mode">
+				{{ (followsItem() ? 'CATALOG.CHANNELS.FOLLOWS_ITEM' : 'CATALOG.CHANNELS.OWN') | translate }}
+			</p>
+			@if (mayEdit() && list.length) {
+				<button
+					nbButton
+					size="small"
+					status="basic"
+					type="button"
+					data-test="variant-mode-change"
+					[ngxCatalogInactive]="change.saving()"
+					(click)="followsItem() ? leaveItem(list) : followItem()"
+				>
+					{{ (followsItem() ? 'CATALOG.CHANNELS.LEAVE_ITEM' : 'CATALOG.CHANNELS.FOLLOW_ITEM') | translate }}
+				</button>
+			}
+		</div>
+		@if (!followsItem()) {
+			<ngx-channel-table
+				labelKey="CATALOG.CHANNELS.TITLE"
+				[channels]="list"
+				[publications]="own"
+				[mayEdit]="mayEdit()"
+				[saving]="change.saving()"
+				(publish)="setPublished($event, true)"
+				(unpublish)="setPublished($event, false)"
+			></ngx-channel-table>
+		}
+	}
+}
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>

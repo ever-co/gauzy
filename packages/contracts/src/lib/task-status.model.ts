@@ -16,6 +16,12 @@ export interface ITaskStatus
 	isSystem?: boolean;
 	isCollapsed?: boolean;
 	isDefault?: boolean;
+	/** Waiting for the customer or a third party. Set by the helpdesk only; task screens do not read it. */
+	isWaiting?: boolean;
+	/** Beside `isDone`: done for good. Set by the helpdesk only; task screens do not read it. */
+	isClosed?: boolean;
+	/** What a customer reads instead of `name`, per language code. Set by the helpdesk only. */
+	customerLabels?: Record<string, string> | null;
 	fullIconUrl?: string;
 	template?: TaskStatusEnum;
 }
@@ -26,7 +32,12 @@ export interface TaskStatusWorkFlow {
 	isDone?: boolean;
 }
 
-export interface ITaskStatusCreateInput extends Omit<ITaskStatus, 'isSystem'>, Omit<ITaskStatus, 'value'> {}
+/** Set by the helpdesk on the statuses of its support projects: the status routes answer them, no body states them. */
+type HelpdeskSetStatusMember = 'isWaiting' | 'isClosed' | 'customerLabels';
+
+export interface ITaskStatusCreateInput
+	extends Omit<ITaskStatus, 'isSystem' | HelpdeskSetStatusMember>,
+		Omit<ITaskStatus, 'value' | HelpdeskSetStatusMember> {}
 
 export interface ITaskStatusUpdateInput extends Partial<ITaskStatusCreateInput> {
 	id?: ID;

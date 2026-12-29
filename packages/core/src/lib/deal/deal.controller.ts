@@ -27,6 +27,7 @@ import { Deal } from './deal.entity';
 import { DealService } from './deal.service';
 import { CrudController, FindOptionsQueryDTO, BaseQueryDTO } from '../core/crud';
 import { TenantOrganizationBaseDTO } from '../core/dto';
+import { withoutDealCrmFields } from '../shared/crm-fields';
 import { Permissions } from '../shared/decorators';
 import { PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { AbstractValidationPipe, UseValidationPipe, UUIDValidationPipe } from '../shared/pipes';
@@ -103,7 +104,8 @@ export class DealController extends CrudController<Deal> {
 	 * `EDIT_SALES_PIPELINES`, the permission the web app already asks for before it offers to edit,
 	 * move, delete or restore a deal: inherited, they ran under the class's view permission. Each
 	 * hands the request to the base route unchanged, so what a write accepts and answers stays the
-	 * same. The GraphQL fields that mirror them state the same permission.
+	 * same. The GraphQL fields that mirror them state the same permission. The update leaves out the
+	 * columns only the CRM writes, which it never accepted.
 	 */
 
 	/**
@@ -128,7 +130,7 @@ export class DealController extends CrudController<Deal> {
 		@Param('id', UUIDValidationPipe) id: ID,
 		@Body() entity: UpdateDealDTO
 	): Promise<UpdateResult | Deal> {
-		return await super.update(id, entity as unknown as QueryDeepPartialEntity<Deal>);
+		return await super.update(id, withoutDealCrmFields(entity) as unknown as QueryDeepPartialEntity<Deal>);
 	}
 
 	/**

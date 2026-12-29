@@ -2,6 +2,8 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import { IsBoolean, IsDateString, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 import {
+	DOCUMENT_HUB_KINDS,
+	DOCUMENT_HUB_SOURCES,
 	DocumentKindEnum,
 	DocumentKnowledgeStatusEnum,
 	DocumentReviewStatusEnum,
@@ -43,10 +45,10 @@ const parseBooleanParam = ({ value }: TransformFnParams): boolean | undefined =>
  * All params optional; array params accepted as repeated params or CSV.
  */
 export class GetDocumentsQueryDTO extends BaseQueryDTO<Document> {
-	@ApiPropertyOptional({ type: () => Array, enum: DocumentKindEnum, isArray: true })
+	@ApiPropertyOptional({ type: () => Array, enum: [...DOCUMENT_HUB_KINDS], isArray: true })
 	@IsOptional()
 	@Transform(parseArrayParam)
-	@IsEnum(DocumentKindEnum, { each: true })
+	@IsIn(DOCUMENT_HUB_KINDS, { each: true })
 	readonly kind?: DocumentKindEnum[];
 
 	@ApiPropertyOptional({ type: () => Array, enum: DocumentStatusEnum, isArray: true })
@@ -74,10 +76,10 @@ export class GetDocumentsQueryDTO extends BaseQueryDTO<Document> {
 	@IsBoolean()
 	readonly needsReview?: boolean;
 
-	@ApiPropertyOptional({ type: () => Array, enum: DocumentSourceEnum, isArray: true })
+	@ApiPropertyOptional({ type: () => Array, enum: [...DOCUMENT_HUB_SOURCES], isArray: true })
 	@IsOptional()
 	@Transform(parseArrayParam)
-	@IsEnum(DocumentSourceEnum, { each: true })
+	@IsIn(DOCUMENT_HUB_SOURCES, { each: true })
 	readonly source?: DocumentSourceEnum[];
 
 	/** ANY-match against the categories M2M. */

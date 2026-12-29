@@ -245,3 +245,36 @@ describe('WebSocketTransport — the tax grant of a connection', () => {
 		expect(names).not.toContain('tax_determine');
 	});
 });
+
+/** As over HTTP: `test_mcp_capabilities` names to a connection the tools its token grants, not those of every caller. */
+describe('WebSocketTransport — the capabilities a connection is told', () => {
+	const saved = { ...process.env };
+
+	beforeEach(() => {
+		process.env['GAUZY_MCP_TOOLS_PAYROLL'] = 'true';
+		delete process.env['GAUZY_MCP_TOOLS_SCOPES'];
+	});
+
+	afterEach(() => {
+		process.env = { ...saved };
+	});
+
+	it.each([
+		['no payroll tool to a token whose scopes name only other groups', ['mcp.read', 'timesheets:read'], 0],
+		['the payroll tools to a token that holds payroll:read', ['mcp.read', 'payroll:read'], 3]
+	])('names %s', async (_told, scopes, count) => {
+		const { server } = createMcpServer();
+		const registered = await server.listTools();
+		const transport = transportListing(registered, () => ({ valid: true, subject: 'user-1', scopes }));
+		transport.callTool = ({ name }: { name: string }) => server.invokeTool(name, {});
+		const connection = await connected(transport, '203.0.113.7', 'good');
+
+		const answer = await routed(transport, connection, 'tools/call', {
+			name: 'test_mcp_capabilities',
+			arguments: {}
+		});
+		const { tools } = JSON.parse(answer.result.content[0].text) as { tools: Record<string, string[]> };
+
+		expect(tools.payroll ?? []).toHaveLength(count);
+	});
+});

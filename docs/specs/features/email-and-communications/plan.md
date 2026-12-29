@@ -163,7 +163,7 @@ Plugin migrations with the shared core migration helpers of `@gauzy/core`; Postg
 branches; idempotent and forward-only; registered for both ORMs; listed only when `GAUZY_COMMUNICATIONS_ENABLED`:
 
 1. `1791000033100-CreateCommunicationCoreTables` — identity, signature, communication, recipient, link state, event;
-   the record target of `resource_link` comes from the core migration `1791000036310-AddResourceLinkRecordTarget` of
+   the record target of `resource_link` comes from the core migration `1791000201500-AddResourceLinkRecordTarget` of
    `record-views-and-search` (its T52).
 2. `1791000033110-CreateCommunicationIntakeAndSuppressionTables` — intake rule, sender rule, suppression, consent.
 3. `1791000033120-CreateCommunicationBulkTables` — bulk send.

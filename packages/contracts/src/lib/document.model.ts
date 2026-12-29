@@ -14,8 +14,13 @@ import { ITag } from './tag.model';
 export enum DocumentKindEnum {
 	FOLDER = 'FOLDER',
 	PAGE = 'PAGE',
-	FILE = 'FILE'
+	FILE = 'FILE',
+	/** A saved web address (`linkUrl`), a leaf like a file. Part of the drive: nothing creates one without it. */
+	LINK = 'LINK'
 }
+
+/** The kinds the Documents hub creates, lists and filters by without the drive. */
+export const DOCUMENT_HUB_KINDS = [DocumentKindEnum.FOLDER, DocumentKindEnum.PAGE, DocumentKindEnum.FILE] as const;
 
 /**
  * Document processing status enum
@@ -42,8 +47,21 @@ export enum DocumentSourceEnum {
 	EMAIL = 'EMAIL',
 	INTEGRATION = 'INTEGRATION',
 	SYSTEM = 'SYSTEM',
-	IMPORT = 'IMPORT'
+	IMPORT = 'IMPORT',
+	/** Sent in through a file request by somebody without an account. Part of the drive. */
+	GUEST = 'GUEST'
 }
+
+/** The sources the Documents hub writes and filters by without the drive. */
+export const DOCUMENT_HUB_SOURCES = [
+	DocumentSourceEnum.UPLOAD,
+	DocumentSourceEnum.EDITOR,
+	DocumentSourceEnum.CHAT,
+	DocumentSourceEnum.EMAIL,
+	DocumentSourceEnum.INTEGRATION,
+	DocumentSourceEnum.SYSTEM,
+	DocumentSourceEnum.IMPORT
+] as const;
 
 /**
  * Document AI knowledge status enum
@@ -82,7 +100,9 @@ export enum DocumentReviewReasonEnum {
 	EXTRACTION_FAILED = 'extraction-failed',
 	LOW_CONFIDENCE = 'low-confidence',
 	AI_GENERATED = 'ai-generated',
-	MANUAL = 'manual'
+	MANUAL = 'manual',
+	/** A guest sent the file through a file request: it waits for a review before AI knowledge may use it. */
+	GUEST_UPLOAD = 'guest-upload'
 }
 
 /**
@@ -137,18 +157,47 @@ export interface IDocumentFollowState {
  *
  * `VIEW` (read only) · `COMMENT` (read + comment) · `EDIT` (read + comment + modify
  * content/metadata). Escalation beyond `EDIT` always requires ownership or manage rights.
+ *
+ * The drive adds `UPLOAD` (folders only: add items and change one's own) and `MANAGE` (`EDIT` plus sharing,
+ * links and settings).
  */
 export enum DocumentShareAccessEnum {
 	VIEW = 'VIEW',
 	COMMENT = 'COMMENT',
-	EDIT = 'EDIT'
+	EDIT = 'EDIT',
+	UPLOAD = 'UPLOAD',
+	MANAGE = 'MANAGE'
+}
+
+/** The levels a share of the Documents hub can grant without the drive. */
+export const DOCUMENT_HUB_SHARE_ACCESS = [
+	DocumentShareAccessEnum.VIEW,
+	DocumentShareAccessEnum.COMMENT,
+	DocumentShareAccessEnum.EDIT
+] as const;
+
+/** What wrote a version of a document. */
+export enum DocumentVersionSourceEnum {
+	/** The debounced capture of a page save. */
+	AUTO = 'AUTO',
+	/** Kept on a person's request. */
+	MANUAL = 'MANUAL',
+	/** The bytes a new upload replaced. */
+	REPLACE = 'REPLACE',
+	/** A restore of an earlier version. */
+	RESTORE = 'RESTORE',
+	/** Saved by the editor app of the file's kind. */
+	APP = 'APP',
+	/** Saved over the network drive. */
+	DAV = 'DAV',
+	IMPORT = 'IMPORT'
 }
 
 /**
  * Document entity interface
  *
  * The single node of the Documents tree: a folder (`kind = FOLDER`), an authored
- * wiki page (`kind = PAGE`) or an uploaded file (`kind = FILE`).
+ * wiki page (`kind = PAGE`), an uploaded file (`kind = FILE`) or a saved web address (`kind = LINK`).
  */
 export interface IDocument extends IBasePerTenantAndOrganizationEntityModel {
 	kind: DocumentKindEnum;
@@ -207,6 +256,24 @@ export interface IDocument extends IBasePerTenantAndOrganizationEntityModel {
 	versions?: IDocumentVersion[];
 	shares?: IDocumentShare[];
 	links?: IDocumentLink[];
+	/** Drive. The user who owns the document; none = its creator. */
+	ownerUserId?: ID | null;
+	/** Drive. False once the item is restricted: shares of the folders above it stop reaching it. */
+	inheritsAccess?: boolean;
+	/** Drive. The ids from the root of the tree to this item. */
+	treePath?: string | null;
+	/** Drive. The ids from the nearest restricted item, or the root, to this item: the shares that reach it. */
+	accessPath?: string | null;
+	/** Drive. The retention label on the item. */
+	retentionLabelId?: ID | null;
+	/** Drive. Before this date the item is neither deleted forever nor purged. */
+	retainUntil?: Date | null;
+	/** Drive. FILE only. The registered file kind whose editor app opens the file. */
+	editorKind?: string | null;
+	/** Drive. LINK only. The address the item leads to. */
+	linkUrl?: string | null;
+	/** Drive. The user who archived the item, shown in the trash. */
+	archivedByUserId?: ID | null;
 	/** Virtual. A search's plain-text snippet with its match offsets (`GET /documents?q=…` only). */
 	readonly searchSnippet?: IDocumentSearchSnippet;
 }
@@ -225,13 +292,19 @@ export interface IDocumentCategory extends IBasePerTenantAndOrganizationEntityMo
 	description?: string; // Shown in catalog management UI; used as classification hint text
 	isSystem: boolean; // True for seeded defaults; system rows can be renamed but not deleted
 	documents?: IDocument[];
+	/** Drive. The folder suggested for documents of the category. */
+	defaultFolderId?: ID | null;
+	/** Drive. The retention label suggested for documents of the category. */
+	defaultRetentionLabelId?: ID | null;
+	/** Drive. File into the default folder and label without asking; every automatic filing can be undone. */
+	autoFile?: boolean;
 }
 
 /**
  * Document version entity interface
  *
  * Point-in-time snapshot of PAGE content, captured automatically with a
- * server-side debounce; restore is non-destructive.
+ * server-side debounce; restore is non-destructive. With the drive, also the previous bytes of a replaced FILE.
  */
 export interface IDocumentVersion extends IBasePerTenantAndOrganizationEntityModel {
 	documentId: ID;
@@ -243,6 +316,22 @@ export interface IDocumentVersion extends IBasePerTenantAndOrganizationEntityMod
 	lastSavedAt: Date; // Capture timestamp; history ordering key
 	createdById?: ID; // Employee whose save triggered the capture; undefined for system writes
 	createdBy?: IEmployee;
+	/** Drive. Counts up within the document, from 1. */
+	versionNumber?: number;
+	/** Drive. A name somebody gave the version. */
+	label?: string | null;
+	/** Drive. A pinned version is never pruned. */
+	isPinned?: boolean;
+	/** Drive. What wrote the version. */
+	source?: DocumentVersionSourceEnum;
+	/** Drive. FILE only, as the fields below: where the version's bytes are. */
+	storageProvider?: FileStorageProviderEnum | null;
+	/** Drive. The provider's object key, never sent to a client. */
+	storageKey?: string | null;
+	mimeType?: string | null;
+	fileSize?: number | null;
+	sha256?: string | null;
+	originalFilename?: string | null;
 }
 
 /**
@@ -300,6 +389,10 @@ export interface IDocumentShare extends IBasePerTenantAndOrganizationEntityModel
 	teamId?: ID;
 	team?: IOrganizationTeam;
 	access: DocumentShareAccessEnum;
+	/** Drive. The share ends at this time; none = it stays until somebody removes it. */
+	expiresAt?: Date | null;
+	/** Drive. What the sharer wrote to the recipient. */
+	message?: string | null;
 }
 
 /**

@@ -27,6 +27,7 @@ import { FeatureToggleComponent } from './feature-toggle.component';
 const ROOT = join(__dirname, '../../../../../..');
 const I18N_DIR = join(ROOT, 'packages/ui-core/i18n/assets/i18n');
 const CATALOGUE_FILE = join(ROOT, 'packages/core/src/lib/feature/commerce-feature-catalogue.ts');
+const DEFAULT_FEATURES_FILE = join(ROOT, 'packages/core/src/lib/feature/default-features.ts');
 
 interface ICatalogueEntry {
 	name: string;
@@ -65,22 +66,62 @@ function keysOf(entry: ICatalogueEntry): string[] {
 	];
 }
 
+/** The keys of the features that the dictionary leaves out or leaves empty. */
+function missingLabels(features: ICatalogueEntry[], dictionary: Record<string, unknown>): string[] {
+	return features.flatMap(keysOf).filter((key) => {
+		const value = getValue(dictionary, key);
+		return typeof value !== 'string' || value.trim().length === 0;
+	});
+}
+
 describe('Settings → Features labels for the commerce catalogue', () => {
 	const catalogue = loadCatalogue();
 	const languages = loadLanguages();
 
 	it('reads the catalogue and all 14 language files (guards against a broken path)', () => {
-		expect(catalogue.length).toBe(47);
+		expect(catalogue.length).toBe(56);
 		expect(languages.size).toBe(14);
 	});
 
 	it.each([...languages.keys()])('%s.json has a title and a description for every catalogue entry', (language) => {
-		const dictionary = languages.get(language);
-		const missing = catalogue.flatMap(keysOf).filter((key) => {
-			const value = getValue(dictionary, key);
-			return typeof value !== 'string' || value.trim().length === 0;
-		});
-		expect(missing).toEqual([]);
+		expect(missingLabels(catalogue, languages.get(language))).toEqual([]);
+	});
+});
+
+/**
+ * The Drive card is declared in `default-features.ts`, next to features this library cannot load, so its name and
+ * description are read from the declaration itself: changing either one there without the labels fails here.
+ */
+describe('Settings → Features labels of Drive', () => {
+	const languages = loadLanguages();
+
+	function loadDrive(): ICatalogueEntry {
+		const source = ts.createSourceFile(
+			DEFAULT_FEATURES_FILE,
+			readFileSync(DEFAULT_FEATURES_FILE, 'utf8'),
+			ts.ScriptTarget.ES2020,
+			true
+		);
+		const entries: ICatalogueEntry[] = [];
+		const visit = (node: ts.Node): void => {
+			if (ts.isObjectLiteralExpression(node)) {
+				const property = (name: string): ts.Expression | undefined =>
+					node.properties.filter(ts.isPropertyAssignment).find((member) => member.name.getText() === name)
+						?.initializer;
+				const text = (name: string): string => (property(name) as ts.StringLiteral).text;
+				if (property('code')?.getText() === 'FeatureEnum.FEATURE_DRIVE') {
+					entries.push({ name: text('name'), code: 'FEATURE_DRIVE', description: text('description') });
+				}
+			}
+			ts.forEachChild(node, visit);
+		};
+		visit(source);
+		expect(entries).toHaveLength(1);
+		return entries[0];
+	}
+
+	it.each([...languages.keys()])('%s.json has its title and its description', (language) => {
+		expect(missingLabels([loadDrive()], languages.get(language))).toEqual([]);
 	});
 });
 

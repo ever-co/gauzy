@@ -1,0 +1,62 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'CATALOG.ITEMS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'CATALOG.ITEMS.HINT' | translate }}</p>
+	</div>
+	<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="refresh()">
+		{{ 'BUTTONS.REFRESH' | translate }}
+	</button>
+</div>
+
+<ngx-catalog-notice
+	permissionKey="CATALOG.NOTICE.ITEMS_PERMISSION"
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-catalog-notice>
+
+@if (read.answer(); as items) {
+	@if (items.length) {
+		<div class="filters" role="search">
+			<label class="field">
+				{{ 'CATALOG.ITEMS.SEARCH' | translate }}
+				<input
+					nbInput
+					fieldSize="small"
+					type="search"
+					data-test="search"
+					[ngModel]="text()"
+					(ngModelChange)="search($event)"
+				/>
+			</label>
+			<p class="count" role="status" data-test="count">
+				{{ 'CATALOG.ITEMS.COUNT' | translate: { shown: found().length, total: items.length } }}
+			</p>
+		</div>
+	}
+	@if (shown().length) {
+		<ul class="list" data-test="items">
+			@for (item of shown(); track item.id) {
+				<li>
+					<ngx-catalog-thumb [name]="item.name" [url]="item.imageUrl"></ngx-catalog-thumb>
+					<span class="text">
+						<a class="link name" [routerLink]="[itemsLink, item.id]">{{ item.name }}</a>
+						<span class="mono sub">{{ item.code }}</span>
+					</span>
+					@if (item.notSold; as reason) {
+						<span class="sub">{{ notSoldKeys[reason] | translate }}</span>
+					}
+				</li>
+			}
+		</ul>
+		@if (hasMore()) {
+			<button nbButton size="small" status="basic" type="button" data-test="more" (click)="showMore()">
+				{{ 'CATALOG.ITEMS.MORE' | translate }}
+			</button>
+		}
+	} @else {
+		<p class="empty" data-test="empty">
+			{{ (items.length ? 'CATALOG.PICKER.NONE' : 'CATALOG.ITEMS.EMPTY') | translate }}
+		</p>
+	}
+}

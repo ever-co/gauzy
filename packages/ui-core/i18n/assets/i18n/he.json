@@ -1508,6 +1508,7 @@
 		"APPS_AND_URLS_REPORT": "Apps & URLs Report",
 		"ACTIVITY": "Activity",
 		"TOTAL_HOURS": "Total Hours",
+		"TOTAL_OWED": "סה\"כ לתשלום",
 		"EMPLOYEE": "עובד",
 		"EMPLOYEES/TEAMS": "Employees /Teams",
 		"NO_PROJECT": "No Project",
@@ -1593,7 +1594,105 @@
 			"CLIENT_ID": "Hubstaff Client ID",
 			"CLIENT_SECRET": "Hubstaff Client Secret",
 			"GRANT_PERMISSION": "Next you will be taken to Hubstaff to grant permission to Gauzy.",
-			"ENTER_CLIENT_SECRET": "Enter client secret to get access token."
+			"ENTER_CLIENT_SECRET": "Enter client secret to get access token.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff כבר לא מקבל את החיבור הזה",
+				"TEXT": "יש לאשר אותו מחדש כדי לקרוא מ-Hubstaff. מה שכבר יובא נשמר.",
+				"ACTION": "אישור מחדש"
+			},
+			"OPTIONS": {
+				"MODE": "מה קוראת הרצת סנכרון",
+				"RANGE": "כל מה שבטווח",
+				"RANGE_HINT": "כל הרצה קוראת את כל הרשומות ואת הזמן של הימים שנבחרו",
+				"CHANGES": "השינויים מאז ההרצה האחרונה",
+				"CHANGES_HINT": "כל הרצה ממשיכה מהמקום שבו הסתיימה הקודמת. היא קוראת את המשימות של פרויקטים חדשים ושל פרויקטים שנרשם בהם זמן בימים שלה.",
+				"MARGIN": "שעות לפני ההרצה האחרונה שייקראו שוב",
+				"FULL_RUN_EVERY": "ימים בין הרצות מלאות",
+				"LIMITS": "מספר שלם מ-{{ min }} עד {{ max }}",
+				"NOT_SAVED": "שאר ההגדרות נשמרו, אך אפשרויות הסנכרון לא נשמרו"
+			},
+			"RUNS": {
+				"TITLE": "הרצות סנכרון",
+				"EMPTY": "עדיין אין הרצות סנכרון. הסנכרון האוטומטי מתחיל אחת.",
+				"LOAD_FAILED": "לא ניתן היה לטעון את הרצות הסנכרון",
+				"PROGRESS_LOST": "כרגע לא ניתן לקרוא את התקדמות ההרצה הזו",
+				"EARLIER": "הצגת הרצות קודמות",
+				"STARTED": "התחלה",
+				"DAYS": "ימים",
+				"STATUS": "מצב",
+				"IMPORTED": "יובא",
+				"NOT_IMPORTED": "לא יובא",
+				"FULL": "הרצה מלאה",
+				"CANCEL": "ביטול ההרצה",
+				"CANCELING": "בעצירה",
+				"WAITING": "ממתינה להתחלה",
+				"RUNNING": "פועלת",
+				"STOPPED_AT": "נעצרה בשלב: {{ step }}",
+				"ALREADY_RUNNING": "כבר פועלת הרצה עבור החיבור הזה. היא מוצגת כאן.",
+				"STEPS": {
+					"PROJECTS": "קריאת פרויקטים",
+					"CLIENTS": "קריאת לקוחות",
+					"TASKS": "קריאת משימות",
+					"TIME": "קריאת זמן",
+					"ACTIVITIES": "קריאת אפליקציות ואתרים",
+					"SCREENSHOTS": "קריאת צילומי מסך",
+					"FINISH": "בסיום"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "הצליחה",
+					"RATE_LIMITED": "נעצרה בגלל מגבלת הבקשות של Hubstaff",
+					"AUTHORIZATION_EXPIRED": "נעצרה כי תוקף האישור פג",
+					"CANCELLED": "בוטלה",
+					"FAILED": "נכשלה"
+				},
+				"COUNTS": {
+					"PROJECT": "פרויקטים",
+					"CLIENT": "לקוחות",
+					"TASK": "משימות",
+					"ACTIVITY": "רישומי זמן",
+					"APPLICATION": "אפליקציות",
+					"URL": "אתרים",
+					"SCREENSHOT": "צילומי מסך"
+				},
+				"START": {
+					"TITLE": "התחלת הרצת סנכרון",
+					"ORGANIZATION": "ארגון ב-Hubstaff",
+					"ORGANIZATION_REQUIRED": "יש לבחור ארגון ב-Hubstaff",
+					"FIRST_DAY": "היום הראשון",
+					"LAST_DAY": "היום האחרון",
+					"DAYS_LIMIT": "הרצה קוראת לכל היותר {{ days }} ימים",
+					"DAYS_OPTIONAL": "ההרצה האחרונה קראה עד {{ date }}. אפשר להשאיר את שני הימים ריקים כדי להמשיך משם, או לבחור לכל היותר {{ days }} ימים.",
+					"DAYS_UTC": "הימים מתחילים ומסתיימים בחצות לפי UTC",
+					"FULL_HINT": "קוראת את המשימות של כל הפרויקטים, לא רק של אלה שהשתנו",
+					"ALWAYS_FULL": "כל הרצה של החיבור הזה היא מלאה: היא קוראת את כל מה שבטווח",
+					"SUBMIT": "התחלת הרצה",
+					"REFUSED": "לא ניתן היה להתחיל את ההרצה",
+					"RANGE": {
+						"REQUIRED": "יש לבחור את היום הראשון ואת היום האחרון",
+						"ORDER": "היום האחרון מוקדם מהיום הראשון",
+						"TOO_LONG": "הרצה קוראת לכל היותר {{ days }} ימים"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "רשומות: {{ count }}",
+				"RECORD": "רשומה",
+				"HUBSTAFF_ID": "מזהה Hubstaff",
+				"REASON": "סיבה",
+				"NOT_LISTED": "רשומות שאינן מוצגות כאן: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "רישום זמן",
+					"CLIENT": "לקוח"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "אותו זמן כבר קיים, והחיבור הזה לא ייבא אותו",
+					"LOCKED": "רישום הזמן שלו נמצא בגיליון שעות שאושר או חויב",
+					"EDITED": "אדם שינה את רישום הזמן שלו אחרי הייבוא",
+					"SLOTS_NOT_SAVED": "לא ניתן היה לשמור חלק מהזמן שלו. ההרצה המלאה הבאה שתקרא את הימים האלה תנסה שוב.",
+					"SEVERAL_CONTACTS": "לכמה אנשי קשר יש את השם של הלקוח הזה",
+					"LINKING_NOT_CONFIRMED": "קישור לקוחות לפי שם ממתין לאישור התצוגה המקדימה"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Activities",
@@ -3302,6 +3401,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "הפעל מעקב מלא אחר פעילות מקלדת ועכבר, כולל לחיצות מקשים ותנועות עכבר מדויקות בכל אפליקציות שולחן העבודה והסוכן.",
 				"TRACK_ALL_DISPLAYS": "עקוב אחר כל המסכים",
 				"TRACK_ALL_DISPLAYS_INFO": "הפעל מעקב בכל הצגים או הגבל רק לצג הראשי.",
+				"TIME_FOLLOWS_TASK_PROJECT": "הזמן נרשם לפי הפרויקט של המשימה",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "כשהאפשרות פעילה, הזמן נרשם תחת הפרויקט של המשימה, לא משנה איזה פרויקט נבחר, ורישום ידני עם פרויקט אחר נדחה. כשהיא כבויה, הזמן נשאר תחת הפרויקט שנבחר.",
+				"ALLOW_WEB_TIMER": "טיימר באפליקציית האינטרנט",
+				"ALLOW_WEB_TIMER_INFO": "כשהאפשרות כבויה, אי אפשר להפעיל את הטיימר באפליקציית האינטרנט. הטיימרים בשולחן העבודה, בנייד ובאפליקציות אחרות ממשיכים לעבוד, ואפשר לעצור טיימר שכבר פועל.",
+				"MEASURE_ACTIVITY_LEVEL": "מדידת רמות פעילות",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "כשהאפשרות כבויה, פעילות המקלדת והעכבר אינה נמדדת. לצילומי המסך ולזיהוי חוסר הפעילות יש הגדרות משלהם.",
 				"ALLOW_MANUAL_TIME": "Allow Manual Time",
 				"ALLOW_MANUAL_TIME_INFO": "Allow employee to add manual time.",
 				"REQUIRE_REASON": "Require Reason",
@@ -4526,6 +4631,316 @@
 			"ERR_UPDATE_RECORD": "Unable to update Time off record"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "מינויים",
+		"LOADING": "בטעינה",
+		"LIST": {
+			"EMPTY": "אין עדיין מינויים. מינוי יופיע כאן ברגע שלקוח יקבל תוכנית.",
+			"UNNAMED": "מינוי {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "כל מצב",
+			"ANY_PLAN": "כל תוכנית",
+			"ANY_CUSTOMER": "כל לקוח",
+			"NO_MATCH": "אין דבר שמתאים למסנן הזה"
+		},
+		"PAGER": {
+			"LABEL": "עמודים",
+			"RANGE": "{{ from }}–{{ to }} מתוך {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "לא התחיל",
+			"ACTIVE": "פעיל",
+			"PAUSED": "מושהה",
+			"FAILED": "התשלום נכשל",
+			"CANCELED": "בוטל",
+			"EXPIRED": "פג תוקף"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "שולם",
+			"INVOICED": "הופקה חשבונית",
+			"PENDING": "טרם חויב",
+			"FAILED": "נכשל",
+			"WAIVED": "ויתור",
+			"REFUNDED": "הוחזר"
+		},
+		"RUN_STATUS": {
+			"PENDING": "בהמתנה",
+			"RUNNING": "פועלת",
+			"COMPLETED": "הסתיימה",
+			"FAILED": "נכשלה",
+			"COMPENSATING": "בתהליך ביטול",
+			"COMPENSATED": "בוטלה לאחור",
+			"CANCELED": "בוטלה"
+		},
+		"PERIOD": {
+			"DAILY": "יום",
+			"WEEKLY": "שבוע",
+			"MONTHLY": "חודש",
+			"QUARTERLY": "רבעון",
+			"YEARLY": "שנה"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "כל יום",
+				"MANY": "כל {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "כל שבוע",
+				"MANY": "כל {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "כל חודש",
+				"MANY": "כל {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "כל רבעון"
+			},
+			"YEARLY": {
+				"ONE": "כל שנה",
+				"MANY": "כל {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "מסתיים ב-{{ date }}",
+			"RESUMES_ON": "מתחדש ב-{{ date }}",
+			"TRIAL_UNTIL": "תקופת ניסיון עד {{ date }}",
+			"MOVES_TO": "עובר לתוכנית {{ plan }} ב-{{ date }}",
+			"RETRY_ON": "הניסיון הבא ב-{{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "לקוח",
+			"PLAN": "תוכנית",
+			"STATE": "מצב",
+			"QUANTITY": "כמות",
+			"NEXT_BILL": "החיוב הבא",
+			"PERIODS_BILLED": "חיובים שהוסדרו",
+			"CREATED_ON": "נוצר ב",
+			"CANCELED_ON": "בוטל ב",
+			"CURRENT_PERIOD": "התקופה הנוכחית",
+			"ITEM": "פריט",
+			"UNIT_PRICE": "מחיר ליחידה",
+			"PERIOD": "תקופת חיוב",
+			"AMOUNT": "סכום",
+			"DUE_ON": "לתשלום עד",
+			"PAID_ON": "שולם ב",
+			"ATTEMPTS": "ניסיונות",
+			"ACTIONS": "פעולות",
+			"NAME": "שם",
+			"CODE": "קוד",
+			"DESCRIPTION": "תיאור",
+			"SELLS": "מוצר",
+			"BILLS": "חיוב",
+			"INTERVAL": "תקופות בכל חיוב",
+			"PERIODS_LIMIT": "מספר החיובים",
+			"TRIAL_DAYS": "ימי ניסיון",
+			"CURRENCY": "מטבע",
+			"SETUP_FEE": "דמי הקמה",
+			"DISCOUNT": "הנחה",
+			"DISCOUNT_PERCENT": "הנחה (%)",
+			"OFFERED": "מוצעת",
+			"DUE_BY": "לחיוב עד",
+			"DECISION": "מה יקרה",
+			"STARTED_ON": "התחלה",
+			"BILLED": "חויבו",
+			"LEFT_OUT": "דולגו",
+			"FAILED": "נכשלו"
+		},
+		"DETAIL": {
+			"ALL": "כל המינויים",
+			"LINES": "שורות",
+			"LINE": "שורה {{ number }}",
+			"NO_LINES": "אין שורות, ולכן אין מה לחייב.",
+			"HISTORY": "היסטוריית חיוב",
+			"NO_HISTORY": "עדיין לא חויב דבר.",
+			"ONLY_MONTH": "רק {{ month }}",
+			"ALL_MONTHS": "הצגת כל החודשים"
+		},
+		"HEAT_MAP": {
+			"TITLE": "חיובים ב-36 החודשים האחרונים",
+			"LEGEND": "משמעות הריבועים",
+			"NOTHING": "אין חיוב"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "הפעלה",
+				"TITLE": "הפעלת המינוי",
+				"MESSAGE": "הוא מתחיל עכשיו. הרצת חיוב תחייב אותו כשיגיע המועד.",
+				"DONE": "המינוי פעיל."
+			},
+			"PAUSE": {
+				"BUTTON": "השהיה",
+				"TITLE": "השהיית המינוי",
+				"MESSAGE": "בזמן ההשהיה לא מחויב דבר.",
+				"DAY": "חידוש בתאריך (לא חובה)",
+				"DONE": "המינוי מושהה."
+			},
+			"RESUME": {
+				"BUTTON": "חידוש",
+				"TITLE": "חידוש המינוי",
+				"MESSAGE": "מעכשיו הוא יחויב שוב.",
+				"DONE": "המינוי פעיל שוב."
+			},
+			"CANCEL": {
+				"BUTTON": "ביטול",
+				"CONFIRM": "ביטול המינוי",
+				"TITLE": "ביטול המינוי",
+				"MESSAGE": "הלקוח לא יחויב אחרי שהמינוי יסתיים.",
+				"WHEN": "מתי הוא מסתיים",
+				"AT_PERIOD_END": "בסוף התקופה הנוכחית ({{ date }})",
+				"NOW": "עכשיו",
+				"DONE": "הביטול נשמר."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "חזרה מהביטול",
+				"TITLE": "חזרה מהביטול",
+				"MESSAGE": "המינוי ימשיך אחרי {{ date }} ויחויב כמו קודם.",
+				"DONE": "הביטול בוטל והמינוי ממשיך."
+			},
+			"EXPIRE": {
+				"BUTTON": "סיום",
+				"TITLE": "סיום המינוי",
+				"MESSAGE": "הוא מסתיים עכשיו ואי אפשר להתחיל אותו שוב.",
+				"DONE": "המינוי הסתיים."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "החלפת תוכנית",
+				"TITLE": "החלפת התוכנית",
+				"PLAN": "תוכנית חדשה",
+				"PLAN_REQUIRED": "יש לבחור תוכנית",
+				"NONE": "אין תוכנית אחרת במטבע {{ currency }} שאפשר לעבור אליה.",
+				"WHEN": "מתי התוכנית מתחלפת",
+				"IMMEDIATE": "עכשיו, עם התחשבנות על יתרת התקופה",
+				"NEXT_PERIOD": "כשתתחיל התקופה הבאה",
+				"CHARGED": "התוכנית הוחלפה. על יתרת התקופה מחויבים {{ amount }}.",
+				"DEFERRED": "התוכנית הוחלפה. {{ amount }} יופחתו מהחיוב הבא.",
+				"WAIVED": "התוכנית הוחלפה. על יתרת התקופה לא מחויב דבר.",
+				"SCHEDULED": "התוכנית תתחלף ב-{{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "סימון כשולם",
+				"TITLE": "סימון התקופה כשולמה",
+				"MESSAGE": "מתעד ש-{{ amount }} התקבלו עבור {{ period }}. לא נגבה כסף מהלקוח.",
+				"DAY": "שולם ב",
+				"DONE": "התקופה מסומנת כשולמה."
+			},
+			"WAIVE": {
+				"BUTTON": "ויתור",
+				"TITLE": "ויתור על החיוב",
+				"MESSAGE": "הלקוח לא צריך לשלם {{ amount }} עבור {{ period }}.",
+				"DONE": "החיוב בוטל בוויתור."
+			},
+			"REFUND": {
+				"BUTTON": "סימון כהוחזר",
+				"TITLE": "סימון התקופה כהוחזרה",
+				"MESSAGE": "מתעד ש-{{ amount }} עבור {{ period }} הוחזרו. הכסף עצמו לא נשלח מכאן.",
+				"DONE": "התקופה מסומנת כהוחזרה."
+			}
+		},
+		"PLANS": {
+			"TITLE": "תוכניות",
+			"ALL": "כל התוכניות",
+			"NEW": "תוכנית חדשה",
+			"EDIT": "עריכת תוכנית",
+			"EMPTY": "אין עדיין תוכניות. לקוחות נרשמים כמנויים לתוכנית, לכן יש להתחיל ביצירת אחת.",
+			"ANY": "כל התוכניות",
+			"OFFERED": "מוצעות",
+			"NOT_OFFERED": "לא מוצעות",
+			"CODE_HINT": "שם קצר לבחירתך, למשל לדוחות. אי אפשר לשנות אותו כל עוד יש לקוחות בתוכנית.",
+			"SELLS_HINT": "המוצר או הגרסה שהלקוח משלם עליהם. יש להשאיר ריק לתוכנית שאינה מוכרת מוצר.",
+			"SELLS_HIDDEN": "כדי לבחור מוצר נדרשת הרשאה לצפייה במלאי.",
+			"TIMING": "חיוב",
+			"PERIODS_LIMIT_HINT": "כמה חיובים יהיו בסך הכול. יש להשאיר ריק לתוכנית ללא סוף.",
+			"PRICE": "מחיר",
+			"SETUP_FEE_HINT": "נגבים פעם אחת, עם החיוב הראשון.",
+			"DISCOUNT_HINT": "מופחתת מכל חיוב.",
+			"OFFER": "להציע את התוכנית הזאת ללקוחות"
+		},
+		"RUNS": {
+			"TITLE": "הרצות חיוב",
+			"NEW": "הרצת חיוב חדשה",
+			"HINT": "הרצה מחייבת כל מינוי שהגיע מועדו. כדאי לבדוק קודם מה היא תעשה, ואז להתחיל אותה.",
+			"PREVIEW": "תצוגה מקדימה",
+			"PREVIEW_OF": "לחיוב עד {{ date }}",
+			"SUMMARY": "מינויים בהרצה: {{ count }}. ייכשלו: {{ failures }}. סך הכול: {{ totals }}.",
+			"RESUMES": "ההשהיה מסתיימת עם ההרצה",
+			"NOTHING_TO_DO": "אין כאן מה לחייב כרגע.",
+			"NOTHING_DUE": "אין מינוי שהגיע מועדו.",
+			"MORE": "מוצגים רק {{ count }} הראשונים. לשאר יש להתחיל הרצה נוספת.",
+			"START": {
+				"BUTTON": "התחלת ההרצה",
+				"TITLE": "התחלת הרצת החיוב"
+			},
+			"STARTED": "ההרצה התחילה. היא הראשונה ברשימה שלמטה.",
+			"STARTED_UNSEEN": "ההרצה התחילה. במינויים אפשר לראות מה חויב.",
+			"HISTORY": "הרצות קודמות",
+			"HISTORY_HIDDEN": "כדי לראות הרצות קודמות ואת ההתקדמות של הרצה נדרשת הרשאה לצפייה בפעולות.",
+			"NONE": "אין עדיין הרצות חיוב.",
+			"PROGRESS": "{{ done }} מתוך {{ total }}",
+			"SHOW_FAILURES": "הצגת כשלים",
+			"HIDE_FAILURES": "הסתרת כשלים",
+			"OFF": "החיוב המחזורי כבוי כאן, או שאין לך הרשאה לחייב."
+		},
+		"DECISION": {
+			"BILL": "יחויב",
+			"CANCEL": "יבוטל",
+			"EXPIRE": "תוקפו יפוג",
+			"HOLD": "ממתין",
+			"SKIP": "ידולג",
+			"REFUSE": "אי אפשר לחייב",
+			"FAIL": "ייכשל"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "כל תקופות התוכנית חויבו",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "בוטל לסוף התקופה",
+			"SUBSCRIPTION_ENDED": "המינוי הסתיים",
+			"SUBSCRIPTION_INVOICE_OPEN": "חשבונית קודמת עדיין פתוחה",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "למינוי אין שורות לחיוב",
+			"SUBSCRIPTION_NOT_DUE": "המועד עוד לא הגיע",
+			"SUBSCRIPTION_NOT_FOUND": "המינוי כבר לא קיים",
+			"SUBSCRIPTION_NOT_STARTED": "המינוי לא התחיל",
+			"SUBSCRIPTION_PAUSED": "המינוי מושהה",
+			"SUBSCRIPTION_PERIOD_SETTLED": "התקופה כבר סולקה",
+			"SUBSCRIPTION_RETRY_PENDING": "הניסיון הבא מתוכנן למועד מאוחר יותר"
+		},
+		"DIALOG": {
+			"BACK": "חזרה",
+			"WORKING": "בשמירה",
+			"REASON": "סיבה",
+			"REASON_OPTIONAL": "סיבה (לא חובה)",
+			"REASON_REQUIRED": "יש להזין סיבה",
+			"NOTE": "הערה (לא חובה)",
+			"DAY_TOO_EARLY": "יש לבחור יום מאוחר יותר",
+			"DAY_TOO_LATE": "היום לא יכול להיות בעתיד"
+		},
+		"NOTICE": {
+			"OFF": "המינויים כבויים כאן.",
+			"PERMISSION": "אין לך הרשאה לראות את זה.",
+			"NOT_FOUND": "זה לא קיים כאן, או שהוסר.",
+			"FAILED": "לא היה אפשר לטעון את זה."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "מישהו שינה את זה בינתיים. כדאי לבדוק שוב לפני שממשיכים.",
+			"IN_PROGRESS": "זה בטיפול כרגע. אפשר לנסות שוב בעוד רגע.",
+			"RUN_IN_PROGRESS": "הרצת חיוב אחרת עדיין פועלת. אפשר להתחיל את זו כשהיא תסתיים.",
+			"OTHER_CURRENCY": "המטבע של התוכנית שונה מזה של המינוי.",
+			"CODE_IN_USE": "אי אפשר לשנות את הקוד כל עוד יש לקוחות בתוכנית.",
+			"CODE_TAKEN": "לתוכנית אחרת כבר יש הקוד הזה.",
+			"CURRENCY_IN_USE": "אי אפשר לשנות את המטבע כל עוד יש לקוחות בתוכנית.",
+			"HAS_SUBSCRIBERS": "עדיין יש לקוחות בתוכנית הזאת. יש להעביר או לבטל את המינויים שלהם לפני שמפסיקים להציע אותה.",
+			"PLAN_NOT_OFFERED": "התוכנית הזאת כבר לא מוצעת.",
+			"NO_ANSWER": "לא התקבלה תשובה, ולכן ייתכן שזה נשמר. כדאי לבדוק בעמוד לפני שמנסים שוב.",
+			"NOT_SAVED": "זה לא נשמר.",
+			"NAME": "יש להזין שם",
+			"CODE": "יש להזין קוד",
+			"CURRENCY": "יש לבחור מטבע",
+			"QUANTITY": "יש להזין כמות גדולה מאפס",
+			"WHOLE": "יש להזין מספר שלם",
+			"WHOLE_FROM_ONE": "יש להזין מספר שלם מ-1 ומעלה",
+			"AMOUNT": "יש להזין סכום עם {{ decimals }} ספרות אחרי הנקודה לכל היותר",
+			"PERCENT": "יש להזין אחוז מ-0 עד 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Add Tags",
@@ -4827,7 +5242,226 @@
 		"IMAGE_WAS_DELETED": "Image was deleted",
 		"UPLOAD_IMAGE": "העלאת תמונה",
 		"IMAGES": "תמונות",
-		"NO_IMAGES": "אין עדיין תמונות"
+		"NO_IMAGES": "אין עדיין תמונות",
+		"PARENT_CATEGORY": "קטגוריית אב",
+		"NO_PARENT_CATEGORY": "הרמה העליונה",
+		"CATEGORY_ORDER": "סדר ברמה שלה",
+		"CATEGORY_ORDER_PROBLEM": "הזינו מספר שלם, 0 או יותר",
+		"REMOVE_CATEGORY_IMAGE": "הסרת התמונה",
+		"CATEGORY_LANGUAGES": "יש שם ב: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "תנו לקטגוריה שם בשפה אחת לפחות, ובכל שפה שיש לה בה תיאור",
+		"CATEGORY_NOT_SAVED": "הקטגוריה לא נשמרה."
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "רכש",
+			"ORDERS": "הזמנות רכש",
+			"RECEIPTS": "קבלות סחורה",
+			"TERMS": "תנאי ספקים"
+		},
+		"UNKNOWN_PRODUCT": "מוצר לא מוכר",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "טיוטה",
+				"SENT": "נשלחה",
+				"ACKNOWLEDGED": "אושרה על ידי הספק",
+				"PARTIALLY_RECEIVED": "התקבלה חלקית",
+				"RECEIVED": "התקבלה",
+				"CLOSED": "נסגרה",
+				"CANCELED": "בוטלה"
+			},
+			"RECEIPT": {
+				"POSTED": "נרשמה",
+				"CANCELED": "בוטלה"
+			},
+			"TERM": {
+				"DRAFT": "טיוטה",
+				"ACTIVE": "פעיל",
+				"INACTIVE": "לא פעיל"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "חזרה",
+			"APPROVE": "אישור",
+			"SEND": "סימון כנשלחה",
+			"ACKNOWLEDGE": "סימון כמאושרת על ידי הספק",
+			"RECEIVE": "רישום קבלה",
+			"CLOSE": "סגירת ההזמנה",
+			"CANCEL": "ביטול ההזמנה",
+			"REVERSE": "ביטול הקבלה",
+			"CREATE_DRAFT": "יצירת טיוטה",
+			"ADD_LINE": "הוספת שורה",
+			"REMOVE_LINE": "הסרת שורה {{ line }}"
+		},
+		"STEPS": {
+			"APPROVE": "אפשר לסמן את הזמנה {{ number }} כנשלחה לאחר אישורה. עריכה מאוחרת יותר מבטלת את האישור.",
+			"SEND": "פעולה זו רושמת שהזמנה {{ number }} נשלחה ומחשיבה את הסחורה שלה כבדרך. לספק לא יוצאים דוא\"ל או PDF, לכן יש לשלוח את ההזמנה בעצמך.",
+			"ACKNOWLEDGE": "רישום שהספק אישר את הזמנה {{ number }}.",
+			"CLOSE": "לא צפוי דבר נוסף עבור הזמנה {{ number }}. כמויות שלא הגיעו אינן נשארות פתוחות עוד, ואי אפשר לפתוח מחדש הזמנה סגורה.",
+			"CANCEL": "מוותרים על הזמנה {{ number }}. אי אפשר לפתוח מחדש הזמנה שבוטלה.",
+			"DELETE": "טיוטה {{ number }} תימחק עם השורות שלה.",
+			"REVERSE": "הסחורה מקבלה {{ number }} תוצא שוב מהמלאי, וההזמנה תחזור להמתין לה.",
+			"REASON_REPLACES_NOTE": "הסיבה תחליף את ההערה הקיימת"
+		},
+		"STATE": {
+			"NOT_FOUND": "הרשומה הזאת לא קיימת בארגון שנבחר.",
+			"FORBIDDEN": "אין לך הרשאה לצפות בדף הזה.",
+			"ERROR": "לא ניתן היה לטעון את הדף הזה.",
+			"RETRY": "ניסיון נוסף"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} מתוך {{ total }}",
+			"PREVIOUS": "הדף הקודם",
+			"NEXT": "הדף הבא"
+		},
+		"FILTERS": {
+			"ALL": "הכול",
+			"FULL_NUMBER": "מספר מלא",
+			"NO_MATCH": "שום דבר לא תואם למסננים האלה"
+		},
+		"FIELDS": {
+			"NUMBER": "מספר",
+			"ORDER_NUMBER": "מספר הזמנה",
+			"RECEIPT_NUMBER": "מספר קבלה",
+			"ORDER": "הזמנת רכש",
+			"VENDOR": "ספק",
+			"WAREHOUSE": "מחסן",
+			"CURRENCY": "מטבע",
+			"STATUS": "סטטוס",
+			"DATE": "תאריך",
+			"ORDERED_AT": "הוזמנה בתאריך",
+			"APPROVED_AT": "אושרה בתאריך",
+			"SENT_AT": "נשלחה בתאריך",
+			"ACKNOWLEDGED_AT": "אושרה על ידי הספק בתאריך",
+			"EXPECTED_AT": "צפויה בתאריך",
+			"DUE_AT": "לתשלום עד",
+			"RECEIVED_AT": "התקבלה בתאריך",
+			"REVERSED_AT": "בוטלה בתאריך",
+			"EXPIRES_AT": "תאריך תפוגה",
+			"VENDOR_REFERENCE": "אסמכתת הספק",
+			"PAYMENT_DAYS": "ימים לתשלום",
+			"NOTE": "הערה",
+			"REASON": "סיבה",
+			"PRODUCT": "מוצר",
+			"QUANTITY": "כמות",
+			"ORDERED": "הוזמן",
+			"RECEIVED": "התקבל",
+			"DAMAGED": "פגום",
+			"OPEN": "פתוח",
+			"BILLED": "חויב",
+			"UNIT_COST": "עלות ליחידה",
+			"DISCOUNT": "הנחה",
+			"DISCOUNT_PERCENT": "הנחה, %",
+			"TAX": "מס",
+			"TAX_PERCENT": "מס, %",
+			"SHIPPING": "עלות משלוח",
+			"SUBTOTAL": "סכום ביניים",
+			"TOTAL": "סה\"כ",
+			"BATCH": "מספר אצווה",
+			"MIN_QUANTITY": "החל מכמות",
+			"PACK_SIZE": "יחידות באריזה",
+			"PACK_LABEL": "שם האריזה",
+			"LEAD_TIME": "זמן אספקה, ימים",
+			"TOLERANCE": "חריגה מותרת באספקה, %",
+			"PRIORITY": "עדיפות",
+			"VENDOR_CODE": "קוד המוצר אצל הספק",
+			"VENDOR_PRODUCT_NAME": "שם המוצר אצל הספק"
+		},
+		"ORDERS": {
+			"NEW": "הזמנה חדשה",
+			"EMPTY": "אין עדיין הזמנות רכש",
+			"BACK": "כל הזמנות הרכש",
+			"BACK_TO_ORDER": "חזרה להזמנה",
+			"EDIT_TITLE": "עריכת הזמנה {{ number }}",
+			"CREATED": "טיוטה {{ number }} נוצרה",
+			"SAVED": "הזמנה {{ number }} נשמרה",
+			"DELETED": "טיוטה {{ number }} נמחקה",
+			"LINES": "שורות",
+			"NEEDS_APPROVAL": "הטיוטה הזאת צריכה אישור לפני שאפשר לסמן אותה כנשלחה.",
+			"READY_TO_SEND": "ההזמנה הזאת מאושרת. יש לשלוח אותה לספק בעצמך ואז לסמן אותה כנשלחה: מכאן לא יוצאים דוא\"ל או PDF.",
+			"PRICED_FROM_TERMS": "מחיר מתנאי הספק",
+			"AUTOMATIC": "אוטומטי",
+			"FROM_VENDOR": "כפי שהוגדר אצל הספק",
+			"PRICE_HINT": "השארת העלות ליחידה וההנחה ריקות תשתמש בתנאי הספק או במחיר העלות של המוצר. הסכומים מחושבים בעת השמירה.",
+			"EDIT_WITHDRAWS_APPROVAL": "ההזמנה הזאת מאושרת. שמירת שינוי מבטלת את האישור, וההזמנה תצטרך אישור חדש.",
+			"LINES_CLEAR_DATES": "שמירת שורות שהשתנו מסירה את התאריכים הצפויים שנקבעו לשורות בודדות. הם נקבעים שוב לפי זמני האספקה כשההזמנה מסומנת כנשלחה.",
+			"NOT_A_DRAFT": "אפשר לערוך רק טיוטה. ההזמנה הזאת כבר התקדמה."
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "משלוחים נרשמים בהזמנת הרכש שאליה הם שייכים",
+			"EMPTY": "אין עדיין קבלות סחורה",
+			"BACK": "כל קבלות הסחורה",
+			"LINES": "סחורה שהתקבלה",
+			"CANCELED": "קבלה {{ number }} בוטלה"
+		},
+		"RECEIVE": {
+			"TITLE": "רישום קבלה להזמנה {{ number }}",
+			"TEXT": "יש לספור מה הגיע. יחידות תקינות נכנסות למלאי של {{ warehouse }}; יחידות פגומות נרשמות, אבל לא כמלאי למכירה.",
+			"GOOD": "תקין",
+			"NOTHING": "יש להזין מה הגיע בשורה אחת לפחות.",
+			"DONE": "נרשמה קבלה להזמנה {{ number }}"
+		},
+		"FLOW": {
+			"TITLE": "קבלות וחשבוניות",
+			"DOCUMENT": "מסמך",
+			"RECEIPT": "קבלת סחורה",
+			"BILL": "חשבונית ספק",
+			"EMPTY": "עדיין לא התקבל ולא חויב דבר",
+			"ERROR": "לא ניתן היה לטעון את הקבלות והחשבוניות.",
+			"HIDDEN_BILLS": "חשבוניות שאין לך הרשאה לראות: {{ count }}"
+		},
+		"TERMS": {
+			"NEW": "תנאי ספק חדש",
+			"EDIT_TITLE": "עריכת תנאי ספק",
+			"SUBTITLE": "כמה כל ספק גובה על מוצר. הזמנות רכש לוקחות מכאן את המחירים.",
+			"EMPTY": "אין עדיין תנאי ספקים",
+			"BACK": "כל תנאי הספקים",
+			"VALID": "תוקף",
+			"SAVED": "תנאי הספק נשמר",
+			"REMOVED": "תנאי הספק הוסר",
+			"REMOVE_TEXT": "התנאי של {{ vendor }} עבור {{ product }} יוסר. אם הזמנה כבר השתמשה בו, הוא יהפוך ללא פעיל.",
+			"PRICE_PER": "המחיר הוא עבור",
+			"PER_UNIT": "יחידה אחת",
+			"PER_PACK": "אריזה אחת",
+			"PACK_PRICE": "מחיר האריזה",
+			"PRIORITY_HINT": "כששני תנאים מתאימים, המספר הנמוך קובע",
+			"WINDOW_KEPT": "תאריכי התוקף של התנאי הזה נשארים כפי שהם",
+			"BULK": "הזנת מחירון",
+			"BULK_HINT": "ספק אחד, הרבה מוצרים. תנאי קיים לאותו מוצר, מטבע וכמות יעודכן.",
+			"BULK_SAVED": "תנאי ספקים שנשמרו: {{ count }}",
+			"BULK_PARTLY_SAVED": "ייתכן שחלק מהשורות כבר נשמרו. יש לתקן את הבעיה ולשמור שוב: שורות שנשמרו מתעדכנות ולא מוכפלות."
+		},
+		"VALIDATION": {
+			"HEADER": "יש לבחור ספק, מחסן ומטבע.",
+			"PAYMENT_DAYS": "יש להזין את הימים לתשלום כמספר שלם.",
+			"SHIPPING": "יש להזין את עלות המשלוח כמספר. יש לכתוב מספרים ללא מפריד אלפים, למשל 1234.5.",
+			"NO_LINE": "יש למלא שורה אחת לפחות.",
+			"LINES": "כל שורה צריכה מוצר וכמות גדולה מאפס. עלויות, הנחות ומסים הם מספרים עם עד שש ספרות אחרי הנקודה. יש לכתוב מספרים ללא מפריד אלפים, למשל 1234.5.",
+			"DUPLICATE": "מוצר מופיע ביותר משורה אחת. יש לרכז את כל הכמות שלו בשורה אחת.",
+			"QUANTITY": "כמויות הן מספרים עם עד שש ספרות אחרי הנקודה. יש לכתוב מספרים ללא מפריד אלפים, למשל 1234.5.",
+			"CHOICES": "חלק מהרשימות לא נטענו. למוצרים ולמחסנים נדרשת הרשאה לצפייה במלאי.",
+			"TERM": "יש לבדוק את השדות המסומנים. מחיר אריזה דורש את מספר היחידות באריזה. יש לכתוב מספרים ללא מפריד אלפים, למשל 1234.5.",
+			"BULK_HEADER": "יש לבחור ספק ומטבע.",
+			"BULK_LINES": "כל שורה צריכה מוצר ועלות ליחידה. יש לכתוב מספרים ללא מפריד אלפים, למשל 1234.5.",
+			"BULK_DUPLICATE": "מוצר מופיע עם אותה כמות ביותר משורה אחת."
+		},
+		"ERRORS": {
+			"ACTION": "לא ניתן היה לשמור.",
+			"FORBIDDEN": "אין לך הרשאה לפעולה הזאת.",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "מישהו שינה את ההזמנה בינתיים. יש לחזור ולעיין בה שוב.",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "מישהו שינה את הקבלה בינתיים. יש לחזור ולעיין בה שוב.",
+			"PURCHASE_ORDER_INVALID_STATE": "סטטוס ההזמנה כבר לא מאפשר זאת. יש לחזור ולעיין בה שוב.",
+			"PURCHASE_ORDER_NOT_APPROVED": "ההזמנה צריכה קודם אישור.",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "למוצר אין תנאי ספק ואין מחיר עלות. יש להזין את העלות ליחידה.",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "הספק הזה לא פעיל.",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "לארגון אין סדרת מספור להזמנות רכש. יש לבקש ממנהל המערכת להגדיר אותה.",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "לארגון אין סדרת מספור לקבלות סחורה. יש לבקש ממנהל המערכת להגדיר אותה.",
+			"PRICE_EXCHANGE_RATE_MISSING": "תנאי הספק הוא במטבע אחר ואין לו שער חליפין. יש להזין את העלות ליחידה.",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "אי אפשר לעדכן את המלאי כרגע, לכן לא נרשם דבר.",
+			"RECEIPT_OVER_TOLERANCE": "זה יותר ממה שהוזמן ויותר ממה שמותר לספק לספק בחריגה.",
+			"RECEIPT_STOCK_MOVED": "חלק מהסחורה כבר יצא מהמחסן, לכן אי אפשר לבטל את הקבלה.",
+			"VENDOR_TERM_OVERLAP": "תנאי פעיל כבר מכסה את הספק, המוצר, המטבע והכמות האלה."
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Tasks",
@@ -5196,6 +5830,63 @@
 			"CONFIRM": "מחק הזמנה"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "מספור",
+			"TITLE": "מספור",
+			"SUBTITLE": "כל סדרות המספור של הארגון, עם המספר שיקבל המסמך הבא",
+			"KEY_FILTER": "המפתח מתחיל ב",
+			"COLUMNS": {
+				"SERIES": "סדרה",
+				"NEXT_NUMBER": "המספר הבא",
+				"PREFIX": "קידומת",
+				"DIGITS": "ספרות",
+				"NEXT_VALUE": "הערך הבא",
+				"STEP": "צעד",
+				"RESTARTS": "התחלה מחדש",
+				"ACTIONS": "פעולות"
+			},
+			"RESET_POLICY": {
+				"NEVER": "אף פעם",
+				"YEARLY": "בכל שנה",
+				"MONTHLY": "בכל חודש",
+				"DAILY": "בכל יום"
+			},
+			"RESTART_DUE": "תחול עם המסמך הבא",
+			"NEVER_RESTARTS": "סדרה זו אף פעם לא מתחילה מחדש",
+			"INACTIVE": "כבויה",
+			"CHANNEL": "ערוץ מכירה: {{ name }}",
+			"CHANNEL_UNNAMED": "לערוץ מכירה אחד",
+			"ADVANCE": "קידום המונה",
+			"RESTART": "התחלה מחדש",
+			"EDIT_TITLE": "עריכת {{ key }}",
+			"ADVANCE_TITLE": "קידום המונה של {{ key }}",
+			"RESTART_TITLE": "התחלת {{ key }} מחדש",
+			"DIGITS_HINT": "ערכים קצרים יותר מושלמים באפסים, עד {{ max }} ספרות",
+			"STEP_HINT": "בכמה מתקדם המונה עם כל מסמך",
+			"RESTARTS_HINT": "המונה מתחיל שוב מ-1 בכל תקופה חדשה (UTC)",
+			"DESCRIPTION": "תיאור",
+			"ACTIVE": "ממספרת מסמכים חדשים",
+			"ACTIVE_HINT": "כל עוד הסדרה כבויה, מסמכים שזקוקים למספר ממנה נדחים",
+			"ADVANCE_HINT": "המספרים שבאמצע נדלגים. אי אפשר להחזיר מונה לאחור.",
+			"RESTART_HINT": "המונה מתחיל שוב מ-1, לכל היותר פעם אחת בכל תקופה. אם הקידומת נשארת זהה, המספרים החדשים חוזרים על מספרים קודמים.",
+			"NEXT_NOW": "המספר הבא כעת",
+			"COUNTER_NOW": "המונה כעת",
+			"NEXT_AFTERWARDS": "המספר הבא לאחר מכן",
+			"THEN": "ואז",
+			"OFF_AFTERWARDS": "לא יינתן כל עוד הסדרה כבויה",
+			"SAVED": "הסדרה {{ key }} נשמרה",
+			"SAVE_FAILED": "לא ניתן היה לשמור את השינוי. נסו שוב.",
+			"OFF": "מסמכים עסקיים כבויים בארגון זה. מנהל מערכת יכול להפעיל אותם בהגדרות, תחת Features.",
+			"FORBIDDEN": "אין לך גישה לסדרות המספור של ארגון זה",
+			"LOAD_FAILED": "לא ניתן היה לטעון את סדרות המספור",
+			"NO_MATCH": "אין סדרה שהמפתח שלה מתחיל ב\"{{ text }}\"",
+			"NO_ORGANIZATION": "לא נבחר ארגון, ולכן אין סדרות מספור להצגה.",
+			"ONLY_ELSEWHERE": "אין סדרות מספור להצגה עבור ארגון זה. אם אמורות להיות כאלה, יש לבחור ארגון אחר בראש הדף ואז שוב את הארגון הזה.",
+			"EMPTY_TITLE": "עדיין אין סדרות מספור",
+			"EMPTY_HINT": "סדרה מופיעה כאן כאשר תכונה ממספרת את המסמכים שלה, כמו הזמנות או החזרות"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Sender",
 		"BROWSE": "Browse",
@@ -5460,6 +6151,165 @@
 		"PAYMENT_METHOD": "Payment Method",
 		"PROJECT": "פרויקטים",
 		"TAGS": "Tags"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "שכר",
+			"RUNS": "הרצות שכר"
+		},
+		"STATISTICS": {
+			"PAID_IN": "שולם ב-{{ currency }}",
+			"ERROR": "לא ניתן היה לטעון את הסכומים ששולמו."
+		},
+		"RUNS": {
+			"NEW": "הרצת שכר חדשה",
+			"EMPTY": "עדיין אין הרצות שכר. הרצת שכר מרכזת את התשלומים והניכויים של כל עובד בתקופה אחת."
+		},
+		"RUN": {
+			"BACK": "חזרה להרצות השכר",
+			"TITLE": "הרצת שכר",
+			"NEW_HINT": "תחילה קובעים את התקופה ואת תאריך התשלום. אחר כך מוסיפים את השורות של כל עובד.",
+			"EDIT_DETAILS": "עריכת הפרטים",
+			"PER_EMPLOYEE": "לפי עובד",
+			"NAMES_MISSING": "לא ניתן היה לטעון את שמות העובדים. ייתכן שהתפקיד שלך אינו מאפשר לראות אותם."
+		},
+		"UNKNOWN_EMPLOYEE": "השם אינו זמין",
+		"FIELDS": {
+			"PERIOD": "תקופה",
+			"PERIOD_START": "תחילת התקופה",
+			"PERIOD_END": "סוף התקופה",
+			"PAY_DATE": "תאריך תשלום",
+			"FREQUENCY": "תדירות",
+			"STATUS": "סטטוס",
+			"CURRENCY": "מטבע",
+			"NOTES": "הערות",
+			"APPROVED_AT": "אושרה בתאריך",
+			"PAID_AT": "סומנה כשולמה בתאריך",
+			"GROSS": "ברוטו",
+			"DEDUCTIONS": "ניכויים",
+			"NET": "נטו",
+			"NET_PAID": "נטו ששולם",
+			"RUN_COUNT": "הרצות ששולמו",
+			"EMPLOYEE_COUNT": "עובדים ששולם להם",
+			"EMPLOYEE": "עובד",
+			"TYPE": "סוג",
+			"CATEGORY": "נחשב כ",
+			"QUANTITY": "כמות",
+			"UNIT_PRICE": "תעריף ליחידה",
+			"AMOUNT": "סכום",
+			"DESCRIPTION": "תיאור",
+			"TAXABLE": "חייב במס"
+		},
+		"STATUS": {
+			"DRAFT": "טיוטה",
+			"PENDING_APPROVAL": "ממתין לאישור",
+			"APPROVED": "אושרה",
+			"PROCESSING": "בתהליך תשלום",
+			"PAID": "שולמה",
+			"CANCELLED": "בוטלה"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "שבועי",
+			"BI_WEEKLY": "כל שבועיים",
+			"SEMI_MONTHLY": "פעמיים בחודש",
+			"MONTHLY": "חודשי",
+			"QUARTERLY": "רבעוני",
+			"ANNUALLY": "שנתי"
+		},
+		"CATEGORY": {
+			"EARNING": "תשלום",
+			"DEDUCTION": "ניכוי"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "שכר בסיס",
+			"ALLOWANCE": "תוספת",
+			"BONUS": "בונוס",
+			"COMMISSION": "עמלה",
+			"OVERTIME": "שעות נוספות",
+			"OTHER_ADDITION": "תשלום אחר",
+			"TAX_DEDUCTION": "מס",
+			"SOCIAL_SECURITY": "ביטוח לאומי",
+			"HEALTH_INSURANCE": "ביטוח בריאות",
+			"LOAN_DEDUCTION": "החזר הלוואה",
+			"ADVANCE_DEDUCTION": "מקדמת שכר",
+			"LEAVE_DEDUCTION": "חופשה ללא תשלום",
+			"OTHER_DEDUCTION": "ניכוי אחר"
+		},
+		"LINES": {
+			"TITLE": "שורות",
+			"ADD": "הוספת שורה",
+			"EDIT": "עריכת שורה",
+			"EARNINGS": "תשלומים",
+			"DEDUCTIONS": "ניכויים",
+			"EMPTY": "אין שורות בהרצת השכר הזו.",
+			"EMPTY_DRAFT": "עדיין אין שורות. יש להוסיף את התשלומים והניכויים של כל עובד.",
+			"SAVED_NEXT": "השורה נוספה. אפשר להזין את הבאה.",
+			"SAVE_AND_ADD": "שמירה והוספת שורה נוספת",
+			"NOT_TAXABLE": "פטור ממס"
+		},
+		"ACTIONS": {
+			"SUBMIT": "שליחה לאישור",
+			"APPROVE": "אישור",
+			"PROCESS": "סימון כשולמה",
+			"CANCEL": "ביטול הרצת השכר",
+			"REMOVE": "הסרה",
+			"SAVE": "שמירה",
+			"CREATE": "יצירת הרצת שכר",
+			"DISMISS": "חזרה"
+		},
+		"CONFIRM": {
+			"SUBMIT": "לשלוח את הרצת השכר לאישור? לאחר מכן לא ניתן יהיה לשנות את השורות שלה. סך הכול נטו: {{ net }}.",
+			"SUBMIT_EMPTY": "אין שורות בהרצת השכר הזו, ולכן אף אחד לא יקבל תשלום. לאחר השליחה לא ניתן להוסיף שורות. לשלוח בכל זאת?",
+			"APPROVE": "לאשר את הרצת השכר? סך הכול נטו: {{ net }}.",
+			"PROCESS": "לסמן את הרצת השכר כשולמה? התשלום של {{ net }} רק נרשם: לא נשלח כסף. לא ניתן לבטל פעולה זו.",
+			"CANCEL": "לבטל את הרצת השכר? לא ניתן לפתוח אותה מחדש.",
+			"REMOVE_LINE": "להסיר את השורה הזו בסך {{ amount }} מהרצת השכר?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "הרצת השכר ממתינה לאישור. לא ניתן עוד לשנות את השורות שלה.",
+			"APPROVED": "הרצת השכר אושרה. יש לסמן אותה כשולמה לאחר שהעובדים קיבלו את כספם.",
+			"PROCESSING": "התשלום של הרצת השכר מתבצע. יש לסמן אותה כשולמה לאחר שהעובדים קיבלו את כספם.",
+			"CANCELLED": "הרצת השכר בוטלה. היא אינה נכללת בסכומים ששולמו."
+		},
+		"TOAST": {
+			"CREATED": "הרצת השכר נוצרה",
+			"SAVED": "הרצת השכר נשמרה",
+			"LINE_SAVED": "השורה נשמרה",
+			"LINE_REMOVED": "השורה הוסרה",
+			"SUBMIT": "הרצת השכר נשלחה לאישור",
+			"APPROVE": "הרצת השכר אושרה",
+			"PROCESS": "הרצת השכר סומנה כשולמה",
+			"CANCEL": "הרצת השכר בוטלה"
+		},
+		"FILTERS": {
+			"ALL": "הכול",
+			"STARTS_FROM": "תחילת התקופה מתאריך",
+			"STARTS_UNTIL": "תחילת התקופה עד תאריך",
+			"NO_MATCH": "שום דבר לא תואם למסננים האלה",
+			"CLEAR": "ניקוי המסננים"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} מתוך {{ total }}",
+			"PREVIOUS": "הדף הקודם",
+			"NEXT": "הדף הבא"
+		},
+		"STATE": {
+			"NOT_FOUND": "הרצת השכר הזו אינה קיימת בארגון שנבחר.",
+			"FORBIDDEN": "אין לך הרשאה לצפות בדף הזה.",
+			"ERROR": "לא ניתן היה לטעון את הדף הזה.",
+			"RETRY": "ניסיון נוסף"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "אין לך הרשאה לפעולה הזאת.",
+			"ACTION": "לא ניתן היה לשמור."
+		},
+		"VALIDATION": {
+			"REQUIRED": "יש למלא שדה זה.",
+			"END_BEFORE_START": "התקופה לא יכולה להסתיים לפני שהתחילה.",
+			"PAY_BEFORE_START": "תאריך התשלום לא יכול להיות לפני תחילת התקופה.",
+			"QUANTITY": "יש להזין מספר עם עד ארבע ספרות אחרי הנקודה, ללא מפריד אלפים, למשל 7.5.",
+			"AMOUNT": "יש להזין סכום עם עד שתי ספרות אחרי הנקודה, ללא סימן מינוס וללא מפריד אלפים, למשל 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Employee",
@@ -5738,11 +6588,19 @@
 		"ADMINISTRATION_CONSOLE": "מסוף ניהול",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "זכאויות, הפעלות ומפתחות רישיון",
 		"REPORT_BUILDER": "בונה דוחות",
+		"MANUFACTURING": "ייצור",
 		"MARKETPLACE": "מרקטפלייס",
 		"INTEGRATION_HUB": "מרכז אינטגרציות",
 		"GLOBAL_SEARCH": "חיפוש גלובלי",
 		"BUSINESS_DOCUMENTS": "מסמכים עסקיים",
+		"TIME-OFF_POLICIES": "מדיניות חופשות",
+		"PERFORMANCE_REVIEWS": "הערכות ביצועים",
 		"ORGANIZATION_STRUCTURE": "מבנה הארגון",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "משאבי אנוש ומחזור חיי העובד",
+		"ATTENDANCE": "נוכחות",
+		"SHIFTS": "משמרות",
+		"PAYROLL": "שכר",
+		"FIXED_ASSETS": "רכוש קבוע",
 		"HUBSTAFF_SYNC_RUNS": "הרצות סנכרון של Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "בקרת גישה מתקדמת",
 		"ACCOUNTING": "הנהלת חשבונות",
@@ -5765,10 +6623,12 @@
 		"SCHEDULED_SELLER_PAYOUTS": "תשלומים מתוזמנים למוכרים",
 		"ITEM_MASTER": "קובץ פריטים",
 		"PRICING_RULES": "כללי תמחור",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "שירות עצמי לעובדים ב-Ever Teams",
 		"RECORD_ACCESS_RULES": "כללי גישה לרשומות",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "כניסה דרך ספרייה והקצאה",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "בקשות מידע אישי ושמירה",
 		"DOCUMENTS": "מסמכים",
+		"DRIVE": "כונן",
 		"TIME_TRACKING_CONTROLS": "בקרות מעקב זמן"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -5919,6 +6779,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "הגדרות דוחות על כל מערך נתונים, כרטיסי דוחות בלוחות מחוונים, תזמונים וייצוא."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "עצי מוצר, פעולות, מסלולי ייצור ועלות הייצור של כל פריט."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "מוכרים, הצעות, עמלות, תשלומים והתחשבנויות."
 		},
@@ -5931,8 +6794,29 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "סדרות מספור, זרימת מסמכים, ערכות שינויים, חזרתיות והרצות מרוכזות למסמכים עסקיים."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "יתרות עם יומן תנועות, שיוך מדיניות, צבירה, לוחות חגים, חצאי ימים ושעות."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "תחומי מיקוד, קריטריונים וסולמות דירוג, תבניות הערכה, מחזורי הערכה, כיול ומשוב."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "פרופילי חברות, עצי קבוצות, ערכי ברירת מחדל בירושה ורשומות משותפות בין ארגונים."
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "רשומות משאבי אנוש, נתונים אישיים, קבוצות, מאשרים וכישורים, אירועי משאבי אנוש מתוארכים, קליטה וסיום העסקה."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "כניסות ויציאות, ימי נוכחות, חריגות, עבודה מרחוק, תיקונים ושעות נוספות."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "תבניות ודפוסי משמרות, סידור העבודה, משמרות פתוחות והחלפות, כללי זמן עבודה וביקוש."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "הרצות שכר עם תשלומים וניכויים לכל עובד, אישורן והסכומים ששולמו לפי מטבע."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "מרשם הנכסים, פחת, העברות, תיקונים, גריעות, תחזוקה וספירות."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "ייבוא מ-Hubstaff שרץ ברקע, עם אפשרויות לכל חיבור, התקדמות, בעיות ותצוגה מקדימה."
@@ -6000,6 +6884,9 @@
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "כללי תמחור, שרשראות מחירונים, בקרות מחיר והצעת המחיר לסל במסמכי מכירה ורכש."
 		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "מסכי הזמן, הנוכחות והחופשות שהעובדים משתמשים בהם ב-Ever Teams."
+		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "כללים לגבי הרשומות מכל סוג שכל קהל קורא ומשנה, והגבלות משתמשים."
 		},
@@ -6011,6 +6898,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "מרכז למסמכי החברה: העלאות, דפי ויקי, סקירה וידע לבינה מלאכותית"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "כונן למרכז המסמכים: העלאות גדולות, שיתוף תיקיות, קישורים ציבוריים, גרסאות קבצים, אשפה ומכסות"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "הגדרות הארגון: זמן תחת הפרויקט של המשימה, הטיימר באתר, מדידת הפעילות"
@@ -6987,6 +7877,21 @@
 			"PLEASE_HOLD": "אנא המתן...",
 			"SHUTTING_DOWN": "היישום נסגר",
 			"LOGOUT_IN_PROGRESS": "התנתקות בתהליך"
+		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "מה נמדד",
+			"DESCRIPTION": "ההגדרות שהטיימר מחיל על תמונות מסך, רמת פעילות וחוסר פעילות",
+			"SCREENSHOTS": "תמונות מסך",
+			"SCREENSHOTS_OFF": "לא מצולמות",
+			"SCREENSHOTS_EVERY": "מצולמות כל {{ minutes }} דק׳",
+			"SCREENSHOTS_RANDOM": "מצולמות בזמנים אקראיים, בהפרש של {{ minutes }} דק׳ לכל היותר",
+			"ACTIVITY_LEVEL": "רמת פעילות",
+			"ACTIVITY_LEVEL_ON": "איזה חלק מהזמן נעשה שימוש במקלדת או בעכבר, לא אילו מקשים נלחצו",
+			"ACTIVITY_LEVEL_OFF": "לא נמדדת, השימוש במקלדת ובעכבר לא נספר",
+			"INACTIVITY": "חוסר פעילות",
+			"INACTIVITY_OFF": "לא מזוהה",
+			"INACTIVITY_ON": "לאחר {{ limit }} דק׳ ללא שימוש במקלדת או בעכבר הטיימר שואל אם העבודה נמשכת, ונעצר אם אין תשובה בתוך {{ proof }} דק׳",
+			"INACTIVITY_REMOVED": "זמן חוסר הפעילות מוסר מהזמן שנרשם"
 		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "הרשאות מערכת",
@@ -8767,10 +9672,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "תגובות",
 			"CONTACT": "פרטי קשר",
+			"CRM_CONTRACT": "חוזים",
 			"CURRENCY": "מטבעות",
 			"DAILY_PLAN": "תוכניות יומיות",
 			"DASHBOARD": "לוחות מחוונים",
 			"DASHBOARD_WIDGET": "וידג׳טים",
+			"DEAL": "עסקאות",
 			"DOCUMENT": "מסמכים",
 			"EMPLOYEE": "עובדים",
 			"EMPLOYEE_APPOINTMENT": "פגישות",
@@ -8814,10 +9721,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "תגובה",
 			"CONTACT": "פרטי קשר",
+			"CRM_CONTRACT": "חוזה",
 			"CURRENCY": "מטבע",
 			"DAILY_PLAN": "תוכנית יומית",
 			"DASHBOARD": "לוח מחוונים",
 			"DASHBOARD_WIDGET": "וידג׳ט",
+			"DEAL": "עסקה",
 			"DOCUMENT": "מסמך",
 			"EMPLOYEE": "עובד",
 			"EMPLOYEE_APPOINTMENT": "פגישה",
@@ -8868,6 +9777,714 @@
 		"ACCEPT_FAILED": "לא הצלחנו לשמור את האישור שלך. יש לנסות שוב.",
 		"VERSION_1_2_0": {
 			"SUMMARY": "הם מציינים אירועי אבטחה בסעיפי האחריות והחבות."
+		}
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "ניהול",
+		"LOADING": "טוען",
+		"NONE": "אין",
+		"STATE": "מצב",
+		"PROCESS": "תהליך",
+		"STARTED": "התחלה",
+		"ERROR": "שגיאה",
+		"DETAILS": "פרטים",
+		"BY_YOU": "הפעולה שלך",
+		"BY_OPERATOR": "מפעיל אחר",
+		"OVERVIEW": {
+			"TITLE": "סקירה",
+			"HINT": "עבודות הרקע של ההתקנה הזו, ודפי הניהול שנמצאים במקומות אחרים",
+			"OPERATOR_ONLY": "משימות רקע, תהליכי עבודה, תורים ומשימות שנכשלו פתוחים רק למפעיל של ההתקנה הזו",
+			"NO_ACCESS": "לא זמין עבורך",
+			"NO_ANSWER": "אין תשובה, יש לפתוח את הדף כדי לנסות שוב",
+			"JOBS": "סה\"כ: {{total}}, עם כשלים: {{failing}}, מושהות: {{paused}}",
+			"WORKERS": "סה\"כ: {{total}}, ללא דיווח: {{lost}}",
+			"QUEUES": "תורים: {{total}}, משימות ממתינות: {{waiting}}, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
+			"QUEUES_PARTIAL": "תורים: {{total}}, לא נספרו: {{uncounted}}, משימות ממתינות באחרים: {{waiting}}, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
+			"QUEUES_INLINE": "אין תורים בשימוש, אירועים ומשלוחים ממתינים: {{pending}}, עם כשלים: {{failing}}",
+			"DEAD_LETTERS": "ממתינות להחלטה: {{total}}",
+			"RELATED": "דפי ניהול אחרים"
+		},
+		"NOTICE": {
+			"OFF": "מסוף הניהול אינו מופעל",
+			"PERMISSION": "אין לך הרשאה לצפות בדף הזה",
+			"OPERATOR": "רק המפעיל של ההתקנה הזו יכול לפתוח את הדף",
+			"OPERATOR_NOT_NAMED": "בהתקנה הזו יש כמה דיירים ולא הוגדר לה מפעיל, ולכן איש אינו יכול לפתוח את הדף. יש להגדיר את המפעילים ב-EVER_OPERATOR_USER_IDS בשרת.",
+			"NOT_FOUND": "לא נמצא, ייתכן שהוסר",
+			"FAILED": "השרת לא השיב. ייתכן שמה שמוצג למטה אינו עדכני."
+		},
+		"FILTERS": {
+			"LABEL": "מסננים",
+			"ANY": "הכול",
+			"APPLY": "החלה",
+			"FROM": "מתאריך",
+			"TO": "עד תאריך",
+			"NO_MATCH": "אין תוצאות למסננים האלה"
+		},
+		"PAGER": {
+			"LABEL": "עמודים",
+			"RANGE": "{{from}}–{{to}} מתוך {{total}}",
+			"PREVIOUS": "הקודם",
+			"NEXT": "הבא"
+		},
+		"DIALOG": {
+			"REASON": "סיבה",
+			"REASON_REQUIRED": "יש להזין סיבה",
+			"WORKING": "בביצוע"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "מישהו שינה את המשימה בינתיים. יש לסגור את החלון ולבדוק את מצבה.",
+			"ALREADY_RUNNING": "המשימה כבר פועלת, או שכבר התבקשה הרצה",
+			"ALREADY_HANDLED": "כבר הורצה מחדש או נדחתה",
+			"LETTER_NOT_FOUND": "כבר לא קיימת",
+			"QUEUE_UNAVAILABLE": "אי אפשר להגיע לתור שלה כרגע, יש לנסות שוב מאוחר יותר",
+			"NOT_SAVED": "השינוי לא בוצע"
+		},
+		"JOBS": {
+			"TITLE": "משימות רקע",
+			"HINT": "כל המשימות המתוזמנות של ההתקנה הזו, עם התוצאה האחרונה ו-14 הימים האחרונים",
+			"SEARCH": "שם או מזהה",
+			"PLUGIN": "תוסף",
+			"COUNT": "{{shown}} מתוך {{total}} משימות",
+			"JOB": "משימה",
+			"SCHEDULE": "תזמון",
+			"EVERY": "כל {{interval}}",
+			"NO_SCHEDULE": "ללא תזמון",
+			"LAST_RUN": "הרצה אחרונה",
+			"LAST_DURATION": "משך אחרון",
+			"NEXT_RUN": "הרצה הבאה",
+			"FAILED_14D": "נכשלו, 14 ימים",
+			"FAILED_OF_RUNS": "{{failed}} מתוך {{runs}}",
+			"FAILURES_IN_A_ROW": "כשלים ברצף",
+			"PAUSED": "מושהית",
+			"NEVER_RAN": "מעולם לא רצה",
+			"NOT_KNOWN": "עדיין לא ידוע",
+			"FILTER_FAILING": "עם כשלים",
+			"RUN_REQUESTED": "התבקשה הרצה",
+			"EMPTY": "אף תהליך עדיין לא דיווח על משימה"
+		},
+		"JOB": {
+			"ALL_JOBS": "כל משימות הרקע",
+			"PAUSE": "השהיה",
+			"PAUSE_TITLE": "השהיית {{name}}",
+			"PAUSE_MESSAGE": "ההרצות המתוזמנות מדולגות עד לחידוש. הרצה שכבר התחילה תסתיים.",
+			"RESUME": "חידוש",
+			"RESUME_TITLE": "חידוש {{name}}",
+			"RESUME_MESSAGE": "המשימה חוזרת לתזמון שלה, החל מהמועד הבא",
+			"RUN": "הרצה עכשיו",
+			"RUN_TITLE": "הרצת {{name}} עכשיו",
+			"RUN_MESSAGE": "התהליך הפנוי הבא יתחיל הרצה אחת, בנוסף לתזמון",
+			"RUN_PAUSED_MESSAGE": "המשימה מושהית. הרצה אחת תתחיל בכל זאת, והמשימה תישאר מושהית.",
+			"PAUSE_REASON": "סיבת ההשהיה",
+			"RESUME_REASON": "סיבת השינוי האחרון",
+			"PAUSED": "המשימה הושהתה",
+			"RESUMED": "המשימה חודשה"
+		},
+		"RUNS": {
+			"TITLE": "היסטוריית הרצות",
+			"TRIGGER": "הופעלה על ידי",
+			"ATTEMPT": "ניסיון",
+			"DURATION": "משך",
+			"COUNTERS": "מונים",
+			"EMPTY": "לא נרשמה הרצה"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "פועלת",
+			"SUCCEEDED": "הצליחה",
+			"FAILED": "נכשלה",
+			"CANCELLED": "בוטלה",
+			"SKIPPED_OVERLAP": "דולגה, עדיין פועלת",
+			"SKIPPED_PAUSED": "דולגה, מושהית"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "תזמון",
+			"MANUAL": "מפעיל",
+			"RETRY": "ניסיון חוזר",
+			"FAN_OUT": "הרצת אב"
+		},
+		"CHART": {
+			"TITLE": "הרצות ב-14 הימים האחרונים",
+			"EMPTY": "לא הייתה הרצה ב-14 הימים האחרונים",
+			"SUMMARY": "הרצות בתקופה הזו: {{succeeded}} הצליחו, {{failed}} נכשלו, {{other}} אחרות. הטבלה למטה מציגה את המספרים.",
+			"SUCCEEDED": "הצליחו",
+			"FAILED": "נכשלו",
+			"OTHER": "אחרות",
+			"DURATION": "משך ממוצע",
+			"PARTIAL": "המשימה רצה לעיתים קרובות, ולכן התרשים מתחיל ב-{{since}}",
+			"SHOW_TABLE": "הצגה כטבלה",
+			"HIDE_TABLE": "הסתרת הטבלה",
+			"DAY": "יום",
+			"HOUR": "שעה"
+		},
+		"WORKERS": {
+			"TITLE": "תהליכי עבודה",
+			"HINT": "התהליכים של ההתקנה הזו שמדווחים, עם המשימות והתורים שכל אחד משרת",
+			"KIND_API": "API",
+			"KIND_WORKER": "תהליך עבודה",
+			"REPORTING": "מדווח",
+			"LOST": "לא מדווח",
+			"LAST_SEEN": "נראה לאחרונה {{ago}}",
+			"RELEASE": "גרסה",
+			"SERVES_JOBS": "משימות",
+			"SERVES_QUEUES": "תורים",
+			"JOB_COUNT": "משימות: {{total}}",
+			"JOB_RUNNING": "פועלת",
+			"JOB_DISABLED": "כבויה",
+			"EMPTY": "אף תהליך עדיין לא דיווח"
+		},
+		"QUEUES": {
+			"TITLE": "תורים",
+			"HINT": "מה ממתין, מה פועל ומה נכשל בכל תור, ומה ממתין מחוץ להם",
+			"READ_AT": "נספר ב-{{time}}",
+			"INLINE": "ההתקנה הזו אינה משתמשת בתורים: כל תהליך מבצע בעצמו את עבודת הרקע שלו",
+			"EMPTY": "אף תהליך אינו משרת תור",
+			"QUEUE": "תור",
+			"WAITING": "ממתינות",
+			"ACTIVE": "פעילות",
+			"DELAYED": "מושהות",
+			"FAILED": "נכשלו",
+			"COMPLETED": "הושלמו",
+			"OLDEST_WAITING": "ההמתנה הארוכה ביותר",
+			"PER_MINUTE": "לדקה",
+			"SERVED_BY": "משרתים",
+			"SERVED_BY_NONE": "אין תהליך",
+			"NOT_VISIBLE": "תהליך אחר משרת אותו, לא נספר כאן",
+			"UNREACHABLE": "אחסון התורים לא השיב",
+			"OUTBOX": "אירועים לטיפול",
+			"OUTBOX_HINT": "אירועים שהנמען עדיין לא טיפל בהם",
+			"CONSUMER": "נמען",
+			"WEBHOOKS": "משלוחי Webhook",
+			"WEBHOOKS_HINT": "משלוחים שעדיין לא הגיעו ליעדם",
+			"SUBSCRIPTION": "מינוי",
+			"PENDING": "ממתינים",
+			"FAILING": "עם כשלים",
+			"OLDEST": "הישן ביותר",
+			"ALL_EVENTS": "כל האירועים, כל אחד נספר פעם אחת",
+			"ALL_SUBSCRIPTIONS": "כל המינויים, עם כשלים או בלעדיהם",
+			"CONSUMERS_LISTED": "מוצגים הנמענים עם הפיגור הגדול ביותר, {{limit}} לכל היותר",
+			"SUBSCRIPTIONS_LISTED": "מוצגים המינויים עם כשלים, {{limit}} לכל היותר",
+			"NOTHING_PENDING": "אין דבר שממתין"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "משימות שנכשלו",
+			"HINT": "משימות שמיצו את כל הניסיונות: אפשר להריץ משימה מחדש, או לדחות אותה עם סיבה",
+			"FAILED_AT": "מועד הכשל",
+			"ATTEMPTS": "ניסיונות",
+			"SIZE": "גודל הנתונים",
+			"SELECT": "בחירה",
+			"SELECT_ALL": "בחירת הכול",
+			"SELECT_ONE": "בחירת {{name}}",
+			"SELECTED": "נבחרו: {{total}}",
+			"REPLAY": "הרצה מחדש",
+			"REPLAY_TITLE": "הרצה מחדש של משימות שנכשלו: {{total}}",
+			"REPLAY_MESSAGE": "כל משימה חוזרת פעם אחת לתור שלה ורצה שוב עם אותם נתונים",
+			"REPLAYED_COUNT": "הורצו מחדש: {{total}}",
+			"REPLAYED_AT": "הורצה מחדש ב-{{time}}",
+			"DISCARD": "דחייה",
+			"DISCARD_TITLE": "דחיית משימות שנכשלו: {{total}}",
+			"DISCARD_MESSAGE": "הן לא ירוצו שוב. הן יישארו ברשימה הזו כמשימות שנדחו, עם הסיבה שהזנת.",
+			"DISCARDED_COUNT": "נדחו: {{total}}",
+			"DISCARDED_AT": "נדחתה ב-{{time}}",
+			"PAYLOAD": "נתוני המשימה ({{size}})",
+			"NO_PAYLOAD": "למשימה הזו לא היו נתונים",
+			"METADATA": "פרטי הכשל",
+			"EMPTY": "אין משימה שנכשלה וממתינה להחלטה"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "חדשה",
+			"REPLAYED": "הורצה מחדש",
+			"DISCARDED": "נדחתה"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "החזרות",
+		"LOADING": "טוען",
+		"LIST": {
+			"EMPTY": "אין עדיין החזרות. החזרה מופיעה כאן כשלקוח מבקש להחזיר סחורה.",
+			"PROGRESS": "{{ received }} מתוך {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "מצב",
+			"ANY": "כל המצבים",
+			"NO_MATCH": "אין דבר במצב הזה"
+		},
+		"PAGER": {
+			"LABEL": "עמודים",
+			"RANGE": "{{ from }}–{{ to }} מתוך {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "פתוח",
+			"REQUESTED": "התבקש",
+			"APPROVED": "אושר",
+			"PARTIALLY_RECEIVED": "התקבל חלקית",
+			"RECEIVED": "התקבל",
+			"CLOSED": "נסגר",
+			"REJECTED": "נדחה",
+			"CANCELED": "בוטל"
+		},
+		"FIELDS": {
+			"RETURN": "החזרה",
+			"CLAIM": "תלונה",
+			"EXCHANGE": "החלפה",
+			"STATE": "מצב",
+			"ORDER": "הזמנה",
+			"CUSTOMER": "לקוח",
+			"REASON": "סיבה",
+			"RECEIVED": "התקבל",
+			"REFUND": "החזר כספי",
+			"LOCATION": "מיקום",
+			"EXPLANATION": "הסבר",
+			"NOTE": "הערה",
+			"REQUESTED_ON": "תאריך הבקשה",
+			"APPROVED_ON": "תאריך האישור",
+			"RECEIVED_ON": "תאריך הקבלה",
+			"CANCELED_ON": "תאריך הביטול",
+			"CLOSED_ON": "תאריך הסגירה",
+			"CREATED_ON": "תאריך היצירה",
+			"ITEM": "פריט",
+			"ASKED_BACK": "אמור לחזור",
+			"RECEIVED_SOUND": "הגיע תקין",
+			"RECEIVED_DAMAGED": "הגיע פגום",
+			"OUTSTANDING": "עדיין צפוי",
+			"PROBLEM": "בעיה",
+			"ASKS_FOR": "מבקש",
+			"QUANTITY": "כמות",
+			"UNIT_PRICE": "מחיר ליחידה",
+			"GOING_OUT": "יוצא",
+			"COMING_BACK": "חוזר עם",
+			"DIFFERENCE": "הפרש מחיר",
+			"BACKORDER": "כשאין במלאי",
+			"CODE": "קוד",
+			"ACTIONS": "פעולות"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "אישור",
+				"TITLE": "אישור {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "דחייה",
+				"TITLE": "דחיית {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "ביטול",
+				"TITLE": "ביטול {{ number }}",
+				"CONFIRM": "כן, לבטל"
+			},
+			"CLOSE": {
+				"BUTTON": "סגירה",
+				"TITLE": "סגירת {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "קבלת סחורה",
+				"TITLE": "קבלת הסחורה של {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "החזר כספי",
+				"TITLE": "החזר כספי עבור {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "יצירת משלוח חזרה",
+				"TITLE": "משלוח חזרה עבור {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "כל ההחזרות",
+			"ITEMS": "פריטים",
+			"ITEM_NUMBER": "פריט {{ number }}",
+			"OPEN_CLAIM": "פתיחת התלונה",
+			"OPEN_EXCHANGE": "פתיחת ההחלפה",
+			"TRACKING": "מספר מעקב: {{ number }}.",
+			"LABEL": "פתיחת תווית המשלוח",
+			"APPROVE": {
+				"MESSAGE": "הלקוח יכול לשלוח את הסחורה חזרה, ואפשר לקבל אותה כאן.",
+				"DONE": "ההחזרה אושרה."
+			},
+			"REJECT": {
+				"MESSAGE": "הסחורה לא מתקבלת חזרה. אי אפשר לבטל את הפעולה.",
+				"DONE": "ההחזרה נדחתה."
+			},
+			"CANCEL": {
+				"MESSAGE": "הסחורה כבר לא צפויה להגיע. אי אפשר לבטל את הפעולה.",
+				"DONE": "ההחזרה בוטלה."
+			},
+			"CLOSE": {
+				"MESSAGE": "הכול חזר. גם אחרי הסגירה אפשר לתת החזר כספי.",
+				"MESSAGE_SHORT": "לא הכול חזר (חסר: {{ missing }}). אחרי הסגירה אי אפשר לקבל דבר נוסף. עדיין אפשר לתת החזר כספי.",
+				"DONE": "ההחזרה נסגרה."
+			},
+			"RECEIVE": {
+				"MESSAGE": "יש לספור מה הגיע ולבחור מה ייעשה בו.",
+				"DONE": "הסחורה התקבלה."
+			},
+			"REFUND": {
+				"MESSAGE": "הלקוח מקבל את הסכום הזה בחזרה. הוא מתווסף לסכום הרשום בהחזרה, כרגע {{ recorded }}.",
+				"DONE": "ההחזר הכספי נרשם."
+			},
+			"SHIPPING": {
+				"MESSAGE": "כך נוצר המשלוח שמחזיר אליך את הסחורה.",
+				"DONE": "משלוח החזרה נוצר."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "סכום",
+			"AMOUNT_REQUIRED": "יש להזין סכום גדול מאפס, בלי מפרידי אלפים",
+			"NOTE": "הערה (לא חובה)",
+			"REASON": "סיבה",
+			"REASON_OPTIONAL": "סיבה (לא חובה)",
+			"REASON_REQUIRED": "יש להזין סיבה",
+			"REPLACES": "הטקסט הזה מחליף את מה שרשום: {{ text }}",
+			"REPEATS": "אפשר לנסות שוב כאן בבטחה, כי נשלחת אותה בקשה. כדי לשנות משהו, יש לחזור אחורה ולבדוק קודם.",
+			"ENDED": "לא נשלח מכאן דבר נוסף. יש לחזור אחורה כדי להתחיל מחדש.",
+			"BACK": "חזרה",
+			"WORKING": "שומר…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "עדיין צפוי: {{ quantity }}",
+			"QUANTITY": "הגיע",
+			"GOODS": "מה ייעשה בו",
+			"TOO_MANY": "אפשר לקבל {{ quantity }} לכל היותר",
+			"NOT_A_QUANTITY": "יש להזין כמות, למשל 2",
+			"THOUSANDS": "יש להזין את הכמות בלי מפרידי אלפים",
+			"MIXED_HINT": "אם רק חלק מהפריט הגיע פגום, יש לקבל קודם את התקינים ואת הפגומים בשלב שני.",
+			"CHOOSE_LOCATION": "בחירת מיקום",
+			"LOCATION_REQUIRED": "יש לבחור לאן הגיעה הסחורה",
+			"NO_LOCATION": "בהחזרה לא רשום מיקום, ואין מיקום שאפשר לבחור. כדאי לשאול את מי שמנהל את המלאי.",
+			"OWN_LOCATION": "עובר למיקום משלו: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "עובר למיקום משלו",
+			"NOTHING_ARRIVED": "יש להזין לפחות פריט אחד שהגיע",
+			"ALL_RECEIVED": "לא צפוי להגיע דבר נוסף.",
+			"OUTCOME": {
+				"STOCK": "חזרה למלאי",
+				"WRITE_OFF": "מחיקה מהמלאי",
+				"DAMAGED": "פגום"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "אפשרות משלוח",
+			"CHOOSE_OPTION": "בחירת אפשרות",
+			"TO": "חוזר אל",
+			"TRACKING": "מספר מעקב (לא חובה)"
+		},
+		"CLAIMS": {
+			"TITLE": "תלונות",
+			"ALL_CLAIMS": "כל התלונות",
+			"EMPTY": "אין עדיין תלונות. תלונה מופיעה כאן כשלקוח מדווח על בעיה בהזמנה.",
+			"REPLACEMENT": "נשלח כתחליף",
+			"REFUND_UNFINISHED": "ההחזר הכספי התחיל ולא אושר. השלמתו לא תשלם פעמיים.",
+			"FINISH_REFUND": "השלמת ההחזר הכספי",
+			"CHECK_REFUND": "עבור התלונה הזו התחיל החזר כספי ולא אושר. יש לבדוק אם הכסף הוחזר לפני שממשיכים. אי אפשר לבטל את הפעולה.",
+			"TYPE": {
+				"REFUND": "כסף בחזרה",
+				"REPLACE": "תחליף"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "פריט חסר",
+				"WRONG_ITEM": "פריט שגוי",
+				"PRODUCTION_FAILURE": "פגם בייצור",
+				"DAMAGED": "פגום",
+				"OTHER": "אחר"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "הלקוח מקבל את הסכום הזה בחזרה והתלונה נסגרת.",
+				"DONE": "התלונה אושרה וההחזר הכספי נרשם."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "הלקוח מקבל תחליף. יש לסגור את התלונה אחרי שהוא נשלח.",
+				"DONE": "התלונה אושרה."
+			},
+			"REJECT": {
+				"MESSAGE": "הלקוח לא מקבל דבר עבור התלונה הזו. אי אפשר לבטל את הפעולה.",
+				"DONE": "התלונה נדחתה."
+			},
+			"CANCEL": {
+				"MESSAGE": "התלונה נמשכת. אי אפשר לבטל את הפעולה.",
+				"DONE": "התלונה בוטלה."
+			},
+			"CLOSE": {
+				"MESSAGE": "התחליף נשלח ולא נשאר מה לעשות.",
+				"DONE": "התלונה נסגרה."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "החלפות",
+			"ALL_EXCHANGES": "כל ההחלפות",
+			"EMPTY": "אין עדיין החלפות. החלפה מופיעה כאן כשלקוח מחליף סחורה באחרת.",
+			"GOODS_OUT": "סחורה שיוצאת",
+			"NO_GOODS_OUT": "עדיין לא רשומה סחורה",
+			"NEEDS_ITEMS": "אפשר לאשר אחרי שתירשם הסחורה שיוצאת.",
+			"NEEDS_RETURN": "אפשר לאשר אחרי קישור להחזרה שמחזירה את הסחורה.",
+			"BACKORDER_YES": "שליחה מאוחר יותר",
+			"BACKORDER_NO": "בלי לחכות",
+			"DIFFERENCE": {
+				"UNKNOWN": "ידוע אחרי האישור",
+				"NONE": "אין",
+				"PAYS": "הלקוח משלם {{ amount }}",
+				"GETS_BACK": "הלקוח מקבל בחזרה {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "כך מחושב הפרש המחיר. גבייתו או החזרתו הן שלב נפרד.",
+				"DONE": "ההחלפה אושרה."
+			},
+			"REJECT": {
+				"MESSAGE": "הסחורה לא מוחלפת. אי אפשר לבטל את הפעולה.",
+				"DONE": "ההחלפה נדחתה."
+			},
+			"CANCEL": {
+				"MESSAGE": "ההחלפה נמשכת. אי אפשר לבטל את הפעולה.",
+				"DONE": "ההחלפה בוטלה."
+			},
+			"CLOSE": {
+				"MESSAGE": "הסחורה חזרה, החדשה נשלחה ולא נשאר מה לעשות.",
+				"DONE": "ההחלפה נסגרה."
+			}
+		},
+		"REASONS": {
+			"TITLE": "סיבות החזרה",
+			"HINT": "הסיבות שאפשר לרשום להחזרה. סיבה לא פעילה נשארת בהחזרות שכבר מציינות אותה.",
+			"ADD": "הוספת סיבה",
+			"EMPTY": "אין עדיין סיבות. כדאי להתחיל באלה שלקוחות נותנים הכי הרבה.",
+			"OFFERED": "פעילה",
+			"NOT_OFFERED": "לא פעילה",
+			"EDIT_ONE": "עריכת {{ label }}",
+			"ACTIVATE_ONE": "הפעלת {{ label }}",
+			"DEACTIVATE_ONE": "השבתת {{ label }}",
+			"ACTIVATED": "{{ label }}: פעילה עכשיו.",
+			"DEACTIVATED": "{{ label }}: לא פעילה עכשיו.",
+			"ADDED": "{{ label }}: נוספה.",
+			"SAVED": "{{ label }}: נשמרה.",
+			"DIALOG_ADD": "הוספת סיבת החזרה",
+			"DIALOG_EDIT": "עריכת סיבת החזרה",
+			"LABEL": "שם",
+			"LABEL_REQUIRED": "יש להזין שם",
+			"CODE_REQUIRED": "יש להזין קוד",
+			"CODE_HINT": "דוחות מקבצים החזרות לפי הקוד הזה. אי אפשר לשנות אותו אחר כך.",
+			"PARENT": "חלק מ",
+			"NO_PARENT": "אין סיבה אחרת",
+			"DESCRIPTION": "תיאור (לא חובה)"
+		},
+		"NOTICE": {
+			"OFF": "ההחזרות כבויות כאן. מנהל מערכת יכול להפעיל אותן תחת \"תכונות\" בהגדרות.",
+			"PERMISSION": "אין לך גישה לעמוד הזה. אפשר לבקש אותה ממנהל מערכת.",
+			"NOT_FOUND": "הרשומה הזו לא קיימת בארגון שנבחר.",
+			"FAILED": "הטעינה נכשלה."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "מישהו שינה את ההחזרה בינתיים. העמוד מציג עכשיו את מצבה העדכני. יש לבדוק אותו ולנסות שוב.",
+			"IN_PROGRESS": "השינוי הזה עדיין מתבצע. יש להמתין רגע ולנסות שוב.",
+			"REFUND_PERMISSION": "אין לך הרשאה לתת החזר כספי. אפשר לבקש אותה ממנהל מערכת.",
+			"REFUND_UNAVAILABLE": "התשלומים לא מוגדרים כאן, ולכן לא הוחזר כסף.",
+			"SHIPPING_UNAVAILABLE": "המשלוחים לא מוגדרים כאן, ולכן לא נוצר משלוח.",
+			"STOCK_UNAVAILABLE": "המלאי לא מוגדר כאן, ולכן הסחורה לא התקבלה.",
+			"NOT_SAVED": "השינוי לא בוצע.",
+			"UNCERTAIN": "משהו השתבש, ולכן לא ידוע אם השינוי בוצע. יש לחזור ולבדוק לפני שמנסים שוב.",
+			"NO_ANSWER": "לא התקבלה תשובה, ולכן לא ידוע אם השינוי בוצע. יש לבדוק לפני שמנסים שוב."
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "קטגוריות מס",
+			"RATES": "שיעורי מס",
+			"REGIMES": "משטרי מס",
+			"TEST_BENCH": "בדיקת מס"
+		},
+		"COMMON": {
+			"NAME": "שם",
+			"CODE": "קוד",
+			"DESCRIPTION": "תיאור",
+			"CATEGORY": "קטגוריית מס",
+			"CURRENCY": "מטבע",
+			"PRIORITY": "עדיפות",
+			"ACTIONS": "פעולות",
+			"SEARCH": "חיפוש",
+			"SHOW_DELETED": "הצגת פריטים שנמחקו",
+			"IS_DELETED": "נמחק",
+			"NO_MATCH": "לא נמצא דבר",
+			"CLEAR": "ניקוי",
+			"LOADING": "בטעינה",
+			"SAVE": "שמירה",
+			"SAVED": "נשמר",
+			"CANCEL": "ביטול",
+			"CLOSE": "סגירה",
+			"EDIT": "עריכה",
+			"VIEW": "צפייה",
+			"DELETE": "מחיקה",
+			"DELETED": "נמחק. אפשר לשחזר מהרשימה הזאת",
+			"CONFIRM_DELETE": "למחוק?",
+			"KEEP": "להשאיר",
+			"RECOVER": "שחזור",
+			"RECOVERED": "שוחזר",
+			"RETRY": "ניסיון נוסף",
+			"UNAVAILABLE": "המיסים כבויים בארגון הזה",
+			"FORBIDDEN": "אין לך הרשאה לראות את הדף הזה",
+			"LOAD_FAILED": "לא ניתן היה לטעון את הגדרות המס",
+			"SAVE_FAILED": "לא ניתן היה לשמור את השינוי"
+		},
+		"ZONE": {
+			"TITLE": "היכן זה חל",
+			"COUNTRY": "מדינה",
+			"NOT_SET": "לא הוגדר",
+			"ANY_COUNTRY": "כל מדינה",
+			"PROVINCE": "מחוז או פרובינציה",
+			"PROVINCE_HINT": "הקוד, למשל QC",
+			"POSTAL_PATTERN": "תבנית מיקוד",
+			"POSTAL_PATTERN_HINT": "ביטוי רגולרי לכל המיקוד, למשל \u200e10[0-9]{3}\u200e",
+			"REGION": "מוגבל לאזור אחד"
+		},
+		"PERIOD": {
+			"TITLE": "מתי זה חל",
+			"STARTS": "יום ראשון לתחולה",
+			"ENDS": "יום הסיום",
+			"HINT": "יום הסיום אינו כלול. הימים מתחלפים בחצות UTC",
+			"ALWAYS": "תמיד",
+			"FROM": "החל מ-{{ date }}",
+			"BEFORE": "לפני {{ date }}"
+		},
+		"DIRECTION": {
+			"LABEL": "משמש עבור",
+			"SALE": "מכירות",
+			"PURCHASE": "רכישות",
+			"BOTH": "מכירות ורכישות"
+		},
+		"CATEGORIES": {
+			"TITLE": "קטגוריות מס",
+			"SUBTITLE": "איך ממוסה מה שמוכרים וקונים",
+			"NEW": "קטגוריה חדשה",
+			"EDIT_TITLE": "קטגוריית מס",
+			"CODE_HINT": "ייחודי בארגון, למשל STANDARD",
+			"DEFAULT": "קטגוריית ברירת מחדל",
+			"DEFAULT_HINT": "עבור פריטים ולקוחות ללא קטגוריה. מחליפה את ברירת המחדל הנוכחית",
+			"EMPTY": "אין עדיין קטגוריות מס",
+			"EMPTY_HINT": "צרו קטגוריה לכל סוג מיסוי, כמו רגיל, מופחת ואפס, ואז הוסיפו את השיעורים שלה"
+		},
+		"RATES": {
+			"TITLE": "שיעורי מס",
+			"SUBTITLE": "כמה מס נגבה, היכן וממתי",
+			"NEW": "שיעור חדש",
+			"EDIT_TITLE": "שיעור מס",
+			"RATE": "שיעור",
+			"AMOUNT_TYPE": "נגבה בתור",
+			"PERCENTAGE": "אחוז",
+			"FIXED": "סכום קבוע",
+			"PERCENT": "שיעור (%)",
+			"CODE_HINT": "מועתק לשורות המס, למשל CA-QC-QST",
+			"INCLUSION": "מחירים",
+			"INCLUSION_REGION": "לפי הגדרת האזור",
+			"INCLUSION_INCLUDED": "כוללים את המס הזה",
+			"INCLUSION_EXCLUDED": "אינם כוללים את המס הזה",
+			"PRIORITY_HINT": "שיעורים של אותו מקום חלים יחד, המספר הגבוה ראשון. שיעורים מצטברים באים אחרי האחרים, המספר הנמוך ראשון",
+			"DEFAULT": "שיעור ברירת מחדל, כשאין שיעור שמתאים יותר ליעד",
+			"IS_DEFAULT": "ברירת מחדל",
+			"COMPOUND": "מצטבר, מחושב על הסכום בתוספת המיסים שלפניו",
+			"IS_COMPOUND": "מצטבר",
+			"LIMITED_TO": "רק ב-{{ regimes }}",
+			"NO_PLACE": "עדיין לא בשום מקום",
+			"UNREACHABLE": "במצב הזה השיעור לעולם לא יחול. בחרו מדינה, הוסיפו פרובינציה אם משתמשים בתבנית מיקוד, או הפכו אותו לשיעור ברירת המחדל",
+			"EMPTY": "אין עדיין שיעורי מס",
+			"EMPTY_HINT": "צרו קודם את קטגוריות המס ואז את השיעורים של כל אחת"
+		},
+		"PARTS": {
+			"TITLE": "חלקים",
+			"NONE": "ללא חלקים השיעור כולו הוא שורת מס אחת",
+			"IDLE_SHARE": "בשיעור קבוע, שורת מס שהיא חלק מהשיעור אינה גובה דבר. יש לתת לה סכום קבוע ליחידה",
+			"PART": "חלק {{ number }}",
+			"ADD": "הוספת חלק",
+			"REMOVE": "הסרה",
+			"MOVE_UP": "העברה למעלה",
+			"MOVE_DOWN": "העברה למטה",
+			"TYPE": "סוג",
+			"TYPE_TAX": "שורת מס",
+			"TYPE_BASE": "בסיס חייב בלבד",
+			"SHARE": "חלק מהשיעור (%)",
+			"BASE": "החלק הממוסה מהסכום (%)",
+			"AMOUNT_TYPE": "אופן החישוב",
+			"SHARE_OF_RATE": "חלק מהשיעור",
+			"AMOUNT_PER_UNIT": "סכום קבוע ליחידה",
+			"FIXED_AMOUNT": "סכום ליחידה",
+			"LABEL": "הטקסט בשורת המס",
+			"POSTING_KEY": "מפתח רישום",
+			"TOTALS": "סך החלקים: {{ positive }}%",
+			"TOTALS_SIGNED": "סך החלקים: {{ positive }}% ו-{{ negative }}%"
+		},
+		"REGIMES": {
+			"TITLE": "משטרי מס",
+			"SUBTITLE": "שיעורים ללקוחות או ליעדים מסוימים, לצד השיעורים הכלליים",
+			"NEW": "משטר חדש",
+			"EDIT_TITLE": "משטר מס",
+			"CODE_HINT": "ייחודי בארגון, למשל EXPORT",
+			"PRIORITY_HINT": "מכריע בין משטרים של אותו מקום, המספר הגבוה מנצח",
+			"RATES": "שיעורים",
+			"RATES_HINT": "שיעורים שאינם בשום משטר נלקחים בחשבון גם במסמכים של המשטר הזה",
+			"CONFIRM_DELETE": "למחוק? שיעורים שנמצאים רק במשטר הזה לא יחולו עוד על שום מסמך",
+			"NARROWED": "השיעורים האלה אינם כעת בשום משטר. לאחר השמירה הם יחולו רק על מסמכים של המשטרים שלהם: {{ rates }}",
+			"REQUIRES_REGISTRATION": "רק ללקוחות ולספקים עם מספר רישום מס",
+			"REGISTERED_ONLY": "עם מספר רישום מס",
+			"ASSIGNED_ONLY": "רק היכן שהוקצה",
+			"UNREACHABLE": "אף יעד אינו מוביל למשטר הזה. הוא חל רק על לקוחות וספקים שהוקצה להם",
+			"EMPTY": "אין עדיין משטרי מס",
+			"EMPTY_HINT": "ללא משטרים כל מסמך משתמש בשיעורים הכלליים"
+		},
+		"TEST_BENCH": {
+			"TITLE": "בדיקת מס",
+			"SUBTITLE": "איך תמוסה מכירה או רכישה בהגדרות הנוכחיות. דבר אינו נשמר",
+			"DOCUMENT": "מסמך",
+			"DEFAULT_CATEGORY": "קטגוריית ברירת מחדל",
+			"SIDE": "סוג מסמך",
+			"SALE": "מכירה",
+			"PURCHASE": "רכישה",
+			"AMOUNT": "סכום",
+			"QUANTITY": "כמות",
+			"QUANTITY_HINT": "משמשת לסכומים קבועים ליחידה",
+			"DATE": "תאריך",
+			"DATE_HINT": "אם ריק, עכשיו",
+			"PARTY": "לקוח או ספק",
+			"POSTAL_CODE": "מיקוד",
+			"REGIME": "משטר מס",
+			"REGIME_BY_DESTINATION": "נבחר לפי היעד",
+			"REGISTERED": "יש מספר רישום מס",
+			"PRICES_INCLUDE_TAX": "המחירים באזור הזה כוללים מס",
+			"ASK": "חישוב",
+			"NO_ANSWER": "לא התקבלה תשובה. נסו שוב",
+			"NO_REGIME": "אף משטר אינו חל, ולכן משמשים רק השיעורים הכלליים",
+			"CALCULATION": "החישוב",
+			"CALCULATION_NOTE": "בוחר מתוך שיעורי המשטר שלמעלה, אם יש, ומתוך השיעורים הכלליים",
+			"NET": "נטו",
+			"TAX": "מס",
+			"GROSS": "סך הכול",
+			"TAX_LINE": "שורת מס",
+			"TAXED_AMOUNT": "סכום ממוסה",
+			"GENERAL_RATES": "שיעורים כלליים",
+			"GENERAL_RATES_NOTE": "הרשימה הזאת אינה מתחשבת במשטר: חסרים בה שיעורים ששייכים למשטר. החישוב שלמעלה לוקח אותם בחשבון",
+			"MATCHED_BY": "נמצא לפי"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "מדינה, פרובינציה ומיקוד",
+			"COUNTRY_PROVINCE": "מדינה ופרובינציה",
+			"COUNTRY": "מדינה",
+			"REGION": "אזור",
+			"DEFAULT": "שיעור ברירת מחדל",
+			"PARTY_OVERRIDE": "נבחר ישירות"
+		},
+		"ERRORS": {
+			"REQUIRED": "יש למלא את השדה הזה",
+			"NOT_ALLOWED": "אין לך הרשאה לכך",
+			"HALF_SAVED": "נשמר רק חלק מהשינוי. יש לבדוק את השדות ולשמור שוב",
+			"CHECK_FIELDS": "יש לבדוק את השדות המסומנים",
+			"PRIORITY": "יש להזין מספר שלם, 0 או יותר",
+			"WINDOW": "יום הסיום חייב להיות אחרי היום הראשון",
+			"PATTERN": "התבנית הזאת אינה תקינה",
+			"PERCENT": "יש להזין 0 או יותר, עד 4 ספרות אחרי הנקודה",
+			"SHARE": "יש להזין חלק שאינו 0, עד 6 ספרות אחרי הנקודה",
+			"BASE": "יש להזין יותר מ-0, עד 4 ספרות אחרי הנקודה",
+			"FIXED_AMOUNT": "יש להזין סכום, עד 6 ספרות אחרי הנקודה",
+			"CURRENCY": "יש לבחור מטבע",
+			"QUANTITY": "יש להזין יותר מ-0",
+			"PARTS": "יש לבדוק את החלקים המסומנים",
+			"POSITIVE_SHARES": "החלקים החיוביים של שורות המס חייבים להסתכם ב-100%",
+			"NEGATIVE_SHARES": "החלקים השליליים של שורות המס חייבים להסתכם במינוס 100%",
+			"FIXED_PART": "שיעור קבוע צריך לפחות חלק אחד עם סכום קבוע",
+			"REGIME_RATES": "יש לבחור לפחות שיעור אחד",
+			"CODE_TAKEN": "רשומה אחרת כבר משתמשת בקוד הזה. יש לשנות אותה קודם ואז לשחזר את זו",
+			"DEFAULT_TAKEN": "קטגוריה אחרת היא כעת ברירת המחדל. יש לבטל זאת אצלה קודם ואז לשחזר את זו"
 		}
 	}
 }

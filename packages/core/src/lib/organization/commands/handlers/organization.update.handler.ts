@@ -31,6 +31,11 @@ import {
 	omitScreenshotCaptureAcknowledgementFields,
 	resolveScreenshotCaptureAcknowledgement
 } from '../../screenshot-capture-acknowledgement';
+import {
+	TrackingSettingsChangeRecorder,
+	trackingSettingsChange,
+	withoutUnchangedTrackingSettings
+} from '../../tracking-settings-change';
 import { OrganizationUpdateCommand } from '../organization.update.command';
 
 @CommandHandler(OrganizationUpdateCommand)
@@ -42,6 +47,7 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 		private readonly activityLogService: ActivityLogService,
 		private readonly moduleRef: ModuleRef,
 		private readonly contactService: ContactService,
+		private readonly trackingSettingsRecorder: TrackingSettingsChangeRecorder,
 		@Optional()
 		@Inject(ORGANIZATION_CHANGE_GUARDS)
 		private readonly changeGuards?: OrganizationChangeGuards
@@ -172,8 +178,14 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 			delete updateData.allowScreenshotCapture;
 		}
 
+		// Compared before the save, while the row read above still holds the old values.
+		const trackingChange = trackingSettingsChange(organization, updateData);
+
 		// Creates a new organization or updates an existing one based on the provided data.
-		await this.organizationService.create({ ...updateData, id });
+		await this.organizationService.create({
+			...withoutUnchangedTrackingSettings(organization, updateData),
+			id
+		});
 
 		if (screenshotCaptureAcknowledgement) {
 			await logScreenshotCaptureAcknowledgement(
@@ -182,6 +194,7 @@ export class OrganizationUpdateHandler implements ICommandHandler<OrganizationUp
 				screenshotCaptureAcknowledgement
 			);
 		}
+		await this.trackingSettingsRecorder.record(organization, trackingChange);
 
 		// Moving into the EEA/UK makes every employee of this organization an EEA/UK worker. Confirmed on the row as
 		// saved, read back only when the write may have moved the organization.

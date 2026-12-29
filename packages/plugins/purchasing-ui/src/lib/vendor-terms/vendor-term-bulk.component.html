@@ -1,0 +1,172 @@
+<nb-card data-test="vendor-term-bulk">
+	<nb-card-header>
+		<a class="back" [routerLink]="link">{{ 'PURCHASING.TERMS.BACK' | translate }}</a>
+		<h4>{{ 'PURCHASING.TERMS.BULK' | translate }}</h4>
+		<p class="hint">{{ 'PURCHASING.TERMS.BULK_HINT' | translate }}</p>
+	</nb-card-header>
+	<nb-card-body>
+		<ngx-purchasing-error [error]="error()"></ngx-purchasing-error>
+		@if (error()) {
+			<p class="notice" data-test="partly-saved">{{ 'PURCHASING.TERMS.BULK_PARTLY_SAVED' | translate }}</p>
+		}
+		@if (choicesFailed()) {
+			<p class="notice" data-test="choices-failed">{{ 'PURCHASING.VALIDATION.CHOICES' | translate }}</p>
+		}
+		<div class="fields">
+			<div class="field">
+				<label for="bulk-vendor">{{ 'PURCHASING.FIELDS.VENDOR' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="bulk-vendor"
+					data-test="bulk-vendor"
+					[choices]="vendors()"
+					[value]="vendorId()"
+					[invalid]="checked() && !vendorId()"
+					(valueChange)="pickVendor($event)"
+				></ngx-purchasing-picker>
+			</div>
+			<div class="field">
+				<label for="bulk-currency">{{ 'PURCHASING.FIELDS.CURRENCY' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="bulk-currency"
+					data-test="bulk-currency"
+					[choices]="currencies()"
+					[value]="currency()"
+					[fallback]="currency() ?? ''"
+					[invalid]="checked() && !currency()"
+					(valueChange)="currency.set($event)"
+				></ngx-purchasing-picker>
+			</div>
+		</div>
+
+		<div class="table-scroll section">
+			<table class="entry">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.UNIT_COST' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.MIN_QUANTITY' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.LEAD_TIME' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.VENDOR_CODE' | translate }}</th>
+						<td></td>
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of rows(); track row.key; let index = $index) {
+						@let marked = isMarked(row);
+						<tr data-test="bulk-row">
+							<td class="product">
+								<ngx-purchasing-picker
+									size="small"
+									data-test="bulk-product"
+									[label]="'PURCHASING.FIELDS.PRODUCT' | translate"
+									[choices]="variants()"
+									[value]="row.variantId"
+									[invalid]="marked && (!row.variantId || repeated().has(row.key))"
+									(valueChange)="change(row.key, { variantId: $event })"
+								></ngx-purchasing-picker>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="amount"
+									fieldSize="small"
+									inputmode="decimal"
+									data-test="bulk-cost"
+									[attr.aria-label]="'PURCHASING.FIELDS.UNIT_COST' | translate"
+									[attr.aria-invalid]="marked && costWrong(row)"
+									[status]="marked && costWrong(row) ? 'danger' : 'basic'"
+									[value]="row.unitCost"
+									(input)="change(row.key, { unitCost: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="amount"
+									fieldSize="small"
+									inputmode="decimal"
+									data-test="bulk-min"
+									[attr.aria-label]="'PURCHASING.FIELDS.MIN_QUANTITY' | translate"
+									[attr.aria-invalid]="marked && quantityWrong(row)"
+									[status]="marked && quantityWrong(row) ? 'danger' : 'basic'"
+									[value]="row.minQuantity"
+									(input)="change(row.key, { minQuantity: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="amount"
+									fieldSize="small"
+									inputmode="numeric"
+									data-test="bulk-lead"
+									[attr.aria-label]="'PURCHASING.FIELDS.LEAD_TIME' | translate"
+									[attr.aria-invalid]="marked && daysWrong(row)"
+									[status]="marked && daysWrong(row) ? 'danger' : 'basic'"
+									[value]="row.leadTimeDays"
+									(input)="change(row.key, { leadTimeDays: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="text"
+									fieldSize="small"
+									maxlength="64"
+									data-test="bulk-code"
+									[attr.aria-label]="'PURCHASING.FIELDS.VENDOR_CODE' | translate"
+									[value]="row.code"
+									(input)="change(row.key, { code: $any($event.target).value })"
+								/>
+							</td>
+							<td class="controls">
+								<button
+									nbButton
+									ghost
+									size="small"
+									type="button"
+									data-test="bulk-remove"
+									[attr.aria-label]="
+										'PURCHASING.ACTIONS.REMOVE_LINE' | translate: { line: index + 1 }
+									"
+									(click)="removeRow(row.key)"
+								>
+									<nb-icon icon="trash-2-outline"></nb-icon>
+								</button>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<button nbButton ghost size="small" type="button" data-test="bulk-add" (click)="addRow()">
+			<nb-icon icon="plus-outline"></nb-icon>{{ 'PURCHASING.ACTIONS.ADD_LINE' | translate }}
+		</button>
+
+		@if (checked() && isWrong()) {
+			<div role="alert" data-test="bulk-problems">
+				@if (!vendorId() || !currency()) {
+					<p class="field-error">{{ 'PURCHASING.VALIDATION.BULK_HEADER' | translate }}</p>
+				}
+				@if (!filled().length) {
+					<p class="field-error">{{ 'PURCHASING.VALIDATION.NO_LINE' | translate }}</p>
+				}
+				@if (hasWrongRow()) {
+					<p class="field-error">{{ 'PURCHASING.VALIDATION.BULK_LINES' | translate }}</p>
+				}
+				@if (repeated().size) {
+					<p class="field-error">{{ 'PURCHASING.VALIDATION.BULK_DUPLICATE' | translate }}</p>
+				}
+			</div>
+		}
+
+		<div class="form-actions">
+			<a nbButton ghost data-test="bulk-dismiss" [routerLink]="link">{{
+				'PURCHASING.ACTIONS.DISMISS' | translate
+			}}</a>
+			<button nbButton status="primary" type="button" data-test="bulk-save" [disabled]="busy()" (click)="save()">
+				{{ 'BUTTONS.SAVE' | translate }}
+			</button>
+		</div>
+	</nb-card-body>
+</nb-card>

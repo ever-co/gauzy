@@ -1,0 +1,148 @@
+<ngx-tax-page heading="TAX_ENGINE.RATES.TITLE" subtitle="TAX_ENGINE.RATES.SUBTITLE" [view]="view()" (retry)="reload()">
+	@if (canEdit() && view() === 'ready' && !editing()) {
+		<button
+			taxPageAction
+			nbButton
+			size="small"
+			status="primary"
+			type="button"
+			data-test="new"
+			[disabled]="!!busyId()"
+			(click)="open()"
+		>
+			<nb-icon icon="plus-outline"></nb-icon>
+			{{ 'TAX_ENGINE.RATES.NEW' | translate }}
+		</button>
+	}
+
+	@if (editing(); as draft) {
+		<ngx-tax-rate-editor
+			[value]="draft"
+			[stored]="stored"
+			[categories]="categoryOptions()"
+			[saving]="saving()"
+			[readOnly]="!canEdit()"
+			[failure]="failure()"
+			(accept)="save($event)"
+			(dismiss)="close()"
+		></ngx-tax-rate-editor>
+	} @else {
+		@if (failure(); as message) {
+			<nb-alert
+				class="problem"
+				status="danger"
+				role="alert"
+				closable
+				data-test="action-error"
+				(close)="failure.set(null)"
+			>
+				{{ message | translate }}
+			</nb-alert>
+		}
+		@if (records().length) {
+			<div class="toolbar">
+				<input
+					nbInput
+					fullWidth
+					class="search"
+					fieldSize="small"
+					type="search"
+					data-test="search"
+					[placeholder]="'TAX_ENGINE.COMMON.SEARCH' | translate"
+					[attr.aria-label]="'TAX_ENGINE.COMMON.SEARCH' | translate"
+					[ngModel]="search()"
+					(ngModelChange)="search.set($event)"
+				/>
+				@if (hasDeleted()) {
+					<nb-checkbox
+						data-test="show-deleted"
+						[checked]="showDeleted()"
+						(checkedChange)="showDeleted.set($event)"
+					>
+						{{ 'TAX_ENGINE.COMMON.SHOW_DELETED' | translate }}
+					</nb-checkbox>
+				}
+			</div>
+		}
+		@if (found().length) {
+			<div class="table-panel">
+				<table class="tax-table" data-test="list">
+					<thead>
+						<tr>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.NAME' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.COMMON.CATEGORY' | translate }}</th>
+							<th scope="col" class="number">{{ 'TAX_ENGINE.RATES.RATE' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.ZONE.TITLE' | translate }}</th>
+							<th scope="col">{{ 'TAX_ENGINE.PERIOD.TITLE' | translate }}</th>
+							<th scope="col" class="actions">{{ 'TAX_ENGINE.COMMON.ACTIONS' | translate }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						@for (rate of found(); track rate.id) {
+							<tr [class.deleted]="rate.deletedAt" [attr.data-test]="'row-' + rate.id">
+								<td>
+									<div class="name">{{ rate.name }}</div>
+									@if (rate.code) {
+										<div class="meta">
+											<bdi dir="ltr">{{ rate.code }}</bdi>
+										</div>
+									}
+									@if (rate.deletedAt) {
+										<div class="meta">{{ 'TAX_ENGINE.COMMON.IS_DELETED' | translate }}</div>
+									} @else if (rate.isDefault) {
+										<div class="meta" data-test="is-default">
+											{{ 'TAX_ENGINE.RATES.IS_DEFAULT' | translate }}
+										</div>
+									}
+								</td>
+								<td>{{ categoryName(rate) }}</td>
+								<td class="number">
+									@if (rate.amountType === 'FIXED') {
+										{{ 'TAX_ENGINE.RATES.FIXED' | translate }}
+									} @else {
+										<bdi dir="ltr">{{ percentOf(rate.rate) }}%</bdi>
+									}
+								</td>
+								<td>
+									<ngx-tax-zone
+										[zone]="rate"
+										[unplaced]="
+											rate.isDefault ? 'TAX_ENGINE.ZONE.ANY_COUNTRY' : 'TAX_ENGINE.RATES.NO_PLACE'
+										"
+									></ngx-tax-zone>
+									<div class="meta">{{ 'TAX_ENGINE.DIRECTION.' + rate.direction | translate }}</div>
+									@if (regimesOf(rate); as regimes) {
+										<div class="meta" data-test="limited-to">
+											{{ 'TAX_ENGINE.RATES.LIMITED_TO' | translate: { regimes } }}
+										</div>
+									}
+								</td>
+								<td>
+									<ngx-tax-period [startsAt]="rate.startsAt" [endsAt]="rate.endsAt"></ngx-tax-period>
+								</td>
+								<td class="actions">
+									<ngx-tax-row-actions
+										[name]="rate.name"
+										[deleted]="!!rate.deletedAt"
+										[canEdit]="canEdit()"
+										[busy]="!!busyId()"
+										(open)="open(rate)"
+										(remove)="remove(rate)"
+										(recover)="recover(rate)"
+									></ngx-tax-row-actions>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		} @else if (rows().length) {
+			<p class="hint" data-test="no-match">{{ 'TAX_ENGINE.COMMON.NO_MATCH' | translate }}</p>
+		} @else {
+			<div class="empty-state" data-test="empty">
+				<p class="empty-title">{{ 'TAX_ENGINE.RATES.EMPTY' | translate }}</p>
+				<p class="hint">{{ 'TAX_ENGINE.RATES.EMPTY_HINT' | translate }}</p>
+			</div>
+		}
+	}
+</ngx-tax-page>

@@ -1,0 +1,72 @@
+<ngx-catalog-notice [refusal]="read.refusal()" [loading]="!read.answer()" (retry)="load()"></ngx-catalog-notice>
+
+@if (read.answer()) {
+	@if (images().length) {
+		<ul class="images" data-test="images">
+			@for (image of images(); track image.media.imageAssetId; let index = $index) {
+				<li [attr.data-test]="'image-' + image.media.imageAssetId">
+					<div class="frame">
+						@if (image.url) {
+							<img loading="lazy" [src]="image.url" [alt]="image.name" />
+						} @else {
+							<span class="sub">{{ 'CATALOG.MEDIA.NO_PREVIEW' | translate }}</span>
+						}
+					</div>
+					<div class="below">
+						@if (image.media.isPrimary) {
+							<span class="main" data-test="primary">{{ 'CATALOG.MEDIA.PRIMARY' | translate }}</span>
+						} @else if (mayEdit()) {
+							<button
+								nbButton
+								ghost
+								size="tiny"
+								type="button"
+								data-test="make-primary"
+								[ngxCatalogInactive]="change.saving()"
+								(click)="makePrimary(image)"
+							>
+								{{ 'CATALOG.MEDIA.MAKE_PRIMARY' | translate }}
+							</button>
+						}
+						@if (mayEdit()) {
+							<ngx-order-buttons
+								[name]="image.name || ('CATALOG.MEDIA.IMAGE' | translate: { number: index + 1 })"
+								[index]="index"
+								[count]="images().length"
+								[busy]="change.saving()"
+								(moveBy)="move(image, $event)"
+								(remove)="remove(image)"
+							></ngx-order-buttons>
+						}
+					</div>
+				</li>
+			}
+		</ul>
+	} @else {
+		<p class="empty" data-test="no-images">{{ 'CATALOG.MEDIA.NONE' | translate }}</p>
+	}
+	@if (offersUpload()) {
+		<label class="upload" [class.busy]="change.saving()" [for]="id">
+			{{ (change.saving() ? 'CATALOG.SAVING' : 'CATALOG.MEDIA.UPLOAD') | translate }}
+			<input
+				#files
+				class="visually-hidden"
+				type="file"
+				accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
+				multiple
+				data-test="upload"
+				[id]="id"
+				[disabled]="change.saving()"
+				(change)="upload(files)"
+			/>
+		</label>
+	}
+}
+<div role="alert">
+	@if (notUploaded().length) {
+		<p class="field-problem not-uploaded" data-test="not-uploaded">
+			{{ 'CATALOG.MEDIA.NOT_UPLOADED' | translate: { files: notUploaded().join(', ') } }}
+		</p>
+	}
+</div>
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>

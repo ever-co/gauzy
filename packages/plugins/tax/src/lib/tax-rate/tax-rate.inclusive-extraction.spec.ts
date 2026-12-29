@@ -223,6 +223,19 @@ describe('TaxRateService.calculate — exact extraction of an inclusive net (R2-
 		expectNetPlusTaxIsGross(line);
 	});
 
+	it('says on each tax line whether it is a fixed amount, since the line names the rate of its parent', async () => {
+		const part = { taxRateId: 'vat', baseFactor: 1 };
+		const result = await calculate([rate({ id: 'vat', rate: 0.05 })], '100.000000', [
+			{ ...part, id: 'share', sequence: 1, factorPercent: 100, amountType: 'PERCENT' },
+			{ ...part, id: 'deposit', sequence: 2, factorPercent: 100, amountType: 'FIXED', fixedAmount: 2 }
+		]);
+
+		expect(result.lines[0].taxLines.map(({ rate, metadata }) => [rate, metadata?.['amountType']])).toEqual([
+			['0.050000', 'PERCENT'],
+			['0.050000', 'FIXED']
+		]);
+	});
+
 	it('takes out the fixed amount the draft posts, rounded, not the unrounded one', async () => {
 		// A fixed 0.005 posts as 0.01 at the currency's scale, so the gross 1.00 contains a net of 0.99.
 		// Taking out the unrounded 0.005 gave a net of 1.00 and the residual rule then zeroed the tax.

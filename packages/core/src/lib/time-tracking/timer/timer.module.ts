@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TimeLogModule } from './../time-log/time-log.module';
+import { TimeSlotModule } from './../time-slot/time-slot.module';
 import { EmployeeModule } from './../../employee/employee.module';
 import { RolePermissionModule } from '../../role-permission/role-permission.module';
 import { TimerController } from './timer.controller';
@@ -11,7 +12,8 @@ import { QueryHandlers } from './queries/handlers';
 import { EventHandlers } from './events/handlers';
 
 @Module({
-	imports: [RolePermissionModule, TimeLogModule, EmployeeModule, CqrsModule],
+	// The time slot module says whether an organization measures activity, for the slots a moved start makes
+	imports: [RolePermissionModule, TimeLogModule, forwardRef(() => TimeSlotModule), EmployeeModule, CqrsModule],
 	controllers: [TimerController],
 	exports: [TimerService],
 	providers: [

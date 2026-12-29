@@ -3,16 +3,21 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsArray,
 	IsBoolean,
+	IsDate,
 	IsEmail,
 	IsEnum,
 	IsInt,
 	IsNotEmpty,
 	IsNumber,
+	IsNumberString,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
 	Length,
-	MaxLength
+	Max,
+	MaxLength,
+	Min
 } from 'class-validator';
 import {
 	IOrganizationContact,
@@ -30,7 +35,13 @@ import {
 	IIncome,
 	IImageAsset,
 	TaxRegistrationScheme,
-	ID
+	ID,
+	DecimalString,
+	EmployeeBand,
+	IContactIntake,
+	IContactSocialLink,
+	LeadQualification,
+	LeadTemperature
 } from '@gauzy/contracts';
 import {
 	Contact,
@@ -56,7 +67,7 @@ import {
 	MultiORMOneToOne
 } from './../core/decorators/entity';
 import { ContactStatus, PartyKind } from '../core/enums/kernel-extension.enums';
-import { ColumnNumericTransformerPipe } from './../shared/pipes';
+import { ColumnDecimalStringTransformerPipe, ColumnNumericTransformerPipe } from './../shared/pipes';
 import { MikroOrmOrganizationContactRepository } from './repository/mikro-orm-organization-contact.repository';
 import { Trimmed } from '../shared/decorators';
 
@@ -88,6 +99,18 @@ import { Trimmed } from '../shared/decorators';
 @ColumnIndex('IDX_organization_contact_org_kind', ['organizationId', 'partyKind'], { where: '"deletedAt" IS NULL' })
 @ColumnIndex('IDX_organization_contact_payment_term', ['paymentTermId'], { where: '"paymentTermId" IS NOT NULL' })
 @ColumnIndex('IDX_organization_contact_tax_regime', ['taxRegimeId'], { where: '"taxRegimeId" IS NOT NULL' })
+@ColumnIndex('IDX_organization_contact_org_type_stage', ['organizationId', 'contactType', 'leadStageId'])
+@ColumnIndex('IDX_organization_contact_org_owner', ['organizationId', 'ownerUserId'])
+@ColumnIndex('IDX_organization_contact_org_converted', ['organizationId', 'convertedAt'])
+@ColumnIndex('IDX_organization_contact_org_acquired', ['organizationId', 'acquiredChannel'])
+@ColumnIndex('IDX_organization_contact_org_campaign', ['organizationId', 'campaignId'])
+@ColumnIndex('IDX_organization_contact_phone_lookup', ['tenantId', 'phoneKey'])
+@ColumnIndex('IDX_organization_contact_domain_lookup', ['tenantId', 'websiteDomain'])
+@ColumnIndex('IDX_organization_contact_org_name_key', ['organizationId', 'nameKey'])
+@ColumnIndex('UQ_organization_contact_org_reference', ['organizationId', 'reference'], {
+	unique: true,
+	where: '"reference" IS NOT NULL'
+})
 @MultiORMEntity('organization_contact', { mikroOrmRepository: () => MikroOrmOrganizationContactRepository })
 export class OrganizationContact extends TenantOrganizationBaseEntity implements IOrganizationContact {
 	/**
@@ -134,7 +157,7 @@ export class OrganizationContact extends TenantOrganizationBaseEntity implements
 	@ApiPropertyOptional({ type: () => String })
 	@IsOptional()
 	@IsString()
-	@MultiORMColumn({ nullable: true })
+	@MultiORMColumn({ type: 'text', nullable: true })
 	notes?: string;
 
 	/**
@@ -430,6 +453,206 @@ export class OrganizationContact extends TenantOrganizationBaseEntity implements
 	@IsOptional()
 	@JsonColumn<Record<string, unknown>>({ nullable: true })
 	metadata?: Record<string, unknown>;
+
+	/*
+	|--------------------------------------------------------------------------
+	| Lead, person and organization: written by the CRM only. The existing contact
+	| routes do not accept these columns (see `crm-fields.ts`).
+	|--------------------------------------------------------------------------
+	*/
+	/**
+	 * The user responsible for the lead, person or organization. No constraint: a removed user leaves the record.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	ownerUserId?: ID;
+
+	/**
+	 * The stage of a lead pipeline a lead is in. A removed stage does not remove the lead.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	leadStageId?: ID;
+
+	/**
+	 * The score of a lead, 0–100.
+	 */
+	@ApiPropertyOptional({ type: () => Number, minimum: 0, maximum: 100 })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@Max(100)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	leadScore?: number;
+
+	@ApiPropertyOptional({ type: () => String, enum: LeadTemperature })
+	@IsOptional()
+	@IsEnum(LeadTemperature)
+	@MultiORMColumn({ type: 'varchar', length: 8, nullable: true })
+	leadTemperature?: LeadTemperature;
+
+	@ApiPropertyOptional({ type: () => String, enum: LeadQualification })
+	@IsOptional()
+	@IsEnum(LeadQualification)
+	@MultiORMColumn({ type: 'varchar', length: 16, nullable: true })
+	qualification?: LeadQualification;
+
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@IsDate()
+	@MultiORMColumn({ nullable: true })
+	qualifiedAt?: Date;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	qualifiedByUserId?: ID;
+
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@IsDate()
+	@MultiORMColumn({ nullable: true })
+	convertedAt?: Date;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	convertedByUserId?: ID;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	convertedDealId?: ID;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	territoryId?: ID;
+
+	/**
+	 * The campaign the party was first reached by.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	campaignId?: ID;
+
+	/**
+	 * How the party reached the organization, as the intake received it. Users read it and do not edit it.
+	 */
+	@ApiPropertyOptional({ type: () => Object })
+	@IsOptional()
+	@IsObject()
+	@JsonColumn<IContactIntake>({ nullable: true, forceType: 'text' })
+	intake?: IContactIntake;
+
+	/**
+	 * What a lead, or a person without an organization, typed as job title and company. The title of a member of a
+	 * company is on the membership.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	jobTitle?: string;
+
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	companyName?: string;
+
+	@ApiPropertyOptional({ type: () => String, enum: EmployeeBand })
+	@IsOptional()
+	@IsEnum(EmployeeBand)
+	@MultiORMColumn({ type: 'varchar', length: 16, nullable: true })
+	employeeBand?: EmployeeBand;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsNumberString()
+	@MultiORMColumn({
+		type: 'numeric',
+		precision: 20,
+		scale: 6,
+		nullable: true,
+		transformer: new ColumnDecimalStringTransformerPipe(20, 6)
+	})
+	annualRevenue?: DecimalString;
+
+	@ApiPropertyOptional({ type: () => String, maxLength: 3 })
+	@IsOptional()
+	@IsString()
+	@Length(3, 3)
+	@MultiORMColumn({ type: 'varchar', length: 3, nullable: true })
+	annualRevenueCurrency?: string;
+
+	@ApiPropertyOptional({ type: () => Object, isArray: true })
+	@IsOptional()
+	@IsArray()
+	@JsonColumn<IContactSocialLink[]>({ nullable: true, forceType: 'text' })
+	socialLinks?: IContactSocialLink[];
+
+	/**
+	 * The language the party is written to in, as a language tag.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 10 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(10)
+	@MultiORMColumn({ type: 'varchar', length: 10, nullable: true })
+	languageCode?: string;
+
+	/**
+	 * The number of the record in the organization's own series.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 64 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(64)
+	@MultiORMColumn({ type: 'varchar', length: 64, nullable: true })
+	reference?: string;
+
+	/**
+	 * The digits of `primaryPhone`, maintained by the subscriber as `emailKey` is.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 32 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(32)
+	@MultiORMColumn({ type: 'varchar', length: 32, nullable: true })
+	phoneKey?: string;
+
+	/**
+	 * The host name of the website of the contact details, maintained with them.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	websiteDomain?: string;
+
+	/**
+	 * The name without accents, case and legal form, maintained by the subscriber.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	nameKey?: string;
 
 	/*
 	|--------------------------------------------------------------------------

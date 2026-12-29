@@ -1,0 +1,104 @@
+{
+	"EVERY_DAY": "Всеки ден",
+	"EVERY_N_DAYS": "На всеки {count} дни",
+	"EVERY_WEEK": "Всяка седмица: {weekdays}",
+	"EVERY_N_WEEKS": "На всеки {count} седмици: {weekdays}",
+	"EVERY_MONTH": "Всеки месец {on}",
+	"EVERY_N_MONTHS": "На всеки {count} месеца {on}",
+	"EVERY_YEAR": "Всяка година {on}",
+	"EVERY_N_YEARS": "На всеки {count} години {on}",
+	"DAY_OF_MONTH": "на {day} число",
+	"LAST_DAY_OF_MONTH": "в последния ден",
+	"DAY_OF_YEAR": "на {day} {month}",
+	"LAST_DAY_OF_YEAR_MONTH": "в последния ден на {month}",
+	"WEEKDAY_OF_YEAR": "{weekday} на {month}",
+	"MONTH_WITHOUT_DAY_SKIPPED": "Месец без такъв ден се пропуска",
+	"MONTH_WITHOUT_DAY_ENDS_ON_LAST": "В месец без такъв ден се взема последният му ден",
+	"YEAR_WITHOUT_DAY_SKIPPED": "Година без такъв ден се пропуска",
+	"YEAR_WITHOUT_DAY_ENDS_ON_LAST": "В година без такъв ден се взема последният ден на месеца",
+	"UNTIL": "До {day} включително",
+	"TIMES": {
+		"one": "{count} път",
+		"other": "{count} пъти"
+	},
+	"EXCEPT": "Освен на {days}",
+	"WEEKDAY": {
+		"MONDAY": "понеделник",
+		"TUESDAY": "вторник",
+		"WEDNESDAY": "сряда",
+		"THURSDAY": "четвъртък",
+		"FRIDAY": "петък",
+		"SATURDAY": "събота",
+		"SUNDAY": "неделя"
+	},
+	"WEEKDAY_OF_MONTH": {
+		"FIRST": {
+			"MONDAY": "в първия понеделник",
+			"TUESDAY": "в първия вторник",
+			"WEDNESDAY": "в първата сряда",
+			"THURSDAY": "в първия четвъртък",
+			"FRIDAY": "в първия петък",
+			"SATURDAY": "в първата събота",
+			"SUNDAY": "в първата неделя"
+		},
+		"SECOND": {
+			"MONDAY": "във втория понеделник",
+			"TUESDAY": "във втория вторник",
+			"WEDNESDAY": "във втората сряда",
+			"THURSDAY": "във втория четвъртък",
+			"FRIDAY": "във втория петък",
+			"SATURDAY": "във втората събота",
+			"SUNDAY": "във втората неделя"
+		},
+		"THIRD": {
+			"MONDAY": "в третия понеделник",
+			"TUESDAY": "в третия вторник",
+			"WEDNESDAY": "в третата сряда",
+			"THURSDAY": "в третия четвъртък",
+			"FRIDAY": "в третия петък",
+			"SATURDAY": "в третата събота",
+			"SUNDAY": "в третата неделя"
+		},
+		"FOURTH": {
+			"MONDAY": "в четвъртия понеделник",
+			"TUESDAY": "в четвъртия вторник",
+			"WEDNESDAY": "в четвъртата сряда",
+			"THURSDAY": "в четвъртия четвъртък",
+			"FRIDAY": "в четвъртия петък",
+			"SATURDAY": "в четвъртата събота",
+			"SUNDAY": "в четвъртата неделя"
+		},
+		"FIFTH": {
+			"MONDAY": "в петия понеделник",
+			"TUESDAY": "в петия вторник",
+			"WEDNESDAY": "в петата сряда",
+			"THURSDAY": "в петия четвъртък",
+			"FRIDAY": "в петия петък",
+			"SATURDAY": "в петата събота",
+			"SUNDAY": "в петата неделя"
+		},
+		"LAST": {
+			"MONDAY": "в последния понеделник",
+			"TUESDAY": "в последния вторник",
+			"WEDNESDAY": "в последната сряда",
+			"THURSDAY": "в последния четвъртък",
+			"FRIDAY": "в последния петък",
+			"SATURDAY": "в последната събота",
+			"SUNDAY": "в последната неделя"
+		}
+	},
+	"MONTH": {
+		"JANUARY": "януари",
+		"FEBRUARY": "февруари",
+		"MARCH": "март",
+		"APRIL": "април",
+		"MAY": "май",
+		"JUNE": "юни",
+		"JULY": "юли",
+		"AUGUST": "август",
+		"SEPTEMBER": "септември",
+		"OCTOBER": "октомври",
+		"NOVEMBER": "ноември",
+		"DECEMBER": "декември"
+	}
+}

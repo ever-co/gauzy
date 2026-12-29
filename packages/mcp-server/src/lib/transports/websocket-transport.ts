@@ -11,7 +11,7 @@ import { getEnhancedTLSOptions, validateMCPToolInput, validateRequestSize } from
 import { SecurityLogger, SecurityEvents } from '../common/security-logger';
 import { runWithAuthKey } from '../common/auth-context';
 import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
-import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, ToolGroupGrant } from '../tools/tool-group-grants';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, runWithToolGroupGrant, ToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { failureForLog, toolFailureForLog } from '../common/tool-failure-log';
 import { isLocalCaller } from '../common/local-caller';
@@ -679,15 +679,18 @@ export class WebSocketTransport {
 						throw new Error(`Tool '${String((params as Record<string, unknown>)?.['name'] ?? '')}' not found`);
 					}
 					// A tool of a group added since that the connection's grant does not allow is not found either.
-					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], this.toolGroupGrantOf(connection));
+					const grant = this.toolGroupGrantOf(connection);
+					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 					const call = this.startCall(connection, id);
 					try {
-						const result = await runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
-							this.callTool(
-								params as Record<string, unknown>,
-								this.resolveAuthKey(connection),
-								connection.isLocal,
-								call.signal
+						const result = await runWithToolGroupGrant(grant, () =>
+							runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
+								this.callTool(
+									params as Record<string, unknown>,
+									this.resolveAuthKey(connection),
+									connection.isLocal,
+									call.signal
+								)
 							)
 						);
 						// A call its client cancelled gets no answer, as over stdio

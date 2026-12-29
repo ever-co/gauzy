@@ -83,16 +83,17 @@
   `CreateBusinessDocumentAutomationTables`. Files: `bd/entities/{business-document-recurrence.entity.ts,business-document-recurrence-run.entity.ts,business-document-bulk-item.entity.ts}`
   with their repositories, `bd/database/migrations/1791000070130-CreateBusinessDocumentAutomationTables.ts`. Test:
   `bd/database/create-business-document-automation-tables.migration.spec.ts`.
-  T5 to T8 done in PR #12274 (9bc91a746d). The entities are not registered with
-  the plugin yet: the first service that reads them (T14) adds them. A series
+  T5 to T8 done in PR #12274 (9bc91a746d). T14 registered the entities with
+  the plugin and its module, as their first service. A series
   with numbers, a link's source document and a recurring document are RESTRICT
   references written by the set's helper. JSON columns are text as the plan
   says, 64 KB on MySQL: T27 may need longtext there.
-  Before T14 registers the entities: (1) move the money and quantity columns from `ColumnNumericTransformerPipe`
+  Done before T14 registered the entities: (1) move the money and quantity columns from `ColumnNumericTransformerPipe`
   to the string-preserving `ColumnDecimalStringTransformerPipe` (#12258) with a round-trip test, since a number
   loses digits near 10^14 with six decimals (Greptile P1 and CodeRabbit on #12274); (2) add a schema drift spec
   (`createSchemaBuilder().log()`, as core's migration specs do) or state that the drift is accepted (helper-named
-  indexes and keys, no `createdByUserId` / `updatedByUserId` / `deletedByUserId` keys).
+  indexes and keys, no `createdByUserId` / `updatedByUserId` / `deletedByUserId` keys): the spec is
+  `bd/database/business-documents-schema.drift.spec.ts`, and it lists what is accepted.
 - [ ] **T9**. Default role grants through the permission contributions' `defaultFor` (no migration); existing tenants
   through the platform permission reload. Files: `bd/business-documents.permissions.ts`. Test: `bd/business-documents.permissions.spec.ts`: grants per role on a new tenant and after a reload.
 - [x] **T61**. Core: `SequenceService.allocateWithin(manager, key, options)` (lock or compare-and-swap on the caller's
@@ -114,25 +115,51 @@
 ## Phase 2 — Services, endpoints, events
 
 - [ ] **T10**. Sequence allocation inside the caller's transaction: built by T61 (Phase 1, `packages/core/src/lib/sequence/`); its tests are T61's.
-- [ ] **T11**. Type registry `bd/registry/business-document-type.registry.ts` with start-up validation (FR-1, FR-2).
+- [x] **T11**. Type registry `bd/registry/business-document-type.registry.ts` with start-up validation (FR-1, FR-2).
   Files: `bd/registry/{business-document-type.registry.ts,registration.validator.ts}`.
   Test: `bd/registry/business-document-type.registry.spec.ts`: invalid registrations refused with their reason.
-- [ ] **T12**. Pattern engine `bd/numbering/pattern.ts` (tokens of FR-20, resolved prefix, counter padding) and fiscal
+  A registration also names the permission and the adapter method each part it declares needs (`permissions.amend` and
+  `copy` for an amendable type, `createFrom` for a bulk source, `link` for a link store). A type named by a source, a
+  link store or a counterpart is not looked up, because its owner may load later or not at all. A type key is one name
+  or names between dots (`accounting.manual_journal`). A default pattern whose shortest number is longer than
+  `business_document.number` stores is refused too.
+- [x] **T12**. Pattern engine `bd/numbering/pattern.ts` (tokens of FR-20, resolved prefix, counter padding) and fiscal
   label through `DOCUMENT_FISCAL_CALENDAR` with the organization fiscal-date fallback. Files: `bd/numbering/{pattern.ts,fiscal-label.ts}`.
   Test: `bd/numbering/pattern.spec.ts`, a table-driven spec across
   year, fiscal-year, month, week and day-of-year boundaries; `{ORG}` without a short code and a pattern without a counter refused.
+  Text after the counter joins the counter key behind a `{#}` (`<base>@<prefix>{#}<suffix>`), which no fixed text can
+  hold, so `{####}/{YYYY}` starts again each year too. `{WEEK}` counts from the ISO 8601 week 1 and stays inside the calendar year (`00` to `53`). Without a
+  fiscal calendar, `{FISCAL_YEAR}` is the calendar year the fiscal year ends in. T13 loads the organization, passes its
+  short code and fiscal start date, and gives the day in the organization's time zone when a series counts from the
+  confirmation time.
 - [ ] **T13**. Numbering service `bd/numbering/numbering.service.ts`: series selection with rule-kernel selectors,
   `ensure` per prefix, allocation, number records, preview, explicit numbers, voids, the `SEQUENCE_COUNTER_GUARD`
   binding for gap-free series (FR-19 to FR-24, FR-28 to FR-32). Files: `bd/numbering/{numbering.service.ts,series-selection.ts,sequence-counter-guard.binding.ts}`.
   Test: `bd/numbering/numbering.service.spec.ts` unit and `bd/numbering/numbering.service.db.spec.ts` SQLite specs: a
   used number cannot be voided; an explicit duplicate refused and the counter moved past it; a type named by a field
   refuses a duplicate code; preview consumes nothing.
-- [ ] **T14**. Index service `bd/index/business-document-index.service.ts` (`track`, snapshot to index, version check)
+- [x] **T14**. Index service `bd/index/business-document-index.service.ts` (`track`, snapshot to index, version check)
   and the history writer onto core `activity_log` (entity, entity id, state and version before and after, actor type,
   reason and change set in `data`), with the history read merging `adapter.history`. Files:
   `bd/index/business-document-index.service.ts`, `bd/history/{document-history.writer.ts,document-history.reader.ts}`. Test:
   `bd/index/business-document-index.service.spec.ts`: draft tracking, stale
   version `409`; `bd/history/document-history.writer.spec.ts`: one activity-log row per action with the actor type, order history merged.
+  The caller passes the manager of its transaction, of either ORM. The owner decides the number, status, version,
+  party, dates, amounts and lines of its entry; the state, the hold, the progress and the amendment chain are the
+  engine's, and tracking a document again leaves them as they are. The same version may be tracked again (a draft saved
+  twice); an older one answers `409` with `DOCUMENT_VERSION_STALE`. A new entry starts in the state its type declares
+  for the owner's status, a draft when it declares none. A line keeps its id as long as the owner reports it, so links
+  and roll-ups stay with it. `getForAction` hands an action the entry of the version it names, held until the
+  transaction ends. In `activity_log` the entity is `document.<type>` and the entity id the owner's document id. The
+  general activity log checks no permission, so it leaves these rows out: a history is read through this feature, under
+  the view permission of its type (T16).
+  The index and the history keep the platform's organization boundary: a signed-in user who is no tenant admin reaches
+  their current organization only, and any other document answers `404`. A flow that writes in two organizations by
+  design checks the user's right itself and runs its call through `runOutsideOrganizationBoundary`.
+  The specs open one SQLite database of the whole platform with both ORMs (`bd/testing/engine-database.ts`), so they
+  compile without `strictNullChecks`, as the platform's entities do.
+  Left for later tasks: `trackSnapshot` stores no links (T18), a number that is already taken answers the platform's
+  general `409` (T13 gives it its code), and what a tenant export carries of these tables is decided with T37.
 - [ ] **T15**. Lifecycle service `bd/lifecycle/lifecycle.service.ts`: confirm order of plan §4.1, cancel, hold,
   release, delete rules, `DOCUMENT_CHECKS` slot, outbox append with partition `document:<rootId>`, adapter `apply`
   (FR-9 to FR-18, FR-107). Files: `bd/lifecycle/{lifecycle.service.ts,document-checks.ts,document-action-refused.exception.ts}`,
@@ -247,6 +274,9 @@
   `bdui/pages/{numbering-page.component.ts,pattern-editor.component.ts,tolerances-page.component.ts,policies-page.component.ts}`,
   `packages/ui-core/i18n/assets/i18n/*.json`. Test: `bdui/pages/numbering-page.component.spec.ts` component rendering specs; plain
   sequences listed beside document series; no menu entry with the flag off.
+  Built so far: the package, the page and its menu entry over the core sequences (list with a key filter, edit, move
+  forward, restart, each with the next number before saving). Open: document series, pattern editor, audit,
+  tolerances and policies.
 - [ ] **T42**. Exported document components (flow with list view, history, effects panel, change-set dialog and diff,
   dependent drafts, line close, recurrence dialog, state badge) and tab registration through `PageTabRegistryService`.
   Files: `bdui/components/{document-flow.component.ts,document-history.component.ts,effects-preview-panel.component.ts,change-set-dialog.component.ts,change-set-diff.component.ts,dependent-drafts-dialog.component.ts,line-close-dialog.component.ts,recurrence-dialog.component.ts,document-state-badge.component.ts}`.

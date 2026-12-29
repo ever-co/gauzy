@@ -43,6 +43,13 @@ export * from './deprecation-headers.interceptor';
 export * from './visible-with.decorator';
 export * from './visibility-metadata';
 export * from './field-visibility.service';
+/**
+ * The field rules of an installation: a package binds its policy to `FIELD_ACCESS_POLICY`, and the projection, the
+ * write checks and the batches consult it. Exported by name: how the answers are applied stays inside the layer.
+ */
+export { boundFieldAccessPolicy, FIELD_ACCESS_POLICY } from './field-access-policy';
+export type { IResponseProjectionOptions } from './field-access-projection';
+export { FIELD_MASK, maskFieldValue } from './field-mask';
 export * from './resource-projection.interceptor';
 export * from './bulk';
 export * from './bulk-executor.service';

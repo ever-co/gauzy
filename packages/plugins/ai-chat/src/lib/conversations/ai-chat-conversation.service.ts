@@ -1,10 +1,12 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { FindOptionsWhere } from 'typeorm';
-import { TenantAwareCrudService } from '@gauzy/core';
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { IsNull } from 'typeorm';
+import { isUniqueViolation, TenantAwareCrudService } from '@gauzy/core';
 import { AiChatConversation } from './ai-chat-conversation.entity';
 import { MikroOrmAiChatConversationRepository } from './repositories/mikro-orm-ai-chat-conversation.repository';
 import { TypeOrmAiChatConversationRepository } from './repositories/type-orm-ai-chat-conversation.repository';
 import { containsConsultation, runConsultation, type ConsultationInput } from './consultation-turn';
+import type { HistoryOwner } from './history-owner';
 
 /** Canonical UUID shape (any version) — used to validate caller-provided conversation ids. */
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +19,14 @@ const DEFAULT_TITLE = 'New conversation';
 
 /** Minimal structural shape of a Vercel AI SDK `UIMessage` (title derivation only). */
 type UIMessageLike = { role?: string; parts?: Array<{ type?: string; text?: string }> };
+
+/** Never omit the organization predicate. Unscoped rows belong to personal history only. */
+function ownerWhere({ userId, tenantId, organizationId }: HistoryOwner) {
+	if (!userId || !tenantId || (organizationId != null && !organizationId.trim())) {
+		throw new BadRequestException('Invalid conversation scope.');
+	}
+	return { userId, tenantId, organizationId: organizationId ?? IsNull() };
+}
 
 /**
  * AiChatConversationService
@@ -33,7 +43,7 @@ type UIMessageLike = { role?: string; parts?: Array<{ type?: string; text?: stri
  * `RequestContext.currentUser()` is `null` and the inherited CRUD methods
  * would silently apply NO tenant filter at all (and `create()` would set
  * `tenantId` to `undefined`). All reads/writes therefore go through the
- * raw TypeORM repository with `{ tenantId, userId }` conditions, and each
+ * raw TypeORM repository with explicit tenant, member and organization predicates. Each
  * method rejects empty scope arguments so a missing value can never widen
  * a where-clause. A user can never read, overwrite, or delete another
  * user's conversation — even within the same tenant.
@@ -49,13 +59,22 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 
 	/** Check only ownership, never select the transcript or create history for a protected lookup. */
 	consult(input: ConsultationInput) {
-		const { conversationId: id, tenantId, organizationId, userId } = input;
+		return runConsultation(input, () => this.ownership(input.conversationId, input));
+	}
+
+	private async ownership(id: string, owner: HistoryOwner): Promise<'owned' | 'denied' | 'new'> {
 		const repository = this.typeOrmAiChatConversationRepository;
-		return runConsultation(input, async () => {
-			if (await repository.exists({ where: { id, tenantId, organizationId, userId } })) return 'owned';
-			// A foreign, deleted or unscoped id must never be treated as an unsaved conversation.
-			return (await repository.exists({ where: { id }, withDeleted: true })) ? 'denied' : 'new';
-		});
+		if (await repository.exists({ where: { id, ...ownerWhere(owner) } })) return 'owned';
+		// An existing id outside this scope must never start a copy of the previous transcript.
+		return (await repository.exists({ where: { id }, withDeleted: true })) ? 'denied' : 'new';
+	}
+
+	/** Check the id before model dispatch. Pin insert vs update for the asynchronous stream callback. */
+	async prepareTurn(conversationId: string, owner: HistoryOwner) {
+		if (!UUID_REGEX.test(conversationId)) throw new BadRequestException();
+		const state = await this.ownership(conversationId, owner);
+		if (state === 'denied') throw new NotFoundException();
+		return { ...owner, conversationId, state } as const;
 	}
 
 	/**
@@ -65,19 +84,21 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 	 * @param userId - The owning user id (explicit — never taken from ambient context).
 	 * @param tenantId - The tenant to scope the query to (explicit — see class JSDoc).
 	 * @param take - Maximum number of conversations to return (default 50).
+	 * @param organizationId - Active organization, or personal history when omitted.
 	 * @returns Lightweight conversation summaries ordered by `updatedAt` descending.
 	 */
 	async listForUser(
 		userId: string,
 		tenantId: string,
-		take = 50
+		take = 50,
+		organizationId?: string | null
 	): Promise<Array<{ id: string; title: string; updatedAt: Date }>> {
 		if (!userId || !tenantId) {
 			return [];
 		}
 		const rows = await this.typeOrmAiChatConversationRepository.find({
 			select: { id: true, title: true, updatedAt: true },
-			where: { userId, tenantId } as FindOptionsWhere<AiChatConversation>,
+			where: ownerWhere({ userId, tenantId, organizationId }),
 			order: { updatedAt: 'DESC' },
 			take
 		});
@@ -95,18 +116,20 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 	 * @param id - The conversation id.
 	 * @param userId - The owning user id (explicit).
 	 * @param tenantId - The tenant to scope the lookup to (explicit).
+	 * @param organizationId - Active organization, or personal history when omitted.
 	 * @returns The conversation with parsed messages, or `null`.
 	 */
 	async getForUser(
 		id: string,
 		userId: string,
-		tenantId: string
+		tenantId: string,
+		organizationId?: string | null
 	): Promise<{ id: string; title: string; messages: unknown[] } | null> {
 		if (!id || !userId || !tenantId) {
 			return null;
 		}
 		const record = await this.typeOrmAiChatConversationRepository.findOne({
-			where: { id, userId, tenantId } as FindOptionsWhere<AiChatConversation>
+			where: { id, ...ownerWhere({ userId, tenantId, organizationId }) }
 		});
 		if (!record) {
 			return null;
@@ -122,105 +145,76 @@ export class AiChatConversationService extends TenantAwareCrudService<AiChatConv
 	}
 
 	/**
-	 * Upsert a conversation turn (called by the chat engine when a stream finishes —
-	 * potentially OUTSIDE the HTTP request context, hence the explicit `tenantId`).
-	 *
-	 * Behavior:
-	 * - When `conversationId` refers to a conversation owned by (`tenantId`, `userId`),
-	 *   its transcript is replaced (and `updatedAt` bumps via `save`).
-	 * - Otherwise a NEW row is created. A caller-provided `conversationId` is used as
-	 *   the row id only when it is a valid UUID AND not already taken by any other row
-	 *   (including soft-deleted ones) — an id collision with a row the user does not
-	 *   own falls back to a DB-generated id, so a hostile id can never overwrite
-	 *   someone else's conversation.
-	 * - Title: `input.title` when provided, else derived from the first user
-	 *   message's first text part (trimmed to 60 chars), else 'New conversation'.
-	 *
-	 * @param input - The turn payload (explicit tenant/user scope + full `UIMessage[]`).
-	 * @returns The id of the created or updated conversation.
+	 * Persist the completed transcript in the original scope. A stream that
+	 * started on an existing row may only update that row. A new conversation
+	 * uses INSERT so simultaneous creations cannot upsert over another owner.
 	 */
-	async saveTurn(input: {
-		conversationId?: string;
-		userId: string;
-		tenantId: string;
-		organizationId?: string;
-		title?: string;
-		messages: unknown[];
-	}): Promise<{ id: string }> {
-		const { userId, tenantId, organizationId } = input;
-		if (!userId || !tenantId) {
-			throw new BadRequestException('A user id and tenant id are required to save a conversation.');
+	async saveTurn(
+		input: HistoryOwner & {
+			conversationId?: string;
+			state?: 'owned' | 'new';
+			title?: string;
+			messages: unknown[];
 		}
-
+	): Promise<{ id: string }> {
+		const owner = ownerWhere(input);
 		if (Array.isArray(input.messages) && containsConsultation(input.messages)) throw new BadRequestException();
-		const serialized = JSON.stringify(Array.isArray(input.messages) ? input.messages : []);
-		const providedTitle = input.title?.trim().slice(0, TITLE_MAX_LENGTH) || undefined;
-		const conversationId =
-			input.conversationId && UUID_REGEX.test(input.conversationId) ? input.conversationId : undefined;
+		const messages = JSON.stringify(Array.isArray(input.messages) ? input.messages : []);
+		const title = input.title?.trim().slice(0, TITLE_MAX_LENGTH) || undefined;
+		const id = input.conversationId ?? randomUUID();
+		const state = input.state ?? (await this.prepareTurn(id, input)).state;
+		const repository = this.typeOrmAiChatConversationRepository;
 
-		// Update path — only when the row exists AND is owned by (tenant, user).
-		if (conversationId) {
-			const existing = await this.typeOrmAiChatConversationRepository.findOne({
-				where: { id: conversationId, userId, tenantId } as FindOptionsWhere<AiChatConversation>
-			});
-			if (existing) {
-				await this.typeOrmAiChatConversationRepository.save({
-					id: existing.id,
-					messages: serialized,
-					...(providedTitle ? { title: providedTitle } : {})
-				});
-				return { id: existing.id };
-			}
+		if (state === 'owned') {
+			const result = await repository.update(
+				{ id, ...owner, deletedAt: IsNull() },
+				{ messages, ...(title ? { title } : {}) }
+			);
+			if (result.affected !== 1) throw new NotFoundException();
+		} else {
+			await this.insertTurn(input, id, title ?? this.deriveTitle(input.messages), messages);
 		}
-
-		// Create path. Honor the provided id only when it is globally unused —
-		// TypeORM `save` upserts by primary key, so persisting with an id that
-		// belongs to another user/tenant would OVERWRITE their row. Checking
-		// `withDeleted` also avoids PK collisions with soft-deleted rows.
-		let id = conversationId;
-		if (id) {
-			const taken = await this.typeOrmAiChatConversationRepository.count({
-				where: { id } as FindOptionsWhere<AiChatConversation>,
-				withDeleted: true
-			});
-			if (taken > 0) {
-				id = undefined;
-			}
-		}
-
-		const created = await this.typeOrmAiChatConversationRepository.save(
-			this.typeOrmAiChatConversationRepository.create({
-				...(id ? { id } : {}),
-				tenantId,
-				...(organizationId ? { organizationId } : {}),
-				userId,
-				title: providedTitle ?? this.deriveTitle(input.messages),
-				messages: serialized
-			})
-		);
-		return { id: created.id };
+		return { id };
 	}
 
-	/**
-	 * Delete a conversation, but only when it is owned by the user in the
-	 * given tenant. The scoped delete criteria make it impossible to remove
-	 * another user's row regardless of the id supplied.
-	 *
-	 * @param id - The conversation id.
-	 * @param userId - The owning user id (explicit).
-	 * @param tenantId - The tenant to scope the delete to (explicit).
-	 * @returns `true` when a row was deleted, `false` otherwise (not found or not owned).
-	 */
-	async deleteForUser(id: string, userId: string, tenantId: string): Promise<boolean> {
-		if (!id || !userId || !tenantId) {
-			return false;
-		}
-		const result = await this.typeOrmAiChatConversationRepository.delete({
+	private async insertTurn(
+		{ userId, tenantId, organizationId }: HistoryOwner,
+		id: string,
+		title: string,
+		messages: string
+	) {
+		const repository = this.typeOrmAiChatConversationRepository;
+		const row = repository.create({
 			id,
 			userId,
-			tenantId
-		} as FindOptionsWhere<AiChatConversation>);
-		return (result.affected ?? 0) > 0;
+			tenantId,
+			...(organizationId ? { organizationId } : {}),
+			title,
+			messages
+		});
+		try {
+			await repository.insert(row);
+		} catch (error) {
+			// A second stream could have claimed the UUID since prepareTurn. Never retry as an update.
+			if (isUniqueViolation(error)) throw new ConflictException('Conversation could not be created.');
+			throw error;
+		}
+	}
+
+	/** Erase the transcript and title atomically. Keep the UUID reserved against late inserts. */
+	async deleteForUser(
+		id: string,
+		userId: string,
+		tenantId: string,
+		organizationId?: string | null
+	): Promise<boolean> {
+		if (!id || !userId || !tenantId) return false;
+		const result = await this.typeOrmAiChatConversationRepository.update(
+			{ id, ...ownerWhere({ userId, tenantId, organizationId }), deletedAt: IsNull() },
+			// Both columns are required. The title must be nonempty and the transcript valid JSON.
+			{ deletedAt: new Date(), title: '[deleted]', messages: '[]' }
+		);
+		return result.affected === 1;
 	}
 
 	/**

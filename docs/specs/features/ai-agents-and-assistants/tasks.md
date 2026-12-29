@@ -61,15 +61,16 @@
   `FEATURE_AI_AGENTS` in the shared catalogue feature filter); default grants through `defaultFor` in
   `aa/ai-agents.permissions.ts` (no permission seed). Test: idempotent seed; grants per role on a new tenant and after
   the permission reload; with the feature off the Reports page and menu are unchanged.
-- [ ] **T49**. Tool metadata for every existing group (group, writes, permissions, feature, route, `derivedEffects` for
+- [x] **T49**. Tool metadata for every existing group (group, writes, permissions, feature, route, `derivedEffects` for
   routes that derive further records on the server) and the write
   conventions (`registerWriteTool`: `preview`, idempotency key, preview token, assisted mark, generic request preview for
   legacy writing tools used when `preview: true` is passed or `ai.mcp.previewByDefault` is on). Files:
   `mcp/tools/tool-metadata.ts`, `mcp/tools/tool-conventions.ts`. Test: `mcp/tools/tool-conventions.spec.ts`: every new writing tool answers a preview by default; an existing writing tool called without `preview` commits
   as today with the setting off and with the feature off; the assisted mark appears on existing tools only with the
-  feature on. (Conventions, metadata and the opt-in wrapper: PR #12233; still
-  open: applying the wrapper to the existing writing tools, about 200 inputs, in
-  its own change)
+  feature on. (Conventions, metadata and the opt-in wrapper: PR #12233; applied
+  to the 154 existing writing tools where the groups are registered,
+  `mcp/tools/register-all-tools.ts`, test
+  `mcp/tools/legacy-write-preview.all-tools.spec.ts`)
 - [ ] **T50**. Route check against the OpenAPI document; a new tool failing it fails the build, an existing one is
   reported only; the availability it writes to `TOOLS_REGISTRY` hides an existing failing tool from agents only where the
   tenant setting `ai.mcp.hideFailingTools` is on (off by default); CI step. Files:

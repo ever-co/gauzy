@@ -1,0 +1,122 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+	<nb-card class="run-start" role="dialog" aria-modal="true" aria-labelledby="hubstaff-run-start-title">
+		<nb-card-header id="hubstaff-run-start-title">
+			{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.TITLE' | translate }}
+		</nb-card-header>
+		<nb-card-body>
+			@if (refusal(); as refused) {
+				<nb-alert status="danger" role="alert" data-test="refusal">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.REFUSED' | translate }}
+					@if (refused.reason) {
+						<span class="reason">{{ refused.reason }}</span>
+					}
+				</nb-alert>
+			}
+
+			<div class="field">
+				<label class="label" for="hubstaff-run-organization">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.ORGANIZATION' | translate }}
+				</label>
+				<ng-select
+					formControlName="hubstaffOrganizationId"
+					labelForId="hubstaff-run-organization"
+					bindLabel="name"
+					bindValue="id"
+					appendTo="body"
+					data-test="organization"
+					[items]="organizationChoices"
+					[clearable]="false"
+					[placeholder]="'INTEGRATIONS.HUBSTAFF_PAGE.SELECT_ORGANIZATION' | translate"
+				></ng-select>
+				@if (form.controls.hubstaffOrganizationId.touched && form.controls.hubstaffOrganizationId.invalid) {
+					<p class="error" role="alert" data-test="organization-error">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.ORGANIZATION_REQUIRED' | translate }}
+					</p>
+				}
+			</div>
+
+			<div class="days">
+				<div class="field">
+					<label class="label" for="hubstaff-run-start">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.FIRST_DAY' | translate }}
+					</label>
+					<input
+						nbInput
+						fullWidth
+						type="date"
+						id="hubstaff-run-start"
+						formControlName="start"
+						aria-describedby="hubstaff-run-days"
+						data-test="start"
+						[attr.max]="today"
+						[attr.aria-invalid]="!!rangeError"
+					/>
+				</div>
+				<div class="field">
+					<label class="label" for="hubstaff-run-end">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.LAST_DAY' | translate }}
+					</label>
+					<input
+						nbInput
+						fullWidth
+						type="date"
+						id="hubstaff-run-end"
+						formControlName="end"
+						aria-describedby="hubstaff-run-days"
+						data-test="end"
+						[attr.max]="today"
+						[attr.aria-invalid]="!!rangeError"
+					/>
+				</div>
+			</div>
+			<div id="hubstaff-run-days" aria-live="polite">
+				@if (rangeError; as error) {
+					<p class="error" data-test="range-error">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.RANGE.' + error | translate: { days: maxDays } }}
+					</p>
+				} @else if (lastDayRead; as day) {
+					<p class="hint" data-test="days-hint">
+						{{
+							'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.DAYS_OPTIONAL'
+								| translate: { date: day | dateFormat, days: maxDays }
+						}}
+					</p>
+				} @else {
+					<p class="hint" data-test="days-hint">
+						{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.DAYS_LIMIT' | translate: { days: maxDays } }}
+					</p>
+				}
+				<p class="hint" data-test="days-utc">
+					{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.DAYS_UTC' | translate }}
+				</p>
+			</div>
+
+			<nb-checkbox class="full" formControlName="full" data-test="full">
+				{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.FULL' | translate }}
+			</nb-checkbox>
+			<p class="hint">
+				{{
+					(alwaysFull
+						? 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.ALWAYS_FULL'
+						: 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.FULL_HINT'
+					) | translate
+				}}
+			</p>
+		</nb-card-body>
+		<nb-card-footer class="footer">
+			<button nbButton ghost type="button" data-test="cancel" (click)="close()">
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button
+				nbButton
+				status="primary"
+				type="submit"
+				data-test="submit"
+				[disabled]="starting()"
+				[nbSpinner]="starting()"
+			>
+				{{ 'INTEGRATIONS.HUBSTAFF_PAGE.RUNS.START.SUBMIT' | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

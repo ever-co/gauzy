@@ -43,6 +43,25 @@ against them, and the documents that move or correct them.
   compare-and-set on the level's optimistic-lock counter, retried with backoff
   and then refused with a stated conflict.
 
+## Taking part in a movement from another package
+
+`src/lib/inventory.ports.ts` declares the questions this package asks of others.
+An installation answers one by binding its token; every port is optional, and
+with none bound the ledger behaves as described above.
+
+- `STOCK_MOVEMENT_HOOKS`: an ordered array of hooks. `before` checks a movement
+  and `after` writes the rows that belong to it.
+- `STOCK_NEGATIVE_POLICY`: whether a movement may take a level below zero.
+- `STOCK_PERIOD_GUARD`: whether the business time of a movement is still open.
+
+All three run inside the movement's transaction and receive its entity manager.
+One that throws rolls back the level, the ledger row and what the others wrote.
+Bind them in the API and in the worker: both write movements, and a binding
+holds for its own process only.
+
+The other tokens in the file are for documents, picking and reordering. Binding
+one has no effect before the feature that reads it is there.
+
 ## Building
 
 Run `yarn nx build plugin-inventory` to build the library.

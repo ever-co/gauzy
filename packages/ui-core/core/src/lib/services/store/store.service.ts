@@ -135,6 +135,13 @@ export class PersistQuery extends Query<PersistState> {
 
 @Injectable({ providedIn: 'root' })
 export class Store {
+	private signInGeneration = 0;
+
+	/** In-memory boundary for work that must not survive sign-out and a new login. */
+	get loginGeneration(): number {
+		return this.signInGeneration;
+	}
+
 	constructor(
 		protected readonly appStore: AppStore,
 		protected readonly appQuery: AppQuery,
@@ -155,6 +162,8 @@ export class Store {
 	featureToggles$ = this.appQuery.select((state) => state.featureToggles);
 	featureOrganizations$ = this.appQuery.select((state) => state.featureOrganizations);
 	featureTenant$ = this.appQuery.select((state) => state.featureTenant);
+	userId$ = this.persistQuery.select((state) => state.userId);
+	tenantId$ = this.persistQuery.select((state) => state.tenantId);
 	organizationId$ = this.persistQuery.select((state) => state.organizationId);
 	preferredLanguage$ = this.persistQuery.select((state) => state.preferredLanguage);
 	preferredComponentLayout$ = this.persistQuery.select((state) => state.preferredComponentLayout);
@@ -299,6 +308,7 @@ export class Store {
 	}
 
 	set token(token: string) {
+		if (!token) this.signInGeneration++;
 		this.persistStore.update({
 			token: token,
 			// Without a token the sign-in is over, and with it everything that was put off "until the next sign-in".
@@ -405,12 +415,16 @@ export class Store {
 		});
 	}
 
-	/*
+	/**
 	 * Check features are enabled/disabled for tenant organization
+	 *
+	 * @param feature The feature code.
+	 * @param organizationToggles The organization's own toggles, which count before the tenant's; the loaded ones of the
+	 * selected organization when left out.
 	 */
-	hasFeatureEnabled(feature: FeatureEnum) {
+	hasFeatureEnabled(feature: FeatureEnum, organizationToggles?: ReadonlyArray<IFeatureOrganization>) {
 		const { featureTenant = [], featureOrganizations = [], featureToggles = [] } = this.appQuery.getValue();
-		const filtered = uniq([...featureOrganizations, ...featureTenant], (x) => x.featureId);
+		const filtered = uniq([...(organizationToggles ?? featureOrganizations), ...featureTenant], (x) => x.featureId);
 
 		const unleashToggle = featureToggles.find((toggle) => toggle.name === feature && toggle.enabled === false);
 		if (unleashToggle) {
@@ -629,6 +643,7 @@ export class Store {
 	}
 
 	clear() {
+		this.signInGeneration++;
 		this.appStore.reset();
 		this.persistStore.reset();
 	}

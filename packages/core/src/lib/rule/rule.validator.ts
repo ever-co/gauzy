@@ -111,7 +111,8 @@ const ALLOWED_SCOPES: Record<RuleOwnerType, readonly RuleScope[]> = {
 		RuleScope.CONTEXT
 	],
 	[RuleOwnerType.TAX_ITEM_OVERRIDE]: [RuleScope.ORDER, RuleScope.SHIPPING],
-	[RuleOwnerType.WEBHOOK_SUBSCRIPTION]: [RuleScope.EVENT]
+	[RuleOwnerType.WEBHOOK_SUBSCRIPTION]: [RuleScope.EVENT],
+	[RuleOwnerType.CRM_SCORE]: [RuleScope.CUSTOMER]
 };
 
 /**

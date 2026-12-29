@@ -19,6 +19,7 @@ import { CrudController, BaseQueryDTO } from './../core/crud';
 import { UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { Permissions } from './../shared/decorators';
+import { withoutNestedContactCrmFields } from './../shared/crm-fields';
 import { RelationsQueryDTO } from './../shared/dto';
 import { Merchant } from './merchant.entity';
 import { MerchantService } from './merchant.service';
@@ -136,7 +137,7 @@ export class MerchantController extends CrudController<Merchant> {
 	@Post('/')
 	@UseValidationPipe({ whitelist: true })
 	async create(@Body() entity: CreateMerchantDTO): Promise<IMerchant> {
-		return await this.merchantService.create(entity);
+		return await this.merchantService.create(withoutNestedContactCrmFields(entity));
 	}
 
 	/**
@@ -163,6 +164,6 @@ export class MerchantController extends CrudController<Merchant> {
 	@Put('/:id')
 	@UseValidationPipe({ whitelist: true })
 	async update(@Param('id', UUIDValidationPipe) id: ID, @Body() entity: UpdateMerchantDTO): Promise<IMerchant> {
-		return await this.merchantService.update(id, entity);
+		return await this.merchantService.update(id, withoutNestedContactCrmFields(entity));
 	}
 }

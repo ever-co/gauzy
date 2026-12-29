@@ -59,8 +59,8 @@ export abstract class RecurringExpenseDeleteHandler<
 	 * 3. Check if this is the first month (start date = the one which needs to be deleted)
 	 * 3.a If true then delete entry but create for next months
 	 * 3.b If false then proceed to 4
-	 * 4. Update the end month of the original expense to one less than the month to be deleted
-	 * 5. Create a new record with start month as one more than the month to be deleted
+	 * 4. Create a new record with start month as one more than the month to be deleted
+	 * 5. Update the end month of the original expense to one less than the month to be deleted
 	 */
 	private async deleteOneMonthOnly(
 		id: string,
@@ -68,33 +68,36 @@ export abstract class RecurringExpenseDeleteHandler<
 	): Promise<IOrganizationRecurringExpense | UpdateResult | DeleteResult> {
 		const originalExpense = await this.crudService.findOneByIdString(id);
 
-		const deleteDate = new Date(deleteInput.year, deleteInput.month);
+		// Compared by month: an expense may start on any day of the month to delete
+		const isDeletedMonth = (date: Date) =>
+			date.getFullYear() === deleteInput.year && date.getMonth() === deleteInput.month;
 		const deleteId: any = {
 			id
 		};
 
 		if (
-			deleteDate.getTime() === originalExpense.startDate.getTime() &&
+			isDeletedMonth(originalExpense.startDate) &&
 			originalExpense.endDate &&
-			originalExpense.endDate.getTime() === deleteDate.getTime()
+			isDeletedMonth(originalExpense.endDate)
 		) {
 			//Only delete
 			return await this.crudService.delete(deleteId);
-		} else if (
-			deleteDate.getTime() === originalExpense.startDate.getTime()
-		) {
-			//Delete and create for next month onwards
+		} else if (isDeletedMonth(originalExpense.startDate)) {
+			//Create for next month onwards and delete, in this order: if the first write fails, nothing is lost
+			const remainingExpense = await this.createExpenseFromNextMonth(
+				deleteInput,
+				originalExpense
+			);
 			await this.crudService.delete(deleteId);
-			return await this.createExpenseFromNextMonth(
-				deleteInput,
-				originalExpense
-			);
+			return remainingExpense;
 		} else {
-			await this.updateEndDateToLastMonth(id, deleteInput);
-			return await this.createExpenseFromNextMonth(
+			//The new expense first here too
+			const remainingExpense = await this.createExpenseFromNextMonth(
 				deleteInput,
 				originalExpense
 			);
+			await this.updateEndDateToLastMonth(id, deleteInput);
+			return remainingExpense;
 		}
 	}
 
@@ -146,10 +149,13 @@ export abstract class RecurringExpenseDeleteHandler<
 				startMonth: nextStartDate.getMonth(),
 				startYear: nextStartDate.getFullYear(),
 				startDate: nextStartDate,
-				endDay: getLastDayOfMonth(
-					originalExpense.endYear,
-					originalExpense.endMonth
-				),
+				// An open-ended expense has no end day either
+				endDay: originalExpense.endDate
+					? getLastDayOfMonth(
+							originalExpense.endYear,
+							originalExpense.endMonth
+						)
+					: null,
 				endMonth: originalExpense.endMonth,
 				endYear: originalExpense.endYear,
 				endDate: originalExpense.endDate,

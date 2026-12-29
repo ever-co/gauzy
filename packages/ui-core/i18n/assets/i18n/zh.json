@@ -1537,6 +1537,7 @@
 		"APPS_AND_URLS_REPORT": "应用程序和网址报告",
 		"ACTIVITY": "活动",
 		"TOTAL_HOURS": "总的小时数",
+		"TOTAL_OWED": "应付总额",
 		"EMPLOYEE": "员工",
 		"EMPLOYEES/TEAMS": "员工/团队",
 		"NO_PROJECT": "没有项目",
@@ -1624,7 +1625,105 @@
 			"CLIENT_SECRET": "Hubstaff客户秘密",
 			"GRANT_PERMISSION": "接下来，您将被带到Hubstaff以授予Gauzy权限。",
 			"ENTER_CLIENT_SECRET": "输入客户端秘钥以获取访问令牌。",
-			"DESCRIPTION": "启用 Hubstaff 集成，提升人员管理能力。"
+			"DESCRIPTION": "启用 Hubstaff 集成，提升人员管理能力。",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "Hubstaff 不再接受此连接",
+				"TEXT": "请重新授权，以便从 Hubstaff 读取数据。已导入的内容会保留。",
+				"ACTION": "重新授权"
+			},
+			"OPTIONS": {
+				"MODE": "同步运行读取的内容",
+				"RANGE": "日期范围内的全部内容",
+				"RANGE_HINT": "每次运行都会读取所有记录，以及所选日期的工时",
+				"CHANGES": "自上次运行以来的更改",
+				"CHANGES_HINT": "每次运行都从上次结束的位置继续，读取新项目以及在其日期内有工时的项目的任务。",
+				"MARGIN": "重新读取上次运行之前的小时数",
+				"FULL_RUN_EVERY": "两次完整运行之间的天数",
+				"LIMITS": "{{ min }} 到 {{ max }} 之间的整数",
+				"NOT_SAVED": "其他设置已保存，但同步选项未保存"
+			},
+			"RUNS": {
+				"TITLE": "同步运行",
+				"EMPTY": "还没有同步运行。点击“自动同步”即可开始。",
+				"LOAD_FAILED": "无法加载同步运行",
+				"PROGRESS_LOST": "目前无法读取此次运行的进度",
+				"EARLIER": "显示更早的运行",
+				"STARTED": "开始时间",
+				"DAYS": "日期",
+				"STATUS": "状态",
+				"IMPORTED": "已导入",
+				"NOT_IMPORTED": "未导入",
+				"FULL": "完整运行",
+				"CANCEL": "取消运行",
+				"CANCELING": "正在停止",
+				"WAITING": "等待开始",
+				"RUNNING": "运行中",
+				"STOPPED_AT": "停止于：{{ step }}",
+				"ALREADY_RUNNING": "此连接已有一个正在进行的运行，已显示在此处。",
+				"STEPS": {
+					"PROJECTS": "正在读取项目",
+					"CLIENTS": "正在读取客户",
+					"TASKS": "正在读取任务",
+					"TIME": "正在读取工时",
+					"ACTIVITIES": "正在读取应用和网站",
+					"SCREENSHOTS": "正在读取屏幕截图",
+					"FINISH": "正在完成"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "成功",
+					"RATE_LIMITED": "因 Hubstaff 请求限制而停止",
+					"AUTHORIZATION_EXPIRED": "因授权过期而停止",
+					"CANCELLED": "已取消",
+					"FAILED": "失败"
+				},
+				"COUNTS": {
+					"PROJECT": "项目",
+					"CLIENT": "客户",
+					"TASK": "任务",
+					"ACTIVITY": "工时记录",
+					"APPLICATION": "应用",
+					"URL": "网站",
+					"SCREENSHOT": "屏幕截图"
+				},
+				"START": {
+					"TITLE": "开始同步运行",
+					"ORGANIZATION": "Hubstaff 组织",
+					"ORGANIZATION_REQUIRED": "请选择 Hubstaff 组织",
+					"FIRST_DAY": "第一天",
+					"LAST_DAY": "最后一天",
+					"DAYS_LIMIT": "一次运行最多读取 {{ days }} 天",
+					"DAYS_OPTIONAL": "上次运行读取到 {{ date }}。将两个日期留空即可从该处继续，或选择最多 {{ days }} 天。",
+					"DAYS_UTC": "日期以 UTC 午夜为起止",
+					"FULL_HINT": "读取所有项目的任务，而不仅是有更改的项目",
+					"ALWAYS_FULL": "此连接的每次运行都是完整运行：读取日期范围内的全部内容",
+					"SUBMIT": "开始运行",
+					"REFUSED": "无法开始运行",
+					"RANGE": {
+						"REQUIRED": "请选择第一天和最后一天",
+						"ORDER": "最后一天早于第一天",
+						"TOO_LONG": "一次运行最多读取 {{ days }} 天"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "记录：{{ count }}",
+				"RECORD": "记录",
+				"HUBSTAFF_ID": "Hubstaff ID",
+				"REASON": "原因",
+				"NOT_LISTED": "此处未列出的记录：{{ count }}",
+				"KINDS": {
+					"TIME_LOG": "工时记录",
+					"CLIENT": "客户"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "相同的工时已存在，且不是由此连接导入的",
+					"LOCKED": "其工时记录位于已批准或已开票的工时表中",
+					"EDITED": "导入后有人更改了其工时记录",
+					"SLOTS_NOT_SAVED": "其部分工时无法保存。下次读取这些日期的完整运行会重试。",
+					"SEVERAL_CONTACTS": "有多个联系人与此客户同名",
+					"LINKING_NOT_CONFIRMED": "按名称关联客户需等待预览得到确认"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "活动",
@@ -3751,6 +3850,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "启用完整的键盘和鼠标活动跟踪，包括在所有桌面应用和代理中的按键和精确鼠标移动。",
 				"TRACK_ALL_DISPLAYS": "跟踪所有显示器",
 				"TRACK_ALL_DISPLAYS_INFO": "启用所有显示器上的跟踪或仅限于主显示器。",
+				"TIME_FOLLOWS_TASK_PROJECT": "时间归入任务所属项目",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "启用后，无论选择了哪个项目，跟踪的时间都会记入任务所属的项目，项目不一致的手动录入会被拒绝。停用后，时间保留在所选的项目下。",
+				"ALLOW_WEB_TIMER": "网页应用中的计时器",
+				"ALLOW_WEB_TIMER_INFO": "停用后，任何人都无法在网页应用中启动计时器。桌面、手机和其他计时器继续可用，已在运行的计时器仍可停止。",
+				"MEASURE_ACTIVITY_LEVEL": "测量活动水平",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "停用后，不再测量键盘和鼠标活动。截图和不活动检测仍按各自的设置运行。",
 				"ALLOW_MANUAL_TIME": "允许手动时间",
 				"ALLOW_MANUAL_TIME_INFO": "允许员工添加手动时间。",
 				"REQUIRE_REASON": "需要理由",
@@ -5027,6 +5132,316 @@
 			"ERR_UPDATE_RECORD": "无法更新休假记录"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "订阅",
+		"LOADING": "正在加载",
+		"LIST": {
+			"EMPTY": "还没有订阅。客户获得套餐后，订阅会显示在这里。",
+			"UNNAMED": "订阅 {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "任意状态",
+			"ANY_PLAN": "任意套餐",
+			"ANY_CUSTOMER": "任意客户",
+			"NO_MATCH": "没有符合此筛选条件的内容"
+		},
+		"PAGER": {
+			"LABEL": "页面",
+			"RANGE": "第 {{ from }}–{{ to }} 条，共 {{ total }} 条"
+		},
+		"STATUS": {
+			"PENDING": "未开始",
+			"ACTIVE": "有效",
+			"PAUSED": "已暂停",
+			"FAILED": "付款失败",
+			"CANCELED": "已取消",
+			"EXPIRED": "已到期"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "已付",
+			"INVOICED": "已开票",
+			"PENDING": "尚未计费",
+			"FAILED": "失败",
+			"WAIVED": "已豁免",
+			"REFUNDED": "已退款"
+		},
+		"RUN_STATUS": {
+			"PENDING": "等待中",
+			"RUNNING": "运行中",
+			"COMPLETED": "已完成",
+			"FAILED": "失败",
+			"COMPENSATING": "正在撤销",
+			"COMPENSATED": "已撤销",
+			"CANCELED": "已取消"
+		},
+		"PERIOD": {
+			"DAILY": "天",
+			"WEEKLY": "周",
+			"MONTHLY": "月",
+			"QUARTERLY": "季度",
+			"YEARLY": "年"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "每天",
+				"MANY": "每{{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "每周",
+				"MANY": "每{{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "每月",
+				"MANY": "每{{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "每季度"
+			},
+			"YEARLY": {
+				"ONE": "每年",
+				"MANY": "每{{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "{{ date }} 结束",
+			"RESUMES_ON": "{{ date }} 恢复",
+			"TRIAL_UNTIL": "试用至 {{ date }}",
+			"MOVES_TO": "{{ date }} 转为 {{ plan }}",
+			"RETRY_ON": "下次尝试：{{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "客户",
+			"PLAN": "套餐",
+			"STATE": "状态",
+			"QUANTITY": "数量",
+			"NEXT_BILL": "下次账单",
+			"PERIODS_BILLED": "已结清账单数",
+			"CREATED_ON": "创建日期",
+			"CANCELED_ON": "取消日期",
+			"CURRENT_PERIOD": "当前周期",
+			"ITEM": "项目",
+			"UNIT_PRICE": "单价",
+			"PERIOD": "计费周期",
+			"AMOUNT": "金额",
+			"DUE_ON": "到期日",
+			"PAID_ON": "付款日期",
+			"ATTEMPTS": "尝试次数",
+			"ACTIONS": "操作",
+			"NAME": "名称",
+			"CODE": "代码",
+			"DESCRIPTION": "说明",
+			"SELLS": "产品",
+			"BILLS": "计费",
+			"INTERVAL": "每张账单的周期数",
+			"PERIODS_LIMIT": "账单总数",
+			"TRIAL_DAYS": "试用天数",
+			"CURRENCY": "货币",
+			"SETUP_FEE": "开通费",
+			"DISCOUNT": "折扣",
+			"DISCOUNT_PERCENT": "折扣 (%)",
+			"OFFERED": "对外提供",
+			"DUE_BY": "到期截止日",
+			"DECISION": "将会怎样",
+			"STARTED_ON": "开始时间",
+			"BILLED": "已计费",
+			"LEFT_OUT": "已跳过",
+			"FAILED": "失败"
+		},
+		"DETAIL": {
+			"ALL": "所有订阅",
+			"LINES": "明细",
+			"LINE": "明细 {{ number }}",
+			"NO_LINES": "没有明细，因此没有可计费的内容。",
+			"HISTORY": "计费历史",
+			"NO_HISTORY": "尚未有任何计费。",
+			"ONLY_MONTH": "仅 {{ month }}",
+			"ALL_MONTHS": "显示所有月份"
+		},
+		"HEAT_MAP": {
+			"TITLE": "最近 36 个月的账单",
+			"LEGEND": "方块的含义",
+			"NOTHING": "没有账单"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "激活",
+				"TITLE": "激活订阅",
+				"MESSAGE": "立即开始。到期时由计费运行进行计费。",
+				"DONE": "订阅已激活。"
+			},
+			"PAUSE": {
+				"BUTTON": "暂停",
+				"TITLE": "暂停订阅",
+				"MESSAGE": "暂停期间不计费。",
+				"DAY": "恢复日期（可选）",
+				"DONE": "订阅已暂停。"
+			},
+			"RESUME": {
+				"BUTTON": "恢复",
+				"TITLE": "恢复订阅",
+				"MESSAGE": "从现在起重新计费。",
+				"DONE": "订阅已恢复。"
+			},
+			"CANCEL": {
+				"BUTTON": "取消",
+				"CONFIRM": "取消订阅",
+				"TITLE": "取消订阅",
+				"MESSAGE": "订阅结束后不再向客户计费。",
+				"WHEN": "何时结束",
+				"AT_PERIOD_END": "当前周期结束时（{{ date }}）",
+				"NOW": "现在",
+				"DONE": "取消已保存。"
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "撤销取消",
+				"TITLE": "撤销取消",
+				"MESSAGE": "订阅在 {{ date }} 之后继续，并照常计费。",
+				"DONE": "取消已撤销。"
+			},
+			"EXPIRE": {
+				"BUTTON": "终止",
+				"TITLE": "终止订阅",
+				"MESSAGE": "立即结束，且无法重新开始。",
+				"DONE": "订阅已终止。"
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "更改套餐",
+				"TITLE": "更改套餐",
+				"PLAN": "新套餐",
+				"PLAN_REQUIRED": "请选择套餐",
+				"NONE": "没有其他以 {{ currency }} 计价的套餐可更改。",
+				"WHEN": "何时更改套餐",
+				"IMMEDIATE": "现在，并结清本周期剩余部分",
+				"NEXT_PERIOD": "下个周期开始时",
+				"CHARGED": "套餐已更改。本周期剩余部分收取 {{ amount }}。",
+				"DEFERRED": "套餐已更改。下次账单将扣减 {{ amount }}。",
+				"WAIVED": "套餐已更改。本周期剩余部分不收费。",
+				"SCHEDULED": "套餐将于 {{ date }} 更改。"
+			},
+			"PAY": {
+				"BUTTON": "标记为已付",
+				"TITLE": "将此周期标记为已付",
+				"MESSAGE": "记录 {{ period }} 的 {{ amount }} 已收到。不会向客户扣款。",
+				"DAY": "付款日期",
+				"DONE": "此周期已标记为已付。"
+			},
+			"WAIVE": {
+				"BUTTON": "豁免",
+				"TITLE": "豁免账单",
+				"MESSAGE": "客户无需支付 {{ period }} 的 {{ amount }}。",
+				"DONE": "账单已豁免。"
+			},
+			"REFUND": {
+				"BUTTON": "标记为已退款",
+				"TITLE": "将此周期标记为已退款",
+				"MESSAGE": "记录 {{ period }} 的 {{ amount }} 已退还。款项本身不会从这里汇出。",
+				"DONE": "此周期已标记为已退款。"
+			}
+		},
+		"PLANS": {
+			"TITLE": "套餐",
+			"ALL": "所有套餐",
+			"NEW": "新建套餐",
+			"EDIT": "编辑套餐",
+			"EMPTY": "还没有套餐。客户订阅的是套餐，请先创建一个。",
+			"ANY": "所有套餐",
+			"OFFERED": "对外提供",
+			"NOT_OFFERED": "不对外提供",
+			"CODE_HINT": "您自定的简称，例如用于报表。有客户使用此套餐时不能更改。",
+			"SELLS_HINT": "客户付费购买的产品或变体。如果套餐不销售产品，请留空。",
+			"SELLS_HIDDEN": "您需要查看库存的权限才能选择产品。",
+			"TIMING": "计费",
+			"PERIODS_LIMIT_HINT": "总共有多少张账单。如果套餐没有期限，请留空。",
+			"PRICE": "价格",
+			"SETUP_FEE_HINT": "只收取一次，计入第一张账单。",
+			"DISCOUNT_HINT": "从每张账单中扣减。",
+			"OFFER": "向客户提供此套餐"
+		},
+		"RUNS": {
+			"TITLE": "计费运行",
+			"NEW": "新建计费运行",
+			"HINT": "一次运行会对所有到期的订阅计费。请先查看它会做什么，然后再开始。",
+			"PREVIEW": "预览",
+			"PREVIEW_OF": "截至 {{ date }} 到期",
+			"SUMMARY": "本次运行的订阅：{{ count }}。会失败：{{ failures }}。合计：{{ totals }}。",
+			"RESUMES": "本次运行会结束其暂停",
+			"NOTHING_TO_DO": "目前没有可计费的内容。",
+			"NOTHING_DUE": "没有到期的订阅。",
+			"MORE": "仅显示前 {{ count }} 个。其余的请再运行一次。",
+			"START": {
+				"BUTTON": "开始运行",
+				"TITLE": "开始计费运行"
+			},
+			"STARTED": "运行已开始。它是下方列表中的第一项。",
+			"STARTED_UNSEEN": "运行已开始。各订阅中会显示计费结果。",
+			"HISTORY": "以往运行",
+			"HISTORY_HIDDEN": "您需要查看操作的权限，才能看到以往运行和运行进度。",
+			"NONE": "还没有计费运行。",
+			"PROGRESS": "{{ done }} / {{ total }}",
+			"SHOW_FAILURES": "显示失败",
+			"HIDE_FAILURES": "隐藏失败",
+			"OFF": "此处已关闭定期计费，或者您无权计费。"
+		},
+		"DECISION": {
+			"BILL": "将计费",
+			"CANCEL": "将取消",
+			"EXPIRE": "将到期",
+			"HOLD": "等待",
+			"SKIP": "跳过",
+			"REFUSE": "无法计费",
+			"FAIL": "会失败"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "套餐的所有周期均已计费",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "已定于周期结束时取消",
+			"SUBSCRIPTION_ENDED": "订阅已结束",
+			"SUBSCRIPTION_INVOICE_OPEN": "之前的发票仍未结清",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "订阅没有可计费的明细",
+			"SUBSCRIPTION_NOT_DUE": "尚未到期",
+			"SUBSCRIPTION_NOT_FOUND": "订阅已不存在",
+			"SUBSCRIPTION_NOT_STARTED": "订阅尚未开始",
+			"SUBSCRIPTION_PAUSED": "订阅已暂停",
+			"SUBSCRIPTION_PERIOD_SETTLED": "此周期已结清",
+			"SUBSCRIPTION_RETRY_PENDING": "下次尝试安排在稍后"
+		},
+		"DIALOG": {
+			"BACK": "返回",
+			"WORKING": "正在保存",
+			"REASON": "原因",
+			"REASON_OPTIONAL": "原因（可选）",
+			"REASON_REQUIRED": "请输入原因",
+			"NOTE": "备注（可选）",
+			"DAY_TOO_EARLY": "请选择更晚的日期",
+			"DAY_TOO_LATE": "日期不能在将来"
+		},
+		"NOTICE": {
+			"OFF": "此处已关闭订阅。",
+			"PERMISSION": "您没有查看权限。",
+			"NOT_FOUND": "此内容在这里不存在，或已被移除。",
+			"FAILED": "无法加载。"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "在此期间有人更改了内容。请重新查看后再继续。",
+			"IN_PROGRESS": "此内容正在处理中。请稍后重试。",
+			"RUN_IN_PROGRESS": "另一次计费运行仍在进行。请在其完成后再开始这一次。",
+			"OTHER_CURRENCY": "套餐的货币与订阅的货币不同。",
+			"CODE_IN_USE": "有客户使用此套餐时不能更改代码。",
+			"CODE_TAKEN": "另一个套餐已使用此代码。",
+			"CURRENCY_IN_USE": "有客户使用此套餐时不能更改货币。",
+			"HAS_SUBSCRIBERS": "仍有客户使用此套餐。请先更改或取消他们的订阅，再停止提供。",
+			"PLAN_NOT_OFFERED": "此套餐已不再提供。",
+			"NO_ANSWER": "没有收到响应，因此可能已保存。请先查看页面再重试。",
+			"NOT_SAVED": "未保存。",
+			"NAME": "请输入名称",
+			"CODE": "请输入代码",
+			"CURRENCY": "请选择货币",
+			"QUANTITY": "请输入大于零的数量",
+			"WHOLE": "请输入整数",
+			"WHOLE_FROM_ONE": "请输入不小于 1 的整数",
+			"AMOUNT": "请输入最多 {{ decimals }} 位小数的金额",
+			"PERCENT": "请输入 0 到 100 之间的百分比"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "标签",
 		"ADD_TAGS": "添加标签",
@@ -5332,7 +5747,226 @@
 		"ERROR": "出现了一些问题",
 		"UPLOAD_IMAGE": "上传图片",
 		"IMAGES": "图片",
-		"NO_IMAGES": "暂无图片"
+		"NO_IMAGES": "暂无图片",
+		"PARENT_CATEGORY": "上级类别",
+		"NO_PARENT_CATEGORY": "顶层",
+		"CATEGORY_ORDER": "同级中的顺序",
+		"CATEGORY_ORDER_PROBLEM": "请输入不小于 0 的整数",
+		"REMOVE_CATEGORY_IMAGE": "移除图片",
+		"CATEGORY_LANGUAGES": "已有名称的语言：{{ languages }}",
+		"CATEGORY_NAME_NEEDED": "请至少用一种语言为类别命名，并为每种有描述的语言填写名称",
+		"CATEGORY_NOT_SAVED": "类别未保存。"
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "采购",
+			"ORDERS": "采购订单",
+			"RECEIPTS": "收货单",
+			"TERMS": "供应商条款"
+		},
+		"UNKNOWN_PRODUCT": "未知产品",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "草稿",
+				"SENT": "已发送",
+				"ACKNOWLEDGED": "已确认",
+				"PARTIALLY_RECEIVED": "部分收货",
+				"RECEIVED": "已收货",
+				"CLOSED": "已关闭",
+				"CANCELED": "已取消"
+			},
+			"RECEIPT": {
+				"POSTED": "已记录",
+				"CANCELED": "已取消"
+			},
+			"TERM": {
+				"DRAFT": "草稿",
+				"ACTIVE": "有效",
+				"INACTIVE": "无效"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "返回",
+			"APPROVE": "批准",
+			"SEND": "标记为已发送",
+			"ACKNOWLEDGE": "标记为已确认",
+			"RECEIVE": "记录收货",
+			"CLOSE": "关闭订单",
+			"CANCEL": "取消订单",
+			"REVERSE": "取消收货",
+			"CREATE_DRAFT": "创建草稿",
+			"ADD_LINE": "添加行",
+			"REMOVE_LINE": "删除第 {{ line }} 行"
+		},
+		"STEPS": {
+			"APPROVE": "订单 {{ number }} 批准后即可标记为已发送。之后再编辑会撤回批准。",
+			"SEND": "此操作记录订单 {{ number }} 已发送，并将其货物计为在途。系统不会向供应商发送邮件或 PDF，请您自行发送订单。",
+			"ACKNOWLEDGE": "记录供应商已确认订单 {{ number }}。",
+			"CLOSE": "订单 {{ number }} 不再等待任何货物。未到的数量不再保持未结，已关闭的订单无法重新打开。",
+			"CANCEL": "放弃订单 {{ number }}。已取消的订单无法重新打开。",
+			"DELETE": "草稿 {{ number }} 及其所有行将被删除。",
+			"REVERSE": "收货单 {{ number }} 的货物将从库存中移出，订单会重新等待这些货物。",
+			"REASON_REPLACES_NOTE": "原因将替换现有备注"
+		},
+		"STATE": {
+			"NOT_FOUND": "所选组织中不存在此记录。",
+			"FORBIDDEN": "您没有查看此页面的权限。",
+			"ERROR": "无法加载此页面。",
+			"RETRY": "重试"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }}，共 {{ total }}",
+			"PREVIOUS": "上一页",
+			"NEXT": "下一页"
+		},
+		"FILTERS": {
+			"ALL": "全部",
+			"FULL_NUMBER": "完整编号",
+			"NO_MATCH": "没有符合这些筛选条件的内容"
+		},
+		"FIELDS": {
+			"NUMBER": "编号",
+			"ORDER_NUMBER": "订单编号",
+			"RECEIPT_NUMBER": "收货编号",
+			"ORDER": "采购订单",
+			"VENDOR": "供应商",
+			"WAREHOUSE": "仓库",
+			"CURRENCY": "货币",
+			"STATUS": "状态",
+			"DATE": "日期",
+			"ORDERED_AT": "下单日期",
+			"APPROVED_AT": "批准日期",
+			"SENT_AT": "发送日期",
+			"ACKNOWLEDGED_AT": "确认日期",
+			"EXPECTED_AT": "预计日期",
+			"DUE_AT": "付款到期日",
+			"RECEIVED_AT": "收货日期",
+			"REVERSED_AT": "取消日期",
+			"EXPIRES_AT": "有效期至",
+			"VENDOR_REFERENCE": "供应商参考号",
+			"PAYMENT_DAYS": "付款天数",
+			"NOTE": "备注",
+			"REASON": "原因",
+			"PRODUCT": "产品",
+			"QUANTITY": "数量",
+			"ORDERED": "已订购",
+			"RECEIVED": "已收货",
+			"DAMAGED": "损坏",
+			"OPEN": "未结",
+			"BILLED": "已开票",
+			"UNIT_COST": "单位成本",
+			"DISCOUNT": "折扣",
+			"DISCOUNT_PERCENT": "折扣，%",
+			"TAX": "税",
+			"TAX_PERCENT": "税，%",
+			"SHIPPING": "运费",
+			"SUBTOTAL": "小计",
+			"TOTAL": "总计",
+			"BATCH": "批号",
+			"MIN_QUANTITY": "起订数量",
+			"PACK_SIZE": "每包数量",
+			"PACK_LABEL": "包装名称",
+			"LEAD_TIME": "交货时间，天",
+			"TOLERANCE": "允许超量交货，%",
+			"PRIORITY": "优先级",
+			"VENDOR_CODE": "供应商产品代码",
+			"VENDOR_PRODUCT_NAME": "供应商产品名称"
+		},
+		"ORDERS": {
+			"NEW": "新建订单",
+			"EMPTY": "还没有采购订单",
+			"BACK": "所有采购订单",
+			"BACK_TO_ORDER": "返回订单",
+			"EDIT_TITLE": "编辑订单 {{ number }}",
+			"CREATED": "已创建草稿 {{ number }}",
+			"SAVED": "已保存订单 {{ number }}",
+			"DELETED": "已删除草稿 {{ number }}",
+			"LINES": "订单行",
+			"NEEDS_APPROVAL": "此草稿需要先获得批准，才能标记为已发送。",
+			"READY_TO_SEND": "此订单已批准。请自行将其发送给供应商，然后标记为已发送：系统不会从这里发出邮件或 PDF。",
+			"PRICED_FROM_TERMS": "价格来自供应商条款",
+			"AUTOMATIC": "自动",
+			"FROM_VENDOR": "按供应商设置",
+			"PRICE_HINT": "单位成本和折扣留空时，将使用供应商条款或产品的成本价。总额在保存时计算。",
+			"EDIT_WITHDRAWS_APPROVAL": "此订单已批准。保存更改会撤回批准，订单需要重新批准。",
+			"LINES_CLEAR_DATES": "保存更改后的行会删除各行单独设置的预计日期。订单标记为已发送时，将按交货时间重新设置。",
+			"NOT_A_DRAFT": "只能编辑草稿。此订单已进入后续阶段。"
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "到货记录在其所属的采购订单上",
+			"EMPTY": "还没有收货单",
+			"BACK": "所有收货单",
+			"LINES": "已收货物",
+			"CANCELED": "已取消收货单 {{ number }}"
+		},
+		"RECEIVE": {
+			"TITLE": "为订单 {{ number }} 记录收货",
+			"TEXT": "清点到货。完好的数量计入 {{ warehouse }} 的库存；损坏的数量会被记录，但不计为可销售库存。",
+			"GOOD": "完好",
+			"NOTHING": "请至少为一行填写到货数量。",
+			"DONE": "已为订单 {{ number }} 记录收货"
+		},
+		"FLOW": {
+			"TITLE": "收货单与供应商发票",
+			"DOCUMENT": "单据",
+			"RECEIPT": "收货单",
+			"BILL": "供应商发票",
+			"EMPTY": "尚未收货或开票",
+			"ERROR": "无法加载收货单和发票。",
+			"HIDDEN_BILLS": "您无权查看的发票：{{ count }}"
+		},
+		"TERMS": {
+			"NEW": "新建供应商条款",
+			"EDIT_TITLE": "编辑供应商条款",
+			"SUBTITLE": "每个供应商对产品的收费。采购订单从这里获取价格。",
+			"EMPTY": "还没有供应商条款",
+			"BACK": "所有供应商条款",
+			"VALID": "有效期",
+			"SAVED": "已保存供应商条款",
+			"REMOVED": "已移除供应商条款",
+			"REMOVE_TEXT": "将移除 {{ vendor }} 对 {{ product }} 的条款。如果已有订单使用过，则改为无效。",
+			"PRICE_PER": "价格对应",
+			"PER_UNIT": "一个单位",
+			"PER_PACK": "一包",
+			"PACK_PRICE": "每包价格",
+			"PRIORITY_HINT": "两个条款都符合时，以较小的数字为准",
+			"WINDOW_KEPT": "此条款的有效日期保持不变",
+			"BULK": "录入价目表",
+			"BULK_HINT": "一个供应商，多个产品。产品、货币和数量相同的现有条款会被更新。",
+			"BULK_SAVED": "已保存的供应商条款：{{ count }}",
+			"BULK_PARTLY_SAVED": "部分行可能已经保存。请更正问题并再次保存：已保存的行会被更新，不会重复。"
+		},
+		"VALIDATION": {
+			"HEADER": "请选择供应商、仓库和货币。",
+			"PAYMENT_DAYS": "请以整数填写付款天数。",
+			"SHIPPING": "请以数字填写运费。数字请勿使用千位分隔符，例如 1234.5。",
+			"NO_LINE": "请至少填写一行。",
+			"LINES": "每一行都需要产品和大于零的数量。成本、折扣和税均为最多六位小数的数字。数字请勿使用千位分隔符，例如 1234.5。",
+			"DUPLICATE": "同一产品出现在多行中。请将其全部数量填在一行。",
+			"QUANTITY": "数量为最多六位小数的数字。数字请勿使用千位分隔符，例如 1234.5。",
+			"CHOICES": "部分列表无法加载。查看产品和仓库需要库存查看权限。",
+			"TERM": "请检查标出的字段。每包价格需要填写每包数量。数字请勿使用千位分隔符，例如 1234.5。",
+			"BULK_HEADER": "请选择供应商和货币。",
+			"BULK_LINES": "每一行都需要产品和单位成本。数字请勿使用千位分隔符，例如 1234.5。",
+			"BULK_DUPLICATE": "同一产品在多行中的数量相同。"
+		},
+		"ERRORS": {
+			"ACTION": "无法保存。",
+			"FORBIDDEN": "您没有执行此操作的权限。",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "在此期间有人更改了此订单。请返回并重新查看。",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "在此期间有人更改了此收货单。请返回并重新查看。",
+			"PURCHASE_ORDER_INVALID_STATE": "订单当前的状态不再允许此操作。请返回并重新查看。",
+			"PURCHASE_ORDER_NOT_APPROVED": "订单需要先获得批准。",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "某个产品既没有供应商条款，也没有成本价。请填写其单位成本。",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "此供应商未启用。",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "该组织没有采购订单的编号规则。请联系管理员进行设置。",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "该组织没有收货单的编号规则。请联系管理员进行设置。",
+			"PRICE_EXCHANGE_RATE_MISSING": "供应商条款使用其他货币，且没有相应汇率。请填写单位成本。",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "当前无法更新库存，因此未记录任何内容。",
+			"RECEIPT_OVER_TOLERANCE": "超过了订购数量，也超过了允许供应商超量交货的范围。",
+			"RECEIPT_STOCK_MOVED": "部分货物已离开仓库，因此无法取消收货。",
+			"VENDOR_TERM_OVERLAP": "已有有效条款涵盖此供应商、产品、货币和数量。"
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "任务",
@@ -5704,6 +6338,63 @@
 			"CONFIRM": "删除邀请"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "编号",
+			"TITLE": "编号",
+			"SUBTITLE": "组织的所有编号序列，以及下一张单据将获得的编号",
+			"KEY_FILTER": "键的开头为",
+			"COLUMNS": {
+				"SERIES": "序列",
+				"NEXT_NUMBER": "下一个编号",
+				"PREFIX": "前缀",
+				"DIGITS": "位数",
+				"NEXT_VALUE": "下一个值",
+				"STEP": "步长",
+				"RESTARTS": "重新开始",
+				"ACTIONS": "操作"
+			},
+			"RESET_POLICY": {
+				"NEVER": "从不",
+				"YEARLY": "每年",
+				"MONTHLY": "每月",
+				"DAILY": "每天"
+			},
+			"RESTART_DUE": "下一张单据时重新开始",
+			"NEVER_RESTARTS": "此序列从不重新开始",
+			"INACTIVE": "已关闭",
+			"CHANNEL": "销售渠道：{{ name }}",
+			"CHANNEL_UNNAMED": "用于一个销售渠道",
+			"ADVANCE": "向前移动",
+			"RESTART": "重新开始",
+			"EDIT_TITLE": "编辑 {{ key }}",
+			"ADVANCE_TITLE": "向前移动 {{ key }}",
+			"RESTART_TITLE": "重新开始 {{ key }}",
+			"DIGITS_HINT": "较短的值用零补足，最多 {{ max }} 位",
+			"STEP_HINT": "每张单据使计数器前进多少",
+			"RESTARTS_HINT": "每个新周期（UTC）计数器从 1 重新开始",
+			"DESCRIPTION": "说明",
+			"ACTIVE": "为新单据编号",
+			"ACTIVE_HINT": "关闭期间，需要此序列编号的单据会被拒绝",
+			"ADVANCE_HINT": "中间的编号会被跳过。计数器无法后退。",
+			"RESTART_HINT": "计数器从 1 重新开始，每个周期最多一次。如果前缀不变，新编号会与以前的编号重复。",
+			"NEXT_NOW": "当前的下一个编号",
+			"COUNTER_NOW": "当前计数器",
+			"NEXT_AFTERWARDS": "更改后的下一个编号",
+			"THEN": "然后",
+			"OFF_AFTERWARDS": "序列关闭期间不会分配",
+			"SAVED": "{{ key }} 已保存",
+			"SAVE_FAILED": "无法保存更改。请重试。",
+			"OFF": "此组织已关闭业务单据。管理员可以在“设置”的“功能”中将其开启。",
+			"FORBIDDEN": "您无权访问此组织的编号序列",
+			"LOAD_FAILED": "无法加载编号序列",
+			"NO_MATCH": "没有键以“{{ text }}”开头的序列",
+			"NO_ORGANIZATION": "未选择组织，因此没有可显示的编号序列。",
+			"ONLY_ELSEWHERE": "没有可显示的此组织的编号序列。如果应当有，请在页面顶部选择另一个组织，然后重新选择此组织。",
+			"EMPTY_TITLE": "还没有编号序列",
+			"EMPTY_HINT": "当某项功能为其单据（例如订单或退货）编号时，序列会显示在这里"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "发件人",
 		"BROWSE": "浏览",
@@ -5969,6 +6660,165 @@
 		"PAYMENT_METHOD": "支付方式",
 		"PROJECT": "项目",
 		"TAGS": "标签"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "薪资",
+			"RUNS": "薪资批次"
+		},
+		"STATISTICS": {
+			"PAID_IN": "已发放（{{ currency }}）",
+			"ERROR": "无法加载已付总额。"
+		},
+		"RUNS": {
+			"NEW": "新建薪资批次",
+			"EMPTY": "还没有薪资批次。一个薪资批次包含每位员工在一个周期内的收入与扣款。"
+		},
+		"RUN": {
+			"BACK": "返回薪资批次",
+			"TITLE": "薪资批次",
+			"NEW_HINT": "请先设置周期和发薪日期，然后添加每位员工的明细。",
+			"EDIT_DETAILS": "编辑基本信息",
+			"PER_EMPLOYEE": "按员工",
+			"NAMES_MISSING": "无法加载员工姓名。您的角色可能无权查看。"
+		},
+		"UNKNOWN_EMPLOYEE": "姓名不可用",
+		"FIELDS": {
+			"PERIOD": "周期",
+			"PERIOD_START": "周期开始",
+			"PERIOD_END": "周期结束",
+			"PAY_DATE": "发薪日期",
+			"FREQUENCY": "频率",
+			"STATUS": "状态",
+			"CURRENCY": "币种",
+			"NOTES": "备注",
+			"APPROVED_AT": "批准日期",
+			"PAID_AT": "标记为已付的日期",
+			"GROSS": "应发",
+			"DEDUCTIONS": "扣款",
+			"NET": "实发",
+			"NET_PAID": "实发总额",
+			"RUN_COUNT": "已付批次",
+			"EMPLOYEE_COUNT": "已发薪员工",
+			"EMPLOYEE": "员工",
+			"TYPE": "类型",
+			"CATEGORY": "计入",
+			"QUANTITY": "数量",
+			"UNIT_PRICE": "单价",
+			"AMOUNT": "金额",
+			"DESCRIPTION": "说明",
+			"TAXABLE": "应税"
+		},
+		"STATUS": {
+			"DRAFT": "草稿",
+			"PENDING_APPROVAL": "待审批",
+			"APPROVED": "已批准",
+			"PROCESSING": "发放中",
+			"PAID": "已支付",
+			"CANCELLED": "已取消"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "每周",
+			"BI_WEEKLY": "每两周",
+			"SEMI_MONTHLY": "每月两次",
+			"MONTHLY": "每月",
+			"QUARTERLY": "每季度",
+			"ANNUALLY": "每年"
+		},
+		"CATEGORY": {
+			"EARNING": "收入",
+			"DEDUCTION": "扣款"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "基本工资",
+			"ALLOWANCE": "津贴",
+			"BONUS": "奖金",
+			"COMMISSION": "佣金",
+			"OVERTIME": "加班费",
+			"OTHER_ADDITION": "其他收入",
+			"TAX_DEDUCTION": "税款",
+			"SOCIAL_SECURITY": "社会保险",
+			"HEALTH_INSURANCE": "医疗保险",
+			"LOAN_DEDUCTION": "偿还借款",
+			"ADVANCE_DEDUCTION": "预支工资",
+			"LEAVE_DEDUCTION": "无薪休假",
+			"OTHER_DEDUCTION": "其他扣款"
+		},
+		"LINES": {
+			"TITLE": "明细",
+			"ADD": "添加明细",
+			"EDIT": "编辑明细",
+			"EARNINGS": "收入",
+			"DEDUCTIONS": "扣款",
+			"EMPTY": "此薪资批次没有明细。",
+			"EMPTY_DRAFT": "还没有明细。请添加每位员工的收入与扣款。",
+			"SAVED_NEXT": "明细已添加。您可以输入下一条。",
+			"SAVE_AND_ADD": "保存并继续添加",
+			"NOT_TAXABLE": "免税"
+		},
+		"ACTIONS": {
+			"SUBMIT": "提交审批",
+			"APPROVE": "批准",
+			"PROCESS": "标记为已支付",
+			"CANCEL": "取消薪资批次",
+			"REMOVE": "移除",
+			"SAVE": "保存",
+			"CREATE": "创建薪资批次",
+			"DISMISS": "返回"
+		},
+		"CONFIRM": {
+			"SUBMIT": "要将此薪资批次提交审批吗？提交后明细将无法更改。实发合计：{{ net }}。",
+			"SUBMIT_EMPTY": "此薪资批次没有明细，因此不会向任何人发薪。提交后无法再添加明细。仍要提交吗？",
+			"APPROVE": "要批准此薪资批次吗？实发合计：{{ net }}。",
+			"PROCESS": "要将此薪资批次标记为已支付吗？这只会记录 {{ net }} 的付款，不会转出任何款项。此操作无法撤销。",
+			"CANCEL": "要取消此薪资批次吗？取消后无法重新打开。",
+			"REMOVE_LINE": "要从薪资批次中移除这条 {{ amount }} 的明细吗？"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "此薪资批次正在等待审批。明细已无法更改。",
+			"APPROVED": "此薪资批次已批准。员工收到款项后，请将其标记为已支付。",
+			"PROCESSING": "此薪资批次正在发放。员工收到款项后，请将其标记为已支付。",
+			"CANCELLED": "此薪资批次已取消，不计入已付总额。"
+		},
+		"TOAST": {
+			"CREATED": "薪资批次已创建",
+			"SAVED": "薪资批次已保存",
+			"LINE_SAVED": "明细已保存",
+			"LINE_REMOVED": "明细已移除",
+			"SUBMIT": "薪资批次已提交审批",
+			"APPROVE": "薪资批次已批准",
+			"PROCESS": "薪资批次已标记为已支付",
+			"CANCEL": "薪资批次已取消"
+		},
+		"FILTERS": {
+			"ALL": "全部",
+			"STARTS_FROM": "周期开始不早于",
+			"STARTS_UNTIL": "周期开始不晚于",
+			"NO_MATCH": "没有符合这些筛选条件的内容",
+			"CLEAR": "清除筛选条件"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }}，共 {{ total }}",
+			"PREVIOUS": "上一页",
+			"NEXT": "下一页"
+		},
+		"STATE": {
+			"NOT_FOUND": "所选组织中不存在此薪资批次。",
+			"FORBIDDEN": "您没有查看此页面的权限。",
+			"ERROR": "无法加载此页面。",
+			"RETRY": "重试"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "您没有执行此操作的权限。",
+			"ACTION": "无法保存。"
+		},
+		"VALIDATION": {
+			"REQUIRED": "请填写此字段。",
+			"END_BEFORE_START": "周期结束不能早于周期开始。",
+			"PAY_BEFORE_START": "发薪日期不能早于周期开始。",
+			"QUANTITY": "请输入最多四位小数的数字，不使用千位分隔符，例如 7.5。",
+			"AMOUNT": "请输入最多两位小数的金额，不使用负号或千位分隔符，例如 1234.50。"
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "员工",
@@ -6283,11 +7133,19 @@
 		"ADMINISTRATION_CONSOLE": "管理控制台",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "权益、激活与许可证密钥",
 		"REPORT_BUILDER": "报表构建器",
+		"MANUFACTURING": "生产制造",
 		"MARKETPLACE": "多商户市场",
 		"INTEGRATION_HUB": "集成中心",
 		"GLOBAL_SEARCH": "全局搜索",
 		"BUSINESS_DOCUMENTS": "业务单据",
+		"TIME-OFF_POLICIES": "休假政策",
+		"PERFORMANCE_REVIEWS": "绩效评估",
 		"ORGANIZATION_STRUCTURE": "组织结构",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "人力资源与员工生命周期",
+		"ATTENDANCE": "考勤",
+		"SHIFTS": "班次",
+		"PAYROLL": "薪资",
+		"FIXED_ASSETS": "固定资产",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff 同步运行",
 		"ADVANCED_ACCESS_CONTROL": "高级访问控制",
 		"ACCOUNTING": "会计",
@@ -6310,10 +7168,12 @@
 		"SCHEDULED_SELLER_PAYOUTS": "定时卖家付款",
 		"ITEM_MASTER": "物料主数据",
 		"PRICING_RULES": "定价规则",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Ever Teams 中的员工自助服务",
 		"RECORD_ACCESS_RULES": "记录访问规则",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "目录登录与预配",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "个人数据请求与保留",
 		"DOCUMENTS": "文档",
+		"DRIVE": "云盘",
 		"TIME_TRACKING_CONTROLS": "时间跟踪控制"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6464,6 +7324,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "基于任意数据集的报表定义、仪表板上的报表卡片、计划任务和导出。"
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "物料清单、工序、工艺路线以及每个物料的制造成本。"
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "卖家、商品报价、佣金、付款和结算。"
 		},
@@ -6476,8 +7339,29 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "业务单据的编号序列、单据流、变更集、周期性和批量运行。"
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "带明细账的余额、政策分配、累积、假期日历、半天和小时。"
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "重点领域、评分标准与量表、评估模板、评估周期、校准和反馈。"
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "公司资料、集团层级、继承的默认值以及在组织之间共享的记录。"
+		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "人事档案、个人数据、分组、审批人和技能、带日期的人事事件、入职与离职。"
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "打卡、考勤日、异常、远程办公、更正和加班。"
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "班次模板与周期、排班表、空缺班次与换班、工时规则和用工需求。"
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "包含每位员工收入与扣款的薪资批次、其审批以及按币种统计的已付总额。"
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "资产登记、折旧、转移、维修、处置、保养和盘点。"
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "在后台运行的 Hubstaff 导入，支持按连接设置选项，并显示进度、问题和预览。"
@@ -6545,6 +7429,9 @@
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "定价规则、价目表链、价格防护以及销售和采购单据上的购物篮报价。"
 		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "员工在 Ever Teams 中使用的工时、考勤和休假页面。"
+		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "规定每个受众可读取和修改某类型中哪些记录的规则，以及用户限制。"
 		},
@@ -6556,6 +7443,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "公司文档中心：上传、Wiki 页面、审阅和 AI 知识"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "文档中心的云盘：大文件上传、文件夹共享、公开链接、文件版本、回收站和配额"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "组织设置：时间归入任务所属项目、网页计时器、活动度量"
@@ -7584,6 +8474,21 @@
 			"PLEASE_HOLD": "请稍等...",
 			"SHUTTING_DOWN": "应用程序正在关闭",
 			"LOGOUT_IN_PROGRESS": "正在注销"
+		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "测量内容",
+			"DESCRIPTION": "计时器对截图、活动水平和不活动所应用的设置",
+			"SCREENSHOTS": "截图",
+			"SCREENSHOTS_OFF": "不截图",
+			"SCREENSHOTS_EVERY": "每 {{ minutes }} 分钟截图一次",
+			"SCREENSHOTS_RANDOM": "随机截图，间隔最长 {{ minutes }} 分钟",
+			"ACTIVITY_LEVEL": "活动水平",
+			"ACTIVITY_LEVEL_ON": "键盘或鼠标处于使用状态的时间占比，不记录按下了哪些键",
+			"ACTIVITY_LEVEL_OFF": "不测量，不统计键盘和鼠标的使用",
+			"INACTIVITY": "不活动",
+			"INACTIVITY_OFF": "不检测",
+			"INACTIVITY_ON": "{{ limit }} 分钟没有键盘或鼠标操作后，计时器会询问您是否仍在工作；如果 {{ proof }} 分钟内没有回答，计时器将停止",
+			"INACTIVITY_REMOVED": "不活动的时间会从已记录的时间中扣除"
 		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "系统权限",
@@ -9642,10 +10547,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "评论",
 			"CONTACT": "联系信息",
+			"CRM_CONTRACT": "合同",
 			"CURRENCY": "货币",
 			"DAILY_PLAN": "每日计划",
 			"DASHBOARD": "仪表板",
 			"DASHBOARD_WIDGET": "小部件",
+			"DEAL": "交易",
 			"DOCUMENT": "文档",
 			"EMPLOYEE": "员工",
 			"EMPLOYEE_APPOINTMENT": "预约",
@@ -9689,10 +10596,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "评论",
 			"CONTACT": "联系信息",
+			"CRM_CONTRACT": "合同",
 			"CURRENCY": "货币",
 			"DAILY_PLAN": "每日计划",
 			"DASHBOARD": "仪表板",
 			"DASHBOARD_WIDGET": "小部件",
+			"DEAL": "交易",
 			"DOCUMENT": "文档",
 			"EMPLOYEE": "员工",
 			"EMPLOYEE_APPOINTMENT": "预约",
@@ -10066,5 +10975,713 @@
 		"YOU": "你",
 		"OTHERS": "另外 {{ count }} 人",
 		"FAILED": "回应未保存。"
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "管理",
+		"LOADING": "正在加载",
+		"NONE": "无",
+		"STATE": "状态",
+		"PROCESS": "进程",
+		"STARTED": "启动时间",
+		"ERROR": "错误",
+		"DETAILS": "详情",
+		"BY_YOU": "您",
+		"BY_OPERATOR": "其他运维人员",
+		"OVERVIEW": {
+			"TITLE": "概览",
+			"HINT": "此安装实例的后台工作，以及位于其他位置的管理页面",
+			"OPERATOR_ONLY": "后台作业、工作进程、队列和失败作业仅对此安装实例的运维人员开放",
+			"NO_ACCESS": "您无法访问",
+			"NO_ANSWER": "没有响应，请打开该页面重试",
+			"JOBS": "总数：{{total}}，失败中：{{failing}}，已暂停：{{paused}}",
+			"WORKERS": "总数：{{total}}，未上报：{{lost}}",
+			"QUEUES": "队列：{{total}}，等待中的作业：{{waiting}}，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
+			"QUEUES_PARTIAL": "队列：{{total}}，未计数：{{uncounted}}，其余队列中等待的作业：{{waiting}}，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
+			"QUEUES_INLINE": "未使用队列，待处理的事件和投递：{{pending}}，失败中：{{failing}}",
+			"DEAD_LETTERS": "等待决定：{{total}}",
+			"RELATED": "其他管理页面"
+		},
+		"NOTICE": {
+			"OFF": "管理控制台未启用",
+			"PERMISSION": "您没有查看此页面的权限",
+			"OPERATOR": "只有此安装实例的运维人员才能打开此页面",
+			"OPERATOR_NOT_NAMED": "此安装实例有多个租户，但没有指定运维人员，因此无人可以打开此页面。请在服务器上的 EVER_OPERATOR_USER_IDS 中指定运维人员。",
+			"NOT_FOUND": "未找到，可能已被移除",
+			"FAILED": "服务器没有响应。下方显示的内容可能已过时。"
+		},
+		"FILTERS": {
+			"LABEL": "筛选",
+			"ANY": "全部",
+			"APPLY": "应用",
+			"FROM": "从",
+			"TO": "至",
+			"NO_MATCH": "没有符合这些筛选条件的内容"
+		},
+		"PAGER": {
+			"LABEL": "分页",
+			"RANGE": "第 {{from}}–{{to}} 条，共 {{total}} 条",
+			"PREVIOUS": "上一页",
+			"NEXT": "下一页"
+		},
+		"DIALOG": {
+			"REASON": "原因",
+			"REASON_REQUIRED": "请填写原因",
+			"WORKING": "正在处理"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "在此期间有人更改了此作业。请关闭此窗口并检查其状态。",
+			"ALREADY_RUNNING": "此作业已在运行，或已请求运行",
+			"ALREADY_HANDLED": "已被重放或丢弃",
+			"LETTER_NOT_FOUND": "已不存在",
+			"QUEUE_UNAVAILABLE": "目前无法访问其队列，请稍后重试",
+			"NOT_SAVED": "更改未生效"
+		},
+		"JOBS": {
+			"TITLE": "后台作业",
+			"HINT": "此安装实例的所有计划作业，包括最近一次结果和最近 14 天的情况",
+			"SEARCH": "名称或 ID",
+			"PLUGIN": "插件",
+			"COUNT": "显示 {{shown}} 个作业，共 {{total}} 个",
+			"JOB": "作业",
+			"SCHEDULE": "计划",
+			"EVERY": "每 {{interval}}",
+			"NO_SCHEDULE": "无计划",
+			"LAST_RUN": "上次运行",
+			"LAST_DURATION": "上次耗时",
+			"NEXT_RUN": "下次运行",
+			"FAILED_14D": "14 天失败次数",
+			"FAILED_OF_RUNS": "{{failed}} / {{runs}}",
+			"FAILURES_IN_A_ROW": "连续失败次数",
+			"PAUSED": "已暂停",
+			"NEVER_RAN": "从未运行",
+			"NOT_KNOWN": "尚不清楚",
+			"FILTER_FAILING": "失败中",
+			"RUN_REQUESTED": "已请求运行",
+			"EMPTY": "尚无进程上报作业"
+		},
+		"JOB": {
+			"ALL_JOBS": "所有后台作业",
+			"PAUSE": "暂停",
+			"PAUSE_TITLE": "暂停 {{name}}",
+			"PAUSE_MESSAGE": "在恢复之前，将跳过其计划运行。正在进行的运行会完成。",
+			"RESUME": "恢复",
+			"RESUME_TITLE": "恢复 {{name}}",
+			"RESUME_MESSAGE": "从下一次到期时间起，重新按计划运行",
+			"RUN": "立即运行",
+			"RUN_TITLE": "立即运行 {{name}}",
+			"RUN_MESSAGE": "下一个空闲进程会在计划之外启动一次运行",
+			"RUN_PAUSED_MESSAGE": "此作业已暂停。仍会启动一次运行，作业保持暂停状态。",
+			"PAUSE_REASON": "暂停原因",
+			"RESUME_REASON": "最近一次更改的原因",
+			"PAUSED": "作业已暂停",
+			"RESUMED": "作业已恢复"
+		},
+		"RUNS": {
+			"TITLE": "运行历史",
+			"TRIGGER": "触发方式",
+			"ATTEMPT": "尝试次数",
+			"DURATION": "耗时",
+			"COUNTERS": "计数",
+			"EMPTY": "没有运行记录"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "运行中",
+			"SUCCEEDED": "成功",
+			"FAILED": "失败",
+			"CANCELLED": "已取消",
+			"SKIPPED_OVERLAP": "已跳过，仍在运行",
+			"SKIPPED_PAUSED": "已跳过，已暂停"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "计划",
+			"MANUAL": "运维人员",
+			"RETRY": "重试",
+			"FAN_OUT": "上级运行"
+		},
+		"CHART": {
+			"TITLE": "最近 14 天的运行",
+			"EMPTY": "最近 14 天没有运行",
+			"SUMMARY": "此期间的运行：成功 {{succeeded}} 次，失败 {{failed}} 次，其他 {{other}} 次。下方表格列出具体数字。",
+			"SUCCEEDED": "成功",
+			"FAILED": "失败",
+			"OTHER": "其他",
+			"DURATION": "平均耗时",
+			"PARTIAL": "此作业运行频繁，因此图表从 {{since}} 开始",
+			"SHOW_TABLE": "以表格显示",
+			"HIDE_TABLE": "隐藏表格",
+			"DAY": "日期",
+			"HOUR": "小时"
+		},
+		"WORKERS": {
+			"TITLE": "工作进程",
+			"HINT": "此安装实例中会上报状态的进程，以及各自处理的作业和队列",
+			"KIND_API": "API",
+			"KIND_WORKER": "工作进程",
+			"REPORTING": "正常上报",
+			"LOST": "未上报",
+			"LAST_SEEN": "最近上报：{{ago}}",
+			"RELEASE": "版本",
+			"SERVES_JOBS": "作业",
+			"SERVES_QUEUES": "队列",
+			"JOB_COUNT": "作业：{{total}}",
+			"JOB_RUNNING": "运行中",
+			"JOB_DISABLED": "已关闭",
+			"EMPTY": "尚无进程上报"
+		},
+		"QUEUES": {
+			"TITLE": "队列",
+			"HINT": "每个队列中等待、运行和失败的内容，以及队列之外等待的内容",
+			"READ_AT": "统计时间：{{time}}",
+			"INLINE": "此安装实例不使用队列：每个进程自行执行后台工作",
+			"EMPTY": "没有进程处理队列",
+			"QUEUE": "队列",
+			"WAITING": "等待中",
+			"ACTIVE": "进行中",
+			"DELAYED": "已延迟",
+			"FAILED": "失败",
+			"COMPLETED": "已完成",
+			"OLDEST_WAITING": "最长等待",
+			"PER_MINUTE": "每分钟",
+			"SERVED_BY": "处理进程",
+			"SERVED_BY_NONE": "无进程",
+			"NOT_VISIBLE": "由其他进程处理，此处不统计",
+			"UNREACHABLE": "队列存储没有响应",
+			"OUTBOX": "待处理事件",
+			"OUTBOX_HINT": "接收方尚未处理的事件",
+			"CONSUMER": "接收方",
+			"WEBHOOKS": "Webhook 投递",
+			"WEBHOOKS_HINT": "尚未到达目标地址的投递",
+			"SUBSCRIPTION": "订阅",
+			"PENDING": "待处理",
+			"FAILING": "失败中",
+			"OLDEST": "最早",
+			"ALL_EVENTS": "所有事件，每个只计一次",
+			"ALL_SUBSCRIPTIONS": "所有订阅，无论是否有失败",
+			"CONSUMERS_LISTED": "列出积压最久的接收方，最多 {{limit}} 个",
+			"SUBSCRIPTIONS_LISTED": "列出有失败的订阅，最多 {{limit}} 个",
+			"NOTHING_PENDING": "没有待处理的内容"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "失败作业",
+			"HINT": "已用完尝试次数的作业：可重放以再次运行，或填写原因后丢弃",
+			"FAILED_AT": "失败时间",
+			"ATTEMPTS": "尝试次数",
+			"SIZE": "数据大小",
+			"SELECT": "选择",
+			"SELECT_ALL": "全选",
+			"SELECT_ONE": "选择 {{name}}",
+			"SELECTED": "已选择：{{total}}",
+			"REPLAY": "重放",
+			"REPLAY_TITLE": "重放失败作业：{{total}}",
+			"REPLAY_MESSAGE": "每个作业会回到其队列一次，并使用相同的数据再次运行",
+			"REPLAYED_COUNT": "已重放：{{total}}",
+			"REPLAYED_AT": "重放时间：{{time}}",
+			"DISCARD": "丢弃",
+			"DISCARD_TITLE": "丢弃失败作业：{{total}}",
+			"DISCARD_MESSAGE": "它们不会再次运行。它们会以已丢弃状态保留在此列表中，并附上您的原因。",
+			"DISCARDED_COUNT": "已丢弃：{{total}}",
+			"DISCARDED_AT": "丢弃时间：{{time}}",
+			"PAYLOAD": "作业数据（{{size}}）",
+			"NO_PAYLOAD": "此作业没有数据",
+			"METADATA": "失败详情",
+			"EMPTY": "没有等待决定的失败作业"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "新",
+			"REPLAYED": "已重放",
+			"DISCARDED": "已丢弃"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "退货",
+		"LOADING": "正在加载",
+		"LIST": {
+			"EMPTY": "还没有退货。客户要求退回商品时，退货会显示在这里。",
+			"PROGRESS": "{{ received }} / {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "状态",
+			"ANY": "所有状态",
+			"NO_MATCH": "没有处于此状态的记录"
+		},
+		"PAGER": {
+			"LABEL": "分页",
+			"RANGE": "第 {{ from }}–{{ to }} 条，共 {{ total }} 条"
+		},
+		"STATUS": {
+			"OPEN": "待处理",
+			"REQUESTED": "已申请",
+			"APPROVED": "已批准",
+			"PARTIALLY_RECEIVED": "部分收货",
+			"RECEIVED": "已收货",
+			"CLOSED": "已关闭",
+			"REJECTED": "已拒绝",
+			"CANCELED": "已取消"
+		},
+		"FIELDS": {
+			"RETURN": "退货",
+			"CLAIM": "索赔",
+			"EXCHANGE": "换货",
+			"STATE": "状态",
+			"ORDER": "订单",
+			"CUSTOMER": "客户",
+			"REASON": "原因",
+			"RECEIVED": "已收",
+			"REFUND": "退款",
+			"LOCATION": "地点",
+			"EXPLANATION": "说明",
+			"NOTE": "备注",
+			"REQUESTED_ON": "申请日期",
+			"APPROVED_ON": "批准日期",
+			"RECEIVED_ON": "收货日期",
+			"CANCELED_ON": "取消日期",
+			"CLOSED_ON": "关闭日期",
+			"CREATED_ON": "创建日期",
+			"ITEM": "商品",
+			"ASKED_BACK": "应退",
+			"RECEIVED_SOUND": "完好到货",
+			"RECEIVED_DAMAGED": "损坏到货",
+			"OUTSTANDING": "尚待到货",
+			"PROBLEM": "问题",
+			"ASKS_FOR": "要求",
+			"QUANTITY": "数量",
+			"UNIT_PRICE": "单价",
+			"GOING_OUT": "待发出",
+			"COMING_BACK": "随此退货退回",
+			"DIFFERENCE": "差价",
+			"BACKORDER": "缺货时",
+			"CODE": "代码",
+			"ACTIONS": "操作"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "批准",
+				"TITLE": "批准 {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "拒绝",
+				"TITLE": "拒绝 {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "取消",
+				"TITLE": "取消 {{ number }}",
+				"CONFIRM": "是，取消它"
+			},
+			"CLOSE": {
+				"BUTTON": "关闭",
+				"TITLE": "关闭 {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "收货",
+				"TITLE": "{{ number }} 收货"
+			},
+			"REFUND": {
+				"BUTTON": "退款",
+				"TITLE": "{{ number }} 退款"
+			},
+			"SHIPPING": {
+				"BUTTON": "创建退货运单",
+				"TITLE": "{{ number }} 的退货运单"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "所有退货",
+			"ITEMS": "商品",
+			"ITEM_NUMBER": "商品 {{ number }}",
+			"OPEN_CLAIM": "打开索赔",
+			"OPEN_EXCHANGE": "打开换货",
+			"TRACKING": "物流单号：{{ number }}。",
+			"LABEL": "打开运单标签",
+			"APPROVE": {
+				"MESSAGE": "客户可以寄回商品，您可以在这里收货。",
+				"DONE": "退货已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "不接受退回商品。此操作无法撤销。",
+				"DONE": "退货已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "不再等待商品退回。此操作无法撤销。",
+				"DONE": "退货已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "商品已全部退回。关闭后仍可退款。",
+				"MESSAGE_SHORT": "商品未全部退回（缺少：{{ missing }}）。关闭后无法再收货，但仍可退款。",
+				"DONE": "退货已关闭。"
+			},
+			"RECEIVE": {
+				"MESSAGE": "清点到货数量，并选择如何处理。",
+				"DONE": "商品已收货。"
+			},
+			"REFUND": {
+				"MESSAGE": "客户将收到这笔金额。它会计入该退货的退款，目前为 {{ recorded }}。",
+				"DONE": "退款已记录。"
+			},
+			"SHIPPING": {
+				"MESSAGE": "这会创建将商品运回给您的运单。",
+				"DONE": "退货运单已创建。"
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "金额",
+			"AMOUNT_REQUIRED": "请输入大于零的金额，不要使用千位分隔符",
+			"NOTE": "备注（可选）",
+			"REASON": "原因",
+			"REASON_OPTIONAL": "原因（可选）",
+			"REASON_REQUIRED": "请输入原因",
+			"REPLACES": "这将替换现有记录：{{ text }}",
+			"REPEATS": "在此重试是安全的，因为发送的是同一请求。如需更改内容，请先返回并核对。",
+			"ENDED": "此处不会再发送任何内容。请返回重新开始。",
+			"BACK": "返回",
+			"WORKING": "正在保存…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "尚待到货：{{ quantity }}",
+			"QUANTITY": "到货",
+			"GOODS": "如何处理",
+			"TOO_MANY": "最多可收 {{ quantity }}",
+			"NOT_A_QUANTITY": "请输入数量，例如 2",
+			"THOUSANDS": "请输入数量，不要使用千位分隔符",
+			"MIXED_HINT": "如果某商品只有一部分损坏，请先收完好的，再分第二步收损坏的。",
+			"CHOOSE_LOCATION": "选择地点",
+			"LOCATION_REQUIRED": "请选择商品到货的地点",
+			"NO_LOCATION": "该退货没有指定地点，也没有可供您选择的地点。请询问管理库存的同事。",
+			"OWN_LOCATION": "该商品有自己的地点：{{ location }}",
+			"OWN_LOCATION_UNNAMED": "该商品有自己的地点",
+			"NOTHING_ARRIVED": "请至少输入一件到货的商品",
+			"ALL_RECEIVED": "没有尚待到货的商品。",
+			"OUTCOME": {
+				"STOCK": "退回库存",
+				"WRITE_OFF": "报废",
+				"DAMAGED": "损坏"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "配送方式",
+			"CHOOSE_OPTION": "选择方式",
+			"TO": "退回至",
+			"TRACKING": "物流单号（可选）"
+		},
+		"CLAIMS": {
+			"TITLE": "索赔",
+			"ALL_CLAIMS": "所有索赔",
+			"EMPTY": "还没有索赔。客户反映订单问题时，索赔会显示在这里。",
+			"REPLACEMENT": "作为替换发出",
+			"REFUND_UNFINISHED": "退款已开始但未确认。完成退款不会重复付款。",
+			"FINISH_REFUND": "完成退款",
+			"CHECK_REFUND": "此索赔的退款已开始但未确认。请先核对款项是否已退回，再继续操作。此操作无法撤销。",
+			"TYPE": {
+				"REFUND": "退款",
+				"REPLACE": "更换"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "缺少商品",
+				"WRONG_ITEM": "商品错误",
+				"PRODUCTION_FAILURE": "生产缺陷",
+				"DAMAGED": "损坏",
+				"OTHER": "其他"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "客户将收到这笔金额，索赔随即关闭。",
+				"DONE": "索赔已批准，退款已记录。"
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "客户将收到替换商品。发出后请关闭索赔。",
+				"DONE": "索赔已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "客户不会因此索赔获得任何补偿。此操作无法撤销。",
+				"DONE": "索赔已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "索赔将被撤回。此操作无法撤销。",
+				"DONE": "索赔已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "替换商品已发出，没有其他待办事项。",
+				"DONE": "索赔已关闭。"
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "换货",
+			"ALL_EXCHANGES": "所有换货",
+			"EMPTY": "还没有换货。客户用商品换取其他商品时，换货会显示在这里。",
+			"GOODS_OUT": "待发出的商品",
+			"NO_GOODS_OUT": "尚未列出商品",
+			"NEEDS_ITEMS": "列出待发出的商品后即可批准。",
+			"NEEDS_RETURN": "关联到退回商品的退货后即可批准。",
+			"BACKORDER_YES": "稍后发货",
+			"BACKORDER_NO": "不等待",
+			"DIFFERENCE": {
+				"UNKNOWN": "批准后可知",
+				"NONE": "无",
+				"PAYS": "客户需付 {{ amount }}",
+				"GETS_BACK": "退还客户 {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "这会计算差价。收取或退还差价需另行处理。",
+				"DONE": "换货已批准。"
+			},
+			"REJECT": {
+				"MESSAGE": "商品不予更换。此操作无法撤销。",
+				"DONE": "换货已拒绝。"
+			},
+			"CANCEL": {
+				"MESSAGE": "换货将被撤回。此操作无法撤销。",
+				"DONE": "换货已取消。"
+			},
+			"CLOSE": {
+				"MESSAGE": "商品已退回，新商品已发出，没有其他待办事项。",
+				"DONE": "换货已关闭。"
+			}
+		},
+		"REASONS": {
+			"TITLE": "退货原因",
+			"HINT": "登记退货时可用的原因。停用的原因仍会保留在已使用它的退货上。",
+			"ADD": "添加原因",
+			"EMPTY": "还没有原因。先添加客户最常提到的原因。",
+			"OFFERED": "启用",
+			"NOT_OFFERED": "停用",
+			"EDIT_ONE": "编辑 {{ label }}",
+			"ACTIVATE_ONE": "启用 {{ label }}",
+			"DEACTIVATE_ONE": "停用 {{ label }}",
+			"ACTIVATED": "{{ label }}：现已启用。",
+			"DEACTIVATED": "{{ label }}：现已停用。",
+			"ADDED": "{{ label }}：已添加。",
+			"SAVED": "{{ label }}：已保存。",
+			"DIALOG_ADD": "添加退货原因",
+			"DIALOG_EDIT": "编辑退货原因",
+			"LABEL": "名称",
+			"LABEL_REQUIRED": "请输入名称",
+			"CODE_REQUIRED": "请输入代码",
+			"CODE_HINT": "报表按此代码对退货分组，之后无法更改。",
+			"PARENT": "属于",
+			"NO_PARENT": "没有上级原因",
+			"DESCRIPTION": "描述（可选）"
+		},
+		"NOTICE": {
+			"OFF": "退货功能在此已关闭。管理员可以在设置的“功能”中开启。",
+			"PERMISSION": "您无权访问此页面。请向管理员申请。",
+			"NOT_FOUND": "所选组织中没有此记录。",
+			"FAILED": "无法加载。"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "在此期间有人更改了该退货。页面现已显示其最新状态。请核对后重试。",
+			"IN_PROGRESS": "此更改仍在进行。请稍候再试。",
+			"REFUND_PERMISSION": "您无权退款。请向管理员申请该权限。",
+			"REFUND_UNAVAILABLE": "此处未设置付款，因此没有退款。",
+			"SHIPPING_UNAVAILABLE": "此处未设置配送，因此没有创建运单。",
+			"STOCK_UNAVAILABLE": "此处未设置库存，因此商品没有收货。",
+			"NOT_SAVED": "更改未完成。",
+			"UNCERTAIN": "出现错误，更改可能已完成，也可能没有。请返回核对后再重试。",
+			"NO_ANSWER": "没有收到答复，更改可能已完成，也可能没有。请先核对再重试。"
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "税务类别",
+			"RATES": "税率",
+			"REGIMES": "税制",
+			"TEST_BENCH": "税务测试"
+		},
+		"COMMON": {
+			"NAME": "名称",
+			"CODE": "代码",
+			"DESCRIPTION": "说明",
+			"CATEGORY": "税务类别",
+			"CURRENCY": "货币",
+			"PRIORITY": "优先级",
+			"ACTIONS": "操作",
+			"SEARCH": "搜索",
+			"SHOW_DELETED": "显示已删除项",
+			"IS_DELETED": "已删除",
+			"NO_MATCH": "未找到任何内容",
+			"CLEAR": "清除",
+			"LOADING": "正在加载",
+			"SAVE": "保存",
+			"SAVED": "已保存",
+			"CANCEL": "取消",
+			"CLOSE": "关闭",
+			"EDIT": "编辑",
+			"VIEW": "查看",
+			"DELETE": "删除",
+			"DELETED": "已删除。您可以从此列表中恢复",
+			"CONFIRM_DELETE": "要删除吗？",
+			"KEEP": "保留",
+			"RECOVER": "恢复",
+			"RECOVERED": "已恢复",
+			"RETRY": "重试",
+			"UNAVAILABLE": "此组织已关闭税务功能",
+			"FORBIDDEN": "您没有查看此页面的权限",
+			"LOAD_FAILED": "无法加载税务设置",
+			"SAVE_FAILED": "无法保存更改"
+		},
+		"ZONE": {
+			"TITLE": "适用地点",
+			"COUNTRY": "国家/地区",
+			"NOT_SET": "未设置",
+			"ANY_COUNTRY": "任何国家/地区",
+			"PROVINCE": "州或省",
+			"PROVINCE_HINT": "州或省的代码，例如 QC",
+			"POSTAL_PATTERN": "邮政编码模式",
+			"POSTAL_PATTERN_HINT": "匹配整个邮政编码的正则表达式，例如 10[0-9]{3}",
+			"REGION": "仅限一个区域"
+		},
+		"PERIOD": {
+			"TITLE": "适用时间",
+			"STARTS": "第一天",
+			"ENDS": "结束日",
+			"HINT": "不包含结束日。日期在 UTC 午夜切换",
+			"ALWAYS": "始终",
+			"FROM": "自 {{ date }} 起",
+			"BEFORE": "{{ date }} 之前"
+		},
+		"DIRECTION": {
+			"LABEL": "用于",
+			"SALE": "销售",
+			"PURCHASE": "采购",
+			"BOTH": "销售和采购"
+		},
+		"CATEGORIES": {
+			"TITLE": "税务类别",
+			"SUBTITLE": "您销售和采购的内容按什么征税",
+			"NEW": "新建类别",
+			"EDIT_TITLE": "税务类别",
+			"CODE_HINT": "在组织内唯一，例如 STANDARD",
+			"DEFAULT": "默认类别",
+			"DEFAULT_HINT": "用于没有类别的项目和客户，并取代当前的默认类别",
+			"EMPTY": "还没有税务类别",
+			"EMPTY_HINT": "为每种征税方式各建一个类别，例如标准、优惠和零税率，然后添加其税率"
+		},
+		"RATES": {
+			"TITLE": "税率",
+			"SUBTITLE": "收多少税、在哪里收、从何时开始",
+			"NEW": "新建税率",
+			"EDIT_TITLE": "税率",
+			"RATE": "税率",
+			"AMOUNT_TYPE": "计税方式",
+			"PERCENTAGE": "百分比",
+			"FIXED": "固定金额",
+			"PERCENT": "税率 (%)",
+			"CODE_HINT": "会写入税款明细行，例如 CA-QC-QST",
+			"INCLUSION": "价格",
+			"INCLUSION_REGION": "按区域设置",
+			"INCLUSION_INCLUDED": "包含此税",
+			"INCLUSION_EXCLUDED": "不包含此税",
+			"PRIORITY_HINT": "匹配同一地点的税率会同时适用，数字最大的在前。复合税率排在其他税率之后，数字最小的在前",
+			"DEFAULT": "默认税率，在没有税率更符合目的地时使用",
+			"IS_DEFAULT": "默认",
+			"COMPOUND": "复合税，按金额加上之前的税款计算",
+			"IS_COMPOUND": "复合税",
+			"LIMITED_TO": "仅用于 {{ regimes }}",
+			"NO_PLACE": "尚未指定地点",
+			"UNREACHABLE": "按目前的设置，此税率永远不会适用。请选择国家/地区；如果使用邮政编码模式，请补充省份；或者将其设为默认税率",
+			"EMPTY": "还没有税率",
+			"EMPTY_HINT": "请先创建税务类别，再为每个类别添加税率"
+		},
+		"PARTS": {
+			"TITLE": "组成部分",
+			"NONE": "没有组成部分时，整个税率为一行税款",
+			"IDLE_SHARE": "在固定金额税率中，按税率份额计算的税款行不会收取任何金额。请为其设置每单位固定金额",
+			"PART": "第 {{ number }} 部分",
+			"ADD": "添加部分",
+			"REMOVE": "移除",
+			"MOVE_UP": "上移",
+			"MOVE_DOWN": "下移",
+			"TYPE": "类型",
+			"TYPE_TAX": "税款行",
+			"TYPE_BASE": "仅计税基础",
+			"SHARE": "占税率的份额 (%)",
+			"BASE": "金额中计税的比例 (%)",
+			"AMOUNT_TYPE": "计算方式",
+			"SHARE_OF_RATE": "税率的份额",
+			"AMOUNT_PER_UNIT": "每单位固定金额",
+			"FIXED_AMOUNT": "每单位金额",
+			"LABEL": "税款行上的文字",
+			"POSTING_KEY": "记账码",
+			"TOTALS": "份额合计为 {{ positive }}%",
+			"TOTALS_SIGNED": "份额合计为 {{ positive }}% 和 {{ negative }}%"
+		},
+		"REGIMES": {
+			"TITLE": "税制",
+			"SUBTITLE": "针对特定客户或目的地的税率，与通用税率并用",
+			"NEW": "新建税制",
+			"EDIT_TITLE": "税制",
+			"CODE_HINT": "在组织内唯一，例如 EXPORT",
+			"PRIORITY_HINT": "在匹配同一地点的税制之间进行选择，数字最大的优先",
+			"RATES": "税率",
+			"RATES_HINT": "不属于任何税制的税率也会在此税制的单据中予以考虑",
+			"CONFIRM_DELETE": "确定删除？仅属于此税制的税率将不再适用于任何单据",
+			"NARROWED": "以下税率目前不属于任何税制。保存后将仅适用于其所属税制的单据：{{ rates }}",
+			"REQUIRES_REGISTRATION": "仅限有税务登记号的客户和供应商",
+			"REGISTERED_ONLY": "有税务登记号",
+			"ASSIGNED_ONLY": "仅限已分配",
+			"UNREACHABLE": "没有目的地会选中此税制。它仅适用于已分配此税制的客户和供应商",
+			"EMPTY": "还没有税制",
+			"EMPTY_HINT": "没有税制时，所有单据都使用通用税率"
+		},
+		"TEST_BENCH": {
+			"TITLE": "税务测试",
+			"SUBTITLE": "查看按当前设置，一笔销售或采购会如何征税。不会保存任何内容",
+			"DOCUMENT": "单据",
+			"DEFAULT_CATEGORY": "默认类别",
+			"SIDE": "单据类型",
+			"SALE": "销售",
+			"PURCHASE": "采购",
+			"AMOUNT": "金额",
+			"QUANTITY": "数量",
+			"QUANTITY_HINT": "用于每单位固定金额",
+			"DATE": "日期",
+			"DATE_HINT": "留空表示现在",
+			"PARTY": "客户或供应商",
+			"POSTAL_CODE": "邮政编码",
+			"REGIME": "税制",
+			"REGIME_BY_DESTINATION": "按目的地选择",
+			"REGISTERED": "有税务登记号",
+			"PRICES_INCLUDE_TAX": "此区域的价格含税",
+			"ASK": "计算",
+			"NO_ANSWER": "没有收到结果。请重试",
+			"NO_REGIME": "没有适用的税制，因此只使用通用税率",
+			"CALCULATION": "计算结果",
+			"CALCULATION_NOTE": "从上方税制的税率（如有）以及通用税率中选择",
+			"NET": "税前金额",
+			"TAX": "税款",
+			"GROSS": "合计",
+			"TAX_LINE": "税款行",
+			"TAXED_AMOUNT": "计税金额",
+			"GENERAL_RATES": "通用税率",
+			"GENERAL_RATES_NOTE": "此列表不考虑税制：其中不含属于某个税制的税率。上方的计算会考虑这些税率",
+			"MATCHED_BY": "匹配依据"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "国家/地区、省份和邮政编码",
+			"COUNTRY_PROVINCE": "国家/地区和省份",
+			"COUNTRY": "国家/地区",
+			"REGION": "区域",
+			"DEFAULT": "默认税率",
+			"PARTY_OVERRIDE": "直接选择"
+		},
+		"ERRORS": {
+			"REQUIRED": "请填写此字段",
+			"NOT_ALLOWED": "您没有此权限",
+			"HALF_SAVED": "仅保存了部分更改。请检查各字段并重新保存",
+			"CHECK_FIELDS": "请检查标出的字段",
+			"PRIORITY": "请输入 0 或更大的整数",
+			"WINDOW": "结束日必须晚于第一天",
+			"PATTERN": "此模式无效",
+			"PERCENT": "请输入 0 或更大的数，最多 4 位小数",
+			"SHARE": "请输入不为 0 的份额，最多 6 位小数",
+			"BASE": "请输入大于 0 的数，最多 4 位小数",
+			"FIXED_AMOUNT": "请输入金额，最多 6 位小数",
+			"CURRENCY": "请选择货币",
+			"QUANTITY": "请输入大于 0 的数",
+			"PARTS": "请检查标出的组成部分",
+			"POSITIVE_SHARES": "税款行的正份额合计必须为 100%",
+			"NEGATIVE_SHARES": "税款行的负份额合计必须为 -100%",
+			"FIXED_PART": "固定金额税率至少需要一个带固定金额的组成部分",
+			"REGIME_RATES": "请至少选择一个税率",
+			"CODE_TAKEN": "另一条记录已在使用此代码。请先更改那条记录，再恢复此记录",
+			"DEFAULT_TAKEN": "现在的默认类别是另一个。请先取消它的默认设置，再恢复此类别"
+		}
 	}
 }

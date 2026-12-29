@@ -1,0 +1,164 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+	<nb-card
+		class="dialog"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="category-form-title"
+		data-test="category-form"
+	>
+		<nb-card-header>
+			<h5 id="category-form-title">
+				{{
+					(category ? 'INVENTORY_PAGE.EDIT_PRODUCT_CATEGORY' : 'INVENTORY_PAGE.ADD_PRODUCT_CATEGORY')
+						| translate
+				}}
+			</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<div class="fields">
+				<label class="field">
+					{{ 'INVENTORY_PAGE.PARENT_CATEGORY' | translate }}
+					<nb-select
+						size="small"
+						formControlName="parentId"
+						data-test="parent"
+						[placeholder]="'INVENTORY_PAGE.NO_PARENT_CATEGORY' | translate"
+					>
+						<nb-option [value]="null">{{ 'INVENTORY_PAGE.NO_PARENT_CATEGORY' | translate }}</nb-option>
+						@for (parent of parents(); track parent.id) {
+							<nb-option [value]="parent.id">
+								<span [style.padding-inline-start.rem]="parent.depth">{{ parent.name }}</span>
+							</nb-option>
+						}
+					</nb-select>
+				</label>
+				<label class="field">
+					{{ 'INVENTORY_PAGE.CATEGORY_ORDER' | translate }}
+					<input
+						nbInput
+						fieldSize="small"
+						type="number"
+						min="0"
+						step="1"
+						formControlName="sortOrder"
+						data-test="order"
+						[attr.aria-invalid]="form.controls.sortOrder.invalid && form.controls.sortOrder.touched"
+					/>
+					@if (form.controls.sortOrder.invalid && form.controls.sortOrder.touched) {
+						<span class="problem" data-test="order-problem">{{
+							'INVENTORY_PAGE.CATEGORY_ORDER_PROBLEM' | translate
+						}}</span>
+					}
+				</label>
+			</div>
+
+			<div class="image">
+				<div class="frame">
+					@if (imageUrl(); as url) {
+						<img alt="" data-test="image" [src]="url" />
+					} @else {
+						<span>{{ 'INVENTORY_PAGE.NO_IMAGE_SELECTED' | translate }}</span>
+					}
+				</div>
+				@if (mayUpload) {
+					<label class="upload" [class.busy]="busy()">
+						{{ 'INVENTORY_PAGE.UPLOAD_IMAGE' | translate }}
+						<input
+							#picture
+							type="file"
+							accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
+							data-test="upload"
+							[disabled]="busy()"
+							(change)="upload(picture)"
+						/>
+					</label>
+				}
+				@if (imageUrl()) {
+					<button
+						nbButton
+						ghost
+						size="small"
+						type="button"
+						data-test="remove-image"
+						[disabled]="busy()"
+						(click)="removeImage()"
+					>
+						{{ 'INVENTORY_PAGE.REMOVE_CATEGORY_IMAGE' | translate }}
+					</button>
+				}
+			</div>
+
+			<div class="fields">
+				<div class="field">
+					<span id="category-form-language">{{ 'INVENTORY_PAGE.LANGUAGE' | translate }}</span>
+					<ngx-language-selector
+						size="small"
+						template="ng-select"
+						role="group"
+						aria-labelledby="category-form-language"
+						data-test="language"
+						[selectedLanguageCode]="language()"
+						(selectedLanguageEvent)="chooseLanguage($event)"
+					></ngx-language-selector>
+				</div>
+				<label class="field">
+					{{ 'INVENTORY_PAGE.NAME' | translate }}
+					<input
+						nbInput
+						fieldSize="small"
+						type="text"
+						maxlength="255"
+						data-test="name"
+						#name
+						[value]="text().name"
+						[attr.aria-invalid]="wantsName()"
+						(input)="write({ name: name.value })"
+					/>
+				</label>
+				<label class="field wide">
+					{{ 'INVENTORY_PAGE.DESCRIPTION' | translate }}
+					<textarea
+						nbInput
+						fieldSize="small"
+						rows="3"
+						data-test="description"
+						#description
+						[value]="text().description"
+						(input)="write({ description: description.value })"
+					></textarea>
+				</label>
+			</div>
+			@if (wantsName()) {
+				<p class="problem" role="alert" data-test="name-problem">
+					{{ 'INVENTORY_PAGE.CATEGORY_NAME_NEEDED' | translate }}
+				</p>
+			}
+			@if (named()) {
+				<p class="note" data-test="named">
+					{{ 'INVENTORY_PAGE.CATEGORY_LANGUAGES' | translate: { languages: named() } }}
+				</p>
+			}
+			@if (refusal(); as refused) {
+				<p class="problem" role="alert" data-test="refused">
+					{{ refused.key | translate }} {{ refused.detail }}
+				</p>
+			}
+		</nb-card-body>
+		<nb-card-footer class="actions">
+			<button
+				nbButton
+				size="small"
+				status="basic"
+				type="button"
+				data-test="cancel"
+				[disabled]="saving()"
+				(click)="cancel()"
+			>
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button nbButton size="small" status="primary" type="submit" data-test="save" [disabled]="busy()">
+				{{ 'BUTTONS.SAVE' | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

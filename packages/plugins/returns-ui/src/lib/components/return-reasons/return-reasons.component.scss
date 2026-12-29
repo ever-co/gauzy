@@ -1,0 +1,29 @@
+@use '../../styles/returns';
+
+.returns-table {
+  // A variant stands under the reason it makes more exact.
+  .variant {
+    padding-inline-start: 2rem;
+
+    .name {
+      font-weight: 400;
+    }
+  }
+
+  .off {
+    color: var(--text-hint-color);
+  }
+
+  // "Activate" and "Deactivate" take the same room, so the buttons before them stand in one column.
+  .row-actions button:last-child {
+    min-width: 6rem;
+  }
+}
+
+.change-problem {
+  display: block;
+
+  &:has([data-test='problem']) {
+    margin-bottom: 1rem;
+  }
+}

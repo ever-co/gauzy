@@ -10,12 +10,14 @@ import {
 import { createHash, randomUUID } from 'crypto';
 import { Equal, LessThan } from 'typeorm';
 import {
+	HUBSTAFF_RUN_MAX_DAYS,
 	HubstaffAuthorizationState,
 	HubstaffErrorCode,
 	HubstaffRunOutcome,
 	HubstaffSyncMode,
 	ID,
 	IHubstaffRun,
+	IHubstaffRunPage,
 	IHubstaffRunStartInput,
 	IIntegrationMap,
 	IIntegrationTenant,
@@ -39,14 +41,7 @@ import { HubstaffFeatures } from './hubstaff.features';
 import { HubstaffSyncEvents } from './hubstaff-sync.events';
 import { activityWindows } from './hubstaff-time-import';
 import { clientLinkingOf } from './hubstaff-client-linking';
-import {
-	HUBSTAFF_RUN_MAX_DAYS,
-	newProjectsSince,
-	planRunWindow,
-	progressOf,
-	runEndOf,
-	startOfDay
-} from './hubstaff-run-window';
+import { newProjectsSince, planRunWindow, progressOf, runEndOf, startOfDay } from './hubstaff-run-window';
 import {
 	addCount,
 	addIssue,
@@ -64,13 +59,6 @@ import {
 
 /** How many runs one page of a connection's runs lists. */
 export const HUBSTAFF_RUNS_PAGE_SIZE = 50;
-
-/** A page of a connection's runs, newest first. */
-export interface IHubstaffRunPage {
-	items: IHubstaffRun[];
-	/** Passed back as `cursor`, it reads the next page; none on the last page. */
-	nextCursor?: string;
-}
 
 /** How long a run may wait to be driven after it is started before another start drives it. */
 export const HUBSTAFF_RUN_UNDRIVEN_MS = 60_000;
