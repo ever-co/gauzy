@@ -6585,6 +6585,7 @@
 		"FIXED_ASSETS": "Cespiti",
 		"HUBSTAFF_SYNC_RUNS": "Sincronizzazioni Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controllo degli accessi avanzato",
+		"ACCOUNTING": "Contabilità",
 		"MULTI-CURRENCY_PRICING": "Prezzi multivaluta",
 		"MULTI-REGION_PRICING": "Prezzi multiregione",
 		"MULTI-LOCATION_ALLOCATION": "Allocazione multisede",
@@ -6804,6 +6805,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pacchetti di ruoli, profili di accesso, regole sui campi, condivisione, tipi di utente, criteri di accesso e delle chiavi e registro di controllo."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Piano dei conti, calendario fiscale, libri contabili, dimensioni analitiche e saldi di apertura di un'organizzazione."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Più valute per canale: uso dei tassi di cambio, valute forzate e conversione valutaria."

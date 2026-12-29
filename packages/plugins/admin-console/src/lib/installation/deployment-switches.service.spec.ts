@@ -265,6 +265,9 @@ describe('DeploymentSwitchesService', () => {
 			{ code: 'FEATURE_ACCESS_DIRECTORY', inCatalogue: false },
 			{ code: 'FEATURE_ACCESS_PRIVACY', inCatalogue: false }
 		]);
+		expect(switchOf(views, 'GAUZY_ACCOUNTING_ENABLED').features).toEqual([
+			{ code: 'FEATURE_ACCOUNTING', inCatalogue: false }
+		]);
 		expect(features.find).toHaveBeenCalledTimes(1);
 	});
 

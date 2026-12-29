@@ -2,19 +2,27 @@ import { FeatureEnum } from '@gauzy/contracts';
 import { PluginFeatureContribution } from '@gauzy/plugin';
 
 /**
- * The feature code as the platform feature enum. The compiled enum belongs to the platform: a contributed code is
- * unioned into the catalogue at bootstrap, so it is an ordinary string by the time a guard reads it.
- *
- * @param code The feature code.
- * @returns The code, typed as the platform feature enum.
+ * The feature as the catalogue holds it. A fresh installation writes this row from the core feature catalogue; the
+ * plugin's seed migration writes it where the catalogue was seeded before the plugin existed.
  */
-function feature(code: string): FeatureEnum {
-	return code as unknown as FeatureEnum;
-}
+export const ACCOUNTING_FEATURE_ROW = {
+	name: 'Accounting',
+	code: 'FEATURE_ACCOUNTING',
+	description:
+		'Chart of accounts, fiscal calendar, ledger books, analytic dimensions and opening balances of an organization.',
+	image: null,
+	link: 'pages/accounting',
+	status: 'info',
+	icon: 'book-open-outline'
+} as const;
 
-/** The feature code every accounting route, menu entry and tool is gated with. */
+/**
+ * The feature code every accounting route, menu entry and tool is gated with. The compiled enum belongs to the
+ * platform: a contributed code is unioned into the catalogue at bootstrap, so it is an ordinary string by the time a
+ * guard reads it.
+ */
 export const AccountingFeatures = {
-	ACCOUNTING: feature('FEATURE_ACCOUNTING')
+	ACCOUNTING: ACCOUNTING_FEATURE_ROW.code as unknown as FeatureEnum
 } as const;
 
 /**
@@ -24,11 +32,10 @@ export const AccountingFeatures = {
 export const ACCOUNTING_FEATURE_CONTRIBUTIONS: PluginFeatureContribution[] = [
 	{
 		code: AccountingFeatures.ACCOUNTING,
-		name: 'Accounting',
-		description:
-			'Chart of accounts, fiscal calendar, ledger books, analytic dimensions and opening balances of an organization.',
-		icon: 'book-open-outline',
-		link: 'pages/accounting',
+		name: ACCOUNTING_FEATURE_ROW.name,
+		description: ACCOUNTING_FEATURE_ROW.description,
+		icon: ACCOUNTING_FEATURE_ROW.icon,
+		link: ACCOUNTING_FEATURE_ROW.link,
 		defaultEnabled: false
 	}
 ];

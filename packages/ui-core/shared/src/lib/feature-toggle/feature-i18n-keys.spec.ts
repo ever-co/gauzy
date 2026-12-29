@@ -79,7 +79,7 @@ describe('Settings → Features labels for the commerce catalogue', () => {
 	const languages = loadLanguages();
 
 	it('reads the catalogue and all 14 language files (guards against a broken path)', () => {
-		expect(catalogue.length).toBe(55);
+		expect(catalogue.length).toBe(56);
 		expect(languages.size).toBe(14);
 	});
 

@@ -3,6 +3,7 @@
  * provisions a new tenant and the permission reload that runs on upgrade, both with a configured plugin list that
  * holds this plugin.
  */
+jest.mock('@gauzy/core', () => jest.requireActual('./testing/core-stand-in').CORE_STAND_IN);
 jest.mock('@gauzy/config', () => {
 	const actual = jest.requireActual('@gauzy/config');
 	const plugin = jest.requireActual('./accounting.plugin').AccountingPlugin;

@@ -6587,6 +6587,7 @@
 		"FIXED_ASSETS": "Activos fijos",
 		"HUBSTAFF_SYNC_RUNS": "Ejecuciones de sincronización de Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Control de acceso avanzado",
+		"ACCOUNTING": "Contabilidad",
 		"MULTI-CURRENCY_PRICING": "Precios en varias monedas",
 		"MULTI-REGION_PRICING": "Precios en varias regiones",
 		"MULTI-LOCATION_ALLOCATION": "Asignación multiubicación",
@@ -6806,6 +6807,9 @@
 		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Paquetes de roles, perfiles de acceso, reglas de campos, uso compartido, tipos de usuario, políticas de inicio de sesión y de claves y el registro de auditoría."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Plan de cuentas, calendario fiscal, libros contables, dimensiones analíticas y saldos iniciales de una organización."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Más de una moneda por canal: uso de tipos de cambio, monedas forzadas y conversión de divisas."
