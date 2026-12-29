@@ -30,6 +30,8 @@ import { EquipmentSharingPolicyController } from '../../equipment-sharing-policy
 import { EquipmentSharingPolicyService } from '../../equipment-sharing-policy/equipment-sharing-policy.service';
 import { IntegrationTenantController } from '../../integration-tenant/integration-tenant.controller';
 import { IntegrationTenantService } from '../../integration-tenant/integration-tenant.service';
+import { InvoiceEstimateHistoryController } from '../../invoice-estimate-history/invoice-estimate-history.controller';
+import { InvoiceEstimateHistoryService } from '../../invoice-estimate-history/invoice-estimate-history.service';
 import { OrganizationSprintController } from '../../organization-sprint/organization-sprint.controller';
 import { OrganizationSprintService } from '../../organization-sprint/organization-sprint.service';
 import { OrganizationStrategicInitiativeController } from '../../organization-strategic-initiative/organization-strategic-initiative.controller';
@@ -182,6 +184,14 @@ const ROUTES: ICreateRoute[] = [
 		add: PermissionsEnum.ORG_TASK_ADD,
 		edit: [PermissionsEnum.ORG_TASK_EDIT],
 		body: (id) => ({ id, name: 'My week', organizationId: ORGANIZATION_ID })
+	},
+	{
+		path: '/invoice-estimate-history',
+		controller: InvoiceEstimateHistoryController,
+		services: [InvoiceEstimateHistoryService],
+		add: PermissionsEnum.INVOICES_VIEW,
+		edit: [PermissionsEnum.INVOICES_EDIT],
+		body: (id) => ({ id, action: 'Invoice sent', invoiceId: OTHER_ID, organizationId: ORGANIZATION_ID })
 	}
 ];
 
