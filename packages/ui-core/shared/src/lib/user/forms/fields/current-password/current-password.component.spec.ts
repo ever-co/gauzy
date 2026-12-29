@@ -156,6 +156,16 @@ describe('CurrentPasswordFormFieldComponent', () => {
 	});
 });
 
+describe('the current password field beside a button', () => {
+	const styles = readFileSync(join(__dirname, 'current-password.component.scss'), 'utf8');
+
+	it('wraps its sentence in even lines, so no word is split and none is left alone', () => {
+		const reason = /\.current-password__reason\s*\{([^}]*)\}/.exec(styles);
+
+		expect(reason?.[1]).toMatch(/text-wrap:\s*balance;/);
+	});
+});
+
 describe('the current password strings', () => {
 	const folder = join(__dirname, '../../../../../../../i18n/assets/i18n');
 
