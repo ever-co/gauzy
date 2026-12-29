@@ -1,0 +1,137 @@
+// Must stay first: loads the entity graph before the controllers pull an entity.
+import '../entities/internal';
+
+import { CanActivate, INestApplication, Type } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
+import { Test } from '@nestjs/testing';
+import * as request from 'supertest';
+import { ID, PermissionsEnum } from '@gauzy/contracts';
+import { RequestContext } from '../context';
+import { MultiORMEnum } from '../utils';
+import { PermissionGuard, TenantPermissionGuard } from '../../shared/guards';
+import { OrganizationBelongsToUserConstraint } from '../../shared/validators/constraints/organization-belongs-to-user.constraint';
+import { AppointmentEmployeesController } from '../../appointment-employees/appointment-employees.controller';
+import { AppointmentEmployeesService } from '../../appointment-employees/appointment-employees.service';
+import { CrudService } from './crud.service';
+
+/**
+ * `create()` with the id of a stored row changes that row. These create routes take a permission of their own and keep
+ * an `id` their body states, so a caller who may only add records could change one through them. Each is called over
+ * HTTP, through its own validation pipe.
+ */
+
+const STORED_ID = 'd1000000-0000-4000-8000-000000000001';
+const NEW_ID = 'd1000000-0000-4000-8000-000000000002';
+const ORGANIZATION_ID = 'd1000000-0000-4000-8000-00000000000a';
+const OTHER_ID = 'd1000000-0000-4000-8000-00000000000b';
+
+interface ICreateRoute {
+	path: string;
+	controller: Type<unknown>;
+	/** The services the controller calls. */
+	services: Type<unknown>[];
+	/** The service of the row the id names, when it is not the first of `services`. */
+	namedRowOf?: Type<unknown>;
+	/** The permission a caller needs to add a record, which must not be enough to change one. */
+	add: PermissionsEnum;
+	/** The permissions of the edit route. */
+	edit: PermissionsEnum[];
+	/** A valid body, with the id at the place the route reads it from. */
+	body: (id?: ID) => object;
+}
+
+const ROUTES: ICreateRoute[] = [
+	{
+		path: '/appointment-employees',
+		controller: AppointmentEmployeesController,
+		services: [AppointmentEmployeesService],
+		add: PermissionsEnum.EMPLOYEE_AVAILABILITY_CREATE,
+		edit: [PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE],
+		body: (id) => ({ id, appointmentId: OTHER_ID, organizationId: ORGANIZATION_ID })
+	}
+];
+
+const CASES = ROUTES.map((route) => {
+	const rowService = route.namedRowOf ?? route.services[0];
+	return { ...route, rowService, row: rowService.name };
+});
+
+describe.each(CASES)('POST $path, given the id of a row of $row', (route) => {
+	const allow: CanActivate = { canActivate: () => true };
+	const create = jest.fn();
+	let app: INestApplication;
+	let permissions: PermissionsEnum[];
+
+	/** The service as the platform builds it, over a table that holds one row when it is the named one's. */
+	const serviceOver = (type: Type<unknown>) => {
+		const holdsTheRow = type === route.rowService;
+		const count = async ({ where }: { where: { id: ID } }) => {
+			const found = holdsTheRow && where.id === STORED_ID;
+			return found ? 1 : 0;
+		};
+		return Object.assign(Object.create(type.prototype), { typeOrmRepository: { count }, create });
+	};
+
+	beforeAll(async () => {
+		const services = route.services.map((type) => ({ provide: type, useValue: serviceOver(type) }));
+		const execute = (command: { input: object }) => create(command.input);
+		const moduleRef = await Test.createTestingModule({
+			controllers: [route.controller],
+			providers: [...services, { provide: CommandBus, useValue: { execute } }]
+		})
+			.useMocker(() => ({}))
+			.overrideGuard(TenantPermissionGuard)
+			.useValue(allow)
+			.overrideGuard(PermissionGuard)
+			.useValue(allow)
+			.compile();
+
+		app = moduleRef.createNestApplication({ logger: false });
+		await app.init();
+	});
+
+	afterAll(() => app?.close());
+
+	beforeEach(() => {
+		permissions = [route.add];
+		create.mockReset().mockImplementation(async (input: object) => input);
+		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
+		jest.spyOn(OrganizationBelongsToUserConstraint.prototype, 'validate').mockResolvedValue(true);
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: OTHER_ID } as never);
+		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) =>
+			permissions.includes(permission as PermissionsEnum)
+		);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const post = (id?: ID) => request(app.getHttpServer()).post(route.path).send(route.body(id));
+
+	it('refuses to change it for a caller who may only add records', async () => {
+		const response = await post(STORED_ID);
+
+		expect(response.status).toBe(403);
+		expect(response.body.message).toBe(
+			'The record exists already, and changing it takes the permission to edit it'
+		);
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('still adds a record for that caller, with no id or with one no row has', async () => {
+		const withoutId = await post();
+		const withNewId = await post(NEW_ID);
+
+		expect([withoutId.status, withNewId.status]).not.toContain(403);
+		expect(create).toHaveBeenCalledTimes(2);
+		expect(JSON.stringify(create.mock.calls[1][0])).toContain(NEW_ID);
+	});
+
+	it.each(route.edit)('still changes it for a caller who holds %s', async (permission) => {
+		permissions = [route.add, permission];
+
+		await post(STORED_ID);
+
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(create.mock.calls[0][0])).toContain(STORED_ID);
+	});
+});
