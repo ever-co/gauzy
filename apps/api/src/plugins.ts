@@ -87,6 +87,7 @@ import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
+import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
@@ -393,6 +394,11 @@ export const plugins = [
 	// registers). Loaded everywhere and switched per tenant: routes answer only for tenants whose
 	// FEATURE_BUSINESS_DOCUMENTS toggle is on, and owners keep their own numbering and statuses until then.
 	BusinessDocumentsPlugin,
+
+	// Time-off policies (the balance ledger, policy assignments and rules, accrual, counting in days and hours). Loaded
+	// on every installation; its FEATURE_TIME_OFF_POLICIES toggle is off by default, and until a tenant turns it on
+	// requests and balances are kept and counted by the core module alone.
+	TimeOffPoliciesPlugin,
 
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.

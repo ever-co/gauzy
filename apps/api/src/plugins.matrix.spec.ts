@@ -35,6 +35,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-email-provider-ses' &&
 		name !== '@gauzy/plugin-business-documents' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
+		name !== '@gauzy/plugin-time-off-policies' &&
 		name !== '@gauzy/plugin-organization-structure' &&
 		name !== '@gauzy/plugin-hr-lifecycle' &&
 		name !== '@gauzy/plugin-admin-console'
@@ -69,6 +70,7 @@ class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
 class BusinessDocumentsPlugin {}
 class InventoryValuationPlugin {}
+class TimeOffPoliciesPlugin {}
 class OrganizationStructurePlugin {}
 class HrLifecyclePlugin {}
 class AdminConsolePlugin {}
@@ -208,6 +210,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			}));
 			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
+			jest.doMock('@gauzy/plugin-time-off-policies', () => ({ TimeOffPoliciesPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-hr-lifecycle', () => ({ HrLifecyclePlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
@@ -644,6 +647,21 @@ describe('API plugin list: accounting', () => {
 			expect(off.includes(AccountingPlugin)).toBe(false);
 			expect(on.filter((plugin) => plugin === AccountingPlugin)).toHaveLength(1);
 			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: time-off policies', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === TimeOffPoliciesPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}

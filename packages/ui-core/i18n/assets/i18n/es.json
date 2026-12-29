@@ -6042,6 +6042,7 @@
 		"INTEGRATION_HUB": "Centro de integraciones",
 		"GLOBAL_SEARCH": "Búsqueda global",
 		"BUSINESS_DOCUMENTS": "Documentos comerciales",
+		"TIME-OFF_POLICIES": "Políticas de tiempo libre",
 		"ORGANIZATION_STRUCTURE": "Estructura organizativa",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "RR. HH. y ciclo de vida del empleado",
 		"HUBSTAFF_SYNC_RUNS": "Ejecuciones de sincronización de Hubstaff",
@@ -6231,6 +6232,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Series de numeración, flujo de documentos, conjuntos de cambios, recurrencia y ejecuciones masivas para documentos comerciales."
+		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldos con registro de movimientos, asignación de políticas, devengo, calendarios de festivos, medios días y horas."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Perfiles de empresa, árboles de grupos, valores predeterminados heredados y registros compartidos entre organizaciones."

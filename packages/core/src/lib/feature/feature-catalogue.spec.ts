@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 47 codes the programme introduces, each exactly once', () => {
+	it('is the 48 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-five module capabilities and twenty-two detail capabilities. The
+		// standing as a bare total: twenty-six module capabilities and twenty-two detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -168,12 +168,13 @@ describe('the commerce feature catalogue', () => {
 		// report builder module, all three off by default too. The forty-second to the forty-fifth are advanced
 		// access and its three areas (record rules, directories, privacy), all off. The forty-sixth is the
 		// Hubstaff sync runs module the Hubstaff plugin contributes, the twenty-fourth module capability, off by
-		// default too. The forty-seventh is the HR lifecycle module, the twenty-fifth module capability, off by
-		// default as well.
-		expect(MODULE_FEATURES).toHaveLength(25);
+		// default too. The forty-seventh is the HR lifecycle module, the twenty-fifth module capability, off by default
+		// as well. The forty-eighth is the time-off policies module, the twenty-sixth module capability, off by default
+		// as well.
+		expect(MODULE_FEATURES).toHaveLength(26);
 		expect(DETAIL_FEATURES).toHaveLength(22);
-		expect(COMMERCE_CATALOGUE).toHaveLength(47);
-		expect(new Set(catalogueCodes).size).toBe(47);
+		expect(COMMERCE_CATALOGUE).toHaveLength(48);
+		expect(new Set(catalogueCodes).size).toBe(48);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -300,6 +301,7 @@ describe('SeedCoreFeatures1791000000510', () => {
 		SHIPPED_CATALOGUE_CODES.forEach((code) => expect(catalogueCodes).toContain(code));
 		expect(laterCodes).toContain('FEATURE_BUSINESS_DOCUMENTS');
 		expect(laterCodes).toContain('FEATURE_ADMIN_CONSOLE');
+		expect(laterCodes).toContain('FEATURE_TIME_OFF_POLICIES');
 		expect(laterCodes).toContain('FEATURE_ORGANIZATION_STRUCTURE');
 		expect(laterCodes).toContain('FEATURE_HR_LIFECYCLE');
 		expect(laterCodes).toContain('FEATURE_REPORT_BUILDER');

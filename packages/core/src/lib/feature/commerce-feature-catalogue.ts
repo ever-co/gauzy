@@ -291,6 +291,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Time-off policies',
+		code: 'FEATURE_TIME_OFF_POLICIES',
+		description: 'Balances with a ledger, policy assignments, accrual, holiday calendars, half days and hours.',
+		image: null,
+		link: 'pages/time-off/settings',
+		status: 'info',
+		icon: 'calendar-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Organization structure',
 		code: 'FEATURE_ORGANIZATION_STRUCTURE',
 		description: 'Company profiles, group trees, inherited defaults and records shared across organizations.',
@@ -565,7 +575,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 47 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 48 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

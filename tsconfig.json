@@ -140,6 +140,7 @@
 			"@gauzy/plugin-promotion": ["./packages/plugins/promotion/src/index.ts"],
 			"@gauzy/plugin-returns": ["./packages/plugins/returns/src/index.ts"],
 			"@gauzy/plugin-search": ["./packages/plugins/search/src/index.ts"],
+			"@gauzy/plugin-time-off-policies": ["./packages/plugins/time-off-policies/src/index.ts"],
 			"@gauzy/plugin-organization-structure": ["./packages/plugins/organization-structure/src/index.ts"],
 			"@gauzy/plugin-hr-lifecycle": ["./packages/plugins/hr-lifecycle/src/index.ts"],
 			"@gauzy/plugin-admin-console": ["./packages/plugins/admin-console/src/index.ts"],

@@ -6040,6 +6040,7 @@
 		"INTEGRATION_HUB": "Integratiehub",
 		"GLOBAL_SEARCH": "Globaal zoeken",
 		"BUSINESS_DOCUMENTS": "Zakelijke documenten",
+		"TIME-OFF_POLICIES": "Verlofbeleid",
 		"ORGANIZATION_STRUCTURE": "Organisatiestructuur",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "HR en levenscyclus van medewerkers",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-synchronisaties",
@@ -6229,6 +6230,9 @@
 		},
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Nummerreeksen, documentstroom, wijzigingssets, herhaling en bulkuitvoeringen voor zakelijke documenten."
+		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldi met een mutatieoverzicht, toewijzing van beleid, opbouw, feestdagenkalenders, halve dagen en uren."
 		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Bedrijfsprofielen, groepsstructuren, overgenomen standaardwaarden en records die tussen organisaties worden gedeeld."

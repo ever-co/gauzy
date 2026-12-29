@@ -31,6 +31,7 @@
       `TIME_OFF_ASSIGNMENT_RULE` / `TIME_OFF_BLOCK_PERIOD`; `ApprovalPolicyTypesStringEnum.TIME_OFF_COMPENSATORY`; export
       from `index.ts`. Files: `packages/contracts/src/lib/{time-off.model.ts,time-off-policies.model.ts,rule.model.ts,approval-policy.model.ts}`,
       `packages/contracts/src/index.ts`. Test: `packages/contracts/src/lib/time-off-policies.model.spec.ts`, a type spec that compiles against sample payloads.
+      Done so far: `time-off-policies.model.ts` with its export and spec.
 - [ ] **T2**. Core columns on `time-off-policy.entity.ts`, `time-off-request.entity.ts`, `time-off-balance.entity.ts`,
       `official-holiday.entity.ts`; core migration `ExtendTimeOffForPolicies` (three dialects); `remaining` formula
       extended with `expired` and `encashed`. Files: `to/time-off-policy/time-off-policy.entity.ts`,
@@ -45,14 +46,14 @@
       `to/time-off-request/{time-off-request.service.ts,commands/handlers/time-off.status.handler.ts}`. Test:
       `to/time-off-balance/time-off-hooks.spec.ts`: every existing time-off spec passes with hooks unbound and with
       pass-through hooks bound; a hook error rolls the whole decision back.
-- [ ] **T4**. Plugin scaffold `packages/plugins/time-off-policies` (package, project, tsconfig, jest, eslint, path
+- [x] **T4**. Plugin scaffold `packages/plugins/time-off-policies` (package, project, tsconfig, jest, eslint, path
       mapping), `time-off-policies.plugin.ts`, `.features.ts` (`FEATURE_TIME_OFF_POLICIES`, default off),
       `.permissions.ts` (nine keys), `.settings.ts` (`timeOff.*`); registered in `apps/api/src/plugins.ts`. Files:
-      `packages/plugins/time-off-policies/{package.json,project.json,tsconfig.json,jest.config.ts,eslint.config.cjs,src/index.ts}`,
+      `packages/plugins/time-off-policies/{package.json,project.json,tsconfig.json,jest.config.ts,eslint.config.js,src/index.ts}`,
       `tp/{time-off-policies.plugin.ts,time-off-policies.module.ts,time-off-policies.features.ts,time-off-policies.permissions.ts,time-off-policies.settings.ts}`,
       `apps/api/src/plugins.ts`, `tsconfig.json`. Test: `tp/time-off-policies.plugin.spec.ts` plugin
       list spec; routes `404` with the feature off; no job or rule runs with it off.
-- [ ] **T5**. Migration `CreateTimeOffLedgerAndAccrualTables` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`) (ledger,
+- [x] **T5**. Migration `CreateTimeOffLedgerAndAccrualTables` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`) (ledger,
       assignments, rules, accrual lines) + entities and MikroORM repositories. Files:
       `tp/database/migrations/{1791000097100-CreateTimeOffLedgerAndAccrualTables.ts,index.ts}`,
       `tp/{ledger/time-off-ledger-entry.entity.ts,assignments/time-off-policy-assignment.entity.ts,assignments/time-off-assignment-rule.entity.ts,accrual/time-off-accrual-line.entity.ts}`
@@ -64,8 +65,9 @@
       Files: `tp/database/migrations/{1791000097110-CreateHolidayCalendarTables.ts,1791000097120-CreateTimeOffControlTables.ts,1791000097130-CreateTimeOffEncashmentAndCompensatoryTables.ts,1791000097140-CreateTimeOffCoverTables.ts}`,
       `tp/{holiday-calendars/holiday-calendar.entity.ts,holiday-calendars/holiday-calendar-day.entity.ts,holiday-calendars/holiday-calendar-assignment.entity.ts,block-periods/time-off-block-period.entity.ts,coverage/time-off-coverage-rule.entity.ts,encashment/time-off-encashment.entity.ts,compensatory/compensatory-claim.entity.ts,compensatory/compensatory-claim-day.entity.ts,cover/time-off-cover-proposal.entity.ts}`
       with their repositories. Test: `tp/database/time-off-policies-tables.migration.spec.ts`; `liveKey` uniqueness on three dialects.
-- [ ] **T7**. Permission, feature and setting contributions with `defaultFor` (plan §9 grants, including the four
-      `TIME_OFF_POLICY_*` keys for administrators); no seed migration. Files: `tp/time-off-policies.permissions.ts`,
+- [x] **T7**. Permission, feature and setting contributions with `defaultFor` (plan §9 grants). The platform grants the
+      four `TIME_OFF_POLICY_*` keys to administrators itself, so the plugin does not contribute them. Existing tenants
+      receive the feature row and the grants from `1791000097190` and `1791000097195`. Files: `tp/time-off-policies.permissions.ts`,
       `tp/time-off-policies.plugin.ts`. Test: `tp/time-off-policies.permissions.spec.ts`: grants per role from the
       contributions; `TIME_OFF_REQUEST_OWN` for employees; effective only with the feature on.
 - [ ] **T8**. Ports in `src/lib/ports/` with no-op defaults and bindings in `apps/api/src/plugin-composition.ts`
@@ -86,7 +88,7 @@
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T9**. Counting engine `src/lib/engine/` (calendar resolution per day, rest days, half holidays, portions,
+- [x] **T9**. Counting engine `src/lib/engine/` (calendar resolution per day, rest days, half holidays, portions,
       hours within working hours, period split by entitlement period) on core `working-days.ts`. Files:
       `tp/engine/{calendar-resolution.ts,day-count.ts,portions.ts,hours.ts,period-split.ts}`,
       `to/time-off-balance/working-days.ts` (used unchanged). Test: `tp/engine/day-count.spec.ts` golden cases

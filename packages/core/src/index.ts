@@ -129,6 +129,9 @@ export {
 	releaseLockConnectionSlot,
 	takeLockConnectionSlot
 } from './lib/database/lock-connection-slots';
+// Creates a tenant-scoped table with its indexes and foreign keys, for a plugin's migrations as well as core's.
+export { createCoreTableIfMissing } from './lib/database/core-table';
+export type { ICoreTableSpec } from './lib/database/core-table';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -301,6 +304,25 @@ export {
 	EmployeeAgentProfileService,
 	pickAgentProfileInput
 } from './lib/employee-agent-profile';
+// How the platform reads the days of a time-off request, its weekend and its official holidays, for a plugin that counts
+// days as the time-off balances do.
+export {
+	calendarDayOf,
+	calendarSpan,
+	DEFAULT_WEEKEND_DAYS,
+	holidayDaysWithin,
+	knownTimeZone,
+	workingDaysByYear,
+	yearsOf
+} from './lib/time-off-balance/working-days';
+export type {
+	CalendarBound,
+	CalendarDay,
+	ICalendarSpan,
+	ITimeOffHolidayDates,
+	IWorkingDaysOfYear,
+	IWorkingDaysOptions
+} from './lib/time-off-balance/working-days';
 export { AutomationTaskSyncCommand, TaskCreateCommand, TaskModule, TaskService, TaskUpdateCommand } from './lib/tasks';
 export { normalizeTaskKey, parseTaskReference, parseTaskReferences, TASK_REFERENCES_MAX } from './lib/tasks/task-reference';
 export { TaskLinkClosedEvent } from './lib/tasks/events/task-link-closed.event';
