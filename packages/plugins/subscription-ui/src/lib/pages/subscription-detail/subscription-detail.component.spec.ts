@@ -289,6 +289,20 @@ describe('SubscriptionDetailComponent', () => {
 		});
 	});
 
+	it('names the day of the subscription as it is now when a refused change is asked again', () => {
+		const { api, click, dialog, record, settle } = open();
+		api.cancel.mockReturnValueOnce(throwError(() => apiError(412, 'ENTITY_VERSION_CONFLICT')));
+		click('action-cancel');
+		expect(dialog.text()).toContain('(Jan 1, 2027)');
+		const now = { ...record, version: 8, currentPeriodEnd: '2027-02-01T12:00:00.000Z' };
+		api.subscription.mockReturnValue(of(now));
+		dialog.click('confirm');
+		settle();
+		expect(dialog.text()).toContain('(Feb 1, 2027)');
+		dialog.click('confirm');
+		expect(api.cancel).toHaveBeenLastCalledWith(now, { immediate: false, reason: '' });
+	});
+
 	describe('settles a period', () => {
 		const billings = [cycle(), cycle({ id: 'cycle-2', status: 'PAID' })];
 

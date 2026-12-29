@@ -19,6 +19,7 @@ import {
 } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
+import type { QuestionParams } from '../../common/questions';
 import { SubscriptionInactiveDirective } from './subscription-inactive.directive';
 import { SubscriptionProblemComponent } from './subscription-problem.component';
 
@@ -33,7 +34,7 @@ export interface IAnswer {
 export interface IQuestion<T> {
 	titleKey: string;
 	messageKey: string;
-	params?: Record<string, unknown>;
+	params?: QuestionParams;
 	confirmKey: string;
 	/** A change that cannot be taken back. */
 	danger?: boolean;
@@ -88,6 +89,10 @@ export class SubscriptionActionDialogComponent {
 	}
 	private asked!: IQuestion<unknown>;
 
+	protected readonly params = computed(() => {
+		const { params } = this.asked;
+		return typeof params === 'function' ? params() : params;
+	});
 	protected readonly choice = signal('');
 	protected readonly day = signal('');
 	protected readonly text = signal('');

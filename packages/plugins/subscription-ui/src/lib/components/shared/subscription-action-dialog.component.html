@@ -7,10 +7,10 @@
 		data-test="action-dialog"
 	>
 		<nb-card-header>
-			<h5 id="subscription-action-title">{{ question.titleKey | translate: question.params }}</h5>
+			<h5 id="subscription-action-title">{{ question.titleKey | translate: params() }}</h5>
 		</nb-card-header>
 		<nb-card-body>
-			<p data-test="message">{{ question.messageKey | translate: question.params }}</p>
+			<p data-test="message">{{ question.messageKey | translate: params() }}</p>
 			@if (question.choice; as asked) {
 				<nb-radio-group
 					class="choices"
@@ -22,7 +22,7 @@
 				>
 					@for (option of asked.options; track option.value) {
 						<nb-radio [value]="option.value" [attr.data-test]="'choice-' + option.value">{{
-							option.labelKey | translate: question.params
+							option.labelKey | translate: params()
 						}}</nb-radio>
 					}
 				</nb-radio-group>
