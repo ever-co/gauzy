@@ -2010,7 +2010,7 @@ export class AuthService extends SocialAuthService {
 					where: { id: user.id },
 					relations: { role: true }
 				});
-				user = (await this.mikroOrmUserRepository.findOne(where, mikroOptions)) as User;
+				user = this.serialize((await this.mikroOrmUserRepository.findOne(where, mikroOptions)) as User);
 				break;
 			}
 			case MultiORMEnum.TypeORM: {
