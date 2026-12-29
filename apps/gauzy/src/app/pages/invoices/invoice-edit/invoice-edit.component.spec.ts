@@ -215,6 +215,35 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(router.navigate).not.toHaveBeenCalled();
 	});
 
+	it('is busy until the edit is stored, so a second click stores nothing more', async () => {
+		const { page, dialog, dialogs, invoices } = openPage();
+		let store: () => void;
+		invoices.updateWithItems.mockImplementationOnce(() => new Promise<void>((resolve) => (store = resolve)));
+
+		const sending = page.sendViaEmail();
+		await settle();
+		expect(page.loading).toBe(true);
+		await page.sendViaEmail();
+
+		store();
+		await settle();
+		expect(page.loading).toBe(false);
+		dialog.cancel();
+		await sending;
+
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(1);
+		expect(dialogs.open).toHaveBeenCalledTimes(1);
+	});
+
+	it('can be used again when the edit cannot be stored', async () => {
+		const { page, invoices } = openPage();
+		invoices.updateWithItems.mockRejectedValueOnce(new Error('The invoice was not saved'));
+
+		await page.sendViaEmail();
+
+		expect(page.loading).toBe(false);
+	});
+
 	it('stores a renumbered invoice again after its dialog was cancelled', async () => {
 		const { page, dialog, dialogs, invoices, toastr } = openPage();
 		page.form.patchValue({ invoiceNumber: 8 });

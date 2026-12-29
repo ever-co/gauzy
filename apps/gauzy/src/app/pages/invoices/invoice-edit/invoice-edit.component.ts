@@ -682,7 +682,20 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		}
 	}
 
+	/** The page is busy until the edit is saved: a second click would save it twice, and later typing would be lost. */
 	async sendViaEmail() {
+		if (this.loading) {
+			return;
+		}
+		this.loading = true;
+		try {
+			await this.saveAndEmail();
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	private async saveAndEmail(): Promise<void> {
 		const { status } = await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
@@ -781,6 +794,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				return;
 			}
 			this.showSaved();
+			this.loading = false;
 
 			const result = await firstValueFrom(
 				this.dialogService.open(InvoiceEmailMutationComponent, {
