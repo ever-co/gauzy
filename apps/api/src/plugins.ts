@@ -90,6 +90,7 @@ import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
 import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
+import { PayrollPlugin } from '@gauzy/plugin-payroll';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
 import { AttendancePlugin } from '@gauzy/plugin-attendance';
 import { ShiftsPlugin } from '@gauzy/plugin-shifts';
@@ -409,6 +410,11 @@ export const plugins = [
 	// HR and employee lifecycle (branches, HR profiles, personal data, groups, approvers, skills). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_HR_LIFECYCLE toggle is on, off by default.
 	HrLifecyclePlugin,
+
+	// Payroll (its feature toggle, permissions and organization settings). Loaded on every installation; its pages
+	// appear only for tenants whose FEATURE_PAYROLL toggle is on, off by default. The core payroll run register has
+	// no toggle and stays as it is.
+	PayrollPlugin,
 	// Administration console (operator and tenant administrator pages). Loaded on every installation; its routes
 	// answer only tenants whose FEATURE_ADMIN_CONSOLE toggle is on, which is off by default.
 	AdminConsolePlugin,

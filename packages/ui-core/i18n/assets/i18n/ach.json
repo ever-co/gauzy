@@ -5523,6 +5523,165 @@
 		"PROJECT": "crwdns9772:0crwdne9772:0",
 		"TAGS": "crwdns9774:0crwdne9774:0"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Payroll",
+			"RUNS": "Pay runs"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Paid out in {{ currency }}",
+			"ERROR": "The totals paid could not be loaded."
+		},
+		"RUNS": {
+			"NEW": "New pay run",
+			"EMPTY": "There are no pay runs yet. A pay run holds what each employee earns and is deducted in one period."
+		},
+		"RUN": {
+			"BACK": "Back to pay runs",
+			"TITLE": "Pay run",
+			"NEW_HINT": "Set the period and the pay date first. The lines of each employee come next.",
+			"EDIT_DETAILS": "Edit details",
+			"PER_EMPLOYEE": "Per employee",
+			"NAMES_MISSING": "The names of the employees could not be loaded. Your role may not be allowed to see them."
+		},
+		"UNKNOWN_EMPLOYEE": "Name not available",
+		"FIELDS": {
+			"PERIOD": "Period",
+			"PERIOD_START": "Period start",
+			"PERIOD_END": "Period end",
+			"PAY_DATE": "Pay date",
+			"FREQUENCY": "Frequency",
+			"STATUS": "Status",
+			"CURRENCY": "Currency",
+			"NOTES": "Notes",
+			"APPROVED_AT": "Approved on",
+			"PAID_AT": "Marked as paid on",
+			"GROSS": "Gross pay",
+			"DEDUCTIONS": "Deductions",
+			"NET": "Net pay",
+			"NET_PAID": "Net paid",
+			"RUN_COUNT": "Paid runs",
+			"EMPLOYEE_COUNT": "Employees paid",
+			"EMPLOYEE": "Employee",
+			"TYPE": "Type",
+			"CATEGORY": "Counts as",
+			"QUANTITY": "Quantity",
+			"UNIT_PRICE": "Rate per unit",
+			"AMOUNT": "Amount",
+			"DESCRIPTION": "Description",
+			"TAXABLE": "Taxable"
+		},
+		"STATUS": {
+			"DRAFT": "Draft",
+			"PENDING_APPROVAL": "Waiting for approval",
+			"APPROVED": "Approved",
+			"PROCESSING": "Being paid",
+			"PAID": "Paid",
+			"CANCELLED": "Canceled"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Weekly",
+			"BI_WEEKLY": "Every two weeks",
+			"SEMI_MONTHLY": "Twice a month",
+			"MONTHLY": "Monthly",
+			"QUARTERLY": "Quarterly",
+			"ANNUALLY": "Annually"
+		},
+		"CATEGORY": {
+			"EARNING": "Earning",
+			"DEDUCTION": "Deduction"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Basic salary",
+			"ALLOWANCE": "Allowance",
+			"BONUS": "Bonus",
+			"COMMISSION": "Commission",
+			"OVERTIME": "Overtime",
+			"OTHER_ADDITION": "Other earning",
+			"TAX_DEDUCTION": "Tax",
+			"SOCIAL_SECURITY": "Social security",
+			"HEALTH_INSURANCE": "Health insurance",
+			"LOAN_DEDUCTION": "Loan repayment",
+			"ADVANCE_DEDUCTION": "Salary advance",
+			"LEAVE_DEDUCTION": "Unpaid leave",
+			"OTHER_DEDUCTION": "Other deduction"
+		},
+		"LINES": {
+			"TITLE": "Lines",
+			"ADD": "Add line",
+			"EDIT": "Edit line",
+			"EARNINGS": "Earnings",
+			"DEDUCTIONS": "Deductions",
+			"EMPTY": "This pay run has no lines.",
+			"EMPTY_DRAFT": "No lines yet. Add what each employee earns and what is deducted.",
+			"SAVED_NEXT": "The line was added. You can enter the next one.",
+			"SAVE_AND_ADD": "Save and add another",
+			"NOT_TAXABLE": "Not taxable"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Submit for approval",
+			"APPROVE": "Approve",
+			"PROCESS": "Mark as paid",
+			"CANCEL": "Cancel pay run",
+			"REMOVE": "Remove",
+			"SAVE": "Save",
+			"CREATE": "Create pay run",
+			"DISMISS": "Back"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Submit this pay run for approval? Its lines can no longer be changed after that. Net total: {{ net }}.",
+			"SUBMIT_EMPTY": "This pay run has no lines, so nobody would be paid. Lines cannot be added after it is submitted. Submit it anyway?",
+			"APPROVE": "Approve this pay run? Net total: {{ net }}.",
+			"PROCESS": "Mark this pay run as paid? This only records the payment of {{ net }}: no money is sent. It cannot be undone.",
+			"CANCEL": "Cancel this pay run? It cannot be reopened.",
+			"REMOVE_LINE": "Remove this line of {{ amount }} from the pay run?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "This pay run waits for approval. Its lines can no longer be changed.",
+			"APPROVED": "This pay run is approved. Mark it as paid once the employees have their money.",
+			"PROCESSING": "The payment of this pay run is under way. Mark it as paid once the employees have their money.",
+			"CANCELLED": "This pay run was canceled. It does not count toward the totals paid."
+		},
+		"TOAST": {
+			"CREATED": "Pay run created",
+			"SAVED": "Pay run saved",
+			"LINE_SAVED": "Line saved",
+			"LINE_REMOVED": "Line removed",
+			"SUBMIT": "Pay run submitted for approval",
+			"APPROVE": "Pay run approved",
+			"PROCESS": "Pay run marked as paid",
+			"CANCEL": "Pay run canceled"
+		},
+		"FILTERS": {
+			"ALL": "All",
+			"STARTS_FROM": "Period starts from",
+			"STARTS_UNTIL": "Period starts until",
+			"NO_MATCH": "Nothing matches these filters",
+			"CLEAR": "Clear filters"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} of {{ total }}",
+			"PREVIOUS": "Previous page",
+			"NEXT": "Next page"
+		},
+		"STATE": {
+			"NOT_FOUND": "This pay run does not exist in the selected organization.",
+			"FORBIDDEN": "You do not have permission to view this page.",
+			"ERROR": "This page could not be loaded.",
+			"RETRY": "Try again"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "You do not have permission to do this.",
+			"ACTION": "This could not be saved."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Fill in this field.",
+			"END_BEFORE_START": "The period cannot end before it starts.",
+			"PAY_BEFORE_START": "The pay date cannot be before the period starts.",
+			"QUANTITY": "Enter a number with up to four decimals, without a thousands separator, such as 7.5.",
+			"AMOUNT": "Enter an amount with up to two decimals, without a minus sign or a thousands separator, such as 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "crwdns2639:0crwdne2639:0",
 		"SELECT_A_DATE": "crwdns2641:0crwdne2641:0",
@@ -5807,6 +5966,7 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": "HR and employee lifecycle",
 		"ATTENDANCE": "Attendance",
 		"SHIFTS": "Shifts",
+		"PAYROLL": "Payroll",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
@@ -6010,6 +6170,9 @@
 		},
 		"SHIFTS": {
 			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Shift templates and patterns, the roster, open shifts and trades, working-time rules and demand."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Pay runs with earnings and deductions per employee, their approval and the totals paid per currency."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff imports that run in the background, with options per connection, progress, issues and a preview."

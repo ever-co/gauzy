@@ -1467,6 +1467,30 @@
       "source": "router"
     },
     {
+      "path": "/pages/payroll",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs/:id",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs/new",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/playground",
       "file": "packages/plugins/ai-chat-react-ui/src/lib/playground.routes.ts",
       "source": "manual",

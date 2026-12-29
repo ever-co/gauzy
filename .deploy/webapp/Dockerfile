@@ -146,6 +146,7 @@ COPY --chown=node:node packages/plugins/task-automations-ui/package.json ./packa
 COPY --chown=node:node packages/plugins/returns-ui/package.json ./packages/plugins/returns-ui/
 COPY --chown=node:node packages/plugins/task-views-ui/package.json ./packages/plugins/task-views-ui/
 COPY --chown=node:node packages/plugins/tax-ui/package.json ./packages/plugins/tax-ui/
+COPY --chown=node:node packages/plugins/payroll-ui/package.json ./packages/plugins/payroll-ui/
 COPY --chown=node:node packages/ui-core/package.json ./packages/ui-core/
 COPY --chown=node:node packages/ui-config/package.json ./packages/ui-config/
 COPY --chown=node:node packages/ui-auth/package.json ./packages/ui-auth/

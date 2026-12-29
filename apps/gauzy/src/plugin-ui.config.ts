@@ -13,6 +13,7 @@ import { TaskViewsUiPlugin } from '@gauzy/plugin-task-views-ui';
 import { ReturnsUiPlugin } from '@gauzy/plugin-returns-ui';
 import { PurchasingUiPlugin } from '@gauzy/plugin-purchasing-ui';
 import { TaxUiPlugin } from '@gauzy/plugin-tax-ui';
+import { PayrollUiPlugin } from '@gauzy/plugin-payroll-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -125,6 +126,10 @@ export const uiPluginConfig: PluginUiConfig = {
 		// Settings > Tax categories, Tax rates, Tax regimes and Tax test bench. The entries and the pages show only with
 		// FEATURE_TAX on, each with the permission to view what it lists.
 		TaxUiPlugin,
+
+		// Payroll pages (/pages/payroll): pay runs with their lines, approval and totals. The menu group and the route
+		// appear only where FEATURE_PAYROLL is on for the organization, and only to roles that may view payroll.
+		PayrollUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

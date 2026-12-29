@@ -5752,6 +5752,165 @@
 		"PROJECT": "Projekt",
 		"TAGS": "Tagi"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Płace",
+			"RUNS": "Listy płac"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Wypłacono w {{ currency }}",
+			"ERROR": "Nie udało się wczytać wypłaconych sum."
+		},
+		"RUNS": {
+			"NEW": "Nowa lista płac",
+			"EMPTY": "Nie ma jeszcze list płac. Lista płac zawiera składniki i potrącenia każdego pracownika w jednym okresie."
+		},
+		"RUN": {
+			"BACK": "Wróć do list płac",
+			"TITLE": "Lista płac",
+			"NEW_HINT": "Najpierw należy ustawić okres i datę wypłaty. Potem dodaje się pozycje pracowników.",
+			"EDIT_DETAILS": "Edytuj dane",
+			"PER_EMPLOYEE": "Według pracowników",
+			"NAMES_MISSING": "Nie udało się wczytać nazwisk pracowników. Być może Twoja rola nie pozwala ich zobaczyć."
+		},
+		"UNKNOWN_EMPLOYEE": "Nazwisko niedostępne",
+		"FIELDS": {
+			"PERIOD": "Okres",
+			"PERIOD_START": "Początek okresu",
+			"PERIOD_END": "Koniec okresu",
+			"PAY_DATE": "Data wypłaty",
+			"FREQUENCY": "Częstotliwość",
+			"STATUS": "Status",
+			"CURRENCY": "Waluta",
+			"NOTES": "Uwagi",
+			"APPROVED_AT": "Zatwierdzono",
+			"PAID_AT": "Oznaczono jako wypłaconą",
+			"GROSS": "Brutto",
+			"DEDUCTIONS": "Potrącenia",
+			"NET": "Netto",
+			"NET_PAID": "Netto wypłacone",
+			"RUN_COUNT": "Wypłacone listy",
+			"EMPLOYEE_COUNT": "Opłaceni pracownicy",
+			"EMPLOYEE": "Pracownik",
+			"TYPE": "Rodzaj",
+			"CATEGORY": "Liczy się jako",
+			"QUANTITY": "Ilość",
+			"UNIT_PRICE": "Stawka za jednostkę",
+			"AMOUNT": "Kwota",
+			"DESCRIPTION": "Opis",
+			"TAXABLE": "Podlega opodatkowaniu"
+		},
+		"STATUS": {
+			"DRAFT": "Wersja robocza",
+			"PENDING_APPROVAL": "Czeka na zatwierdzenie",
+			"APPROVED": "Zatwierdzona",
+			"PROCESSING": "W trakcie wypłaty",
+			"PAID": "Wypłacona",
+			"CANCELLED": "Anulowana"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Co tydzień",
+			"BI_WEEKLY": "Co dwa tygodnie",
+			"SEMI_MONTHLY": "Dwa razy w miesiącu",
+			"MONTHLY": "Co miesiąc",
+			"QUARTERLY": "Co kwartał",
+			"ANNUALLY": "Co rok"
+		},
+		"CATEGORY": {
+			"EARNING": "Składnik płacy",
+			"DEDUCTION": "Potrącenie"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Wynagrodzenie zasadnicze",
+			"ALLOWANCE": "Dodatek",
+			"BONUS": "Premia",
+			"COMMISSION": "Prowizja",
+			"OVERTIME": "Nadgodziny",
+			"OTHER_ADDITION": "Inny składnik",
+			"TAX_DEDUCTION": "Podatek",
+			"SOCIAL_SECURITY": "Ubezpieczenie społeczne",
+			"HEALTH_INSURANCE": "Ubezpieczenie zdrowotne",
+			"LOAN_DEDUCTION": "Spłata pożyczki",
+			"ADVANCE_DEDUCTION": "Zaliczka na wynagrodzenie",
+			"LEAVE_DEDUCTION": "Urlop bezpłatny",
+			"OTHER_DEDUCTION": "Inne potrącenie"
+		},
+		"LINES": {
+			"TITLE": "Pozycje",
+			"ADD": "Dodaj pozycję",
+			"EDIT": "Edytuj pozycję",
+			"EARNINGS": "Składniki płacy",
+			"DEDUCTIONS": "Potrącenia",
+			"EMPTY": "Ta lista płac nie ma pozycji.",
+			"EMPTY_DRAFT": "Nie ma jeszcze pozycji. Należy dodać składniki i potrącenia każdego pracownika.",
+			"SAVED_NEXT": "Pozycja została dodana. Można wpisać następną.",
+			"SAVE_AND_ADD": "Zapisz i dodaj kolejną",
+			"NOT_TAXABLE": "Bez podatku"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Przekaż do zatwierdzenia",
+			"APPROVE": "Zatwierdź",
+			"PROCESS": "Oznacz jako wypłaconą",
+			"CANCEL": "Anuluj listę płac",
+			"REMOVE": "Usuń",
+			"SAVE": "Zapisz",
+			"CREATE": "Utwórz listę płac",
+			"DISMISS": "Wstecz"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Przekazać tę listę płac do zatwierdzenia? Potem nie będzie można zmienić jej pozycji. Suma netto: {{ net }}.",
+			"SUBMIT_EMPTY": "Ta lista płac nie ma pozycji, więc nikt nie otrzymałby wypłaty. Po przekazaniu nie można dodać pozycji. Przekazać mimo to?",
+			"APPROVE": "Zatwierdzić tę listę płac? Suma netto: {{ net }}.",
+			"PROCESS": "Oznaczyć tę listę płac jako wypłaconą? Wypłata {{ net }} zostanie tylko odnotowana: żadne pieniądze nie są wysyłane. Tego nie można cofnąć.",
+			"CANCEL": "Anulować tę listę płac? Nie można jej ponownie otworzyć.",
+			"REMOVE_LINE": "Usunąć tę pozycję na kwotę {{ amount }} z listy płac?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Ta lista płac czeka na zatwierdzenie. Jej pozycji nie można już zmienić.",
+			"APPROVED": "Ta lista płac jest zatwierdzona. Po otrzymaniu pieniędzy przez pracowników należy oznaczyć ją jako wypłaconą.",
+			"PROCESSING": "Wypłata z tej listy płac jest w toku. Po otrzymaniu pieniędzy przez pracowników należy oznaczyć ją jako wypłaconą.",
+			"CANCELLED": "Ta lista płac została anulowana. Nie wlicza się do wypłaconych sum."
+		},
+		"TOAST": {
+			"CREATED": "Lista płac utworzona",
+			"SAVED": "Lista płac zapisana",
+			"LINE_SAVED": "Pozycja zapisana",
+			"LINE_REMOVED": "Pozycja usunięta",
+			"SUBMIT": "Lista płac przekazana do zatwierdzenia",
+			"APPROVE": "Lista płac zatwierdzona",
+			"PROCESS": "Lista płac oznaczona jako wypłacona",
+			"CANCEL": "Lista płac anulowana"
+		},
+		"FILTERS": {
+			"ALL": "Wszystkie",
+			"STARTS_FROM": "Okres zaczyna się od",
+			"STARTS_UNTIL": "Okres zaczyna się do",
+			"NO_MATCH": "Nic nie pasuje do tych filtrów",
+			"CLEAR": "Wyczyść filtry"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} z {{ total }}",
+			"PREVIOUS": "Poprzednia strona",
+			"NEXT": "Następna strona"
+		},
+		"STATE": {
+			"NOT_FOUND": "Ta lista płac nie istnieje w wybranej organizacji.",
+			"FORBIDDEN": "Nie masz uprawnień do wyświetlenia tej strony.",
+			"ERROR": "Nie udało się wczytać tej strony.",
+			"RETRY": "Spróbuj ponownie"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Nie masz do tego uprawnień.",
+			"ACTION": "Nie udało się tego zapisać."
+		},
+		"VALIDATION": {
+			"REQUIRED": "To pole jest wymagane.",
+			"END_BEFORE_START": "Okres nie może skończyć się przed swoim początkiem.",
+			"PAY_BEFORE_START": "Data wypłaty nie może być wcześniejsza niż początek okresu.",
+			"QUANTITY": "Należy wpisać liczbę z najwyżej czterema miejscami po przecinku, bez separatora tysięcy, na przykład 7.5.",
+			"AMOUNT": "Należy wpisać kwotę z najwyżej dwoma miejscami po przecinku, bez znaku minus i separatora tysięcy, na przykład 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Pracownik",
 		"SELECT_A_DATE": "Data",
@@ -6044,6 +6203,7 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Kadry i cykl życia pracownika",
 		"ATTENDANCE": "Obecność",
 		"SHIFTS": "Zmiany",
+		"PAYROLL": "Płace",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
@@ -6247,6 +6407,9 @@
 		},
 		"SHIFTS": {
 			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Szablony i cykle zmian, grafik, wolne zmiany i zamiany, zasady czasu pracy i zapotrzebowanie."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Listy płac ze składnikami i potrąceniami każdego pracownika, ich zatwierdzanie i sumy wypłacone w każdej walucie."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importy z Hubstaff działające w tle, z opcjami dla każdego połączenia, postępem, problemami i podglądem."

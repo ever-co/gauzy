@@ -40,6 +40,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-hr-lifecycle' &&
 		name !== '@gauzy/plugin-attendance' &&
 		name !== '@gauzy/plugin-shifts' &&
+		name !== '@gauzy/plugin-payroll' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -75,6 +76,7 @@ class InventoryValuationPlugin {}
 class TimeOffPoliciesPlugin {}
 class OrganizationStructurePlugin {}
 class HrLifecyclePlugin {}
+class PayrollPlugin {}
 class AdminConsolePlugin {}
 class AttendancePlugin {}
 class ShiftsPlugin {}
@@ -217,6 +219,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			jest.doMock('@gauzy/plugin-time-off-policies', () => ({ TimeOffPoliciesPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-hr-lifecycle', () => ({ HrLifecyclePlugin }));
+			jest.doMock('@gauzy/plugin-payroll', () => ({ PayrollPlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
 			jest.doMock('@gauzy/plugin-attendance', () => ({ AttendancePlugin }));
 			jest.doMock('@gauzy/plugin-shifts', () => ({ ShiftsPlugin }));
@@ -698,6 +701,21 @@ describe('API plugin list: HR lifecycle', () => {
 		try {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === HrLifecyclePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: payroll', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === PayrollPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}

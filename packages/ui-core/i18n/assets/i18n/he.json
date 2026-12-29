@@ -5777,6 +5777,165 @@
 		"PROJECT": "פרויקטים",
 		"TAGS": "Tags"
 	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "שכר",
+			"RUNS": "הרצות שכר"
+		},
+		"STATISTICS": {
+			"PAID_IN": "שולם ב-{{ currency }}",
+			"ERROR": "לא ניתן היה לטעון את הסכומים ששולמו."
+		},
+		"RUNS": {
+			"NEW": "הרצת שכר חדשה",
+			"EMPTY": "עדיין אין הרצות שכר. הרצת שכר מרכזת את התשלומים והניכויים של כל עובד בתקופה אחת."
+		},
+		"RUN": {
+			"BACK": "חזרה להרצות השכר",
+			"TITLE": "הרצת שכר",
+			"NEW_HINT": "תחילה קובעים את התקופה ואת תאריך התשלום. אחר כך מוסיפים את השורות של כל עובד.",
+			"EDIT_DETAILS": "עריכת הפרטים",
+			"PER_EMPLOYEE": "לפי עובד",
+			"NAMES_MISSING": "לא ניתן היה לטעון את שמות העובדים. ייתכן שהתפקיד שלך אינו מאפשר לראות אותם."
+		},
+		"UNKNOWN_EMPLOYEE": "השם אינו זמין",
+		"FIELDS": {
+			"PERIOD": "תקופה",
+			"PERIOD_START": "תחילת התקופה",
+			"PERIOD_END": "סוף התקופה",
+			"PAY_DATE": "תאריך תשלום",
+			"FREQUENCY": "תדירות",
+			"STATUS": "סטטוס",
+			"CURRENCY": "מטבע",
+			"NOTES": "הערות",
+			"APPROVED_AT": "אושרה בתאריך",
+			"PAID_AT": "סומנה כשולמה בתאריך",
+			"GROSS": "ברוטו",
+			"DEDUCTIONS": "ניכויים",
+			"NET": "נטו",
+			"NET_PAID": "נטו ששולם",
+			"RUN_COUNT": "הרצות ששולמו",
+			"EMPLOYEE_COUNT": "עובדים ששולם להם",
+			"EMPLOYEE": "עובד",
+			"TYPE": "סוג",
+			"CATEGORY": "נחשב כ",
+			"QUANTITY": "כמות",
+			"UNIT_PRICE": "תעריף ליחידה",
+			"AMOUNT": "סכום",
+			"DESCRIPTION": "תיאור",
+			"TAXABLE": "חייב במס"
+		},
+		"STATUS": {
+			"DRAFT": "טיוטה",
+			"PENDING_APPROVAL": "ממתין לאישור",
+			"APPROVED": "אושרה",
+			"PROCESSING": "בתהליך תשלום",
+			"PAID": "שולמה",
+			"CANCELLED": "בוטלה"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "שבועי",
+			"BI_WEEKLY": "כל שבועיים",
+			"SEMI_MONTHLY": "פעמיים בחודש",
+			"MONTHLY": "חודשי",
+			"QUARTERLY": "רבעוני",
+			"ANNUALLY": "שנתי"
+		},
+		"CATEGORY": {
+			"EARNING": "תשלום",
+			"DEDUCTION": "ניכוי"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "שכר בסיס",
+			"ALLOWANCE": "תוספת",
+			"BONUS": "בונוס",
+			"COMMISSION": "עמלה",
+			"OVERTIME": "שעות נוספות",
+			"OTHER_ADDITION": "תשלום אחר",
+			"TAX_DEDUCTION": "מס",
+			"SOCIAL_SECURITY": "ביטוח לאומי",
+			"HEALTH_INSURANCE": "ביטוח בריאות",
+			"LOAN_DEDUCTION": "החזר הלוואה",
+			"ADVANCE_DEDUCTION": "מקדמת שכר",
+			"LEAVE_DEDUCTION": "חופשה ללא תשלום",
+			"OTHER_DEDUCTION": "ניכוי אחר"
+		},
+		"LINES": {
+			"TITLE": "שורות",
+			"ADD": "הוספת שורה",
+			"EDIT": "עריכת שורה",
+			"EARNINGS": "תשלומים",
+			"DEDUCTIONS": "ניכויים",
+			"EMPTY": "אין שורות בהרצת השכר הזו.",
+			"EMPTY_DRAFT": "עדיין אין שורות. יש להוסיף את התשלומים והניכויים של כל עובד.",
+			"SAVED_NEXT": "השורה נוספה. אפשר להזין את הבאה.",
+			"SAVE_AND_ADD": "שמירה והוספת שורה נוספת",
+			"NOT_TAXABLE": "פטור ממס"
+		},
+		"ACTIONS": {
+			"SUBMIT": "שליחה לאישור",
+			"APPROVE": "אישור",
+			"PROCESS": "סימון כשולמה",
+			"CANCEL": "ביטול הרצת השכר",
+			"REMOVE": "הסרה",
+			"SAVE": "שמירה",
+			"CREATE": "יצירת הרצת שכר",
+			"DISMISS": "חזרה"
+		},
+		"CONFIRM": {
+			"SUBMIT": "לשלוח את הרצת השכר לאישור? לאחר מכן לא ניתן יהיה לשנות את השורות שלה. סך הכול נטו: {{ net }}.",
+			"SUBMIT_EMPTY": "אין שורות בהרצת השכר הזו, ולכן אף אחד לא יקבל תשלום. לאחר השליחה לא ניתן להוסיף שורות. לשלוח בכל זאת?",
+			"APPROVE": "לאשר את הרצת השכר? סך הכול נטו: {{ net }}.",
+			"PROCESS": "לסמן את הרצת השכר כשולמה? התשלום של {{ net }} רק נרשם: לא נשלח כסף. לא ניתן לבטל פעולה זו.",
+			"CANCEL": "לבטל את הרצת השכר? לא ניתן לפתוח אותה מחדש.",
+			"REMOVE_LINE": "להסיר את השורה הזו בסך {{ amount }} מהרצת השכר?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "הרצת השכר ממתינה לאישור. לא ניתן עוד לשנות את השורות שלה.",
+			"APPROVED": "הרצת השכר אושרה. יש לסמן אותה כשולמה לאחר שהעובדים קיבלו את כספם.",
+			"PROCESSING": "התשלום של הרצת השכר מתבצע. יש לסמן אותה כשולמה לאחר שהעובדים קיבלו את כספם.",
+			"CANCELLED": "הרצת השכר בוטלה. היא אינה נכללת בסכומים ששולמו."
+		},
+		"TOAST": {
+			"CREATED": "הרצת השכר נוצרה",
+			"SAVED": "הרצת השכר נשמרה",
+			"LINE_SAVED": "השורה נשמרה",
+			"LINE_REMOVED": "השורה הוסרה",
+			"SUBMIT": "הרצת השכר נשלחה לאישור",
+			"APPROVE": "הרצת השכר אושרה",
+			"PROCESS": "הרצת השכר סומנה כשולמה",
+			"CANCEL": "הרצת השכר בוטלה"
+		},
+		"FILTERS": {
+			"ALL": "הכול",
+			"STARTS_FROM": "תחילת התקופה מתאריך",
+			"STARTS_UNTIL": "תחילת התקופה עד תאריך",
+			"NO_MATCH": "שום דבר לא תואם למסננים האלה",
+			"CLEAR": "ניקוי המסננים"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} מתוך {{ total }}",
+			"PREVIOUS": "הדף הקודם",
+			"NEXT": "הדף הבא"
+		},
+		"STATE": {
+			"NOT_FOUND": "הרצת השכר הזו אינה קיימת בארגון שנבחר.",
+			"FORBIDDEN": "אין לך הרשאה לצפות בדף הזה.",
+			"ERROR": "לא ניתן היה לטעון את הדף הזה.",
+			"RETRY": "ניסיון נוסף"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "אין לך הרשאה לפעולה הזאת.",
+			"ACTION": "לא ניתן היה לשמור."
+		},
+		"VALIDATION": {
+			"REQUIRED": "יש למלא שדה זה.",
+			"END_BEFORE_START": "התקופה לא יכולה להסתיים לפני שהתחילה.",
+			"PAY_BEFORE_START": "תאריך התשלום לא יכול להיות לפני תחילת התקופה.",
+			"QUANTITY": "יש להזין מספר עם עד ארבע ספרות אחרי הנקודה, ללא מפריד אלפים, למשל 7.5.",
+			"AMOUNT": "יש להזין סכום עם עד שתי ספרות אחרי הנקודה, ללא סימן מינוס וללא מפריד אלפים, למשל 1234.50."
+		}
+	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Employee",
 		"SELECT_A_DATE": "Date",
@@ -6063,6 +6222,7 @@
 		"HR_AND_EMPLOYEE_LIFECYCLE": "משאבי אנוש ומחזור חיי העובד",
 		"ATTENDANCE": "נוכחות",
 		"SHIFTS": "משמרות",
+		"PAYROLL": "שכר",
 		"HUBSTAFF_SYNC_RUNS": "הרצות סנכרון של Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "בקרת גישה מתקדמת",
 		"MULTI-CURRENCY_PRICING": "תמחור בריבוי מטבעות",
@@ -6266,6 +6426,9 @@
 		},
 		"SHIFTS": {
 			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "תבניות ודפוסי משמרות, סידור העבודה, משמרות פתוחות והחלפות, כללי זמן עבודה וביקוש."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "הרצות שכר עם תשלומים וניכויים לכל עובד, אישורן והסכומים ששולמו לפי מטבע."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "ייבוא מ-Hubstaff שרץ ברקע, עם אפשרויות לכל חיבור, התקדמות, בעיות ותצוגה מקדימה."
