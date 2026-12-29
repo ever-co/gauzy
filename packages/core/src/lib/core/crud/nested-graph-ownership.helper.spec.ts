@@ -173,6 +173,94 @@ describe('assertGraphNotForeign (GHSA-jh6m-9fxr-rx3c)', () => {
 		return { ownParent, foreignParent, ownChild, foreignChild };
 	};
 
+	describe('assertMayChangeNamedChildren, for a create whose lists are saved along with it', () => {
+		const EDIT = PermissionsEnum.ORG_TASK_EDIT;
+		const NEW_ROW = 'no-row-has-this-id';
+		let permissions: PermissionsEnum[];
+
+		beforeEach(() => {
+			permissions = [PermissionsEnum.ORG_TASK_ADD];
+			jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user' } as never);
+			jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) =>
+				permissions.includes(permission as PermissionsEnum)
+			);
+		});
+
+		afterEach(() => jest.restoreAllMocks());
+
+		const checkLists = (payload: unknown) => {
+			const service = Object.assign(Object.create(TenantAwareCrudService.prototype), {
+				typeOrmRepository: parents
+			});
+			return service.assertMayChangeNamedChildren(payload, [EDIT]) as Promise<void>;
+		};
+
+		it('saving such a payload moves the stored child to the new parent', async () => {
+			const { ownParent, ownChild } = await seed();
+
+			const added = await parents.save({ tenantId: TENANT_A, children: [{ id: ownChild.id, price: 999 }] });
+
+			const moved = await children.findOneByOrFail({ id: ownChild.id });
+			expect(added.id).not.toBe(ownParent.id);
+			expect(moved).toMatchObject({ parentId: added.id, price: 999 });
+		});
+
+		it('refuses a list that names a stored child, as an object or as a bare id', async () => {
+			const { ownChild } = await seed();
+
+			await expect(checkLists({ children: [{ price: 1 }, { id: ownChild.id }] })).rejects.toThrow(
+				ForbiddenException
+			);
+			await expect(checkLists({ children: [ownChild.id] })).rejects.toThrow(ForbiddenException);
+		});
+
+		it('refuses a stored row in a list without cascade, which saving moves as well', async () => {
+			const stored = await plainChildren.save({ tenantId: TENANT_A });
+			const payload = { tenantId: TENANT_A, plainChildren: [{ id: stored.id }] };
+
+			await expect(checkLists(payload)).rejects.toThrow(ForbiddenException);
+
+			const added = await parents.save(payload);
+			await expect(plainChildren.findOneByOrFail({ id: stored.id })).resolves.toMatchObject({ parentId: added.id });
+		});
+
+		it('refuses a stored row in the list of a new child', async () => {
+			const stored = await grandChildren.save({ tenantId: TENANT_A, note: 'ours' });
+
+			const payload = { children: [{ price: 1, grandChildren: [{ id: stored.id, note: 'changed' }] }] };
+
+			await expect(checkLists(payload)).rejects.toThrow(ForbiddenException);
+		});
+
+		it('asks nothing about what hangs below a list without cascade, which saving leaves alone', async () => {
+			const stored = await grandChildren.save({ tenantId: TENANT_A, note: 'ours' });
+			const lists = parents.metadata.relations.find(({ propertyName }) => propertyName === 'children');
+			jest.replaceProperty(lists, 'isCascadeInsert', false);
+			jest.replaceProperty(lists, 'isCascadeUpdate', false);
+
+			const payload = { children: [{ price: 1, grandChildren: [{ id: stored.id }] }] };
+
+			await expect(checkLists(payload)).resolves.toBeUndefined();
+		});
+
+		it('lets a caller who may edit change it', async () => {
+			const { ownChild } = await seed();
+			permissions.push(EDIT);
+
+			await expect(checkLists({ children: [{ id: ownChild.id }] })).resolves.toBeUndefined();
+		});
+
+		it('lets new rows, unused ids and links to other records through', async () => {
+			const ownTag = await tags.save({ tenantId: TENANT_A, name: 'own' });
+
+			const payload = { children: [{ price: 1 }, { id: NEW_ROW }], tags: [{ id: ownTag.id }] };
+
+			await expect(checkLists(payload)).resolves.toBeUndefined();
+			await expect(checkLists({ name: 'no lists' })).resolves.toBeUndefined();
+			await expect(checkLists(undefined)).resolves.toBeUndefined();
+		});
+	});
+
 	describe('cascaded one-to-many (invoice.invoiceItems)', () => {
 		it('CONTROL: a plain save overwrites and re-parents the foreign child', async () => {
 			const { ownParent, foreignChild } = await seed();

@@ -20,6 +20,7 @@ import { Permissions } from '../../shared/decorators';
 import { PermissionGuard, TenantPermissionGuard } from '../../shared/guards';
 import { CrudController, FindOptionsQueryDTO, BaseQueryDTO } from '../../core/crud';
 import { UseValidationPipe, UUIDValidationPipe, AbstractValidationPipe } from '../../shared/pipes';
+import { TaskService } from '../task.service';
 import { ScreeningTask } from './screening-task.entity';
 import { ScreeningTasksService } from './screening-tasks.service';
 import { CreateScreeningTaskDTO, UpdateScreeningTaskDTO } from './dto';
@@ -33,7 +34,8 @@ import { TenantOrganizationBaseDTO } from '../../core/dto';
 export class ScreeningTasksController extends CrudController<ScreeningTask> {
 	constructor(
 		private readonly screeningTasksService: ScreeningTasksService,
-		private readonly commandBus: CommandBus
+		private readonly commandBus: CommandBus,
+		private readonly taskService: TaskService
 	) {
 		super(screeningTasksService);
 	}
@@ -105,6 +107,11 @@ export class ScreeningTasksController extends CrudController<ScreeningTask> {
 	@Post('/')
 	@UseValidationPipe()
 	async create(@Body() entity: CreateScreeningTaskDTO): Promise<IScreeningTask> {
+		await this.screeningTasksService.assertMayChangeNamedRow(entity, [PermissionsEnum.ORG_TASK_EDIT]);
+		const taskEditPermissions = [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT];
+		await this.taskService.assertMayChangeNamedRow(entity.task, taskEditPermissions);
+		await this.taskService.assertMayChangeNamedChildren(entity.task, taskEditPermissions);
+
 		return await this.commandBus.execute(new ScreeningTaskCreateCommand(entity));
 	}
 

@@ -116,6 +116,8 @@ export class InvoiceEstimateHistoryController extends CrudController<InvoiceEsti
 		@Body() entity: DeepPartial<InvoiceEstimateHistory>,
 		...options: any[]
 	): Promise<InvoiceEstimateHistory> {
+		await this.invoiceEstimateHistoryService.assertMayChangeNamedRow(entity, [PermissionsEnum.INVOICES_EDIT]);
+
 		return await super.create(entity, ...options);
 	}
 
