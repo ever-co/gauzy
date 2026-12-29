@@ -92,4 +92,28 @@ describe('HealthService database check', () => {
 			database: { status: 'down', message: 'timeout exceeded when trying to connect' }
 		});
 	});
+
+	it.each([
+		['with its code', { code: 'ECONNREFUSED' }, 'The database check failed (ECONNREFUSED).'],
+		['without one', {}, 'The database check failed.']
+	])('in production leaves the text of the driver in the log, %s', async (_case, properties, message) => {
+		const { service, typeOrmUserRepository } = build('typeorm');
+		const { builder } = queryBuilderStub();
+		const failure = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), properties);
+		builder.getRawOne.mockRejectedValue(failure);
+		typeOrmUserRepository.createQueryBuilder.mockReturnValue(builder);
+		const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		const previous = process.env.NODE_ENV;
+		process.env.NODE_ENV = 'production';
+
+		try {
+			const result = await service.getHealthStatus();
+
+			expect(result.info).toMatchObject({ database: { status: 'down', message } });
+			expect(JSON.stringify(result)).not.toContain('10.0.0.7');
+			expect(logged).toHaveBeenCalledWith(expect.stringContaining('failed'), failure);
+		} finally {
+			process.env.NODE_ENV = previous;
+		}
+	});
 });

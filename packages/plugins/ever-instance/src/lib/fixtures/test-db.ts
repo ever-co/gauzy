@@ -59,7 +59,7 @@ export async function createCoreTables(dataSource: DataSource, dialect: TestDial
 	await dataSource.query(`CREATE TABLE IF NOT EXISTS ${q(dialect, 'role')} (${q(dialect, 'id')} ${id} PRIMARY KEY, ${q(dialect, 'name')} varchar(64), ${q(dialect, 'tenantId')} varchar(64))`);
 	await dataSource.query(
 		`CREATE TABLE IF NOT EXISTS ${q(dialect, 'user')} (${q(dialect, 'id')} ${id} PRIMARY KEY, ${q(dialect, 'email')} varchar(255), ${q(dialect, 'roleId')} varchar(64), ${q(dialect, 'tenantId')} varchar(64), ` +
-			`${q(dialect, 'emailVerifiedAt')} ${ts} NULL, ${q(dialect, 'isActive')} ${bool} NULL, ${q(dialect, 'isArchived')} ${bool} NULL, ${q(dialect, 'createdAt')} ${ts} NOT NULL, ${q(dialect, 'deletedAt')} ${ts} NULL)`
+			`${q(dialect, 'emailVerifiedAt')} ${ts} NULL, ${q(dialect, 'emailToken')} varchar(255) NULL, ${q(dialect, 'isActive')} ${bool} NULL, ${q(dialect, 'isArchived')} ${bool} NULL, ${q(dialect, 'createdAt')} ${ts} NOT NULL, ${q(dialect, 'deletedAt')} ${ts} NULL)`
 	);
 }
 

@@ -1,0 +1,107 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+	<nb-card class="dialog" role="dialog" aria-modal="true" aria-labelledby="unit-form-title" data-test="unit-form">
+		<nb-card-header>
+			<h5 id="unit-form-title">
+				{{
+					(unit ? 'CATALOG.UNITS.EDIT_TITLE' : 'CATALOG.UNITS.NEW_TITLE')
+						| translate: { unit: unit?.name, family: family.name }
+				}}
+			</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<div class="fields">
+				<label class="field">
+					{{ 'CATALOG.UNITS.NAME' | translate }}
+					<input
+						nbInput
+						fieldSize="small"
+						type="text"
+						maxlength="64"
+						formControlName="name"
+						data-test="name"
+						[attr.aria-invalid]="hasProblem('name')"
+					/>
+					@if (hasProblem('name')) {
+						<span class="field-problem">{{ 'CATALOG.FORM.REQUIRED' | translate }}</span>
+					}
+				</label>
+				<label class="field">
+					{{ 'CATALOG.UNITS.SYMBOL' | translate }}
+					<input
+						nbInput
+						fieldSize="small"
+						type="text"
+						maxlength="16"
+						formControlName="symbol"
+						data-test="symbol"
+					/>
+				</label>
+				<label class="field">
+					{{ 'CATALOG.UNITS.CODE' | translate }}
+					<input
+						nbInput
+						fieldSize="small"
+						type="text"
+						maxlength="32"
+						formControlName="code"
+						data-test="code"
+						[attr.aria-invalid]="hasProblem('code')"
+					/>
+					@if (hasProblem('code')) {
+						<span class="field-problem">{{ 'CATALOG.FORM.REQUIRED' | translate }}</span>
+					}
+				</label>
+				<label class="field">
+					{{ 'CATALOG.UNITS.DECIMAL_PLACES' | translate }}
+					<nb-select size="small" formControlName="decimalPlaces" data-test="places">
+						@for (count of places; track count) {
+							<nb-option [value]="count">{{
+								count === 0 ? ('CATALOG.UNITS.WHOLE_ONLY' | translate) : count
+							}}</nb-option>
+						}
+					</nb-select>
+				</label>
+				@if (!unit?.isReference) {
+					<label class="field wide">
+						{{ 'CATALOG.UNITS.FACTOR' | translate: { reference: reference?.name ?? family.name } }}
+						<input
+							nbInput
+							fieldSize="small"
+							type="text"
+							inputmode="decimal"
+							formControlName="factor"
+							data-test="factor"
+							[attr.aria-invalid]="hasProblem('factor')"
+						/>
+						@if (hasProblem('factor')) {
+							<span class="field-problem" data-test="factor-problem">{{
+								'CATALOG.UNITS.FACTOR_PROBLEM' | translate
+							}}</span>
+						}
+					</label>
+				}
+			</div>
+			@if (changesMeaning()) {
+				<p class="warning" role="status" data-test="factor-warning">
+					{{ 'CATALOG.UNITS.FACTOR_WARNING' | translate }}
+				</p>
+			}
+			<ngx-catalog-refused [change]="change"></ngx-catalog-refused>
+		</nb-card-body>
+		<nb-card-footer class="actions">
+			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+				{{ 'BUTTONS.CANCEL' | translate }}
+			</button>
+			<button
+				nbButton
+				size="small"
+				status="primary"
+				type="submit"
+				data-test="save"
+				[ngxCatalogInactive]="change.saving()"
+			>
+				{{ (unit ? 'BUTTONS.SAVE' : 'CATALOG.UNITS.CREATE') | translate }}
+			</button>
+		</nb-card-footer>
+	</nb-card>
+</form>

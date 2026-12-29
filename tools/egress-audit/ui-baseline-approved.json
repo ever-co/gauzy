@@ -14,6 +14,16 @@
 			"route_prefix": "/pages",
 			"approved": "owner decision 2026-12-06: allow-list the What's New documentation link (release #16 follow-up, ever-co/gauzy#12355)",
 			"reason": "the seeded What's New entry \"Open source, your way\" links the documentation (initial-changelog-template.ts, migration 1790000005000-RefreshChangelogContent); Settings > What's New lists it, and the What's New panel can open on any signed-in page"
+		},
+		{
+			"attribute": "href",
+			"url": "https://ever.co/tos/2027-01-20",
+			"route_prefix": "/pages",
+			"sources": [
+				"packages/ui-core/shared/src/lib/components/terms-update-notice/terms-update-notice.component.ts"
+			],
+			"approved": "owner decision 2026-12-27: approve the link to the list of changes in the notice about the new Terms of Service",
+			"reason": "the notice \"Our Terms of Service have changed\" links the page that lists what changed in version 1.2.0; a signed-in user sees it on any page, and only where TERMS_UPDATE_NOTICE_ENABLED is on (off by default)"
 		}
 	]
 }

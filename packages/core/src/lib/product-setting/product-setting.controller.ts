@@ -12,7 +12,8 @@ import { DeepPartial } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 @ApiTags('ProductVariantSetting')
-@UseGuards(TenantPermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard)
+@Permissions(PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT)
 @Controller('/product-variant-settings')
 export class ProductVariantSettingController extends CrudController<ProductVariantSetting> {
 	constructor(readonly productVariantSettingService: ProductVariantSettingService) {

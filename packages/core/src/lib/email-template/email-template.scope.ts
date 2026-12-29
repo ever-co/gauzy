@@ -1,5 +1,6 @@
 import { IsNull } from 'typeorm';
 import { ID } from '@gauzy/contracts';
+import { IOrganizationBoundary } from '../core/crud/organization-boundary';
 import { MultiORM, MultiORMEnum } from '../core/utils';
 
 /**
@@ -24,9 +25,15 @@ const TENANT_KEYS = ['tenantId', 'tenant'];
  * @param where - The client `where`, possibly absent.
  * @param tenantId - The caller's tenant (`RequestContext.currentTenantId()`).
  * @param ormType - The active ORM, which decides how the two arms are OR-ed together.
+ * @param boundary - The organization the caller is confined to, `null` when the caller reads the whole tenant.
  * @returns A where clause for `CrudService.paginate` / `findAll` of the active ORM.
  */
-export function scopeEmailTemplateWhere(where: unknown, tenantId: ID | null | undefined, ormType: MultiORM): any {
+export function scopeEmailTemplateWhere(
+	where: unknown,
+	tenantId: ID | null | undefined,
+	ormType: MultiORM,
+	boundary: IOrganizationBoundary | null = null
+): any {
 	const filters: Record<string, any> =
 		where && typeof where === 'object' && !Array.isArray(where) ? { ...where } : {};
 
@@ -49,9 +56,40 @@ export function scopeEmailTemplateWhere(where: unknown, tenantId: ID | null | un
 
 	const globalArm = { ...globalFilters, tenantId: nullValue, organizationId: nullValue };
 	// Without a tenant in the request context there is no caller tenant to read: globals only.
-	const arms = tenantId ? [{ ...filters, tenantId }, globalArm] : [globalArm];
+	const tenantArms = organizationFilters(filters, boundary, nullValue).map((arm) => ({ ...arm, tenantId }));
+	const arms = tenantId ? [...tenantArms, globalArm] : [globalArm];
 
 	return isMikroOrm ? { $or: arms } : arms;
+}
+
+/**
+ * The tenant's part of the filter, kept inside the caller's organization boundary: the rows of that organization and
+ * the ones the tenant stored without an organization.
+ *
+ * @param filters - The client filters, without their tenant.
+ * @param boundary - The organization the caller is confined to, if any.
+ * @param nullValue - How the active ORM writes "is null".
+ * @returns The alternatives to OR together; none when the client names another organization.
+ */
+function organizationFilters(
+	filters: Record<string, any>,
+	boundary: IOrganizationBoundary | null,
+	nullValue: unknown
+): Record<string, any>[] {
+	if (!boundary) {
+		return [filters];
+	}
+
+	const { organizationId: requested } = filters;
+	const own = boundary.organizationId;
+	const ownArm = { ...filters, organizationId: own };
+	const sharedArm = { ...filters, organizationId: nullValue };
+
+	if (!requested) {
+		return own ? [ownArm, sharedArm] : [sharedArm];
+	}
+	const isOwn = own && String(requested) === String(own);
+	return isOwn ? [ownArm] : [];
 }
 
 /**

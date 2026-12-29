@@ -254,6 +254,12 @@
 			</div>
 
 			<footer class="profile__actions">
+				@if (currentPassword.isOpen) {
+					<ngx-current-password-form-field
+						[prompt]="currentPassword"
+						(confirmed)="submitForm()"
+					></ngx-current-password-form-field>
+				}
 				<button
 					type="button"
 					nbButton

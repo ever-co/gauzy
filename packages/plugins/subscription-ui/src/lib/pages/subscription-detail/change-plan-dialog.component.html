@@ -1,0 +1,128 @@
+<form (ngSubmit)="confirm()">
+	<nb-card
+		class="dialog"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="change-plan-title"
+		data-test="change-plan-dialog"
+	>
+		<nb-card-header>
+			<h5 id="change-plan-title">{{ 'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.TITLE' | translate }}</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<ngx-subscription-notice
+				[refusal]="plans.refusal()"
+				[loading]="plans.loading() && !plans.answer()"
+				(retry)="readPlans()"
+			></ngx-subscription-notice>
+			@if (plans.answer()) {
+				@if (choices().length) {
+					<div class="field">
+						<label for="change-plan-plan">{{ 'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.PLAN' | translate }}</label>
+						<ngx-subscription-picker
+							inputId="change-plan-plan"
+							describedBy="change-plan-plan-note"
+							data-test="plan"
+							[choices]="choices()"
+							[value]="planId()"
+							[invalid]="planMissing()"
+							(valueChange)="planId.set($event)"
+						></ngx-subscription-picker>
+						<p id="change-plan-plan-note" class="note" aria-live="polite">
+							@if (planMissing()) {
+								<span class="missing" data-test="plan-missing">{{
+									'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.PLAN_REQUIRED' | translate
+								}}</span>
+							}
+						</p>
+					</div>
+					<div class="field">
+						<label for="change-plan-quantity">{{ 'SUBSCRIPTIONS.FIELDS.QUANTITY' | translate }}</label>
+						<input
+							nbInput
+							fullWidth
+							id="change-plan-quantity"
+							name="quantity"
+							type="text"
+							inputmode="decimal"
+							autocomplete="off"
+							data-test="quantity"
+							aria-describedby="change-plan-quantity-note"
+							[attr.aria-invalid]="quantityWrong()"
+							[ngModel]="quantity()"
+							(ngModelChange)="quantity.set($event)"
+						/>
+						<p id="change-plan-quantity-note" class="note" aria-live="polite">
+							@if (quantityWrong()) {
+								<span class="missing" data-test="quantity-wrong">{{
+									'SUBSCRIPTIONS.ERRORS.QUANTITY' | translate
+								}}</span>
+							}
+						</p>
+					</div>
+					<nb-radio-group
+						class="choices"
+						name="effective"
+						data-test="effective"
+						[attr.aria-label]="'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.WHEN' | translate"
+						[value]="effective()"
+						(valueChange)="effective.set($event)"
+					>
+						@for (time of times; track time) {
+							<nb-radio [value]="time" [attr.data-test]="'effective-' + time">{{
+								'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.' + time | translate
+							}}</nb-radio>
+						}
+					</nb-radio-group>
+					<div class="field">
+						<label for="change-plan-note">{{ 'SUBSCRIPTIONS.DIALOG.NOTE' | translate }}</label>
+						<textarea
+							nbInput
+							fullWidth
+							id="change-plan-note"
+							name="note"
+							rows="2"
+							data-test="note"
+							[maxlength]="noteMaxLength"
+							[ngModel]="note()"
+							(ngModelChange)="note.set($event)"
+						></textarea>
+					</div>
+				} @else {
+					<p data-test="no-plans">
+						{{ 'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.NONE' | translate: { currency: record().currency } }}
+					</p>
+				}
+			}
+			<ngx-subscription-problem [error]="problem()"></ngx-subscription-problem>
+		</nb-card-body>
+		<nb-card-footer class="dialog-actions">
+			<button
+				nbButton
+				size="small"
+				status="basic"
+				type="button"
+				data-test="cancel"
+				[ngxSubscriptionInactive]="saving()"
+				(click)="cancel()"
+			>
+				{{ 'SUBSCRIPTIONS.DIALOG.BACK' | translate }}
+			</button>
+			@if (choices().length) {
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					type="submit"
+					data-test="confirm"
+					[ngxSubscriptionInactive]="saving()"
+				>
+					{{
+						(saving() ? 'SUBSCRIPTIONS.DIALOG.WORKING' : 'SUBSCRIPTIONS.ACTIONS.CHANGE_PLAN.BUTTON')
+							| translate
+					}}
+				</button>
+			}
+		</nb-card-footer>
+	</nb-card>
+</form>

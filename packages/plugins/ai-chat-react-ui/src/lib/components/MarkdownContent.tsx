@@ -1,6 +1,7 @@
 import { memo, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { Streamdown } from 'streamdown';
 import { chatTheme } from '../chat-theme';
+import { MarkdownImage, MarkdownSource } from './markdown-media';
 
 export interface MarkdownContentProps {
 	content: string;
@@ -26,6 +27,9 @@ function MarkdownListItem({ className, children, node: _node, ...props }: Markdo
 	);
 }
 
+/** At module level, so a memoized block of a streaming answer keeps its elements between tokens. */
+const MARKDOWN_COMPONENTS = { li: MarkdownListItem, img: MarkdownImage, source: MarkdownSource };
+
 /**
  * MarkdownContent
  *
@@ -33,7 +37,8 @@ function MarkdownListItem({ className, children, node: _node, ...props }: Markdo
  * `streamdown` — a drop-in replacement for react-markdown designed for
  * AI streaming: it renders incomplete/unterminated markdown blocks
  * gracefully while tokens arrive, with GFM (tables, lists, task lists)
- * and hardened HTML handling out of the box.
+ * and hardened HTML handling out of the box. It lets an image load from
+ * any site, so images go through `MarkdownImage` instead.
  *
  * Styles come from `streamdown/styles.css` (loaded by the host app,
  * see apps/gauzy angular.json). Colors inherit from the chat theme.
@@ -56,7 +61,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, isStream
 			<Streamdown
 				mode={isStreaming ? 'streaming' : 'static'}
 				prefix="gz-sd"
-				components={{ li: MarkdownListItem }}
+				components={MARKDOWN_COMPONENTS}
 			>
 				{content}
 			</Streamdown>

@@ -75,6 +75,9 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		CrudService,
+		// Whose rows a write points at is decided against real rows, in `payment-references.dual-orm.spec.ts`.
+		assertGraphNotForeign: async () => undefined,
+		assertPlainReferencesNotForeign: async () => undefined,
 		TenantAwareCrudService: CrudService,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
@@ -1014,6 +1017,36 @@ describe('RefundService — approving, cancelling and failing (doc 10 §9.4, §9
 		);
 		expect(fixture.tables.refund[0].status).toBe(RefundStatus.SUCCEEDED);
 		expect(fixture.payment().refundedAmount).toBe('0');
+	});
+
+	it.each(['cancelRefund', 'failRefund'] as const)(
+		'leaves a refund settled when an approval lands while %s is deciding',
+		async (move) => {
+			const fixture = refundFixture({
+				refunds: [refundRow('settled', { amount: '40', status: RefundStatus.SUCCEEDED })]
+			});
+			const readBeforeTheApproval = { ...fixture.tables.refund[0], status: RefundStatus.PENDING };
+
+			jest.spyOn(fixture.service, 'findRefundOrFail').mockResolvedValueOnce(readBeforeTheApproval as never);
+
+			await expect(fixture.service[move]('settled', 'too late')).rejects.toThrow(/REFUND_ALREADY_SETTLED/);
+			expect(fixture.tables.refund[0].status).toBe(RefundStatus.SUCCEEDED);
+			expect(await fixture.service.sumSucceededForPayment(PAYMENT)).toBe('40');
+		}
+	);
+
+	it('changes nothing of a refund an approval settles while an update is deciding', async () => {
+		const settled = refundRow('settled', { amount: '40', status: RefundStatus.SUCCEEDED });
+		const fixture = refundFixture({ refunds: [settled] });
+		const readBeforeTheApproval = { ...fixture.tables.refund[0], status: RefundStatus.PENDING };
+
+		jest.spyOn(fixture.service, 'findRefundOrFail').mockResolvedValueOnce(readBeforeTheApproval as never);
+
+		await expect(fixture.service.updateRefund('settled', { reason: 'too late' } as never)).rejects.toThrow(
+			/REFUND_ALREADY_SETTLED/
+		);
+		expect(fixture.tables.refund[0]).toMatchObject({ status: RefundStatus.SUCCEEDED });
+		expect(fixture.tables.refund[0].reason).not.toBe('too late');
 	});
 
 	it('cancels a pending refund, leaving the payment, the collection and the refundable figure untouched', async () => {

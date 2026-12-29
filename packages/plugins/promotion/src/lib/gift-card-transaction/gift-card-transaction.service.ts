@@ -63,6 +63,7 @@ export class GiftCardTransactionService extends TenantScopedCrudService<GiftCard
 	 * @param manager The transaction to write on, when the caller holds one.
 	 * @returns The stored movement.
 	 * @throws BadRequestException when the movement is zero, which is not a movement.
+	 * @throws ForbiddenException when the movement names an order of another tenant.
 	 */
 	async append(
 		input: {
@@ -94,6 +95,8 @@ export class GiftCardTransactionService extends TenantScopedCrudService<GiftCard
 		};
 
 		if (manager) {
+			await this.assertReferencesNotForeign(row, manager);
+
 			return (await manager.save(
 				GiftCardTransaction,
 				manager.create(GiftCardTransaction, row as never)

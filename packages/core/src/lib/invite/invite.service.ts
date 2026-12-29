@@ -13,7 +13,8 @@ import {
 	LessThan,
 	MoreThanOrEqual,
 	Raw,
-	SelectQueryBuilder
+	SelectQueryBuilder,
+	UpdateResult
 } from 'typeorm';
 import { addDays } from 'date-fns';
 import { pick } from 'underscore';
@@ -803,6 +804,13 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 			await this.assertMayInviteTeamManagers(teamsOfInvitation);
 		}
 
+		// A resend opens the invitation again: one that was accepted has given its access already. Past its date it is
+		// read as expired, accepted or not (see `InviteSubscriber`), and no acceptance takes it even when resent.
+		const alreadyAccepted = new BadRequestException('This invitation has already been accepted.');
+		if (invite.status === InviteStatusEnum.ACCEPTED) {
+			throw alreadyAccepted;
+		}
+
 		// Invited organization
 		const organization: IOrganization = invite.organization;
 
@@ -812,6 +820,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 
 		try {
 			const { code, token } = this.generateInviteCodeAndToken(email);
+
+			// Before the mail: the code it carries opens nothing when the invitation was accepted in the meantime
+			const reopened = await this.reopenInvite(invite, { invitedByUserId, token, code });
+			if (!reopened) {
+				throw alreadyAccepted;
+			}
 
 			const registerUrl = `${originUrl}/#/auth/accept-invite?email=${encodeURIComponent(email)}&token=${token}`;
 			if (inviteType === InvitationTypeEnum.USER) {
@@ -852,9 +866,48 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 				});
 			}
 
-			return await super.update(inviteId, { status: InviteStatusEnum.INVITED, invitedByUserId, token, code });
+			return reopened;
 		} catch (error) {
+			if (error === alreadyAccepted) {
+				throw error;
+			}
 			return error;
+		}
+	}
+
+	/**
+	 * Opens an invitation again, for a new code and token, while the stored one still has the status it was read with:
+	 * an acceptance that lands in between stays.
+	 *
+	 * An invitation past its date is read as expired whatever is stored (see `InviteSubscriber`). No acceptance takes
+	 * it, so its status is not compared.
+	 *
+	 * @param invite - The invitation, as read.
+	 * @param opening - Who sends it again, and the code and token it is accepted with from now on.
+	 * @returns The result of the write, or null when nothing was written.
+	 */
+	private async reopenInvite(
+		invite: IInvite,
+		opening: Pick<Invite, 'invitedByUserId' | 'token' | 'code'>
+	): Promise<Invite | UpdateResult | null> {
+		const reopened = { ...opening, status: InviteStatusEnum.INVITED };
+		const isReadAsStored = [InviteStatusEnum.INVITED, InviteStatusEnum.REJECTED].includes(invite.status);
+		if (!isReadAsStored) {
+			return await super.update(invite.id, reopened);
+		}
+
+		try {
+			const result = await super.update({ id: invite.id, status: invite.status }, reopened);
+			const isWritten = (result as UpdateResult).affected !== 0;
+			if (isWritten) {
+				return result;
+			}
+			return null;
+		} catch (error) {
+			if (error instanceof NotFoundException) {
+				return null;
+			}
+			throw error;
 		}
 	}
 

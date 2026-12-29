@@ -71,12 +71,18 @@ export class NpmDownloadStrategy implements IPluginDownloadStrategy {
 			const packageInfo = await this.fetchPackageInfo(registryUrl, options);
 			logger.info(`Package info: ${JSON.stringify(packageInfo)}`);
 			// Get the URL to the tarball
-			const tarballUrl = this.getTarballUrl(packageInfo, version);
+			const { tarball: tarballUrl, integrity } = this.getDist(packageInfo, version);
 			logger.info(`Tarball URL: ${tarballUrl}`);
+			// The token was given for the registry: a tarball hosted elsewhere is downloaded without it.
+			const isOnRegistry = new URL(tarballUrl).origin === new URL(registryUrl).origin;
+			let tarballOptions: https.RequestOptions = {};
+			if (isOnRegistry) {
+				tarballOptions = options;
+			}
 			// Instantiate tarball utility.
-			const tgzUtil = new TarballUtil(options);
+			const tgzUtil = new TarballUtil(tarballOptions);
 			// Download and extract the tarball files
-			return tgzUtil.downloadAndExtract(tarballUrl, pluginPath);
+			return await tgzUtil.downloadAndExtract(tarballUrl, pluginPath, integrity);
 		} catch (error) {
 			logger.error(`Error downloading package: ${error.message}`);
 			throw error;
@@ -120,13 +126,13 @@ export class NpmDownloadStrategy implements IPluginDownloadStrategy {
 	}
 
 	/**
-	 * Returns the URL of the tarball for the given package and version.
+	 * Returns where the tarball of the given package and version is, and its integrity value if the registry has one.
 	 *
 	 * @param {object} packageInfo - The package info object from the registry.
 	 * @param {string} version - The version of the package to fetch.
-	 * @returns {string} The URL of the tarball.
+	 * @returns The URL of the tarball and its integrity value.
 	 */
-	private getTarballUrl(packageInfo: any, version: string): string {
+	private getDist(packageInfo: any, version: string): { tarball: string; integrity?: string } {
 		const versionInfo = packageInfo.versions[version] || packageInfo['dist-tags'][version];
 		if (!versionInfo) {
 			// Log available versions and dist-tags for debugging
@@ -136,7 +142,7 @@ export class NpmDownloadStrategy implements IPluginDownloadStrategy {
 			);
 			throw new Error(`Version ${version} not found`);
 		}
-		return versionInfo.dist.tarball;
+		return versionInfo.dist;
 	}
 
 	/**

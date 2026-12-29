@@ -20,3 +20,13 @@ export const ENTITLEMENT_REFERENCES: PlainReferenceColumns = {
 	productId: 'product',
 	variantId: 'product_variant'
 };
+
+/** The customer a key is handed to: a key's writes go past the platform's check too. */
+export const ENTITLEMENT_KEY_REFERENCES: PlainReferenceColumns = {
+	assignedToCustomerId: 'organization_contact'
+};
+
+/** The customer who takes a slot of a right. */
+export const ENTITLEMENT_ACTIVATION_REFERENCES: PlainReferenceColumns = {
+	activatedByCustomerId: 'organization_contact'
+};

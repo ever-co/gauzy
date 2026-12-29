@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { BulkExecutor } from '../api/bulk-executor.service';
 import { FieldVisibility } from '../api/field-visibility.service';
+import { EventOutboxModule } from '../event-outbox/event-outbox.module';
 import { UserOrganizationModule } from '../user-organization/user-organization.module';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { ContactModule } from '../contact/contact.module';
@@ -15,6 +16,7 @@ import { OrganizationResolver } from './organization.resolver';
 import { OrganizationService } from './organization.service';
 import { TypeOrmOrganizationRepository } from './repository/type-orm-organization.repository';
 import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organization.repository';
+import { TrackingSettingsChangeRecorder } from './tracking-settings-change';
 
 /**
  * The organization: the scope every other record on this platform is filed under.
@@ -33,7 +35,9 @@ import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organizat
 		forwardRef(() => UserOrganizationModule),
 		forwardRef(() => UserModule),
 		ContactModule,
-		CqrsModule
+		CqrsModule,
+		// The outbox the change of a tracking setting is announced through.
+		EventOutboxModule
 	],
 	controllers: [OrganizationController],
 	providers: [
@@ -45,6 +49,8 @@ import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organizat
 		// through the platform's field visibility.
 		BulkExecutor,
 		FieldVisibility,
+		// Records a saved change of the tracking settings: the activity log entry, and the outbox event.
+		TrackingSettingsChangeRecorder,
 		TypeOrmOrganizationRepository,
 		MikroOrmOrganizationRepository,
 		...CommandHandlers

@@ -98,6 +98,9 @@ const ROWS = [
 	}
 ];
 
+/** A setting whose value is never answered. */
+const SECRET_ROW = '00000000-0000-4000-8000-0000000000aa';
+
 /** The document the delivered save commands answer with. */
 const SAVED = { fileStorageProvider: 'LOCAL' };
 
@@ -461,6 +464,19 @@ describe('TenantSettingResolver — the connection contract', () => {
 
 		const byDocument = await resolver.tenantSettings({ valueJson: { isNull: false } });
 		expect(byDocument.nodes.map((node) => node.id)).toEqual([ORGANIZATION_ROW]);
+	});
+
+	it('finds an ordinary setting by its value, and a secret one by nothing its answer hides', async () => {
+		const { resolver, tenantSettingService } = surfaces();
+		const secret = { ...ROWS[0], id: SECRET_ROW, name: 'awsSecretAccessKey', value: 'a-stored-secret-access-key' };
+		tenantSettingService.findAll.mockResolvedValue({ items: [...ROWS, { ...secret }], total: 3 });
+		const found = async (filter: Record<string, unknown>) =>
+			(await resolver.tenantSettings(filter as never)).nodes.map((node) => node.id);
+
+		expect(await found({ value: { eq: 'LOCAL' } })).toEqual([TENANT_WIDE_ROW]);
+		expect(await found({ name: { eq: 'awsSecretAccessKey' } })).toEqual([SECRET_ROW]);
+		expect(await found({ value: { eq: secret.value } })).toEqual([]);
+		expect(await found({ value: { ilike: 'a-stored%' } })).toEqual([]);
 	});
 
 	it('orders by the keys the sort enum offers', async () => {

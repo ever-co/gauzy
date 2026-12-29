@@ -112,6 +112,78 @@ describe('AiProviderCredentialService — base URL SSRF guard', () => {
 		return { service, create, update };
 	};
 
+	describe('the server of a stored key', () => {
+		const stored = {
+			id: 'row-1',
+			tenantId: 'tenant-1',
+			providerId: 'openai-compatible',
+			apiKey: 'enc(sk-stored)',
+			baseUrl: 'https://gateway.example.com/v1'
+		};
+		const OTHER_SERVERS = [
+			'https://other.example.com/v1',
+			'https://gateway.example.com:8443/v1',
+			'http://gateway.example.com/v1',
+			'https://gateway.example.com.other.example.com/v1'
+		];
+		const writes = [
+			{
+				write: 'updateCredential',
+				run: (service: AiProviderCredentialService, input: object) =>
+					service.updateCredential('row-1', input as never)
+			},
+			{
+				write: 'upsert',
+				run: (service: AiProviderCredentialService, input: object) =>
+					service.upsert({ providerId: 'openai-compatible', ...input } as never)
+			}
+		];
+
+		describe.each(writes)('$write', ({ run }) => {
+			it.each(OTHER_SERVERS)('refuses %s without the key', async (baseUrl) => {
+				const { service, update } = buildService(stored);
+
+				await expect(run(service, { baseUrl })).rejects.toThrow('Enter the API key again');
+				expect(update).not.toHaveBeenCalled();
+			});
+
+			it('refuses a first own address without the key', async () => {
+				const { service, update } = buildService({ ...stored, baseUrl: null });
+
+				await expect(run(service, { baseUrl: OTHER_SERVERS[0] })).rejects.toThrow('Enter the API key again');
+				expect(update).not.toHaveBeenCalled();
+			});
+
+			it('takes another server together with its key', async () => {
+				const { service, update } = buildService(stored);
+
+				await run(service, { baseUrl: OTHER_SERVERS[0], apiKey: 'sk-new' });
+				expect(update).toHaveBeenCalledWith(
+					'row-1',
+					expect.objectContaining({ baseUrl: OTHER_SERVERS[0], apiKey: 'enc(sk-new)' })
+				);
+			});
+
+			it.each([
+				{ change: 'the same address', input: { baseUrl: stored.baseUrl, defaultModel: 'model-2' } },
+				{ change: 'another path on the server', input: { baseUrl: 'https://gateway.example.com/v2' } },
+				{ change: 'no address at all', input: { enabled: false } }
+			])('keeps the stored key for $change', async ({ input }) => {
+				const { service, update } = buildService(stored);
+
+				await run(service, input);
+				expect(update).toHaveBeenCalledTimes(1);
+			});
+
+			it('changes the address of a server that runs without a key', async () => {
+				const { service, update } = buildService({ ...stored, apiKey: null });
+
+				await run(service, { baseUrl: OTHER_SERVERS[0] });
+				expect(update).toHaveBeenCalledTimes(1);
+			});
+		});
+	});
+
 	describe('store time', () => {
 		const REFUSED = [
 			'http://169.254.169.254/latest/meta-data/',

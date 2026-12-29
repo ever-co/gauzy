@@ -1,0 +1,271 @@
+// What the catalog's pages share, in the vocabulary of the settings pages: 12px body, hairline panels, no shadows.
+// The `--gauzy-*` properties carry a fallback because the material themes do not define them.
+$hairline: 1px solid var(--gauzy-border-default-color, var(--border-basic-color-3));
+$panel: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
+$muted: var(--text-hint-color);
+$hover: var(--gauzy-hover-tint, rgba(126, 126, 143, 0.12));
+$active: var(--gauzy-active-tint, rgba(126, 126, 143, 0.2));
+$radius: var(--gauzy-radius-sm, 0.375rem);
+
+// The app aligns text to the left, also in the languages that run from right to left.
+:host {
+  display: block;
+  text-align: start;
+}
+
+// The app gives every list item its own size and color; here it is part of the text around it.
+li {
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
+// The browser draws the calendar button of a date field, in black unless told that the page is dark.
+:host-context(.nb-theme-gauzy-dark),
+:host-context(.nb-theme-dark),
+:host-context(.nb-theme-cosmic),
+:host-context(.nb-theme-material-dark) {
+  input[type='datetime-local'] {
+    color-scheme: dark;
+  }
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  margin-top: 1.5rem;
+}
+
+.section-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.hint {
+  max-width: 44rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  color: $muted;
+}
+
+.section-title + .hint {
+  margin: -0.25rem 0 0.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  color: $muted;
+
+  &.wide {
+    grid-column: 1 / -1;
+  }
+
+  input,
+  textarea,
+  nb-select {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.field-problem {
+  color: var(--text-danger-color);
+}
+
+.empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  border-radius: $radius;
+  box-shadow: $panel;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: center;
+  color: $muted;
+}
+
+// The table scrolls inside its panel on a narrow screen; the panel takes the focus, so the arrow keys scroll it.
+.table-panel {
+  overflow-x: auto;
+  border-radius: $radius;
+  box-shadow: $panel;
+  transition: opacity 120ms ease-out;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+
+  &.busy {
+    opacity: 0.6;
+  }
+}
+
+.catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+    font-weight: 400;
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    color: $muted;
+  }
+
+  tbody tr {
+    border-top: $hairline;
+  }
+
+  tbody tr:hover {
+    background: $hover;
+  }
+
+  .num {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  // The small button is taller than the text beside it: less padding puts both on one line.
+  .row-actions {
+    width: 1%;
+    padding-block: 0.25rem;
+    text-align: end;
+    white-space: nowrap;
+  }
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  color: $muted;
+}
+
+.mono {
+  font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.6875rem;
+  overflow-wrap: anywhere;
+}
+
+// A name, a code and a symbol side by side keep their order when the page runs from right to left.
+.name,
+.mono,
+.sub {
+  unicode-bidi: isolate;
+}
+
+a.link {
+  color: var(--text-basic-color);
+  text-decoration: underline;
+  text-decoration-color: var(--border-basic-color-5, currentColor);
+  text-underline-offset: 0.1875rem;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    border-radius: 0.125rem;
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// An ordered list of items: the picture, the name with the code after it, and the buttons at the end of the row.
+.list {
+  margin: 0;
+  padding: 0;
+  border-radius: $radius;
+  box-shadow: $panel;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  list-style: none;
+
+  > li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.25rem 0.75rem;
+
+    + li {
+      border-top: $hairline;
+    }
+  }
+
+  .text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    min-width: 0;
+  }
+}

@@ -12,7 +12,7 @@ import {
 	EmployeeNotificationTypeEnum,
 	ActorTypeEnum
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { LegacyFindOneOptions } from '../core/utils';
 import { RequestContext } from '../core/context';
@@ -36,6 +36,19 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 	}
 
 	/**
+	 * A caller with no employee record (a viewer, a candidate) who may not act for others reads the mentions they
+	 * recorded, and an administrator every one. The CRUD base keeps a member to those of their own employee, and
+	 * answered such a caller the ones of the whole organization.
+	 */
+	protected override findConditionsWithoutOwnEmployee(): FindOptionsWhere<Mention> {
+		if (isCallerTenantAdmin()) {
+			return super.findConditionsWithoutOwnEmployee();
+		}
+		const userId = RequestContext.currentUserId();
+		return userId ? { createdByUserId: userId } : this.neverMatchingEmployeeCondition();
+	}
+
+	/**
 	 * Creates a new mention entity in the database.
 	 *
 	 * An `id` in the body (`POST /mentions` is the CRUD base's create, which saves with it) makes this a change of that
@@ -48,13 +61,14 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 	 * @throws {BadRequestException} If an error occurs during the creation process,
 	 *   a `BadRequestException` is thrown with a descriptive message and the original error.
 	 * @throws {NotFoundException} When the body names a mention that is not in the caller's tenant.
-	 * @throws {ForbiddenException} When the body names a mention the caller neither wrote nor administers.
+	 * @throws {ForbiddenException} When the body names a mention the caller neither wrote nor administers, or a record
+	 *   of another tenant.
 	 */
 	async create(input: IMentionCreateInput): Promise<IMention> {
 		// Read for everyone, tenant administrators included: an id that names nothing is a 404, and the row's author is
 		// kept below. Outside the try, so the refusal is not answered as a 400.
 		const existingId = (input as IMentionCreateInput & { id?: ID })?.id;
-		const existing = existingId ? await this.findOneByIdString(existingId) : null;
+		const existing = existingId ? await this.readToCheckAuthor(existingId, false) : null;
 		if (existing) {
 			assertCallerIsAuthorOrTenantAdmin(
 				{ userId: existing.createdByUserId, employeeId: existing.employeeId },
@@ -62,6 +76,7 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 			);
 			input = withoutAuthorChange(input, ['employeeId', 'employee']);
 		}
+		await this.assertRecordsNotForeign(input, async () => existing);
 
 		try {
 			// Retrieve currently logged-in user
@@ -232,9 +247,28 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 	): Promise<Mention | UpdateResult> {
 		if (typeof id === 'string') {
 			await this.assertCallerMayChange(id, false);
+			await this.assertRecordsNotForeign(input as Partial<Mention>, () => this.readToCheckAuthor(id, false));
 		}
 
 		return super.update(id, withoutAuthorChange(input, ['employeeId', 'employee']));
+	}
+
+	/** Holds the record a mention is in, and the record that one belongs to, to the caller's tenant. */
+	private async assertRecordsNotForeign(
+		stated: Partial<IMention>,
+		readStored: () => Promise<Partial<IMention> | null>
+	): Promise<void> {
+		const { manager } = this.typeOrmMentionRepository;
+		const tenantId = RequestContext.currentTenantId();
+		const parentOf = (mention: Partial<IMention> | null) => ({
+			entity: mention?.parentEntityType,
+			entityId: mention?.parentEntityId
+		});
+
+		await assertEntityReferenceNotForeign(manager, stated, tenantId, readStored);
+		await assertEntityReferenceNotForeign(manager, parentOf(stated), tenantId, async () =>
+			parentOf(await readStored())
+		);
 	}
 
 	/**
@@ -305,10 +339,22 @@ export class MentionService extends TenantAwareCrudService<Mention> {
 			return;
 		}
 
-		const mention = await this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined);
+		const mention = await this.readToCheckAuthor(id, withDeleted);
 		assertCallerIsAuthorOrTenantAdmin(
 			{ userId: mention.createdByUserId, employeeId: mention.employeeId },
 			'a mention'
 		);
+	}
+
+	/**
+	 * The mention an ownership check is made on. One that a caller with no employee record does not read
+	 * ({@link findConditionsWithoutOwnEmployee}) is still refused as somebody else's, not answered as missing.
+	 */
+	private async readToCheckAuthor(id: ID, withDeleted: boolean): Promise<Mention> {
+		const read = () => this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined);
+		if (RequestContext.currentEmployeeId()) {
+			return await read();
+		}
+		return await this.withoutEmployeeFilter(read);
 	}
 }

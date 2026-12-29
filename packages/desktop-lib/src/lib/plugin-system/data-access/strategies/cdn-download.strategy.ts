@@ -5,7 +5,7 @@ import fetch from 'node-fetch';
 import { finished, pipeline } from 'node:stream/promises';
 import * as path from 'path';
 import * as unzipper from 'unzipper';
-import { ICdnDownloadConfig, IPluginDownloadResponse, IPluginDownloadStrategy } from '../../shared';
+import { ICdnDownloadConfig, IntegrityCheck, IPluginDownloadResponse, IPluginDownloadStrategy } from '../../shared';
 
 export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 	private static readonly MAX_RETRIES = 3;
@@ -32,7 +32,7 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 			throw new Error('Invalid configuration provided');
 		}
 
-		const { url, pluginPath } = config as ICdnDownloadConfig;
+		const { url, pluginPath, integrity } = config as ICdnDownloadConfig;
 
 		if (!url || typeof url !== 'string') {
 			throw new Error('Invalid or missing URL in configuration');
@@ -54,10 +54,10 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 
 			if (CdnDownloadStrategy.USE_STREAMING) {
 				// Stream directly from URL to extraction (memory efficient)
-				return await this.streamAndExtract(url, pluginPath);
+				return await this.streamAndExtract(url, pluginPath, integrity);
 			} else {
 				// Traditional approach: download then extract
-				zipFilePath = await this.downloadPlugin(url, pluginPath);
+				zipFilePath = await this.downloadPlugin(url, pluginPath, integrity);
 				return await this.processDownloadedFile(zipFilePath, pluginPath);
 			}
 		} catch (error) {
@@ -101,7 +101,7 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 		}
 	}
 
-	private async downloadPlugin(url: string, downloadDir: string): Promise<string> {
+	private async downloadPlugin(url: string, downloadDir: string, integrity?: string | null): Promise<string> {
 		const fileName = path.basename(new URL(url).pathname);
 		const zipFilePath = path.join(downloadDir, fileName);
 
@@ -141,12 +141,14 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 
 					// Stream the download directly to file with size tracking
 					const fileStream = createWriteStream(zipFilePath);
+					const integrityCheck = new IntegrityCheck(integrity);
 					let downloadedBytes = 0;
 
 					await new Promise<void>((resolve, reject) => {
 						response
 							.body!.on('data', (chunk: Buffer) => {
 								downloadedBytes += chunk.length;
+								integrityCheck.update(chunk);
 								if (downloadedBytes > CdnDownloadStrategy.MAX_FILE_SIZE) {
 									reject(new Error('Download size limit exceeded'));
 								}
@@ -155,6 +157,7 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 							.on('finish', resolve)
 							.on('error', reject);
 					});
+					integrityCheck.verify();
 
 					logger.info(
 						`Download completed: ${zipFilePath} (${(downloadedBytes / 1024 / 1024).toFixed(2)} MB)`
@@ -521,12 +524,21 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 	/**
 	 * Stream download and extract directly without saving zip file (memory efficient)
 	 */
-	private async streamAndExtract(url: string, pluginPath: string): Promise<IPluginDownloadResponse> {
+	private async streamAndExtract(
+		url: string,
+		pluginPath: string,
+		integrity?: string | null
+	): Promise<IPluginDownloadResponse> {
 		// Use timestamped temp directory to isolate from existing plugins
 		const extractPath = path.join(pluginPath, `.temp-extract-${Date.now()}`);
 		const extractedFiles: string[] = [];
 		let pluginDir: string | null = null;
 		let totalExtractedSize = 0;
+		const integrityCheck = new IntegrityCheck(integrity);
+
+		if (integrity && !integrityCheck.isEnforced) {
+			logger.warn('The plugin publishes an integrity value of an unknown format: the download is not checked');
+		}
 
 		try {
 			await fs.mkdir(extractPath, { recursive: true });
@@ -556,6 +568,8 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 						throw new Error(`File size (${size} bytes) exceeds maximum allowed`);
 					}
 				}
+
+				response.body.on('data', (chunk: Buffer) => integrityCheck.update(chunk));
 
 				// Stream directly to extraction with security checks
 				await new Promise<void>((resolve, reject) => {
@@ -624,6 +638,9 @@ export class CdnDownloadStrategy implements IPluginDownloadStrategy {
 			} finally {
 				clearTimeout(timeoutId);
 			}
+
+			// The files are still in the temporary folder, and nothing has read them.
+			integrityCheck.verify();
 
 			logger.info(
 				`Streaming extraction completed (total size: ${(totalExtractedSize / 1024 / 1024).toFixed(2)} MB)`

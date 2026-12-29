@@ -1,0 +1,103 @@
+<nb-card data-test="goods-receipts">
+	<nb-card-header>
+		<h4>{{ 'PURCHASING.MENU.RECEIPTS' | translate }}</h4>
+		<p class="hint">{{ 'PURCHASING.RECEIPTS.SUBTITLE' | translate }}</p>
+	</nb-card-header>
+	<nb-card-body>
+		<div class="filters">
+			<div class="field">
+				<label for="receipt-number">{{ 'PURCHASING.FIELDS.RECEIPT_NUMBER' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="receipt-number"
+					data-test="filter-number"
+					[placeholder]="'PURCHASING.FILTERS.FULL_NUMBER' | translate"
+					[value]="list.filter().number"
+					(change)="list.narrow({ number: $any($event.target).value.trim() })"
+				/>
+			</div>
+			<div class="field">
+				<label for="receipt-warehouse">{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</label>
+				<ngx-purchasing-picker
+					inputId="receipt-warehouse"
+					data-test="filter-warehouse"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[choices]="warehouses()"
+					[value]="list.filter().warehouseId"
+					(valueChange)="list.narrow({ warehouseId: $event })"
+				></ngx-purchasing-picker>
+			</div>
+			<div class="field">
+				<label for="receipt-status">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</label>
+				<nb-select
+					id="receipt-status"
+					data-test="filter-status"
+					[placeholder]="'PURCHASING.FILTERS.ALL' | translate"
+					[selected]="list.filter().status"
+					(selectedChange)="list.narrow({ status: $event })"
+				>
+					<nb-option [value]="null">{{ 'PURCHASING.FILTERS.ALL' | translate }}</nb-option>
+					@for (status of statuses; track status) {
+						<nb-option [value]="status">{{ 'PURCHASING.STATUS.RECEIPT.' + status | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+		</div>
+
+		<ngx-purchasing-load-state [view]="list.view()" (retry)="list.reload()"></ngx-purchasing-load-state>
+
+		@if (list.view() === 'ready') {
+			@if (!list.rows().length) {
+				<p class="empty" data-test="empty">
+					{{ (list.isNarrowed() ? 'PURCHASING.FILTERS.NO_MATCH' : 'PURCHASING.RECEIPTS.EMPTY') | translate }}
+				</p>
+			} @else {
+				<div class="table-scroll">
+					<table data-test="receipts">
+						<thead>
+							<tr>
+								<th scope="col">{{ 'PURCHASING.FIELDS.NUMBER' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.ORDER' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.WAREHOUSE' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.RECEIVED_AT' | translate }}</th>
+								<th scope="col">{{ 'PURCHASING.FIELDS.STATUS' | translate }}</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (receipt of list.rows(); track receipt.id) {
+								<tr [attr.data-test]="'receipt-' + receipt.id">
+									<td>
+										<a [routerLink]="[link, receipt.id]">{{ receipt.number }}</a>
+									</td>
+									<td>
+										@if (receipt.purchaseOrder; as order) {
+											@if (canSeeOrders()) {
+												<a [routerLink]="[ordersLink, order.id]">{{ order.number }}</a>
+											} @else {
+												{{ order.number }}
+											}
+										}
+									</td>
+									<td>{{ receipt.warehouse?.name }}</td>
+									<td>{{ receipt.receivedAt | dateFormat }}</td>
+									<td>
+										<ngx-purchasing-status
+											kind="RECEIPT"
+											[status]="receipt.status"
+										></ngx-purchasing-status>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<ngx-purchasing-pager
+					[total]="list.total()"
+					[skip]="list.skip()"
+					(go)="list.goTo($event)"
+				></ngx-purchasing-pager>
+			}
+		}
+	</nb-card-body>
+</nb-card>

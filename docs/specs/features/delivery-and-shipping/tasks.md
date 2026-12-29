@@ -233,6 +233,9 @@
   `packages/ui-core/i18n/assets/i18n/*.json` (`DELIVERY.*`, `RETURNS.*`), `apps/gauzy/src/plugin-ui.config.ts`,
   `packages/core/src/lib/feature/commerce-feature-catalogue.ts`. Test: `FU/fulfillment-ui.plugin.spec.ts` and
   `RU/returns-ui.plugin.spec.ts` (menu only with feature and permission; hidden on `404`).
+  Note (2026-12-28): the `returns-ui` half is built (package, menu, routes, `RETURNS.*` texts). The entry follows the
+  feature and the permissions; it does not ask the API first, and a page whose routes answer `404` says that returns are
+  switched off. The feature link already pointed at the page. The `fulfillment-ui` half is open.
 - [ ] **T34**. Deliveries: saved-view lists, board, detail (lines, packages, timeline, proof, installations, flow),
   create from order and direct. Files: `FU/components/deliveries-list/deliveries-list.component.ts`,
   `FU/components/deliveries-board/deliveries-board.component.ts`,
@@ -263,6 +266,9 @@
   `RU/components/exchanges/exchanges.component.ts`, `RU/components/return-reasons/return-reasons.component.ts`,
   `RU/components/receive-dialog/receive-dialog.component.ts`. Test: a `*.component.spec.ts` beside each component
   (claims and exchanges opened from a delivery).
+  Note (2026-12-28): built over the routes that exist: lists, details, reasons (create, edit, activate) and the receive
+  dialog, with refunds and return shipments. Open: the restock and approval rule of a reason (needs T9), the credit note
+  action (needs T28), and claims and exchanges opened from a delivery (needs T34).
 - [ ] **T40** (parallel). Installations pages. Files: `FU/components/installations/installations.component.ts`,
   `FU/components/installation-detail/installation-detail.component.ts`. Test: a `*.component.spec.ts` beside each
   component (the pending view lists deliveries awaiting installation).

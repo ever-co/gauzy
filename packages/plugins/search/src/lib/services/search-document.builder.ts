@@ -33,6 +33,37 @@ export interface ISearchDocumentScope {
 }
 
 /**
+ * The columns no answer of the API carries: a user's credentials and an employee's pay rate. An index definition may
+ * name any path, and an indexed value is read by everybody who may search the entity, so a path to one of these finds
+ * nothing.
+ */
+const WITHHELD_COLUMNS: ReadonlySet<string> = new Set([
+	'hash',
+	'refreshToken',
+	'emailToken',
+	'payRateValue',
+	'payRateCurrency'
+]);
+
+/** The other credential columns of a user. Products and currencies have a `code` of their own, which is searched. */
+const WITHHELD_USER_COLUMNS: ReadonlySet<string> = new Set(['code', 'codeExpireAt', 'emailVerifiedAt']);
+
+/**
+ * Whether a column of a source row is kept out of the index.
+ *
+ * @param row The row the column belongs to.
+ * @param column The column.
+ * @returns True when the index may not hold it.
+ */
+function isWithheld(row: object, column: string): boolean {
+	if (WITHHELD_COLUMNS.has(column)) {
+		return true;
+	}
+
+	return WITHHELD_USER_COLUMNS.has(column) && 'email' in row && 'hash' in row;
+}
+
+/**
  * Reads a dotted path on a source row.
  *
  * A declaration reads through relations — `translations.name`, `product.translations.name` — because
@@ -82,6 +113,10 @@ function readSegments(current: unknown, segments: string[], index: number): unkn
 	}
 
 	if (typeof current !== 'object') {
+		return undefined;
+	}
+
+	if (isWithheld(current, segments[index])) {
 		return undefined;
 	}
 

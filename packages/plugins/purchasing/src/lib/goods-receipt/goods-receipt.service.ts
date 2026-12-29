@@ -16,7 +16,8 @@ import {
 	readAffectedRows,
 	RequestContext,
 	SequenceService,
-	TenantSettingService
+	TenantSettingService,
+	User
 } from '@gauzy/core';
 import {
 	GoodsReceiptStatus,
@@ -64,6 +65,9 @@ const GOODS_RECEIPT_NUMBER_KEY = 'RECEIPT';
  * received quantities were posted against.
  */
 const POSTED_RECEIPT_MEMBERS = ['status', 'canceledAt', 'purchaseOrderId', 'warehouseId'] as const;
+
+/** What a receipt records of its delivery, fixed while it is posted: its number, when it arrived and who took it. */
+const POSTED_RECEIPT_FACTS = ['number', 'receivedAt', 'receivedByUserId'] as const;
 
 /** The concept this domain writes its movements under. */
 const MOVEMENT_REFERENCE = 'GOODS_RECEIPT';
@@ -202,15 +206,19 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	 * has moved its order lines' received counters: setting `CANCELED` here bypassed `reverse()`, so no compensating
 	 * movement was written and the stock stayed received; and re-pointing the order or the location left the
 	 * movements and the counters naming the old ones. The refusal is made here, below the route, so every caller of
-	 * the generic update is held to it; the route, its DTO and every other member — the note, the metadata, the
-	 * received-by and received-at facts — are unchanged. `reverse()` writes its own status through the base class
-	 * and is not affected.
+	 * the generic update is held to it; the route, its DTO and every other member — the note, the metadata — are
+	 * unchanged. `reverse()` writes its own status through the base class and is not affected.
+	 *
+	 * While the receipt is posted its number, when the goods arrived and who received them are fixed too: they are
+	 * what the document states of the delivery its movements stand for. A receipt that was reversed keeps them
+	 * correctable.
 	 *
 	 * @param id The receipt, or the conditions that select the receipts to correct.
 	 * @param partialEntity The members to change.
 	 * @returns The update result, as the base class answers it.
 	 * @throws BadRequestException with `GOODS_RECEIPT_IMMUTABLE` when the correction would move a receipt's
-	 * status, cancellation, order or location.
+	 * status, cancellation, order or location, or a posted receipt's number, arrival or receiver.
+	 * @throws NotFoundException when the correction names a receiver who is not a user of the caller's tenant.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<GoodsReceipt>,
@@ -218,11 +226,16 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	): Promise<GoodsReceipt | UpdateResult> {
 		const patch = (partialEntity ?? {}) as Record<string, unknown>;
 
-		if (POSTED_RECEIPT_MEMBERS.some((member) => patch[member] !== undefined)) {
+		if ([...POSTED_RECEIPT_MEMBERS, ...POSTED_RECEIPT_FACTS].some((member) => patch[member] !== undefined)) {
 			const current = typeof id === 'string' ? [await this.findOneByIdString(id)] : await this.find({ where: id });
 
 			for (const receipt of current) {
-				const moved = movedMembers(receipt as unknown as Record<string, unknown>, patch, POSTED_RECEIPT_MEMBERS);
+				const isPosted = receipt.status === GoodsReceiptStatus.POSTED;
+				const facts = isPosted ? POSTED_RECEIPT_FACTS : [];
+				const moved = movedMembers(receipt as unknown as Record<string, unknown>, patch, [
+					...POSTED_RECEIPT_MEMBERS,
+					...facts
+				]);
 
 				if (moved.length > 0) {
 					throw immutableMembers(
@@ -233,10 +246,38 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 						{ goodsReceiptId: receipt.id, fields: moved }
 					);
 				}
+
+				const stored = receipt as unknown as Record<string, unknown>;
+				const changesReceiver = movedMembers(stored, patch, ['receivedByUserId']).length > 0;
+
+				if (changesReceiver && patch.receivedByUserId) {
+					await this.assertReceiverInTenant(patch.receivedByUserId as ID);
+				}
 			}
 		}
 
 		return super.update(id as any, partialEntity);
+	}
+
+	/**
+	 * Refuses a receiver who is not a user of the caller's tenant.
+	 *
+	 * `receivedByUserId` is a plain column, so the platform's cross-tenant check, which reads the join columns of
+	 * relations, does not see it.
+	 *
+	 * @param receivedByUserId The user the receipt would name.
+	 * @throws NotFoundException when no user of the tenant has that id.
+	 */
+	private async assertReceiverInTenant(receivedByUserId: ID): Promise<void> {
+		const found = await this.typeOrmGoodsReceiptRepository.manager.count(User, {
+			where: { id: receivedByUserId, tenantId: RequestContext.currentTenantId() } as never
+		});
+
+		if (!found) {
+			throw new NotFoundException(
+				`GOODS_RECEIPT_RECEIVER_NOT_FOUND: user '${receivedByUserId}' could not be found in this tenant.`
+			);
+		}
 	}
 
 	/**
@@ -839,7 +880,7 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 	 * @param stated The allowance the caller stated for this delivery, when it stated one.
 	 * @returns The lines to write.
 	 * @throws NotFoundException when a line is not one the caller may receive against.
-	 * @throws BadRequestException when a line carries no quantity at all.
+	 * @throws BadRequestException when a line carries no quantity at all, or a negative one.
 	 * @throws ConflictException when a line would exceed its allowance.
 	 */
 	private async resolveLines(
@@ -867,6 +908,10 @@ export class GoodsReceiptService extends PurchasingCrudService<GoodsReceipt> {
 			const quantity = normalizeQuantity(input.quantity ?? 0);
 			const damagedQuantity = normalizeQuantity(input.damagedQuantity ?? 0);
 			const arriving = sumQuantity([quantity, damagedQuantity]);
+
+			if (toQuantityUnits(quantity) < 0n || toQuantityUnits(damagedQuantity) < 0n) {
+				throw new BadRequestException(`Order line '${orderLine.id}' is being received in a negative quantity.`);
+			}
 
 			if (toQuantityUnits(arriving) <= 0n) {
 				throw new BadRequestException(

@@ -16,10 +16,10 @@
  * It runs the harness's own check again and passes only when growth is the one problem it reports: a
  * moved or new baseline, a changed or foreign base_commit and a schema violation stay failures. Then
  * every entry added since the base (the harness's `addedEntries`) must be an `href` on a legal page of
- * the route list (/legal/<page> or /pages/legal/<page>, and /legal and /pages/legal, which redirect to
- * the Terms) whose URL that page's vendored document writes as the `href` of an `<a>` (read strictly,
- * see `hrefs`), compared as the browser leg records it (character references decoded, then the
- * harness's `redactUrl`: query values and the fragment dropped). A link the document does not write,
+ * the route list (/legal/<page> or /pages/legal/<page>, and /legal, /pages/legal and /legal/tos, which
+ * redirect to the Terms) whose URL that page's vendored document writes as the `href` of an `<a>`
+ * (read strictly, see `hrefs`), compared as the browser leg records it (character references decoded,
+ * then the harness's `redactUrl`: query values and the fragment dropped). A link the document does not write,
  * the same link on any other route and any other attribute still fail, and an entry still excuses
  * only that link on that route, never a lookup or a request. Exit 0, 1 naming what it does not cover,
  * 2 on a usage error.
@@ -42,9 +42,17 @@ export const CONTENT_DIR = 'packages/plugins/legal-ui/src/lib/content';
 /**
  * The legal pages (packages/plugins/legal-ui/src/lib/legal.routes.ts and page-legal.routes.ts) and the
  * corpus document each renders: the Terms page renders `tos`, the others the document of their
- * `data.documents`, and the bare /legal redirects to the Terms.
+ * `data.documents`, and the bare /legal and /legal/tos (the document's id, which the API links)
+ * redirect to the Terms.
  */
-export const PAGES = Object.freeze({ '': 'tos', terms: 'tos', privacy: 'privacy', cookies: 'cookies', dpia: 'dpia' });
+export const PAGES = Object.freeze({
+	'': 'tos',
+	terms: 'tos',
+	tos: 'tos',
+	privacy: 'privacy',
+	cookies: 'cookies',
+	dpia: 'dpia'
+});
 
 const LEGAL_ROUTE = /^\/(?:pages\/)?legal(?:\/([a-z-]+))?$/;
 

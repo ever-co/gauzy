@@ -34,7 +34,11 @@ const RETIRED = {
 /** The service over scripted repositories, with the collaborators `findAll` never reaches left empty. */
 function surfaces() {
 	const typeOrmRepository = {
-		metadata: { tableName: 'broadcast', hasColumnWithPropertyPath: (path: string) => path === 'tenantId' },
+		metadata: {
+			tableName: 'broadcast',
+			hasColumnWithPropertyPath: (path: string) => path === 'tenantId',
+			findRelationWithPropertyPath: () => undefined
+		},
 		findAndCount: jest.fn().mockResolvedValue([[RETIRED], 1])
 	};
 	// MikroORM's branch serializes what it reads through `wrap(...)`, which a plain object is not, so

@@ -1,8 +1,16 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { IPagination, IUser, IUserOrganization, IUserOrganizationFindInput, IUserUpdateInput } from '@gauzy/contracts';
+import {
+	IFeatureOrganization,
+	IPagination,
+	IUser,
+	IUserOrganization,
+	IUserOrganizationFindInput,
+	IUserUpdateInput
+} from '@gauzy/contracts';
 import { toParams } from '@gauzy/ui-core/common';
-import { firstValueFrom, map, shareReplay } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, map, Observable, of, shareReplay } from 'rxjs';
+import { SKIP_ERROR_NOTIFICATION } from '../../interceptors/skip-error-notification.token';
 import { OrganizationsCacheService } from '../../services/organizations-cache.service';
 import { UserOrganizationCacheService } from '../../services/user-organization-cache.service';
 import { API_PREFIX } from '../../constants/app.constants';
@@ -56,7 +64,9 @@ export class UserOrganizationService {
 	}
 
 	/**
-	 * Retrieves detailed information about the current user's details.
+	 * Retrieves detailed information about the current user's details, with the features that apply to them
+	 * (`tenant.featureOrganizations`, for `Store.setFeaturesOf`): the tenant's own and those of the employee's
+	 * organization. The field is left out when they could not be read.
 	 *
 	 * @param options.fresh Reads the server past the cache (and caches what it read), for a timer start that must
 	 * apply the organization's tracking settings as they are now.
@@ -74,8 +84,9 @@ export class UserOrganizationService {
 				includeOrganization: true
 			});
 
-			user$ = this._http.get<IUser>(`${API_PREFIX}/user/me`, { params }).pipe(
-				map((response: any) => response),
+			user$ = forkJoin([this._http.get<IUser>(`${API_PREFIX}/user/me`, { params }), this.readFeatures()]).pipe(
+				// `any`: the cache is typed for user organizations
+				map(([user, features]): any => this.withFeatures(user, features)),
 				shareReplay(1)
 			);
 
@@ -85,6 +96,35 @@ export class UserOrganizationService {
 
 		// Return the first value from the observable
 		return firstValueFrom(user$);
+	}
+
+	/**
+	 * Reads the features of the signed-in user's tenant, on a request of their own: in one request with the role's
+	 * permissions the server would join every feature with every permission, tens of thousands of rows for each read.
+	 * A read that fails gives `null` and shows no error: the user is still read, and the features known before stay.
+	 */
+	private readFeatures(): Observable<IFeatureOrganization[] | null> {
+		const params = toParams({
+			relations: ['tenant', 'tenant.featureOrganizations', 'tenant.featureOrganizations.feature']
+		});
+		const context = new HttpContext().set(SKIP_ERROR_NOTIFICATION, true);
+
+		return this._http.get<IUser>(`${API_PREFIX}/user/me`, { params, context }).pipe(
+			map((user) => user?.tenant?.featureOrganizations ?? null),
+			catchError(() => of(null))
+		);
+	}
+
+	/** The user with the features that apply to them, without those of the tenant's other organizations (it is cached). */
+	private withFeatures(user: IUser, features: IFeatureOrganization[] | null): IUser {
+		if (!features || !user?.tenant) {
+			return user;
+		}
+		const organizationId = user.employee?.organizationId ?? user.employee?.organization?.id;
+		const featureOrganizations = features.filter(
+			(feature) => !feature.organizationId || feature.organizationId === organizationId
+		);
+		return { ...user, tenant: { ...user.tenant, featureOrganizations } };
 	}
 
 	/**

@@ -310,7 +310,7 @@ export class ZapierWebhookService {
 							)
 							.pipe(
 								catchError((err) => {
-									this.logger.error(`Failed to notify webhook ${sub.id} at ${sub.targetUrl}`, err);
+									this.logger.error(`Failed to notify webhook ${sub.id}: ${err?.message}`);
 									return of(null); // swallow error so other calls continue
 								})
 							)

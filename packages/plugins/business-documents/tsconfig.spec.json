@@ -3,6 +3,10 @@
 	"compilerOptions": {
 		"outDir": "../../../dist/out-tsc",
 		"module": "commonjs",
+		// The specs open databases with the platform's own entities, which are compiled without this check. With it, a
+		// `string | null` property reflects the type `Object`, and TypeORM refuses the column. The build of the plugin
+		// (`tsconfig.lib.json`) keeps it.
+		"strictNullChecks": false,
 		"types": ["jest", "node"]
 	},
 	"include": ["jest.config.ts", "src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.d.ts"]

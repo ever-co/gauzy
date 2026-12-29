@@ -5,8 +5,10 @@ import { BaseQueryDTO, RequestContext, TenantAwareCrudService, prepareSQLQuery a
 import { DOCS_CATEGORY_EXISTS, DOCS_CATEGORY_SYSTEM } from '../docs.constants';
 import { CreateDocumentCategoryDTO, UpdateDocumentCategoryDTO } from '../dto';
 import { DocumentCategory } from '../entities/document-category.entity';
+import { Document } from '../entities/document.entity';
 import { MikroOrmDocumentCategoryRepository } from '../repositories/mikro-orm-document-category.repository';
 import { TypeOrmDocumentCategoryRepository } from '../repositories/type-orm-document-category.repository';
+import { DocumentService } from './document.service';
 
 @Injectable()
 export class DocumentCategoryService extends TenantAwareCrudService<DocumentCategory> {
@@ -14,7 +16,8 @@ export class DocumentCategoryService extends TenantAwareCrudService<DocumentCate
 
 	constructor(
 		public readonly typeOrmDocumentCategoryRepository: TypeOrmDocumentCategoryRepository,
-		public readonly mikroOrmDocumentCategoryRepository: MikroOrmDocumentCategoryRepository
+		public readonly mikroOrmDocumentCategoryRepository: MikroOrmDocumentCategoryRepository,
+		private readonly documentService: DocumentService
 	) {
 		super(typeOrmDocumentCategoryRepository, mikroOrmDocumentCategoryRepository);
 	}
@@ -40,7 +43,7 @@ export class DocumentCategoryService extends TenantAwareCrudService<DocumentCate
 
 	/**
 	 * Lists the per-tenant/org category catalog, sorted by name, each item carrying
-	 * `documentCount`.
+	 * `documentCount`: the documents of the category that the caller may read.
 	 *
 	 * @param params Pagination + org scope.
 	 * @returns The catalog page.
@@ -55,12 +58,15 @@ export class DocumentCategoryService extends TenantAwareCrudService<DocumentCate
 			qb.andWhere(p(`"category"."organizationId" = :organizationId`), { organizationId });
 		}
 		this.insideOrganizationBoundary(qb);
-		qb.addSelect(
-			p(
-				`(SELECT COUNT(*) FROM "document_category_document" "dcd" WHERE "dcd"."documentCategoryId" = "category"."id")`
-			),
-			'category_documentCount'
-		);
+		qb.addSelect((documents) => {
+			documents
+				.select('COUNT(*)')
+				.from(Document, 'document')
+				.innerJoin('document_category_document', 'dcd', p(`"dcd"."documentId" = "document"."id"`))
+				.where(p(`"dcd"."documentCategoryId" = "category"."id"`));
+			this.documentService.applyVisibilityScope(documents, 'document');
+			return documents;
+		}, 'category_documentCount');
 		qb.orderBy('category.name', 'ASC');
 		if (params?.take) {
 			qb.take(params.take);

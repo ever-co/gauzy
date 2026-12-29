@@ -74,7 +74,13 @@ export const routes: Routes = [
 					// answers it only with ORG_CONTACT_VIEW, while the page is every organization editor's: without
 					// that permission the page opens without the contact and judges the location by its region code
 					// and time zone, and the API still checks the country when the settings are saved.
-					permittedRelations: { contact: PermissionsEnum.ORG_CONTACT_VIEW },
+					// The organization's own feature toggles say whether it has the time tracking controls. Without
+					// ALL_ORG_VIEW the page goes by the toggles the app has loaded.
+					permittedRelations: {
+						contact: PermissionsEnum.ORG_CONTACT_VIEW,
+						featureOrganizations: PermissionsEnum.ALL_ORG_VIEW,
+						'featureOrganizations.feature': PermissionsEnum.ALL_ORG_VIEW
+					},
 					selectors: {
 						project: false,
 						team: false,

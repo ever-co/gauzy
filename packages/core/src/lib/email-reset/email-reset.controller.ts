@@ -1,5 +1,6 @@
 import { Controller, HttpCode, HttpStatus, UseGuards, Post, Body, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { LanguagesEnum, PermissionsEnum } from '@gauzy/contracts';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
@@ -39,6 +40,7 @@ export class EmailResetController {
 	 * @returns
 	 */
 	@HttpCode(HttpStatus.OK)
+	@Throttle({ default: { limit: 3, ttl: 60000 } })
 	@Post('/request-change-email')
 	@UseValidationPipe({ whitelist: true })
 	async requestChangeEmail(@Body() entity: ResetEmailRequestDTO, @LanguageDecorator() languageCode: LanguagesEnum) {
@@ -52,6 +54,7 @@ export class EmailResetController {
 	 * @returns
 	 */
 	@HttpCode(HttpStatus.ACCEPTED)
+	@Throttle({ default: { limit: 5, ttl: 60000 } })
 	@Post('/verify-change-email')
 	@UseValidationPipe({ whitelist: true })
 	async verifyChangeEmail(@Body() entity: VerifyEmailResetRequestDTO) {

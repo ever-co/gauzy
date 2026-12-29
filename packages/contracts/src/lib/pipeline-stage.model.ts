@@ -1,8 +1,8 @@
 import { IBasePerTenantAndOrganizationEntityModel } from './base-entity.model';
+import { IPipelineStageRules } from './crm-pipeline.model';
 import { IPipeline } from './pipeline.model';
 
-export interface IPipelineStage
-	extends IBasePerTenantAndOrganizationEntityModel {
+export interface IPipelineStage extends IBasePerTenantAndOrganizationEntityModel, IPipelineStageRules {
 	description: string;
 	pipeline: IPipeline;
 	index: number;

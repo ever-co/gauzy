@@ -1,5 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { FindManyOptions, Between, Brackets, WhereExpressionBuilder, In, ILike } from 'typeorm';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+	FindManyOptions,
+	FindOptionsWhere,
+	Between,
+	Brackets,
+	WhereExpressionBuilder,
+	In,
+	ILike,
+	SaveOptions
+} from 'typeorm';
 import * as moment from 'moment';
 import { chain } from 'underscore';
 import {
@@ -14,10 +23,20 @@ import {
 } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { Expense } from './expense.entity';
-import { TenantAwareCrudService } from './../core/crud';
+import { actualExpenseCondition, onlyActualExpenses } from './expense-actual.filter';
+import { claimOwnedCondition, ExpenseClaimOwnedException } from './expense-claim-owned.guard';
+import { ITryRequest, TenantAwareCrudService } from './../core/crud';
+import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context';
+import { safeErrorMessage } from '../core/errors/database-error';
 import { addDecimalStrings, normalizeDecimalString } from '../money/decimal';
-import { getDateRangeFormat, getDaysBetweenDates, MultiORMEnum } from './../core/utils';
+import {
+	getDateRangeFormat,
+	getDaysBetweenDates,
+	LegacyFindManyOptions,
+	LegacyFindOneOptions,
+	MultiORMEnum
+} from './../core/utils';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TypeOrmExpenseRepository } from './repository/type-orm-expense.repository';
 import { MikroOrmExpenseRepository } from './repository/mikro-orm-expense.repository';
@@ -61,6 +80,133 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 		mikroOrmExpenseRepository: MikroOrmExpenseRepository
 	) {
 		super(typeOrmExpenseRepository, mikroOrmExpenseRepository);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Reads: every one is of the expenses that are spending (see `actualExpenseCondition`), so a line of a claim that
+	| is not approved is in no list, count or total, and is answered by id as a row that does not exist.
+	|--------------------------------------------------------------------------
+	*/
+
+	/** Counts the expenses that are spending. See {@link TenantAwareCrudService.count}. */
+	public async count(options?: LegacyFindManyOptions<Expense>): Promise<number> {
+		return await super.count(this.ofActualExpenses(options));
+	}
+
+	/** Counts the expenses that are spending. See {@link TenantAwareCrudService.countBy}. */
+	public async countBy(options?: FindOptionsWhere<Expense>): Promise<number> {
+		return await super.countBy(onlyActualExpenses(options, this.ormType));
+	}
+
+	/** Lists the expenses that are spending, with their total. See {@link TenantAwareCrudService.findAll}. */
+	public async findAll(filter?: LegacyFindManyOptions<Expense>): Promise<IPagination<Expense>> {
+		return await super.findAll(this.ofActualExpenses(filter));
+	}
+
+	/** Lists the expenses that are spending. See {@link TenantAwareCrudService.find}. */
+	public async find(filter?: LegacyFindManyOptions<Expense>): Promise<Expense[]> {
+		return await super.find(this.ofActualExpenses(filter));
+	}
+
+	/** Pages the expenses that are spending. See {@link TenantAwareCrudService.paginate}. */
+	public async paginate(filter?: LegacyFindManyOptions<Expense>): Promise<IPagination<Expense>> {
+		return await super.paginate(this.ofActualExpenses(filter));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneByIdString}. */
+	public async findOneByIdString(id: ID, options?: LegacyFindOneOptions<Expense>): Promise<Expense> {
+		return await super.findOneByIdString(id, this.ofActualExpenses(options));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneByOptions}. */
+	public async findOneByOptions(options: LegacyFindOneOptions<Expense>): Promise<Expense> {
+		return await super.findOneByOptions(this.ofActualExpenses(options));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneByWhereOptions}. */
+	public async findOneByWhereOptions(options: FindOptionsWhere<Expense>): Promise<Expense> {
+		return await super.findOneByWhereOptions(onlyActualExpenses(options, this.ormType));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneOrFailByIdString}. */
+	public async findOneOrFailByIdString(
+		id: ID,
+		options?: LegacyFindOneOptions<Expense>
+	): Promise<ITryRequest<Expense>> {
+		return await super.findOneOrFailByIdString(id, this.ofActualExpenses(options));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneOrFailByOptions}. */
+	public async findOneOrFailByOptions(options?: LegacyFindOneOptions<Expense>): Promise<ITryRequest<Expense>> {
+		return await super.findOneOrFailByOptions(this.ofActualExpenses(options));
+	}
+
+	/** Reads one expense that is spending. See {@link TenantAwareCrudService.findOneOrFailByWhereOptions}. */
+	public async findOneOrFailByWhereOptions(options: FindOptionsWhere<Expense>): Promise<ITryRequest<Expense>> {
+		return await super.findOneOrFailByWhereOptions(onlyActualExpenses(options, this.ormType));
+	}
+
+	/**
+	 * Find options narrowed to the expenses that are spending.
+	 *
+	 * @param options The find options of a read; none reads every expense that is spending.
+	 * @returns The same options, their `where` narrowed.
+	 */
+	private ofActualExpenses<O extends { where?: unknown }>(options?: O): O {
+		return { ...options, where: onlyActualExpenses(options?.where, this.ormType) } as O;
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Writes: an expense that belongs to a claim is changed from its claim only
+	|--------------------------------------------------------------------------
+	*/
+
+	/**
+	 * Refuses the change of an expense that an expense claim owns (see `claimOwnedCondition`), so the claim and what
+	 * was posted from it keep the amount that was approved.
+	 *
+	 * Asked before a change, deletion, soft deletion or restoration through the expense routes and GraphQL fields. It
+	 * reads within the caller's own reach, soft-deleted rows included: for a row that is not the caller's to see
+	 * nothing is refused here, and the change answers what it always did for such a row.
+	 *
+	 * @param id The expense to be changed.
+	 * @throws ExpenseClaimOwnedException `409 EXPENSE_CLAIM_OWNED` when a claim owns it.
+	 */
+	public async assertNotClaimOwned(id: ID): Promise<void> {
+		// `super`, because the reads above leave out the very lines that are not approved yet.
+		const owned = await super.count({ where: claimOwnedCondition(id), withDeleted: true });
+		if (owned > 0) {
+			throw new ExpenseClaimOwnedException(id);
+		}
+	}
+
+	/** Soft-deletes an expense no claim owns. See {@link TenantAwareCrudService.softRemove}. */
+	public async softRemove(id: ID, options?: IFindOneOptions<Expense>, saveOptions?: SaveOptions): Promise<Expense> {
+		await this.assertRetirable(id);
+		return await super.softRemove(id, options, saveOptions);
+	}
+
+	/** Restores a soft-deleted expense no claim owns. See {@link TenantAwareCrudService.softRecover}. */
+	public async softRecover(id: ID, options?: IFindOneOptions<Expense>, saveOptions?: SaveOptions): Promise<Expense> {
+		await this.assertRetirable(id);
+		return await super.softRecover(id, options, saveOptions);
+	}
+
+	/**
+	 * {@link assertNotClaimOwned} for the soft deletion and the restoration. Both answer every failure of their own as a
+	 * 404, an id the database cannot read included, so a failure of this read is answered as one too.
+	 */
+	private async assertRetirable(id: ID): Promise<void> {
+		try {
+			await this.assertNotClaimOwned(id);
+		} catch (error) {
+			if (error instanceof ExpenseClaimOwnedException) {
+				throw error;
+			}
+			throw new NotFoundException(safeErrorMessage(error));
+		}
 	}
 
 	/**
@@ -146,7 +292,7 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 					populate.push('employee', 'employee.user');
 				}
 
-				const items = await this.mikroOrmRepository.find(where, {
+				const items = await this.mikroOrmRepository.find(onlyActualExpenses(where, this.ormType), {
 					populate,
 					orderBy: { valueDate: 'ASC' as any },
 					...(request.limit > 0 ? { limit: request.limit, offset: (request.page || 0) * request.limit } : {})
@@ -281,7 +427,7 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 				if (isNotEmpty(projectIds)) where.projectId = { $in: projectIds };
 				if (categoryId) where.categoryId = categoryId;
 
-				const items = await this.mikroOrmRepository.find(where, {
+				const items = await this.mikroOrmRepository.find(onlyActualExpenses(where, this.ormType), {
 					orderBy: { valueDate: 'ASC' as any }
 				});
 				expenses = items.map((e) => this.serialize(e)) as IExpense[];
@@ -394,6 +540,11 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 		);
 		query.andWhere(
 			new Brackets((qb: WhereExpressionBuilder) => {
+				qb.where(actualExpenseCondition(MultiORMEnum.TypeORM));
+			})
+		);
+		query.andWhere(
+			new Brackets((qb: WhereExpressionBuilder) => {
 				if (isNotEmpty(employeeIds)) {
 					qb.andWhere(p(`"${query.alias}"."employeeId" IN (:...employeeIds)`), {
 						employeeIds
@@ -450,6 +601,6 @@ export class ExpenseService extends TenantAwareCrudService<Expense> {
 				};
 			}
 		}
-		return super.paginate(filter);
+		return this.paginate(filter);
 	}
 }

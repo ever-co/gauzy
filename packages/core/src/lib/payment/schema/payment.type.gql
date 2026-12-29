@@ -364,14 +364,15 @@ input UpdatePaymentInput {
 # reshaped on the way in.
 
 """
-The recipient of a receipt, as the delivered dispatch reads the recipient off the invoice.
+The client a receipt is for, as the caller reads it off the invoice.
 
-Two members, and both are read: the address the message is sent to and the name it is addressed to.
+The receipt goes to the address stored for the invoice's client, under the name stored there, whatever
+these two members state.
 """
 input PaymentReceiptContactInput {
-	"The address the receipt is sent to."
+	"The client's address."
 	primaryEmail: String!
-	"The name the receipt addresses."
+	"The client's name."
 	name: String!
 }
 
@@ -409,8 +410,9 @@ input PaymentReceiptInvoiceInput {
 """
 What a receipt states about the money it acknowledges.
 
-The amount is the exact decimal of the movement: it is the figure the receipt prints, and a receipt
-that prints a rounded figure acknowledges an amount that was never paid.
+With the document's number, the two members name the stored payment, and a receipt is sent for a stored
+payment only. The amount is the exact decimal of the movement: it is the figure the receipt prints, and
+a receipt that prints a rounded figure acknowledges an amount that was never paid.
 """
 input PaymentReceiptPaymentInput {
 	"The amount the receipt acknowledges."

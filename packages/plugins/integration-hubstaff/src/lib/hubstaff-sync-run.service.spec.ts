@@ -27,7 +27,8 @@ import {
 	isStranded,
 	localDayOf,
 	outcomeOf,
-	scopeOf
+	scopeOf,
+	submissionKeyOf
 } from './hubstaff-sync-run.service';
 import { HubstaffClientLinking } from './hubstaff-client-linking';
 
@@ -216,13 +217,14 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect([days.end.getFullYear(), days.end.getMonth(), days.end.getDate()]).toEqual([2026, 11, 16]);
 		// The run is recorded on its connection before it is driven
 		expect(states.recordRun.mock.invocationCallOrder[0]).toBeLessThan(drive.mock.invocationCallOrder[0]);
-		// Its end facts are the last step's last write, once
+		// Its end facts are the last step's last write, once: they name the end, by an id kept with the run
 		expect(events.runEnded).toHaveBeenCalledTimes(1);
 		expect(events.runEnded).toHaveBeenCalledWith(
 			expect.objectContaining({ integrationId: 'connection-1' }),
 			expect.objectContaining({ operationId: started.id, stepName: HubstaffSyncStep.FINISH }),
 			expect.objectContaining({ counts: run.counts }),
-			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false }
+			{ outcome: HubstaffRunOutcome.SUCCEEDED, authorizationExpired: false },
+			{ endId: expect.any(String) }
 		);
 		expect(syncs.recordSyncCompleted.mock.invocationCallOrder[0]).toBeLessThan(
 			events.runEnded.mock.invocationCallOrder[0]
@@ -240,6 +242,10 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 			HubstaffRunOutcome.SUCCEEDED,
 			HubstaffRunOutcome.SUCCEEDED
 		]);
+		// The attempt tried again tells the same end: the id kept before the first attempt's facts
+		const [first, second] = events.runEnded.mock.calls.map((call) => (call as unknown[])[4] as { endId: string });
+		expect(first.endId).toEqual(expect.any(String));
+		expect(second.endId).toBe(first.endId);
 		// The sync is stamped once: the attempt tried again finds the run succeeded
 		expect(syncs.recordSyncCompleted).toHaveBeenCalledTimes(1);
 		expect(states.recordRunEnd).toHaveBeenCalledTimes(1);
@@ -538,6 +544,91 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
+	it('answers a started run though its steps cannot be read, so the answer kept for its key is the run', async () => {
+		jest.spyOn(store.service, 'findSteps').mockRejectedValueOnce(new Error('connection lost'));
+
+		const started = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-5' });
+		await finished();
+
+		expect(started).toEqual(expect.objectContaining({ id: expect.any(String), status: OperationStatus.PENDING }));
+		expect(started).not.toHaveProperty('step');
+		expect(drive).toHaveBeenCalledWith(started.id);
+	});
+
+	it('records a run nobody drives on its connection before a keyed start sent again drives it', async () => {
+		// The first start's record failed, and its drive never ran
+		states.recordRun.mockRejectedValueOnce(new Error('connection lost'));
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-3' });
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+
+		await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-3' });
+		await finished();
+
+		expect(states.recordRun.mock.calls).toEqual([
+			[CONNECTION, stranded.id, null],
+			[CONNECTION, stranded.id, null]
+		]);
+		expect(states.recordRun.mock.invocationCallOrder[1]).toBeLessThan(drive.mock.invocationCallOrder[1]);
+	});
+
+	it('records no stranded run in the place of a newer run its connection names', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-6' });
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+		// An attempt that read the connection once another one resumed the run, which ended, and a newer run started
+		const newer = { id: 'run-newer', createdAt: new Date() };
+		const findById = store.service.findById.bind(store.service);
+		jest.spyOn(store.service, 'findById').mockImplementation(async (id: string) =>
+			id === newer.id ? (newer as never) : await findById(id)
+		);
+		state = { ...state, lastRunId: newer.id };
+
+		await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-6' });
+		await finished();
+
+		// The first start's record only
+		expect(states.recordRun.mock.calls).toEqual([[CONNECTION, stranded.id, null]]);
+	});
+
+	it('records no run again that its connection names already', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE);
+		state = { ...state, lastRunId: stranded.id };
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+
+		await service.start('connection-1', RANGE).catch((error) => error);
+		await finished();
+
+		expect(states.recordRun).toHaveBeenCalledTimes(1);
+		expect(drive).toHaveBeenCalledTimes(2);
+	});
+
+	it("answers a keyed start of another organization with the live run's conflict, not as its repeat", async () => {
+		// A connection of no organization; the first organization's run is still going
+		states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
+		let release: () => void = () => undefined;
+		hubstaff.importProjects.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve([]))));
+		const first = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-4' });
+		await until(() => hubstaff.importProjects.mock.calls.length > 0);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-2');
+
+		const refusal = await service
+			.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-4' })
+			.catch((error) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		expect(refusal.getResponse()).toEqual(
+			expect.objectContaining({
+				code: HubstaffErrorCode.SYNC_IN_PROGRESS,
+				run: expect.objectContaining({ id: first.id })
+			})
+		);
+		release();
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('org-1');
+		await finished();
+	});
+
 	it('leaves a run nobody drives to the organization that started it, when another one asks for a run', async () => {
 		// A connection of no organization: each organization's start runs in its own
 		states.connection.mockResolvedValue({ ...CONNECTION, organizationId: null });
@@ -626,6 +717,63 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		const run = await service.get('connection-1', started.id);
 		expect(run.outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 		expect(run.counts.activity).toBe(3);
+	});
+
+	it('answers a start sent again with its key with the run that key started, whatever it became', async () => {
+		const first = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-1' });
+		await finished();
+
+		// Long after the route's own record of the answer: the run keeps the key
+		const again = await service.start('connection-1', RANGE, { idempotencyKey: ' acme-december-week-1 ' });
+
+		expect(again).toEqual(expect.objectContaining({ id: first.id, outcome: HubstaffRunOutcome.SUCCEEDED }));
+		expect(await runIds()).toEqual([first.id]);
+		expect(drive).toHaveBeenCalledTimes(1);
+		// The same key for another connection starts a run of its own
+		const other = await service.start('connection-2', RANGE, { idempotencyKey: 'acme-december-week-1' });
+		await finished();
+		expect(other.id).not.toBe(first.id);
+		expect(submissionKeyOf('connection-1', 'acme-december-week-1')).not.toBe(
+			submissionKeyOf('connection-2', 'acme-december-week-1')
+		);
+		expect(submissionKeyOf('connection-1', '   ')).toBeUndefined();
+		expect(submissionKeyOf('connection-1', 'k'.repeat(255))?.length).toBeLessThanOrEqual(255);
+	});
+
+	it("answers a keyed start sent again after the connection's settings changed, planning nothing", async () => {
+		const hour = 60 * 60 * 1000;
+		// A run of changes, asked without days
+		state = {
+			...state,
+			syncMode: HubstaffSyncMode.CHANGES,
+			timeWatermark: new Date(Date.now() - 24 * hour),
+			lastFullRunAt: new Date(Date.now() - 2 * 24 * hour)
+		};
+		const asked = { hubstaffOrganizationId: '123' };
+		const first = await service.start('connection-1', asked, { idempotencyKey: 'acme-changes-1' });
+		await finished();
+		// The connection now reads only the days it is given: the same start, planned again, is refused
+		state = { ...state, syncMode: HubstaffSyncMode.RANGE };
+		await expect(service.start('connection-1', asked)).rejects.toBeInstanceOf(BadRequestException);
+
+		const again = await service.start('connection-1', asked, { idempotencyKey: 'acme-changes-1' });
+
+		expect(again.id).toBe(first.id);
+		expect(await runIds()).toEqual([first.id]);
+	});
+
+	it('drives the run a keyed start left undriven when the key is sent again', async () => {
+		drive.mockImplementationOnce(async () => undefined);
+		const stranded = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-2' });
+		await store.query(`UPDATE "operation" SET "createdAt" = datetime('now', '-5 minutes')`);
+
+		const again = await service.start('connection-1', RANGE, { idempotencyKey: 'acme-december-week-2' });
+		await finished();
+
+		expect(again.id).toBe(stranded.id);
+		expect(drive).toHaveBeenCalledTimes(2);
+		expect(drive).toHaveBeenLastCalledWith(stranded.id);
+		expect((await service.get('connection-1', stranded.id)).outcome).toBe(HubstaffRunOutcome.SUCCEEDED);
 	});
 
 	it('answers 409 HUBSTAFF_SYNC_IN_PROGRESS with the live run while the connection has one', async () => {
@@ -794,6 +942,51 @@ describe('HubstaffSyncRunService (real operation runtime, SQLite)', () => {
 		expect(states.recordAuthorization.mock.invocationCallOrder[0]).toBeGreaterThan(
 			events.runEnded.mock.invocationCallOrder[1]
 		);
+	});
+
+	it('marks no expiry on a retry whose end tells none, the connection reauthorized meanwhile', async () => {
+		states.recordAuthorization.mockImplementation(async (_, authorizationState) => {
+			state = { ...state, authorizationState };
+		});
+		// Expired already when the run ended; reauthorized before the attempt tried again
+		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
+		events.runEnded.mockImplementationOnce(async () => {
+			state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+			throw new Error('connection lost');
+		});
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		expect(states.recordAuthorization).not.toHaveBeenCalled();
+		expect(state.authorizationState).toBe(HubstaffAuthorizationState.OK);
+	});
+
+	it('tells the end the first attempt decided, though the authorization changed before a retry', async () => {
+		// Expired already when the run ended: its end tells no expiry. Reauthorized before the attempt tried again
+		state = { ...state, authorizationState: HubstaffAuthorizationState.EXPIRED };
+		events.runEnded.mockImplementationOnce(async () => {
+			state = { ...state, authorizationState: HubstaffAuthorizationState.OK };
+			throw new Error('connection lost');
+		});
+		hubstaff.importTasks.mockRejectedValueOnce(
+			new HttpException(
+				{ code: HubstaffErrorCode.AUTHORIZATION_EXPIRED, message: 'refused' },
+				HttpStatus.UNAUTHORIZED
+			)
+		);
+
+		await service.start('connection-1', RANGE);
+		await finished();
+
+		// The same facts asked for, under the same end: the ones the first attempt wrote are found, none is added
+		expect(events.runEnded.mock.calls.map(([, , , ending]) => ending.authorizationExpired)).toEqual([false, false]);
 	});
 
 	it.each([

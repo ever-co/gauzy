@@ -1,0 +1,72 @@
+// What the dialogs of the subscriptions desk share.
+.dialog {
+  width: min(30rem, 92vw);
+  max-height: 90vh;
+  margin: 0;
+  text-align: start;
+}
+
+h5,
+p {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+
+  label {
+    margin: 0;
+    font: inherit;
+    color: var(--text-hint-color);
+  }
+}
+
+ngx-subscription-notice + .field {
+  margin-top: 0;
+}
+
+// Keeps its line when it is empty, so the dialog does not jump when a problem is named.
+.note {
+  min-height: 1rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hint-color);
+}
+
+.missing {
+  color: var(--text-danger-color);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+// The app draws the edge of a field as a shadow, so a field that is wrong says so there.
+[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--color-danger-default);
+}
+
+// The browser draws the calendar of a date field: a dark theme has to tell it so.
+:host-context([class*='-dark']) input[type='date'],
+:host-context([class*='-cosmic']) input[type='date'] {
+  color-scheme: dark;
+}
+
+.choices {
+  display: block;
+  margin-top: 1rem;
+  font-size: 0.75rem;
+}

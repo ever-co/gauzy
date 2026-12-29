@@ -111,6 +111,8 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		TenantAwareCrudService,
+		// Whose row an option names is pinned in shipping-option-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		commitVersionedUpdate: versionedWrite.commitVersionedUpdate,
 		VERSION_EXPECTATION_PROPERTY: 'versionExpectation',
 		BaseEntity,

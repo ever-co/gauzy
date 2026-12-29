@@ -25,7 +25,8 @@ export class GauzyCloudUserMigrateHandler implements ICommandHandler<GauzyCloudU
 				}
 			}),
 			catchError((error) => {
-				console.log('Bad Promise:', error);
+				// Never the error itself: its request config holds the password or the token that was sent.
+				console.log('Bad Promise:', error?.response?.status, error?.message);
 				throw new BadRequestException(error);
 			})
 		);

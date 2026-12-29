@@ -52,9 +52,9 @@ import { IDocumentPathSegment } from '../services/document-path.service';
  * visibility of their own — or it needs the same post-load scrubbing `parent` gets in
  * `DocumentService.findOneScoped()`.
  *
- * `createdByUser` / `updatedByUser` satisfy that bar: they are the `ManyToOne → User` actor
- * relations every `BaseEntity` carries, they hold no document content, and a `User` has no
- * per-row visibility to scrub. The detail panel joins them to render the "Created by" / "Updated
+ * `createdByUser` / `updatedByUser` / `reviewedBy` satisfy that bar: they hold no document
+ * content, and the query handler keeps each row to what the caller may read of that person
+ * (`withPublicActors`). The detail panel joins them to render the "Created by" / "Updated
  * by" rows of the metadata grid (`01-ux-spec.md` §8.4) — dropping them here would not error, it
  * would silently degrade both rows to a bare timestamp.
  */

@@ -1,3 +1,5 @@
+import { ChatNotifyLevelEnum } from '@gauzy/contracts';
+
 /** Path of the page, relative to `/pages` (`page-sections`). */
 export const CHAT_PATH = 'chat';
 
@@ -23,6 +25,14 @@ export const CHAT_NAV_BEFORE = 'tasks';
 /** The views of the page besides a conversation. */
 export const CHAT_UNREADS_PATH = 'unreads';
 export const CHAT_THREADS_PATH = 'threads';
+export const CHAT_SEARCH_PATH = 'search';
+
+/** A message's own address below its conversation: `/pages/chat/<conversationId>/m/<messageId>`. */
+export const CHAT_MESSAGE_PATH = 'm';
+
+/** The search page's query parameters: the words, and the one conversation to look in (all of mine without it). */
+export const CHAT_SEARCH_QUERY_PARAM = 'q';
+export const CHAT_SEARCH_IN_PARAM = 'in';
 
 /** The header badge reads my states this often. */
 export const CHAT_BADGE_POLL_MS = 60_000;
@@ -48,8 +58,21 @@ export const CHAT_PAGE_SIZE = 50;
 export const CHAT_DOCK_PAGE_SIZE = 20;
 /** The most employees one request may add to a channel (the API's limit, on creation and on adding members). */
 export const CHAT_CHANNEL_MEMBERS_BATCH = 500;
+/** How many messages the search page shows at a time. */
+export const CHAT_SEARCH_PAGE_SIZE = 20;
+/** The longest query the message search takes (the API's limit). */
+export const CHAT_SEARCH_MAX_QUERY = 200;
+/** The search runs this long after the last key; Enter runs it at once. */
+export const CHAT_SEARCH_TYPING_MS = 400;
 /** How many of a team's members the docked card shows as faces at its top (the rest as "+N"), before their count. */
 export const CHAT_DOCK_TEAM_FACES = 4;
+
+/** The notification levels of a conversation, as its header and its row in the list offer them. */
+export const CHAT_NOTIFY_LEVELS: readonly { value: ChatNotifyLevelEnum; icon: string; labelKey: string }[] = [
+	{ value: ChatNotifyLevelEnum.ALL, icon: 'bell-outline', labelKey: 'CHAT.VIEW.NOTIFY_ALL' },
+	{ value: ChatNotifyLevelEnum.MENTIONS, icon: 'message-circle-outline', labelKey: 'CHAT.VIEW.NOTIFY_MENTIONS' },
+	{ value: ChatNotifyLevelEnum.MUTED, icon: 'bell-off-outline', labelKey: 'CHAT.VIEW.NOTIFY_MUTED' }
+];
 
 /** Where a task card leads. */
 export const CHAT_TASK_LINK = '/pages/tasks/view';

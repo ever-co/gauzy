@@ -483,6 +483,8 @@ $hairline: 1px solid var(--gauzy-border-default-color);
 
 .account__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 0.75rem;
   padding: 0.875rem 1.25rem;

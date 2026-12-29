@@ -7,9 +7,11 @@ import { environment } from '@gauzy/config';
 import { isEmpty } from '@gauzy/utils';
 import { CustomSmtp } from '../core/entities/internal';
 import { SMTPUtils } from './utils';
+import { mailSocketFor } from './mail-server-policy';
 import { TypeOrmEmailTemplateRepository } from './../email-template/repository/type-orm-email-template.repository';
 import { TypeOrmCustomSmtpRepository } from './../custom-smtp/repository/type-orm-custom-smtp.repository';
 import { toTemplateSource } from './../email-template/compile-mjml';
+import { renderTemplate } from '../email-template/render-template';
 
 /**
  * The languages to try, in order, without repeating one.
@@ -98,7 +100,9 @@ export class EmailTemplateRenderService {
 				const smtpConfig: ISMTPConfig = smtpTransporter.getSmtpTransporter();
 				const transport: IVerifySMTPTransport = SMTPUtils.convertSmtpToTransporter(smtpConfig);
 
-				isValidSmtp = !!(await SMTPUtils.verifyTransporter(transport));
+				const getSocket = mailSocketFor(smtpTransporter);
+
+				isValidSmtp = !!(await SMTPUtils.verifyTransporter(transport, getSocket));
 			} catch (error) {
 				isValidSmtp = false;
 			}
@@ -137,7 +141,7 @@ export class EmailTemplateRenderService {
 			const template = Handlebars.compile(toTemplateSource(emailTemplate.hbs), {
 				noEscape: view.endsWith('/subject')
 			});
-			const html = template(withDefaultBranding(locals));
+			const html = renderTemplate(template, withDefaultBranding(locals));
 			return html;
 		} catch (error) {
 			console.log('Error while rendering email template: %s', error);

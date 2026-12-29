@@ -72,6 +72,8 @@ jest.mock('@gauzy/core', () => {
 		readAffectedRows: jest.requireActual('@gauzy/core/src/lib/database/database.helper').readAffectedRows,
 		Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `purchasing-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,

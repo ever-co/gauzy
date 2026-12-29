@@ -138,8 +138,19 @@ jest.mock(
 	})
 );
 
+import type { Provider } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { Product, ProductVariant, WarehouseProduct, WarehouseProductVariant } from '@gauzy/core';
 import { StockMovementType, StockMovementReferenceType } from '../inventory.enums';
+import {
+	IStockMovementHook,
+	IStockNegativePolicy,
+	IStockPeriodGuard,
+	STOCK_MOVEMENT_HOOKS,
+	STOCK_NEGATIVE_POLICY,
+	STOCK_PERIOD_GUARD
+} from '../inventory.ports';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
 import { StockLevelService } from './stock-level.service';
 
@@ -636,6 +647,13 @@ interface ILevelSeed {
 	version?: number;
 }
 
+/** The ports of the write path another package may bind. */
+interface IBoundPorts {
+	hooks?: readonly IStockMovementHook[];
+	negativePolicy?: IStockNegativePolicy;
+	periodGuard?: IStockPeriodGuard;
+}
+
 /**
  * Builds the engine over one in-memory datastore, with the product of the fixture stocked at one
  * location unless the case says otherwise.
@@ -645,6 +663,7 @@ interface ILevelSeed {
  * @param options.withAggregate Whether the product-level aggregate row exists.
  * @param options.dialect The dialect the connection reports.
  * @param options.contention How a competing writer interferes with the compare-and-set.
+ * @param options.ports What another package binds; nothing by default, as in an installation without one.
  */
 function levelFixture(
 	options: {
@@ -653,6 +672,7 @@ function levelFixture(
 		withAggregate?: boolean;
 		dialect?: string;
 		contention?: IContention;
+		ports?: IBoundPorts;
 	} = {}
 ) {
 	const tables: ITables = {
@@ -714,7 +734,8 @@ function levelFixture(
 		dialect: options.dialect,
 		contention: options.contention
 	});
-	const service = new StockLevelService(store.dataSource as never);
+	const { hooks, negativePolicy, periodGuard } = options.ports ?? {};
+	const service = new StockLevelService(store.dataSource as never, hooks, negativePolicy, periodGuard);
 
 	return { service, store, tables };
 }
@@ -1620,5 +1641,404 @@ describe('StockLevelService — a window of no rows reads no rows', () => {
 		await service.findLevels({ warehouseId: WAREHOUSE });
 
 		expect(argumentsOf(calls, 'limit')).toEqual([[100]]);
+	});
+});
+
+describe('StockLevelService — the document line a movement comes from', () => {
+	const LINE = '00000000-0000-4000-8000-000000000041';
+
+	it('stores the line on the ledger row, beside the document', async () => {
+		const fixture = levelFixture({ level: { quantity: 10 } });
+
+		await fixture.service.applyMovement(movement({ referenceLineId: LINE }) as never);
+
+		expect(fixture.store.ledgerOf()[0]).toMatchObject({ referenceId: PO, referenceLineId: LINE });
+	});
+
+	it('leaves it empty when the caller names none', async () => {
+		const fixture = levelFixture({ level: { quantity: 10 } });
+
+		await fixture.service.applyMovement(movement() as never);
+
+		expect(fixture.store.ledgerOf()[0].referenceLineId).toBeUndefined();
+	});
+});
+
+describe('StockLevelService — the movement hooks other packages bind', () => {
+	const refusal = () => new Error('refused by another package');
+	const refuse = async () => {
+		throw refusal();
+	};
+
+	/** The whole datastore as it was, so a rollback is compared with everything and not with one row. */
+	const copyOf = (tables: ITables) => JSON.parse(JSON.stringify(tables));
+
+	it('writes nothing when a `before` hook refuses', async () => {
+		const fixture = levelFixture({ level: { quantity: 10 }, ports: { hooks: [{ before: refuse }] } });
+		const untouched = copyOf(fixture.tables);
+
+		await expect(fixture.service.applyMovement(movement() as never)).rejects.toThrow(refusal());
+
+		expect(copyOf(fixture.tables)).toEqual(untouched);
+	});
+
+	it('takes the level, its aggregate, the ledger row and the rows of other hooks back when an `after` hook refuses', async () => {
+		const written: Row[] = [];
+		const fixture = levelFixture({
+			level: { quantity: 10 },
+			ports: {
+				hooks: [
+					{
+						// The product table stands in for a table of the package that bound the hook.
+						after: async (recorded, manager) => {
+							await manager.save(Product, { id: 'layer-1' } as never);
+							written.push(...fixture.store.ledgerOf(), { ...fixture.store.levelFor() });
+							expect(fixture.tables.product.map((row) => row.id)).toContain('layer-1');
+							expect(recorded.movementId).toBe(fixture.store.ledgerOf()[0].id);
+						}
+					},
+					{ after: refuse }
+				]
+			}
+		});
+		const untouched = copyOf(fixture.tables);
+
+		await expect(fixture.service.applyMovement(movement() as never)).rejects.toThrow(refusal());
+
+		// The first hook saw the movement written, so what is gone was rolled back and not skipped.
+		expect(written).toMatchObject([{ quantity: 5 }, { quantity: 15, version: 2 }]);
+		expect(copyOf(fixture.tables)).toEqual(untouched);
+	});
+
+	it('hands each hook the numbers of the level, the transaction and the lots an earlier hook found', async () => {
+		const trace: string[] = [];
+		const seen: Row[] = [];
+		const managers: unknown[] = [];
+		const occurredAt = new Date('2026-03-01T08:00:00Z');
+		const lot = { lotId: 'lot-1', quantity: '-4' };
+		const fixture = levelFixture({
+			level: { quantity: 10, reservedQuantity: 2, allowBackorder: true },
+			ports: {
+				hooks: [
+					{
+						before: async (planned, manager) => {
+							trace.push(`lots before, ${fixture.store.ledgerOf().length} written`);
+							managers.push(manager);
+							planned.lots.push(lot);
+						},
+						after: async () => void trace.push('lots after')
+					},
+					{
+						before: async (planned) => void trace.push(`value before, ${planned.lots.length} lot`),
+						after: async (recorded, manager) => {
+							trace.push(`value after, ${fixture.store.ledgerOf().length} written`);
+							managers.push(manager);
+							seen.push(recorded);
+						}
+					}
+				]
+			}
+		});
+		const sale = movement({ type: StockMovementType.SALE, quantityDelta: -4, reservedDelta: -1, occurredAt });
+
+		const applied = await fixture.service.applyMovement(sale as never);
+
+		expect(trace).toEqual([
+			'lots before, 0 written',
+			'value before, 1 lot',
+			'lots after',
+			'value after, 1 written'
+		]);
+		expect(managers).toEqual([fixture.store.manager, fixture.store.manager]);
+		expect(seen).toEqual([
+			{
+				input: expect.objectContaining(sale),
+				tenantId: TENANT,
+				organizationId: ORG,
+				levelId: 'level-1',
+				occurredAt,
+				quantityBefore: 10,
+				quantityAfter: 6,
+				reservedBefore: 2,
+				reservedAfter: 1,
+				isUnlimited: false,
+				allowBackorder: true,
+				lots: [lot],
+				movementId: applied.movementId,
+				levelVersion: 2
+			}
+		]);
+		expect(fixture.store.ledgerOf()[0].occurredAt).toBe(occurredAt);
+	});
+
+	it('gives the ledger row the business time the hooks were told when the caller states none', async () => {
+		let told: Date | undefined;
+		const fixture = levelFixture({
+			level: { quantity: 10 },
+			ports: { hooks: [{ before: async (planned) => void (told = planned.occurredAt) }] }
+		});
+
+		await fixture.service.applyMovement(movement() as never);
+
+		expect(told).toBeInstanceOf(Date);
+		expect(fixture.store.ledgerOf()[0].occurredAt).toBe(told);
+	});
+
+	it('asks `before` again on the fresh numbers when another writer was faster, and runs `after` once', async () => {
+		const before: Row[] = [];
+		const after: Row[] = [];
+		const fixture = levelFixture({
+			level: { quantity: 10 },
+			contention: { loseAttempts: 1, competingQuantityDelta: -2 },
+			ports: {
+				hooks: [
+					{
+						before: async (planned) => {
+							before.push({ quantityBefore: planned.quantityBefore, lots: planned.lots.length });
+							planned.lots.push({ lotId: 'lot-1', quantity: '5' });
+						},
+						after: async (recorded) => {
+							after.push({ quantityAfter: recorded.quantityAfter, lots: recorded.lots.length });
+						}
+					}
+				]
+			}
+		});
+
+		await fixture.service.applyMovement(movement({ quantityDelta: 5 }) as never);
+
+		expect(before).toEqual([
+			{ quantityBefore: 10, lots: 0 },
+			{ quantityBefore: 8, lots: 0 }
+		]);
+		expect(after).toEqual([{ quantityAfter: 13, lots: 1 }]);
+	});
+
+	it('does not ask a hook about a movement the engine itself refuses', async () => {
+		const before = jest.fn();
+		const fixture = levelFixture({ level: { quantity: 2 }, ports: { hooks: [{ before }] } });
+
+		await expect(
+			fixture.service.applyMovement(movement({ type: StockMovementType.SALE, quantityDelta: -3 }) as never)
+		).rejects.toMatchObject({ response: { details: { invariant: 'INV-05' } } });
+
+		expect(before).not.toHaveBeenCalled();
+	});
+
+	it('writes the same level and ledger with ports that have nothing to say as with none bound', async () => {
+		const occurredAt = new Date('2026-03-01T08:00:00Z');
+		const operations = [
+			movement({ quantityDelta: 12, occurredAt }),
+			movement({ type: StockMovementType.RESERVATION, quantityDelta: 0, reservedDelta: 3, occurredAt }),
+			movement({ type: StockMovementType.SALE, quantityDelta: -3, reservedDelta: -3, occurredAt })
+		];
+		const unbound = levelFixture({ level: { quantity: 1 } });
+		const silent = levelFixture({
+			level: { quantity: 1 },
+			ports: {
+				hooks: [{}],
+				negativePolicy: { decide: async () => 'DEFAULT' },
+				periodGuard: { assertOpen: async () => undefined }
+			}
+		});
+
+		for (const operation of operations) {
+			expect(await silent.service.applyMovement(operation as never)).toEqual(
+				await unbound.service.applyMovement(operation as never)
+			);
+		}
+
+		expect(silent.tables).toEqual(unbound.tables);
+	});
+});
+
+describe('StockLevelService — the negative stock policy another package binds', () => {
+	const sale = (overrides: Row = {}) => movement({ type: StockMovementType.SALE, quantityDelta: -3, ...overrides });
+	const answering = (verdict: 'ALLOW' | 'DEFAULT') => ({ decide: jest.fn().mockResolvedValue(verdict) });
+
+	it('takes a counted level below zero when the policy allows the movement', async () => {
+		const fixture = levelFixture({ level: { quantity: 2 }, ports: { negativePolicy: answering('ALLOW') } });
+
+		await fixture.service.applyMovement(sale() as never);
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: -1, version: 2 });
+		expect(fixture.store.aggregateFor()).toMatchObject({ quantity: -1 });
+		expect(fixture.store.ledgerOf()[0]).toMatchObject({ quantity: -3, quantityBefore: 2, quantityAfter: -1 });
+	});
+
+	it('lets a receipt that does not reach zero bring the level closer to it', async () => {
+		const fixture = levelFixture({ level: { quantity: -5 }, ports: { negativePolicy: answering('ALLOW') } });
+
+		await fixture.service.applyMovement(movement({ quantityDelta: 3 }) as never);
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: -2 });
+	});
+
+	it('keeps the engine’s own rule when the policy answers `DEFAULT`', async () => {
+		const fixture = levelFixture({ level: { quantity: 2 }, ports: { negativePolicy: answering('DEFAULT') } });
+
+		await expect(fixture.service.applyMovement(sale() as never)).rejects.toMatchObject({
+			response: { code: 'STOCK_INVARIANT_VIOLATION', details: { invariant: 'INV-05' } }
+		});
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: 2, version: 1 });
+		expect(fixture.store.ledgerOf()).toEqual([]);
+	});
+
+	it('writes nothing when the policy refuses a movement the engine would accept', async () => {
+		const decide = jest.fn().mockRejectedValue(new Error('a later balance would be negative'));
+		const fixture = levelFixture({ level: { quantity: 10 }, ports: { negativePolicy: { decide } } });
+
+		await expect(fixture.service.applyMovement(sale() as never)).rejects.toThrow(
+			'a later balance would be negative'
+		);
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: 10, version: 1 });
+		expect(fixture.store.ledgerOf()).toEqual([]);
+	});
+
+	it('still protects the units held for others when the policy allows the movement', async () => {
+		const fixture = levelFixture({
+			level: { quantity: 5, reservedQuantity: 3 },
+			ports: { negativePolicy: answering('ALLOW') }
+		});
+
+		for (const quantityDelta of [-4, -9]) {
+			await expect(fixture.service.applyMovement(sale({ quantityDelta }) as never)).rejects.toMatchObject({
+				response: { details: { invariant: 'INV-07' } }
+			});
+		}
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: 5, reservedQuantity: 3 });
+	});
+
+	it('counts a backorder from zero, not from the units already missing', async () => {
+		const fixture = levelFixture({
+			level: { quantity: -5, allowBackorder: true, backorderLimit: 2 },
+			ports: { negativePolicy: answering('ALLOW') }
+		});
+		const hold = (reservedDelta: number) =>
+			movement({ type: StockMovementType.RESERVATION, quantityDelta: 0, reservedDelta });
+
+		await fixture.service.applyMovement(hold(2) as never);
+
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: -5, reservedQuantity: 2 });
+		await expect(fixture.service.applyMovement(hold(1) as never)).rejects.toMatchObject({
+			response: { details: { invariant: 'INV-07' } }
+		});
+	});
+
+	it('is asked about units leaving, and not about a receipt or a hold on a level that stays above zero', async () => {
+		const negativePolicy = answering('DEFAULT');
+		const fixture = levelFixture({ level: { quantity: 10 }, ports: { negativePolicy } });
+
+		await fixture.service.applyMovement(movement() as never);
+		await fixture.service.applyMovement(
+			movement({ type: StockMovementType.RESERVATION, quantityDelta: 0, reservedDelta: 1 }) as never
+		);
+		expect(negativePolicy.decide).not.toHaveBeenCalled();
+
+		await fixture.service.applyMovement(sale() as never);
+		expect(negativePolicy.decide).toHaveBeenCalledTimes(1);
+		expect(negativePolicy.decide).toHaveBeenCalledWith(
+			expect.objectContaining({ quantityBefore: 15, quantityAfter: 12 }),
+			fixture.store.manager
+		);
+	});
+});
+
+describe('StockLevelService — the period guard another package binds', () => {
+	const CLOSED_UNTIL = new Date('2026-04-01T00:00:00Z');
+	const guard = () => ({
+		assertOpen: jest.fn(async (planned: { occurredAt: Date }) => {
+			if (planned.occurredAt < CLOSED_UNTIL) {
+				throw new Error('the stock period is closed');
+			}
+		})
+	});
+
+	it('writes nothing for a movement dated in a closed period, and lets one after it through', async () => {
+		const fixture = levelFixture({ level: { quantity: 10 }, ports: { periodGuard: guard() } });
+
+		await expect(
+			fixture.service.applyMovement(movement({ occurredAt: new Date('2026-03-31T23:00:00Z') }) as never)
+		).rejects.toThrow('the stock period is closed');
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: 10, version: 1 });
+		expect(fixture.store.ledgerOf()).toEqual([]);
+
+		await fixture.service.applyMovement(movement({ occurredAt: CLOSED_UNTIL }) as never);
+		expect(fixture.store.levelFor()).toMatchObject({ quantity: 15 });
+	});
+
+	it('is not asked about a hold, which moves no units', async () => {
+		const periodGuard = guard();
+		const fixture = levelFixture({ level: { quantity: 10 }, ports: { periodGuard } });
+
+		await fixture.service.applyMovement(
+			movement({
+				type: StockMovementType.RESERVATION,
+				quantityDelta: 0,
+				reservedDelta: 1,
+				occurredAt: new Date('2026-03-01T00:00:00Z')
+			}) as never
+		);
+
+		expect(periodGuard.assertOpen).not.toHaveBeenCalled();
+	});
+});
+
+describe('StockLevelService — how the container builds it', () => {
+	/** Resolves the engine from a module that holds the given providers and nothing else. */
+	const resolveWith = async (dataSource: unknown, providers: Provider[] = []) => {
+		const moduleRef = await Test.createTestingModule({
+			providers: [StockLevelService, { provide: getDataSourceToken(), useValue: dataSource }, ...providers]
+		}).compile();
+
+		return moduleRef.get(StockLevelService);
+	};
+
+	it('starts with no port bound', async () => {
+		const { store } = levelFixture({ level: { quantity: 10 } });
+		const service = await resolveWith(store.dataSource);
+
+		await service.applyMovement(movement() as never);
+
+		expect(store.levelFor()).toMatchObject({ quantity: 15 });
+	});
+
+	it('takes the ports bound to their tokens, and asks the period, then the policy, then the hooks', async () => {
+		const { store } = levelFixture({ level: { quantity: 2 } });
+		const trace: string[] = [];
+		const service = await resolveWith(store.dataSource, [
+			{
+				provide: STOCK_MOVEMENT_HOOKS,
+				useValue: [{ before: async () => trace.push('before'), after: async () => trace.push('after') }]
+			},
+			{
+				provide: STOCK_NEGATIVE_POLICY,
+				useValue: {
+					decide: async () => {
+						trace.push('policy');
+						return 'ALLOW';
+					}
+				}
+			},
+			{ provide: STOCK_PERIOD_GUARD, useValue: { assertOpen: async () => trace.push('period') } }
+		]);
+
+		await service.applyMovement(movement({ type: StockMovementType.SALE, quantityDelta: -3 }) as never);
+
+		expect(trace).toEqual(['period', 'policy', 'before', 'after']);
+		expect(store.levelFor()).toMatchObject({ quantity: -1 });
+	});
+
+	it('refuses to start with one hook bound where the array belongs', async () => {
+		const { store } = levelFixture();
+
+		await expect(
+			resolveWith(store.dataSource, [
+				{ provide: STOCK_MOVEMENT_HOOKS, useValue: { before: async () => undefined } }
+			])
+		).rejects.toThrow('STOCK_MOVEMENT_HOOKS must be bound to an array of hooks.');
 	});
 });

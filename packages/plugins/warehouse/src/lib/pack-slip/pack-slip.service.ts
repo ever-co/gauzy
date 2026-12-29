@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, RequestContext, SequenceService } from '@gauzy/core';
 import { PickListService } from '../pick-list/pick-list.service';
 import { PickListLineService } from '../pick-list-line/pick-list-line.service';
 import { PickListLine } from '../pick-list-line/pick-list-line.entity';
@@ -19,6 +19,7 @@ import { PackSlip } from './pack-slip.entity';
 import { MikroOrmPackSlipRepository } from './repository/mikro-orm-pack-slip.repository';
 import { TypeOrmPackSlipRepository } from './repository/type-orm-pack-slip.repository';
 import { WarehouseCrudService } from '../warehouse-crud.service';
+import { SHIPMENT_REFERENCES } from '../warehouse.references';
 
 /**
  * Packing: the record of what went into which package, and the weight a carrier rates.
@@ -116,6 +117,7 @@ export class PackSlipService extends WarehouseCrudService<PackSlip> {
 	 *
 	 * @param entity The slip to create.
 	 * @returns The created slip, with the lines it covers.
+	 * @throws ForbiddenException when the order or the shipment belongs to another tenant.
 	 */
 	public async create(entity: Partial<PackSlip>): Promise<PackSlip> {
 		const tenantId = RequestContext.currentTenantId();
@@ -140,6 +142,13 @@ export class PackSlipService extends WarehouseCrudService<PackSlip> {
 				);
 			}
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPackSlipRepository.manager,
+			entity,
+			SHIPMENT_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 

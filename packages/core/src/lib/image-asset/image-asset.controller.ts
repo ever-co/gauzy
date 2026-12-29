@@ -20,7 +20,12 @@ import { CommandBus } from '@nestjs/cqrs';
 import { FindOptionsWhere } from 'typeorm';
 import { v4 as uuid } from 'uuid';
 import * as path from 'path';
-import { createImageThumbnail, fileContentToBuffer, thumbnailFileName } from './../core/file-storage/helpers';
+import {
+	createImageThumbnail,
+	fileContentToBuffer,
+	MAX_BUFFERED_FILE_BYTES,
+	thumbnailFileName
+} from './../core/file-storage/helpers';
 import { IImageAsset, IPagination, PermissionsEnum, UploadedFile } from '@gauzy/contracts';
 import { CrudController, BaseQueryDTO } from './../core/crud';
 import {
@@ -82,7 +87,10 @@ export class ImageAssetController extends CrudController<ImageAsset> {
 			// Only accept raster images. SVG (and other markup/active-content files) are rejected because
 			// uploads are served unauthenticated from `/public/<key>` and an SVG can carry executable
 			// JavaScript, leading to stored XSS (GHSA-p334-cm7f-php5).
-			fileFilter: imageUploadFileFilter
+			fileFilter: imageUploadFileFilter,
+			// The stored file is read back whole below, where a larger one is refused: stop it while it is received,
+			// before it fills the disk and the memory.
+			limits: { fileSize: MAX_BUFFERED_FILE_BYTES }
 		})
 	)
 	@UseValidationPipe({ whitelist: true })

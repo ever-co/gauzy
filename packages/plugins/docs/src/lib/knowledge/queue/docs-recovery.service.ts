@@ -7,10 +7,12 @@ import {
 	DocumentReviewStatusEnum,
 	DocumentStatusEnum
 } from '@gauzy/contracts';
+import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { ScheduledJob } from '@gauzy/scheduler';
 import { getDocsConfig } from '../../docs.config';
 import {
 	DOCS_RECOVERY_FAILED_AFTER_HOURS,
+	DOCS_RECOVERY_MAX_RUNS,
 	DOCS_RECOVERY_STARTUP_DELAY_MS,
 	DOCS_RECOVERY_UPLOADED_STALE_MINUTES
 } from '../../docs.constants';
@@ -22,7 +24,12 @@ import { LEXICAL_ONLY_EMBEDDING_MODEL, VECTOR_STORE_LEXICAL } from '../knowledge
 import { DocumentVectorStoreRegistry } from '../vector-store/vector-store.registry';
 import { DOCS_JOB_CHUNK, DOCS_JOB_EXTRACT, DOCS_JOB_RECONCILE, DOCS_PROCESSING_QUEUE } from './constants';
 import { IDocsReconcileJob } from './docs-job.types';
-import { classifyRecoveryAction, IRecoveryThresholds } from './docs-recovery.predicate';
+import {
+	classifyRecoveryAction,
+	countRecoveryRun,
+	IRecoveryThresholds,
+	withoutRecoveryRecord
+} from './docs-recovery.predicate';
 import { DocsQueueService } from './docs-queue.service';
 
 /** Upper bound of auto-reindex enqueues per drift sweep — the next run picks up the rest. */
@@ -113,7 +120,8 @@ export class DocsRecoveryService {
 		const thresholds: IRecoveryThresholds = {
 			uploadedStaleMinutes: DOCS_RECOVERY_UPLOADED_STALE_MINUTES,
 			stuckThresholdMinutes: config.stuckThresholdMinutes,
-			failAfterHours: DOCS_RECOVERY_FAILED_AFTER_HOURS
+			failAfterHours: DOCS_RECOVERY_FAILED_AFTER_HOURS,
+			maxRecoveryRuns: DOCS_RECOVERY_MAX_RUNS
 		};
 		const now = new Date();
 		const staleBefore = new Date(now.getTime() - thresholds.uploadedStaleMinutes * 60_000);
@@ -144,6 +152,9 @@ export class DocsRecoveryService {
 			const action = classifyRecoveryAction(document, now, thresholds);
 			switch (action) {
 				case 'reenqueue-extract': {
+					if (document.status === DocumentStatusEnum.PROCESSING) {
+						await this.keepRecoveryRecord(document);
+					}
 					await this.docsQueueService.enqueue(DOCS_JOB_EXTRACT, this.recoverySnapshot(document), {
 						jobId: this.recoveryJobId(DOCS_JOB_EXTRACT, document.id, runId)
 					});
@@ -164,7 +175,9 @@ export class DocsRecoveryService {
 							status: DocumentStatusEnum.FAILED,
 							statusMessage: 'Processing was interrupted and could not be recovered.',
 							reviewStatus: DocumentReviewStatusEnum.PENDING,
-							reviewReason: DocumentReviewReasonEnum.EXTRACTION_FAILED
+							reviewReason: DocumentReviewReasonEnum.EXTRACTION_FAILED,
+							// Processing it again by hand starts with a full set of runs.
+							metadata: this.storedMetadata(withoutRecoveryRecord(document))
 						}
 					);
 					counters['mark-failed']++;
@@ -188,6 +201,32 @@ export class DocsRecoveryService {
 		}
 
 		return counters;
+	}
+
+	/**
+	 * Notes on the row that its extraction is restarted. The row keeps its age: a job that waits in a long queue is
+	 * not a run, and the fail-after window goes on.
+	 */
+	private async keepRecoveryRecord(document: Document): Promise<void> {
+		const metadata = { ...withoutRecoveryRecord(document), recovery: countRecoveryRun(document) };
+
+		await this.typeOrmDocumentRepository.update(
+			{
+				id: document.id,
+				tenantId: document.tenantId,
+				organizationId: document.organizationId,
+				status: document.status
+			},
+			{ metadata: this.storedMetadata(metadata), updatedAt: document.updatedAt }
+		);
+	}
+
+	/** `.update()` bypasses the entity subscriber that turns the JSON into text on SQLite. */
+	private storedMetadata(metadata: Record<string, unknown>): any {
+		if (isSqlite() || isBetterSqlite3()) {
+			return JSON.stringify(metadata);
+		}
+		return metadata;
 	}
 
 	/**

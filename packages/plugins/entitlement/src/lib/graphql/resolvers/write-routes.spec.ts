@@ -1594,7 +1594,11 @@ describe('the collapsed routes — the capability is answered under another name
 		const stubs: Row = {
 			entitlement: collaborator(FOREIGN),
 			activation: collaborator(FOREIGN),
-			key: collaborator(FOREIGN),
+			key: {
+				...collaborator(FOREIGN),
+				// An issuance always answers the key with its plaintext, and the route adds the one to the other.
+				issue: jest.fn().mockResolvedValue({ key: { ...ISSUED }, plaintext: PLAINTEXT })
+			},
 			foreign: collaborator(FOREIGN)
 		};
 		const { controller, resolver } = entry.build(stubs);

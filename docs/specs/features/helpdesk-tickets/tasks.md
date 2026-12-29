@@ -26,7 +26,7 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/helpdesk.model.ts` (enums, entity interfaces, DTO shapes, events,
+- [x] **T1**. Contracts `packages/contracts/src/lib/helpdesk.model.ts` (enums, entity interfaces, DTO shapes, events,
       `HelpdeskTicketLifecycle`, ports of plan §3) exported from `index.ts`; `TaskTypeEnum.TICKET` in
       `issue-type.model.ts`; `ITaskStatus` gains `isWaiting`, `isClosed`, `customerLabels`; `IComment` gains `isPinned`,
       `pinnedAt`. Files: `packages/contracts/src/lib/{helpdesk.model.ts,issue-type.model.ts,task-status.model.ts,comment.model.ts}`,
@@ -52,6 +52,8 @@
       `packages/core/src/lib/database/helpdesk-task-columns-migration.spec.ts` and
       `hd/database/create-helpdesk-configuration-tables.migration.spec.ts` on SQLite; dialect branches snapshot; ORM
       parity; existing task status and comment specs green. Migration timestamps: `1791000050100` to `1791000050199` (`packages/plugins/helpdesk`); `1791000050900` to `1791000050999` (`packages/core`).
+      Core part built with T1: the five columns, their migration and its spec. The status and comment inputs do not take
+      them: the helpdesk's setup (T9) and pins (T17) will. The template and channel tables are still to do.
 - [ ] **T5**. Ticket entities and repositories (extension `helpdesk_ticket`, message, draft, read, move) and
       `1791000050110-CreateHelpdeskTicketTables`. Files: `hd/tickets/{helpdesk-ticket.entity.ts,helpdesk-ticket-read.entity.ts}`,
       `hd/conversation/{helpdesk-ticket-message.entity.ts,helpdesk-reply-draft.entity.ts}`, `hd/moves/helpdesk-ticket-move.entity.ts`

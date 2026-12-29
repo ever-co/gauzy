@@ -63,7 +63,16 @@ describe('EntitySubscriptionService — only the subscriber or a tenant administ
 	};
 	const operations = Object.keys(calls) as Array<keyof typeof calls>;
 
+	// Stand-in for the per-request store `withoutEmployeeFilter()` keeps its state in.
+	const originalClsService = RequestContext['clsService'];
+
 	beforeEach(() => {
+		const requestStore = new Map<string, unknown>();
+		RequestContext['clsService'] = {
+			get: (key: string) => requestStore.get(key),
+			set: (key: string, value: unknown) => requestStore.set(key, value)
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		} as any;
 		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
 
 		const repository = new InMemoryTenantRepository<EntitySubscription>(
@@ -98,7 +107,10 @@ describe('EntitySubscriptionService — only the subscriber or a tenant administ
 		};
 	});
 
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		RequestContext['clsService'] = originalClsService;
+		jest.restoreAllMocks();
+	});
 
 	it.each(operations)('lets the subscriber %s their own subscription', async (operation) => {
 		signIn(SUBSCRIBER, RolesEnum.EMPLOYEE);
@@ -162,5 +174,36 @@ describe('EntitySubscriptionService — only the subscriber or a tenant administ
 		await service.update(SUBSCRIPTION, { actorType: 1, employeeId: 'other-employee' } as never);
 
 		expect(writes.update).toHaveBeenCalledWith(SUBSCRIPTION, { actorType: 1 });
+	});
+
+	it('answers a caller with no employee record the subscriptions they recorded, and nobody else’s', async () => {
+		signIn(NO_EMPLOYEE, RolesEnum.VIEWER);
+
+		expect(await service.findAll()).toEqual({ items: [], total: 0 });
+		expect(await service.countBy()).toBe(0);
+		await expect(service.findOneByIdString(SUBSCRIPTION)).rejects.toBeInstanceOf(NotFoundException);
+
+		signIn({ id: MENTIONER.id }, RolesEnum.VIEWER);
+
+		expect(await service.findAll()).toMatchObject({ items: [{ id: SUBSCRIPTION }], total: 1 });
+	});
+
+	it('keeps answering an administrator with no employee record every subscription of the organization', async () => {
+		signIn({ id: ADMIN.id }, RolesEnum.ADMIN);
+
+		expect(await service.findAll()).toMatchObject({ items: [{ id: SUBSCRIPTION }], total: 1 });
+	});
+
+	it('still removes the subscription of an employee a caller with no employee record unassigns', async () => {
+		signIn(NO_EMPLOYEE, RolesEnum.DATA_ENTRY);
+		let filtered: boolean | undefined;
+		writes.unsubscribe.mockImplementation(async function (this: { getSkipEmployeeFilter: () => boolean }) {
+			filtered = !this.getSkipEmployeeFilter();
+			return { affected: 1 };
+		});
+
+		await service.delete({ ...target, employeeId: SUBSCRIBER.employeeId });
+
+		expect(filtered).toBe(false);
 	});
 });

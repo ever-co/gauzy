@@ -1,4 +1,6 @@
-import { readPath, renderTemplate, SearchSourceRow, toSearchText } from './search-document.builder';
+import { ISearchIndexRegistration, SearchFieldKind } from '@gauzy/contracts';
+import { EMPLOYEE_INDEX } from '../definitions/employee.definition';
+import { buildDocument, readPath, renderTemplate, SearchSourceRow, toSearchText } from './search-document.builder';
 
 /**
  * How a `{{path}}` title template is read.
@@ -156,5 +158,73 @@ describe('renderTemplate — the title a template renders', () => {
 		expect(renderTemplate(`{{name}}${' '.repeat(100_000)}x{{missing}}`, ROW)).toBe('Widget x');
 		expect(renderTemplate(`{{name}} ,${' ,'.repeat(100_000)}{{missing}}`, ROW)).toBe('Widget');
 		expect(Date.now() - started).toBeLessThan(2_000);
+	});
+});
+
+/**
+ * An index definition names its sources as free paths, and the row of an employee is read with its whole user. A
+ * definition that named a credential or a pay rate put it in the hits of everybody who may search employees.
+ */
+describe('the columns the index never holds', () => {
+	const employee: SearchSourceRow = {
+		id: 'employee-1',
+		employeeLevel: 'L3',
+		payRateValue: '4250',
+		payRateCurrency: 'EUR',
+		user: {
+			name: 'Marie Duval',
+			email: 'marie@example.com',
+			hash: 'kept-out-hash',
+			refreshToken: 'kept-out-refresh',
+			emailToken: 'kept-out-email',
+			code: 'kept-out-code'
+		}
+	};
+
+	const keyword = (name: string, source?: string) => ({
+		name,
+		source,
+		kind: SearchFieldKind.KEYWORD,
+		weight: 1,
+		searchable: true,
+		filterable: true,
+		facetable: true
+	});
+
+	const build = (changes: Partial<ISearchIndexRegistration>) =>
+		JSON.stringify(buildDocument({ ...EMPLOYEE_INDEX, ...changes }, employee, { tenantId: 'tenant-1' }));
+
+	it('finds nothing at a field whose source is a credential or a pay rate', () => {
+		const document = build({
+			fields: [
+				...EMPLOYEE_INDEX.fields,
+				keyword('one', 'user.hash'),
+				keyword('two', 'user.refreshToken'),
+				keyword('three', 'user.emailToken'),
+				keyword('four', 'user.code'),
+				keyword('payRateValue')
+			],
+			keywordFields: ['one', 'two', 'three', 'four', 'payRateValue']
+		});
+
+		expect(document).not.toContain('kept-out');
+		expect(document).not.toContain('4250');
+		expect(document).toContain('Marie Duval');
+	});
+
+	it('finds nothing at a placeholder of a title or a body either', () => {
+		const document = build({
+			titleTemplate: '{{user.name}} {{user.hash}}',
+			bodyTemplate: '{{user.email}} {{payRateValue}} {{user.code}}'
+		});
+
+		expect(document).not.toContain('kept-out');
+		expect(document).not.toContain('4250');
+		expect(document).toContain('marie@example.com');
+	});
+
+	it('CONTROL: still reads the code of a product and every source the shipped definition names', () => {
+		expect(readPath({ code: 'PIER-3', email: 'shop@example.com' }, 'code')).toBe('PIER-3');
+		expect(JSON.parse(build({})).title).toBe('Marie Duval');
 	});
 });

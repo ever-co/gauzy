@@ -162,6 +162,11 @@ export interface ISearchFilter {
 	value: string | number | boolean | Array<string | number>;
 	/** Entity the attribute belongs to; required when one request filters across several entity types. */
 	entity?: string;
+	/**
+	 * Alternatives: a document matches this filter when its own predicate or any one of these does, while the filters
+	 * of a request are combined with AND. An alternative has no alternatives of its own.
+	 */
+	or?: Array<Omit<ISearchFilter, 'or'>>;
 }
 
 export enum SearchSortDirection {

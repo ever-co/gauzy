@@ -19,11 +19,17 @@ import {
 	globalAccountingTemplateWhere,
 	tenantAccountingTemplateWhere
 } from './accounting-template.criteria';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from './../core/crud';
 import { MultiORMEnum } from './../core/utils';
 import { RequestContext } from './../core/context';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { compileMjml, toTemplateSource } from './../email-template/compile-mjml';
+import { renderTemplate } from './../email-template/render-template';
 import { TypeOrmAccountingTemplateRepository } from './repository/type-orm-accounting-template.repository';
 import { MikroOrmAccountingTemplateRepository } from './repository/mikro-orm-accounting-template.repository';
 import { assertCallerColumnsAllowed } from '../core/util/caller-restricted-columns.helper';
@@ -58,7 +64,7 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 			}
 		});
 
-		const html = handlebarsTemplate({
+		const html = renderTemplate(handlebarsTemplate, {
 			invoiceNumber: '1',
 			from: organization,
 			to: 'Sample Client',
@@ -312,7 +318,8 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 						{
 							...(isNotEmpty(mOrgId) ? { organizationId: mOrgId } : {}),
 							...(isNotEmpty(mLangCode) ? { languageCode: mLangCode } : {}),
-							tenantId: mTenantId
+							tenantId: mTenantId,
+							...mikroOrmOrganizationBoundary()
 						},
 						{
 							...(isNotEmpty(mLangCode) ? { languageCode: mLangCode } : {}),
@@ -370,6 +377,7 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 							bck.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), {
 								tenantId: RequestContext.currentTenantId()
 							});
+							andWithinOrganizationBoundary(bck, qb.alias);
 						})
 					);
 					qb.orWhere(

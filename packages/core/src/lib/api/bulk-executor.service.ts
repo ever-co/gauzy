@@ -3,6 +3,7 @@ import { PermissionsEnum } from '@gauzy/contracts';
 import { EntityManager } from 'typeorm';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException } from '../core/errors/api-exception';
+import { boundFieldAccessPolicy, recordTypeOfResource } from './field-access-policy';
 import { FieldVisibility } from './field-visibility.service';
 import {
 	BULK_ITEM_CAP,
@@ -117,6 +118,9 @@ export interface IBulkExecutionOptions {
  * 4. **The result**, whose counters are derived from the outcomes rather than accumulated beside
  *    them.
  *
+ * While a policy is bound to `FIELD_ACCESS_POLICY`, the fields each item carries are checked between the second and
+ * the third: an item that carries one the caller may not set fails as it would alone, and the others apply.
+ *
  * It returns the result body for a batch in which at least one item applied, and throws for the
  * cases whose HTTP status is not `200`: an unreadable request, an over-large batch, an atomic batch
  * that was refused, and a batch in which nothing applied. The thrown exception carries the complete
@@ -207,10 +211,25 @@ export class BulkExecutor {
 			.map((item, index) => ({ item, index }))
 			.filter((entry) => !malformed.has(entry.index));
 
+		// Asked before any transaction is open: a policy reads its rules, and on the one connection of an embedded
+		// database that read would wait for the transaction that waits for it.
+		const refusals = boundFieldAccessPolicy()
+			? await this.visibility.refusedWrites(
+					request.items.map(writtenFields),
+					recordTypeOfResource(options.resource)
+				)
+			: undefined;
+
 		const apply = async (item: BulkItemRequest<T>, index: number, manager?: EntityManager): Promise<void> => {
 			const context: IBulkItemContext = { index, op: operationOf(item), mode, dryRun, atomic, manager };
 
 			try {
+				const refusal = refusals?.get(index);
+
+				if (refusal) {
+					throw refusal;
+				}
+
 				// A handler may return nothing — an item whose only outcome is "it applied" — so the
 				// result is read defensively rather than assumed.
 				const outcome = (await handler(item, context)) as BulkItemResult | undefined;
@@ -394,6 +413,20 @@ export class BulkExecutor {
 			}
 		}
 	}
+}
+
+/**
+ * What one item writes: the fields it carries beside its `op`. A deletion writes none.
+ *
+ * @param item The item, as the caller sent it.
+ * @returns The fields, by name.
+ */
+function writtenFields(item: BulkItemRequest<unknown>): Record<string, unknown> {
+	if (!item || typeof item !== 'object' || operationOf(item) === 'delete') {
+		return {};
+	}
+
+	return Object.fromEntries(Object.entries(item).filter(([field]) => field !== 'op'));
 }
 
 /**

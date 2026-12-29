@@ -1,0 +1,20 @@
+@use '../../styles/catalog' as *;
+
+.dialog {
+  width: min(32rem, 92vw);
+  margin: 0;
+}
+
+h5 {
+  margin: 0;
+}
+
+.warning {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.actions {
+  justify-content: flex-end;
+}

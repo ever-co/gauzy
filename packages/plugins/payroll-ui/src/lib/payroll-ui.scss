@@ -1,0 +1,290 @@
+// The look the payroll pages share. Colors are the theme's own tokens, so light and dark follow the app.
+// Distances sit on a 0.25rem step.
+
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.head h4,
+.section h5,
+.panel h5 {
+  margin: 0;
+}
+
+// The app sets a card's own title at 1rem: the headings inside it stay below that.
+.section h5,
+.panel h5 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+// The app colors every icon inside a link as text, with `!important`; on a link that is a button it takes the color
+// of the button.
+.head a nb-icon {
+  color: inherit !important;
+}
+
+.head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  color: var(--text-hint-color);
+  font-size: 0.875rem;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-basic-color-3);
+  border-radius: var(--border-radius);
+  background: var(--background-basic-color-2);
+  font-size: 0.875rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem 0;
+  text-align: center;
+  color: var(--text-hint-color);
+}
+
+.field-error {
+  margin: 0.25rem 0 0;
+  color: var(--color-danger-default);
+  font-size: 0.8125rem;
+}
+
+// ── Filters and forms ─────────────────────────────────────────
+
+.filters,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.filters {
+  margin-bottom: 1rem;
+}
+
+fieldset.fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+// In a dialog: two fields to a row, or three numbers that belong together.
+.dialog .fields {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.dialog .half {
+  grid-column: span 3;
+}
+
+.dialog .third {
+  grid-column: span 2;
+}
+
+@media (max-width: 36rem) {
+  .dialog .field {
+    grid-column: 1 / -1;
+  }
+}
+
+.field {
+  min-width: 0;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  display: block;
+  margin: 0 0 0.25rem;
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.field nb-select {
+  width: 100%;
+  max-width: none;
+}
+
+// The app draws the edge of a field as a shadow, so a field that is wrong says so there.
+input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--color-danger-default);
+}
+
+// The browser draws the calendar of a date field: a dark theme has to tell it so.
+:host-context([class*='-dark']) input[type='date'] {
+  color-scheme: dark;
+}
+
+.section {
+  margin-top: 2rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel {
+  padding: 1rem;
+  border: 1px solid var(--border-basic-color-3);
+  border-radius: var(--border-radius);
+}
+
+.panel h5 {
+  margin-bottom: 1rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+// ── Facts of a run ────────────────────────────────────────────
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.facts dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
+}
+
+.facts .text {
+  white-space: pre-line;
+}
+
+// ── Tables ────────────────────────────────────────────────────
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--border-basic-color-3);
+  text-align: start;
+  vertical-align: middle;
+}
+
+th {
+  color: var(--text-hint-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.person {
+  min-width: 9rem;
+}
+
+// Text after a column of numbers keeps its distance from them.
+.number + :not(.number) {
+  padding-inline-start: 1.5rem;
+}
+
+.period {
+  white-space: nowrap;
+}
+
+.unnamed {
+  color: var(--text-hint-color);
+}
+
+td.controls {
+  text-align: end;
+  white-space: nowrap;
+}
+
+// The sum of a run stands under the amounts it adds up, as on a payslip.
+.sum {
+  max-width: 20rem;
+  margin-top: 1rem;
+  margin-inline-start: auto;
+  // In line with the text of the cells above.
+  padding-inline: 0.5rem;
+}
+
+// ── Dialogs ───────────────────────────────────────────────────
+
+.dialog {
+  width: min(40rem, 92vw);
+  max-height: 88vh;
+  margin: 0;
+}
+
+.dialog nb-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

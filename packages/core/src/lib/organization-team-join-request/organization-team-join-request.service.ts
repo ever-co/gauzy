@@ -256,7 +256,7 @@ export class OrganizationTeamJoinRequestService extends TenantAwareCrudService<O
 	async validateJoinRequest(
 		options: IOrganizationTeamJoinRequestValidateInput
 	): Promise<IOrganizationTeamJoinRequest> {
-		const { email, token, code, organizationTeamId } = options;
+		const { email, organizationTeamId } = options;
 
 		// The confirmation code is six alphanumeric characters — roughly 2^31 possibilities — so a
 		// per-address rate limit alone leaves it guessable by anything distributed. Count failures
@@ -264,6 +264,7 @@ export class OrganizationTeamJoinRequestService extends TenantAwareCrudService<O
 		const attempt = await this._loginAttemptService.begin(LoginAttemptScope.TEAM_JOIN_CODE, email);
 
 		try {
+			const credentials = this.suppliedCredentials(options);
 			let record: IOrganizationTeamJoinRequest;
 
 			switch (this.ormType) {
@@ -273,7 +274,7 @@ export class OrganizationTeamJoinRequestService extends TenantAwareCrudService<O
 						organizationTeamId,
 						expiredAt: { $gte: new Date() },
 						status: null,
-						$or: [{ code }, { token }]
+						$or: credentials
 					} as any);
 					record = this.serialize(item);
 					break;
@@ -295,13 +296,6 @@ export class OrganizationTeamJoinRequestService extends TenantAwareCrudService<O
 							expiredAt: MoreThanOrEqual(new Date()),
 							status: IsNull()
 						});
-						// Only OR together the credentials that were actually supplied. The DTO validates code
-						// or token, not both, so the other may arrive as null: as an OR arm that would now read
-						// `token IS NULL` and widen a security-sensitive lookup instead of being dropped.
-						const credentials = [...(code ? [{ code }] : []), ...(token ? [{ token }] : [])];
-						if (credentials.length === 0) {
-							throw new BadRequestException('A confirmation code or token is required');
-						}
 						qb.andWhere(credentials);
 					});
 					record = await query.getOneOrFail();
@@ -328,6 +322,31 @@ export class OrganizationTeamJoinRequestService extends TenantAwareCrudService<O
 			}
 			throw new BadRequestException();
 		}
+	}
+
+	/**
+	 * The code and the token the request really carries, one lookup alternative each.
+	 *
+	 * The DTO validates code or token, not both, so the other may arrive as null or as an object: as an alternative
+	 * of its own, either would widen a security-sensitive lookup instead of being dropped.
+	 *
+	 * @throws {BadRequestException} When the request carries neither.
+	 */
+	private suppliedCredentials(
+		options: IOrganizationTeamJoinRequestValidateInput
+	): FindOptionsWhere<OrganizationTeamJoinRequest>[] {
+		const credentials: FindOptionsWhere<OrganizationTeamJoinRequest>[] = [];
+		const { code, token } = options;
+		if (code && typeof code === 'string') {
+			credentials.push({ code });
+		}
+		if (token && typeof token === 'string') {
+			credentials.push({ token });
+		}
+		if (credentials.length === 0) {
+			throw new BadRequestException('A confirmation code or token is required');
+		}
+		return credentials;
 	}
 
 	async resendConfirmationCode(

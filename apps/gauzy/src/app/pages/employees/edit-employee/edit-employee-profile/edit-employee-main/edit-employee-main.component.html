@@ -360,6 +360,12 @@
 			</div>
 
 			<footer class="account__actions">
+				@if (currentPassword.isOpen) {
+					<ngx-current-password-form-field
+						[prompt]="currentPassword"
+						(confirmed)="submitForm()"
+					></ngx-current-password-form-field>
+				}
 				<button type="button" [disabled]="form.invalid" (click)="submitForm()" nbButton status="success">
 					{{ 'BUTTONS.SAVE' | translate }}
 				</button>

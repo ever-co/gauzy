@@ -8,6 +8,7 @@ import { UpdateTimeSlotCommand } from '../update-time-slot.command';
 import { TimeSlot } from './../../time-slot.entity';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { TypeOrmActivityRepository } from '../../../activity/repository/type-orm-activity.repository';
+import { ActivityMeasurement, countActivityValues } from '../../activity-measurement';
 
 /**
  * The only time slot columns a client may change through PUT /timesheet/time-slot/:id. Everything
@@ -29,7 +30,8 @@ export const UPDATABLE_TIME_SLOT_FIELDS = [
 export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotCommand> {
 	constructor(
 		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
-		private readonly typeOrmActivityRepository: TypeOrmActivityRepository
+		private readonly typeOrmActivityRepository: TypeOrmActivityRepository,
+		private readonly activityMeasurement: ActivityMeasurement
 	) {}
 
 	public async execute(command: UpdateTimeSlotCommand): Promise<TimeSlot> {
@@ -68,6 +70,7 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 		}
 
 		const changes = this.collectChanges(input);
+		await this.measureChanges(changes, timeSlot);
 
 		if (Object.keys(changes).length) {
 			await this.typeOrmTimeSlotRepository.update({ id: timeSlot.id, tenantId }, changes);
@@ -126,6 +129,27 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 	}
 
 	/**
+	 * Holds the activity a body sends to whether the slot's organization measures it, and keeps the slot's mark true
+	 * to the counts it ends up with. A body without activity leaves the slot's counts and its mark as stored.
+	 *
+	 * @param changes - The changes about to be written.
+	 * @param timeSlot - The slot as stored.
+	 */
+	private async measureChanges(changes: Partial<ITimeSlot>, timeSlot: TimeSlot): Promise<void> {
+		const { keyboard, mouse, overall, kbMouseActivity } = changes;
+		if ([keyboard, mouse, overall, kbMouseActivity].every((value) => value === undefined)) {
+			return;
+		}
+
+		await this.activityMeasurement.discardUnmeasured([changes], timeSlot);
+
+		// Counts taken once the organization measures again: the slot is measured from then on
+		if (timeSlot.activityMeasured === false && countActivityValues(changes) > 0) {
+			changes.activityMeasured = null;
+		}
+	}
+
+	/**
 	 * Saves the body's activities on their own and attaches them to THIS slot: their ids, relation
 	 * objects and scope columns come from the slot, never from the body.
 	 *
@@ -134,8 +158,9 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 	 * @param tenantId - The caller's tenant.
 	 */
 	private async saveActivities(activities: ITimeSlot['activities'], timeSlot: TimeSlot, tenantId: ID): Promise<void> {
+		const kept = await this.activityMeasurement.withoutInputRecords(activities, timeSlot);
 		const scoped = await scopeActivitiesForWrite(
-			activities.map((activity) => ({ ...activity })),
+			kept.map((activity) => ({ ...activity })),
 			this.typeOrmActivityRepository,
 			{ tenantId, employeeId: timeSlot.employeeId }
 		);

@@ -60,7 +60,7 @@ export class ProductReview extends TenantOrganizationBaseEntity implements IProd
 	status: ProductReviewStatus;
 
 	// Date when the record was edited
-	@MultiORMColumn({ type: isBetterSqlite3() ? 'text' : 'timestamp' })
+	@MultiORMColumn({ nullable: true, type: isBetterSqlite3() ? 'text' : 'timestamp' })
 	@ColumnIndex()
 	@MultiORMColumn({ nullable: true })
 	editedAt: Date;

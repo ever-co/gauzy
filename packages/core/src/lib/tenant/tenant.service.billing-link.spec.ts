@@ -5,6 +5,7 @@
 import '../core/entities/internal';
 import { Logger } from '@nestjs/common';
 import { StripeSubscriptionService } from '../shared/billing/stripe-subscription.service';
+import { awaitingOwnerToken } from '../auth/proven-address';
 import { TenantService } from './tenant.service';
 
 /**
@@ -165,6 +166,33 @@ describe('TenantService.linkStripeCustomerAtOnboarding', () => {
 		service.update.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint'));
 		await expect(service.linkStripeCustomerAtOnboarding(tenant(), creator(), SESSION)).resolves.toBeNull();
 		expect(logLines.some((l) => l.includes('Could not link tenant'))).toBe(true);
+	});
+});
+
+describe('TenantService.linkStripeCustomer: the customer found by the address alone', () => {
+	const VERIFIED_AT = new Date('2026-12-01T09:00:00.000Z');
+
+	function buildWithCustomer() {
+		const service: any = buildService();
+		service.stripeSubscriptionService.findCustomerIdForEmail = jest.fn(async () => 'cus_of_the_address');
+		return service;
+	}
+
+	it('is linked for an administrator whose address its owner confirmed', async () => {
+		const service = buildWithCustomer();
+
+		await expect(service.linkStripeCustomer(tenant(), creator({ emailVerifiedAt: VERIFIED_AT }))).resolves.toBe(
+			'cus_of_the_address'
+		);
+	});
+
+	it('is not looked up while the address is verified by an invitation only', async () => {
+		const service = buildWithCustomer();
+		const invited = creator({ emailVerifiedAt: VERIFIED_AT, emailToken: awaitingOwnerToken() });
+
+		await expect(service.linkStripeCustomer(tenant(), invited)).resolves.toBeNull();
+		expect(service.stripeSubscriptionService.findCustomerIdForEmail).not.toHaveBeenCalled();
+		expect(service.update).not.toHaveBeenCalled();
 	});
 });
 

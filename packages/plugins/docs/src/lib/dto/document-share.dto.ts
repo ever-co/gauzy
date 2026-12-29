@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
-import { DocumentShareAccessEnum, ID } from '@gauzy/contracts';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { DOCUMENT_HUB_SHARE_ACCESS, DocumentShareAccessEnum, ID } from '@gauzy/contracts';
 
 /**
  * Body of `POST /api/plugins/docs/documents/:id/shares` (03 §4.12).
@@ -24,8 +24,8 @@ export class CreateDocumentShareDTO {
 	readonly teamId?: ID;
 
 	/** Granted access level. */
-	@ApiProperty({ type: () => String, enum: DocumentShareAccessEnum })
-	@IsEnum(DocumentShareAccessEnum)
+	@ApiProperty({ type: () => String, enum: [...DOCUMENT_HUB_SHARE_ACCESS] })
+	@IsIn(DOCUMENT_HUB_SHARE_ACCESS)
 	readonly access: DocumentShareAccessEnum;
 }
 
@@ -35,7 +35,7 @@ export class CreateDocumentShareDTO {
  */
 export class UpdateDocumentShareDTO {
 	/** The new access level. */
-	@ApiProperty({ type: () => String, enum: DocumentShareAccessEnum })
-	@IsEnum(DocumentShareAccessEnum)
+	@ApiProperty({ type: () => String, enum: [...DOCUMENT_HUB_SHARE_ACCESS] })
+	@IsIn(DOCUMENT_HUB_SHARE_ACCESS)
 	readonly access: DocumentShareAccessEnum;
 }

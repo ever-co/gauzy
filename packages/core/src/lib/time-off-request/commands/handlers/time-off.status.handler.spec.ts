@@ -115,6 +115,22 @@ describe('TimeOffStatusHandler', () => {
 		expect(store.leave).toMatchObject({ start: '2026-11-02', status: StatusTypesEnum.APPROVED });
 	});
 
+	it("decides a request of the caller's organization only, unless they reach every organization", async () => {
+		const { store, timeOffRequests, decide } = setUp();
+		store.leave.organizationId = 'organization-2';
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user-1' } as any);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue('organization-1');
+		const isTenantAdmin = jest.spyOn(RequestContext, 'hasRoles').mockReturnValue(false);
+
+		await expect(decide(StatusTypesEnum.APPROVED)).rejects.toBeInstanceOf(NotFoundException);
+		expect(timeOffRequests.manager.transaction).not.toHaveBeenCalled();
+		expect(store.leave.status).toBe(StatusTypesEnum.REQUESTED);
+
+		isTenantAdmin.mockReturnValue(true);
+		await decide(StatusTypesEnum.APPROVED);
+		expect(store.leave.status).toBe(StatusTypesEnum.APPROVED);
+	});
+
 	it('writes only the status: an edit that landed after the read is kept', async () => {
 		const { store, timeOffRequests, decide } = setUp();
 		// The edit lands right after the handler's read.

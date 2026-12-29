@@ -1,6 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { environment } from '@gauzy/ui-config';
 import { Store } from '../services/store';
 import { TokenInterceptor } from './token.interceptor';
 
@@ -13,8 +14,10 @@ import { TokenInterceptor } from './token.interceptor';
 describe('TokenInterceptor', () => {
 	let http: HttpClient;
 	let backend: HttpTestingController;
+	const apiBaseUrl = environment.API_BASE_URL;
 
 	beforeEach(() => {
+		environment.API_BASE_URL = 'https://apidemo.gauzy.co';
 		TestBed.configureTestingModule({
 			providers: [
 				provideHttpClient(withInterceptorsFromDi()),
@@ -27,7 +30,10 @@ describe('TokenInterceptor', () => {
 		backend = TestBed.inject(HttpTestingController);
 	});
 
-	afterEach(() => backend.verify());
+	afterEach(() => {
+		environment.API_BASE_URL = apiBaseUrl;
+		backend.verify();
+	});
 
 	it.each(['./assets/i18n/en.json', 'assets/i18n/en.json', '/assets/images/logos/logo.svg'])(
 		'does not send the token with the app\'s own static file %s',
@@ -50,4 +56,19 @@ describe('TokenInterceptor', () => {
 			request.flush({});
 		}
 	);
+
+	it.each([
+		'https://bucket.s3.eu-west-1.amazonaws.com/screenshots/a.png?X-Amz-Signature=1',
+		'https://files.test/a.png',
+		' https://files.test/a.png',
+		'//files.test/a.png',
+		'https://apidemo.gauzy.co.files.test/api/user/me',
+		'http://apidemo.gauzy.co/api/user/me'
+	])('does not send the token to another host: %s', (url) => {
+		http.get(url).subscribe();
+
+		const request = backend.expectOne(url);
+		expect(request.request.headers.has('Authorization')).toBe(false);
+		request.flush({});
+	});
 });

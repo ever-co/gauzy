@@ -14,7 +14,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { isSesEnabled } from './ses-enabled';
 import { SES_FAILED_VERDICT_SCORE, SesFetch, SesProvider, sesMessageIdHeader } from './ses.provider';
 import { signAwsRequest } from './sigv4';
-import { snsStringToSign, SnsMessage } from './sns';
+import { isSnsUrl, snsStringToSign, SnsMessage } from './sns';
 import { CERT_URL, RAW_MIME, receivedNotification, TOPIC_ARN } from './testing/ses-payloads';
 
 // SNS's signing key, made for this run (the certificate URL answers its public key).
@@ -153,6 +153,22 @@ describe('Amazon SES email provider', () => {
 			const offSns = sns({ Message: 'x', SigningCertURL: 'https://evil.example/cert.pem' });
 			await expect(provider.verify(request(offSns), account)).rejects.toBeInstanceOf(UnauthorizedException);
 			await expect(provider.verify(request({}), account)).rejects.toBeInstanceOf(UnauthorizedException);
+		});
+
+		it('takes a certificate from the SNS host of a region only, never from a bucket named sns', async () => {
+			const bucketUrl = 'https://sns.s3.amazonaws.com/cert.pem';
+			const { fetcher, calls } = recorder({ [`GET ${bucketUrl}`]: { body: PUBLIC_PEM } });
+			const provider = new SesProvider(undefined, fetcher);
+			const message = sns({ Message: 'x', SigningCertURL: bucketUrl });
+
+			await expect(provider.verify(request(message), account)).rejects.toBeInstanceOf(UnauthorizedException);
+			expect(calls).toEqual([]);
+
+			expect(isSnsUrl('https://sns.s3-us-west-2.amazonaws.com/cert.pem', true)).toBe(false);
+			for (const region of ['us-east-1', 'ap-southeast-5', 'us-gov-west-1', 'mx-central-1']) {
+				expect(isSnsUrl(`https://sns.${region}.amazonaws.com/cert.pem`, true)).toBe(true);
+			}
+			expect(isSnsUrl('https://sns.cn-north-1.amazonaws.com.cn/cert.pem', true)).toBe(true);
 		});
 	});
 

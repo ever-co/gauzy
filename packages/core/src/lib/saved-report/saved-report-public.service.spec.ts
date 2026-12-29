@@ -445,6 +445,43 @@ describe('SavedReportPublicService', () => {
 		});
 	});
 
+	it("leaves out a member's current rate when the author may not read it, and keeps the rate a log stores", async () => {
+		const state = stateWith(token, {
+			permissions: [PermissionsEnum.TIME_TRACKER],
+			managedTeams: [TEAM],
+			teamMembers: [MARIE, PAUL]
+		});
+		state.report.filters = { teamIds: [TEAM] };
+		state.report.includeAmounts = true;
+		const { service, timeLogService } = serviceFor(state);
+
+		const withoutStoredRates = await service.read(token);
+
+		expect(withoutStoredRates.totals.amounts).toEqual([{ currency: 'EUR', amount: 120 }]);
+		expect(withoutStoredRates.days[0].logs[0].employeeLogs[0].employee).toMatchObject({ billRateValue: 40 });
+		expect(withoutStoredRates.days[0].logs[1].employeeLogs[0].employee).toMatchObject({
+			billRateValue: null,
+			billRateCurrency: null
+		});
+
+		const days = dailyReport();
+		const meetings = days[0].logs[1];
+		meetings.employeeLogs[0].tasks = meetings.employeeLogs[0].tasks.map((row) => ({
+			...row,
+			billRateValue: 30,
+			billRateCurrency: 'USD'
+		}));
+		timeLogService.getDailyReport.mockResolvedValueOnce(days);
+
+		const withStoredRate = await service.read(token);
+
+		expect(withStoredRate.totals.amounts).toEqual([
+			{ currency: 'EUR', amount: 120 },
+			{ currency: 'USD', amount: 60 }
+		]);
+		expect(withStoredRate.days[0].logs[1].employeeLogs[0].employee).toMatchObject({ billRateValue: null });
+	});
+
 	it('names the members of the picked team for a manager of it, as the report page does', async () => {
 		const state = stateWith(token, {
 			permissions: [PermissionsEnum.TIME_TRACKER],

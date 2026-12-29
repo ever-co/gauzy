@@ -1,0 +1,59 @@
+{
+	"name": "@gauzy/plugin-tax-ui",
+	"version": "0.1.0",
+	"description": "Ever Gauzy UI plugin for tax: Settings pages for tax categories, rates with their parts and regimes, and a test bench that shows how a sale or purchase would be taxed",
+	"author": {
+		"name": "Ever Co. LTD",
+		"url": "https://github.com/ever-co"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ever-co/gauzy",
+		"directory": "packages/plugins/tax-ui"
+	},
+	"bugs": {
+		"url": "https://github.com/ever-co/gauzy/issues"
+	},
+	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/tax-ui",
+	"license": "AGPL-3.0",
+	"private": true,
+	"scripts": {
+		"lib:build": "yarn nx build plugin-tax-ui --configuration=development",
+		"lib:build:prod": "yarn nx build plugin-tax-ui --configuration=production",
+		"lib:watch": "yarn nx build plugin-tax-ui --watch --configuration=development"
+	},
+	"peerDependencies": {
+		"@angular/common": "22.2.2",
+		"@angular/core": "22.2.2",
+		"@angular/forms": "22.2.2",
+		"@angular/router": "22.2.2"
+	},
+	"dependencies": {
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/plugin-ui": "^0.1.0",
+		"@gauzy/ui-core": "^0.1.0",
+		"@nebular/theme": "^18.0.0",
+		"@ng-select/ng-select": "^24.2.1",
+		"@ngx-translate/core": "^18.0.0",
+		"rxjs": "^7.8.2",
+		"tslib": "^2.8.1"
+	},
+	"devDependencies": {
+		"@types/jest": "30.0.0",
+		"@types/node": "^26.6.5",
+		"jest-preset-angular": "17.0.2"
+	},
+	"keywords": [
+		"gauzy",
+		"tax",
+		"vat",
+		"ui",
+		"angular",
+		"plugin"
+	],
+	"engines": {
+		"node": ">=26",
+		"yarn": ">=1.22"
+	},
+	"sideEffects": false
+}

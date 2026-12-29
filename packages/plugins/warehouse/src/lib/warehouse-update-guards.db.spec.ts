@@ -34,6 +34,9 @@ jest.mock('@gauzy/core', () => {
 			protected readonly mikroOrmRepository?: any
 		) {}
 
+		/** Whose rows the ids name is decided against real rows, in `warehouse-references.db.spec.ts`. */
+		protected async assertNestedGraphNotForeign(): Promise<void> {}
+
 		get ormType(): string {
 			return 'typeorm';
 		}
@@ -74,6 +77,8 @@ jest.mock('@gauzy/core', () => {
 	return {
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in warehouse-plain-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,

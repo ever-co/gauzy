@@ -127,13 +127,11 @@ const ORGANIZATION_STRATEGIC_INITIATIVE_DEFAULT_SORT: readonly ConnectionSortKey
  * the row already carries — and the three reads dispatch queries for the same reason.
  *
  * **The guard chain and the permissions are the controller's, field by field.** The controller carries
- * both guards on the class and states a permission on the seven routes it declares, and on the retire-and-
- * restore pair it overrides only to attach the delete permission (GHSA-v79w-54p2-wmh5); the two it still
- * inherits from the CRUD base carry none. So every field that mirrors a declared route states that
- * route's permission — the three reads the read permission, the create its own, the update and the
- * signals write the update permission, the removal, the retirement and the restoration the delete
- * permission — and the fields that mirror inherited capabilities state none at all, because the routes
- * they mirror carry none.
+ * both guards on the class and states a permission on every route, those it overrides only to attach one
+ * included (the count and the page, and the retire-and-restore pair, GHSA-v79w-54p2-wmh5). So every field
+ * states its route's permission: the reads and the count the read permission, the create its own, the
+ * update and the signals write the update permission, the removal, the retirement and the restoration the
+ * delete permission.
  *
  * **The gate is the catalogue's**: `FEATURE_GRAPHQL` is the code the commerce catalogue declares for
  * the GraphQL endpoint and its resolvers, applied once here so every field below is behind the one
@@ -235,10 +233,10 @@ export class OrganizationStrategicInitiativeResolver {
 	 * How many strategic initiatives the caller may see: the service counts on its list read (the caller's
 	 * organizations, then the visibility rule), as the inherited REST count does.
 	 *
-	 * No permission is stated because the route this mirrors declares none: the count is inherited from
-	 * the CRUD base, where the controller's guard chain is the whole of its scope.
+	 * It states the read permission, as the route does.
 	 */
 	@Query('organizationStrategicInitiativeCount')
+	@Permissions(PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ)
 	async organizationStrategicInitiativeCount(): Promise<number> {
 		return await this.organizationStrategicInitiativeService.countBy();
 	}

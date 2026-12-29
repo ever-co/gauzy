@@ -14,6 +14,7 @@ import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
 import { FeatureFlagGuard, TenantPermissionGuard, PermissionGuard } from '../shared/guards';
 import { Equipment } from './equipment.entity';
 import { EquipmentService } from './equipment.service';
+import { EQUIPMENT_READ_PERMISSIONS } from './equipment-read-permissions';
 import { Permissions } from '../shared/decorators';
 import { deleteRemovedRows } from '../graphql/delete-answer';
 
@@ -116,15 +117,10 @@ const EQUIPMENT_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * method, which is the platform's own upsert.
  *
  * **The guard chain and the permission are the controller's.** The controller guards its class with
- * `TenantPermissionGuard` alone and states no permission on the class or on its reads, so this
- * resolver carries that one guard and no read field states a permission. That is not an omission: a
- * field that stated a grant the route does not ask for would narrow REST below GraphQL, and an empty
- * `@Permissions()` would restate the same absence as though it were a decision this surface had made.
- * What decides who reaches these rows is the same on both protocols — the guard chain above and the
- * tenant the service applies from the credential. **The writes are the exception**: every write route
- * states `ORG_EQUIPMENT_EDIT` behind `PermissionGuard` (the create and the edit stated none, and the CRUD
- * base states none on the removal and the retire-and-restore pair, which `PermissionGuard` answered with
- * `true` for any member of the tenant — GHSA-v79w-54p2-wmh5), so every write field states the same.
+ * `TenantPermissionGuard` alone, and states `PermissionGuard` and a permission on every route: the grants of
+ * `EQUIPMENT_READ_PERMISSIONS` on its reads, and `ORG_EQUIPMENT_EDIT` on its writes (the CRUD base states none, which
+ * `PermissionGuard` answered with `true` for any member of the tenant — GHSA-v79w-54p2-wmh5). Every field states the
+ * same as its route.
  *
  * **The gate is the catalogue's, and it is declared once for every field.** `FeatureFlagGuard` is
  * appended to the chain above — after the controller's own, so a caller with no credential is refused
@@ -163,6 +159,8 @@ export class EquipmentResolver {
 	 * `where` and no `relations`.
 	 */
 	@Query('equipments')
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
 	async equipments(
 		@Args('filter') filter?: ConnectionFilter,
 		@Args('sort') sort?: ConnectionSortKey[],
@@ -197,6 +195,8 @@ export class EquipmentResolver {
 	 * default — which is what the object type's own members are the columns of.
 	 */
 	@Query('equipment')
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
 	async equipment(@Args('id', { type: () => ID }) id: Id): Promise<Equipment | null> {
 		try {
 			return await this.equipmentService.findOneByIdString(id);
@@ -218,6 +218,8 @@ export class EquipmentResolver {
 	 * by the service, from the credential rather than from the caller.
 	 */
 	@Query('equipmentCount')
+	@UseGuards(PermissionGuard)
+	@Permissions(...EQUIPMENT_READ_PERMISSIONS)
 	async equipmentCount(): Promise<number> {
 		return await this.equipmentService.countBy();
 	}

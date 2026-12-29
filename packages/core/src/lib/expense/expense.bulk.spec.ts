@@ -177,6 +177,27 @@ describe('POST /expense/bulk — each item is POST /expense', () => {
 		expect(rows.map((row) => row.tenantId)).toEqual([TENANT]);
 	});
 
+	it('leaves out of every item what the create route leaves out: the claim columns, and the id of a stored row', async () => {
+		const { controller, rows } = surfaces();
+		const claimLine = {
+			id: '00000000-0000-4000-8000-000000000030',
+			approvalState: 'APPROVED',
+			source: 'CLAIM',
+			expenseClaimId: '00000000-0000-4000-8000-000000000031'
+		};
+
+		const result = await controller.bulk({ items: [body(10, claimLine), body(20)] });
+
+		expect(result).toMatchObject({ succeededCount: 2, failedCount: 0 });
+		expect(rows.map((row) => [row.id, row.amount])).toEqual([
+			['expense-1', 10],
+			['expense-2', 20]
+		]);
+		for (const column of ['approvalState', 'source', 'expenseClaimId']) {
+			expect(rows[0]).not.toHaveProperty(column);
+		}
+	});
+
 	it('refuses an atomic batch before writing anything', async () => {
 		const { controller, rows, averages } = surfaces();
 

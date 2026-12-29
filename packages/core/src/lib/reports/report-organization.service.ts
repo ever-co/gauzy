@@ -2,6 +2,7 @@ import { IOrganization, IReport, UpdateReportMenuInput } from '@gauzy/contracts'
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { RequestContext } from '../core/context';
 import { TenantAwareCrudService } from '../core/crud';
+import { toMikroOrmRow } from '../core/crud/mikro-orm-insert.helper';
 import { MultiORMEnum } from '../core/utils';
 import { ReportOrganization } from './report-organization.entity';
 import { MikroOrmReportOrganizationRepository } from './repository/mikro-orm-report-organization.repository';
@@ -124,9 +125,12 @@ export class ReportOrganizationService extends TenantAwareCrudService<ReportOrga
             switch (this.ormType) {
                 case MultiORMEnum.MikroORM: {
                     const em = this.mikroOrmReportOrganizationRepository.getEntityManager();
-                    reportOrganizations.forEach((ro) => em.persist(ro));
+                    const rows = reportOrganizations.map((instance) =>
+                        toMikroOrmRow<ReportOrganization>(this.mikroOrmReportOrganizationRepository, instance)
+                    );
+                    rows.forEach((row) => em.persist(row));
                     await em.flush();
-                    return reportOrganizations;
+                    return rows.map((row) => this.serialize(row));
                 }
                 case MultiORMEnum.TypeORM:
                 default:

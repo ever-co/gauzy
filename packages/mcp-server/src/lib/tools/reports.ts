@@ -21,7 +21,7 @@ export const registerReportTools = (server: McpServer) => {
 			page: z.number().optional().default(1).describe('Page number for pagination'),
 			limit: z.number().optional().default(10).describe('Number of items per page'),
 			search: z.string().optional().describe('Search term for report name or description'),
-			relations: z.array(z.string()).optional().describe('Relations to include (e.g., ["reportOrganizations"])'),
+			relations: z.array(z.string()).optional().describe('Relations to include (e.g., ["category"])'),
 			category: ReportCategoryEnum.optional().describe('Filter by report category'),
 			showInMenu: z.boolean().optional().describe('Filter by menu visibility'),
 			enabled: z.boolean().optional().describe('Filter by enabled status for organization')

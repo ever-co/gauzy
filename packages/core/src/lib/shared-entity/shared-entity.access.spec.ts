@@ -186,6 +186,51 @@ describe('assertCallerMayShare / SharedEntityService share checks', () => {
 		});
 	});
 
+	describe("an employee's money fields", () => {
+		const employeeMetadata = metadataOf('Employee');
+		const teamMetadata = {
+			...metadataOf('Equipment'),
+			findRelationWithPropertyPath: (path: string) =>
+				path === 'employees' ? { propertyPath: path, inverseEntityMetadata: employeeMetadata } : undefined
+		} as unknown as EntityMetadata;
+		const shareEmployee = (id: string, fields: string[]) =>
+			assertCallerMayShare(employeeMetadata, { ...sharedRecord, id }, { fields }, dataSource, managedEmployeeService);
+		const shareEmployeesOf = (fields: string[]) =>
+			assertCallerMayShare(
+				teamMetadata,
+				sharedRecord,
+				{ fields: ['id'], relations: { employees: { fields } } },
+				dataSource,
+				managedEmployeeService
+			);
+
+		beforeEach(() => permissions.add(PermissionsEnum.ORG_EMPLOYEES_VIEW));
+
+		it.each(['billRateValue', 'minimumBillingRate', 'averageIncome'])(
+			'refuses %s of another employee to an author whose own reads leave it out',
+			async (field) => {
+				await expect(shareEmployee(OTHER_EMPLOYEE, ['id', field])).rejects.toThrow(ForbiddenException);
+				await expect(shareEmployeesOf(['id', field])).rejects.toThrow(ForbiddenException);
+			}
+		);
+
+		it('keeps sharing the other fields of an employee', async () => {
+			await expect(shareEmployee(OTHER_EMPLOYEE, ['id', 'employeeLevel'])).resolves.toBeUndefined();
+			await expect(shareEmployeesOf(['id', 'employeeLevel'])).resolves.toBeUndefined();
+		});
+
+		it("keeps sharing the author's own rate", async () => {
+			await expect(shareEmployee(EMPLOYEE, ['billRateValue'])).resolves.toBeUndefined();
+		});
+
+		it('keeps sharing any rate for an author who reads every one', async () => {
+			permissions.add(PermissionsEnum.ORG_EMPLOYEES_EDIT);
+
+			await expect(shareEmployee(OTHER_EMPLOYEE, ['billRateValue'])).resolves.toBeUndefined();
+			await expect(shareEmployeesOf(['billRateValue'])).resolves.toBeUndefined();
+		});
+	});
+
 	describe.each(['Video', 'Camshot', 'Soundshot'])('a media plugin recording (%s)', (name) => {
 		it('is shared by the employee who uploaded it', async () => {
 			await expect(share(name, { ...sharedRecord, uploadedById: EMPLOYEE })).resolves.toBeUndefined();

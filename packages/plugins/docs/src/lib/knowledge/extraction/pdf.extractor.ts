@@ -1,5 +1,4 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { PDFParse } from 'pdf-parse';
 import { DocsPermanentError, DocsTransientError, isTransientError } from '../errors';
 import { DocumentOcrService } from './document-ocr.service';
 import {
@@ -10,6 +9,8 @@ import {
 	IDocumentExtractor,
 	normalizeMarkdown
 } from './extractor.interface';
+import { IPdfPageTexts, readPdfPages } from './pdf-text.reader';
+import { PdfThreadsService } from './pdf-threads.service';
 
 /** Below this average of meaningful chars per page the PDF is considered scanned. */
 export const PDF_SCANNED_CHARS_PER_PAGE = 50;
@@ -25,6 +26,12 @@ export const PDF_SCANNED_CHARS_PER_PAGE = 50;
 export const PDF_OCR_UNAVAILABLE_MESSAGE =
 	'This PDF appears to be scanned (no usable text layer). OCR is not available yet.';
 
+/** What a PDF fails with when the time ran out before it gave usable text. */
+export const PDF_TIMED_OUT_MESSAGE = 'This PDF takes too long to read.';
+
+/** What is noted on a PDF whose first pages were read before the time ran out. */
+export const PDF_PARTLY_READ_WARNING = 'Reading this PDF took too long: the text stops at the last page that was read.';
+
 /**
  * PDF extractor (text layer): per-page extraction in reading order via `pdf-parse`,
  * with a `## Page N` locator heading per page when `pageCount > 1`. Pipe tables are not
@@ -39,7 +46,10 @@ export const PDF_OCR_UNAVAILABLE_MESSAGE =
 export class PdfExtractor implements IDocumentExtractor {
 	// `@Optional()` so the extractor is still constructible on its own — the extraction specs
 	// build the providers directly, and a `new PdfExtractor()` must keep the pre-OCR behavior.
-	constructor(@Optional() private readonly ocrService?: DocumentOcrService) {}
+	constructor(
+		@Optional() private readonly ocrService?: DocumentOcrService,
+		@Optional() private readonly threads: PdfThreadsService = new PdfThreadsService()
+	) {}
 
 	/**
 	 * @inheritdoc
@@ -52,8 +62,6 @@ export class PdfExtractor implements IDocumentExtractor {
 	 * @inheritdoc
 	 */
 	async extract(buffer: Buffer, ctx: IDocumentExtractionContext): Promise<IDocumentExtractionResult> {
-		const pages: string[] = [];
-
 		// `forceOcr` (the reprocess dialog's "run OCR" option) bypasses the text-layer fast
 		// path entirely — a PDF whose text layer is present but garbage is exactly the case
 		// a human reaches for it.
@@ -61,36 +69,20 @@ export class PdfExtractor implements IDocumentExtractor {
 			return this.extractViaOcr(buffer, ctx);
 		}
 
-		let pageCount = 0;
+		let text: IPdfPageTexts;
 		try {
 			// A standalone `Uint8Array` (`byteOffset: 0`), not the Buffer itself: pdf.js resolves every xref
 			// offset against `bytes.buffer`, and a small Node `Buffer` is a view into the shared 8 KiB allocation
 			// pool, so a parse of the pooled view read from the pool base and died with "bad XRef entry" —
 			// non-deterministically, depending on the pool's fill level (seen with pdf-parse 1's loopback worker).
 			const bytes = new Uint8Array(buffer);
-
-			// pdf-parse 2 answers the text page by page, so `## Page N` locators can be emitted. Its options
-			// reproduce what this extractor's own page renderer did on pdf-parse 1: a new line whenever an item
-			// sits on another baseline (`lineThreshold: 0`), items on one baseline joined with nothing (no cell
-			// separator), and no page marker of the library's own.
-			const parser = new PDFParse({ data: bytes });
-			try {
-				const result = await parser.getText({
-					lineEnforce: true,
-					lineThreshold: 0,
-					cellSeparator: '',
-					pageJoiner: ''
-				});
-				for (const page of result.pages) {
-					pages.push(page.text ?? '');
-				}
-				pageCount = Number(result.total) || pages.length;
-			} finally {
-				await parser.destroy();
-			}
+			text = await readPdfPages(bytes, { maxChars: ctx.maxChars }, this.threads);
 		} catch (error) {
 			if (isTransientError(error)) {
 				throw new DocsTransientError('Temporary failure while reading the PDF.', error);
+			}
+			if (error instanceof DocsPermanentError) {
+				throw error;
 			}
 			throw new DocsPermanentError(
 				'The PDF could not be read — it may be corrupt or password-protected.',
@@ -98,10 +90,15 @@ export class PdfExtractor implements IDocumentExtractor {
 			);
 		}
 
+		const { pages, pageCount, isTimedOut } = text;
+
 		// Scanned heuristic: average < 50 meaningful chars/page ⇒ OCR path (P1, M5).
 		const meaningfulChars = pages.reduce((sum, page) => sum + page.replace(/\s+/g, '').length, 0);
-		const average = pageCount > 0 ? meaningfulChars / pageCount : 0;
+		const average = pages.length > 0 ? meaningfulChars / pages.length : 0;
 		if (average < PDF_SCANNED_CHARS_PER_PAGE) {
+			if (isTimedOut) {
+				throw new DocsPermanentError(PDF_TIMED_OUT_MESSAGE);
+			}
 			return this.extractViaOcr(buffer, ctx);
 		}
 
@@ -115,7 +112,12 @@ export class PdfExtractor implements IDocumentExtractor {
 
 		return {
 			markdown,
-			metadata: { pageCount, truncated, wordCount: countWords(markdown) }
+			metadata: {
+				pageCount,
+				truncated: truncated || isTimedOut,
+				warnings: isTimedOut ? [PDF_PARTLY_READ_WARNING] : undefined,
+				wordCount: countWords(markdown)
+			}
 		};
 	}
 

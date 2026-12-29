@@ -1,0 +1,172 @@
+<form (ngSubmit)="confirm()">
+	<nb-card
+		class="dialog wide"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="returns-receive-title"
+		data-test="receive-dialog"
+	>
+		<nb-card-header>
+			<h5 id="returns-receive-title">
+				{{ 'RETURNS.ACTIONS.RECEIVE.TITLE' | translate: { number: record()?.number } }}
+			</h5>
+		</nb-card-header>
+		<nb-card-body>
+			<p>{{ 'RETURNS.DETAIL.RECEIVE.MESSAGE' | translate }}</p>
+
+			@if (expected().length) {
+				<ul class="lines">
+					@for (one of expected(); track one.line.id) {
+						@let line = one.line;
+						@let named = item(line);
+						@let problemKey = lineProblemKey(line);
+						<li [attr.data-test]="'receive-' + line.id">
+							<div class="what">
+								<span class="name">{{
+									named?.title ?? ('RETURNS.DETAIL.ITEM_NUMBER' | translate: { number: one.number })
+								}}</span>
+								<span class="sub" [id]="'returns-expected-' + line.id">{{
+									'RETURNS.RECEIVE.EXPECTED' | translate: { quantity: outstanding(line) }
+								}}</span>
+								@if (ownPlace(line); as own) {
+									<span class="sub" data-test="own-place">{{
+										own.key | translate: { location: own.location }
+									}}</span>
+								}
+							</div>
+							<div class="field quantity">
+								<label [for]="'returns-quantity-' + line.id">{{
+									'RETURNS.RECEIVE.QUANTITY' | translate
+								}}</label>
+								<input
+									nbInput
+									fullWidth
+									fieldSize="small"
+									type="text"
+									inputmode="decimal"
+									autocomplete="off"
+									data-test="quantity"
+									[id]="'returns-quantity-' + line.id"
+									[name]="'quantity-' + line.id"
+									[attr.aria-invalid]="!!problemKey"
+									[readOnly]="attempt.fixed()"
+									[attr.aria-describedby]="
+										'returns-expected-' + line.id + ' returns-line-problem-' + line.id
+									"
+									[ngModel]="entry(line).quantity"
+									(ngModelChange)="enter(line, { quantity: $event })"
+								/>
+							</div>
+							<div class="field goods">
+								<label [id]="'returns-goods-' + line.id">{{
+									'RETURNS.RECEIVE.GOODS' | translate
+								}}</label>
+								<nb-select
+									fullWidth
+									size="small"
+									data-test="goods"
+									[attr.aria-labelledby]="'returns-goods-' + line.id"
+									[disabled]="attempt.fixed()"
+									[selected]="entry(line).outcome"
+									(selectedChange)="enter(line, { outcome: $event })"
+								>
+									@for (outcome of outcomes; track outcome) {
+										<nb-option [value]="outcome">{{
+											'RETURNS.RECEIVE.OUTCOME.' + outcome | translate
+										}}</nb-option>
+									}
+								</nb-select>
+							</div>
+							<p class="problem-line" aria-live="polite" [id]="'returns-line-problem-' + line.id">
+								@if (problemKey) {
+									<span class="missing" data-test="line-problem">{{
+										problemKey | translate: { quantity: outstanding(line) }
+									}}</span>
+								}
+							</p>
+						</li>
+					}
+				</ul>
+				<p class="hint">{{ 'RETURNS.RECEIVE.MIXED_HINT' | translate }}</p>
+
+				<div class="field">
+					@if (warehouses()?.length) {
+						<label id="returns-receive-place">{{ 'RETURNS.FIELDS.LOCATION' | translate }}</label>
+						<nb-select
+							fullWidth
+							size="small"
+							data-test="warehouse"
+							aria-labelledby="returns-receive-place"
+							[placeholder]="'RETURNS.RECEIVE.CHOOSE_LOCATION' | translate"
+							[disabled]="attempt.fixed()"
+							[selected]="warehouseId()"
+							(selectedChange)="chooseWarehouse($event)"
+						>
+							@for (warehouse of warehouses(); track warehouse.id) {
+								<nb-option [value]="warehouse.id">{{ warehouse.name }}</nb-option>
+							}
+						</nb-select>
+					} @else if (record()?.warehouse; as place) {
+						<span class="sub">{{ 'RETURNS.FIELDS.LOCATION' | translate }}</span>
+						<span data-test="place">{{ place.name }}</span>
+					}
+					@if (noPlace() || (tried() && placeMissing())) {
+						<p class="missing" role="alert" data-test="place-missing">
+							{{
+								(noPlace() ? 'RETURNS.RECEIVE.NO_LOCATION' : 'RETURNS.RECEIVE.LOCATION_REQUIRED')
+									| translate
+							}}
+						</p>
+					}
+				</div>
+
+				<div class="field">
+					<label for="returns-receive-note">{{ 'RETURNS.DIALOG.NOTE' | translate }}</label>
+					<textarea
+						nbInput
+						fullWidth
+						id="returns-receive-note"
+						name="note"
+						rows="2"
+						data-test="note"
+						[maxlength]="noteMaxLength"
+						[readOnly]="attempt.fixed()"
+						[attr.aria-describedby]="record()?.note ? 'returns-receive-replaces' : null"
+						[ngModel]="note()"
+						(ngModelChange)="note.set($event)"
+					></textarea>
+					@if (record()?.note; as replaced) {
+						<p id="returns-receive-replaces" class="replaces" data-test="replaces">
+							{{ 'RETURNS.DIALOG.REPLACES' | translate: { text: replaced } }}
+						</p>
+					}
+				</div>
+				@if (tried() && nothingArrived()) {
+					<p class="missing" role="alert" data-test="nothing-arrived">
+						{{ 'RETURNS.RECEIVE.NOTHING_ARRIVED' | translate }}
+					</p>
+				}
+			} @else {
+				<p class="hint" data-test="all-received">{{ 'RETURNS.RECEIVE.ALL_RECEIVED' | translate }}</p>
+			}
+			<ngx-returns-problem [error]="attempt.problem()" [hintKey]="attempt.hintKey()"></ngx-returns-problem>
+		</nb-card-body>
+		<nb-card-footer class="dialog-actions">
+			<button nbButton size="small" status="basic" type="button" data-test="cancel" (click)="cancel()">
+				{{ 'RETURNS.DIALOG.BACK' | translate }}
+			</button>
+			@if (expected().length) {
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					type="submit"
+					data-test="confirm"
+					[ngxReturnsInactive]="attempt.inactive()"
+				>
+					{{ (attempt.saving() ? 'RETURNS.DIALOG.WORKING' : 'RETURNS.ACTIONS.RECEIVE.BUTTON') | translate }}
+				</button>
+			}
+		</nb-card-footer>
+	</nb-card>
+</form>

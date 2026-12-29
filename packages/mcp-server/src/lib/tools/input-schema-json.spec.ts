@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { TOOLS_REGISTRY } from '../config/tools-registry';
 import { registerEmployeeTools } from './employees';
 import { registerAllMcpTools } from './register-all-tools';
 import { registerTaxTools } from './tax';
@@ -42,6 +43,11 @@ type ReceiptSchema = {
 type CommerceSchema = {
 	required?: string[];
 	properties?: Record<string, { type?: string; format?: string; enum?: string[] }>;
+};
+
+type StockSchema = {
+	required?: string[];
+	properties?: Record<string, { format?: string; enum?: string[]; maximum?: number }>;
 };
 
 type TaxDetermineSchema = {
@@ -267,6 +273,34 @@ describe('MCP tool input schemas JSON Schema conversion', () => {
 		]);
 		expect(schemas.get('validate_coupon')?.required).toEqual(['code']);
 		expect(schemas.get('get_gift_card_balance')?.required).toEqual(['code']);
+	});
+
+	it('converts the input schemas of the stock group once it is switched on', () => {
+		const saved = { ...process.env };
+		process.env.GAUZY_MCP_TOOLS_STOCK = 'true';
+		const { server, tools } = createCapturingServer();
+		try {
+			registerAllMcpTools(server);
+		} finally {
+			process.env = saved;
+		}
+		const names = TOOLS_REGISTRY.stock;
+		const stock = tools.filter((tool) => names.includes(tool.name));
+		const schemaOf = (tool: CapturedTool) => z.toJSONSchema(tool.inputSchema ?? z.object({}), { io: 'input' });
+		const schemas = new Map(stock.map((tool) => [tool.name, schemaOf(tool) as StockSchema]));
+		const inputs = [...schemas.values()].flatMap((schema) => Object.keys(schema.properties ?? {}));
+
+		expect([...schemas.keys()]).toEqual(names);
+		expect(inputs).not.toContain('tenantId');
+		expect(inputs).not.toContain('organizationId');
+		expect(schemas.get('get_stock_availability')?.required).toBeUndefined();
+		expect(schemas.get('get_stock_availability')?.properties?.warehouseId?.format).toBe('uuid');
+		expect(schemas.get('get_stock_availability')?.properties?.limit?.maximum).toBe(100);
+		expect(schemas.get('find_item_locations')?.required).toEqual(['variantId']);
+		expect(schemas.get('list_stock_movements')?.required).toEqual(['variantId', 'warehouseId']);
+		expect(schemas.get('get_stock_transfer')?.required).toEqual(['transferId']);
+		expect(schemas.get('get_stock_count')?.required).toEqual(['countId']);
+		expect(schemas.get('list_stock_counts')?.properties?.mode?.enum).toEqual(['FULL', 'CYCLE', 'SPOT', 'RECOUNT']);
 	});
 
 	it('converts the input schemas of the subscriptions group once it is switched on', () => {

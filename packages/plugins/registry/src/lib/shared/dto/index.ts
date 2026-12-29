@@ -7,6 +7,7 @@ export * from './create-plugin.dto';
 export * from './file.dto';
 export * from './install-plugin.dto';
 export * from './manage-plugin-tenant-users.dto';
+export * from './patch-plugin.dto';
 export * from './plugin-category-query.dto';
 export * from './plugin-publish.dto';
 export * from './plugin-query-options.dto';

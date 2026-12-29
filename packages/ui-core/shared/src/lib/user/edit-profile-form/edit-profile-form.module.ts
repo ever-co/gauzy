@@ -21,7 +21,12 @@ import { ImageUploaderModule } from '../../image-uploader/image-uploader.module'
 import { TagsColorInputModule } from '../../tags/tags-color-input/tags-color-input.module';
 import { LanguageSelectorModule } from '../../language/language-selector';
 import { SharedModule } from '../../shared.module';
-import { PasswordFormFieldModule, PhoneFormInputModule, RoleFormFieldModule } from '../forms/fields';
+import {
+	CurrentPasswordFormFieldModule,
+	PasswordFormFieldModule,
+	PhoneFormInputModule,
+	RoleFormFieldModule
+} from '../forms/fields';
 import { TableComponentsModule } from '../../table-components';
 import { TimeZoneSelectorModule } from '../../modules/selectors';
 
@@ -46,6 +51,7 @@ import { TimeZoneSelectorModule } from '../../modules/selectors';
 		TranslatePipe,
 		LanguageSelectorModule,
 		SharedModule,
+		CurrentPasswordFormFieldModule,
 		PasswordFormFieldModule,
 		RoleFormFieldModule,
 		TableComponentsModule,

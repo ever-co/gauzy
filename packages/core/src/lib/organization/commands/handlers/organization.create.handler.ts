@@ -21,6 +21,7 @@ import { OrganizationCommerceDefaultsCreateCommand } from '../organization-comme
 import { assertNoAgentRestrictionOnCreate } from '../../../employee/agent-exit-logout-restriction';
 import { ReportOrganizationCreateCommand } from './../../../reports/commands';
 import { RequestContext } from '../../../core/context';
+import { withoutContactCrmFields } from '../../../shared/crm-fields';
 import { runOutsideOrganizationBoundary } from '../../../core/crud/organization-boundary';
 import { Organization } from './../../../core/entities/internal';
 import { ImportRecordUpdateOrCreateCommand } from './../../../export-import/import-record';
@@ -178,7 +179,7 @@ export class OrganizationCreateHandler implements ICommandHandler<OrganizationCr
 			try {
 				contact = await runOutsideOrganizationBoundary(() =>
 					this.contactService.create({
-						...contact,
+						...withoutContactCrmFields(contact),
 						organization: { id: organizationId }
 					})
 				);

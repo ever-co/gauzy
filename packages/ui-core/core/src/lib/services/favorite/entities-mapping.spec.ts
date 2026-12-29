@@ -68,6 +68,10 @@ describe('favorite entity links', () => {
 		expect(ENTITY_LINKS[entity](ID)).toBe(link);
 	});
 
+	it('a deal opens the pipelines, where its board is', () => {
+		expect(ENTITY_LINKS[BaseEntityEnum.Deal](ID)).toBe('/pages/sales/pipelines');
+	});
+
 	it('maps every entity type to a link and an icon', () => {
 		for (const entity of Object.values(BaseEntityEnum)) {
 			expect(typeof ENTITY_LINKS[entity]).toBe('function');

@@ -2,9 +2,9 @@ import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from 
 import { Params } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
-	DocumentKindEnum,
+	DOCUMENT_HUB_KINDS,
+	DOCUMENT_HUB_SOURCES,
 	DocumentKnowledgeStatusEnum,
-	DocumentSourceEnum,
 	DocumentStatusEnum,
 	ID,
 	ITag
@@ -131,7 +131,7 @@ export class DocsFilterBarComponent extends TranslationBaseComponent {
 	}
 
 	get kindBuckets(): IDocumentFacetBucket[] {
-		return this.facetBuckets('kind', () => this.bucketsOrEnum(this.facets?.kind, Object.values(DocumentKindEnum)));
+		return this.facetBuckets('kind', () => this.bucketsOrEnum(this.facets?.kind, [...DOCUMENT_HUB_KINDS]));
 	}
 
 	get statusBuckets(): IDocumentFacetBucket[] {
@@ -148,9 +148,7 @@ export class DocsFilterBarComponent extends TranslationBaseComponent {
 	}
 
 	get sourceBuckets(): IDocumentFacetBucket[] {
-		return this.facetBuckets('source', () =>
-			this.bucketsOrEnum(this.facets?.source, Object.values(DocumentSourceEnum))
-		);
+		return this.facetBuckets('source', () => this.bucketsOrEnum(this.facets?.source, [...DOCUMENT_HUB_SOURCES]));
 	}
 
 	get categoryBuckets(): IDocumentFacetBucket[] {

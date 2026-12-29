@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EntityManager, Not, Repository } from 'typeorm';
 import { ID } from '@gauzy/contracts';
-import { EventOutboxService, MultiORMEnum, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventOutboxService, MultiORMEnum, RequestContext } from '@gauzy/core';
 import { Entitlement } from '../entitlement/entitlement.entity';
 import { EntitlementKey } from './entitlement-key.entity';
 import { EntitlementActivation } from '../entitlement-activation/entitlement-activation.entity';
@@ -27,6 +27,7 @@ import {
 } from './licence-key';
 import { recountEntitlementOccupancy } from '../entitlement-counts';
 import { asMetadata } from '../entitlement-metadata';
+import { ENTITLEMENT_KEY_REFERENCES } from '../entitlement.references';
 import {
 	appendEntitlementEvent,
 	entitlementRowsOf,
@@ -79,6 +80,7 @@ export class EntitlementKeyService extends EntitlementCrudService<EntitlementKey
 	 * @throws NotFoundException when the right is not the caller's.
 	 * @throws BadRequestException when the right is withdrawn, expired or terminated, because a
 	 * credential issued against a right that cannot be activated is a credential that cannot work.
+	 * @throws ForbiddenException when the holder is a customer of another tenant.
 	 */
 	public async issue(
 		input: IEntitlementKeyIssueInput,
@@ -95,6 +97,7 @@ export class EntitlementKeyService extends EntitlementCrudService<EntitlementKey
 		const plaintext = generateLicenceKey(input.format ?? LicenceKeyFormat.UUID);
 		const tenantId = scope.tenantId ?? RequestContext.currentTenantId();
 		const organizationId = scope.organizationId ?? RequestContext.currentOrganizationId();
+		await this.assertHolderNotForeign(input, tenantId);
 
 		const values = {
 			entitlementId: entitlement.id,
@@ -323,6 +326,7 @@ export class EntitlementKeyService extends EntitlementCrudService<EntitlementKey
 	 * @param input The holder.
 	 * @returns The updated key.
 	 * @throws BadRequestException when the key already has a different holder.
+	 * @throws ForbiddenException when the holder is a customer of another tenant.
 	 */
 	public async assign(
 		id: ID,
@@ -339,6 +343,8 @@ export class EntitlementKeyService extends EntitlementCrudService<EntitlementKey
 				'ENTITLEMENT_KEY_ALREADY_ASSIGNED: a key is never re-assigned to a second holder; issue a new key instead.'
 			);
 		}
+
+		await this.assertHolderNotForeign(input, RequestContext.currentTenantId());
 
 		await this.keyRows().update({ id } as any, {
 			assignedToEmail: input.assignedToEmail ?? key.assignedToEmail,
@@ -477,6 +483,20 @@ export class EntitlementKeyService extends EntitlementCrudService<EntitlementKey
 		}
 
 		return key;
+	}
+
+	/**
+	 * Refuses a holder that is a customer of another tenant. Read on the TypeORM manager, which maps the contacts under
+	 * either ORM.
+	 *
+	 * @param input The holder as the caller names them.
+	 * @param tenantId The tenant the key belongs to.
+	 * @throws ForbiddenException when the customer is one of another tenant.
+	 */
+	private async assertHolderNotForeign(input: { assignedToCustomerId?: ID }, tenantId: ID | null): Promise<void> {
+		const { manager } = this.typeOrmEntitlementKeyRepository;
+
+		await assertPlainReferencesNotForeign(manager, input, ENTITLEMENT_KEY_REFERENCES, tenantId);
 	}
 
 	/**

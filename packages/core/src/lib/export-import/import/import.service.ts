@@ -1,7 +1,8 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { IsNull, Raw, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as os from 'node:os';
@@ -9,7 +10,7 @@ import * as csv from 'csv-parser';
 import * as path from 'node:path';
 import * as chalk from 'chalk';
 import { EntityManager as MikroOrmEntityManager } from '@mikro-orm/knex';
-import { canInviteWithRole, ID, IRole, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { canInviteWithRole, ID, IRole, IWarehouse, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { convertToDatetime, getORMType, MultiORMEnum } from '../../core/utils';
 import { FileStorage } from '../../core/file-storage';
@@ -21,6 +22,10 @@ import {
 	isOperatorOnlyTenantSetting,
 	keepingOperatorOnlySettings
 } from '../../tenant/tenant-setting/operator-only-tenant-settings';
+import {
+	hasSingleLocationOwner,
+	SINGLE_LOCATION_OWNER_MESSAGE
+} from '../../warehouse/single-location-owner.constraint';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { usesSpreadsheetSafeCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
@@ -52,8 +57,14 @@ const SHARED_TABLE_NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = O
 	report_category: ['name']
 });
 
+/** The table of the links records carry: to a URL, or to another record. */
+const RESOURCE_LINK_TABLE = 'resource_link';
+
 /** The table of the tenant's settings, some of whose rows only the installation operator may write. */
 const TENANT_SETTING_TABLE = 'tenant_setting';
+
+/** The table of the stock locations, whose owner and path an archive does not state freely. */
+const WAREHOUSE_TABLE = 'warehouse';
 
 /** The table of the permissions each role holds, which an archive writes only as the role-permission API would. */
 const ROLE_PERMISSION_TABLE = 'role_permission';
@@ -457,6 +468,7 @@ export class ImportService {
 				const source = JSON.parse(JSON.stringify(entity));
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity);
+				await this.mapNamedRelations(item, mapped);
 				// A role's permission is written only as the role-permission API would write it, judged on the mapped
 				// row: its role is then the importing tenant's. The role and tenant relations are dropped first, so the
 				// columns judged are the only statement of them that reaches the save.
@@ -490,6 +502,9 @@ export class ImportService {
 						return resolve(true);
 					}
 				}
+				if (masterTable === WAREHOUSE_TABLE) {
+					this.holdLocationRules(mapped);
+				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
 				const destination = this.isSharedTable(item)
 					? await this.findSharedRow(item, mapped, source.id)
@@ -513,7 +528,33 @@ export class ImportService {
 	}
 
 	/**
-	 * Whether an archive row may be written. A `tenant_setting` row only the installation operator may write
+	 * Holds a mapped stock location to the rules its columns state.
+	 *
+	 * It has one owner at most, which PostgreSQL and SQLite check themselves and MySQL cannot. A row that names an owner
+	 * states both columns, so the location does not keep the other owner an earlier import gave it.
+	 *
+	 * Its path repeats the ids of the archive, and an imported row gets an id of its own: the archive's path is left out.
+	 *
+	 * @param row - The mapped row, changed in place.
+	 */
+	private holdLocationRules(row: Partial<IWarehouse>): void {
+		if (!hasSingleLocationOwner(row)) {
+			throw new BadRequestException(SINGLE_LOCATION_OWNER_MESSAGE);
+		}
+		if (row.ownerContactId || row.ownerVendorId) {
+			row.ownerContactId = row.ownerContactId || null;
+			row.ownerVendorId = row.ownerVendorId || null;
+		}
+		delete row.path;
+	}
+
+	/**
+	 * Whether an archive row may be written.
+	 *
+	 * A link between two records is not: the import gives every record a new id and does not follow the two ids the
+	 * link consists of, so it would name records of the exporting tenant. Links to a URL are imported.
+	 *
+	 * A `tenant_setting` row only the installation operator may write
 	 * (`operator-only-tenant-settings.ts`: an organization's Documents storage limit) is skipped for anyone else, as
 	 * `POST /tenant-setting/dynamic` refuses it: an archive must not set or lift the limit.
 	 *
@@ -526,7 +567,12 @@ export class ImportService {
 	 * @param row - The archive row, as read (its `id` is still the archive's).
 	 */
 	private async mayImportRow(item: IRepositoryModel, row: Record<string, unknown>): Promise<boolean> {
-		if (item.repository.metadata.tableName !== TENANT_SETTING_TABLE || isInstallationOperator()) {
+		const table = item.repository.metadata.tableName;
+		if (table === RESOURCE_LINK_TABLE && isNotEmpty(row?.['targetEntityId'])) {
+			this.logger.warn(`Skipped the link ${String(row['id'])}: a link between two records is not imported.`);
+			return false;
+		}
+		if (table !== TENANT_SETTING_TABLE || isInstallationOperator()) {
 			return true;
 		}
 		if (isOperatorOnlyTenantSetting(row?.['name'])) {
@@ -1128,6 +1174,55 @@ export class ImportService {
 				data[column] = record ? record.destinationId : IsNull().value;
 			}
 		}
+	}
+
+	/**
+	 * Holds the relations an archive row names by themselves to the importing tenant. TypeORM writes a bare id given for
+	 * a relation as its foreign key, over the column of that key, so a row whose `tenantId` was mapped was still written
+	 * into the tenant its `tenant` named, and a `project` linked it to a project of any tenant.
+	 *
+	 * A relation whose key has a column of its own is stated by that column, which {@link mapFields} maps, so its name is
+	 * dropped: an export writes the column. A relation without one (`equipment.image`) is exported under its name, so its
+	 * value is mapped as the key it is.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The row after {@link mapFields}.
+	 */
+	private async mapNamedRelations(item: IRepositoryModel, row: Record<string, unknown>): Promise<void> {
+		const { relations = [] } = item.repository.metadata;
+		for (const relation of relations) {
+			const name = relation.propertyName;
+			if (!(name in row)) {
+				continue;
+			}
+			const isItsOwnColumn = relation.joinColumns.some((column) => column.propertyName === name);
+			if (!isItsOwnColumn) {
+				delete row[name];
+			} else if (isNotEmpty(row[name])) {
+				row[name] = await this.relatedRowId(item, relation, row[name]);
+			}
+		}
+	}
+
+	/**
+	 * The row a relation's value stands for, within the importing tenant: the one an earlier row of the archive was
+	 * imported as, else the tenant's own row (or a row every tenant shares) of that id, else `null`.
+	 */
+	private async relatedRowId(item: IRepositoryModel, relation: RelationMetadata, value: unknown): Promise<ID | null> {
+		const target = relation.inverseEntityMetadata;
+		const importedId = await this.importedDestinationId(target.tableName, value);
+		if (importedId) {
+			return importedId;
+		}
+		if (typeof value !== 'string' || !UUID.test(value)) {
+			return null;
+		}
+		const where: Record<string, unknown> = { id: value };
+		if (target.findColumnWithPropertyName('tenantId')) {
+			where['tenantId'] = RequestContext.currentTenantId();
+		}
+		const own = await item.repository.manager.getRepository(target.target).findOne({ where });
+		return own?.['id'] ?? null;
 	}
 
 	/*

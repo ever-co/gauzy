@@ -30,6 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
 	SmartDataViewLayoutModule,
 	CardGridModule,
+	CurrentPasswordFormFieldModule,
 	EditEmployeeMembershipFormModule,
 	EmployeeEndWorkModule,
 	EmployeeLocationModule,
@@ -145,6 +146,7 @@ const COMPONENTS = [
 		InviteMutationModule,
 		InviteTableModule,
 		RecurringExpenseDeleteConfirmationModule,
+		CurrentPasswordFormFieldModule,
 		EditEmployeeMembershipFormModule,
 		RecurringExpenseBlockModule,
 		TagsColorInputModule,

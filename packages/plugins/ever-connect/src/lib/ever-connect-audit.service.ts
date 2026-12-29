@@ -38,6 +38,7 @@ export const AUDIT_DETAIL_KEYS = Object.freeze([
 	'platform_instance_id',
 	'kid',
 	'link_id',
+	'by_admin',
 	'ever_org_id',
 	'consent_id',
 	'state',

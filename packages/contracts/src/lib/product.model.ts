@@ -274,6 +274,18 @@ export interface IProductOptionGroupTranslation extends IBasePerTenantAndOrganiz
 	languageCode: string;
 }
 
+/** Why the stock of a location is never offered for sale. Set only on a non-sellable location. */
+export enum WarehouseNonSellablePurpose {
+	/** Received goods that wait for their quality inspection. */
+	INSPECTION_HOLD = 'INSPECTION_HOLD',
+	QUARANTINE = 'QUARANTINE',
+	DAMAGE = 'DAMAGE',
+	/** Samples kept after an inspection. */
+	RETAINED_SAMPLE = 'RETAINED_SAMPLE',
+	/** Goods customers sent back. */
+	RETURNS = 'RETURNS'
+}
+
 export interface IWarehouse extends IBasePerTenantAndOrganizationEntityModel, IContactEntityInput {
 	name: string;
 	email: string;
@@ -284,6 +296,21 @@ export interface IWarehouse extends IBasePerTenantAndOrganizationEntityModel, IC
 	logoId?: string;
 	products?: IWarehouseProduct[];
 	tags?: ITag[];
+	/** The group this location belongs to; none on a location at the top. */
+	parentId?: ID;
+	/** A group holds no stock of its own: it shows the sum of the locations under it. */
+	isGroup?: boolean;
+	/** The ids from the top location down to this one, as `/<top id>/<id>/`. */
+	path?: string;
+	isNonSellable?: boolean;
+	nonSellablePurpose?: WarehouseNonSellablePurpose;
+	/** The location that holds goods dispatched from here until they are received. */
+	inTransitWarehouseId?: ID;
+	expectedTransitDays?: number;
+	/** The customer whose stock is kept here. At most one of the two owners is set. */
+	ownerContactId?: ID;
+	/** The supplier who holds our own stock here. */
+	ownerVendorId?: ID;
 }
 
 export interface IWarehouseFindInput extends IBasePerTenantAndOrganizationEntityModel {
@@ -348,6 +375,18 @@ export interface IWarehouseProductVariant extends IBasePerTenantEntityModel {
 	 * Quantity already on its way to this level.
 	 */
 	incomingQuantity: number;
+	/**
+	 * The part of `incomingQuantity` that has been dispatched and is on its way.
+	 */
+	inTransitQuantity?: number;
+	/**
+	 * Quantity asked for on open requisitions.
+	 */
+	requestedQuantity?: number;
+	/**
+	 * Quantity open work orders and the production plan are to add to this level.
+	 */
+	plannedQuantity?: number;
 	/**
 	 * How far a hold may exceed the quantity on hand. A null limit means no ceiling was set.
 	 */

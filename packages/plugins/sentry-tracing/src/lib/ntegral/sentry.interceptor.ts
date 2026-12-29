@@ -21,7 +21,7 @@ import { Scope } from '@sentry/node';
 
 import { SentryInterceptorOptions, SentryInterceptorOptionsFilter } from './sentry.interfaces';
 import { SentryService } from './sentry.service';
-import { redactUrl, redactedRequestOf, sentryUserOf } from '../sentry-request-redaction';
+import { fieldNamesOf, redactUrl, redactedRequestOf, sentryUserOf } from '../sentry-request-redaction';
 
 @Injectable()
 export class SentryInterceptor implements NestInterceptor {
@@ -107,7 +107,7 @@ export class SentryInterceptor implements NestInterceptor {
 		const sentry = this.client.instance();
 		if (!sentry) return;
 
-		scope.setExtra('rpc_data', rpc.getData());
+		scope.setExtra('rpc_data', fieldNamesOf(rpc.getData()));
 		sentry.captureException(exception);
 	}
 
@@ -121,8 +121,9 @@ export class SentryInterceptor implements NestInterceptor {
 		const sentry = this.client.instance();
 		if (!sentry) return;
 
-		scope.setExtra('ws_client', ws.getClient());
-		scope.setExtra('ws_data', ws.getData());
+		// Never the client: its handshake holds the caller's token and cookies
+		scope.setTag('ws_event', ws.getPattern());
+		scope.setExtra('ws_data', fieldNamesOf(ws.getData()));
 		sentry.captureException(exception);
 	}
 

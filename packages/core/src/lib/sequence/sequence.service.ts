@@ -18,6 +18,7 @@ import {
 import { isMySQL, isPostgres } from '@gauzy/config';
 import { IAllocatedNumber, ID, ISequence, IdempotencyOutcome, JsonData, SequenceResetPolicy } from '@gauzy/contracts';
 import { CrudService } from '../core/crud/crud.service';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { isWithinOrganizationBoundary } from '../core/crud/organization-boundary';
 import { RequestContext } from '../core/context/request-context';
 import { MultiORMEnum } from '../core/utils';
@@ -594,6 +595,7 @@ export class SequenceService extends CrudService<Sequence> {
 	 * @returns The stored series.
 	 * @throws BadRequestException when the key is absent, or when the scope already holds a series for
 	 * the key and channel.
+	 * @throws ForbiddenException when the channel belongs to another tenant.
 	 */
 	async createSeries(input: Partial<ISequence> & { key: string }): Promise<Sequence> {
 		const key = input?.key ? String(input.key).trim() : '';
@@ -606,6 +608,12 @@ export class SequenceService extends CrudService<Sequence> {
 
 		const channelId = input.channelId ?? null;
 		const tenantId = RequestContext.currentTenantId();
+		await assertPlainReferencesNotForeign(
+			this.typeOrmSequenceRepository.manager,
+			{ channelId },
+			{ channelId: 'channel' },
+			tenantId
+		);
 		const organizationId = RequestContext.currentOrganizationId();
 		const scope = { ...(tenantId ? { tenantId } : {}), ...(organizationId ? { organizationId } : {}) };
 

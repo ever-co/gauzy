@@ -18,6 +18,9 @@ export interface SnsMessage {
 /** The message types an HTTP(S) subscription receives. */
 export const SNS_TYPES = ['Notification', 'SubscriptionConfirmation', 'UnsubscribeConfirmation'] as const;
 
+/** `sns.<region>.amazonaws.com`: a region's name, so not the S3 host of a bucket called `sns` (`sns.s3.amazonaws.com`). */
+const SNS_HOST = /^sns\.[a-z]{2}(-[a-z]+)+-\d+\.amazonaws\.com(\.cn)?$/;
+
 /** An SNS endpoint URL (`SigningCertURL`, `SubscribeURL`): https on `sns.<region>.amazonaws.com` (or `.com.cn`). */
 export function isSnsUrl(value: unknown, pem = false): value is string {
 	if (typeof value !== 'string') return false;
@@ -28,7 +31,7 @@ export function isSnsUrl(value: unknown, pem = false): value is string {
 			!url.username &&
 			!url.password &&
 			(url.port === '' || url.port === '443') &&
-			/^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/.test(url.hostname) &&
+			SNS_HOST.test(url.hostname) &&
 			(!pem || url.pathname.endsWith('.pem'))
 		);
 	} catch {

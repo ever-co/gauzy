@@ -1535,6 +1535,7 @@
 		"APPS_AND_URLS_REPORT": "Relatório de apps e URLs",
 		"ACTIVITY": "Atividade",
 		"TOTAL_HOURS": "Total de horas",
+		"TOTAL_OWED": "Total devido",
 		"EMPLOYEE": "Funcionário",
 		"EMPLOYEES/TEAMS": "Funcionários / Equipes",
 		"NO_PROJECT": "Sem projeto",
@@ -1622,7 +1623,105 @@
 			"CLIENT_SECRET": "Segredo do Cliente do Hubstaff",
 			"GRANT_PERMISSION": "Em seguida, você será redirecionado para o Hubstaff para conceder permissão ao Gauzy.",
 			"ENTER_CLIENT_SECRET": "Digite o segredo do cliente para obter o token de acesso.",
-			"DESCRIPTION": "Ative a integração com o Hubstaff para uma gestão de equipe mais completa."
+			"DESCRIPTION": "Ative a integração com o Hubstaff para uma gestão de equipe mais completa.",
+			"AUTHORIZATION_EXPIRED": {
+				"TITLE": "O Hubstaff não aceita mais esta conexão",
+				"TEXT": "Autorize-a novamente para ler do Hubstaff. O que já foi importado é mantido.",
+				"ACTION": "Autorizar novamente"
+			},
+			"OPTIONS": {
+				"MODE": "O que uma sincronização lê",
+				"RANGE": "Tudo o que está no período",
+				"RANGE_HINT": "Cada sincronização lê todos os registros e o tempo dos dias escolhidos",
+				"CHANGES": "As alterações desde a última sincronização",
+				"CHANGES_HINT": "Cada sincronização continua de onde a anterior terminou. Ela lê as tarefas dos projetos novos e dos projetos com tempo nos seus dias.",
+				"MARGIN": "Horas antes da última sincronização que são lidas de novo",
+				"FULL_RUN_EVERY": "Dias entre sincronizações completas",
+				"LIMITS": "Um número inteiro de {{ min }} a {{ max }}",
+				"NOT_SAVED": "As outras configurações foram salvas, mas as opções de sincronização não"
+			},
+			"RUNS": {
+				"TITLE": "Sincronizações",
+				"EMPTY": "Ainda não há sincronizações. A sincronização automática inicia uma.",
+				"LOAD_FAILED": "Não foi possível carregar as sincronizações",
+				"PROGRESS_LOST": "No momento, não é possível ler o progresso desta sincronização",
+				"EARLIER": "Mostrar as anteriores",
+				"STARTED": "Início",
+				"DAYS": "Dias",
+				"STATUS": "Status",
+				"IMPORTED": "Importado",
+				"NOT_IMPORTED": "Não importado",
+				"FULL": "Sincronização completa",
+				"CANCEL": "Cancelar a sincronização",
+				"CANCELING": "Parando",
+				"WAITING": "Aguardando o início",
+				"RUNNING": "Em andamento",
+				"STOPPED_AT": "Parou em: {{ step }}",
+				"ALREADY_RUNNING": "Esta conexão já tem uma sincronização em andamento. Ela é mostrada aqui.",
+				"STEPS": {
+					"PROJECTS": "Lendo projetos",
+					"CLIENTS": "Lendo clientes",
+					"TASKS": "Lendo tarefas",
+					"TIME": "Lendo o tempo",
+					"ACTIVITIES": "Lendo aplicativos e sites",
+					"SCREENSHOTS": "Lendo capturas de tela",
+					"FINISH": "Finalizando"
+				},
+				"OUTCOMES": {
+					"SUCCEEDED": "Concluída",
+					"RATE_LIMITED": "Interrompida pelo limite de solicitações do Hubstaff",
+					"AUTHORIZATION_EXPIRED": "Interrompida porque a autorização expirou",
+					"CANCELLED": "Cancelada",
+					"FAILED": "Falhou"
+				},
+				"COUNTS": {
+					"PROJECT": "Projetos",
+					"CLIENT": "Clientes",
+					"TASK": "Tarefas",
+					"ACTIVITY": "Registros de tempo",
+					"APPLICATION": "Aplicativos",
+					"URL": "Sites",
+					"SCREENSHOT": "Capturas de tela"
+				},
+				"START": {
+					"TITLE": "Iniciar uma sincronização",
+					"ORGANIZATION": "Organização do Hubstaff",
+					"ORGANIZATION_REQUIRED": "Escolha uma organização do Hubstaff",
+					"FIRST_DAY": "Primeiro dia",
+					"LAST_DAY": "Último dia",
+					"DAYS_LIMIT": "Uma sincronização lê no máximo {{ days }} dias",
+					"DAYS_OPTIONAL": "A última sincronização leu até {{ date }}. Deixe os dois dias vazios para continuar dali ou escolha no máximo {{ days }} dias.",
+					"DAYS_UTC": "Os dias começam e terminam à meia-noite UTC",
+					"FULL_HINT": "Lê as tarefas de todos os projetos, não só dos que mudaram",
+					"ALWAYS_FULL": "Toda sincronização desta conexão é completa: lê tudo o que está no período",
+					"SUBMIT": "Iniciar",
+					"REFUSED": "Não foi possível iniciar a sincronização",
+					"RANGE": {
+						"REQUIRED": "Escolha o primeiro e o último dia",
+						"ORDER": "O último dia é anterior ao primeiro",
+						"TOO_LONG": "Uma sincronização lê no máximo {{ days }} dias"
+					}
+				}
+			},
+			"ISSUES": {
+				"COUNT": "Registros: {{ count }}",
+				"RECORD": "Registro",
+				"HUBSTAFF_ID": "ID do Hubstaff",
+				"REASON": "Motivo",
+				"NOT_LISTED": "Registros que não aparecem aqui: {{ count }}",
+				"KINDS": {
+					"TIME_LOG": "Registro de tempo",
+					"CLIENT": "Cliente"
+				},
+				"REASONS": {
+					"NOT_IMPORTED_HERE": "O mesmo tempo já existe e não foi importado por esta conexão",
+					"LOCKED": "O registro de tempo está em uma folha de horas aprovada ou faturada",
+					"EDITED": "Uma pessoa alterou o registro de tempo depois da importação",
+					"SLOTS_NOT_SAVED": "Não foi possível salvar parte do tempo. A próxima sincronização completa que ler esses dias tentará de novo.",
+					"SEVERAL_CONTACTS": "Vários contatos têm o nome deste cliente",
+					"LINKING_NOT_CONFIRMED": "A vinculação de clientes por nome aguarda a confirmação da prévia"
+				}
+			}
 		},
 		"UPWORK_PAGE": {
 			"ACTIVITIES": "Atividades",
@@ -3749,6 +3848,12 @@
 				"TRACK_KEYBOARD_MOUSE_ACTIVITY_INFO": "Habilitar o rastreamento completo da atividade de teclado e mouse, incluindo teclas pressionadas e movimentos exatos do mouse em todos os aplicativos desktop e do agente.",
 				"TRACK_ALL_DISPLAYS": "Rastrear todas as telas",
 				"TRACK_ALL_DISPLAYS_INFO": "Habilitar o rastreamento em todas as telas ou limitar apenas à tela principal.",
+				"TIME_FOLLOWS_TASK_PROJECT": "O tempo segue o projeto da tarefa",
+				"TIME_FOLLOWS_TASK_PROJECT_INFO": "Ativado: o tempo registrado fica no projeto da sua tarefa, seja qual for o projeto escolhido, e um lançamento manual com outro projeto é recusado. Desativado: o tempo fica no projeto escolhido.",
+				"ALLOW_WEB_TIMER": "Cronômetro no aplicativo web",
+				"ALLOW_WEB_TIMER_INFO": "Desativado: ninguém pode iniciar o cronômetro no aplicativo web. Os cronômetros para desktop, celular e outros continuam funcionando, e um cronômetro já em andamento pode ser parado.",
+				"MEASURE_ACTIVITY_LEVEL": "Medir níveis de atividade",
+				"MEASURE_ACTIVITY_LEVEL_INFO": "Desativado: a atividade do teclado e do mouse não é medida. As capturas de tela e a detecção de inatividade mantêm as próprias configurações.",
 				"ALLOW_MANUAL_TIME": "Permitir tempo manual",
 				"ALLOW_MANUAL_TIME_INFO": "Permitir que o funcionário adicione tempo manual.",
 				"REQUIRE_REASON": "Exigir motivo",
@@ -5024,6 +5129,316 @@
 			"ERR_UPDATE_RECORD": "Não foi possível atualizar o registro de folga"
 		}
 	},
+	"SUBSCRIPTIONS": {
+		"TITLE": "Assinaturas",
+		"LOADING": "Carregando",
+		"LIST": {
+			"EMPTY": "Nenhuma assinatura ainda. Uma assinatura aparece aqui assim que um cliente recebe um plano.",
+			"UNNAMED": "Assinatura {{ id }}"
+		},
+		"FILTER": {
+			"ANY_STATE": "Qualquer situação",
+			"ANY_PLAN": "Qualquer plano",
+			"ANY_CUSTOMER": "Qualquer cliente",
+			"NO_MATCH": "Nada corresponde a este filtro"
+		},
+		"PAGER": {
+			"LABEL": "Páginas",
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}"
+		},
+		"STATUS": {
+			"PENDING": "Não iniciada",
+			"ACTIVE": "Ativa",
+			"PAUSED": "Pausada",
+			"FAILED": "Falha no pagamento",
+			"CANCELED": "Cancelada",
+			"EXPIRED": "Expirada"
+		},
+		"CYCLE_STATUS": {
+			"PAID": "Pago",
+			"INVOICED": "Faturado",
+			"PENDING": "Ainda não cobrado",
+			"FAILED": "Falhou",
+			"WAIVED": "Dispensado",
+			"REFUNDED": "Reembolsado"
+		},
+		"RUN_STATUS": {
+			"PENDING": "Aguardando",
+			"RUNNING": "Em andamento",
+			"COMPLETED": "Concluída",
+			"FAILED": "Falhou",
+			"COMPENSATING": "Sendo desfeita",
+			"COMPENSATED": "Desfeita",
+			"CANCELED": "Cancelada"
+		},
+		"PERIOD": {
+			"DAILY": "Dia",
+			"WEEKLY": "Semana",
+			"MONTHLY": "Mês",
+			"QUARTERLY": "Trimestre",
+			"YEARLY": "Ano"
+		},
+		"EVERY": {
+			"DAILY": {
+				"ONE": "Todo dia",
+				"MANY": "A cada {{ time }}"
+			},
+			"WEEKLY": {
+				"ONE": "Toda semana",
+				"MANY": "A cada {{ time }}"
+			},
+			"MONTHLY": {
+				"ONE": "Todo mês",
+				"MANY": "A cada {{ time }}"
+			},
+			"QUARTERLY": {
+				"ONE": "Todo trimestre"
+			},
+			"YEARLY": {
+				"ONE": "Todo ano",
+				"MANY": "A cada {{ time }}"
+			}
+		},
+		"NOTE": {
+			"ENDS_ON": "Termina em {{ date }}",
+			"RESUMES_ON": "É retomada em {{ date }}",
+			"TRIAL_UNTIL": "Em teste até {{ date }}",
+			"MOVES_TO": "Muda para {{ plan }} em {{ date }}",
+			"RETRY_ON": "Próxima tentativa em {{ date }}"
+		},
+		"FIELDS": {
+			"CUSTOMER": "Cliente",
+			"PLAN": "Plano",
+			"STATE": "Situação",
+			"QUANTITY": "Quantidade",
+			"NEXT_BILL": "Próxima cobrança",
+			"PERIODS_BILLED": "Cobranças quitadas",
+			"CREATED_ON": "Criada em",
+			"CANCELED_ON": "Cancelada em",
+			"CURRENT_PERIOD": "Período atual",
+			"ITEM": "Item",
+			"UNIT_PRICE": "Preço unitário",
+			"PERIOD": "Período de cobrança",
+			"AMOUNT": "Valor",
+			"DUE_ON": "Vence em",
+			"PAID_ON": "Pago em",
+			"ATTEMPTS": "Tentativas",
+			"ACTIONS": "Ações",
+			"NAME": "Nome",
+			"CODE": "Código",
+			"DESCRIPTION": "Descrição",
+			"SELLS": "Produto",
+			"BILLS": "Cobrança",
+			"INTERVAL": "Períodos por cobrança",
+			"PERIODS_LIMIT": "Número de cobranças",
+			"TRIAL_DAYS": "Dias de teste",
+			"CURRENCY": "Moeda",
+			"SETUP_FEE": "Taxa de adesão",
+			"DISCOUNT": "Desconto",
+			"DISCOUNT_PERCENT": "Desconto (%)",
+			"OFFERED": "Oferecido",
+			"DUE_BY": "Cobranças pendentes até",
+			"DECISION": "O que acontece",
+			"STARTED_ON": "Início",
+			"BILLED": "Cobradas",
+			"LEFT_OUT": "Ignoradas",
+			"FAILED": "Falharam"
+		},
+		"DETAIL": {
+			"ALL": "Todas as assinaturas",
+			"LINES": "Linhas",
+			"LINE": "Linha {{ number }}",
+			"NO_LINES": "Nenhuma linha, portanto não há nada a cobrar.",
+			"HISTORY": "Histórico de cobrança",
+			"NO_HISTORY": "Nada foi cobrado ainda.",
+			"ONLY_MONTH": "Somente {{ month }}",
+			"ALL_MONTHS": "Mostrar todos os meses"
+		},
+		"HEAT_MAP": {
+			"TITLE": "Cobranças dos últimos 36 meses",
+			"LEGEND": "O que os quadrados significam",
+			"NOTHING": "sem cobrança"
+		},
+		"ACTIONS": {
+			"ACTIVATE": {
+				"BUTTON": "Ativar",
+				"TITLE": "Ativar a assinatura",
+				"MESSAGE": "Ela começa agora. Uma rodada de cobrança a cobra quando chega a data.",
+				"DONE": "A assinatura está ativa."
+			},
+			"PAUSE": {
+				"BUTTON": "Pausar",
+				"TITLE": "Pausar a assinatura",
+				"MESSAGE": "Nada é cobrado enquanto ela está pausada.",
+				"DAY": "Retomar em (opcional)",
+				"DONE": "A assinatura está pausada."
+			},
+			"RESUME": {
+				"BUTTON": "Retomar",
+				"TITLE": "Retomar a assinatura",
+				"MESSAGE": "Ela volta a ser cobrada a partir de agora.",
+				"DONE": "A assinatura está ativa novamente."
+			},
+			"CANCEL": {
+				"BUTTON": "Cancelar",
+				"CONFIRM": "Cancelar a assinatura",
+				"TITLE": "Cancelar a assinatura",
+				"MESSAGE": "O cliente não é cobrado depois que ela termina.",
+				"WHEN": "Quando ela termina",
+				"AT_PERIOD_END": "Quando o período atual acabar ({{ date }})",
+				"NOW": "Agora",
+				"DONE": "O cancelamento foi salvo."
+			},
+			"UNDO_CANCELLATION": {
+				"BUTTON": "Desfazer o cancelamento",
+				"TITLE": "Desfazer o cancelamento",
+				"MESSAGE": "A assinatura continua depois de {{ date }} e é cobrada como antes.",
+				"DONE": "O cancelamento foi desfeito."
+			},
+			"EXPIRE": {
+				"BUTTON": "Encerrar",
+				"TITLE": "Encerrar a assinatura",
+				"MESSAGE": "Ela termina agora e não pode ser iniciada de novo.",
+				"DONE": "A assinatura foi encerrada."
+			},
+			"CHANGE_PLAN": {
+				"BUTTON": "Mudar de plano",
+				"TITLE": "Mudar de plano",
+				"PLAN": "Novo plano",
+				"PLAN_REQUIRED": "Escolha um plano",
+				"NONE": "Não há outro plano em {{ currency }} para o qual mudar.",
+				"WHEN": "Quando o plano muda",
+				"IMMEDIATE": "Agora, acertando o restante deste período",
+				"NEXT_PERIOD": "Quando o próximo período começar",
+				"CHARGED": "O plano foi alterado. {{ amount }} são cobrados pelo restante deste período.",
+				"DEFERRED": "O plano foi alterado. {{ amount }} são descontados da próxima cobrança.",
+				"WAIVED": "O plano foi alterado. Nada é cobrado pelo restante deste período.",
+				"SCHEDULED": "O plano muda em {{ date }}."
+			},
+			"PAY": {
+				"BUTTON": "Marcar como pago",
+				"TITLE": "Marcar o período como pago",
+				"MESSAGE": "Registra que {{ amount }} chegaram por {{ period }}. Nenhum dinheiro é retirado do cliente.",
+				"DAY": "Pago em",
+				"DONE": "O período está marcado como pago."
+			},
+			"WAIVE": {
+				"BUTTON": "Dispensar",
+				"TITLE": "Dispensar a cobrança",
+				"MESSAGE": "O cliente não precisa pagar {{ amount }} por {{ period }}.",
+				"DONE": "A cobrança foi dispensada."
+			},
+			"REFUND": {
+				"BUTTON": "Marcar como reembolsado",
+				"TITLE": "Marcar o período como reembolsado",
+				"MESSAGE": "Registra que {{ amount }} por {{ period }} foram devolvidos. O dinheiro em si não é enviado daqui.",
+				"DONE": "O período está marcado como reembolsado."
+			}
+		},
+		"PLANS": {
+			"TITLE": "Planos",
+			"ALL": "Todos os planos",
+			"NEW": "Novo plano",
+			"EDIT": "Editar plano",
+			"EMPTY": "Nenhum plano ainda. Os clientes assinam um plano, então comece criando um.",
+			"ANY": "Todos os planos",
+			"OFFERED": "Oferecidos",
+			"NOT_OFFERED": "Não oferecidos",
+			"CODE_HINT": "Um nome curto seu, por exemplo para relatórios. Ele não pode mudar enquanto houver clientes no plano.",
+			"SELLS_HINT": "O produto ou a variante que o cliente paga. Deixe vazio para um plano que não vende nenhum produto.",
+			"SELLS_HIDDEN": "Você precisa de permissão para ver o inventário para escolher um produto.",
+			"TIMING": "Cobrança",
+			"PERIODS_LIMIT_HINT": "Quantas cobranças há ao todo. Deixe vazio para um plano sem fim.",
+			"PRICE": "Preço",
+			"SETUP_FEE_HINT": "Cobrada uma vez, com a primeira cobrança.",
+			"DISCOUNT_HINT": "Descontado de cada cobrança.",
+			"OFFER": "Oferecer este plano aos clientes"
+		},
+		"RUNS": {
+			"TITLE": "Rodadas de cobrança",
+			"NEW": "Nova rodada de cobrança",
+			"HINT": "Uma rodada cobra todas as assinaturas com cobrança pendente. Veja primeiro o que ela faria e depois inicie.",
+			"PREVIEW": "Prévia",
+			"PREVIEW_OF": "Cobranças pendentes até {{ date }}",
+			"SUMMARY": "Assinaturas na rodada: {{ count }}. Falhariam: {{ failures }}. Total: {{ totals }}.",
+			"RESUMES": "A pausa termina com a rodada",
+			"NOTHING_TO_DO": "Nada aqui pode ser cobrado agora.",
+			"NOTHING_DUE": "Nenhuma assinatura tem cobrança pendente.",
+			"MORE": "Somente as primeiras {{ count }} são mostradas. Inicie outra rodada para as demais.",
+			"START": {
+				"BUTTON": "Iniciar a rodada",
+				"TITLE": "Iniciar a rodada de cobrança"
+			},
+			"STARTED": "A rodada começou. É a primeira da lista abaixo.",
+			"STARTED_UNSEEN": "A rodada começou. As assinaturas mostram o que foi cobrado.",
+			"HISTORY": "Rodadas anteriores",
+			"HISTORY_HIDDEN": "Você precisa de permissão para ver as operações para consultar as rodadas anteriores e o andamento de cada uma.",
+			"NONE": "Nenhuma rodada de cobrança ainda.",
+			"PROGRESS": "{{ done }} de {{ total }}",
+			"SHOW_FAILURES": "Mostrar falhas",
+			"HIDE_FAILURES": "Ocultar falhas",
+			"OFF": "A cobrança recorrente está desativada aqui, ou você não pode cobrar."
+		},
+		"DECISION": {
+			"BILL": "Será cobrada",
+			"CANCEL": "Será cancelada",
+			"EXPIRE": "Vai expirar",
+			"HOLD": "Aguarda",
+			"SKIP": "Ignorada",
+			"REFUSE": "Não pode ser cobrada",
+			"FAIL": "Falharia"
+		},
+		"REASONS": {
+			"MAX_BILLING_CYCLES_REACHED": "Todos os períodos do plano foram cobrados",
+			"SUBSCRIPTION_CANCELED_AT_PERIOD_END": "Cancelada para o fim do período",
+			"SUBSCRIPTION_ENDED": "A assinatura terminou",
+			"SUBSCRIPTION_INVOICE_OPEN": "Uma fatura anterior ainda está em aberto",
+			"SUBSCRIPTION_ITEMS_REQUIRED": "A assinatura não tem linhas a cobrar",
+			"SUBSCRIPTION_NOT_DUE": "Ainda não é hora de cobrar",
+			"SUBSCRIPTION_NOT_FOUND": "A assinatura não existe mais",
+			"SUBSCRIPTION_NOT_STARTED": "A assinatura não começou",
+			"SUBSCRIPTION_PAUSED": "A assinatura está pausada",
+			"SUBSCRIPTION_PERIOD_SETTLED": "O período já está quitado",
+			"SUBSCRIPTION_RETRY_PENDING": "A próxima tentativa está prevista para mais tarde"
+		},
+		"DIALOG": {
+			"BACK": "Voltar",
+			"WORKING": "Salvando",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (opcional)",
+			"REASON_REQUIRED": "Informe um motivo",
+			"NOTE": "Observação (opcional)",
+			"DAY_TOO_EARLY": "Escolha um dia posterior",
+			"DAY_TOO_LATE": "O dia não pode estar no futuro"
+		},
+		"NOTICE": {
+			"OFF": "As assinaturas estão desativadas aqui.",
+			"PERMISSION": "Você não tem permissão para ver isto.",
+			"NOT_FOUND": "Isto não existe aqui, ou foi removido.",
+			"FAILED": "Não foi possível carregar."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Alguém alterou isto nesse meio-tempo. Veja de novo antes de continuar.",
+			"IN_PROGRESS": "Isto está sendo processado agora. Tente de novo em instantes.",
+			"RUN_IN_PROGRESS": "Outra rodada de cobrança ainda está em andamento. Inicie esta quando ela terminar.",
+			"OTHER_CURRENCY": "O plano tem uma moeda diferente da assinatura.",
+			"CODE_IN_USE": "O código não pode mudar enquanto houver clientes no plano.",
+			"CODE_TAKEN": "Outro plano já tem este código.",
+			"CURRENCY_IN_USE": "A moeda não pode mudar enquanto houver clientes no plano.",
+			"HAS_SUBSCRIBERS": "Ainda há clientes neste plano. Mude ou cancele as assinaturas deles antes de parar de oferecê-lo.",
+			"PLAN_NOT_OFFERED": "Este plano não é mais oferecido.",
+			"NO_ANSWER": "Não houve resposta, então pode ter sido salvo. Veja a página antes de tentar de novo.",
+			"NOT_SAVED": "Isto não foi salvo.",
+			"NAME": "Informe um nome",
+			"CODE": "Informe um código",
+			"CURRENCY": "Escolha uma moeda",
+			"QUANTITY": "Informe uma quantidade maior que zero",
+			"WHOLE": "Informe um número inteiro",
+			"WHOLE_FROM_ONE": "Informe um número inteiro a partir de 1",
+			"AMOUNT": "Informe um valor com no máximo {{ decimals }} casas decimais",
+			"PERCENT": "Informe uma porcentagem de 0 a 100"
+		}
+	},
 	"TAGS_PAGE": {
 		"HEADER": "Tags",
 		"ADD_TAGS": "Adicionar tags",
@@ -5329,7 +5744,226 @@
 		"ERROR": "Algo deu errado",
 		"UPLOAD_IMAGE": "Enviar uma imagem",
 		"IMAGES": "Imagens",
-		"NO_IMAGES": "Ainda não há imagens"
+		"NO_IMAGES": "Ainda não há imagens",
+		"PARENT_CATEGORY": "Categoria superior",
+		"NO_PARENT_CATEGORY": "Nível superior",
+		"CATEGORY_ORDER": "Ordem no seu nível",
+		"CATEGORY_ORDER_PROBLEM": "Digite um número inteiro, 0 ou mais",
+		"REMOVE_CATEGORY_IMAGE": "Remover a imagem",
+		"CATEGORY_LANGUAGES": "Com nome em: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Dê um nome à categoria em pelo menos um idioma, e em cada idioma em que tenha descrição",
+		"CATEGORY_NOT_SAVED": "A categoria não foi salva."
+	},
+	"PURCHASING": {
+		"MENU": {
+			"GROUP": "Compras",
+			"ORDERS": "Ordens de compra",
+			"RECEIPTS": "Receções de mercadorias",
+			"TERMS": "Condições de fornecedores"
+		},
+		"UNKNOWN_PRODUCT": "Produto desconhecido",
+		"STATUS": {
+			"ORDER": {
+				"DRAFT": "Rascunho",
+				"SENT": "Enviada",
+				"ACKNOWLEDGED": "Confirmada",
+				"PARTIALLY_RECEIVED": "Recebida em parte",
+				"RECEIVED": "Recebida",
+				"CLOSED": "Fechada",
+				"CANCELED": "Cancelada"
+			},
+			"RECEIPT": {
+				"POSTED": "Registada",
+				"CANCELED": "Cancelada"
+			},
+			"TERM": {
+				"DRAFT": "Rascunho",
+				"ACTIVE": "Ativa",
+				"INACTIVE": "Inativa"
+			}
+		},
+		"ACTIONS": {
+			"DISMISS": "Voltar",
+			"APPROVE": "Aprovar",
+			"SEND": "Marcar como enviada",
+			"ACKNOWLEDGE": "Marcar como confirmada",
+			"RECEIVE": "Registar receção",
+			"CLOSE": "Fechar ordem",
+			"CANCEL": "Cancelar ordem",
+			"REVERSE": "Cancelar receção",
+			"CREATE_DRAFT": "Criar rascunho",
+			"ADD_LINE": "Adicionar linha",
+			"REMOVE_LINE": "Remover a linha {{ line }}"
+		},
+		"STEPS": {
+			"APPROVE": "A ordem {{ number }} pode ser marcada como enviada depois de aprovada. Editá-la depois retira a aprovação.",
+			"SEND": "Isto regista que a ordem {{ number }} foi enviada e conta as mercadorias como a caminho. Nenhum e-mail ou PDF segue para o fornecedor, por isso envie a ordem você mesmo.",
+			"ACKNOWLEDGE": "Registe que o fornecedor confirmou a ordem {{ number }}.",
+			"CLOSE": "Não se espera mais nada da ordem {{ number }}. As quantidades que não chegaram deixam de estar em aberto, e uma ordem fechada não pode ser reaberta.",
+			"CANCEL": "Desiste-se da ordem {{ number }}. Uma ordem cancelada não pode ser reaberta.",
+			"DELETE": "O rascunho {{ number }} é eliminado com as suas linhas.",
+			"REVERSE": "As mercadorias da receção {{ number }} saem de novo do stock e a ordem volta a esperar por elas.",
+			"REASON_REPLACES_NOTE": "O motivo substitui a nota atual"
+		},
+		"STATE": {
+			"NOT_FOUND": "Este registo não existe na organização selecionada.",
+			"FORBIDDEN": "Não tem permissão para ver esta página.",
+			"ERROR": "Não foi possível carregar esta página.",
+			"RETRY": "Tentar novamente"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}",
+			"PREVIOUS": "Página anterior",
+			"NEXT": "Página seguinte"
+		},
+		"FILTERS": {
+			"ALL": "Todos",
+			"FULL_NUMBER": "Número completo",
+			"NO_MATCH": "Nada corresponde a estes filtros"
+		},
+		"FIELDS": {
+			"NUMBER": "Número",
+			"ORDER_NUMBER": "Número da ordem",
+			"RECEIPT_NUMBER": "Número da receção",
+			"ORDER": "Ordem de compra",
+			"VENDOR": "Fornecedor",
+			"WAREHOUSE": "Armazém",
+			"CURRENCY": "Moeda",
+			"STATUS": "Estado",
+			"DATE": "Data",
+			"ORDERED_AT": "Encomendada em",
+			"APPROVED_AT": "Aprovada em",
+			"SENT_AT": "Enviada em",
+			"ACKNOWLEDGED_AT": "Confirmada em",
+			"EXPECTED_AT": "Prevista para",
+			"DUE_AT": "Pagamento até",
+			"RECEIVED_AT": "Recebida em",
+			"REVERSED_AT": "Cancelada em",
+			"EXPIRES_AT": "Validade",
+			"VENDOR_REFERENCE": "Referência do fornecedor",
+			"PAYMENT_DAYS": "Dias para pagar",
+			"NOTE": "Nota",
+			"REASON": "Motivo",
+			"PRODUCT": "Produto",
+			"QUANTITY": "Quantidade",
+			"ORDERED": "Encomendado",
+			"RECEIVED": "Recebido",
+			"DAMAGED": "Danificado",
+			"OPEN": "Em aberto",
+			"BILLED": "Faturado",
+			"UNIT_COST": "Custo unitário",
+			"DISCOUNT": "Desconto",
+			"DISCOUNT_PERCENT": "Desconto, %",
+			"TAX": "Imposto",
+			"TAX_PERCENT": "Imposto, %",
+			"SHIPPING": "Custos de envio",
+			"SUBTOTAL": "Subtotal",
+			"TOTAL": "Total",
+			"BATCH": "Número do lote",
+			"MIN_QUANTITY": "A partir da quantidade",
+			"PACK_SIZE": "Unidades por embalagem",
+			"PACK_LABEL": "Nome da embalagem",
+			"LEAD_TIME": "Prazo de entrega, dias",
+			"TOLERANCE": "Excesso de entrega permitido, %",
+			"PRIORITY": "Prioridade",
+			"VENDOR_CODE": "Código do produto no fornecedor",
+			"VENDOR_PRODUCT_NAME": "Nome do produto no fornecedor"
+		},
+		"ORDERS": {
+			"NEW": "Nova ordem",
+			"EMPTY": "Ainda não há ordens de compra",
+			"BACK": "Todas as ordens de compra",
+			"BACK_TO_ORDER": "Voltar à ordem",
+			"EDIT_TITLE": "Editar a ordem {{ number }}",
+			"CREATED": "Rascunho {{ number }} criado",
+			"SAVED": "Ordem {{ number }} guardada",
+			"DELETED": "Rascunho {{ number }} eliminado",
+			"LINES": "Linhas",
+			"NEEDS_APPROVAL": "Este rascunho precisa de uma aprovação antes de poder ser marcado como enviado.",
+			"READY_TO_SEND": "Esta ordem está aprovada. Envie-a você mesmo ao fornecedor e depois marque-a como enviada: daqui não sai nenhum e-mail ou PDF.",
+			"PRICED_FROM_TERMS": "Preço das condições do fornecedor",
+			"AUTOMATIC": "Automático",
+			"FROM_VENDOR": "Como definido no fornecedor",
+			"PRICE_HINT": "Deixe o custo unitário e o desconto vazios para usar as condições do fornecedor ou o preço de custo do produto. Os totais são calculados ao guardar.",
+			"EDIT_WITHDRAWS_APPROVAL": "Esta ordem está aprovada. Guardar uma alteração retira a aprovação, e a ordem precisará de outra.",
+			"LINES_CLEAR_DATES": "Guardar linhas alteradas remove as datas previstas de cada linha. Estas voltam a ser definidas pelos prazos de entrega quando a ordem é marcada como enviada.",
+			"NOT_A_DRAFT": "Só um rascunho pode ser editado. Esta ordem já avançou."
+		},
+		"RECEIPTS": {
+			"SUBTITLE": "As entregas são registadas na ordem de compra a que pertencem",
+			"EMPTY": "Ainda não há receções de mercadorias",
+			"BACK": "Todas as receções",
+			"LINES": "Mercadorias recebidas",
+			"CANCELED": "Receção {{ number }} cancelada"
+		},
+		"RECEIVE": {
+			"TITLE": "Registar uma receção da ordem {{ number }}",
+			"TEXT": "Conte o que chegou. As unidades em bom estado entram no stock de {{ warehouse }}; as danificadas são registadas, mas não como stock para vender.",
+			"GOOD": "Em bom estado",
+			"NOTHING": "Indique o que chegou em pelo menos uma linha.",
+			"DONE": "Receção registada para a ordem {{ number }}"
+		},
+		"FLOW": {
+			"TITLE": "Receções e faturas",
+			"DOCUMENT": "Documento",
+			"RECEIPT": "Receção de mercadorias",
+			"BILL": "Fatura de compra",
+			"EMPTY": "Ainda nada foi recebido nem faturado",
+			"ERROR": "Não foi possível carregar as receções e as faturas.",
+			"HIDDEN_BILLS": "Faturas que não pode ver: {{ count }}"
+		},
+		"TERMS": {
+			"NEW": "Nova condição de fornecedor",
+			"EDIT_TITLE": "Editar condição de fornecedor",
+			"SUBTITLE": "O que cada fornecedor cobra por um produto. As ordens de compra vão buscar os preços aqui.",
+			"EMPTY": "Ainda não há condições de fornecedores",
+			"BACK": "Todas as condições de fornecedores",
+			"VALID": "Válida",
+			"SAVED": "Condição de fornecedor guardada",
+			"REMOVED": "Condição de fornecedor removida",
+			"REMOVE_TEXT": "A condição de {{ vendor }} para {{ product }} é removida. Se uma ordem já a usou, fica inativa.",
+			"PRICE_PER": "O preço é por",
+			"PER_UNIT": "Uma unidade",
+			"PER_PACK": "Uma embalagem",
+			"PACK_PRICE": "Preço da embalagem",
+			"PRIORITY_HINT": "Quando duas condições servem, vale o número mais baixo",
+			"WINDOW_KEPT": "As datas de validade desta condição ficam como estão",
+			"BULK": "Introduzir uma lista de preços",
+			"BULK_HINT": "Um fornecedor, muitos produtos. Uma condição já existente para o mesmo produto, moeda e quantidade é atualizada.",
+			"BULK_SAVED": "Condições de fornecedores guardadas: {{ count }}",
+			"BULK_PARTLY_SAVED": "Algumas linhas podem já estar guardadas. Corrija o problema e guarde de novo: as linhas guardadas são atualizadas, não duplicadas."
+		},
+		"VALIDATION": {
+			"HEADER": "Escolha um fornecedor, um armazém e uma moeda.",
+			"PAYMENT_DAYS": "Indique os dias para pagar com um número inteiro.",
+			"SHIPPING": "Indique os custos de envio com um número. Escreva os números sem separador de milhares, por exemplo 1234.5.",
+			"NO_LINE": "Preencha pelo menos uma linha.",
+			"LINES": "Cada linha precisa de um produto e de uma quantidade acima de zero. Custos, descontos e impostos são números com até seis casas decimais. Escreva os números sem separador de milhares, por exemplo 1234.5.",
+			"DUPLICATE": "Um produto está em mais do que uma linha. Ponha toda a quantidade numa só linha.",
+			"QUANTITY": "As quantidades são números com até seis casas decimais. Escreva os números sem separador de milhares, por exemplo 1234.5.",
+			"CHOICES": "Não foi possível carregar algumas listas. Os produtos e os armazéns exigem permissão para ver o inventário.",
+			"TERM": "Verifique os campos assinalados. O preço por embalagem precisa das unidades por embalagem. Escreva os números sem separador de milhares, por exemplo 1234.5.",
+			"BULK_HEADER": "Escolha um fornecedor e uma moeda.",
+			"BULK_LINES": "Cada linha precisa de um produto e de um custo unitário. Escreva os números sem separador de milhares, por exemplo 1234.5.",
+			"BULK_DUPLICATE": "Um produto tem a mesma quantidade em mais do que uma linha."
+		},
+		"ERRORS": {
+			"ACTION": "Não foi possível guardar.",
+			"FORBIDDEN": "Não tem permissão para fazer isto.",
+			"PURCHASE_ORDER_VERSION_CONFLICT": "Alguém alterou esta ordem entretanto. Volte atrás e veja-a de novo.",
+			"GOODS_RECEIPT_VERSION_CONFLICT": "Alguém alterou esta receção entretanto. Volte atrás e veja-a de novo.",
+			"PURCHASE_ORDER_INVALID_STATE": "O estado da ordem já não o permite. Volte atrás e veja-a de novo.",
+			"PURCHASE_ORDER_NOT_APPROVED": "A ordem precisa primeiro de uma aprovação.",
+			"PURCHASE_ORDER_LINE_COST_REQUIRED": "Um produto não tem condição de fornecedor nem preço de custo. Indique o seu custo unitário.",
+			"PURCHASE_ORDER_VENDOR_INACTIVE": "Este fornecedor não está ativo.",
+			"PURCHASE_ORDER_SEQUENCE_MISSING": "A organização não tem numeração para ordens de compra. Peça a um administrador que a configure.",
+			"GOODS_RECEIPT_SEQUENCE_MISSING": "A organização não tem numeração para receções. Peça a um administrador que a configure.",
+			"PRICE_EXCHANGE_RATE_MISSING": "A condição do fornecedor está noutra moeda e não há taxa de câmbio. Indique o custo unitário.",
+			"PURCHASING_INVENTORY_UNAVAILABLE": "O stock não pode ser atualizado neste momento, por isso nada foi registado.",
+			"RECEIPT_OVER_TOLERANCE": "Isto é mais do que o encomendado e mais do que o fornecedor pode entregar em excesso.",
+			"RECEIPT_STOCK_MOVED": "Parte destas mercadorias já saiu do armazém, por isso a receção não pode ser cancelada.",
+			"VENDOR_TERM_OVERLAP": "Uma condição ativa já cobre este fornecedor, produto, moeda e quantidade."
+		}
 	},
 	"TASKS_PAGE": {
 		"HEADER": "Tarefas",
@@ -5650,6 +6284,11 @@
 		"REPEAT_PASSWORD": "Repita a senha",
 		"ERROR": "Erro",
 		"SAVE": "Salvar",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Senha atual",
+			"REQUIRED": "Digite sua senha atual para salvar esta alteração. Se você a esqueceu ou nunca recebeu uma, saia e escolha \"{{ forgotPassword }}\" na página de entrada.",
+			"INVALID": "Esta não é a sua senha atual: tente novamente, ou saia e escolha \"{{ forgotPassword }}\" na página de entrada."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "O e-mail é obrigatório!",
 			"PASSWORDS_DO_NOT_MATCH": "As senhas não correspondem!"
@@ -5699,6 +6338,63 @@
 			"WARNING": "O convite para {{ email }} será excluído permanentemente e o link deixará de funcionar. Esta ação não pode ser desfeita.",
 			"TYPE_TO_CONFIRM": "Digite o seguinte para confirmar:",
 			"CONFIRM": "Excluir convite"
+		}
+	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numeração",
+			"TITLE": "Numeração",
+			"SUBTITLE": "Todas as séries de numeração da organização, com o número que o próximo documento recebe",
+			"KEY_FILTER": "A chave começa com",
+			"COLUMNS": {
+				"SERIES": "Série",
+				"NEXT_NUMBER": "Próximo número",
+				"PREFIX": "Prefixo",
+				"DIGITS": "Dígitos",
+				"NEXT_VALUE": "Próximo valor",
+				"STEP": "Incremento",
+				"RESTARTS": "Reinício",
+				"ACTIONS": "Ações"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nunca",
+				"YEARLY": "Todo ano",
+				"MONTHLY": "Todo mês",
+				"DAILY": "Todo dia"
+			},
+			"RESTART_DUE": "Previsto com o próximo documento",
+			"NEVER_RESTARTS": "Esta série nunca reinicia",
+			"INACTIVE": "Desativada",
+			"CHANNEL": "Canal de vendas: {{ name }}",
+			"CHANNEL_UNNAMED": "Para um único canal de vendas",
+			"ADVANCE": "Avançar",
+			"RESTART": "Reiniciar",
+			"EDIT_TITLE": "Editar {{ key }}",
+			"ADVANCE_TITLE": "Avançar {{ key }}",
+			"RESTART_TITLE": "Reiniciar {{ key }}",
+			"DIGITS_HINT": "Valores mais curtos são completados com zeros, no máximo {{ max }} dígitos",
+			"STEP_HINT": "Quanto o contador avança a cada documento",
+			"RESTARTS_HINT": "O contador recomeça em 1 a cada novo período (UTC)",
+			"DESCRIPTION": "Descrição",
+			"ACTIVE": "Numera novos documentos",
+			"ACTIVE_HINT": "Enquanto estiver desativada, os documentos que precisam de um número desta série são recusados",
+			"ADVANCE_HINT": "Os números intermediários são pulados. Um contador não pode voltar atrás.",
+			"RESTART_HINT": "O contador recomeça em 1, no máximo uma vez por período. Se o prefixo continuar o mesmo, os novos números repetem os anteriores.",
+			"NEXT_NOW": "Próximo número agora",
+			"COUNTER_NOW": "Contador agora",
+			"NEXT_AFTERWARDS": "Próximo número depois",
+			"THEN": "em seguida",
+			"OFF_AFTERWARDS": "Não é atribuído enquanto a série estiver desativada",
+			"SAVED": "{{ key }} salva",
+			"SAVE_FAILED": "Não foi possível salvar a alteração. Tente novamente.",
+			"OFF": "Os documentos comerciais estão desativados para esta organização. Um administrador pode ativá-los em Configurações, Recursos.",
+			"FORBIDDEN": "Você não tem acesso às séries de numeração desta organização",
+			"LOAD_FAILED": "Não foi possível carregar as séries de numeração",
+			"NO_MATCH": "Nenhuma chave de série começa com “{{ text }}”",
+			"NO_ORGANIZATION": "Nenhuma organização está selecionada, portanto não há séries de numeração para mostrar.",
+			"ONLY_ELSEWHERE": "Não há séries de numeração para mostrar nesta organização. Se você espera ver alguma, selecione outra organização no cabeçalho e depois esta novamente.",
+			"EMPTY_TITLE": "Ainda não há séries de numeração",
+			"EMPTY_HINT": "Uma série aparece aqui quando um recurso numera seus documentos, como pedidos ou devoluções"
 		}
 	},
 	"INVOICES_PAGE": {
@@ -5966,6 +6662,165 @@
 		"PAYMENT_METHOD": "Método de Pagamento",
 		"PROJECT": "Projeto",
 		"TAGS": "Tags"
+	},
+	"PAYROLL": {
+		"MENU": {
+			"GROUP": "Folha de pagamento",
+			"RUNS": "Execuções da folha"
+		},
+		"STATISTICS": {
+			"PAID_IN": "Pago em {{ currency }}",
+			"ERROR": "Não foi possível carregar os totais pagos."
+		},
+		"RUNS": {
+			"NEW": "Nova execução da folha",
+			"EMPTY": "Ainda não há execuções da folha. Uma execução reúne os proventos e os descontos de cada funcionário em um período."
+		},
+		"RUN": {
+			"BACK": "Voltar às execuções da folha",
+			"TITLE": "Execução da folha",
+			"NEW_HINT": "Defina primeiro o período e a data de pagamento. As linhas de cada funcionário vêm depois.",
+			"EDIT_DETAILS": "Editar dados",
+			"PER_EMPLOYEE": "Por funcionário",
+			"NAMES_MISSING": "Não foi possível carregar os nomes dos funcionários. Talvez a sua função não permita vê-los."
+		},
+		"UNKNOWN_EMPLOYEE": "Nome indisponível",
+		"FIELDS": {
+			"PERIOD": "Período",
+			"PERIOD_START": "Início do período",
+			"PERIOD_END": "Fim do período",
+			"PAY_DATE": "Data de pagamento",
+			"FREQUENCY": "Frequência",
+			"STATUS": "Status",
+			"CURRENCY": "Moeda",
+			"NOTES": "Observações",
+			"APPROVED_AT": "Aprovada em",
+			"PAID_AT": "Marcada como paga em",
+			"GROSS": "Bruto",
+			"DEDUCTIONS": "Descontos",
+			"NET": "Líquido",
+			"NET_PAID": "Líquido pago",
+			"RUN_COUNT": "Execuções pagas",
+			"EMPLOYEE_COUNT": "Funcionários pagos",
+			"EMPLOYEE": "Funcionário",
+			"TYPE": "Tipo",
+			"CATEGORY": "Conta como",
+			"QUANTITY": "Quantidade",
+			"UNIT_PRICE": "Valor por unidade",
+			"AMOUNT": "Valor",
+			"DESCRIPTION": "Descrição",
+			"TAXABLE": "Tributável"
+		},
+		"STATUS": {
+			"DRAFT": "Rascunho",
+			"PENDING_APPROVAL": "Aguardando aprovação",
+			"APPROVED": "Aprovada",
+			"PROCESSING": "Em pagamento",
+			"PAID": "Paga",
+			"CANCELLED": "Cancelada"
+		},
+		"FREQUENCY": {
+			"WEEKLY": "Semanal",
+			"BI_WEEKLY": "A cada duas semanas",
+			"SEMI_MONTHLY": "Duas vezes por mês",
+			"MONTHLY": "Mensal",
+			"QUARTERLY": "Trimestral",
+			"ANNUALLY": "Anual"
+		},
+		"CATEGORY": {
+			"EARNING": "Provento",
+			"DEDUCTION": "Desconto"
+		},
+		"TYPE": {
+			"BASIC_SALARY": "Salário-base",
+			"ALLOWANCE": "Adicional",
+			"BONUS": "Bônus",
+			"COMMISSION": "Comissão",
+			"OVERTIME": "Horas extras",
+			"OTHER_ADDITION": "Outro provento",
+			"TAX_DEDUCTION": "Imposto",
+			"SOCIAL_SECURITY": "Previdência social",
+			"HEALTH_INSURANCE": "Seguro-saúde",
+			"LOAN_DEDUCTION": "Pagamento de empréstimo",
+			"ADVANCE_DEDUCTION": "Adiantamento de salário",
+			"LEAVE_DEDUCTION": "Licença não remunerada",
+			"OTHER_DEDUCTION": "Outro desconto"
+		},
+		"LINES": {
+			"TITLE": "Linhas",
+			"ADD": "Adicionar linha",
+			"EDIT": "Editar linha",
+			"EARNINGS": "Proventos",
+			"DEDUCTIONS": "Descontos",
+			"EMPTY": "Esta execução da folha não tem linhas.",
+			"EMPTY_DRAFT": "Ainda não há linhas. Adicione os proventos e os descontos de cada funcionário.",
+			"SAVED_NEXT": "A linha foi adicionada. Pode inserir a próxima.",
+			"SAVE_AND_ADD": "Salvar e adicionar outra",
+			"NOT_TAXABLE": "Não tributável"
+		},
+		"ACTIONS": {
+			"SUBMIT": "Enviar para aprovação",
+			"APPROVE": "Aprovar",
+			"PROCESS": "Marcar como paga",
+			"CANCEL": "Cancelar a execução",
+			"REMOVE": "Remover",
+			"SAVE": "Salvar",
+			"CREATE": "Criar execução",
+			"DISMISS": "Voltar"
+		},
+		"CONFIRM": {
+			"SUBMIT": "Enviar esta execução da folha para aprovação? Depois disso, as linhas não podem mais ser alteradas. Total líquido: {{ net }}.",
+			"SUBMIT_EMPTY": "Esta execução da folha não tem linhas, portanto ninguém seria pago. Depois do envio não é possível adicionar linhas. Enviar mesmo assim?",
+			"APPROVE": "Aprovar esta execução da folha? Total líquido: {{ net }}.",
+			"PROCESS": "Marcar esta execução da folha como paga? O pagamento de {{ net }} é apenas registrado: nenhum dinheiro é enviado. Isso não pode ser desfeito.",
+			"CANCEL": "Cancelar esta execução da folha? Ela não pode ser reaberta.",
+			"REMOVE_LINE": "Remover esta linha de {{ amount }} da execução da folha?"
+		},
+		"NOTICE": {
+			"PENDING_APPROVAL": "Esta execução da folha aguarda aprovação. As linhas não podem mais ser alteradas.",
+			"APPROVED": "Esta execução da folha está aprovada. Marque-a como paga quando os funcionários tiverem recebido o dinheiro.",
+			"PROCESSING": "O pagamento desta execução da folha está em andamento. Marque-a como paga quando os funcionários tiverem recebido o dinheiro.",
+			"CANCELLED": "Esta execução da folha foi cancelada. Não conta para os totais pagos."
+		},
+		"TOAST": {
+			"CREATED": "Execução da folha criada",
+			"SAVED": "Execução da folha salva",
+			"LINE_SAVED": "Linha salva",
+			"LINE_REMOVED": "Linha removida",
+			"SUBMIT": "Execução da folha enviada para aprovação",
+			"APPROVE": "Execução da folha aprovada",
+			"PROCESS": "Execução da folha marcada como paga",
+			"CANCEL": "Execução da folha cancelada"
+		},
+		"FILTERS": {
+			"ALL": "Todos",
+			"STARTS_FROM": "O período começa a partir de",
+			"STARTS_UNTIL": "O período começa até",
+			"NO_MATCH": "Nada corresponde a estes filtros",
+			"CLEAR": "Limpar filtros"
+		},
+		"PAGER": {
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}",
+			"PREVIOUS": "Página anterior",
+			"NEXT": "Página seguinte"
+		},
+		"STATE": {
+			"NOT_FOUND": "Esta execução da folha não existe na organização selecionada.",
+			"FORBIDDEN": "Não tem permissão para ver esta página.",
+			"ERROR": "Não foi possível carregar esta página.",
+			"RETRY": "Tentar novamente"
+		},
+		"ERRORS": {
+			"FORBIDDEN": "Não tem permissão para fazer isto.",
+			"ACTION": "Não foi possível guardar."
+		},
+		"VALIDATION": {
+			"REQUIRED": "Preencha este campo.",
+			"END_BEFORE_START": "O período não pode terminar antes de começar.",
+			"PAY_BEFORE_START": "A data de pagamento não pode ser anterior ao início do período.",
+			"QUANTITY": "Insira um número com até quatro casas decimais, sem separador de milhares, por exemplo 7.5.",
+			"AMOUNT": "Insira um valor com até duas casas decimais, sem sinal de menos nem separador de milhares, por exemplo 1234.50."
+		}
 	},
 	"HEADER": {
 		"SELECT_EMPLOYEE": "Funcionário",
@@ -6280,12 +7135,22 @@
 		"ADMINISTRATION_CONSOLE": "Console de administração",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Direitos de uso, ativações e chaves de licença",
 		"REPORT_BUILDER": "Construtor de relatórios",
+		"MANUFACTURING": "Manufatura",
 		"MARKETPLACE": "Marketplace",
 		"INTEGRATION_HUB": "Hub de integrações",
 		"GLOBAL_SEARCH": "Pesquisa global",
 		"BUSINESS_DOCUMENTS": "Documentos comerciais",
+		"TIME-OFF_POLICIES": "Políticas de folga",
+		"PERFORMANCE_REVIEWS": "Avaliações de desempenho",
 		"ORGANIZATION_STRUCTURE": "Estrutura organizacional",
+		"HR_AND_EMPLOYEE_LIFECYCLE": "RH e ciclo de vida do funcionário",
+		"ATTENDANCE": "Presenças",
+		"SHIFTS": "Turnos",
+		"PAYROLL": "Folha de pagamento",
+		"FIXED_ASSETS": "Ativos fixos",
+		"HUBSTAFF_SYNC_RUNS": "Execuções de sincronização do Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controle de acesso avançado",
+		"ACCOUNTING": "Contabilidade",
 		"MULTI-CURRENCY_PRICING": "Preços em várias moedas",
 		"MULTI-REGION_PRICING": "Preços em várias regiões",
 		"MULTI-LOCATION_ALLOCATION": "Alocação em vários locais",
@@ -6305,10 +7170,12 @@
 		"SCHEDULED_SELLER_PAYOUTS": "Repasses programados a vendedores",
 		"ITEM_MASTER": "Cadastro de itens",
 		"PRICING_RULES": "Regras de preço",
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": "Autosserviço dos colaboradores no Ever Teams",
 		"RECORD_ACCESS_RULES": "Regras de acesso a registros",
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Login por diretório e provisionamento",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Solicitações de dados pessoais e retenção",
 		"DOCUMENTS": "Documentos",
+		"DRIVE": "Drive",
 		"TIME_TRACKING_CONTROLS": "Controles de registro de tempo"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6459,6 +7326,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Definições de relatórios sobre qualquer conjunto de dados, cartões de relatórios em painéis, agendamentos e exportações."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Listas de materiais, operações, roteiros de produção e quanto custa fabricar cada item."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Vendedores, ofertas, comissões, repasses e liquidações."
 		},
@@ -6471,11 +7341,38 @@
 		"BUSINESS_DOCUMENTS": {
 			"NUMBERING_SERIES_DOCUMENT_FLOW_CHANGE_SETS_RECURRENCE_AND_BULK_RUNS_FOR_BUSINESS_DOCUMENTS.": "Séries de numeração, fluxo de documentos, conjuntos de alterações, recorrência e execuções em massa para documentos comerciais."
 		},
+		"TIME-OFF_POLICIES": {
+			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Saldos com registro de movimentos, atribuição de políticas, acúmulo, calendários de feriados, meios dias e horas."
+		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Áreas de foco, critérios e escalas de avaliação, modelos de avaliação, ciclos de avaliação, calibração e feedback."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Perfis de empresa, árvores de grupos, valores padrão herdados e registros compartilhados entre organizações."
 		},
+		"HR_AND_EMPLOYEE_LIFECYCLE": {
+			"HR_RECORDS_PERSONAL_DATA_GROUPS_APPROVERS_AND_SKILLS_DATED_HR_EVENTS_ONBOARDING_AND_SEPARATION.": "Registros de RH, dados pessoais, grupos, aprovadores e habilidades, eventos de RH datados, integração e desligamento."
+		},
+		"ATTENDANCE": {
+			"CHECK-INS_ATTENDANCE_DAYS_EXCEPTIONS_REMOTE_WORK_CORRECTIONS_AND_OVERTIME.": "Registos de ponto, dias de presença, exceções, trabalho remoto, correções e horas extra."
+		},
+		"SHIFTS": {
+			"SHIFT_TEMPLATES_AND_PATTERNS_THE_ROSTER_OPEN_SHIFTS_AND_TRADES_WORKING-TIME_RULES_AND_DEMAND.": "Modelos e padrões de turnos, a escala, turnos abertos e trocas, regras de tempo de trabalho e procura."
+		},
+		"PAYROLL": {
+			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Execuções da folha com proventos e descontos por funcionário, a aprovação delas e os totais pagos por moeda."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "O registro de ativos, depreciação, movimentações, reparos, baixas, manutenção e inventários."
+		},
+		"HUBSTAFF_SYNC_RUNS": {
+			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importações do Hubstaff executadas em segundo plano, com opções por conexão, progresso, problemas e uma prévia."
+		},
 		"ADVANCED_ACCESS_CONTROL": {
 			"ROLE_BUNDLES_ACCESS_PROFILES_FIELD_RULES_SHARING_USER_TYPES_SIGN-IN_AND_KEY_POLICIES_AND_THE_AUDIT_TRAIL.": "Pacotes de funções, perfis de acesso, regras de campos, compartilhamento, tipos de usuário, políticas de login e de chaves e trilha de auditoria."
+		},
+		"ACCOUNTING": {
+			"CHART_OF_ACCOUNTS_FISCAL_CALENDAR_LEDGER_BOOKS_ANALYTIC_DIMENSIONS_AND_OPENING_BALANCES_OF_AN_ORGANIZATION.": "Plano de contas, calendário fiscal, livros contábeis, dimensões analíticas e saldos iniciais de uma organização."
 		},
 		"MULTI-CURRENCY_PRICING": {
 			"MORE_THAN_ONE_CURRENCY_ON_A_CHANNEL_EXCHANGE-RATE_USE_CURRENCY_OVERRIDES_AND_FX_CONVERSION.": "Mais de uma moeda por canal: uso de taxas de câmbio, substituições de moeda e conversão cambial."
@@ -6534,6 +7431,9 @@
 		"PRICING_RULES": {
 			"PRICING_RULES_LIST_CHAINS_PRICE_GUARDS_AND_THE_BASKET_QUOTE_ON_SELLING_AND_BUYING_DOCUMENTS.": "Regras de preço, cadeias de listas de preços, controlos de preço e a cotação do cesto em documentos de venda e de compra."
 		},
+		"PEOPLE_SELF-SERVICE_IN_EVER_TEAMS": {
+			"THE_TIME_ATTENDANCE_AND_LEAVE_SCREENS_EMPLOYEES_USE_IN_EVER_TEAMS.": "Os ecrãs de tempo, presenças e ausências que os colaboradores usam no Ever Teams."
+		},
 		"RECORD_ACCESS_RULES": {
 			"RULES_ON_WHICH_RECORDS_OF_A_TYPE_EACH_AUDIENCE_READS_AND_CHANGES_AND_USER_RESTRICTIONS.": "Regras sobre quais registros de um tipo cada público lê e altera, e restrições de usuários."
 		},
@@ -6545,6 +7445,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Central de documentos da empresa: uploads, páginas wiki, revisão e conhecimento de IA"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Drive para a central de documentos: uploads grandes, compartilhamento de pastas, links públicos, versões de arquivos, lixeira e cotas"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Configurações da organização: tempo no projeto da tarefa, o cronômetro web, a medição de atividade"
@@ -7573,6 +8476,21 @@
 			"PLEASE_HOLD": "Por favor, aguarde...",
 			"SHUTTING_DOWN": "O aplicativo está sendo encerrado",
 			"LOGOUT_IN_PROGRESS": "Encerramento da sessão em andamento"
+		},
+		"WHAT_IS_MEASURED": {
+			"TITLE": "O que é medido",
+			"DESCRIPTION": "As configurações que o cronômetro aplica a capturas de tela, nível de atividade e inatividade",
+			"SCREENSHOTS": "Capturas de tela",
+			"SCREENSHOTS_OFF": "Não são feitas",
+			"SCREENSHOTS_EVERY": "Feitas a cada {{ minutes }} min",
+			"SCREENSHOTS_RANDOM": "Feitas em momentos aleatórios, com no máximo {{ minutes }} min entre elas",
+			"ACTIVITY_LEVEL": "Nível de atividade",
+			"ACTIVITY_LEVEL_ON": "Quanto do tempo o teclado ou o mouse está em uso, não quais teclas são pressionadas",
+			"ACTIVITY_LEVEL_OFF": "Não é medido, o uso do teclado e do mouse não é contado",
+			"INACTIVITY": "Inatividade",
+			"INACTIVITY_OFF": "Não é detectada",
+			"INACTIVITY_ON": "Após {{ limit }} min sem usar o teclado ou o mouse, o cronômetro pergunta se você ainda está trabalhando e para se não houver resposta em {{ proof }} min",
+			"INACTIVITY_REMOVED": "O tempo inativo é removido do tempo registrado"
 		},
 		"PERMISSIONS": {
 			"MENU_LABEL": "Permissões do sistema",
@@ -9638,10 +10556,12 @@
 			"CHAT_WEBHOOK": "Webhooks",
 			"COMMENT": "Comentários",
 			"CONTACT": "Dados de contato",
+			"CRM_CONTRACT": "Contratos",
 			"CURRENCY": "Moedas",
 			"DAILY_PLAN": "Planos diários",
 			"DASHBOARD": "Painéis",
 			"DASHBOARD_WIDGET": "Widgets",
+			"DEAL": "Negócios",
 			"DOCUMENT": "Documentos",
 			"EMPLOYEE": "Funcionários",
 			"EMPLOYEE_APPOINTMENT": "Compromissos",
@@ -9685,10 +10605,12 @@
 			"CHAT_WEBHOOK": "Webhook",
 			"COMMENT": "Comentário",
 			"CONTACT": "Dados de contato",
+			"CRM_CONTRACT": "Contrato",
 			"CURRENCY": "Moeda",
 			"DAILY_PLAN": "Plano diário",
 			"DASHBOARD": "Painel",
 			"DASHBOARD_WIDGET": "Widget",
+			"DEAL": "Negócio",
 			"DOCUMENT": "Documento",
 			"EMPLOYEE": "Funcionário",
 			"EMPLOYEE_APPOINTMENT": "Compromisso",
@@ -9744,6 +10666,7 @@
 	"TERMS_UPDATE": {
 		"TITLE": "Nossos Termos de serviço mudaram",
 		"NEW_VERSION": "Há uma nova versão. Por favor, leia-a.",
+		"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até {{ date }}.",
 		"READ": "Ler os novos Termos",
 		"CHANGES": "O que muda",
 		"ACCEPT": "Aceitar",
@@ -9751,8 +10674,7 @@
 		"LATER": "Mais tarde",
 		"ACCEPT_FAILED": "Não foi possível registrar sua aceitação. Tente novamente.",
 		"VERSION_1_2_0": {
-			"SUMMARY": "Eles mencionam incidentes de segurança nas seções de garantia e responsabilidade.",
-			"IN_FORCE": "Seus Termos atuais continuam em vigor até que você aceite os novos, ou até 30 dias depois de ver este aviso pela primeira vez, e pelo menos até 20 de janeiro de 2027."
+			"SUMMARY": "Eles mencionam incidentes de segurança nas seções de garantia e responsabilidade."
 		}
 	},
 	"PROJECT_QUICK_LOOK": {
@@ -10062,5 +10984,713 @@
 		"YOU": "Você",
 		"OTHERS": "mais {{ count }}",
 		"FAILED": "A reação não foi salva."
+	},
+	"ADMIN_CONSOLE": {
+		"TITLE": "Administração",
+		"LOADING": "A carregar",
+		"NONE": "Nenhum",
+		"STATE": "Estado",
+		"PROCESS": "Processo",
+		"STARTED": "Início",
+		"ERROR": "Erro",
+		"DETAILS": "Detalhes",
+		"BY_YOU": "Você",
+		"BY_OPERATOR": "Outro operador",
+		"OVERVIEW": {
+			"TITLE": "Visão geral",
+			"HINT": "O trabalho em segundo plano desta instalação e as páginas de administração que ficam noutro lugar",
+			"OPERATOR_ONLY": "As tarefas em segundo plano, os processos, as filas e as tarefas falhadas só estão abertas ao operador desta instalação",
+			"NO_ACCESS": "Não disponível para si",
+			"NO_ANSWER": "Sem resposta, abra a página para tentar de novo",
+			"JOBS": "Total: {{total}}, com falhas: {{failing}}, em pausa: {{paused}}",
+			"WORKERS": "Total: {{total}}, sem sinal: {{lost}}",
+			"QUEUES": "Filas: {{total}}, tarefas em espera: {{waiting}}, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
+			"QUEUES_PARTIAL": "Filas: {{total}}, não contadas: {{uncounted}}, tarefas em espera nas outras: {{waiting}}, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
+			"QUEUES_INLINE": "Sem filas em uso, eventos e entregas pendentes: {{pending}}, com falhas: {{failing}}",
+			"DEAD_LETTERS": "À espera de uma decisão: {{total}}",
+			"RELATED": "Outras páginas de administração"
+		},
+		"NOTICE": {
+			"OFF": "A consola de administração não está ativada",
+			"PERMISSION": "Não tem permissão para ver esta página",
+			"OPERATOR": "Só o operador desta instalação pode abrir esta página",
+			"OPERATOR_NOT_NAMED": "Esta instalação tem vários inquilinos e não indica nenhum operador, por isso ninguém pode abrir esta página. Indique os operadores em EVER_OPERATOR_USER_IDS no servidor.",
+			"NOT_FOUND": "Não encontrado, pode ter sido removido",
+			"FAILED": "O servidor não respondeu. O que aparece abaixo pode estar desatualizado."
+		},
+		"FILTERS": {
+			"LABEL": "Filtros",
+			"ANY": "Todos",
+			"APPLY": "Aplicar",
+			"FROM": "De",
+			"TO": "Até",
+			"NO_MATCH": "Nada corresponde a estes filtros"
+		},
+		"PAGER": {
+			"LABEL": "Páginas",
+			"RANGE": "{{from}}–{{to}} de {{total}}",
+			"PREVIOUS": "Anterior",
+			"NEXT": "Seguinte"
+		},
+		"DIALOG": {
+			"REASON": "Motivo",
+			"REASON_REQUIRED": "Indique um motivo",
+			"WORKING": "Em curso"
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Alguém alterou esta tarefa entretanto. Feche esta janela e verifique o seu estado.",
+			"ALREADY_RUNNING": "Esta tarefa já está em execução ou já foi pedida uma execução",
+			"ALREADY_HANDLED": "Já foi repetida ou descartada",
+			"LETTER_NOT_FOUND": "Já não existe",
+			"QUEUE_UNAVAILABLE": "A sua fila não está acessível agora, tente mais tarde",
+			"NOT_SAVED": "A alteração não foi feita"
+		},
+		"JOBS": {
+			"TITLE": "Tarefas em segundo plano",
+			"HINT": "Todas as tarefas agendadas desta instalação, com o último resultado e os últimos 14 dias",
+			"SEARCH": "Nome ou ID",
+			"PLUGIN": "Plugin",
+			"COUNT": "{{shown}} de {{total}} tarefas",
+			"JOB": "Tarefa",
+			"SCHEDULE": "Agendamento",
+			"EVERY": "A cada {{interval}}",
+			"NO_SCHEDULE": "Sem agendamento",
+			"LAST_RUN": "Última execução",
+			"LAST_DURATION": "Última duração",
+			"NEXT_RUN": "Próxima execução",
+			"FAILED_14D": "Falhadas, 14 dias",
+			"FAILED_OF_RUNS": "{{failed}} de {{runs}}",
+			"FAILURES_IN_A_ROW": "Falhas seguidas",
+			"PAUSED": "Em pausa",
+			"NEVER_RAN": "Nunca executada",
+			"NOT_KNOWN": "Ainda não conhecido",
+			"FILTER_FAILING": "Com falhas",
+			"RUN_REQUESTED": "Execução pedida",
+			"EMPTY": "Nenhum processo comunicou ainda uma tarefa"
+		},
+		"JOB": {
+			"ALL_JOBS": "Todas as tarefas em segundo plano",
+			"PAUSE": "Pausar",
+			"PAUSE_TITLE": "Pausar {{name}}",
+			"PAUSE_MESSAGE": "As execuções agendadas são ignoradas até ser retomada. Uma execução em curso termina.",
+			"RESUME": "Retomar",
+			"RESUME_TITLE": "Retomar {{name}}",
+			"RESUME_MESSAGE": "Volta a seguir o seu agendamento, a partir da próxima vez prevista",
+			"RUN": "Executar agora",
+			"RUN_TITLE": "Executar {{name}} agora",
+			"RUN_MESSAGE": "O próximo processo livre inicia uma execução, além do agendamento",
+			"RUN_PAUSED_MESSAGE": "A tarefa está em pausa. É iniciada uma execução mesmo assim, e a tarefa continua em pausa.",
+			"PAUSE_REASON": "Motivo da pausa",
+			"RESUME_REASON": "Motivo da última alteração",
+			"PAUSED": "Tarefa em pausa",
+			"RESUMED": "Tarefa retomada"
+		},
+		"RUNS": {
+			"TITLE": "Histórico de execuções",
+			"TRIGGER": "Iniciada por",
+			"ATTEMPT": "Tentativa",
+			"DURATION": "Duração",
+			"COUNTERS": "Contadores",
+			"EMPTY": "Nenhuma execução registada"
+		},
+		"RUN_STATUS": {
+			"RUNNING": "Em curso",
+			"SUCCEEDED": "Bem-sucedida",
+			"FAILED": "Falhada",
+			"CANCELLED": "Cancelada",
+			"SKIPPED_OVERLAP": "Ignorada, ainda em curso",
+			"SKIPPED_PAUSED": "Ignorada, em pausa"
+		},
+		"RUN_TRIGGER": {
+			"SCHEDULED": "Agendamento",
+			"MANUAL": "Operador",
+			"RETRY": "Nova tentativa",
+			"FAN_OUT": "Execução principal"
+		},
+		"CHART": {
+			"TITLE": "Execuções dos últimos 14 dias",
+			"EMPTY": "Nenhuma execução nos últimos 14 dias",
+			"SUMMARY": "Execuções neste período: {{succeeded}} bem-sucedidas, {{failed}} falhadas, {{other}} outras. A tabela abaixo tem os números.",
+			"SUCCEEDED": "Bem-sucedidas",
+			"FAILED": "Falhadas",
+			"OTHER": "Outras",
+			"DURATION": "Duração média",
+			"PARTIAL": "Esta tarefa é executada com frequência, por isso o gráfico começa em {{since}}",
+			"SHOW_TABLE": "Mostrar como tabela",
+			"HIDE_TABLE": "Ocultar a tabela",
+			"DAY": "Dia",
+			"HOUR": "Hora"
+		},
+		"WORKERS": {
+			"TITLE": "Processos",
+			"HINT": "Os processos desta instalação que dão sinal, com as tarefas e as filas que cada um serve",
+			"KIND_API": "API",
+			"KIND_WORKER": "Processo de trabalho",
+			"REPORTING": "Dá sinal",
+			"LOST": "Sem sinal",
+			"LAST_SEEN": "Visto {{ago}}",
+			"RELEASE": "Versão",
+			"SERVES_JOBS": "Tarefas",
+			"SERVES_QUEUES": "Filas",
+			"JOB_COUNT": "Tarefas: {{total}}",
+			"JOB_RUNNING": "em curso",
+			"JOB_DISABLED": "desativada",
+			"EMPTY": "Nenhum processo deu ainda sinal"
+		},
+		"QUEUES": {
+			"TITLE": "Filas",
+			"HINT": "O que espera, corre e falhou em cada fila, e o que espera fora delas",
+			"READ_AT": "Contado em {{time}}",
+			"INLINE": "Esta instalação não usa filas: cada processo faz ele próprio o seu trabalho em segundo plano",
+			"EMPTY": "Nenhum processo serve uma fila",
+			"QUEUE": "Fila",
+			"WAITING": "Em espera",
+			"ACTIVE": "Ativas",
+			"DELAYED": "Adiadas",
+			"FAILED": "Falhadas",
+			"COMPLETED": "Concluídas",
+			"OLDEST_WAITING": "Mais antiga em espera",
+			"PER_MINUTE": "Por minuto",
+			"SERVED_BY": "Servida por",
+			"SERVED_BY_NONE": "Nenhum processo",
+			"NOT_VISIBLE": "Servida por outro processo, não contada aqui",
+			"UNREACHABLE": "O armazenamento das filas não respondeu",
+			"OUTBOX": "Eventos por tratar",
+			"OUTBOX_HINT": "Eventos que um consumidor ainda não tratou",
+			"CONSUMER": "Consumidor",
+			"WEBHOOKS": "Entregas de webhooks",
+			"WEBHOOKS_HINT": "Entregas que ainda não chegaram ao destino",
+			"SUBSCRIPTION": "Subscrição",
+			"PENDING": "Pendentes",
+			"FAILING": "Com falhas",
+			"OLDEST": "Mais antigo",
+			"ALL_EVENTS": "Todos os eventos, cada um contado uma vez",
+			"ALL_SUBSCRIPTIONS": "Todas as subscrições, com ou sem falhas",
+			"CONSUMERS_LISTED": "São mostrados os consumidores mais atrasados, no máximo {{limit}}",
+			"SUBSCRIPTIONS_LISTED": "São mostradas as subscrições com falhas, no máximo {{limit}}",
+			"NOTHING_PENDING": "Nada pendente"
+		},
+		"DEAD_LETTERS": {
+			"TITLE": "Tarefas falhadas",
+			"HINT": "Tarefas que esgotaram as tentativas: repita uma para a executar de novo, ou descarte-a com um motivo",
+			"FAILED_AT": "Falhou em",
+			"ATTEMPTS": "Tentativas",
+			"SIZE": "Tamanho dos dados",
+			"SELECT": "Selecionar",
+			"SELECT_ALL": "Selecionar tudo",
+			"SELECT_ONE": "Selecionar {{name}}",
+			"SELECTED": "Selecionadas: {{total}}",
+			"REPLAY": "Repetir",
+			"REPLAY_TITLE": "Repetir tarefas falhadas: {{total}}",
+			"REPLAY_MESSAGE": "Cada uma volta uma vez à sua fila e é executada de novo com os mesmos dados",
+			"REPLAYED_COUNT": "Repetidas: {{total}}",
+			"REPLAYED_AT": "Repetida em {{time}}",
+			"DISCARD": "Descartar",
+			"DISCARD_TITLE": "Descartar tarefas falhadas: {{total}}",
+			"DISCARD_MESSAGE": "Não voltam a ser executadas. Ficam nesta lista como descartadas, com o seu motivo.",
+			"DISCARDED_COUNT": "Descartadas: {{total}}",
+			"DISCARDED_AT": "Descartada em {{time}}",
+			"PAYLOAD": "Dados da tarefa ({{size}})",
+			"NO_PAYLOAD": "Esta tarefa não tinha dados",
+			"METADATA": "Detalhes da falha",
+			"EMPTY": "Nenhuma tarefa falhada espera uma decisão"
+		},
+		"DEAD_LETTER_STATUS": {
+			"NEW": "Nova",
+			"REPLAYED": "Repetida",
+			"DISCARDED": "Descartada"
+		}
+	},
+	"RETURNS": {
+		"TITLE": "Devoluções",
+		"LOADING": "A carregar",
+		"LIST": {
+			"EMPTY": "Ainda não há devoluções. Uma devolução aparece aqui quando um cliente pede para devolver artigos.",
+			"PROGRESS": "{{ received }} de {{ total }}"
+		},
+		"FILTER": {
+			"STATE": "Estado",
+			"ANY": "Qualquer estado",
+			"NO_MATCH": "Nada neste estado"
+		},
+		"PAGER": {
+			"LABEL": "Páginas",
+			"RANGE": "{{ from }}–{{ to }} de {{ total }}"
+		},
+		"STATUS": {
+			"OPEN": "Aberta",
+			"REQUESTED": "Pedida",
+			"APPROVED": "Aprovada",
+			"PARTIALLY_RECEIVED": "Recebida em parte",
+			"RECEIVED": "Recebida",
+			"CLOSED": "Fechada",
+			"REJECTED": "Rejeitada",
+			"CANCELED": "Cancelada"
+		},
+		"FIELDS": {
+			"RETURN": "Devolução",
+			"CLAIM": "Reclamação",
+			"EXCHANGE": "Troca",
+			"STATE": "Estado",
+			"ORDER": "Encomenda",
+			"CUSTOMER": "Cliente",
+			"REASON": "Motivo",
+			"RECEIVED": "Recebido",
+			"REFUND": "Reembolso",
+			"LOCATION": "Local",
+			"EXPLANATION": "Explicação",
+			"NOTE": "Nota",
+			"REQUESTED_ON": "Pedida em",
+			"APPROVED_ON": "Aprovada em",
+			"RECEIVED_ON": "Recebida em",
+			"CANCELED_ON": "Cancelada em",
+			"CLOSED_ON": "Fechada em",
+			"CREATED_ON": "Criada em",
+			"ITEM": "Artigo",
+			"ASKED_BACK": "A devolver",
+			"RECEIVED_SOUND": "Chegou em bom estado",
+			"RECEIVED_DAMAGED": "Chegou danificado",
+			"OUTSTANDING": "Ainda esperado",
+			"PROBLEM": "Problema",
+			"ASKS_FOR": "Pede",
+			"QUANTITY": "Quantidade",
+			"UNIT_PRICE": "Preço unitário",
+			"GOING_OUT": "A enviar",
+			"COMING_BACK": "Volta com",
+			"DIFFERENCE": "Diferença de preço",
+			"BACKORDER": "Se não houver em stock",
+			"CODE": "Código",
+			"ACTIONS": "Ações"
+		},
+		"ACTIONS": {
+			"APPROVE": {
+				"BUTTON": "Aprovar",
+				"TITLE": "Aprovar {{ number }}"
+			},
+			"REJECT": {
+				"BUTTON": "Rejeitar",
+				"TITLE": "Rejeitar {{ number }}"
+			},
+			"CANCEL": {
+				"BUTTON": "Cancelar",
+				"TITLE": "Cancelar {{ number }}",
+				"CONFIRM": "Sim, cancelar"
+			},
+			"CLOSE": {
+				"BUTTON": "Fechar",
+				"TITLE": "Fechar {{ number }}"
+			},
+			"RECEIVE": {
+				"BUTTON": "Receber artigos",
+				"TITLE": "Receber artigos de {{ number }}"
+			},
+			"REFUND": {
+				"BUTTON": "Reembolsar",
+				"TITLE": "Reembolsar {{ number }}"
+			},
+			"SHIPPING": {
+				"BUTTON": "Criar envio de devolução",
+				"TITLE": "Envio de devolução de {{ number }}"
+			}
+		},
+		"DETAIL": {
+			"ALL_RETURNS": "Todas as devoluções",
+			"ITEMS": "Artigos",
+			"ITEM_NUMBER": "Artigo {{ number }}",
+			"OPEN_CLAIM": "Abrir a reclamação",
+			"OPEN_EXCHANGE": "Abrir a troca",
+			"TRACKING": "Número de seguimento: {{ number }}.",
+			"LABEL": "Abrir a etiqueta de envio",
+			"APPROVE": {
+				"MESSAGE": "O cliente pode enviar os artigos de volta e pode recebê-los aqui.",
+				"DONE": "A devolução está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "Os artigos não são aceites de volta. Isto não pode ser anulado.",
+				"DONE": "A devolução está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "Os artigos já não são esperados. Isto não pode ser anulado.",
+				"DONE": "A devolução está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "Voltou tudo. Depois de fechar ainda é possível reembolsar.",
+				"MESSAGE_SHORT": "Não voltou tudo (em falta: {{ missing }}). Depois de fechar não se pode receber mais nada. Ainda é possível reembolsar.",
+				"DONE": "A devolução está fechada."
+			},
+			"RECEIVE": {
+				"MESSAGE": "Conte o que chegou e escolha o que lhe acontece.",
+				"DONE": "Os artigos estão recebidos."
+			},
+			"REFUND": {
+				"MESSAGE": "O cliente recebe este valor de volta. É somado ao reembolso da devolução, agora {{ recorded }}.",
+				"DONE": "O reembolso está registado."
+			},
+			"SHIPPING": {
+				"MESSAGE": "Isto cria o envio que lhe traz os artigos de volta.",
+				"DONE": "O envio de devolução está criado."
+			}
+		},
+		"DIALOG": {
+			"AMOUNT": "Valor",
+			"AMOUNT_REQUIRED": "Introduza um valor acima de zero, sem separadores de milhares",
+			"NOTE": "Nota (opcional)",
+			"REASON": "Motivo",
+			"REASON_OPTIONAL": "Motivo (opcional)",
+			"REASON_REQUIRED": "Introduza um motivo",
+			"REPLACES": "Isto substitui o que está registado: {{ text }}",
+			"REPEATS": "Tentar novamente aqui é seguro, porque envia o mesmo pedido. Para alterar algo, volte atrás e verifique primeiro.",
+			"ENDED": "Daqui não é enviado mais nada. Volte atrás para recomeçar.",
+			"BACK": "Voltar",
+			"WORKING": "A guardar…"
+		},
+		"RECEIVE": {
+			"EXPECTED": "Ainda esperado: {{ quantity }}",
+			"QUANTITY": "Chegou",
+			"GOODS": "O que lhe acontece",
+			"TOO_MANY": "Podem ser recebidos no máximo {{ quantity }}",
+			"NOT_A_QUANTITY": "Introduza uma quantidade, por exemplo 2",
+			"THOUSANDS": "Introduza a quantidade sem separadores de milhares",
+			"MIXED_HINT": "Se só uma parte de um artigo chegou danificada, receba primeiro o que está em bom estado e o danificado num segundo passo.",
+			"CHOOSE_LOCATION": "Escolha um local",
+			"LOCATION_REQUIRED": "Escolha onde os artigos chegaram",
+			"NO_LOCATION": "A devolução não indica nenhum local e não há nenhum que possa escolher. Pergunte a quem gere o inventário.",
+			"OWN_LOCATION": "Vai para o seu próprio local: {{ location }}",
+			"OWN_LOCATION_UNNAMED": "Vai para um local próprio",
+			"NOTHING_ARRIVED": "Introduza pelo menos um artigo que tenha chegado",
+			"ALL_RECEIVED": "Não se espera mais nada.",
+			"OUTCOME": {
+				"STOCK": "Voltar ao stock",
+				"WRITE_OFF": "Abater",
+				"DAMAGED": "Danificado"
+			}
+		},
+		"SHIPPING": {
+			"OPTION": "Opção de envio",
+			"CHOOSE_OPTION": "Escolha uma opção",
+			"TO": "Volta para",
+			"TRACKING": "Número de seguimento (opcional)"
+		},
+		"CLAIMS": {
+			"TITLE": "Reclamações",
+			"ALL_CLAIMS": "Todas as reclamações",
+			"EMPTY": "Ainda não há reclamações. Uma reclamação aparece aqui quando um cliente comunica um problema com uma encomenda.",
+			"REPLACEMENT": "Enviado em substituição",
+			"REFUND_UNFINISHED": "O reembolso foi iniciado, mas não confirmado. Concluí-lo não paga duas vezes.",
+			"FINISH_REFUND": "Concluir reembolso",
+			"CHECK_REFUND": "Foi iniciado um reembolso para esta reclamação, mas não foi confirmado. Verifique se o dinheiro foi devolvido antes de continuar. Isto não pode ser anulado.",
+			"TYPE": {
+				"REFUND": "Reembolso",
+				"REPLACE": "Substituição"
+			},
+			"PROBLEM": {
+				"MISSING_ITEM": "Artigo em falta",
+				"WRONG_ITEM": "Artigo errado",
+				"PRODUCTION_FAILURE": "Defeito de fabrico",
+				"DAMAGED": "Danificado",
+				"OTHER": "Outro"
+			},
+			"APPROVE_REFUND": {
+				"MESSAGE": "O cliente recebe este valor de volta e a reclamação é fechada.",
+				"DONE": "A reclamação está aprovada e o reembolso registado."
+			},
+			"APPROVE_REPLACE": {
+				"MESSAGE": "O cliente recebe uma substituição. Feche a reclamação quando ela for enviada.",
+				"DONE": "A reclamação está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "O cliente não recebe nada por esta reclamação. Isto não pode ser anulado.",
+				"DONE": "A reclamação está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "A reclamação é retirada. Isto não pode ser anulado.",
+				"DONE": "A reclamação está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "A substituição foi enviada e não falta fazer nada.",
+				"DONE": "A reclamação está fechada."
+			}
+		},
+		"EXCHANGES": {
+			"TITLE": "Trocas",
+			"ALL_EXCHANGES": "Todas as trocas",
+			"EMPTY": "Ainda não há trocas. Uma troca aparece aqui quando um cliente troca artigos por outros.",
+			"GOODS_OUT": "Artigos a enviar",
+			"NO_GOODS_OUT": "Ainda não há artigos indicados",
+			"NEEDS_ITEMS": "Pode ser aprovada quando indicar os artigos a enviar.",
+			"NEEDS_RETURN": "Pode ser aprovada quando estiver ligada à devolução que traz os artigos de volta.",
+			"BACKORDER_YES": "Enviar mais tarde",
+			"BACKORDER_NO": "Não esperar",
+			"DIFFERENCE": {
+				"UNKNOWN": "Conhecida após a aprovação",
+				"NONE": "Nenhuma",
+				"PAYS": "O cliente paga {{ amount }}",
+				"GETS_BACK": "O cliente recebe de volta {{ amount }}"
+			},
+			"APPROVE": {
+				"MESSAGE": "Isto calcula a diferença de preço. Cobrá-la ou devolvê-la é um passo à parte.",
+				"DONE": "A troca está aprovada."
+			},
+			"REJECT": {
+				"MESSAGE": "Os artigos não são trocados. Isto não pode ser anulado.",
+				"DONE": "A troca está rejeitada."
+			},
+			"CANCEL": {
+				"MESSAGE": "A troca é retirada. Isto não pode ser anulado.",
+				"DONE": "A troca está cancelada."
+			},
+			"CLOSE": {
+				"MESSAGE": "Os artigos voltaram, os novos foram enviados e não falta fazer nada.",
+				"DONE": "A troca está fechada."
+			}
+		},
+		"REASONS": {
+			"TITLE": "Motivos de devolução",
+			"HINT": "Os motivos com que uma devolução pode ser registada. Um motivo inativo mantém-se nas devoluções que já o indicam.",
+			"ADD": "Adicionar motivo",
+			"EMPTY": "Ainda não há motivos. Comece pelos que os clientes dão mais vezes.",
+			"OFFERED": "Ativo",
+			"NOT_OFFERED": "Inativo",
+			"EDIT_ONE": "Editar {{ label }}",
+			"ACTIVATE_ONE": "Ativar {{ label }}",
+			"DEACTIVATE_ONE": "Desativar {{ label }}",
+			"ACTIVATED": "{{ label }}: agora ativo.",
+			"DEACTIVATED": "{{ label }}: agora inativo.",
+			"ADDED": "{{ label }}: adicionado.",
+			"SAVED": "{{ label }}: guardado.",
+			"DIALOG_ADD": "Adicionar motivo de devolução",
+			"DIALOG_EDIT": "Editar motivo de devolução",
+			"LABEL": "Nome",
+			"LABEL_REQUIRED": "Introduza um nome",
+			"CODE_REQUIRED": "Introduza um código",
+			"CODE_HINT": "Os relatórios agrupam as devoluções por este código. Não pode ser alterado depois.",
+			"PARENT": "Faz parte de",
+			"NO_PARENT": "Nenhum outro motivo",
+			"DESCRIPTION": "Descrição (opcional)"
+		},
+		"NOTICE": {
+			"OFF": "As devoluções estão desativadas aqui. Um administrador pode ativá-las em Funcionalidades, nas definições.",
+			"PERMISSION": "Não tem acesso a esta página. Peça-o a um administrador.",
+			"NOT_FOUND": "Este registo não existe na organização selecionada.",
+			"FAILED": "Não foi possível carregar."
+		},
+		"ERRORS": {
+			"CHANGED_MEANWHILE": "Alguém alterou esta devolução entretanto. A página mostra agora o estado mais recente. Verifique-o e tente de novo.",
+			"IN_PROGRESS": "Esta alteração ainda está a ser feita. Aguarde um momento e tente de novo.",
+			"REFUND_PERMISSION": "Não tem permissão para fazer reembolsos. Peça-a a um administrador.",
+			"REFUND_UNAVAILABLE": "Os pagamentos não estão configurados aqui, por isso não foi devolvido dinheiro.",
+			"SHIPPING_UNAVAILABLE": "O envio não está configurado aqui, por isso não foi criado nenhum envio.",
+			"STOCK_UNAVAILABLE": "O inventário não está configurado aqui, por isso os artigos não foram recebidos.",
+			"NOT_SAVED": "A alteração não foi feita.",
+			"UNCERTAIN": "Algo correu mal, por isso a alteração pode ter sido feita ou não. Volte atrás e verifique antes de tentar de novo.",
+			"NO_ANSWER": "Não houve resposta, por isso a alteração pode ter sido feita ou não. Verifique antes de tentar de novo."
+		}
+	},
+	"TAX_ENGINE": {
+		"MENU": {
+			"CATEGORIES": "Categorias fiscais",
+			"RATES": "Alíquotas de imposto",
+			"REGIMES": "Regimes fiscais",
+			"TEST_BENCH": "Bancada de testes fiscais"
+		},
+		"COMMON": {
+			"NAME": "Nome",
+			"CODE": "Código",
+			"DESCRIPTION": "Descrição",
+			"CATEGORY": "Categoria fiscal",
+			"CURRENCY": "Moeda",
+			"PRIORITY": "Prioridade",
+			"ACTIONS": "Ações",
+			"SEARCH": "Pesquisar",
+			"SHOW_DELETED": "Mostrar excluídos",
+			"IS_DELETED": "Excluído",
+			"NO_MATCH": "Nada encontrado",
+			"CLEAR": "Limpar",
+			"LOADING": "Carregando",
+			"SAVE": "Salvar",
+			"SAVED": "Salvo",
+			"CANCEL": "Cancelar",
+			"CLOSE": "Fechar",
+			"EDIT": "Editar",
+			"VIEW": "Visualizar",
+			"DELETE": "Excluir",
+			"DELETED": "Excluído. Você pode restaurar por esta lista",
+			"CONFIRM_DELETE": "Excluir?",
+			"KEEP": "Manter",
+			"RECOVER": "Restaurar",
+			"RECOVERED": "Restaurado",
+			"RETRY": "Tentar novamente",
+			"UNAVAILABLE": "Os impostos estão desativados para esta organização",
+			"FORBIDDEN": "Você não tem permissão para ver esta página",
+			"LOAD_FAILED": "Não foi possível carregar as configurações de impostos",
+			"SAVE_FAILED": "Não foi possível salvar a alteração"
+		},
+		"ZONE": {
+			"TITLE": "Onde se aplica",
+			"COUNTRY": "País",
+			"NOT_SET": "Não definido",
+			"ANY_COUNTRY": "Qualquer país",
+			"PROVINCE": "Estado ou província",
+			"PROVINCE_HINT": "O código, por exemplo QC",
+			"POSTAL_PATTERN": "Padrão de código postal",
+			"POSTAL_PATTERN_HINT": "Uma expressão regular para o código inteiro, por exemplo 10[0-9]{3}",
+			"REGION": "Limitado a uma região"
+		},
+		"PERIOD": {
+			"TITLE": "Quando se aplica",
+			"STARTS": "Primeiro dia",
+			"ENDS": "Dia final",
+			"HINT": "O dia final não é incluído. Os dias mudam à meia-noite UTC",
+			"ALWAYS": "Sempre",
+			"FROM": "A partir de {{ date }}",
+			"BEFORE": "Antes de {{ date }}"
+		},
+		"DIRECTION": {
+			"LABEL": "Usada em",
+			"SALE": "Vendas",
+			"PURCHASE": "Compras",
+			"BOTH": "Vendas e compras"
+		},
+		"CATEGORIES": {
+			"TITLE": "Categorias fiscais",
+			"SUBTITLE": "Como é tributado o que você vende e compra",
+			"NEW": "Nova categoria",
+			"EDIT_TITLE": "Categoria fiscal",
+			"CODE_HINT": "Único na organização, por exemplo STANDARD",
+			"DEFAULT": "Categoria padrão",
+			"DEFAULT_HINT": "Usada para itens e clientes sem categoria. Substitui a categoria padrão atual",
+			"EMPTY": "Ainda não há categorias fiscais",
+			"EMPTY_HINT": "Crie uma para cada tipo de tributação, como normal, reduzida e zero, e depois adicione as alíquotas"
+		},
+		"RATES": {
+			"TITLE": "Alíquotas de imposto",
+			"SUBTITLE": "Quanto imposto é cobrado, onde e a partir de quando",
+			"NEW": "Nova alíquota",
+			"EDIT_TITLE": "Alíquota de imposto",
+			"RATE": "Alíquota",
+			"AMOUNT_TYPE": "Cobrada como",
+			"PERCENTAGE": "Percentual",
+			"FIXED": "Valor fixo",
+			"PERCENT": "Alíquota (%)",
+			"CODE_HINT": "Copiado para as linhas de imposto, por exemplo CA-QC-QST",
+			"INCLUSION": "Preços",
+			"INCLUSION_REGION": "Conforme a região",
+			"INCLUSION_INCLUDED": "Incluem este imposto",
+			"INCLUSION_EXCLUDED": "Não incluem este imposto",
+			"PRIORITY_HINT": "As alíquotas do mesmo lugar são aplicadas juntas, primeiro o número mais alto. As alíquotas compostas vêm depois das outras, primeiro o número mais baixo",
+			"DEFAULT": "Alíquota padrão, usada quando nenhuma corresponde melhor ao destino",
+			"IS_DEFAULT": "Padrão",
+			"COMPOUND": "Composta, calculada sobre o valor mais os impostos anteriores",
+			"IS_COMPOUND": "Composta",
+			"LIMITED_TO": "Somente em {{ regimes }}",
+			"NO_PLACE": "Em nenhum lugar ainda",
+			"UNREACHABLE": "Assim esta alíquota nunca é aplicada. Escolha um país, adicione a província se usar um padrão de código postal ou torne-a a alíquota padrão",
+			"EMPTY": "Ainda não há alíquotas de imposto",
+			"EMPTY_HINT": "Crie primeiro as categorias fiscais e depois as alíquotas de cada uma"
+		},
+		"PARTS": {
+			"TITLE": "Partes",
+			"NONE": "Sem partes, a alíquota inteira é uma única linha de imposto",
+			"IDLE_SHARE": "Em uma alíquota fixa, uma linha de imposto que é parcela da alíquota não cobra nada. Dê a ela um valor fixo por unidade",
+			"PART": "Parte {{ number }}",
+			"ADD": "Adicionar parte",
+			"REMOVE": "Remover",
+			"MOVE_UP": "Mover para cima",
+			"MOVE_DOWN": "Mover para baixo",
+			"TYPE": "Tipo",
+			"TYPE_TAX": "Linha de imposto",
+			"TYPE_BASE": "Somente base tributável",
+			"SHARE": "Parcela da alíquota (%)",
+			"BASE": "Parcela tributada do valor (%)",
+			"AMOUNT_TYPE": "Forma de cálculo",
+			"SHARE_OF_RATE": "Parcela da alíquota",
+			"AMOUNT_PER_UNIT": "Valor fixo por unidade",
+			"FIXED_AMOUNT": "Valor por unidade",
+			"LABEL": "Texto da linha de imposto",
+			"POSTING_KEY": "Chave de lançamento",
+			"TOTALS": "As parcelas somam {{ positive }}%",
+			"TOTALS_SIGNED": "As parcelas somam {{ positive }}% e {{ negative }}%"
+		},
+		"REGIMES": {
+			"TITLE": "Regimes fiscais",
+			"SUBTITLE": "Alíquotas para certos clientes ou destinos, além das gerais",
+			"NEW": "Novo regime",
+			"EDIT_TITLE": "Regime fiscal",
+			"CODE_HINT": "Único na organização, por exemplo EXPORT",
+			"PRIORITY_HINT": "Decide entre regimes do mesmo lugar, o número mais alto vence",
+			"RATES": "Alíquotas",
+			"RATES_HINT": "As alíquotas que não estão em nenhum regime também são consideradas para os documentos deste",
+			"CONFIRM_DELETE": "Excluir? As alíquotas que estão somente neste regime deixarão de se aplicar a qualquer documento",
+			"NARROWED": "Estas alíquotas não estão agora em nenhum regime. Depois de salvar, elas se aplicarão somente aos documentos dos seus regimes: {{ rates }}",
+			"REQUIRES_REGISTRATION": "Somente para clientes e fornecedores com número de registro fiscal",
+			"REGISTERED_ONLY": "Com número de registro fiscal",
+			"ASSIGNED_ONLY": "Somente onde atribuído",
+			"UNREACHABLE": "Nenhum destino leva a este regime. Ele se aplica somente aos clientes e fornecedores a que for atribuído",
+			"EMPTY": "Ainda não há regimes fiscais",
+			"EMPTY_HINT": "Sem regimes, todos os documentos usam as alíquotas gerais"
+		},
+		"TEST_BENCH": {
+			"TITLE": "Bancada de testes fiscais",
+			"SUBTITLE": "Como uma venda ou compra seria tributada com as configurações atuais. Nada é salvo",
+			"DOCUMENT": "Documento",
+			"DEFAULT_CATEGORY": "Categoria padrão",
+			"SIDE": "Tipo de documento",
+			"SALE": "Venda",
+			"PURCHASE": "Compra",
+			"AMOUNT": "Valor",
+			"QUANTITY": "Quantidade",
+			"QUANTITY_HINT": "Usada pelos valores fixos por unidade",
+			"DATE": "Data",
+			"DATE_HINT": "Agora, se estiver vazia",
+			"PARTY": "Cliente ou fornecedor",
+			"POSTAL_CODE": "Código postal",
+			"REGIME": "Regime fiscal",
+			"REGIME_BY_DESTINATION": "Escolhido pelo destino",
+			"REGISTERED": "Tem número de registro fiscal",
+			"PRICES_INCLUDE_TAX": "Os preços desta região incluem imposto",
+			"ASK": "Calcular",
+			"NO_ANSWER": "Nenhuma resposta foi recebida. Tente novamente",
+			"NO_REGIME": "Nenhum regime se aplica, então somente as alíquotas gerais são usadas",
+			"CALCULATION": "Cálculo",
+			"CALCULATION_NOTE": "Escolhe entre as alíquotas do regime acima, se houver, e as alíquotas gerais",
+			"NET": "Líquido",
+			"TAX": "Imposto",
+			"GROSS": "Total",
+			"TAX_LINE": "Linha de imposto",
+			"TAXED_AMOUNT": "Valor tributado",
+			"GENERAL_RATES": "Alíquotas gerais",
+			"GENERAL_RATES_NOTE": "Esta lista não considera o regime: faltam nela as alíquotas que pertencem a um regime. O cálculo acima as leva em conta",
+			"MATCHED_BY": "Encontrada por"
+		},
+		"MATCH": {
+			"COUNTRY_PROVINCE_POSTAL": "País, província e código postal",
+			"COUNTRY_PROVINCE": "País e província",
+			"COUNTRY": "País",
+			"REGION": "Região",
+			"DEFAULT": "Alíquota padrão",
+			"PARTY_OVERRIDE": "Escolhido diretamente"
+		},
+		"ERRORS": {
+			"REQUIRED": "Preencha este campo",
+			"NOT_ALLOWED": "Você não tem permissão para isso",
+			"HALF_SAVED": "Somente uma parte da alteração foi salva. Verifique os campos e salve novamente",
+			"CHECK_FIELDS": "Verifique os campos marcados",
+			"PRIORITY": "Digite um número inteiro, 0 ou mais",
+			"WINDOW": "O dia final deve ser depois do primeiro dia",
+			"PATTERN": "Este padrão não é válido",
+			"PERCENT": "Digite 0 ou mais, com no máximo 4 casas decimais",
+			"SHARE": "Digite uma parcela diferente de 0, com no máximo 6 casas decimais",
+			"BASE": "Digite mais que 0, com no máximo 4 casas decimais",
+			"FIXED_AMOUNT": "Digite um valor com no máximo 6 casas decimais",
+			"CURRENCY": "Escolha uma moeda",
+			"QUANTITY": "Digite mais que 0",
+			"PARTS": "Verifique as partes marcadas",
+			"POSITIVE_SHARES": "As parcelas positivas das linhas de imposto devem somar 100%",
+			"NEGATIVE_SHARES": "As parcelas negativas das linhas de imposto devem somar -100%",
+			"FIXED_PART": "Uma alíquota fixa precisa de pelo menos uma parte com valor fixo",
+			"REGIME_RATES": "Escolha pelo menos uma alíquota",
+			"CODE_TAKEN": "Outro registro já usa este código. Altere-o primeiro e depois restaure este",
+			"DEFAULT_TAKEN": "Agora outra categoria é a padrão. Primeiro desmarque essa opção nela e depois restaure esta"
+		}
 	}
 }

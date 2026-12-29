@@ -18,6 +18,7 @@ import { FactoryResetModule } from './factory-reset/factory-reset.module';
 import { TaskModule } from './../tasks/task.module';
 import { EmployeeModule } from './../employee/employee.module';
 import { PasswordHashModule } from '../password-hash/password-hash.module';
+import { LoginAttemptModule } from '../auth/login-attempt.module';
 import { TypeOrmUserRepository } from './repository/type-orm-user.repository';
 import { MikroOrmUserRepository } from './repository/mikro-orm-user.repository';
 
@@ -47,6 +48,7 @@ import { MikroOrmUserRepository } from './repository/mikro-orm-user.repository';
 		forwardRef(() => TaskModule),
 		forwardRef(() => EmployeeModule),
 		PasswordHashModule,
+		LoginAttemptModule,
 		FactoryResetModule
 	],
 	controllers: [UserController],

@@ -31,6 +31,15 @@ row of its own — it adds the four columns a part's evidence lands in
 that makes one row per `(owner, rate, part)` true in the database rather than by
 convention.
 
+`src/lib/calculator` holds the calculation for commercial documents: pure
+functions on exact amounts, with no database. `calculateDocumentTax` applies the
+rates of a document to its lines on five bases (net, running total, named earlier
+taxes, an amount per unit, a lump sum), takes the net out of prices that include
+tax, and rounds per line or once per rate over the document.
+`organizationCurrencyTwins` converts the result to the organization's currency and
+`roundPayableTotal` rounds a payable total for cash. Nothing calls them yet; carts
+and orders are still taxed by `TaxRateService`.
+
 Four platform tables gain a reference this package owns:
 `product_variant.taxCategoryId` and `organization_contact.taxCategoryId` on the
 thing being sold and the party buying it, and `organization_contact.taxRegimeId`

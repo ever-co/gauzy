@@ -31,7 +31,12 @@ const ROWS: Record<string, { id: string; roleId: string; role: { name: RolesEnum
 	'p-employee': { id: 'p-employee', roleId: ROLES.employee.id, role: ROLES.employee }
 };
 
-function actingAs(callerRole: { id: string; name: RolesEnum }, canChangeRoles = true, holds: PermissionsEnum[] = []) {
+function actingAs(
+	callerRole: { id: string; name: RolesEnum },
+	canChangeRoles = true,
+	holds: PermissionsEnum[] = [],
+	cacheManager?: { del: jest.Mock }
+) {
 	jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('t-1');
 	jest.spyOn(RequestContext, 'currentRoleId').mockReturnValue(callerRole.id);
 	jest.spyOn(RequestContext, 'hasPermission').mockImplementation(
@@ -43,7 +48,13 @@ function actingAs(callerRole: { id: string; name: RolesEnum }, canChangeRoles = 
 		findOneByWhereOptions: jest.fn(async () => callerRole),
 		findOneByIdString: jest.fn(async (id: string) => Object.values(ROLES).find((role) => role.id === id))
 	};
-	const service = new RolePermissionService({} as never, {} as never, roleService as never, {} as never);
+	const service = new RolePermissionService(
+		{} as never,
+		{} as never,
+		roleService as never,
+		{} as never,
+		cacheManager as never
+	);
 	const read = jest
 		.spyOn(service, 'findOneByOptions')
 		.mockImplementation(async (options: any) => {
@@ -360,5 +371,35 @@ describe('granting a permission', () => {
 
 		expect(create).toHaveBeenCalledTimes(1);
 		expect(update).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('an edit of a role’s permissions', () => {
+	const entity = { roleId: ROLES.employee.id, permission: PermissionsEnum.CHANGE_ROLES_PERMISSIONS, enabled: false };
+
+	it.each<[string, (service: RolePermissionService) => Promise<unknown>]>([
+		['added', (service) => service.createPermission(entity)],
+		['changed', (service) => service.updatePermission('p-employee', entity)],
+		['deleted', (service) => service.deletePermission('p-employee')],
+		['withdrawn', (service) => service.softRemove('p-employee')],
+		['restored', (service) => service.softRecover('p-employee')]
+	])('counts from the next request of the role once a row is %s', async (_label, edit) => {
+		const cacheManager = { del: jest.fn(async () => true) };
+		const { service } = actingAs(ROLES.super, true, [], cacheManager);
+		jest.spyOn(service, 'delete').mockResolvedValue({ affected: 1 } as never);
+
+		await edit(service);
+
+		expect(cacheManager.del).toHaveBeenCalledWith('authz_role_state_r-employee');
+	});
+
+	it('forgets nothing when it is refused, and is kept when the cache is down', async () => {
+		const cacheManager = { del: jest.fn().mockRejectedValue(new Error('cache down')) };
+		const { service } = actingAs(ROLES.admin, true, [], cacheManager);
+
+		await expect(service.softRemove('p-super')).rejects.toBeInstanceOf(ForbiddenException);
+		expect(cacheManager.del).not.toHaveBeenCalled();
+
+		await expect(service.softRemove('p-employee')).resolves.toEqual(ROWS['p-employee']);
 	});
 });

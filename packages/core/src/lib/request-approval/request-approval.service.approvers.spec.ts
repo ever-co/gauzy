@@ -6,6 +6,7 @@ import { RequestContext } from '../core/context';
 import { CrudService } from '../core/crud/crud.service';
 import { MultiORMEnum } from '../core/utils';
 import { RequestApprovalService } from './request-approval.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * GHSA-gwpq-mmw7-vx85 sibling — POST / PUT /request-approval resolved the body's approver employees
@@ -42,6 +43,7 @@ function createService() {
 	const teams = fakeRepository(TEAMS);
 	// The request repository: the edit now removes the previous approver rows on its transaction (below).
 	const requestApprovals = {
+		manager: managerWithoutTables,
 		createQueryBuilder: () => {
 			const builder: any = {
 				delete: () => builder,

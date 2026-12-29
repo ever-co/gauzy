@@ -1,19 +1,30 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { In } from 'typeorm';
 import { SOFT_DELETABLE_FILTER } from 'mikro-orm-soft-delete';
 import { isUUID } from 'class-validator';
-import { EmailStatusEnum, IEmailHistory, IPagination } from '@gauzy/contracts';
+import { EmailStatusEnum, IEmailHistory, IPagination, PermissionsEnum } from '@gauzy/contracts';
 import { parseToBoolean } from '@gauzy/utils';
-import { BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from '../core/crud';
 import { RequestContext } from '../core/context';
 import { MultiORMEnum, resolveRequestedPage } from '../core/utils';
+import { MikroOrmInviteRepository } from '../invite/repository/mikro-orm-invite.repository';
+import { TypeOrmInviteRepository } from '../invite/repository/type-orm-invite.repository';
 import { EmailHistory } from './email-history.entity';
+import { SentInvitation, withholdInvitationsNotIssuable } from './sent-invitation-view';
 import { TypeOrmEmailHistoryRepository } from './repository/type-orm-email-history.repository';
 import { MikroOrmEmailHistoryRepository } from './repository/mikro-orm-email-history.repository';
 @Injectable()
 export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 	constructor(
 		typeOrmEmailHistoryRepository: TypeOrmEmailHistoryRepository,
-		mikroOrmEmailHistoryRepository: MikroOrmEmailHistoryRepository
+		mikroOrmEmailHistoryRepository: MikroOrmEmailHistoryRepository,
+		@Optional() private readonly _typeOrmInviteRepository?: TypeOrmInviteRepository,
+		@Optional() private readonly _mikroOrmInviteRepository?: MikroOrmInviteRepository
 	) {
 		super(typeOrmEmailHistoryRepository, mikroOrmEmailHistoryRepository);
 	}
@@ -52,7 +63,8 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 						organizationId: mOrgId,
 						tenantId: mTenantId,
 						isActive: true,
-						...this.buildListFilters(filter.where)
+						...this.buildListFilters(filter.where),
+						...mikroOrmOrganizationBoundary()
 					} as any,
 					{
 						populate: ['user', 'emailTemplate'] as any[],
@@ -64,7 +76,7 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 					}
 				);
 				return {
-					items: mItems.map((item) => this.serialize(item)),
+					items: await this.withinCallerView(mItems.map((item) => this.serialize(item))),
 					total: mTotal
 				};
 
@@ -83,6 +95,7 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 					isActive: true,
 					...this.buildListFilters(filter.where)
 				});
+				andWithinOrganizationBoundary(query, query.alias);
 
 				query.take(limit);
 				query.skip(offset);
@@ -95,10 +108,50 @@ export class EmailHistoryService extends TenantAwareCrudService<EmailHistory> {
 
 				const [items, total] = await query.getManyAndCount();
 				return {
-					items,
+					items: await this.withinCallerView(items),
 					total
 				};
 
+			default:
+				throw new Error(`Not implemented for ${this.ormType}`);
+		}
+	}
+
+	/**
+	 * The emails as the caller may read them: an invitation they could not have issued comes without its body.
+	 *
+	 * @param emails - Sent emails of the caller's tenant.
+	 */
+	public async withinCallerView<T extends IEmailHistory>(emails: T[]): Promise<T[]> {
+		const addresses = [...new Set(emails.filter((email) => !!email?.content).map((email) => email.email))];
+		if (addresses.length === 0) {
+			return emails;
+		}
+
+		const invitations = await this.findInvitationsSentTo(addresses);
+		return withholdInvitationsNotIssuable(emails, invitations, {
+			callerRole: RequestContext.currentRoleName(),
+			mayIssueInvites: RequestContext.hasPermission(PermissionsEnum.ORG_INVITE_EDIT)
+		});
+	}
+
+	private async findInvitationsSentTo(addresses: string[]): Promise<SentInvitation[]> {
+		const tenantId = RequestContext.currentTenantId();
+		if (!tenantId) {
+			return [];
+		}
+
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM: {
+				const where = { tenantId, email: { $in: addresses } };
+				const invitations = await this._mikroOrmInviteRepository?.find(where as any, { populate: ['role'] as any[] });
+				return (invitations ?? []) as SentInvitation[];
+			}
+			case MultiORMEnum.TypeORM: {
+				const where = { tenantId, email: In(addresses) };
+				const invitations = await this._typeOrmInviteRepository?.find({ where, relations: { role: true } });
+				return invitations ?? [];
+			}
 			default:
 				throw new Error(`Not implemented for ${this.ormType}`);
 		}

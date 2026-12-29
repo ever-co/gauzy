@@ -20,6 +20,7 @@ import { CrudController, FindOptionsQueryDTO, BaseQueryDTO } from './../core/cru
 import { CandidateService } from './candidate.service';
 import { Candidate } from './candidate.entity';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
+import { withoutNestedContactCrmFields } from './../shared/crm-fields';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import {
 	BulkBodyLoadTransformPipe,
@@ -70,7 +71,11 @@ export class CandidateController extends CrudController<Candidate> {
 		@Headers('origin') originUrl: string
 	): Promise<ICandidate[]> {
 		return await this.commandBus.execute(
-			new CandidateBulkCreateCommand(entity.list, themeLanguage || languageCode, originUrl)
+			new CandidateBulkCreateCommand(
+				withoutNestedContactCrmFields(entity.list),
+				themeLanguage || languageCode,
+				originUrl
+			)
 		);
 	}
 
@@ -185,7 +190,9 @@ export class CandidateController extends CrudController<Candidate> {
 		@I18nLang() languageCode: LanguagesEnum,
 		@Headers('origin') originUrl: string
 	): Promise<ICandidate> {
-		return await this.commandBus.execute(new CandidateCreateCommand(entity, languageCode, originUrl));
+		return await this.commandBus.execute(
+			new CandidateCreateCommand(withoutNestedContactCrmFields(entity), languageCode, originUrl)
+		);
 	}
 
 	/**

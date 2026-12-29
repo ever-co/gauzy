@@ -135,6 +135,30 @@ describe('tax — write rules both protocols share (R2-G34)', () => {
 			expect(created).not.toHaveBeenCalled();
 		});
 
+		it('validates a bound the caller clears as cleared, not as the stored one', async () => {
+			const updated = jest
+				.spyOn(TenantAwareCrudService.prototype, 'update')
+				.mockImplementation(async () => ({ affected: 1 }) as never);
+			const service = new TaxRegimeService({} as never, {} as never, {} as never, {} as never);
+			jest.spyOn(service, 'findOneByIdString').mockResolvedValue({
+				id: 'oss',
+				organizationId: ORG,
+				startsAt: new Date('2026-01-01T00:00:00.000Z'),
+				endsAt: new Date('2026-07-01T00:00:00.000Z')
+			} as never);
+
+			// An ended regime that starts again with an open end, and one that was always in force until its new end.
+			await service.update('oss', { startsAt: new Date('2027-01-01T00:00:00.000Z'), endsAt: null } as never);
+			await service.update('oss', { startsAt: null, endsAt: new Date('2025-07-01T00:00:00.000Z') } as never);
+			expect(updated).toHaveBeenCalledTimes(2);
+
+			// A bound the caller leaves out is still compared with the stored one.
+			await expect(
+				service.update('oss', { startsAt: new Date('2027-01-01T00:00:00.000Z') } as never)
+			).rejects.toBeInstanceOf(BadRequestException);
+			expect(updated).toHaveBeenCalledTimes(2);
+		});
+
 		it('refuses an update that moves a regime through the organization relation alone', async () => {
 			const updated = jest
 				.spyOn(TenantAwareCrudService.prototype, 'update')

@@ -44,7 +44,7 @@ function buildRolePermissionService(held: Array<{ roleId: string; permission: st
 		_roleService: { findAll: jest.fn(async () => ({ items: [ADMIN, EMPLOYEE] })) },
 		find: jest.fn(async () => held.map((row) => ({ ...row }))),
 		typeOrmRepository: { save: jest.fn(async (rows: IRolePermission[]) => rows) },
-		mikroOrmRepository: { getEntityManager: () => entityManager }
+		mikroOrmRepository: { getEntityManager: () => entityManager, create: (row: object) => row }
 	});
 	return service;
 }
@@ -154,7 +154,8 @@ describe('RolePermissionService.updateRolesAndPermissions with plugin permission
 		const rows = await service.updateRolesAndPermissions([TENANT]);
 
 		const persisted = entityManager.persist.mock.calls.map(([row]) => row);
-		expect(persisted).toEqual(rows);
+		expect(rowsOf(persisted)).toEqual(rowsOf(rows));
+		expect(persisted.every((row) => row.tenantId === TENANT.id)).toBe(true);
 		expect(rowsOf(persisted)).toContainEqual({
 			roleId: ADMIN.id,
 			permission: 'ACME_SHIPMENTS_VIEW',

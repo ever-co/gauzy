@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { ICommandHandler, CommandHandler, EventBus } from '@nestjs/cqrs';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsRelations } from 'typeorm';
@@ -24,6 +25,7 @@ import { EmployeeService } from '../../../employee/employee.service';
 import { ActivityLogService } from '../../../activity-log/activity-log.service';
 import { TaskService } from './../../task.service';
 import { Task } from './../../task.entity';
+import { isMappedRowForeign } from '../../../integration-map/mapped-row-ownership';
 import { TypeOrmIntegrationMapRepository } from '../../../integration-map/repository/type-orm-integration-map.repository';
 import { TypeOrmTaskStatusRepository } from '../../statuses/repository/type-orm-task-status.repository';
 import { TypeOrmTaskRepository } from '../../repository/type-orm-task.repository';
@@ -66,6 +68,8 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 				console.log(chalk.red(`Syncing GitHub Automation Task Status: %s`), entity.status);
 			}
 
+			let foreignMapId: ID | undefined;
+
 			try {
 				// Check if an integration map already exists for the issue
 				const integrationMap = await this.typeOrmIntegrationMapRepository.findOneByOrFail({
@@ -75,6 +79,16 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 					organizationId,
 					tenantId
 				});
+
+				const isForeign = await isMappedRowForeign(this.typeOrmTaskRepository, integrationMap.gauzyId, {
+					tenantId,
+					organizationId
+				});
+				if (isForeign) {
+					// Read as no map: the issue gets a task of its own below, and this map names it from then on
+					foreignMapId = integrationMap.id;
+					throw new NotFoundException('The mapped task belongs to another tenant or organization');
+				}
 
 				// Try to find the corresponding task
 				try {
@@ -107,6 +121,7 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 				// Create a new integration map for the issue
 				return await this.typeOrmIntegrationMapRepository.save(
 					this.typeOrmIntegrationMapRepository.create({
+						id: foreignMapId,
 						gauzyId: task.id,
 						entity: command.entity,
 						integrationId,
@@ -132,8 +147,9 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 		entity: ITaskCreateInput | ITaskUpdateInput
 	): Promise<ITask> {
 		try {
-			// Retrieve current user
+			// A webhook has no user, hence no creator to subscribe, and an issue names no members
 			const user = RequestContext.currentUser();
+			const { members = [] } = entity;
 
 			// Retrieve the maximum task number for the project
 			const maxNumber = await this._taskService.getMaxTaskNumberByProject(options, { withDeleted: true });
@@ -154,21 +170,23 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 			// Subscribe creator to the task
 			const { organizationId, tenantId } = createdTask;
 
-			this._eventBus.publish(
-				new CreateEntitySubscriptionEvent({
-					entity: BaseEntityEnum.Task,
-					entityId: createdTask.id,
-					employeeId: user.employeeId,
-					type: EntitySubscriptionTypeEnum.CREATED_ENTITY,
-					organizationId,
-					tenantId
-				})
-			);
+			if (user?.employeeId) {
+				this._eventBus.publish(
+					new CreateEntitySubscriptionEvent({
+						entity: BaseEntityEnum.Task,
+						entityId: createdTask.id,
+						employeeId: user.employeeId,
+						type: EntitySubscriptionTypeEnum.CREATED_ENTITY,
+						organizationId,
+						tenantId
+					})
+				);
+			}
 
 			// Subscribe assignees to the task
-			if (entity.members.length > 0) {
+			if (members.length > 0) {
 				try {
-					const employeeIds = entity.members.map(({ id }) => id);
+					const employeeIds = members.map(({ id }) => id);
 					const employees = await this._employeeService.findActiveEmployeesByEmployeeIds(
 						employeeIds,
 						organizationId,
@@ -266,7 +284,8 @@ export class AutomationTaskSyncHandler implements ICommandHandler<AutomationTask
 					await Promise.all(
 						removedMembers.map(
 							async (member) =>
-								await this._entitySubscriptionService.delete({
+								// `delete` is kept to the caller's own employee, whoever the criteria name
+								await this._entitySubscriptionService.deleteForEmployee({
 									entity: BaseEntityEnum.Task,
 									entityId: updatedTask.id,
 									employeeId: member.id,

@@ -7,7 +7,7 @@ import {
 	ColumnIndex,
 	DELETED_KEY,
 	JsonColumn,
-	MigrationKeyColumn,
+	LIVE_PRIMARY_KEY,
 	MigrationKeyColumns,
 	MultiORMColumn,
 	MultiORMEntity,
@@ -16,14 +16,6 @@ import {
 } from '../core/decorators/entity';
 import { Channel } from '../channel/channel.entity';
 import { MikroOrmChannelDomainRepository } from './repository/mikro-orm-channel-domain.repository';
-
-/** `1` while the row is the channel's live primary hostname and NULL otherwise: NULL key parts never collide. */
-const LIVE_PRIMARY_KEY: MigrationKeyColumn = {
-	name: 'isPrimaryKey',
-	type: 'tinyint',
-	expression: 'IF(`isPrimary` = 1 AND `deletedAt` IS NULL, 1, NULL)',
-	storage: 'STORED'
-};
 
 /**
  * Hostname → channel resolution for a deployment that serves several channels.

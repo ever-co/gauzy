@@ -53,6 +53,9 @@ export const chatMarkdownCss = `
 		${MD} li,
 		${MD} td { color: ${chatTheme.textBody}; }
 		${MD} p { margin: 0 0 0.75em; }
+		/* An image alone on its line loses its paragraph in the renderer, so it brings that space itself. */
+		${MD} > div > button,
+		${MD} > div > img { margin: 0 0 0.75em; }
 
 		${MD} h1,
 		${MD} h2,

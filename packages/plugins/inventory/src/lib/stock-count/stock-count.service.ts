@@ -5,6 +5,7 @@ import {
 	RequestContext,
 	WarehouseProductVariant,
 	addDecimalStrings,
+	assertPlainReferencesNotForeign,
 	formatDecimalUnits,
 	parseDecimalString,
 	subtractDecimalStrings
@@ -26,6 +27,7 @@ import { StockCount } from './stock-count.entity';
 import { TypeOrmStockCountRepository } from './repository/type-orm-stock-count.repository';
 import { MikroOrmStockCountRepository } from './repository/mikro-orm-stock-count.repository';
 import { InventoryCrudService } from '../inventory-crud.service';
+import { STOCK_COUNT_REFERENCES } from '../inventory.references';
 
 /** States a session may be counted in. */
 const COUNTABLE: StockCountStatus[] = [StockCountStatus.OPEN, StockCountStatus.COUNTING];
@@ -88,7 +90,8 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 	 * session to close rather than being told only that one exists.
 	 *
 	 * The location has to be the caller's: a session over another tenant's location would snapshot that
-	 * tenant's levels into the caller's sheet and write its corrections onto them (review R2-01).
+	 * tenant's levels into the caller's sheet and write its corrections onto them (review R2-01). The zone and the bin a
+	 * session is limited to are held to the caller's tenant as well.
 	 */
 	public async createCount(input: Partial<StockCount>): Promise<StockCount> {
 		return await this.typeOrmStockCountRepository.manager.transaction(async (manager) => {
@@ -96,6 +99,8 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 
 			const tenantId = RequestContext.currentTenantId();
 			const organizationId = RequestContext.currentOrganizationId();
+			await assertPlainReferencesNotForeign(manager, input, STOCK_COUNT_REFERENCES, tenantId);
+
 			const open = await manager.findOne(StockCount, {
 				where: {
 					warehouseId: input.warehouseId,
@@ -244,7 +249,13 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 	 */
 	public async close(id: ID): Promise<{ count: StockCount; movements: ID[] }> {
 		return await this.typeOrmStockCountRepository.manager.transaction(async (manager) => {
-			const count = await this.requireState(manager, id, COUNTABLE);
+			// The session is closed before its corrections are measured, so a second close that read it open waits for
+			// this one and is refused, rather than correcting the same difference again.
+			const count = await this.finish(manager, await this.requireState(manager, id, COUNTABLE), {
+				status: StockCountStatus.CLOSED,
+				closedAt: new Date(),
+				closedByUserId: RequestContext.currentUserId()
+			});
 			const lines = await manager.find(StockCountLine, { where: { stockCountId: id } });
 
 			const movements: ID[] = [];
@@ -293,11 +304,7 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 				movements.push(applied.movementId);
 			}
 
-			count.status = StockCountStatus.CLOSED;
-			count.closedAt = new Date();
-			count.closedByUserId = RequestContext.currentUserId();
-			const saved = await manager.save(StockCount, count);
-			return { count: saved, movements };
+			return { count, movements };
 		});
 	}
 
@@ -310,8 +317,7 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 				StockCountStatus.COUNTING,
 				StockCountStatus.REVIEW
 			]);
-			count.status = StockCountStatus.CANCELED;
-			return await manager.save(StockCount, count);
+			return await this.finish(manager, count, { status: StockCountStatus.CANCELED });
 		});
 	}
 
@@ -474,6 +480,32 @@ export class StockCountService extends InventoryCrudService<StockCount> {
 			);
 		}
 		return count;
+	}
+
+	/**
+	 * Closes or cancels a session only while it is still in the state it was read in, in one statement.
+	 *
+	 * @param manager The transaction the operation runs in.
+	 * @param count The session, as `requireState` read it.
+	 * @param finished The members it finishes with.
+	 * @returns The session, finished.
+	 */
+	private async finish(
+		manager: EntityManager,
+		count: StockCount,
+		finished: Pick<StockCount, 'status'> & Partial<Pick<StockCount, 'closedAt' | 'closedByUserId'>>
+	): Promise<StockCount> {
+		const written = await manager.update(StockCount, { id: count.id, status: count.status }, finished);
+
+		if (!written.affected) {
+			throw inventoryError(
+				InventoryErrorCode.COUNT_ALREADY_CLOSED,
+				'The count session was moved on by another operation. Read it again.',
+				{ details: { stockCountId: count.id } }
+			);
+		}
+
+		return Object.assign(count, finished);
 	}
 
 	/**

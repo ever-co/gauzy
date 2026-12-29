@@ -31,7 +31,8 @@ export class GithubHooksService {
 		const repositories = context.payload['repositories'] as IGithubRepository[];
 
 		try {
-			const installation_id = installation.id;
+			// Stored as text, which SQLite does not match with a number
+			const installation_id = String(installation.id);
 			// Retrieve the integration settings associated with the GitHub installation.
 			const settings = await this._commandBus.execute(
 				new IntegrationSettingGetManyCommand({

@@ -35,6 +35,12 @@ describe('inbound email HTML', () => {
 		expect(html).not.toMatch(/position|url\(/);
 	});
 
+	it('derives text from a long run of spaces in no time', () => {
+		const started = Date.now();
+		expect(textFromHtml(`<p>a${' '.repeat(200_000)}b \t </p>c`)).toMatch(/^a +b\nc$/);
+		expect(Date.now() - started).toBeLessThan(2000);
+	});
+
 	it('derives text from HTML and a one-line snippet', () => {
 		expect(textFromHtml('<p>Hello&nbsp;<b>Ada</b></p><p>Line &amp; two&#33;</p><style>x{}</style>')).toBe(
 			'Hello Ada\nLine & two!'

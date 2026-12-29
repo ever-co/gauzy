@@ -1,0 +1,75 @@
+<ngx-payroll-error [error]="error()"></ngx-payroll-error>
+<form novalidate data-test="details-form" (submit)="$event.preventDefault(); submit()">
+	<!-- What is typed while the details are being saved would be lost. -->
+	<fieldset class="fields" data-test="details-fields" [disabled]="busy()">
+		@for (day of days; track day.name) {
+			<div class="field">
+				<label [for]="'run-' + day.name">{{ day.label | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					type="date"
+					[id]="'run-' + day.name"
+					[attr.data-test]="day.name"
+					[attr.aria-invalid]="!!shownProblem(day.name)"
+					[value]="form()[day.name]"
+					(change)="setDay(day.name, $any($event.target).value)"
+				/>
+				@if (shownProblem(day.name); as problem) {
+					<p class="field-error" role="alert" [attr.data-test]="day.name + '-error'">
+						{{ problem | translate }}
+					</p>
+				}
+			</div>
+		}
+		<div class="field">
+			<label for="run-details-frequency">{{ 'PAYROLL.FIELDS.FREQUENCY' | translate }}</label>
+			<nb-select
+				id="run-details-frequency"
+				data-test="frequency"
+				[selected]="form().frequency"
+				(selectedChange)="set({ frequency: $event })"
+			>
+				@for (frequency of frequencies; track frequency) {
+					<nb-option [value]="frequency">{{ 'PAYROLL.FREQUENCY.' + frequency | translate }}</nb-option>
+				}
+			</nb-select>
+		</div>
+		<div class="field">
+			<label for="run-currency">{{ 'PAYROLL.FIELDS.CURRENCY' | translate }}</label>
+			<ngx-payroll-picker
+				inputId="run-currency"
+				data-test="currency"
+				[choices]="currencies()"
+				[value]="form().currency"
+				[fallback]="form().currency"
+				[invalid]="!!shownProblem('currency')"
+				(valueChange)="set({ currency: $event ?? '' })"
+			></ngx-payroll-picker>
+			@if (shownProblem('currency'); as problem) {
+				<p class="field-error" role="alert" data-test="currency-error">{{ problem | translate }}</p>
+			}
+		</div>
+		<div class="field wide">
+			<label for="run-notes">{{ 'PAYROLL.FIELDS.NOTES' | translate }}</label>
+			<textarea
+				nbInput
+				fullWidth
+				rows="2"
+				maxlength="500"
+				id="run-notes"
+				data-test="notes"
+				[value]="form().notes"
+				(input)="set({ notes: $any($event.target).value })"
+			></textarea>
+		</div>
+	</fieldset>
+	<div class="form-actions">
+		<button nbButton ghost type="button" data-test="details-dismiss" [disabled]="busy()" (click)="dismiss.emit()">
+			{{ 'PAYROLL.ACTIONS.DISMISS' | translate }}
+		</button>
+		<button nbButton status="primary" type="submit" data-test="details-save" [disabled]="busy()">
+			{{ (run() ? 'PAYROLL.ACTIONS.SAVE' : 'PAYROLL.ACTIONS.CREATE') | translate }}
+		</button>
+	</div>
+</form>

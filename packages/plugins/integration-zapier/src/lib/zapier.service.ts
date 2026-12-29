@@ -74,15 +74,20 @@ export class ZapierService {
 		return firstValueFrom(
 			this._httpService.get(url, { headers }).pipe(
 				catchError((error: AxiosError<any>) => {
-					if (!error.response) {
-						throw new HttpException({ message: error.message, error }, HttpStatus.INTERNAL_SERVER_ERROR);
-					}
-					const response: AxiosResponse<any> = error.response;
-					throw new HttpException({ message: error.message, error }, response.status);
+					throw this.toRefusal(error);
 				}),
 				map((response: AxiosResponse<T>) => response.data)
 			)
 		);
+	}
+
+	/**
+	 * The refusal of a Zapier API call, as the callers log and answer it: the client's error itself holds the request
+	 * that was sent, bearer token included.
+	 */
+	private toRefusal(error: AxiosError<any>): HttpException {
+		const status = error.response?.status ?? HttpStatus.INTERNAL_SERVER_ERROR;
+		return new HttpException({ message: error.message, error: error.message }, status);
 	}
 
 	/**
@@ -745,14 +750,7 @@ export class ZapierService {
 			return await firstValueFrom(
 				this._httpService.post<IZapierZap>(`${ZAPIER_API_URL}/v2/zaps`, input, { headers }).pipe(
 					catchError((error: AxiosError<any>) => {
-						if (!error.response) {
-							throw new HttpException(
-								{ message: error.message, error },
-								HttpStatus.INTERNAL_SERVER_ERROR
-							);
-						}
-						const response: AxiosResponse<any> = error.response;
-						throw new HttpException({ message: error.message, error }, response.status);
+						throw this.toRefusal(error);
 					}),
 					map((response: AxiosResponse<IZapierZap>) => response.data)
 				)
@@ -799,14 +797,7 @@ export class ZapierService {
 					})
 					.pipe(
 						catchError((error: AxiosError<any>) => {
-							if (!error.response) {
-								throw new HttpException(
-									{ message: error.message, error },
-									HttpStatus.INTERNAL_SERVER_ERROR
-								);
-							}
-							const response: AxiosResponse<any> = error.response;
-							throw new HttpException({ message: error.message, error }, response.status);
+							throw this.toRefusal(error);
 						}),
 						map(
 							(response: AxiosResponse<{ zap_templates: IZapierZapTemplate[] }>) =>
@@ -1593,10 +1584,10 @@ export class ZapierService {
 	 * tenant-aware lookup alone would let a member of one organization act on another organization's integration.
 	 *
 	 * @param integrationId - The ID of the integration.
-	 * @throws NotFoundException - If the tenant has no Zapier integration with that ID (a malformed ID included).
+	 * @throws NotFoundException - If the tenant has no Zapier integration with that ID (a missing or malformed ID included).
 	 * @throws ForbiddenException - If the caller is not a member of the integration's organization.
 	 */
-	async findIntegrationForCurrentUser(integrationId: ID): Promise<IIntegrationTenant> {
+	async findIntegrationForCurrentUser(integrationId: ID | undefined): Promise<IIntegrationTenant> {
 		let integration: IIntegrationTenant | null = null;
 		// A malformed ID is a missing integration, not a lookup failure: PostgreSQL rejects it as a uuid
 		if (isUUID(integrationId)) {

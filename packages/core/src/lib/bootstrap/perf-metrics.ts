@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createSensitiveParameterMatcher, redactRequestUrl } from '../logger/http-request-logger/redact-request-url';
 
 /**
  * Opt-in request performance instrumentation.
@@ -159,6 +160,9 @@ function round(value: number): number {
 	return Math.round(value * 10) / 10;
 }
 
+/** The parts of an Express request read here; `params` are the route parameters, once a route matched. */
+type MeasuredRequest = IncomingMessage & { originalUrl?: string; params?: Record<string, unknown> };
+
 /**
  * The Express middleware that opens a measuring scope for each request. Register it FIRST, so that the time of
  * every other middleware (session store, body parsing, authentication) is inside `total`.
@@ -167,8 +171,9 @@ export function createPerfMetricsMiddleware(options: { logger?: { warn: (message
 	const serverTiming = flag('API_SERVER_TIMING');
 	const slowMs = ms('API_SLOW_REQUEST_LOG_MS');
 	const logger = options.logger ?? console;
+	const isSensitive = createSensitiveParameterMatcher();
 
-	return function perfMetricsMiddleware(req: IncomingMessage & { originalUrl?: string }, res: ServerResponse, next: () => void) {
+	return function perfMetricsMiddleware(req: MeasuredRequest, res: ServerResponse, next: () => void) {
 		const store: RequestPerfStore = { queries: 0, queryMs: 0, poolWaits: 0, poolWaitMs: 0 };
 		const started = performance.now();
 
@@ -190,8 +195,10 @@ export function createPerfMetricsMiddleware(options: { logger?: { warn: (message
 			res.once('finish', () => {
 				const total = performance.now() - started;
 				if (total >= slowMs) {
+					const [path] = (req.originalUrl ?? req.url ?? '').split('?');
+					const address = redactRequestUrl(path, { isSensitive, params: req.params });
 					logger.warn(
-						`Slow request ${req.method} ${(req.originalUrl ?? req.url ?? '').split('?')[0]} ${res.statusCode} ` +
+						`Slow request ${req.method} ${address} ${res.statusCode} ` +
 							`${round(total)}ms (db ${round(store.queryMs)}ms in ${store.queries} queries, ` +
 							`pool wait ${round(store.poolWaitMs)}ms)`
 					);

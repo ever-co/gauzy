@@ -23,10 +23,12 @@ import { SecurityEvents, SecurityLogger } from '../common/security-logger';
 import { AuthorizationMiddleware, AuthorizedRequest } from '../common/authorization-middleware';
 import { runWithAuthKey } from '../common/auth-context';
 import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
-import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant } from '../tools/tool-group-grants';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, runWithToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { isLocalCaller } from '../common/local-caller';
+import { clientAddress, plainAddress, trustProxySetting } from '../common/trust-proxy';
 import { authManager } from '../common/auth-manager';
+import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
 const logger = new Logger('HttpTransport');
 
@@ -158,16 +160,17 @@ export class HttpTransport {
 		this.app.disable('x-powered-by');
 
 		// Configure trust proxy to honor X-Forwarded-For headers from trusted proxies
-		if (this.transportConfig.trustedProxies && this.transportConfig.trustedProxies.length > 0) {
-			const normalizedProxies = this.transportConfig.trustedProxies.map((p) => p.trim()).filter(Boolean);
-			this.app.set('trust proxy', normalizedProxies);
-			logger.log(`Trust proxy enabled for: ${normalizedProxies.join(', ')}`);
-		} else if (process.env.NODE_ENV === 'production') {
+		const trustedProxies = this.transportConfig.trustedProxies ?? [];
+		const trustProxy = trustProxySetting(trustedProxies);
+		if (trustProxy !== undefined) {
+			this.app.set('trust proxy', trustProxy);
+			logger.log(`Trust proxy: ${trustProxy}`);
+		}
+		if (trustProxy !== undefined && trustedProxies.length === 0) {
 			this.securityLogger.warn(
-				'⚠️  Trusted proxies not configured in production. Trusting all proxies may allow IP spoofing.'
+				'MCP_TRUSTED_PROXIES is not set: one proxy is trusted. Behind more than one, set it to their number, ' +
+					'or all clients share one rate limit.'
 			);
-			this.app.set('trust proxy', true);
-			logger.log('Trust proxy enabled for all proxies (production mode)');
 		}
 
 		// CORS configuration
@@ -203,7 +206,7 @@ export class HttpTransport {
 						process.env.NODE_ENV === 'production' ? 1024 * 1024 : 10 * 1024 * 1024
 					);
 					if (!validation.valid) {
-						const clientIP = this.normalizeIP(req.socket?.remoteAddress || 'unknown');
+						const clientIP = plainAddress(req.socket?.remoteAddress);
 						if (validation.error === 'Request too large') {
 							SecurityLogger.logSecurityEvent(SecurityEvents.LARGE_REQUEST, 'medium', {
 								size: buf.length,
@@ -282,7 +285,7 @@ export class HttpTransport {
 		// Request logging
 		this.app.use((req, res, next) => {
 			logger.debug(
-				`${req.method} ${req.path} from ${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`
+				`${req.method} ${req.path} from ${clientAddress(req)}`
 			);
 			next();
 		});
@@ -357,15 +360,13 @@ export class HttpTransport {
 				'/health',
 				'/sse/session*', // retains exclusion for immediate session routes
 				'/sse/session/**' // adds exclusion for any deeper subpaths
-			],
-			trustedProxies: this.transportConfig.trustedProxies || []
+			]
 		});
 
 		// Rate limiting middleware
 		const rateLimitMiddleware = sessionMiddleware.createRateLimitMiddleware({
 			windowMs: 15 * 60 * 1000, // 15 minutes
 			max: 100, // 100 requests per windowMs per session/IP
-			trustedProxies: this.transportConfig.trustedProxies || []
 		});
 
 		// Apply middleware to MCP routes
@@ -430,9 +431,10 @@ export class HttpTransport {
 			optional: false,
 			isLocalCaller: (req) => this.callerIsLocal(req)
 		});
+		const protection = authMiddleware ? [authMiddleware, this.refuseSessionOfAnother] : [];
 
 		// MCP Protocol endpoint - POST for requests (protected)
-		this.app.post('/sse', ...(authMiddleware ? [authMiddleware] : []), async (req: AuthorizedRequest, res) => {
+		this.app.post('/sse', ...protection, async (req: AuthorizedRequest, res) => {
 			try {
 				await this.handleMcpRequest(req, res);
 			} catch (error) {
@@ -445,7 +447,7 @@ export class HttpTransport {
 		});
 
 		// Server-Sent Events endpoint for streaming (protected)
-		this.app.get('/sse/events', ...(authMiddleware ? [authMiddleware] : []), (req: AuthorizedRequest, res) => {
+		this.app.get('/sse/events', ...protection, (req: AuthorizedRequest, res) => {
 			try {
 				this.handleMcpEventStream(req, res);
 			} catch (error) {
@@ -459,11 +461,27 @@ export class HttpTransport {
 
 		// Session management endpoints
 		if (this.transportConfig.session.enabled) {
-			this.setupSessionRoutes();
+			this.setupSessionRoutes(protection);
 		}
 	}
 
-	private setupSessionRoutes() {
+	private readonly refuseSessionOfAnother = (
+		req: AuthorizedRequest,
+		res: express.Response,
+		next: express.NextFunction
+	): void => {
+		const { sessionId, tokenInfo } = req;
+		if (sessionId && tokenInfo && !sessionManager.admitsTokenOf(sessionId, tokenInfo)) {
+			res.status(403).json({
+				error: 'Forbidden',
+				message: 'This session belongs to another account. Create a new session.'
+			});
+			return;
+		}
+		next();
+	};
+
+	private setupSessionRoutes(protection: express.RequestHandler[]) {
 		// Rate limiting for session endpoints
 		const DEFAULT_SESSION_RATE_LIMIT = 50;
 		const maxRequests = Math.max(
@@ -483,7 +501,7 @@ export class HttpTransport {
 			skip: (req) => {
 				// Skip rate limiting for localhost in development
 				if (process.env.NODE_ENV !== 'production') {
-					const ip = this.normalizeIP(req.ip || req.socket?.remoteAddress || '');
+					const ip = clientAddress(req);
 					return ip === '127.0.0.1' || ip === '::1';
 				}
 				return false;
@@ -511,7 +529,8 @@ export class HttpTransport {
 					userEmail,
 					organizationId,
 					tenantId,
-					ipAddress: this.getClientIP(req),
+					// Compared when the session is read back: a client may change networks, its proxy does not
+					ipAddress: plainAddress(req.socket.remoteAddress),
 					userAgent: req.get('User-Agent'),
 					loginSource: 'http',
 					// Only a caller on this machine gets a session for the GAUZY_AUTO_LOGIN account
@@ -546,10 +565,7 @@ export class HttpTransport {
 				}
 
 				logger.log(
-					`Session created: ${sessionIdForLog(session.id)} for user ${session.userId} from ${this.getClientIP(
-						req,
-						this.transportConfig.trustedProxies || []
-					)}`
+					`Session created: ${sessionIdForLog(session.id)} for user ${session.userId} from ${clientAddress(req)}`
 				);
 
 				res.json({
@@ -626,10 +642,7 @@ export class HttpTransport {
 						}
 					}
 					logger.log(
-						`Session deleted: ${sessionIdForLog(sessionId)} by user ${requesterUserId} from ${this.getClientIP(
-							req,
-							this.transportConfig.trustedProxies || []
-						)}`
+						`Session deleted: ${sessionIdForLog(sessionId)} by user ${requesterUserId} from ${clientAddress(req)}`
 					);
 					res.status(204).send();
 				} else {
@@ -663,7 +676,7 @@ export class HttpTransport {
 					}
 					const validation = await sessionManager.validateSession(
 						sessionId,
-						this.getClientIP(req),
+						plainAddress(req.socket.remoteAddress),
 						req.get('User-Agent')
 					);
 
@@ -711,7 +724,7 @@ export class HttpTransport {
 		);
 
 		// Session stats endpoint
-		this.app.get('/sse/sessions/stats', sessionRateLimit, (req, res) => {
+		this.app.get('/sse/sessions/stats', sessionRateLimit, ...protection, (req, res) => {
 			try {
 				const stats = sessionManager.getStats();
 				const metrics = sessionManager.getMetrics();
@@ -914,7 +927,8 @@ export class HttpTransport {
 							serverInfo: {
 								name: 'gauzy-mcp-server',
 								version: '0.1.0'
-							}
+							},
+							instructions: SERVER_INSTRUCTIONS
 						}
 					});
 					break;
@@ -956,8 +970,10 @@ export class HttpTransport {
 						const grant = requestToolGroupGrant(validatedTokenScopes(tokenInfo), userContext?.sessionId);
 						refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 						const scopes = requestScopes(tokenInfo?.valid ? tokenInfo.scopes : undefined, userContext?.sessionId);
-						result = await runWithCollaborationScopes(scopes, () =>
-							this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+						result = await runWithToolGroupGrant(grant, () =>
+							runWithCollaborationScopes(scopes, () =>
+								this.callTool(params as Record<string, unknown>, authKey, callerIsLocal, signal)
+							)
 						);
 					} finally {
 						if (callerKey === undefined) {
@@ -1021,7 +1037,7 @@ export class HttpTransport {
 		if (tokenInfo?.subject) {
 			return `oauth:${tokenInfo.subject}:${tokenInfo.clientId ?? ''}`;
 		}
-		return `address:${this.getClientIP(req, this.transportConfig.trustedProxies || [])}`;
+		return `address:${clientAddress(req)}`;
 	}
 
 	/** The key of a call among the calls in progress: the id 1 and the id "1" are two requests */
@@ -1225,51 +1241,6 @@ export class HttpTransport {
 	 */
 	private callerIsLocal(req: express.Request): boolean {
 		return isLocalCaller(req.socket?.remoteAddress, req.headers, this.transportConfig.trustedProxies || []);
-	}
-
-	/**
-	 * Normalize IP address by stripping IPv4-mapped IPv6 prefix
-	 * Converts "::ffff:127.0.0.1" to "127.0.0.1"
-	 * @param ip - The IP address to normalize
-	 * @returns Normalized IP address
-	 */
-	private normalizeIP(ip: string): string {
-		if (!ip) {
-			return ip;
-		}
-		// Strip IPv4-mapped IPv6 prefix
-		if (ip.startsWith('::ffff:')) {
-			return ip.substring(7);
-		}
-		return ip;
-	}
-
-	private getClientIP(req: express.Request, trustedProxies: string[] = []): string {
-		// If no trusted proxies configured, use socket address
-		if (trustedProxies.length === 0) {
-			return this.normalizeIP(req.socket.remoteAddress || 'unknown');
-		}
-
-		// Only trust headers if request comes from a trusted proxy
-		const remoteAddress = this.normalizeIP(req.socket.remoteAddress || '');
-		const normalizedProxies = trustedProxies.map((proxy) => this.normalizeIP(proxy));
-
-		if (!normalizedProxies.includes(remoteAddress)) {
-			return remoteAddress;
-		}
-
-		const forwarded = req.get('X-Forwarded-For');
-		const realIP = req.get('X-Real-IP');
-
-		if (forwarded) {
-			return this.normalizeIP(forwarded.split(',')[0].trim());
-		}
-
-		if (realIP) {
-			return this.normalizeIP(realIP.trim());
-		}
-
-		return this.normalizeIP(req.socket.remoteAddress || 'unknown');
 	}
 
 	async start(): Promise<void> {

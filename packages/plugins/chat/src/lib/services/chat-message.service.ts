@@ -38,7 +38,7 @@ import { chatFileOf, chatSqlDialectOf, ChatSqlDialect, IChatFileDocument, IChatF
 import { mentionedEmployees, parseMentions } from '../chat-mentions';
 import { taskDescriptionOf, taskMentionsIn, taskTitleOf } from '../chat-task-references';
 import { taskTeamsOf } from '../chat-task-team';
-import { CHAT_MAX_PAGE_SIZE, CHAT_PAGE_SIZE, CHAT_READ_RESTORE_TTL_MS } from '../chat.constants';
+import { CHAT_MAX_PAGE_SIZE, CHAT_MAX_REACTIONS_PER_PERSON, CHAT_PAGE_SIZE, CHAT_READ_RESTORE_TTL_MS } from '../chat.constants';
 import { ChatConversation } from '../entities/chat-conversation.entity';
 import { ChatMember } from '../entities/chat-member.entity';
 import { ChatMessage } from '../entities/chat-message.entity';
@@ -71,11 +71,16 @@ export function encodeSnapshot(snapshot: ReadSnapshot): string {
 	return Buffer.from(JSON.stringify(snapshot), 'utf8').toString('base64url');
 }
 
+/** The handle comes back from the caller: a row repeated in it would be written, and announced, each time. */
+function onePerId<Row extends { id: ID }>(rows: Row[]): Row[] {
+	return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
 export function decodeSnapshot(handle: string): ReadSnapshot | null {
 	try {
 		const parsed = JSON.parse(Buffer.from(String(handle ?? ''), 'base64url').toString('utf8')) as ReadSnapshot;
 		if (parsed?.v !== 1 || !parsed.userId || !parsed.tenantId || !Array.isArray(parsed.rows) || !Array.isArray(parsed.follows)) return null;
-		return parsed;
+		return { ...parsed, rows: onePerId(parsed.rows), follows: onePerId(parsed.follows) };
 	} catch {
 		return null;
 	}
@@ -637,6 +642,11 @@ export class ChatMessageService {
 			const repository = manager.getRepository(Reaction);
 			const existing = await repository.findOne({ where });
 			if (add && !existing) {
+				const { emoji: _emoji, ...onMessage } = where;
+				const ownReactions = await repository.count({ where: onMessage });
+				if (ownReactions >= CHAT_MAX_REACTIONS_PER_PERSON) {
+					throw new BadRequestException('Remove one of your reactions to this message first.');
+				}
 				await repository.save(
 					repository.create({ ...where, actorType: ActorTypeEnum.User, organizationId: message.organizationId ?? caller.organizationId ?? undefined } as never)
 				);

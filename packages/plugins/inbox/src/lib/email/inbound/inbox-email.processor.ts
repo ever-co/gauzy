@@ -236,6 +236,10 @@ export class InboxEmailProcessor implements IInboxEmailProcessor, OnApplicationB
 		const attempt = (row.attemptCount ?? 0) + 1;
 
 		try {
+			// A stale message stopped its worker before the catch below could count the attempt: it gets no more of them.
+			if (stale && attempt > MAX_PROCESS_ATTEMPTS) {
+				throw new Error(`The message was left half processed ${MAX_PROCESS_ATTEMPTS} times.`);
+			}
 			const mailbox = await this.dataSource.getRepository(InboxMailbox).findOne({ where: { id: row.mailboxId } });
 			if (!mailbox) throw new Error('The mailbox of the message no longer exists.');
 			const message = await this.load(row);

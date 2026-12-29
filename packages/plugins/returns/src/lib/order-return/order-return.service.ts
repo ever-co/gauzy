@@ -42,6 +42,7 @@ import {
 	RequestContext,
 	SequenceService,
 	Warehouse,
+	assertPlainReferencesNotForeign,
 	commitVersionedUpdate
 } from '@gauzy/core';
 import { OrderReturnLine } from '../order-return-line/order-return-line.entity';
@@ -54,6 +55,7 @@ import { OrderReturn } from './order-return.entity';
 import { MikroOrmOrderReturnRepository } from './repository/mikro-orm-order-return.repository';
 import { TypeOrmOrderReturnRepository } from './repository/type-orm-order-return.repository';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_RETURN_REFERENCES } from '../returns.references';
 
 /** The series key returns are numbered from. */
 const RETURN_NUMBER_KEY = 'RETURN';
@@ -255,6 +257,7 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 	 *
 	 * @param entity The return to create, with its requested lines.
 	 * @returns The created return, with its lines.
+	 * @throws ForbiddenException when the shipping option belongs to another tenant.
 	 */
 	public async create(
 		entity: Partial<OrderReturn> & { lines?: Array<{ orderLineId: ID; quantity: number | string }> }
@@ -277,6 +280,12 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 
 		// Validate the request against what was fulfilled before writing anything.
 		await this.lineService.assertReturnable(header.orderId, lines);
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderReturnRepository.manager,
+			header,
+			ORDER_RETURN_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 
@@ -338,7 +347,8 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 				note: note ?? orderReturn.note
 			},
 			expectation,
-			{ name: RETURN_EVENTS.APPROVED }
+			{ name: RETURN_EVENTS.APPROVED },
+			{ precondition: { status: orderReturn.status } }
 		);
 
 		return await this.findOneScoped(id);
@@ -1204,6 +1214,11 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 			return orderReturn;
 		}
 
+		const decidedFrom = orderReturn.status;
+		// What is outstanding is recorded from this reading of the return, so a receipt that lands meanwhile and
+		// leaves the status where it was refuses the closure too.
+		const readAt = expectation.wildcard ? asRead(orderReturn) : expectation;
+
 		this.assertStatus(
 			orderReturn,
 			[OrderReturnStatus.RECEIVED, OrderReturnStatus.PARTIALLY_RECEIVED],
@@ -1248,7 +1263,7 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 					  }
 					: {})
 			},
-			expectation,
+			readAt,
 			{
 				name: RETURN_EVENTS.CLOSED,
 				data: {
@@ -1257,7 +1272,8 @@ export class OrderReturnService extends ReturnsCrudService<OrderReturn> {
 						? sumQuantities(shortfalls.map((entry) => entry.outstanding))
 						: '0'
 				}
-			}
+			},
+			{ precondition: { status: decidedFrom } }
 		);
 
 		return await this.findOneScoped(id);

@@ -12,17 +12,19 @@ import {
 	Put,
 	UsePipes
 } from '@nestjs/common';
-import { DeepPartial } from 'typeorm';
+import { DeepPartial, FindOptionsWhere } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IContact, IPagination, ID, PermissionsEnum } from '@gauzy/contracts';
-import { CrudController } from './../core/crud';
+import { BaseQueryDTO, CrudController } from './../core/crud';
 import { ParseJsonPipe, AbstractValidationPipe, UUIDValidationPipe } from './../shared/pipes';
 import { TenantPermissionGuard, PermissionGuard } from './../shared/guards';
 import { Contact } from './contact.entity';
 
 import { ContactService } from './contact.service';
+import { CONTACT_READ_PERMISSIONS } from './contact-read-access';
 import { Permissions } from '../shared/decorators';
+import { withoutContactCrmFields } from '../shared/crm-fields';
 import { TenantOrganizationBaseDTO } from '../core/dto';
 @ApiTags('Contact')
 @UseGuards(TenantPermissionGuard)
@@ -30,6 +32,40 @@ import { TenantOrganizationBaseDTO } from '../core/dto';
 export class ContactController extends CrudController<Contact> {
 	constructor(private readonly contactService: ContactService) {
 		super(contactService);
+	}
+
+	/**
+	 * How many contacts the caller may read.
+	 *
+	 * The four reads override the inherited routes to attach a permission, which the base declares none of. A contact
+	 * is the address of an employee, a candidate or a client, so `ContactService` then keeps each caller to the
+	 * contacts of the records they may read, and to their own. The GraphQL fields that mirror them do the same.
+	 *
+	 * @param options The conditions of the count.
+	 * @returns The count.
+	 */
+	@ApiOperation({ summary: 'Count the contacts the caller may read' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Count retrieved successfully' })
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
+	@Get('count')
+	override async getCount(@Query() options?: FindOptionsWhere<Contact>): Promise<number> {
+		return await this.contactService.countBy(options);
+	}
+
+	/**
+	 * A page of the contacts the caller may read.
+	 *
+	 * @param filter The page and its conditions.
+	 * @returns The page, and how many contacts match.
+	 */
+	@ApiOperation({ summary: 'Get a page of the contacts the caller may read' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Records retrieved successfully' })
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
+	@Get('pagination')
+	override async pagination(@Query() filter?: BaseQueryDTO<Contact>): Promise<IPagination<Contact> | undefined> {
+		return await super.pagination(filter);
 	}
 
 	@ApiOperation({
@@ -44,10 +80,28 @@ export class ContactController extends CrudController<Contact> {
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
 	})
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
 	@Get()
 	async findAll(@Query('data', ParseJsonPipe) data: any): Promise<IPagination<IContact>> {
 		const { relations, findInput } = data;
 		return this.contactService.findAll({ where: findInput, relations });
+	}
+
+	/**
+	 * One contact, when the caller may read it.
+	 *
+	 * @param id The contact to read.
+	 * @returns The contact.
+	 */
+	@ApiOperation({ summary: 'Find a contact by ID' })
+	@ApiResponse({ status: HttpStatus.OK, description: 'Record found', type: Contact })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Record not found' })
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
+	@Get(':id')
+	override async findById(@Param('id', UUIDValidationPipe) id: ID): Promise<Contact> {
+		return await this.contactService.findReadableById(id);
 	}
 
 	/**
@@ -71,7 +125,7 @@ export class ContactController extends CrudController<Contact> {
 	@Permissions(PermissionsEnum.ORG_CONTACT_EDIT)
 	@Post()
 	async create(@Body() entity: DeepPartial<Contact>, ...options: any[]): Promise<Contact> {
-		return await super.create(entity, ...options);
+		return await super.create(withoutContactCrmFields(entity), ...options);
 	}
 
 	/**
@@ -98,7 +152,7 @@ export class ContactController extends CrudController<Contact> {
 		@Body() entity: QueryDeepPartialEntity<Contact>,
 		...options: any[]
 	): Promise<any> {
-		return await super.update(id, entity, ...options);
+		return await super.update(id, withoutContactCrmFields(entity), ...options);
 	}
 
 	/**

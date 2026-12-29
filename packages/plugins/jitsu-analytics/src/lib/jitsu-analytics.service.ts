@@ -3,6 +3,7 @@ import { AnalyticsInterface, JitsuOptions } from '@jitsu/js';
 import { RequestContext } from '@gauzy/core';
 import { JITSU_MODULE_PROVIDER_CONFIG } from './jitsu.types';
 import { createJitsu } from './jitsu-helper';
+import { allowsPrivateJitsuHosts, tenantHostAgent } from './tenant-host-agent';
 
 @Injectable()
 export class JitsuAnalyticsService {
@@ -36,9 +37,11 @@ export class JitsuAnalyticsService {
 		let host = this.config.host;
 		let writeKey = this.config.writeKey;
 		let debug = this.config.debug;
+		let hasTenantHost = false;
 
 		try {
-			const settings = RequestContext.currentRequest()?.['resolvedSettings'];
+			const request = RequestContext.currentRequest();
+			const settings = request?.['resolvedSettings'];
 			if (settings) {
 				// Check if disabled
 				if (settings.jitsuEnabled !== undefined) {
@@ -46,7 +49,10 @@ export class JitsuAnalyticsService {
 					if (!enabled) return null;
 				}
 				// Override with tenant settings
-				if (settings.jitsuHost) host = settings.jitsuHost;
+				if (settings.jitsuHost) {
+					host = settings.jitsuHost;
+					hasTenantHost = !!request['tenantSettings']?.jitsuHost && host !== this.config.host;
+				}
 				if (settings.jitsuWriteKey) writeKey = settings.jitsuWriteKey;
 				if (settings.jitsuDebug !== undefined) {
 					debug = settings.jitsuDebug === 'true' || settings.jitsuDebug === true;
@@ -65,10 +71,11 @@ export class JitsuAnalyticsService {
 		}
 
 		// Get or create cached client for tenant config (include debug in cache key)
-		const cacheKey = `${host}:${writeKey}:${debug}`;
+		const isGuarded = hasTenantHost && !allowsPrivateJitsuHosts();
+		const cacheKey = `${host}:${writeKey}:${debug}:${isGuarded}`;
 		let client = this.clientCache.get(cacheKey);
 		if (!client) {
-			client = createJitsu({ ...this.config, host, writeKey, debug });
+			client = createJitsu({ ...this.config, host, writeKey, debug }, isGuarded ? tenantHostAgent : undefined);
 			this.clientCache.set(cacheKey, client);
 		}
 		return client;

@@ -39,6 +39,13 @@ describe('mailbox addresses', () => {
 		expect(normalizeSubject(undefined)).toBe('');
 	});
 
+	it('reads a subject of any length in no time', () => {
+		const started = Date.now();
+		expect(normalizeSubject(`Re${' '.repeat(200_000)}x`)).toBe('re');
+		expect(normalizeSubject(`Re: ${'long '.repeat(1000)}`)).toHaveLength(300);
+		expect(Date.now() - started).toBeLessThan(1000);
+	});
+
 	it('applies a sender allowlist of addresses and domains (with subdomains)', () => {
 		expect(isSenderAllowed([], 'anyone@x.test')).toBe(true);
 		expect(isSenderAllowed(['boss@acme.test'], 'Boss <BOSS@acme.test>')).toBe(true);

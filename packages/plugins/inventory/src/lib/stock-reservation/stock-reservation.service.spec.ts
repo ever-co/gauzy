@@ -72,6 +72,8 @@ jest.mock('@gauzy/core', () => {
 		quoteIdentifier: (identifier: string) => `"${identifier}"`,
 		prepareSQLQuery: (query: string) => query,
 		TenantAwareCrudService,
+		// Whose document a hold names is pinned in stock-reservation-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -504,14 +506,15 @@ function datastore(tables: Record<string, Row[]>, options: { contention?: IConte
 			),
 		count: async (entity: unknown, options: any = {}) =>
 			rows(entity).filter((row) => matches(row, options.where)).length,
-		update: async (entity: unknown, id: unknown, patch: Row) => {
-			const row = rows(entity).find((candidate) => same(candidate.id, id));
+		update: async (entity: unknown, criteria: unknown, patch: Row) => {
+			const where = typeof criteria === 'object' ? criteria : { id: criteria };
+			const matching = rows(entity).filter((candidate) => matches(candidate, where));
 
-			if (row) {
+			for (const row of matching) {
 				Object.assign(row, patch);
 			}
 
-			return { affected: row ? 1 : 0 };
+			return { affected: matching.length };
 		},
 		delete: async (entity: unknown, criteria: unknown) => {
 			const ids = Array.isArray(criteria) ? criteria : [criteria];
@@ -606,6 +609,35 @@ function datastore(tables: Record<string, Row[]>, options: { contention?: IConte
 		level: () => tables.warehouse_product_variant[0],
 		ledger: () => tables.stock_movement,
 		reservations: () => tables.stock_reservation
+	};
+}
+
+/**
+ * Lets another call release one hold after this one read it and before its first write lands.
+ *
+ * @param store The fixture's datastore.
+ * @param id The hold the other call releases.
+ */
+function releaseBeforeNextWrite(store: Row, id: string): void {
+	const { manager, reservationRepository } = store;
+	const { save, update } = manager;
+	const { find } = reservationRepository;
+	const release = () => {
+		const row = store.reservations().find((candidate: Row) => candidate.id === id);
+
+		Object.assign(row, { status: StockReservationStatus.RELEASED, releasedAt: AT });
+	};
+
+	reservationRepository.find = async (options: Row) => (await find(options)).map((row: Row) => ({ ...row }));
+	manager.save = async (...args: unknown[]) => {
+		release();
+
+		return save(...args);
+	};
+	manager.update = async (...args: unknown[]) => {
+		release();
+
+		return update(...args);
 	};
 }
 
@@ -1017,6 +1049,29 @@ describe('StockReservationService — releasing, expiring and re-pointing (INV-0
 		expect(fixture.store.level()).toMatchObject({ reservedQuantity: 0 });
 	});
 
+	it.each(['release', 'consume'] as const)(
+		'refuses to %s a hold another closer took between the read and the write, and moves nothing for it',
+		async (verb) => {
+			const fixture = reservationFixture({ quantity: 10 });
+			const reservation = await fixture.service.reserve(hold({ quantity: 3 }) as never);
+			const manager = fixture.service.typeOrmStockReservationRepository.manager as any;
+			const read = manager.findOne;
+
+			jest.spyOn(manager, 'findOne').mockImplementationOnce(async (...args: unknown[]) => {
+				const asRead = { ...(await read(...args)) };
+
+				(await read(...args)).status = StockReservationStatus.RELEASED;
+
+				return asRead;
+			});
+
+			await expect(fixture.service[verb](reservation.id)).rejects.toMatchObject({
+				response: { code: 'RESERVATION_ALREADY_CLOSED', details: { reservationId: reservation.id } }
+			});
+			expect(fixture.store.ledger()).toHaveLength(1);
+		}
+	);
+
 	it('consumes a hold: the units leave and the hold closes with them, in one movement', async () => {
 		// A consumption is not a release. A release gives the reserved quantity back and leaves the on-hand
 		// quantity where it was; a consumption removes both in one movement, because writing it as a release
@@ -1373,6 +1428,40 @@ describe('StockReservationService — releasing, expiring and re-pointing (INV-0
 			[CART, StockReservationStatus.RELEASED],
 			[ORDER, StockReservationStatus.ACTIVE]
 		]);
+	});
+
+	it('leaves a hold closed by another call closed when the holds are re-pointed', async () => {
+		const fixture = reservationFixture({ quantity: 10 });
+		const released = await fixture.service.reserve(hold({ quantity: 1, lineId: 'cart-line-1' }) as never);
+		await fixture.service.reserve(hold({ quantity: 2, lineId: 'cart-line-2' }) as never);
+		releaseBeforeNextWrite(fixture.store, released.id);
+
+		const moved = await fixture.service.reassign(
+			{ referenceType: StockReservationReferenceType.CART, referenceId: CART },
+			{ referenceType: StockReservationReferenceType.ORDER, referenceId: ORDER }
+		);
+
+		expect(moved).toBe(1);
+		expect(fixture.store.reservations().map((row) => [row.referenceId, row.status])).toEqual([
+			[CART, StockReservationStatus.RELEASED],
+			[ORDER, StockReservationStatus.ACTIVE]
+		]);
+	});
+
+	it('leaves a hold closed by another call closed when the expiry is pushed', async () => {
+		const fixture = reservationFixture({ quantity: 10 });
+		const released = await fixture.service.reserve(hold({ quantity: 1 }) as never);
+		await fixture.service.reserve(hold({ quantity: 2 }) as never);
+		const expiry = new Date(AT.getTime() + 60 * MINUTE);
+		releaseBeforeNextWrite(fixture.store, released.id);
+
+		const extended = await fixture.service.extend(StockReservationReferenceType.CART, CART, expiry);
+
+		expect(extended).toBe(1);
+		const [closed, active] = fixture.store.reservations();
+		expect(closed.status).toBe(StockReservationStatus.RELEASED);
+		expect(closed.expiresAt).not.toEqual(expiry);
+		expect(active).toMatchObject({ status: StockReservationStatus.ACTIVE, expiresAt: expiry });
 	});
 
 	it('pushes the expiry of the active holds of one document only', async () => {

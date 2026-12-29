@@ -4,6 +4,7 @@ import { ClsService } from 'nestjs-cls';
 import { In } from 'typeorm';
 import { ActorTypeEnum, ContactType, IHubstaffRunIssue, IntegrationEntity } from '@gauzy/contracts';
 import {
+	EmployeeCreateCommand,
 	IntegrationMap,
 	IntegrationMapSyncEntityCommand,
 	IntegrationMapSyncTimeLogCommand,
@@ -2040,6 +2041,16 @@ describe('HubstaffService.syncClients — new clients linked to the contacts tha
 		expect(clients.map(({ id }) => linkOf(id))).toEqual(['contact-new-1', 'contact-new-2', 'contact-new-3']);
 	});
 
+	it('creates a contact for a client with a blank name, which no contact of a blank name takes', async () => {
+		const { sync, created, issues, linkOf } = build({ contacts: [{ id: 'contact-blank', name: ' \t ' }] });
+
+		await sync([client('c-1', '   ')], HubstaffClientLinking.BY_NAME);
+
+		expect(linkOf('c-1')).toBe('contact-new-1');
+		expect(created).toEqual(['   ']);
+		expect(issues).toEqual([]);
+	});
+
 	it('links a contact to one client: a second new client of the same name gets a contact of its own', async () => {
 		const { sync, created, linkOf } = build({ contacts: [{ id: 'contact-north', name: 'North' }] });
 
@@ -2088,6 +2099,49 @@ describe('HubstaffService.syncClients — new clients linked to the contacts tha
 		expect(issues).toEqual([
 			{ entity: IntegrationEntity.CLIENT, sourceId: 'c-2', reason: HubstaffClientIssue.LINKING_NOT_CONFIRMED }
 		]);
+	});
+});
+
+describe('HubstaffService.syncEmployee: the account of an imported person', () => {
+	it('gets a password of its own, never the published default', async () => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
+		const execute = jest.fn().mockResolvedValue({ id: 'employee-1' });
+		const missing = { findOneByOptions: jest.fn().mockRejectedValue(new NotFoundException()) };
+		const found = { findOneByOptions: jest.fn().mockResolvedValue({ id: 'found' }) };
+		const service = new HubstaffService(
+			{} as never,
+			{ execute } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			found as never,
+			found as never,
+			missing as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never
+		);
+		const importPerson = (email: string) =>
+			service.syncEmployee({
+				integrationId: 'integration-1',
+				organizationId: 'org-1',
+				user: { id: 1, email, name: 'Ada Example', status: 'active' }
+			});
+
+		await importPerson('ada@example.com');
+		await importPerson('bob@example.com');
+
+		const passwords = execute.mock.calls
+			.map(([command]) => command)
+			.filter((command) => command instanceof EmployeeCreateCommand)
+			.map((command) => command.input.password);
+		expect(passwords).toHaveLength(2);
+		expect(passwords).not.toContain('123456');
+		expect(passwords[0]).not.toBe(passwords[1]);
+		jest.restoreAllMocks();
 	});
 });
 

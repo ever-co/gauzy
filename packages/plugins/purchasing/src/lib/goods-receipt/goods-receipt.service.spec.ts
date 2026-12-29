@@ -86,6 +86,8 @@ jest.mock('@gauzy/core', () => {
 		// driver answered, so the reader is the real one rather than a second copy of it.
 		readAffectedRows: jest.requireActual('@gauzy/core/src/lib/database/database.helper').readAffectedRows,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `purchasing-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -114,6 +116,7 @@ jest.mock('@gauzy/core', () => {
 		ProductVariantPrice: class ProductVariantPrice {},
 		SequenceService: class SequenceService {},
 		TenantSettingService: class TenantSettingService {},
+		User: class User {},
 		Warehouse: class Warehouse {},
 		RequestContext: {
 			currentUser: () => null,
@@ -1047,6 +1050,26 @@ describe('GoodsReceiptService — receiving goods (doc 09 §9.4)', () => {
 		expect(fixture.movements).toEqual([]);
 	});
 
+	it.each([
+		{ quantity: '-1', damagedQuantity: '2' },
+		{ quantity: '2', damagedQuantity: '-1' }
+	])('refuses a negative part of a delivery, whatever the other part brings: %j', async (stated) => {
+		// The two parts move different counters and different stock, so one cannot be netted against the other.
+		const fixture = receiptFixture();
+
+		await expect(
+			fixture.service.receive({
+				purchaseOrderId: ORDER,
+				lines: [
+					{ purchaseOrderLineId: ORDER_LINE, quantity: '2', damagedQuantity: '2' },
+					{ purchaseOrderLineId: ORDER_LINE, ...stated }
+				]
+			})
+		).rejects.toThrow(/received in a negative quantity/);
+		expect(fixture.tables.goods_receipt).toEqual([]);
+		expect(fixture.movements).toEqual([]);
+	});
+
 	it('refuses an order nothing may be received against yet', async () => {
 		const fixture = receiptFixture({ orders: [orderRow(ORDER, { status: PurchaseOrderStatus.DRAFT })] });
 
@@ -1782,6 +1805,9 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 			['its cancellation', () => ({ canceledAt: new Date('2026-03-01T00:00:00.000Z') }), ['canceledAt']],
 			['its order', () => ({ purchaseOrderId: 'order-2' }), ['purchaseOrderId']],
 			['its location', () => ({ warehouseId: OTHER_WAREHOUSE }), ['warehouseId']],
+			['its number', () => ({ number: 'GR-999999' }), ['number']],
+			['when it was received', () => ({ receivedAt: new Date('2026-01-01T00:00:00.000Z') }), ['receivedAt']],
+			['who received it', () => ({ receivedByUserId: '00000000-0000-4000-8000-0000000000ee' }), ['receivedByUserId']],
 			['several at once', () => ({ status: 'CANCELED', warehouseId: OTHER_WAREHOUSE }), ['status', 'warehouseId']]
 		])('refuses a change to %s, and writes nothing', async (_label, patch, fields) => {
 			const { fixture, receipt, stored } = await postedReceipt();
@@ -1804,6 +1830,10 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 				purchaseOrderId: stored.purchaseOrderId,
 				warehouseId: stored.warehouseId,
 				canceledAt: null,
+				number: stored.number,
+				// The same instant in another form, as a body states it.
+				receivedAt: new Date(stored.receivedAt).toISOString(),
+				receivedByUserId: stored.receivedByUserId,
 				note: 'delivery note 4471',
 				metadata: { dock: 'B' }
 			} as never);
@@ -1813,6 +1843,43 @@ describe('GoodsReceiptService — a correction cannot move what a posted receipt
 				note: 'delivery note 4471',
 				metadata: { dock: 'B' }
 			});
+		});
+
+		it('still corrects the number, the arrival and the receiver of a receipt that was reversed', async () => {
+			const { fixture, receipt } = await postedReceipt();
+			await fixture.service.reverse(receipt.id, 'wrong delivery');
+			const corrected = { number: 'GR-4471', receivedAt: new Date('2026-01-01T00:00:00.000Z') };
+
+			await fixture.service.update(receipt.id, corrected as never);
+
+			expect(fixture.tables.goods_receipt[0]).toMatchObject(corrected);
+		});
+
+		it('names only a user of the caller’s tenant as the receiver of a reversed receipt', async () => {
+			const { fixture, receipt } = await postedReceipt();
+			await fixture.service.reverse(receipt.id, 'wrong delivery');
+			const colleague = '00000000-0000-4000-8000-0000000000e1';
+			const outsider = '00000000-0000-4000-8000-0000000000e2';
+			const users = [
+				{ id: colleague, tenantId: TENANT },
+				{ id: outsider, tenantId: '00000000-0000-4000-8000-0000000000e9' }
+			];
+			jest.spyOn(fixture.service.typeOrmGoodsReceiptRepository.manager, 'count').mockImplementation(
+				async (_entity: unknown, options: any) =>
+					users.filter((user) => user.id === options.where.id && user.tenantId === options.where.tenantId).length
+			);
+
+			await expect(fixture.service.update(receipt.id, { receivedByUserId: outsider } as never)).rejects.toThrow(
+				/GOODS_RECEIPT_RECEIVER_NOT_FOUND/
+			);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: RECEIVER });
+
+			await fixture.service.update(receipt.id, { receivedByUserId: colleague } as never);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: colleague });
+
+			// Clearing the receiver names nobody.
+			await fixture.service.update(receipt.id, { receivedByUserId: null } as never);
+			expect(fixture.tables.goods_receipt[0]).toMatchObject({ receivedByUserId: null });
 		});
 
 		it('leaves reverse() free to cancel the receipt, writing the movement that takes the stock back', async () => {

@@ -93,6 +93,13 @@ function controllerFiles(dir, found = []) {
 	return found;
 }
 
+/** Where the member body before a position closes. The `})` of a multi-line decorator starts the same way and closes none. */
+function lastBodyEnd(source, before) {
+	let end = source.lastIndexOf('\n\t}', before);
+	while (end > 0 && source.startsWith('\n\t})', end)) end = source.lastIndexOf('\n\t}', end - 1);
+	return end;
+}
+
 /**
  * The class members of a controller, each with the decorators written above it.
  *
@@ -105,7 +112,7 @@ function members(source) {
 	const found = [];
 	let match;
 	while ((match = declaration.exec(source)) !== null) {
-		const bodyEnd = source.lastIndexOf('\n\t}', match.index);
+		const bodyEnd = lastBodyEnd(source, match.index);
 		const blockStart = bodyEnd === -1 ? Math.max(source.indexOf('{'), 0) : bodyEnd;
 		found.push({ name: match[1], decorators: source.slice(blockStart, match.index).replace(/\s+/g, '') });
 	}

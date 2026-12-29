@@ -7,7 +7,7 @@ Object.assign(console, log.functions);
 
 import * as remoteMain from '@electron/remote/main';
 import { setupTitlebar } from 'custom-electron-titlebar/main';
-import { BrowserWindow, Menu, MenuItemConstructorOptions, app, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { BrowserWindow, Menu, MenuItemConstructorOptions, app, dialog, ipcMain, nativeTheme } from 'electron';
 import Store from 'electron-store';
 import * as path from 'node:path';
 
@@ -65,6 +65,7 @@ import {
 	createSettingsWindow,
 	createTimeTrackerWindow,
 	installNavigationGuard,
+	openInBrowser,
 	setLaunchPathAndLoad
 } from '@gauzy/desktop-window';
 
@@ -852,7 +853,7 @@ ipcMain.on('server_already_start', async () => {
 ipcMain.on('open_browser', async (event, arg) => {
 	console.log('Open browser event received');
 	try {
-		await shell.openExternal(arg.url);
+		await openInBrowser(arg.url);
 	} catch (error) {
 		console.error('ERROR: Occurred while open browser:' + error);
 		throw new AppError('MAINOPENEXT', error);

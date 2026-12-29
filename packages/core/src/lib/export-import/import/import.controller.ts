@@ -7,10 +7,10 @@ import { generateImportArchiveFileName } from './import-archive-file-name';
 import { IMPORT_ARCHIVE_LIMITS } from './import-archive-extract';
 import { RequestContext } from '../../core/context';
 import { archiveUploadFileFilter, FileStorage, UploadedFileStorage } from '../../core/file-storage';
+import { LazyFileInterceptor } from '../../core/interceptors/lazy-file-interceptor';
 import { PermissionGuard, TenantPermissionGuard } from '../../shared/guards';
 import { Permissions } from '../../shared/decorators';
 import { ImportHistoryCreateCommand } from '../import-history';
-import { FileInterceptor } from '@nestjs/platform-express';
 import * as path from 'node:path';
 
 /**
@@ -33,14 +33,16 @@ export class ImportController {
 	 * @returns
 	 */
 	@UseInterceptors(
-		FileInterceptor('file', {
-			storage: new FileStorage().storage({
-				dest: path.join('import'),
-				prefix: 'import',
-				// An unguessable dotfile name: the archive is a tenant dump that is kept for re-download
-				// through an authorized route, never at a public URL. See generateImportArchiveFileName().
-				filename: () => generateImportArchiveFileName()
-			}),
+		LazyFileInterceptor('file', {
+			// Chosen for each upload: the import and the later download read the archive from the tenant's own storage
+			storage: () =>
+				new FileStorage().storage({
+					dest: path.join('import'),
+					prefix: 'import',
+					// An unguessable dotfile name: the archive is a tenant dump that is kept for re-download
+					// through an authorized route, never at a public URL. See generateImportArchiveFileName().
+					filename: () => generateImportArchiveFileName()
+				}),
 			// The import format is a ZIP of CSVs; the local provider keeps the client's extension and
 			// the file lands under /public, so anything else is refused before it is stored.
 			fileFilter: archiveUploadFileFilter,

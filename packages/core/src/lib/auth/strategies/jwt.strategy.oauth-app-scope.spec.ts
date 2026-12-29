@@ -45,7 +45,8 @@ describe('JwtStrategy — OAuth-app tokens are held to their approved scopes', (
 				roleId: 'role-1',
 				isActive: true,
 				isArchived: false
-			}))
+			})),
+			isOAuthAppActive: jest.fn(async (clientId: string) => clientId !== 'revoked-app')
 		};
 		const roleAuthorizationService = {
 			attachAuthorizationState: jest.fn(async (user: any) => {
@@ -66,6 +67,23 @@ describe('JwtStrategy — OAuth-app tokens are held to their approved scopes', (
 
 	afterEach(() => {
 		delete process.env.OAUTH_APP_TOKEN_SCOPE_ENFORCEMENT;
+	});
+
+	it('refuses the token of an app that was revoked since', async () => {
+		const { strategy, authService } = build();
+		const payload = { ...firstPartyPayload, oauthApp: { clientId: 'revoked-app', scopes: ['zap'] } };
+
+		await expect(strategy.validate(payload)).rejects.toMatchObject({ status: 401 });
+
+		expect(authService.getAuthenticatedUser).not.toHaveBeenCalled();
+	});
+
+	it('asks nothing about apps for a first-party session', async () => {
+		const { strategy, authService } = build();
+
+		await strategy.validate(firstPartyPayload);
+
+		expect(authService.isOAuthAppActive).not.toHaveBeenCalled();
 	});
 
 	it('narrows a read-only token to the role’s read permissions', async () => {

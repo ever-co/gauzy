@@ -61,6 +61,9 @@ const BATCH_CHUNK = 1000;
 /** Characters of randomness drawn per attempt, before rejection sampling. */
 const RANDOM_BUFFER = 256;
 
+/** Longest code the `coupon.code` column stores. */
+const MAX_CODE_LENGTH = 64;
+
 /**
  * Coupons: the codes a customer types.
  *
@@ -171,7 +174,7 @@ export class CouponService extends TenantScopedCrudService<Coupon> {
 	 *
 	 * @param input The batch request.
 	 * @returns The batch identifier and the counts.
-	 * @throws BadRequestException when the count is out of range.
+	 * @throws BadRequestException when the count is out of range, or the format cannot give that many different codes.
 	 */
 	async createBatch(input: ICouponCreateInput & { count: number; couponCodeFormat?: ICouponCodeFormat }): Promise<ICouponBatchResult> {
 		const count = Number(input.count);
@@ -182,6 +185,8 @@ export class CouponService extends TenantScopedCrudService<Coupon> {
 
 		const batchId = input.batchId ?? `b-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${this.randomCharacters(4)}`;
 		const format = { ...DEFAULT_COUPON_FORMAT, ...(input.couponCodeFormat ?? {}) };
+		this.assertFormatHolds(format, count);
+
 		const codes = new Set<string>();
 
 		while (codes.size < count) {
@@ -394,6 +399,48 @@ export class CouponService extends TenantScopedCrudService<Coupon> {
 	 */
 	async findCoupons(options: Record<string, unknown> = {}): Promise<IPagination<ICoupon>> {
 		return this.findAll({ ...options, where: { ...((options.where as object) ?? {}), ...this.scope } } as never);
+	}
+
+	/**
+	 * Refuses a format the requested number of different codes cannot be minted in.
+	 *
+	 * A batch draws codes until it holds as many different ones as were asked for, so a format with fewer
+	 * combinations than that would never finish drawing. The GraphQL input reaches the service without the
+	 * bounds the REST body is validated against, which is why the shape is checked here too.
+	 *
+	 * @param format The shape to generate.
+	 * @param count How many different codes the batch asks for.
+	 * @throws BadRequestException when the format is not usable, or has fewer combinations than `count`.
+	 */
+	private assertFormatHolds(format: typeof DEFAULT_COUPON_FORMAT, count: number): void {
+		const { alphabet, significantLength, groupSize } = format;
+		const usableAlphabet = typeof alphabet === 'string' && alphabet.length > 0 && alphabet.length <= RANDOM_BUFFER;
+		const usableLength = Number.isInteger(significantLength) && significantLength > 0;
+		const usableGroups = Number.isInteger(groupSize) && groupSize > 0;
+
+		if (!usableAlphabet || !usableLength || !usableGroups) {
+			throw new BadRequestException(
+				`COUPON_INVALID: a code format needs an alphabet of 1 to ${RANDOM_BUFFER} characters, and a positive length and group size.`
+			);
+		}
+
+		const separators = Math.ceil(significantLength / groupSize) - 1;
+		const fixedLength = (format.prefix ?? '').length + (format.suffix ?? '').length;
+		const codeLength = fixedLength + significantLength + separators * (format.separator ?? '').length;
+
+		if (codeLength > MAX_CODE_LENGTH) {
+			throw new BadRequestException(
+				`COUPON_INVALID: a code is at most ${MAX_CODE_LENGTH} characters, and this format gives ${codeLength}.`
+			);
+		}
+
+		const combinations = new Set(alphabet).size ** significantLength;
+
+		if (combinations < count) {
+			throw new BadRequestException(
+				`COUPON_INVALID: this format gives ${combinations} different codes, and the batch asks for ${count}.`
+			);
+		}
 	}
 
 	/**

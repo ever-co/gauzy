@@ -23,9 +23,11 @@ import { buildGauzyTools, GAUZY_TOOLS_REQUIRING_APPROVAL } from './tools/gauzy-t
 import { buildClientTools, CLIENT_TOOLS_REQUIRING_APPROVAL } from './tools/client-tools';
 import { createMcpTools } from './tools/mcp-tools';
 import { createDeferredDataPartWriter } from './tools/data-parts';
+import { fenceToolOutputs } from './tools/tool-output-as-data';
 import { AiChatToolRegistry } from './tools/tool-registry';
 import { AiProviderCredentialService } from './credentials/ai-provider-credential.service';
 import { AiChatConversationService } from './conversations/ai-chat-conversation.service';
+import { currentHistoryOwner } from './conversations/history-owner';
 import { containsConsultation } from './conversations/consultation-turn';
 import {
 	buildKeyRejectedEnvelope,
@@ -118,15 +120,18 @@ export class AiChatService {
 			throw new BadRequestException('messages must be a non-empty array of UI messages.');
 		}
 
-		const ai = await loadAiSdk();
-		const { model, providerId, modelId, credentialSource } = await this.resolveModel(args.providerId, args.modelId);
-
 		const user = RequestContext.currentUser();
 		const requestDefaults = {
 			organizationId: RequestContext.currentOrganizationId() ?? undefined,
 			tenantId: RequestContext.currentTenantId() ?? undefined,
 			employeeId: RequestContext.currentEmployeeId() ?? undefined
 		};
+		// Reject a stale conversation before dispatch. The request context is gone by stream end.
+		const persistFor = args.conversationId
+			? await this.conversationService.prepareTurn(args.conversationId, currentHistoryOwner())
+			: undefined;
+		const ai = await loadAiSdk();
+		const { model, providerId, modelId, credentialSource } = await this.resolveModel(args.providerId, args.modelId);
 
 		const apiClient = new GauzyApiClient(args.authorizationHeader, {
 			...(requestDefaults.tenantId ? { 'Tenant-Id': requestDefaults.tenantId } : {}),
@@ -187,6 +192,7 @@ export class AiChatService {
 			...mcpToolNames,
 			...registryApproval
 		];
+		const toolsForModel = fenceToolOutputs(tools);
 
 		let result: any;
 		try {
@@ -195,7 +201,7 @@ export class AiChatService {
 				instructions,
 				messages: await ai
 					.convertToModelMessages(args.messages, {
-						tools,
+						tools: toolsForModel,
 						ignoreIncompleteToolCalls: true
 					})
 					.catch((error: unknown) => {
@@ -204,7 +210,7 @@ export class AiChatService {
 							`Invalid chat messages payload: ${error instanceof Error ? error.message : error}`
 						);
 					}),
-				tools,
+				tools: toolsForModel,
 				stopWhen: ai.isStepCount(MAX_STEPS),
 				toolApproval: Object.fromEntries(approvalRequired.map((name) => [name, 'user-approval'])),
 				onEnd: async () => {
@@ -226,13 +232,6 @@ export class AiChatService {
 			await mcp?.close();
 			throw error;
 		}
-
-		// Capture identity now — the request context is gone by stream end.
-		const persistFor = {
-			userId: RequestContext.currentUserId() ?? undefined,
-			tenantId: requestDefaults.tenantId,
-			organizationId: requestDefaults.organizationId
-		};
 
 		/**
 		 * Let ONLY rate limits through, as structured JSON.
@@ -273,15 +272,9 @@ export class AiChatService {
 			onEnd: async ({ messages }: { messages: UIMessage[] }) => {
 				// The turn is over: later data-part writes would throw into a closed controller.
 				dataParts.release();
-				if (!args.conversationId || !persistFor.userId || !persistFor.tenantId) return;
+				if (!persistFor) return;
 				try {
-					await this.conversationService.saveTurn({
-						conversationId: args.conversationId,
-						userId: persistFor.userId,
-						tenantId: persistFor.tenantId,
-						organizationId: persistFor.organizationId,
-						messages
-					});
+					await this.conversationService.saveTurn({ ...persistFor, messages });
 				} catch (error) {
 					this.logger.warn(
 						`Failed to persist conversation ${args.conversationId}: ${
@@ -355,7 +348,9 @@ export class AiChatService {
 				// Voice / speech-to-text surface. `speechCapable` is derived from the hook's presence, so
 				// a provider cannot advertise speech it does not implement.
 				speechCapable,
-				...(speechCapable && definition.speech?.models?.length ? { speechModels: definition.speech.models } : {}),
+				...(speechCapable && definition.speech?.models?.length
+					? { speechModels: definition.speech.models }
+					: {}),
 				...(speechCapable && definition.speech?.defaultModel
 					? { defaultSpeechModel: definition.speech.defaultModel }
 					: {}),
@@ -822,7 +817,9 @@ export class AiChatService {
 	 * @param capableIds Provider ids eligible right now (speech-capable, and — for `/config` —
 	 *                   with resolvable credentials).
 	 */
-	private async resolveVoiceDefault(capableIds: string[]): Promise<{ providerId: string; speechModel?: string } | null> {
+	private async resolveVoiceDefault(
+		capableIds: string[]
+	): Promise<{ providerId: string; speechModel?: string } | null> {
 		const tenantId = RequestContext.currentTenantId();
 		if (!tenantId) return null;
 		try {

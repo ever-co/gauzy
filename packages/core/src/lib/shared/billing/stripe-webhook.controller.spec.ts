@@ -7,6 +7,7 @@ import '../../core/entities/internal';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { createHmac } from 'crypto';
 import { IsNull } from 'typeorm';
+import { awaitingOwnerToken } from '../../auth/proven-address';
 import { StripeWebhookController } from './stripe-webhook.controller';
 import { StripeSubscriptionService } from './stripe-subscription.service';
 
@@ -512,6 +513,16 @@ describe('StripeWebhookController — Gauzy events that must NOT link', () => {
 		await h.controller.handle(gauzyEvent() as any);
 		expect(h.tenantUpdate).not.toHaveBeenCalled();
 		expect(h.decisions()).toEqual([expect.objectContaining({ decision: 'unverified' })]);
+	});
+
+	it('a SUPER_ADMIN whose address its owner has yet to confirm → unverified', async () => {
+		const h = buildHarness();
+		h.users = [admin({ emailToken: awaitingOwnerToken() })];
+		await h.controller.handle(gauzyEvent() as any);
+		expect(h.tenantUpdate).not.toHaveBeenCalled();
+		expect(h.decisions()).toEqual([expect.objectContaining({ decision: 'unverified' })]);
+		// The lookup must read the column the answer depends on
+		expect(h.createQueryBuilder().select).toHaveBeenCalledWith(expect.arrayContaining(['user.emailToken']));
 	});
 
 	it('the customer already belongs to another tenant → claimed', async () => {

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { configuredScopesOf } from './collaboration/scopes';
 import {
@@ -73,6 +74,21 @@ export function requestToolGroupGrant(tokenScopes: unknown, sessionId?: string):
 		return tokenToolGroupGrant(tokenScopes);
 	}
 	return sessionToolGroupGrant(sessionId);
+}
+
+const grantContext = new AsyncLocalStorage<{ grant: ToolGroupGrant }>();
+
+/** Runs one tool call under the grant of the request that made it (the HTTP and WebSocket transports call this). */
+export function runWithToolGroupGrant<T>(grant: ToolGroupGrant, call: () => T): T {
+	return grantContext.run({ grant }, call);
+}
+
+/**
+ * The grant of the request being served. A call over an SDK transport (stdio) states none: its server holds only the
+ * tools its caller is granted (see {@link restrictGrantedTools}).
+ */
+export function currentToolGroupGrant(): ToolGroupGrant {
+	return grantContext.getStore()?.grant ?? everyGroupGrant;
 }
 
 /** The group added since that a tool declares, when it belongs to one. */

@@ -12,6 +12,7 @@ import { RequestContext } from '../core/context/request-context';
 import { TaskCommentAccessPolicy } from '../tasks/task-comment-access.policy';
 import { CommentService } from './comment.service';
 import { CommentParentAccessService, ICommentParent, ICommentParentAccessPolicy } from './parent-access';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * A task's comments are read by everyone who may read the task, whoever wrote them (ever-co/ever-gauzy#12138).
@@ -186,6 +187,7 @@ describe('CommentService — a task’s comments are read by everyone who may re
 		parentAccess.register(new TaskCommentAccessPolicy(taskService as never));
 
 		service = Object.create(CommentService.prototype);
+		(service as any).typeOrmCommentRepository = { manager: managerWithoutTables };
 		Object.assign(service as any, {
 			_parentAccess: parentAccess,
 			_employeeService: { findOneByIdString: jest.fn(async (id: string) => ({ id })) },

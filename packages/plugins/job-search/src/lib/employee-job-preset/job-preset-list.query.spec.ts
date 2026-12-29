@@ -48,6 +48,26 @@ describe('jobPresetListQuery', () => {
 		expect(await names({ search: 'ANGULAR' })).toEqual(['Angular jobs']);
 	});
 
+	it("keeps a caller confined to one organization to it and to the tenant's own presets", async () => {
+		await db('job_preset').insert([
+			{ id: 'p5', tenantId: 'tenant-1', organizationId: 'org-3', name: 'Sibling jobs', deletedAt: null },
+			{ id: 'p6', tenantId: 'tenant-1', organizationId: null, name: 'Tenant jobs', deletedAt: null }
+		]);
+		try {
+			expect(await names({ boundary: { organizationId: 'org-1' } })).toEqual([
+				'Angular jobs',
+				'Node jobs',
+				'Tenant jobs'
+			]);
+			expect(await names({ boundary: { organizationId: 'org-1' }, organizationId: 'org-3' })).toEqual([]);
+			expect(await names({ boundary: { organizationId: null } })).toEqual(['Tenant jobs']);
+			// A tenant administrator is not confined
+			expect(await names({ boundary: null })).toContain('Sibling jobs');
+		} finally {
+			await db('job_preset').whereIn('id', ['p5', 'p6']).delete();
+		}
+	});
+
 	it("narrows the list to an employee's presets", async () => {
 		expect(await names({ employeeId: 'employee-1' })).toEqual(['Node jobs']);
 	});

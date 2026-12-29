@@ -4,6 +4,7 @@ import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { PluginService, PluginSourceService, PluginVersionService } from '../../../../domain';
 import { IPlugin } from '../../../../shared';
+import { assertPluginLinks } from '../../../../shared/utils/plugin-link.util';
 import { SubscriptionPlanOperationFactory } from '../../../strategies';
 import { UpdatePluginCommand } from '../update-plugin.command';
 
@@ -47,6 +48,7 @@ export class UpdatePluginCommandHandler implements ICommandHandler<UpdatePluginC
 			if (!existingPlugin.success) {
 				throw new NotFoundException(`Plugin with ID "${id}" not found`);
 			}
+			assertPluginLinks(input, existingPlugin.record);
 
 			// Update version and sources if provided
 			if (input.version) {

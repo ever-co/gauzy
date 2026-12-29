@@ -243,6 +243,10 @@ export class MikroOrmEntitlementManager {
 	 * only the relation, from the reference's key — and a relation appears only when the read populated it,
 	 * a collection as an array, as TypeORM loads one.
 	 *
+	 * A plain object also loses what the entity says about its hidden columns, so they are kept readable but
+	 * not enumerable: the code that needs a key's ciphertext reads it, and an answer that carries the row
+	 * leaves it out.
+	 *
 	 * @param entity A row MikroORM read.
 	 * @param populate The relations the read asked for.
 	 * @returns The row.
@@ -260,7 +264,12 @@ export class MikroOrmEntitlementManager {
 		for (const prop of meta.props) {
 			if (prop.kind === ReferenceKind.SCALAR || prop.kind === ReferenceKind.EMBEDDED) {
 				if (record[prop.name] !== undefined) {
-					row[prop.name] = record[prop.name];
+					Object.defineProperty(row, prop.name, {
+						value: record[prop.name],
+						enumerable: !prop.hidden,
+						writable: true,
+						configurable: true
+					});
 				}
 
 				continue;

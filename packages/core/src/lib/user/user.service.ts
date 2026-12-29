@@ -22,13 +22,15 @@ import {
 	DeleteResult,
 	MoreThan,
 	MoreThanOrEqual,
-	IsNull
+	IsNull,
+	SaveOptions
 } from 'typeorm';
 import { EventBus } from '@nestjs/cqrs';
 import { JwtPayload } from 'jsonwebtoken';
 import * as moment from 'moment';
 import {
 	ComponentLayoutStyleEnum,
+	CurrentPasswordErrorCode,
 	EmployeeKindEnum,
 	ID,
 	IEmployee,
@@ -46,6 +48,7 @@ import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { isNotEmpty } from '@gauzy/utils';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TenantAwareCrudService } from './../core/crud';
+import { IFindOneOptions } from './../core/crud/icrud.service';
 import { RequestContext } from './../core/context';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { freshTimestamp, getUserDummyImage, MultiORMEnum, parseFindOptionsRelations } from './../core/utils';
@@ -60,6 +63,7 @@ import { Employee } from '../core/entities/internal';
 import { validateUserDeletion } from './default-protected-users';
 import { assertUiPreferencesSize, mergeUiPreferences, sanitizeUiPreferencesPatch } from './ui-preferences.util';
 import { isEmailAddressChange, UNCONFIRMED_EMAIL_STATE } from './email-change.util';
+import { assertNotAnotherSuperAdmin, isCallerKeptFromSuperAdmins } from './super-admin-access';
 import { isAvatarRemoval } from './user-avatar';
 import { isPlaceholderImageUrl } from '../placeholder-image/placeholder-image-url';
 import { UserEmailChangedEvent } from './events/user-email-changed.event';
@@ -76,6 +80,10 @@ import {
 	magicCodeClaimWhere
 } from '../shared/single-use/claim-criteria';
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
+import { LoginAttemptScope, LoginAttemptService } from '../auth/login-attempt.service';
+import { awaitingOwnerToken, holdsProvenAddress } from '../auth/proven-address';
+import { accountsOfAddress } from '../auth/same-address';
+import { CurrentPasswordException, accountChangeRequiresPassword } from './current-password';
 import {
 	detachEmployeeReferences,
 	detachUserReferences,
@@ -118,7 +126,8 @@ export class UserService extends TenantAwareCrudService<User> {
 		private readonly _passwordHashService: PasswordHashService,
 		// Optional: seeders and other contexts load UserModule without the global activity log module.
 		@Optional() private readonly _activityLogService?: ActivityLogService,
-		@Optional() private readonly _eventBus?: EventBus
+		@Optional() private readonly _eventBus?: EventBus,
+		@Optional() private readonly _loginAttemptService?: LoginAttemptService
 	) {
 		super(typeOrmUserRepository, mikroOrmUserRepository);
 	}
@@ -417,7 +426,8 @@ export class UserService extends TenantAwareCrudService<User> {
 			this.ormType === MultiORMEnum.MikroORM
 				? ((await this.mikroOrmRepository.find({ email, ...ACTIVE_ACCOUNT } as any)) as IUser[])
 				: await this.typeOrmRepository.find({ where: { email, ...ACTIVE_ACCOUNT } });
-		const proven = rows.filter((row) => !!row.tenantId || !!row.emailVerifiedAt);
+		const accounts = accountsOfAddress(rows, email);
+		const proven = accounts.filter((row) => !!row.tenantId || !!row.emailVerifiedAt);
 
 		return proven.find((row) => !!row.emailVerifiedAt) ?? proven[0] ?? null;
 	}
@@ -447,7 +457,7 @@ export class UserService extends TenantAwareCrudService<User> {
 				? ((await this.mikroOrmRepository.find(where as any)) as IUser[])
 				: await this.typeOrmRepository.find({ where });
 
-		return rows.filter((row) =>
+		return accountsOfAddress(rows, email).filter((row) =>
 			requireVerifiedAccount ? !!row.emailVerifiedAt : !!row.emailVerifiedAt || !!row.tenantId
 		);
 	}
@@ -612,15 +622,69 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
+	 * Checks the current password of a person who changes the password or the address of their own account: an open
+	 * session alone (a computer left unlocked, a copied token) does not say it is them. A wrong password counts with the
+	 * failed sign-ins of the address, so this is not a second place to guess it.
+	 *
+	 * @param user - The caller's own account, as stored.
+	 * @param currentPassword - The password they stated, if any.
+	 * @throws CurrentPasswordException when it is wrong, or missing where the deployment asks for it.
+	 */
+	async assertCurrentPassword(user: IUser, currentPassword: string | null | undefined): Promise<void> {
+		// An account opened with a provider or an e-mailed code has none to state
+		if (!user.hash) {
+			return;
+		}
+		if (!currentPassword) {
+			if (accountChangeRequiresPassword()) {
+				throw new CurrentPasswordException(CurrentPasswordErrorCode.REQUIRED);
+			}
+			return;
+		}
+
+		const attempt = await this._loginAttemptService?.begin(LoginAttemptScope.PASSWORD, user.email);
+		let isRight: boolean;
+		try {
+			isRight = await this._passwordHashService.verify(currentPassword, user.hash);
+		} catch (error) {
+			await attempt?.release();
+			throw error;
+		}
+		if (!isRight) {
+			await attempt?.fail();
+			throw new CurrentPasswordException(CurrentPasswordErrorCode.INVALID);
+		}
+		await attempt?.succeed();
+	}
+
+	/**
+	 * Applies {@link assertCurrentPassword} to a profile update that changes the caller's own password or address.
+	 */
+	private async assertCurrentPasswordFor(id: ID | number, entity: User, currentPassword?: string): Promise<void> {
+		const isOwnAccount = String(RequestContext.currentUserId()) === String(id);
+		const mayApply = !!currentPassword || accountChangeRequiresPassword();
+		if (!isOwnAccount || !mayApply) {
+			return;
+		}
+
+		const user = await this.findOneByIdString(id as ID);
+		const changesPassword = entity['hash'] !== undefined;
+		if (changesPassword || isEmailAddressChange(user.email, entity.email)) {
+			await this.assertCurrentPassword(user, currentPassword);
+		}
+	}
+
+	/**
 	 * Updates the profile of a user.
 	 * Ensures the user has the necessary permissions and applies restrictions to role updates.
 	 *
 	 * @param id - The ID of the user to update.
 	 * @param entity - The user entity with updated data.
+	 * @param currentPassword - The caller's current password, for a change of their own password or address.
 	 * @returns The updated user entity.
 	 * @throws ForbiddenException if the user lacks the required permissions or attempts unauthorized updates.
 	 */
-	async updateProfile(id: ID | number, entity: User): Promise<IUser> {
+	async updateProfile(id: ID | number, entity: User, currentPassword?: string): Promise<IUser> {
 		// The path id is authoritative. Every check below authorizes THIS id, and save() persists the
 		// entity's id — a body `id` (the update DTO is not whitelisted) must never re-point the write to
 		// another user (e.g. overwrite the SUPER_ADMIN's password hash from a PROFILE_EDIT account).
@@ -647,6 +711,9 @@ export class UserService extends TenantAwareCrudService<User> {
 		// `null` role cleared the caller's own role. A malformed role key or a `role`/`roleId` pair that
 		// disagrees is a 400; this runs before the `try`, which turns every error into a 403.
 		normalizeRolePayload(entity);
+
+		// Also before the `try`: the client reads from the 400 which password to ask for
+		await this.assertCurrentPasswordFor(id, entity, currentPassword);
 
 		let user: IUser;
 
@@ -715,6 +782,13 @@ export class UserService extends TenantAwareCrudService<User> {
 				for (const column of ['email', ...Object.keys(UNCONFIRMED_EMAIL_STATE)]) {
 					delete entity[column];
 				}
+			}
+
+			// Somebody else now knows the password of this account, so signing in to it no longer says the person holds
+			// the address: the account works as before, and its owner confirms the address again to reach their others.
+			const isPasswordSetByAnother = !!entity['hash'] && String(currentUserId) !== String(id);
+			if (isPasswordSetByAnother && !emailChanged && holdsProvenAddress(user)) {
+				entity.emailToken = awaitingOwnerToken();
 			}
 
 			// A removed photo falls back to the placeholder a user created without one has (their initial).
@@ -1568,6 +1642,43 @@ export class UserService extends TenantAwareCrudService<User> {
 	}
 
 	/**
+	 * Refuses to remove or restore a Super Admin's account for a caller who may not edit Super Admins: the rule of
+	 * `updateProfile`, and of the removal of a membership (`UserOrganizationDeleteHandler`).
+	 *
+	 * @param userId The account. One's own is never refused here.
+	 * @throws ForbiddenException for a Super Admin's account; NotFoundException when the tenant has no such account.
+	 */
+	private async assertMayRemoveAccount(userId: ID): Promise<void> {
+		const isOwnAccount = RequestContext.currentUserId() === userId;
+		if (isOwnAccount || !isCallerKeptFromSuperAdmins()) {
+			return;
+		}
+		// A soft-deleted account too: restoring one gives its access back.
+		const user = await this.findOneByIdString(userId, { relations: { role: true }, withDeleted: true });
+		assertNotAnotherSuperAdmin(user, 'Only a Super Admin can remove or restore the account of a Super Admin.');
+	}
+
+	/** Soft-deletes an account, see `assertMayRemoveAccount`. */
+	public override async softRemove(
+		id: ID,
+		options?: IFindOneOptions<User>,
+		saveOptions?: SaveOptions
+	): Promise<User> {
+		await this.assertMayRemoveAccount(id);
+		return await super.softRemove(id, options, saveOptions);
+	}
+
+	/** Restores a soft-deleted account, see `assertMayRemoveAccount`. */
+	public override async softRecover(
+		id: ID,
+		options?: IFindOneOptions<User>,
+		saveOptions?: SaveOptions
+	): Promise<User> {
+		await this.assertMayRemoveAccount(id);
+		return await super.softRecover(id, options, saveOptions);
+	}
+
+	/**
 	 * To permanently delete your account from your Gauzy app:
 	 *
 	 * @param userId
@@ -1595,6 +1706,8 @@ export class UserService extends TenantAwareCrudService<User> {
 		if (!user) {
 			throw new ForbiddenException('User not found for this ID!');
 		}
+
+		await this.assertMayRemoveAccount(userId);
 
 		// In demo environment, prevent deletion of default users
 		validateUserDeletion(user.email);

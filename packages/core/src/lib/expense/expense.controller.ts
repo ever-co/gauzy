@@ -228,7 +228,7 @@ export class ExpenseController extends CrudController<Expense> {
 	}
 
 	/**
-	 * Find expense by primary ID
+	 * Find expense by primary ID. A line of an expense claim is found once it is approved, as in every list.
 	 *
 	 * @param id
 	 * @returns
@@ -337,6 +337,10 @@ export class ExpenseController extends CrudController<Expense> {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input, The response body may contain clues as to what went wrong'
 	})
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description: 'EXPENSE_CLAIM_OWNED: the expense belongs to an expense claim and is changed from its claim only'
+	})
 	@HttpCode(HttpStatus.ACCEPTED)
 	@Put(':id')
 	@UseValidationPipe({ transform: true, whitelist: true })
@@ -361,6 +365,10 @@ export class ExpenseController extends CrudController<Expense> {
 	@ApiResponse({
 		status: HttpStatus.NOT_FOUND,
 		description: 'Record not found'
+	})
+	@ApiResponse({
+		status: HttpStatus.CONFLICT,
+		description: 'EXPENSE_CLAIM_OWNED: the expense belongs to an expense claim and is changed from its claim only'
 	})
 	@Delete(':id')
 	@UseValidationPipe({ transform: true, whitelist: true })

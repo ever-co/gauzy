@@ -1,7 +1,15 @@
 import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { BadRequestException } from '@nestjs/common';
-import { CandidateStatusEnum, ComponentLayoutStyleEnum, ICandidate, LanguagesEnum, RolesEnum } from '@gauzy/contracts';
+import {
+	CandidateStatusEnum,
+	ComponentLayoutStyleEnum,
+	ICandidate,
+	ID,
+	LanguagesEnum,
+	RolesEnum
+} from '@gauzy/contracts';
 import { environment } from '@gauzy/config';
+import { assertNamesNoStoredRow } from './../../../core/crud/stored-row.helper';
 import { UserCreateCommand } from './../../../user/commands';
 import { CandidateCreateCommand } from '../candidate.create.command';
 import { AuthService } from './../../../auth/auth.service';
@@ -31,6 +39,13 @@ export class CandidateCreateHandler implements ICommandHandler<CandidateCreateCo
 	public async execute(command: CandidateCreateCommand): Promise<ICandidate> {
 		try {
 			const { input, originUrl = environment.clientBaseUrl, languageCode } = command;
+
+			// Before the user is created, so a refused candidate leaves no account behind.
+			await assertNamesNoStoredRow(
+				this._candidateService,
+				(input as { id?: ID }).id,
+				'A candidate with this id already exists. Update it instead.'
+			);
 
 			// Find candidate role for the relative tenant
 			const role = await this._roleService.findOneByWhereOptions({

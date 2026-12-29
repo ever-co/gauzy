@@ -6,7 +6,7 @@ import { validate } from 'class-validator';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { featureFlagsOf } from '@gauzy/common';
 import { HubstaffSyncMode, PermissionsEnum } from '@gauzy/contracts';
-import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '@gauzy/core';
+import { FeatureFlagGuard, IDEMPOTENT_METADATA_KEY, PermissionGuard, TenantPermissionGuard } from '@gauzy/core';
 import { HubstaffRunStartDTO, HubstaffSyncController, HubstaffSyncOptionsDTO } from './hubstaff-sync.controller';
 
 const handlerOf = (name: keyof HubstaffSyncController) => HubstaffSyncController.prototype[name];
@@ -64,6 +64,15 @@ describe('HubstaffSyncController', () => {
 		});
 	});
 
+	it('answers a start sent again with its Idempotency-Key with the first run, and takes one without', () => {
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, handlerOf('startRun'))).toEqual({
+			scope: 'hubstaff.sync_run.start',
+			resourceType: 'hubstaff_sync_run'
+		});
+		// Cancelling twice cancels once: that route keeps no key
+		expect(Reflect.getMetadata(IDEMPOTENT_METADATA_KEY, handlerOf('cancelRun'))).toBeUndefined();
+	});
+
 	it('hands each run route to the run service', async () => {
 		const runs = {
 			start: jest.fn(async () => 'started'),
@@ -75,11 +84,15 @@ describe('HubstaffSyncController', () => {
 		const body = { hubstaffOrganizationId: '123', start: '2026-12-01', end: '2026-12-07' };
 
 		await expect(controller.startRun('connection-1', body)).resolves.toBe('started');
+		await expect(controller.startRun('connection-1', body, 'acme-december-week-1')).resolves.toBe('started');
 		await expect(controller.listRuns('connection-1', '2026-12-20T10:00:00.000Z')).resolves.toBe('page');
 		await expect(controller.listRuns('connection-1', ['a', 'b'] as never)).resolves.toBe('page');
 		await expect(controller.getRun('connection-1', 'run-1')).resolves.toBe('run');
 		await expect(controller.cancelRun('connection-1', 'run-1')).resolves.toBe('cancelled');
-		expect(runs.start).toHaveBeenCalledWith('connection-1', body);
+		expect(runs.start.mock.calls).toEqual([
+			['connection-1', body, { idempotencyKey: undefined }],
+			['connection-1', body, { idempotencyKey: 'acme-december-week-1' }]
+		]);
 		expect(runs.list.mock.calls).toEqual([
 			['connection-1', '2026-12-20T10:00:00.000Z'],
 			['connection-1', undefined]

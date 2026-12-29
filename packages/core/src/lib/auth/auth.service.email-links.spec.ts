@@ -31,8 +31,7 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 		Object.assign(service, {
 			ormType: 'typeorm',
 			typeOrmUserRepository: {
-				countBy: jest.fn(async () => 1),
-				find: jest.fn(async () => [{ id: 'user-1' }]),
+				find: jest.fn(async () => [{ id: 'user-1', email: EMAIL }]),
 				update: jest.fn(async () => undefined)
 			},
 			emailService: { sendMagicLoginCode },
@@ -59,6 +58,18 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 
 		expect(magicLink).toBe(`${TEAMS}/auth/passcode?email=${encodeURIComponent(EMAIL)}&code=${magicCode}`);
 		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('answers without waiting for the mail server, as for an address without an account', async () => {
+		sendMagicLoginCode.mockReturnValue(new Promise(() => undefined));
+
+		await send({});
+	});
+
+	it('answers the same when the email cannot be sent', async () => {
+		sendMagicLoginCode.mockRejectedValue(new Error('mail server down'));
+
+		await send({});
 	});
 
 	it('uses the configured sign-in page when none is supplied', async () => {
@@ -118,7 +129,7 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 
 	it('still answers nothing for an unknown address, whatever the link', async () => {
 		Object.assign(service, {
-			typeOrmUserRepository: { countBy: jest.fn(async () => 0) }
+			typeOrmUserRepository: { find: jest.fn(async () => []) }
 		});
 
 		await expect(

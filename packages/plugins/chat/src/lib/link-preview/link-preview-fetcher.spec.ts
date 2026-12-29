@@ -2,7 +2,7 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import type { AddressInfo, Socket } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { isPublicAddress } from '../egress/egress-address';
-import { fetchPreviewPage, ILinkPreviewFetchOptions, LinkPreviewResolver } from './link-preview-fetcher';
+import { fetchPreviewPage, ILinkPreviewFetchOptions, LinkPreviewResolver, stopAtHeadEnd } from './link-preview-fetcher';
 
 /**
  * The egress guard of the preview fetch, against a real HTTP server on the loopback interface.
@@ -23,7 +23,9 @@ const sockets = new Set<Socket>();
 /** Every request the server received, by path. */
 let requests: string[] = [];
 /** Whether the huge answer's connection was closed before it was all written. */
-let hugeClosedEarly = false;
+/** Settles when the connection of `/huge` closes: whether that was before its answer ended. */
+let hugeClosedEarly: Promise<boolean>;
+let onHugeClosed: (isEarly: boolean) => void;
 
 function route(request: IncomingMessage, response: ServerResponse): void {
 	const path = request.url ?? '/';
@@ -56,7 +58,7 @@ function route(request: IncomingMessage, response: ServerResponse): void {
 			}
 			response.end('</head></html>');
 		};
-		response.on('close', () => (hugeClosedEarly = !response.writableFinished));
+		response.on('close', () => onHugeClosed(!response.writableFinished));
 		pump();
 	} else if (path === '/bomb') {
 		// 32 MB of spaces, a few dozen kilobytes compressed.
@@ -119,7 +121,7 @@ afterAll(async () => {
 
 beforeEach(() => {
 	requests = [];
-	hugeClosedEarly = false;
+	hugeClosedEarly = new Promise((resolve) => (onHugeClosed = resolve));
 });
 
 /** A resolver answering from a table (a name's answers in turn, the last one repeated); unknown names do not exist. */
@@ -181,6 +183,17 @@ describe('fetchPreviewPage: what it reads', () => {
 		expect(outcome.ok && outcome.body.toString()).toContain('content="Late"');
 		const quoted = await fetchFrom(`${base}/quoted-split`, resolverOf(SITE));
 		expect(quoted.ok && quoted.body.toString()).toContain('content="Quoted late"');
+	});
+
+	it('searches a page sent in tiny pieces a bounded number of times', () => {
+		const search = jest.fn(() => false);
+		const stop = stopAtHeadEnd(search);
+		for (let sent = 0; sent < 512 * 1024; sent += 64) stop(Buffer.alloc(64, 'a'));
+		expect(search.mock.calls.length).toBeLessThanOrEqual(128);
+
+		const early = stopAtHeadEnd();
+		expect(early(Buffer.from('<html><head><title>x</title></he'))).toBe(false);
+		expect(early(Buffer.from('ad><body>'))).toBe(true);
 	});
 
 	it('refuses an answer that is not HTML, in an encoding it does not read, or not a success', async () => {
@@ -300,8 +313,7 @@ describe('fetchPreviewPage: size and time', () => {
 		const outcome = await fetchFrom(`${base}/huge`, resolverOf(SITE), { maxBytes: 64 * 1024 });
 		expect(outcome.ok).toBe(true);
 		expect(outcome.ok && outcome.body.length).toBe(64 * 1024);
-		await new Promise((resolve) => setTimeout(resolve, 100));
-		expect(hugeClosedEarly).toBe(true);
+		expect(await hugeClosedEarly).toBe(true);
 	});
 
 	it('reads no more than its byte limit of a compressed answer, however far it would grow', async () => {

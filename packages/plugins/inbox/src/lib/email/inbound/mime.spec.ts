@@ -68,6 +68,25 @@ describe('MIME parsing', () => {
 			)
 		).toEqual({ spf: 'softfail', dkim: 'fail', dmarc: 'fail' });
 		expect(verdictsFromAuthenticationResults(undefined)).toEqual({});
+		expect(verdictsFromAuthenticationResults('spf=pass dkim=pass dmarc=pass')).toEqual({
+			spf: 'pass',
+			dkim: 'pass',
+			dmarc: 'pass'
+		});
+	});
+
+	it.each([
+		['a quoted address', 'mx; spf=fail smtp.mailfrom="a dmarc=pass b"@example.com; dmarc=fail header.from=example.org'],
+		['a quoted address that closes a comment', 'mx; spf=fail (domain of "a) dmarc=pass "@example.com); dmarc=fail'],
+		['an earlier hop, in a comment', 'mx; arc=pass (i=1 spf=pass dkim=pass dmarc=pass); spf=fail; dmarc=fail'],
+		['a second verdict', 'mx; dmarc=pass; dmarc=fail']
+	])('takes no DMARC pass from %s', (_name, header) => {
+		expect(verdictsFromAuthenticationResults(header).dmarc).toBe('fail');
+	});
+
+	it('takes no DMARC pass from an address when the receiving side states none', () => {
+		const header = 'mx; spf=fail smtp.mailfrom="a; dmarc=pass; b"@example.com';
+		expect(verdictsFromAuthenticationResults(header)).toEqual({ spf: 'fail' });
 	});
 
 	it('normalizes message ids, references, names and headers', () => {

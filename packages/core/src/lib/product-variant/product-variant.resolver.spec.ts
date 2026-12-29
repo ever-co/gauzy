@@ -12,6 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { buildSchema, printSchema } from 'graphql';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { CursorCodec } from '../api/cursor';
+import { PermissionsEnum } from '@gauzy/contracts';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { ProductVariantController } from './product-variant.controller';
 import { ProductVariantResolver } from './product-variant.resolver';
@@ -28,13 +29,16 @@ import { ProductVariantResolver } from './product-variant.resolver';
  *   resumes here and a refusal is the query protocol's own code;
  * - every field reaches the same service method or the same command the REST route reaches, so a
  *   client does not choose a better surface by choosing a protocol;
- * - **the guard is the controller's guard and no permission is stated**, because a resolver that
- *   demanded one would refuse a caller the REST route serves — and the count route is held to that
+ * - **the guards and the permission of a read are the controller's**, because a resolver that demanded
+ *   another one would answer a caller the REST route refuses, or the reverse, and the count route is held to that
  *   same parity field by field, since a count narrower than its route is a capability the other
  *   protocol does not have;
  * - a variant that is not there is `null` on the one-row field rather than a refusal, and the edit
  *   reads the row first so a missing variant is a miss rather than a write that creates one.
  */
+
+/** What a read asks for: the grant the product routes ask for, or the one that lets a role edit the same rows. */
+const READ_PERMISSIONS = [PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT];
 
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
@@ -178,11 +182,14 @@ function guardsOfRoute(controller: typeof ProductVariantController, handler: str
 	return Array.from(new Set([...declared, ...restated]));
 }
 
-/** The permission one resolver field runs under. */
+/** The permission one resolver field runs under: what the field states, else what its resolver states. */
 function permissionOfField(field: string): unknown {
 	const fields = ProductVariantResolver.prototype as unknown as Record<string, object>;
 
-	return Reflect.getMetadata(PERMISSIONS_METADATA, fields[field]);
+	return (
+		Reflect.getMetadata(PERMISSIONS_METADATA, fields[field]) ??
+		Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantResolver)
+	);
 }
 
 describe('ProductVariantResolver — the SDL declares the capabilities the REST routes serve', () => {
@@ -424,17 +431,18 @@ describe('ProductVariantResolver — the guard stack is the controller’s', () 
 		const resolverGuards = Reflect.getMetadata('__guards__', ProductVariantResolver) ?? [];
 		const controllerGuards = Reflect.getMetadata('__guards__', ProductVariantController) ?? [];
 
-		expect(resolverGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
-		expect(controllerGuards).toEqual(expect.arrayContaining([TenantPermissionGuard]));
-		// Neither surface carries the permission guard, so neither demands a permission the other does
-		// not: two scopes for one concept is what the two-protocol rule forbids.
-		expect(resolverGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
-		expect(controllerGuards).not.toEqual(expect.arrayContaining([PermissionGuard]));
+		// `TenantPermissionGuard` alone does not check a stated permission, so both surfaces carry both guards.
+		expect(resolverGuards).toEqual(expect.arrayContaining([TenantPermissionGuard, PermissionGuard]));
+		expect(controllerGuards).toEqual(expect.arrayContaining([TenantPermissionGuard, PermissionGuard]));
 	});
 
-	it('states no permission on the resolver and none on the controller', () => {
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantResolver)).toBeUndefined();
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ProductVariantController)).toBeUndefined();
+	it('serves a read to a role that holds one of the inventory grants only', () => {
+		for (const handler of ['findAll', 'findById', 'getCount', 'pagination', 'findAllVariantsByProduct']) {
+			expect(permissionOfRoute(ProductVariantController, handler)).toEqual(READ_PERMISSIONS);
+		}
+		for (const field of ['productVariants', 'productVariant', 'productVariantCount']) {
+			expect(permissionOfField(field)).toEqual(READ_PERMISSIONS);
+		}
 	});
 
 	it('runs the count route under the guard chain the resolver states', () => {
@@ -449,11 +457,10 @@ describe('ProductVariantResolver — the guard stack is the controller’s', () 
 		);
 		expect(Reflect.getMetadata('__guards__', handlersOf(ProductVariantController)['getCount'])).toBeUndefined();
 
-		// A class-level permission would apply to a handler that states none, so the parity is
-		// asserted over the two readings rather than over the handler alone: neither surface states
-		// one, and the count field states none either.
-		expect(permissionOfRoute(ProductVariantController, 'getCount')).toBeUndefined();
-		expect(permissionOfField('productVariantCount')).toBeUndefined();
+		// The class-level permission applies to a handler that states none, so the parity is asserted
+		// over the two readings rather than over the handler alone.
+		expect(permissionOfRoute(ProductVariantController, 'getCount')).toEqual(READ_PERMISSIONS);
+		expect(permissionOfField('productVariantCount')).toEqual(READ_PERMISSIONS);
 	});
 
 	it('holds every field of this surface to its own route’s permission', () => {
@@ -478,7 +485,7 @@ describe('ProductVariantResolver — the guard stack is the controller’s', () 
 			expect(typeof handlersOf(ProductVariantController)[handler]).toBe('function');
 		}
 
-		// The reads are `undefined` and the writes are the inventory edit grant: a field that stated
+		// The reads are the inventory grants and the writes are the edit grant alone: a field that stated
 		// anything else than its route would be the asymmetry the two-protocol rule forbids.
 		expect(stated).toEqual(expected);
 	});

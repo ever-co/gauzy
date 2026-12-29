@@ -28,7 +28,11 @@ import { Employee, OrganizationTeam, RequestApproval } from './../core/entities/
 import { RequestContext } from '../core/context';
 import { TenantAwareCrudService } from './../core/crud';
 import type { MultiOrmEntityManager } from '../core/entities/subscribers/entity-event-subscriber.types';
-import { isWithinOrganizationBoundary } from '../core/crud/organization-boundary';
+import {
+	andWithinOrganizationBoundary,
+	isWithinOrganizationBoundary,
+	mikroOrmOrganizationBoundary
+} from '../core/crud/organization-boundary';
 import { MultiORMEnum, parseSortOrder } from '../core/utils';
 import { TypeOrmEquipmentSharingRepository } from './repository/type-orm-equipment-sharing.repository';
 import { MikroOrmEquipmentSharingRepository } from './repository/mikro-orm-equipment-sharing.repository';
@@ -643,7 +647,8 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const tenantId = RequestContext.currentTenantId();
-				const [items, total] = await this.mikroOrmRepository.findAndCount({ tenantId, organizationId } as any, {
+				const where = { tenantId, organizationId, ...mikroOrmOrganizationBoundary() };
+				const [items, total] = await this.mikroOrmRepository.findAndCount(where as any, {
 					populate: ['employees', 'teams', 'equipment', 'equipmentSharingPolicy'] as any[]
 				});
 				return { items: items.map((e) => this.serialize(e)) as EquipmentSharing[], total };
@@ -694,6 +699,7 @@ export class EquipmentSharingService extends TenantAwareCrudService<EquipmentSha
 							const tenantId = RequestContext.currentTenantId();
 							qb.andWhere(p(`"${query.alias}"."tenantId" = :tenantId`), { tenantId });
 							qb.andWhere(p(`"${query.alias}"."organizationId" = :organizationId`), { organizationId });
+							andWithinOrganizationBoundary(qb, query.alias);
 						})
 					)
 					.getManyAndCount();

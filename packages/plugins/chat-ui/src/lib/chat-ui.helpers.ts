@@ -8,6 +8,7 @@ import {
 	IChatMessage,
 	ID
 } from '@gauzy/contracts';
+import { CHAT_LINK, CHAT_MESSAGE_PATH } from './chat-ui.constants';
 
 /** Someone a mention token or an author id can be resolved to. */
 export interface ChatPerson {
@@ -69,6 +70,14 @@ export function plainBody(body: string, people: ReadonlyMap<string, ChatPerson>,
 		.trim();
 }
 
+/** The names of a message's files, as the platform recorded them (one per line). */
+export function fileNamesOf(message: { attachmentNames?: string | null }): string[] {
+	return (message.attachmentNames ?? '')
+		.split(/\r?\n/)
+		.map((name) => name.trim())
+		.filter(Boolean);
+}
+
 /**
  * What a message reads as in one line (a thread in the list, a quote): its text, or — for a message of files only —
  * a clip and its files' names as the platform recorded them (`📎 report.pdf, chart.png`).
@@ -80,10 +89,7 @@ export function messagePreview(
 ): string {
 	const text = plainBody(message.body ?? '', people, conversations);
 	if (text) return text;
-	const names = (message.attachmentNames ?? '')
-		.split(/\r?\n/)
-		.map((name) => name.trim())
-		.filter(Boolean);
+	const names = fileNamesOf(message);
 	return names.length ? `📎 ${names.join(', ')}` : '';
 }
 
@@ -144,6 +150,17 @@ export function cardPlace(
 	return { top: Math.round(top), left: Math.round(Math.max(margin, left)) };
 }
 
+/**
+ * Where a message opens: its permalink (`/pages/chat/<conversation>/m/<message>`), with its thread beside the
+ * conversation (`?thread=`) when it is a reply. The parts go to the router as they are (it encodes them).
+ */
+export function messageLink(message: Pick<IChatMessage, 'id' | 'conversationId' | 'threadRootId'>): { commands: string[]; queryParams: { thread?: string } } {
+	return {
+		commands: [CHAT_LINK, String(message.conversationId), CHAT_MESSAGE_PATH, String(message.id)],
+		queryParams: message.threadRootId ? { thread: String(message.threadRootId) } : {}
+	};
+}
+
 /** A hue (0–359) picked from a name: the same name always gets the same colour (avatars, profile banners). */
 export function nameHue(name: string): number {
 	let hash = 0;
@@ -153,6 +170,12 @@ export function nameHue(name: string): number {
 
 /** The elements that load a remote URL on sight; the stored subset has none, and Angular's sanitizer keeps them. */
 const REMOTE_MEDIA_TAGS = /<\/?(img|picture|source|video|audio|track)\b[^>]*>/gi;
+
+/**
+ * The attribute of a table or a cell that loads its address on sight; the sanitizer keeps it. It writes every `"` of a
+ * text as an entity, so this matches attributes only.
+ */
+const REMOTE_BACKGROUND = /\sbackground="[^"]*"/gi;
 
 /**
  * A body as safe HTML: the Markdown subset the API stores (paragraphs, emphasis, code, lists, quotes, links)
@@ -184,7 +207,7 @@ export function renderBodyHtml(
 	const safe = sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
 	// After the sanitizer (Angular's serializer encodes `<` inside attribute values, so a tag pattern is reliable on
 	// its output); one more gate behind the sanitizer, never the only one.
-	return safe.replace(REMOTE_MEDIA_TAGS, '');
+	return safe.replace(REMOTE_MEDIA_TAGS, '').replace(REMOTE_BACKGROUND, '');
 }
 
 /** The message an API refusal carries (a string, or the validation messages joined), or null when it has none. */

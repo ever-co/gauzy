@@ -200,10 +200,10 @@ export class PluginMarketplaceStore extends Store<IPluginMarketplaceState> {
 		});
 	}
 
-	public appendPlugins(plugins: IPlugin[]): void {
+	public appendPlugins(plugins: IPlugin[], count: number): void {
 		this.update((state) => ({
 			plugins: [...state.plugins, ...plugins],
-			count: state.count + plugins.length
+			count
 		}));
 	}
 

@@ -666,6 +666,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 		if (Array.isArray(where) && where.length === 0) {
 			where = undefined;
 		}
+		// Nor is anything but an object: a client's JSON may say `true` or `1`, which TypeORM takes for "every row".
+		if (typeof where !== 'object') {
+			where = undefined;
+		}
 		if (where && Array.isArray(where)) {
 			const wheres: FindOptionsWhere<T>[] = [];
 			where.forEach((options: FindOptionsWhere<T>) => {
@@ -716,19 +720,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 				where: this.findConditionsWithTenantByUser(user, read)
 			});
 		}
-		if (!filter.where) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenantByUser(user, read)
-			});
-		}
-		if (filter.where instanceof Object) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenant(user, filter.where, read)
-			});
-		}
-		return filter;
+		return this.optionsInsideOrganizationBoundary({
+			...filter,
+			where: this.findConditionsWithTenant(user, filter.where, read)
+		});
 	}
 
 	/**
@@ -748,19 +743,10 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 				where: this.findConditionsWithTenantByUser(user, read)
 			});
 		}
-		if (!filter.where) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenantByUser(user, read)
-			});
-		}
-		if (filter.where instanceof Object) {
-			return this.optionsInsideOrganizationBoundary({
-				...filter,
-				where: this.findConditionsWithTenant(user, filter.where, read)
-			});
-		}
-		return filter;
+		return this.optionsInsideOrganizationBoundary({
+			...filter,
+			where: this.findConditionsWithTenant(user, filter.where, read)
+		});
 	}
 
 	/**
@@ -1005,6 +991,44 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 		// request context) must not be overwritten — and claimed — by a tenant user.
 		if (existing && String(existingTenantId ?? '') !== String(tenantId)) {
 			throw new ForbiddenException('The record belongs to another tenant');
+		}
+	}
+
+	/**
+	 * Refuses a create that names a stored row, for a caller who may add such rows but not change them.
+	 *
+	 * create() with an id is an upsert, so a create route whose permission is wider than the one of the edit route
+	 * would change the row the body names. An id no row has yet stays welcome.
+	 *
+	 * @param entity - The payload about to be created.
+	 * @param editPermissions - The permissions of the edit route, any one of which is enough.
+	 * @throws {ForbiddenException} When the row exists and the caller holds none of them.
+	 */
+	protected async assertMayChangeNamedRow(
+		entity: { id?: unknown },
+		editPermissions: PermissionsEnum[]
+	): Promise<void> {
+		const id = entity?.id;
+		if (!id || !RequestContext.currentUser()) {
+			return;
+		}
+		const mayEdit = editPermissions.some((permission) => RequestContext.hasPermission(permission));
+		if (mayEdit) {
+			return;
+		}
+		if (await this.isStoredRow(id)) {
+			throw new ForbiddenException('The record exists already, and changing it takes the permission to edit it');
+		}
+	}
+
+	/** Whether a row has this id, a soft-deleted one included, in any tenant. */
+	private async isStoredRow(id: unknown): Promise<boolean> {
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM:
+				return (await this.mikroOrmRepository.count({ id } as any, { filters: false })) > 0;
+			case MultiORMEnum.TypeORM:
+			default:
+				return (await this.typeOrmRepository.count({ where: { id } as any, withDeleted: true })) > 0;
 		}
 	}
 
@@ -1325,7 +1349,7 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	 * @param partialEntity The columns the caller asked to write.
 	 * @returns The same columns without the ones that would move the row out of the caller's scope.
 	 */
-	private withoutScopeChanges(partialEntity: QueryDeepPartialEntity<T>): QueryDeepPartialEntity<T> {
+	protected withoutScopeChanges(partialEntity: QueryDeepPartialEntity<T>): QueryDeepPartialEntity<T> {
 		if (!partialEntity || typeof partialEntity !== 'object' || Array.isArray(partialEntity)) {
 			return partialEntity;
 		}

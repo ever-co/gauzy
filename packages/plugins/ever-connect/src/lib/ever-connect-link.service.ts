@@ -238,13 +238,19 @@ export class EverConnectLinkService {
 			integrationTenantId,
 			...this.entitlements.linkDocumentColumns(verified)
 		});
+		// Read again by the membership sync once the account of the maker is gone
+		const isByAdmin = userId ? await this.store.isTenantAdmin(owner.tenantId, userId) : undefined;
 		await this.audit.record({
 			action: 'link.create',
 			actorLabel: 'user',
 			actorUserId: userId,
 			tenantId: owner.tenantId,
 			organizationId: owner.organizationId,
-			details: { link_id: linkId, ever_org_id: everOrgId }
+			details: {
+				link_id: linkId,
+				ever_org_id: everOrgId,
+				...(isByAdmin !== undefined && { by_admin: isByAdmin })
+			}
 		});
 		await this.states
 			.sync({ force: true })

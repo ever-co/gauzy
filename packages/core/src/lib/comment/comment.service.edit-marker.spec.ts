@@ -10,6 +10,7 @@ import { RequestContext } from '../core/context/request-context';
 import { CommentEvent } from './events';
 import { CommentService } from './comment.service';
 import { CommentParentAccessService } from './parent-access';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * The edit marker and the reaction hint (comments-and-trash P4, P5).
@@ -54,6 +55,7 @@ describe('CommentService — the edit marker and the reaction hint', () => {
 
 	beforeEach(() => {
 		service = Object.create(CommentService.prototype);
+		(service as any).typeOrmCommentRepository = { manager: managerWithoutTables };
 		publish = jest.fn();
 		Object.assign(service, {
 			_parentAccess: new CommentParentAccessService(),

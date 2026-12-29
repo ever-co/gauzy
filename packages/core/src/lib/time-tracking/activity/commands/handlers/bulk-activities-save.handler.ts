@@ -8,6 +8,7 @@ import { BulkActivitiesSaveCommand } from '../bulk-activities-save.command';
 import { RequestContext } from '../../../../core/context';
 import { TypeOrmActivityRepository } from '../../repository/type-orm-activity.repository';
 import { TypeOrmEmployeeRepository } from '../../../../employee/repository/type-orm-employee.repository';
+import { ActivityMeasurement } from '../../../time-slot/activity-measurement';
 
 @CommandHandler(BulkActivitiesSaveCommand)
 export class BulkActivitiesSaveHandler implements ICommandHandler<BulkActivitiesSaveCommand> {
@@ -15,7 +16,8 @@ export class BulkActivitiesSaveHandler implements ICommandHandler<BulkActivities
 
 	constructor(
 		private readonly typeOrmActivityRepository: TypeOrmActivityRepository,
-		private readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository
+		private readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
+		private readonly activityMeasurement: ActivityMeasurement
 	) {}
 
 	/**
@@ -67,14 +69,16 @@ export class BulkActivitiesSaveHandler implements ICommandHandler<BulkActivities
 				)}`
 		);
 
+		const sent = activities.filter((activity: IActivity) => Object.keys(activity).length !== 0);
+		// The agent app sends its record of the keyboard and the mouse among the apps used
+		const kept = await this.activityMeasurement.withoutInputRecords(sent, { tenantId, organizationId });
+
 		// Body-supplied activity ids / time slot ids are kept only when they are the employee's own:
 		// save() upserts by primary key alone and would otherwise overwrite any tenant's activity. The
 		// request-level `projectId` is applied BEFORE the check, so it is tenant-scoped like the
 		// per-activity ones rather than overriding them unchecked.
 		const validActivities = await scopeActivitiesForWrite(
-			activities
-				.filter((activity: IActivity) => Object.keys(activity).length !== 0)
-				.map((activity: IActivity) => ({ ...activity, ...(projectId ? { projectId } : {}) })),
+			kept.map((activity: IActivity) => ({ ...activity, ...(projectId ? { projectId } : {}) })),
 			this.typeOrmActivityRepository,
 			{ tenantId, employeeId }
 		);

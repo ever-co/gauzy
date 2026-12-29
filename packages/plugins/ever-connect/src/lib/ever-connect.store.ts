@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { CONNECTION_ROW_ID, EVER_CONNECT_CLOCK, LINK_INTEGRATION_NAME } from './ever-connect.constants';
 import { EverConnectSql, flag, num, Row, str } from './ever-connect-sql';
+import { isTenantAdmin } from './ever-connect-link-maker';
 import { reviewedDocumentTitle } from './app-client/document-title';
 import { publishedTitle } from './app-client/public-title';
 
@@ -197,6 +198,11 @@ export class EverConnectStore {
 	constructor(dataSource: DataSource, @Optional() @Inject(EVER_CONNECT_CLOCK) clock?: { now: () => number }) {
 		this.sql = new EverConnectSql(dataSource);
 		this.now = clock?.now ?? (() => Date.now());
+	}
+
+	/** See {@link isTenantAdmin}. */
+	async isTenantAdmin(tenantId: string, userId: string): Promise<boolean | undefined> {
+		return isTenantAdmin(this.sql, tenantId, userId);
 	}
 
 	// ── Connection ────────────────────────────────────────────────────────────

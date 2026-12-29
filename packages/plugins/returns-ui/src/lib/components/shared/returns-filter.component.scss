@@ -1,0 +1,11 @@
+@use '../../styles/returns';
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  nb-select {
+    min-width: 11rem;
+  }
+}

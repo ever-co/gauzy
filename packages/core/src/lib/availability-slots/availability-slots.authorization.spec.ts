@@ -44,6 +44,10 @@ const ORGANIZATION = 'a5000000-0000-4000-8000-0000000000a1';
 const EMPLOYEE_A = 'a5000000-0000-4000-8000-0000000000e1';
 const EMPLOYEE_B = 'a5000000-0000-4000-8000-0000000000e2';
 
+const FOREIGN_TENANT = 'a5000000-0000-4000-8000-00000000000b';
+const FOREIGN_ORGANIZATION = 'a5000000-0000-4000-8000-0000000000b1';
+const FOREIGN_EMPLOYEE = 'a5000000-0000-4000-8000-0000000000f1';
+
 const COLLEAGUE_SLOT = 'a5000000-0000-4000-8000-000000000b01';
 const COLLEAGUE_SLOT_ON_FAILING_DAY = 'a5000000-0000-4000-8000-000000000b02';
 
@@ -62,7 +66,13 @@ const EmployeeSchema = new EntitySchema<any>({
 	columns: { id: { primary: true, type: 'varchar' }, tenantId: { type: 'varchar', nullable: true } }
 });
 
-/** The columns the slot routes read and write, with the two scope relations the CRUD service names. */
+const OrganizationSchema = new EntitySchema<any>({
+	name: 'Organization',
+	tableName: 'organization',
+	columns: { id: { primary: true, type: 'varchar' }, tenantId: { type: 'varchar', nullable: true } }
+});
+
+/** The columns the slot routes read and write, with the scope relations the CRUD service names. */
 const AvailabilitySlotSchema = new EntitySchema<any>({
 	name: 'AvailabilitySlot',
 	tableName: 'availability_slot',
@@ -79,6 +89,7 @@ const AvailabilitySlotSchema = new EntitySchema<any>({
 	},
 	relations: {
 		tenant: { type: 'many-to-one', target: 'Tenant', joinColumn: { name: 'tenantId' } },
+		organization: { type: 'many-to-one', target: 'Organization', joinColumn: { name: 'organizationId' } },
 		employee: { type: 'many-to-one', target: 'Employee', joinColumn: { name: 'employeeId' } }
 	}
 });
@@ -108,17 +119,22 @@ describe('Availability slots — whose hours a caller may write, on a real datab
 		dataSource = new DataSource({
 			type: 'better-sqlite3',
 			database: ':memory:',
-			entities: [TenantSchema, EmployeeSchema, AvailabilitySlotSchema],
+			entities: [TenantSchema, OrganizationSchema, EmployeeSchema, AvailabilitySlotSchema],
 			synchronize: true,
 			logging: false,
 			invalidWhereValuesBehavior: TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR
 		});
 		await dataSource.initialize();
 
-		await dataSource.getRepository('Tenant').save([{ id: TENANT }]);
+		await dataSource.getRepository('Tenant').save([{ id: TENANT }, { id: FOREIGN_TENANT }]);
+		await dataSource.getRepository('Organization').save([
+			{ id: ORGANIZATION, tenantId: TENANT },
+			{ id: FOREIGN_ORGANIZATION, tenantId: FOREIGN_TENANT }
+		]);
 		await dataSource.getRepository('Employee').save([
 			{ id: EMPLOYEE_A, tenantId: TENANT },
-			{ id: EMPLOYEE_B, tenantId: TENANT }
+			{ id: EMPLOYEE_B, tenantId: TENANT },
+			{ id: FOREIGN_EMPLOYEE, tenantId: FOREIGN_TENANT }
 		]);
 		slots = dataSource.getRepository('AvailabilitySlot');
 		await slots.save([
@@ -343,6 +359,34 @@ describe('Availability slots — whose hours a caller may write, on a real datab
 				[COLLEAGUE_SLOT_ON_FAILING_DAY]: colleagueSlots[COLLEAGUE_SLOT_ON_FAILING_DAY],
 				[created.id]: `${EMPLOYEE_B} 02 10:00-13:00`
 			});
+		});
+
+		it.each([
+			['an employee', { employeeId: FOREIGN_EMPLOYEE, organizationId: ORGANIZATION }],
+			['an organization', { employeeId: EMPLOYEE_B, organizationId: FOREIGN_ORGANIZATION }]
+		])('refuses a slot that names %s of another tenant, and replaces nothing', async (_named, owner) => {
+			const filed = controller.create({
+				startTime: at('02', '11:00'),
+				endTime: at('02', '13:00'),
+				type: 'Default',
+				allDay: false,
+				...owner
+			} as any);
+
+			await expect(filed).rejects.toBeInstanceOf(ForbiddenException);
+			expect(await stored()).toEqual(colleagueSlots);
+		});
+
+		it('still files a slot for nobody in particular', async () => {
+			const created: any = await controller.create({
+				startTime: at('04', '08:00'),
+				endTime: at('04', '09:00'),
+				organizationId: ORGANIZATION,
+				type: 'Default',
+				allDay: false
+			} as any);
+
+			expect(await stored()).toEqual({ ...colleagueSlots, [created.id]: 'none 04 08:00-09:00' });
 		});
 
 		it('updates a slot to the employee it names, not to a relation object smuggled beside it', async () => {

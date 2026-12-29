@@ -21,6 +21,7 @@ jest.mock('./queries', () => ({
 }));
 jest.mock('./dto/verify-email-reset-request.dto', () => ({ VerifyEmailResetRequestDTO: class {} }));
 
+import { confirmationLinkHashOf, holdsProvenAddress } from '../auth/proven-address';
 import { RequestContext } from '../core/context';
 import { EmailResetService } from './email-reset.service';
 
@@ -56,10 +57,14 @@ describe('EmailResetService.verifyCode', () => {
 		const [criteria, values] = update.mock.calls[0] as any[];
 		expect(criteria).toEqual({ id: USER_ID });
 		expect(values).toEqual(
-			expect.objectContaining({ email: 'new@example.com', emailToken: null, code: null, codeExpireAt: null })
+			expect.objectContaining({ email: 'new@example.com', code: null, codeExpireAt: null })
 		);
 		expect(values.emailVerifiedAt).toBeInstanceOf(Date);
 		expect(values.emailVerifiedAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
+		// No link of the previous address is left, and the code alone does not reach the address's other accounts:
+		// the administrators of the organization that sent it can read it as well.
+		expect(confirmationLinkHashOf(values)).toBe('');
+		expect(holdsProvenAddress(values)).toBe(false);
 	});
 
 	it('changes nothing when the code does not match a pending request', async () => {

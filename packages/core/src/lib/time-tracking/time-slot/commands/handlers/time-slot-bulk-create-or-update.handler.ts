@@ -10,6 +10,7 @@ import { TimeSlotMergeCommand } from './../time-slot-merge.command';
 import { TypeOrmTimeLogRepository } from '../../../time-log/repository/type-orm-time-log.repository';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { TypeOrmEmployeeRepository } from '../../../../employee/repository/type-orm-employee.repository';
+import { ActivityMeasurement, mergedActivityMark } from '../../activity-measurement';
 
 @CommandHandler(TimeSlotBulkCreateOrUpdateCommand)
 export class TimeSlotBulkCreateOrUpdateHandler implements ICommandHandler<TimeSlotBulkCreateOrUpdateCommand> {
@@ -17,7 +18,8 @@ export class TimeSlotBulkCreateOrUpdateHandler implements ICommandHandler<TimeSl
 		private readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
 		private readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
-		private readonly commandBus: CommandBus
+		private readonly commandBus: CommandBus,
+		private readonly activityMeasurement: ActivityMeasurement
 	) {}
 
 	public async execute(command: TimeSlotBulkCreateOrUpdateCommand): Promise<TimeSlot[]> {
@@ -43,6 +45,8 @@ export class TimeSlotBulkCreateOrUpdateHandler implements ICommandHandler<TimeSl
 			});
 			organizationId = employee.organizationId;
 		}
+
+		await this.activityMeasurement.discardUnmeasured(slots, { tenantId, organizationId });
 
 		const insertedSlots = await this.typeOrmTimeSlotRepository.find({
 			where: {
@@ -87,6 +91,7 @@ export class TimeSlotBulkCreateOrUpdateHandler implements ICommandHandler<TimeSl
 					oldSlot.keyboard = oldSlot.keyboard + slot.keyboard;
 					oldSlot.mouse = oldSlot.mouse + slot.mouse;
 					oldSlot.overall = oldSlot.overall + slot.overall;
+					Object.assign(oldSlot, mergedActivityMark([oldSlot, slot]));
 					const foundTimeLogs = _.where(timeLogs, {
 						id: oldSlotsTimeLogIds
 					});

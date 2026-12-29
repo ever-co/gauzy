@@ -20,7 +20,7 @@ jest.mock('@gauzy/core', () => {
 	};
 });
 
-import { DataSource, EntityManager, EntitySchema } from 'typeorm';
+import { DataSource, EntityManager, EntitySchema, Like } from 'typeorm';
 import { RealtimePresenceStatus } from '@gauzy/contracts';
 import { Employee } from '@gauzy/core';
 import { CreateRealtimePresenceAndWatermarkTables1791000006820 } from './database/migrations/1791000006820-CreateRealtimePresenceAndWatermarkTables';
@@ -241,6 +241,19 @@ describe('RealtimePresenceStore', () => {
 		await report(ANNA, 'tab-1', RealtimePresenceStatus.ACTIVE);
 		await report(ANNA, 'tab-1', RealtimePresenceStatus.ACTIVE, 30);
 		expect(new Date(`${(await employee(ANNA)).lastSeenAt}Z`).toISOString()).toBe(at(30).toISOString());
+	});
+
+	it('keeps a bounded number of connections for an employee, whose own go on reporting', async () => {
+		await report(ANNA, 'tab-0', RealtimePresenceStatus.IDLE);
+		for (let index = 1; index < 105; index++) {
+			await report(ANNA, `tab-${index}`, RealtimePresenceStatus.IDLE);
+		}
+		const kept = await dataSource.getRepository(RealtimePresence).count({
+			where: { employeeId: ANNA.employeeId, connectionId: Like('tab-%') }
+		});
+		expect(kept).toBe(100);
+		expect(await report(ANNA, 'tab-0', RealtimePresenceStatus.ACTIVE, 1)).toMatchObject({ status: 'active' });
+		expect(await report(BOB, 'tab-1', RealtimePresenceStatus.ACTIVE, 1)).toMatchObject({ status: 'active' });
 	});
 
 	it('lets a tab that stopped reporting lapse, and a sweep tells of it once', async () => {

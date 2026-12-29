@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { chatTheme } from '../chat-theme';
+import { activeChatHeaders } from './chat-request';
 
 /** How many results the picker shows at a time. */
 const PAGE_SIZE = 20;
@@ -68,6 +69,8 @@ export function DocsAttachPicker({ apiBaseUrl, headers, scope, onPick, onClose, 
 
 	const load = useCallback(
 		(search: string) => {
+			const active = activeChatHeaders(headers);
+			if (!active) return;
 			const seq = ++requestSeq.current;
 			setIsLoading(true);
 			setFailure(null);
@@ -84,7 +87,7 @@ export function DocsAttachPicker({ apiBaseUrl, headers, scope, onPick, onClose, 
 				params.set('q', search.trim());
 			}
 
-			fetch(`${apiBaseUrl}/api/plugins/docs/documents?${params.toString()}`, { headers: headers() })
+			fetch(`${apiBaseUrl}/api/plugins/docs/documents?${params.toString()}`, { headers: active })
 				.then((response) => {
 					if (response.ok) return response.json();
 					// The status rides the rejection as a typed field — classifying on a

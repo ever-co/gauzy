@@ -390,7 +390,6 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 		if (this.used.has(replay) || this.used.size >= 4096 || this.active.has(key) || this.active.size >= 32)
 			throw new HttpException('consultation_busy', 429);
 		this.active.add(key);
-		this.used.set(replay, time + 300000);
 		const grant = async () => {
 			if (
 				!this.unregister ||
@@ -405,7 +404,10 @@ export class ConsultationController implements OnModuleInit, OnModuleDestroy {
 			return await consult(
 				async () => {
 					await turn.checkAccess();
-					return grant();
+					const current = await grant();
+					// Kept only for a caller who may consult: anyone else could fill the list the installation shares.
+					this.used.set(replay, time + 300000);
+					return current;
 				},
 				turn.question,
 				turn.requestId,

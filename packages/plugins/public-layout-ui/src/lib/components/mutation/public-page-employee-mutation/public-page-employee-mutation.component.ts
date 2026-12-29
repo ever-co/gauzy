@@ -25,6 +25,7 @@ import {
 	ToastrService
 } from '@gauzy/ui-core/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -44,6 +45,11 @@ export class PublicPageEmployeeMutationComponent extends TranslationBaseComponen
 	privacySettings: any[];
 	employeeAwards: IEmployeeAward[] = [];
 	showAddAward: boolean;
+	/** Sends the form's save while the dialog stays open; set by the page that opens it. */
+	save: (formValue: any, currentPassword: CurrentPasswordPrompt) => Promise<void>;
+	/** Opens the "Current password" field when the API asks for it before it changes the email. */
+	readonly currentPassword = new CurrentPasswordPrompt();
+	private _saving = false;
 
 	/** The dialog's sections, in tab order: an id, its i18n title and its icon. */
 	readonly tabs = [
@@ -170,9 +176,22 @@ export class PublicPageEmployeeMutationComponent extends TranslationBaseComponen
 		this.dialogRef.close();
 	}
 
-	updateEmployee() {
-		if (this.form.valid) {
+	async updateEmployee() {
+		if (!this.form.valid || this._saving) {
+			return;
+		}
+		// The API can ask for the current password only here: any other save closes the dialog first.
+		const isOwnAccount = this.employee.user.id === this.store.userId;
+		const isNewEmail = this.form.value.email !== this.employee.user.email;
+		if (!isOwnAccount || !isNewEmail) {
 			this.dialogRef.close(this.form.value);
+			return;
+		}
+		this._saving = true;
+		await this.save(this.form.value, this.currentPassword);
+		this._saving = false;
+		if (!this.currentPassword.isOpen) {
+			this.dialogRef.close();
 		}
 	}
 

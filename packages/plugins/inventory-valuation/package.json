@@ -29,8 +29,13 @@
 		"@nestjs/common": "^12.0.0"
 	},
 	"dependencies": {
+		"@gauzy/contracts": "^0.1.0",
 		"@gauzy/core": "^0.1.0",
 		"@gauzy/plugin": "^0.1.0",
+		"@mikro-orm/nestjs": "^6.1.2",
+		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/typeorm": "^12.0.2",
+		"class-validator": "^0.15.1",
 		"tslib": "^2.8.1",
 		"typeorm": "^1.1.2"
 	},

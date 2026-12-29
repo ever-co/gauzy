@@ -19,6 +19,7 @@ import { Pipeline } from './pipeline.entity';
 import { PipelineService } from './pipeline.service';
 import { UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
 import { Permissions } from './../shared/decorators';
+import { withoutPipelineCrmFields } from './../shared/crm-fields';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { CreatePipelineDTO, UpdatePipelineDTO } from './dto';
 
@@ -120,7 +121,7 @@ export class PipelineController extends CrudController<Pipeline> {
 	@Post('/')
 	@UseValidationPipe()
 	async create(@Body() entity: CreatePipelineDTO): Promise<IPipeline> {
-		return await this.pipelineService.create(entity);
+		return await this.pipelineService.create(withoutPipelineCrmFields(entity));
 	}
 
 	/**
@@ -152,7 +153,7 @@ export class PipelineController extends CrudController<Pipeline> {
 		@Param('id', UUIDValidationPipe) id: ID,
 		@Body() entity: UpdatePipelineDTO
 	): Promise<UpdateResult | Pipeline> {
-		return await this.pipelineService.update(id, entity);
+		return await this.pipelineService.update(id, withoutPipelineCrmFields(entity));
 	}
 
 	/**

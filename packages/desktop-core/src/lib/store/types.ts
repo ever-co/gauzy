@@ -96,6 +96,10 @@ export interface IAuth {
 	tenantId?: string;
 	isLogout?: boolean;
 	allowScreenshotCapture?: boolean;
+	/** `false` when the organization measures no activity levels: no keyboard or mouse input is counted. */
+	measureActivityLevel?: boolean;
+	/** Whether the organization has the time tracking controls, so the settings say what is measured. */
+	timeTrackingControls?: boolean;
 	refreshToken?: string;
 }
 

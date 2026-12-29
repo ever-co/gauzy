@@ -54,6 +54,32 @@ describe('review-only analysis delegation', () => {
 		global.fetch = request;
 	});
 
+	it.each(['disabled', 'policy', 'peer'])(
+		'does not send a stale grant after a roster lookup (%s)',
+		async (change) => {
+			broker = new AnalysisBroker({
+				load: async () => {
+					if (change === 'disabled') process.env.GAUZY_ANALYSIS_ENABLED = 'false';
+					if (change === 'peer') process.env.GAUZY_ANALYSIS_PEER_ORIGIN = 'https://other.example';
+					if (change === 'policy') {
+						process.env.GAUZY_ANALYSIS_RULES = JSON.stringify([
+							{
+								...owner,
+								employee: 'staff',
+								revision: 5,
+								expires: timestamp() + 500,
+								purposes: ['proposal']
+							}
+						]);
+					}
+					return { version, profile: 'Test skills' };
+				}
+			});
+			await expect(broker.submit(owner, input)).rejects.toThrow('Analysis unavailable');
+			expect(global.fetch).not.toHaveBeenCalled();
+		}
+	);
+
 	it('issues one short scoped grant and only releases the signed result to its owner', async () => {
 		await broker.submit(owner, input);
 		expect(grant).toMatchObject({
@@ -110,6 +136,19 @@ describe('review-only analysis delegation', () => {
 		load.mockResolvedValueOnce(null);
 		await expect(broker.review(owner, job)).rejects.toThrow();
 		await expect(broker.review(owner, job)).rejects.toThrow();
+	});
+
+	it.each(['read', 'return'])('denies a %s callback after the approved peer is withdrawn', async (action) => {
+		await broker.submit(owner, input);
+		if (action === 'return') await broker.read(proof('read', read()), read());
+		delete process.env.GAUZY_ANALYSIS_PEER_ORIGIN;
+		const callback =
+			action === 'read'
+				? broker.read(proof('read', read()), read())
+				: broker.write(proof('return', returned()), returned());
+		await expect(callback).rejects.toThrow('Analysis unavailable');
+		process.env.GAUZY_ANALYSIS_PEER_ORIGIN = 'https://ai.example';
+		await expect(broker.review(owner, job)).rejects.toThrow('Analysis unavailable');
 	});
 
 	it('rejects a transfer in the queue, even after the employee returns', async () => {

@@ -1,5 +1,6 @@
 import { JoinColumn, RelationId } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { IsDate, IsEnum, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import {
 	ColumnIndex,
@@ -135,7 +136,8 @@ export class PaymentSession extends TenantOrganizationBaseEntity implements IPay
 	@MaxLength(255)
 	// the provider secret a payment attempt is confirmed with
 	@ExportRedacted()
-	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true, hidden: true })
 	clientSecret?: string;
 
 	/**

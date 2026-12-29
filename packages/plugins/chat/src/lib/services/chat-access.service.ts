@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { ChatMemberRoleEnum, ID, PermissionsEnum } from '@gauzy/contracts';
-import { RequestContext } from '@gauzy/core';
+import { currentOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { ChatConversation } from '../entities/chat-conversation.entity';
 import { ChatMember } from '../entities/chat-member.entity';
 
@@ -48,9 +48,14 @@ export class ChatAccessService {
 		if (!RequestContext.hasPermission(PermissionsEnum.CHAT_VIEW)) {
 			throw new ForbiddenException(`Chat needs ${PermissionsEnum.CHAT_VIEW}.`);
 		}
+		const organizationId = RequestContext.currentOrganizationId() ?? null;
+		// Without an organization the reads below cover the whole tenant, which only a tenant admin reaches.
+		if (!organizationId && currentOrganizationBoundary()) {
+			throw new ForbiddenException('Chat needs an organization you are a member of.');
+		}
 		return {
 			tenantId,
-			organizationId: RequestContext.currentOrganizationId() ?? null,
+			organizationId,
 			userId,
 			employeeId: RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId ?? null,
 			canManage: RequestContext.hasPermission(PermissionsEnum.CHAT_MANAGE)

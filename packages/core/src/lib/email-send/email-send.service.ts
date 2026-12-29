@@ -15,6 +15,7 @@ import { CustomSmtp } from './../core/entities/internal';
 import { RequestContext } from './../core/context';
 import { CustomSmtpService } from './../custom-smtp/custom-smtp.service';
 import { SMTPUtils } from './utils';
+import { MailSocketOpener, mailSocketFor } from './mail-server-policy';
 import { EmailTemplateRenderService } from './email-template-render.service';
 import {
 	EmailTransportRegistry,
@@ -269,9 +270,11 @@ export class EmailSendService {
 			const smtpConfig: ISMTPConfig = smtpConfigOf(smtpTransporter);
 			const transport: IVerifySMTPTransport = SMTPUtils.convertSmtpToTransporter(smtpConfig);
 
+			const getSocket = this.tenantSocket(smtpTransporter);
+
 			/** Verifies SMTP configuration */
-			if (!!(await SMTPUtils.verifyTransporter(transport))) {
-				return this.getEmailConfig(smtpConfig);
+			if (!!(await SMTPUtils.verifyTransporter(transport, getSocket))) {
+				return this.getEmailConfig(smtpConfig, getSocket);
 			} else {
 				console.log(
 					'SMTP configuration is not set for this tenant / organization: [%s, %s]',
@@ -297,9 +300,11 @@ export class EmailSendService {
 					const smtpConfig: ISMTPConfig = smtpConfigOf(smtpTransporter);
 					const transport: IVerifySMTPTransport = SMTPUtils.convertSmtpToTransporter(smtpConfig);
 
+					const getSocket = this.tenantSocket(smtpTransporter);
+
 					// /** Verifies SMTP configuration */
-					if (!!(await SMTPUtils.verifyTransporter(transport))) {
-						return this.getEmailConfig(smtpConfig);
+					if (!!(await SMTPUtils.verifyTransporter(transport, getSocket))) {
+						return this.getEmailConfig(smtpConfig, getSocket);
 					} else {
 						console.log('SMTP configuration is not set for this tenant: %s', organizationId);
 						throw new BadRequestException('SMTP configuration is not set for this tenant');
@@ -336,14 +341,20 @@ export class EmailSendService {
 		return this.buildEmail(resolution.transport, fromAddress);
 	}
 
+	/** How to connect to the mail server a tenant named, which must have a public address. */
+	private tenantSocket(smtp: CustomSmtp): MailSocketOpener | undefined {
+		return mailSocketFor(smtp, () => this.customSmtpService.holdToPublicHost(smtp.id));
+	}
+
 	/**
 	 *
 	 * @param smtpConfig
+	 * @param getSocket How to connect, for a tenant's own server.
 	 * @returns
 	 */
-	private getEmailConfig(smtpConfig: ISMTPConfig): Email<any> {
+	private getEmailConfig(smtpConfig: ISMTPConfig, getSocket?: MailSocketOpener): Email<any> {
 		// Single source of truth for transport normalization
-		const transport: any = SMTPUtils.buildTransportFromSMTPConfig(smtpConfig);
+		const transport: any = SMTPUtils.buildTransportFromSMTPConfig(smtpConfig, getSocket);
 		return this.buildEmail(transport, smtpConfig.fromAddress || DEFAULT_FROM_ADDRESS);
 	}
 

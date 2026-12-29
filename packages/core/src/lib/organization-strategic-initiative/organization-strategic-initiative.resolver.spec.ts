@@ -622,7 +622,7 @@ describe('OrganizationStrategicInitiativeResolver — the guard stack and the pe
 		expect(stated).toEqual(expected);
 	});
 
-	it('states each permission the controller states, and leaves the inherited routes unpermissioned', () => {
+	it('states each permission the controller states', () => {
 		expect(permissionOfField('organizationStrategicInitiatives')).toEqual([
 			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ
 		]);
@@ -655,11 +655,12 @@ describe('OrganizationStrategicInitiativeResolver — the guard stack and the pe
 			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_DELETE
 		]);
 
-		// The count the controller inherits from the CRUD base carries no permission, so the field that
-		// mirrors it states none: a field that demanded one would be narrower than its route.
-		for (const field of ['organizationStrategicInitiativeCount']) {
-			expect(permissionOfField(field)).toBeUndefined();
-		}
+		// The count and the page were inherited from the CRUD base with no permission, so a caller without the read
+		// permission was refused the list and answered both.
+		const readGrant = [PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ];
+		expect(permissionOfField('organizationStrategicInitiativeCount')).toEqual(readGrant);
+		expect(permissionOfRoute(OrganizationStrategicInitiativeController, 'getCount')).toEqual(readGrant);
+		expect(permissionOfRoute(OrganizationStrategicInitiativeController, 'pagination')).toEqual(readGrant);
 	});
 });
 

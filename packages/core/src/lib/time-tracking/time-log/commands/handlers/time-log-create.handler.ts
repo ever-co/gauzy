@@ -1,4 +1,4 @@
-import { ConflictException, Optional } from '@nestjs/common';
+import { ConflictException, Logger, Optional } from '@nestjs/common';
 import { ICommandHandler, CommandBus, CommandHandler } from '@nestjs/cqrs';
 import { DataSource, EntityManager, In, IsNull, Not } from 'typeorm';
 import * as moment from 'moment';
@@ -21,6 +21,7 @@ import {
 	lockedForChange,
 	locksRowsForChange,
 	recordTimeLogHistory,
+	refiledToTaskProject,
 	TimeLogHistoryOptions
 } from '../../time-log-history.writer';
 import { MikroOrmTimeLogRepository } from '../../repository/mikro-orm-time-log.repository';
@@ -99,6 +100,8 @@ async function assertNoRunGoing(manager: EntityManager, timeLog: TimeLog): Promi
 
 @CommandHandler(TimeLogCreateCommand)
 export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateCommand> {
+	private readonly logger = new Logger(TimeLogCreateHandler.name);
+
 	constructor(
 		readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		readonly mikroOrmTimeLogRepository: MikroOrmTimeLogRepository,
@@ -207,16 +210,22 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 		// beside another nests into it, and the refusal's rollback would take the other request's writes with it: there
 		// the check and the insert run without one, and the running-log key refuses a run written between them.
 		const checksInTransaction = isOnlyRun && locksRowsForChange();
+		// An entry other than a timer start's run, filed under its task's project (a tracker's upload), is written
+		// with the record of the project it was sent with, or not at all
+		const recordsRefile = Boolean(options?.refiledFromProjectId) && Boolean(this.dataSource) && !isOnlyRun;
 		// The entry's fact (for the webhooks) commits with it, where the outbox can share its transaction
 		const appendsFactWithin = Boolean(this.dataSource) && (this.facts?.appendsWithinWrites() ?? false);
 		const fact = factOfCreatedLog(timeLog);
-		const writesInTransaction = recordsHistory || checksInTransaction || appendsFactWithin;
+		const writesInTransaction = recordsHistory || checksInTransaction || appendsFactWithin || recordsRefile;
 		try {
 			if (!writesInTransaction) {
 				if (isOnlyRun) {
 					await assertNoRunGoing(this.typeOrmTimeLogRepository.manager, timeLog);
 				}
 				await this.typeOrmTimeLogRepository.save(timeLog);
+				// Where a timer start's run is written without a transaction (SQLite), its refile is recorded right
+				// after it: a record that fails is logged, as the run's fact is, and the start goes on with its run
+				await this.recordRefileAfterRun(timeLog, options);
 				await this.facts?.record(fact, timeLog);
 				return;
 			}
@@ -227,6 +236,7 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 					await assertNoRunGoing(manager, timeLog);
 				}
 				await manager.getRepository(TimeLog).save(timeLog);
+				await this.recordRefile(manager, timeLog, options);
 				if (recordsHistory) {
 					await recordTimeLogHistory(manager, [
 						{
@@ -251,6 +261,36 @@ export class TimeLogCreateHandler implements ICommandHandler<TimeLogCreateComman
 				throw timerStillRunning();
 			}
 			throw error;
+		}
+	}
+
+	/**
+	 * Records in an entry's history that it was filed under its task's project instead of the project it was
+	 * sent with (see `TimeLogCreateOptions.refiledFromProjectId`). Nothing for any other write.
+	 */
+	private async recordRefile(
+		manager: EntityManager,
+		timeLog: TimeLog,
+		options?: TimeLogCreateOptions
+	): Promise<void> {
+		// Ids are UUIDs, stored in lowercase: the project sent is recorded as its row names it, in whatever case sent
+		const sentProjectId = options?.refiledFromProjectId && String(options.refiledFromProjectId).toLowerCase();
+		const refile = sentProjectId && refiledToTaskProject(timeLog, sentProjectId);
+		if (refile) {
+			await recordTimeLogHistory(manager, [refile]);
+		}
+	}
+
+	/** `recordRefile` once the run is written without a transaction: a record that fails is logged. */
+	private async recordRefileAfterRun(timeLog: TimeLog, options?: TimeLogCreateOptions): Promise<void> {
+		try {
+			await this.recordRefile(this.typeOrmTimeLogRepository.manager, timeLog, options);
+		} catch (error) {
+			this.logger.warn(
+				`Time log ${timeLog.id} was filed under its task's project, but its history could not record it: ${
+					(error as Error)?.message ?? error
+				}`
+			);
 		}
 	}
 

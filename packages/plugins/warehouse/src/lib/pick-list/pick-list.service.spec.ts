@@ -25,6 +25,9 @@ jest.mock('@gauzy/core', () => {
 			protected readonly mikroOrmRepository?: any
 		) {}
 
+		/** Whose rows the ids name is decided against real rows, in `warehouse-references.db.spec.ts`. */
+		protected async assertNestedGraphNotForeign(): Promise<void> {}
+
 		get ormType(): string {
 			return 'typeorm';
 		}
@@ -71,6 +74,8 @@ jest.mock('@gauzy/core', () => {
 		// both ORMs are driven against real SQLite in `warehouse-delete.dual-orm.spec.ts`.
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in warehouse-plain-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -236,8 +241,8 @@ function repository(tables: ITables, tableName: keyof ITables) {
 		},
 		// The platform's `update` reaches TypeORM's own, which answers an `UpdateResult` and not the row.
 		update: async (criteria: any, partial: any) => {
-			const id = typeof criteria === 'string' ? criteria : criteria?.id;
-			const index = rows().findIndex((row) => row.id === id);
+			const where = typeof criteria === 'string' ? { id: criteria } : (criteria ?? {});
+			const index = rows().findIndex((row) => matches(row, where));
 
 			if (index >= 0) {
 				Object.assign(rows()[index], partial);
@@ -814,6 +819,25 @@ describe('PickListService — the list state machine (doc 09 §14.5, §14.11)', 
 			await expect(fixture.service.start('list-1')).rejects.toThrow(/cannot be started/);
 			expect(fixture.store('list-1')).toMatchObject({ status, version: 1 });
 		}
+	});
+
+	it('leaves a wave another call cancelled cancelled when its first list is started', async () => {
+		const fixture = pickListFixture({
+			waves: [waveRow('wave-1', { status: PickWaveStatus.RELEASED })],
+			lists: [listRow('list-1', { waveId: 'wave-1' })]
+		});
+		const stored = fixture.wave('wave-1');
+
+		jest.spyOn((fixture.service as any).typeOrmPickWaveRepository, 'findOne').mockImplementationOnce(async () => {
+			const asRead = { ...stored };
+			stored.status = PickWaveStatus.CANCELED;
+
+			return asRead;
+		});
+
+		await fixture.service.start('list-1');
+
+		expect(fixture.wave('wave-1')).toMatchObject({ status: PickWaveStatus.CANCELED, version: 1 });
 	});
 
 	it('moves the wave to in progress when its first list is started, and leaves a draft wave alone', async () => {

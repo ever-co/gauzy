@@ -1,5 +1,6 @@
 import { scrubEmployeePayRate } from './employee-pay-rate-scrub';
 import { scrubIntegrationSettingSecret } from './integration-setting-secret-scrub';
+import { scrubNestedInviteCredentials } from './nested-invite-credential-scrub';
 
 /**
  * The `User` columns that must never leave the API. They mirror the entity's
@@ -71,6 +72,7 @@ function scrubNode(node: Record<string, unknown> | unknown[], keepPayRate: boole
 	}
 	scrubEmployeePayRate(node, keepPayRate);
 	scrubIntegrationSettingSecret(node);
+	scrubNestedInviteCredentials(node);
 	return Object.values(node);
 }
 

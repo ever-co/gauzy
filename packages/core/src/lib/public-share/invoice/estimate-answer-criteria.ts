@@ -11,17 +11,19 @@ import { Invoice } from '../../core/entities/internal';
  *   `DRAFT` with it) turns the estimate into a draft invoice: written while the document is still an estimate, whatever
  *   its status (one already in `DRAFT` is converted too).
  * - Any other answer that names a status is written while the estimate has another one, or none.
+ * - Once the document is an invoice, its estimate link answers nothing any more: no answer is written.
  *
  * @param id - The estimate.
  * @param entity - The answer.
  */
 export function answerCriteria(id: ID, entity: IInvoiceUpdateInput): FindOptionsWhere<Invoice> {
+	const stillEstimate: FindOptionsWhere<Invoice> = { id, isEstimate: Or(Not(false), IsNull()) };
 	if (entity?.isEstimate === false) {
-		return { id, isEstimate: Or(Not(false), IsNull()) };
+		return stillEstimate;
 	}
 	const status = entity?.status;
 	if (!status) {
-		return { id };
+		return stillEstimate;
 	}
-	return { id, status: Or(Not(status), IsNull()) };
+	return { ...stillEstimate, status: Or(Not(status), IsNull()) };
 }

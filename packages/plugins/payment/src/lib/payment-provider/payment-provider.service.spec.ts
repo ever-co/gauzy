@@ -78,6 +78,9 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		CrudService,
+		// Whose rows a write points at is decided against real rows, in `payment-references.dual-orm.spec.ts`.
+		assertGraphNotForeign: async () => undefined,
+		assertPlainReferencesNotForeign: async () => undefined,
 		TenantAwareCrudService: CrudService,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,

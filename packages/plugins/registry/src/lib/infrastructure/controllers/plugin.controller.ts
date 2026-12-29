@@ -11,6 +11,40 @@ import { allowedRelations, ownColumnFilter, PUBLIC_PLUGIN_RELATIONS, allowedOrde
 import { withoutSubscriptions } from './public-plugin-subscriptions';
 import { withPublicPublisher, withPublicPublishers } from './public-plugin-publisher';
 
+/**
+ * The parameters only the search query applies. The list query ignores them, so a request carrying any of them, even
+ * alone (`?isVerified=true`), has to go through the search or it would answer unfiltered.
+ */
+const SEARCH_PARAMETERS: readonly (keyof PluginSearchFilterDTO)[] = [
+	'search',
+	'name',
+	'description',
+	'type',
+	'status',
+	'isActive',
+	'categoryId',
+	'author',
+	'license',
+	'uploadedById',
+	'uploadedAfter',
+	'uploadedBefore',
+	'downloadedAfter',
+	'downloadedBefore',
+	'minDownloads',
+	'maxDownloads',
+	'version',
+	'tags',
+	'hasInstallations',
+	'isVerified',
+	'isFeatured',
+	'minPrice',
+	'maxPrice',
+	'sortBy'
+];
+
+/** Whether a parameter carries a value: `false` and `0` are values, an empty string is not. */
+const isSent = (value: unknown): boolean => value !== undefined && value !== null && value !== '';
+
 @ApiTags('Plugin Registry')
 @Controller('/plugins')
 @Public()
@@ -62,11 +96,9 @@ export class PluginController {
 		// …and no subscriptions of any tenant (see public-plugin-subscriptions.ts)
 		withoutSubscriptions(params);
 		// If search parameters are provided, use search query, otherwise use list query (simple base parameters)
-		const { search, type, status, categoryId, tags, author } = params;
-		const query =
-			search || type || status || categoryId || tags || author
-				? new SearchPluginsQuery(params)
-				: new ListPluginsQuery(params);
+		const query = SEARCH_PARAMETERS.some((name) => isSent(params[name]))
+			? new SearchPluginsQuery(params)
+			: new ListPluginsQuery(params);
 		const page: IPagination<IPlugin> = await this.queryBus.execute(query);
 		// …and of each publisher, the public fields only (see public-plugin-publisher.ts)
 		return withPublicPublishers(page);

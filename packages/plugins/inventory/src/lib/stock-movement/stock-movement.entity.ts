@@ -105,6 +105,17 @@ export class StockMovement extends TenantOrganizationBaseEntity {
 	referenceId: ID;
 
 	/**
+	 * Line of that document the movement comes from, when the document has lines. Never a foreign key, for
+	 * the same reason as the document itself.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@ColumnIndex()
+	@MultiORMColumn({ nullable: true })
+	referenceLineId?: ID;
+
+	/**
 	 * Machine-readable reason code, required for a manual correction.
 	 */
 	@ApiPropertyOptional({ type: () => String })

@@ -745,6 +745,21 @@ describe('FulfillmentService — a shipment against what the order line has left
 		expect(Number(fixture.line(LINE_A).fulfilledQuantity)).toBe(0);
 	});
 
+	it('refuses a shipment that names a line of another order, and moves neither order', async () => {
+		const fixture = fulfillmentFixture({
+			seed: { order_line: [orderLine(LINE_A), orderLine(LINE_B, { orderId: 'another-order' })] }
+		});
+
+		await expect(
+			fixture.service.create({ orderId: ORDER, lines: [request(LINE_A), request(LINE_B)] } as never)
+		).rejects.toMatchObject({
+			response: { code: 'FULFILLMENT_LINE_ORDER_MISMATCH', details: { orderLineId: LINE_B, orderId: ORDER } }
+		});
+		expect(fixture.tables.fulfillment).toEqual([]);
+		expect(Number(fixture.line(LINE_A).fulfilledQuantity)).toBe(0);
+		expect(Number(fixture.line(LINE_B).fulfilledQuantity)).toBe(0);
+	});
+
 	it('takes exactly what the order line has left and refuses one unit past it', async () => {
 		// The boundary, from both sides: `outstanding` is legal, `outstanding + 1` is not, and the
 		// refusal names the numbers the caller has to reconcile (doc 09 §12.6).

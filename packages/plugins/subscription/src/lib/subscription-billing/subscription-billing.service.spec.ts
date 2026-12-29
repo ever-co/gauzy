@@ -682,6 +682,21 @@ describe('SubscriptionBillingService — the attempt history on the row (doc 11 
 		}
 	});
 
+	it('refunds a cycle once when two refunds read it paid', async () => {
+		const fixture = billingFixture([
+			billingRow('billing-1', { status: SubscriptionBillingStatus.PAID, paidAt: new Date() })
+		]);
+		const readPaid = { ...fixture.billing('billing-1') };
+
+		await fixture.service.markRefunded('billing-1', 'first');
+		jest.spyOn(fixture.service, 'findOneScoped').mockResolvedValueOnce(readPaid as never);
+
+		await expect(fixture.service.markRefunded('billing-1', 'second')).rejects.toThrow(
+			/only a paid cycle has money to give back/
+		);
+		expect(fixture.billing('billing-1')?.metadata).toMatchObject({ refundNote: 'first' });
+	});
+
 	it('records that a paid cycle was refunded, and keeps the note', async () => {
 		const fixture = billingFixture([
 			billingRow('billing-1', { status: SubscriptionBillingStatus.PAID, paidAt: new Date() })
