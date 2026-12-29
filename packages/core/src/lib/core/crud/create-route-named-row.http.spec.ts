@@ -37,6 +37,8 @@ import { OrganizationStrategicInitiativeService } from '../../organization-strat
 import { ScreeningTasksController } from '../../tasks/screening-tasks/screening-tasks.controller';
 import { ScreeningTasksService } from '../../tasks/screening-tasks/screening-tasks.service';
 import { TaskService } from '../../tasks/task.service';
+import { TaskViewController } from '../../tasks/views/view.controller';
+import { TaskViewService } from '../../tasks/views/view.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -172,6 +174,14 @@ const ROUTES: ICreateRoute[] = [
 			task: { id, title: 'Check the invoices' },
 			organizationId: ORGANIZATION_ID
 		})
+	},
+	{
+		path: '/task-views',
+		controller: TaskViewController,
+		services: [TaskViewService],
+		add: PermissionsEnum.ORG_TASK_ADD,
+		edit: [PermissionsEnum.ORG_TASK_EDIT],
+		body: (id) => ({ id, name: 'My week', organizationId: ORGANIZATION_ID })
 	}
 ];
 
