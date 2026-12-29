@@ -1,5 +1,6 @@
 import '../core/entities/internal';
 
+import { ForbiddenException } from '@nestjs/common';
 import { Brackets } from 'typeorm';
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
@@ -78,6 +79,18 @@ describe('OrganizationProjectService.create — manager flag on the members', ()
 	/** The members the create saved, as employee, flag and role. */
 	const savedMembers = () =>
 		saved.members.map(({ employeeId, isManager, role }) => ({ employeeId, isManager, role }));
+
+	it('refuses an employee who creates a project under the id of a stored one, which would make them its manager', async () => {
+		actAsEmployee('employee-creator');
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user-1', tenantId: TENANT } as any);
+		const count = jest.fn().mockResolvedValue(1);
+		Object.assign(service, { typeOrmRepository: { count }, mikroOrmRepository: { count } });
+
+		await expect(
+			service.create({ id: 'project-of-others', name: 'Project', organizationId: ORGANIZATION } as any)
+		).rejects.toBeInstanceOf(ForbiddenException);
+		expect(saved).toBeUndefined();
+	});
 
 	it('flags the managers and only them for a caller holding CHANGE_SELECTED_EMPLOYEE', async () => {
 		await service.create({

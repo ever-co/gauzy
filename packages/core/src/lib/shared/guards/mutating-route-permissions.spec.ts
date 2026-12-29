@@ -218,20 +218,22 @@ describe('OrganizationEmploymentTypeController', () => {
 });
 
 describe('OrganizationVendorController', () => {
-	// `create` is deliberately left without a permission gate: the shared `ga-vendor-select` creates
-	// a vendor inline from the Expenses dialog (`[addTag]="true"`), which EMPLOYEE
-	// (EMPLOYEE_EXPENSES_EDIT) and DATA_ENTRY (ORG_EXPENSES_EDIT) users reach without holding
-	// ALL_ORG_EDIT. Gating it would break that flow; renaming and deleting an existing vendor stays
-	// behind ALL_ORG_EDIT, which is what the vendors page itself gates on.
 	it('gates every mutating route except the inline-create route the Expenses dialog uses', () => {
 		expectFullyGated(OrganizationVendorController, [PermissionsEnum.ALL_ORG_EDIT], ['create']);
 	});
 
-	it('documents that create stays reachable for expense editors', () => {
+	// The shared `ga-vendor-select` creates a vendor inline from the Expenses dialog (`[addTag]="true"`), which EMPLOYEE
+	// (EMPLOYEE_EXPENSES_EDIT) and DATA_ENTRY (ORG_EXPENSES_EDIT) users reach without holding ALL_ORG_EDIT. The route
+	// asks for any one of the three, so it stays open to them and closes for read-only members.
+	it('keeps create reachable for expense editors, and for them only besides organization editors', () => {
 		const route = mutatingRoutes(OrganizationVendorController).find((candidate) => candidate.name === 'create');
 
-		expect(route?.declaredOn).toBe(CrudController);
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, route?.handler)).toBeUndefined();
+		expect(guardsOf(route)).toContain(PermissionGuard);
+		expect(permissionsOf(OrganizationVendorController, route)).toEqual([
+			PermissionsEnum.ALL_ORG_EDIT,
+			PermissionsEnum.ORG_EXPENSES_EDIT,
+			PermissionsEnum.EMPLOYEE_EXPENSES_EDIT
+		]);
 	});
 });
 
@@ -469,9 +471,6 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// (organization-project-rate.service.ts assertMayManageRates, updateMemberRate)
 	'OrganizationProjectController.updateMemberRate',
 	'OrganizationProjectController.updateRate',
-	// OrganizationVendorController: the shared ga-vendor-select creates a vendor inline from the Expenses dialog, which expense editors
-	// reach without ALL_ORG_EDIT; renaming and deleting a vendor stay behind ALL_ORG_EDIT
-	'OrganizationVendorController.create',
 	// PluginActivationController (registry plugin): own installation: activating and deactivating find the installation
 	// by its id, its plugin and installedById = the employee of the caller, and refuse any other
 	// (activate-plugin-command.handler.ts, deactivate-plugin-command.handler.ts)

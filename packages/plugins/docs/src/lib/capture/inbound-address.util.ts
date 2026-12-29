@@ -27,7 +27,7 @@ export const normalizeRecipientAddress = (recipient?: string): string | null => 
 	}
 
 	// A display-name form carries the real address in angle brackets.
-	const angled = /<([^>]+)>/.exec(raw);
+	const angled = /<([^<>]+)>/.exec(raw);
 	const bare = (angled ? angled[1] : raw).trim();
 
 	// Split on the LAST '@' — a quoted local part may legitimately contain one.
@@ -134,7 +134,7 @@ const normalizeRecipientAddressForSender = (sender: string): string | null => {
 	if (!sender.includes('@')) {
 		return null;
 	}
-	const angled = /<([^>]+)>/.exec(sender);
+	const angled = /<([^<>]+)>/.exec(sender);
 	const bare = (angled ? angled[1] : sender).trim();
 	const atIndex = bare.lastIndexOf('@');
 	if (atIndex <= 0 || atIndex === bare.length - 1) {

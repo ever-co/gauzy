@@ -196,6 +196,25 @@ describe('HTML → ADF', () => {
 	});
 });
 
+describe('HTML with tags that never close', () => {
+	it.each([
+		['a < b and <b>c</b>', ['a < b and ', { tag: 'b', attrs: {}, children: ['c'] }]],
+		['x <a href="y', ['x <a href="y']],
+		['x <!-- y', ['x <!-- y']],
+		['<a title="1 < 2">z</a>', [{ tag: 'a', attrs: { title: '1 < 2' }, children: ['z'] }]]
+	])('reads %j as before', (html, nodes) => {
+		expect(parseHtml(html)).toEqual(nodes);
+	});
+
+	it.each(['<a ', '<a "', "<a '", '<!--', '<'])('reads a long text of %j in one pass', (piece) => {
+		const html = piece.repeat(60000);
+		const startedAt = Date.now();
+
+		expect(parseHtml(html)).toEqual([html]);
+		expect(Date.now() - startedAt).toBeLessThan(3000);
+	});
+});
+
 describe('the round trip', () => {
 	const samples = [
 		'<p>Hello <strong>world</strong></p>',

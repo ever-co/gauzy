@@ -13,6 +13,7 @@ import {
 import { isUUID } from 'class-validator';
 import { IsNull } from 'typeorm';
 import { ID, IEmbedClientReport } from '@gauzy/contracts';
+import { isSameAddress } from '../auth/same-address';
 import { RequestContext } from '../core/context/request-context';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from '../core/errors/database-unavailable';
@@ -646,7 +647,8 @@ export class EmbedCredentialService extends TenantAwareCrudService<EmbedCredenti
 		const addresses = typed === typed.toLowerCase() ? [typed] : [typed, typed.toLowerCase()];
 		for (const address of addresses) {
 			const user = await this.findOneUser({ tenantId: row.tenantId, email: address });
-			const employee = user ? await this.memberTokens.findEmployee({ ...scope, userId: user.id }) : null;
+			const isFound = isSameAddress(user?.email, address);
+			const employee = isFound ? await this.memberTokens.findEmployee({ ...scope, userId: user.id }) : null;
 			if (employee) {
 				return employee;
 			}
