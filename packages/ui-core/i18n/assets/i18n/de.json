@@ -5802,6 +5802,63 @@
 			"CONFIRM": "Einladung löschen"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Nummernkreise",
+			"TITLE": "Nummernkreise",
+			"SUBTITLE": "Alle Nummernkreise der Organisation mit der Nummer, die das nächste Dokument erhält",
+			"KEY_FILTER": "Schlüssel beginnt mit",
+			"COLUMNS": {
+				"SERIES": "Nummernkreis",
+				"NEXT_NUMBER": "Nächste Nummer",
+				"PREFIX": "Präfix",
+				"DIGITS": "Stellen",
+				"NEXT_VALUE": "Nächster Wert",
+				"STEP": "Schrittweite",
+				"RESTARTS": "Neustart",
+				"ACTIONS": "Aktionen"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nie",
+				"YEARLY": "Jedes Jahr",
+				"MONTHLY": "Jeden Monat",
+				"DAILY": "Jeden Tag"
+			},
+			"RESTART_DUE": "Fällig mit dem nächsten Dokument",
+			"NEVER_RESTARTS": "Dieser Nummernkreis beginnt nie neu",
+			"INACTIVE": "Ausgeschaltet",
+			"CHANNEL": "Vertriebskanal: {{ name }}",
+			"CHANNEL_UNNAMED": "Für einen Vertriebskanal",
+			"ADVANCE": "Vorstellen",
+			"RESTART": "Neu beginnen",
+			"EDIT_TITLE": "{{ key }} bearbeiten",
+			"ADVANCE_TITLE": "{{ key }} vorstellen",
+			"RESTART_TITLE": "{{ key }} neu beginnen",
+			"DIGITS_HINT": "Kürzere Werte werden mit Nullen aufgefüllt, höchstens {{ max }} Stellen",
+			"STEP_HINT": "Um wie viel der Zähler mit jedem Dokument steigt",
+			"RESTARTS_HINT": "Der Zähler beginnt in jedem neuen Zeitraum (UTC) wieder bei 1",
+			"DESCRIPTION": "Beschreibung",
+			"ACTIVE": "Nummeriert neue Dokumente",
+			"ACTIVE_HINT": "Solange dies ausgeschaltet ist, werden Dokumente abgelehnt, die eine Nummer aus diesem Nummernkreis brauchen",
+			"ADVANCE_HINT": "Die Nummern dazwischen werden übersprungen. Ein Zähler lässt sich nicht zurückstellen.",
+			"RESTART_HINT": "Der Zähler beginnt wieder bei 1, höchstens einmal je Zeitraum. Bleibt das Präfix gleich, wiederholen die neuen Nummern frühere.",
+			"NEXT_NOW": "Nächste Nummer jetzt",
+			"COUNTER_NOW": "Zählerstand jetzt",
+			"NEXT_AFTERWARDS": "Nächste Nummer danach",
+			"THEN": "dann",
+			"OFF_AFTERWARDS": "Wird nicht vergeben, solange der Nummernkreis ausgeschaltet ist",
+			"SAVED": "{{ key }} gespeichert",
+			"SAVE_FAILED": "Die Änderung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+			"OFF": "Geschäftsdokumente sind für diese Organisation ausgeschaltet. Administratoren können sie unter Einstellungen, Merkmale einschalten.",
+			"FORBIDDEN": "Sie haben keinen Zugriff auf die Nummernkreise dieser Organisation",
+			"LOAD_FAILED": "Die Nummernkreise konnten nicht geladen werden",
+			"NO_MATCH": "Kein Schlüssel beginnt mit „{{ text }}“",
+			"NO_ORGANIZATION": "Es ist keine Organisation ausgewählt, daher gibt es keine Nummernkreise anzuzeigen.",
+			"ONLY_ELSEWHERE": "Für diese Organisation gibt es keine Nummernkreise anzuzeigen. Wenn Sie welche erwarten, wählen Sie in der Kopfzeile eine andere Organisation und danach wieder diese.",
+			"EMPTY_TITLE": "Noch keine Nummernkreise",
+			"EMPTY_HINT": "Ein Nummernkreis erscheint hier, sobald eine Funktion ihre Dokumente nummeriert, etwa Bestellungen oder Retouren"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Absender",
 		"BROWSE": "Suchen",

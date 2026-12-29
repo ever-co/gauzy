@@ -5805,6 +5805,63 @@
 			"CONFIRM": "Usuń zaproszenie"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numeracja",
+			"TITLE": "Numeracja",
+			"SUBTITLE": "Wszystkie serie numeracji organizacji wraz z numerem, który otrzyma następny dokument",
+			"KEY_FILTER": "Klucz zaczyna się od",
+			"COLUMNS": {
+				"SERIES": "Seria",
+				"NEXT_NUMBER": "Następny numer",
+				"PREFIX": "Prefiks",
+				"DIGITS": "Cyfry",
+				"NEXT_VALUE": "Następna wartość",
+				"STEP": "Krok",
+				"RESTARTS": "Ponowne rozpoczęcie",
+				"ACTIONS": "Akcje"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nigdy",
+				"YEARLY": "Co rok",
+				"MONTHLY": "Co miesiąc",
+				"DAILY": "Codziennie"
+			},
+			"RESTART_DUE": "Nastąpi przy następnym dokumencie",
+			"NEVER_RESTARTS": "Ta seria nigdy nie zaczyna się od nowa",
+			"INACTIVE": "Wyłączona",
+			"CHANNEL": "Kanał sprzedaży: {{ name }}",
+			"CHANNEL_UNNAMED": "Dla jednego kanału sprzedaży",
+			"ADVANCE": "Przesuń do przodu",
+			"RESTART": "Zacznij od nowa",
+			"EDIT_TITLE": "Edytuj {{ key }}",
+			"ADVANCE_TITLE": "Przesuń {{ key }} do przodu",
+			"RESTART_TITLE": "Zacznij {{ key }} od nowa",
+			"DIGITS_HINT": "Krótsze wartości są uzupełniane zerami, maksymalnie {{ max }} cyfr",
+			"STEP_HINT": "O ile licznik rośnie przy każdym dokumencie",
+			"RESTARTS_HINT": "W każdym nowym okresie (UTC) licznik zaczyna się znowu od 1",
+			"DESCRIPTION": "Opis",
+			"ACTIVE": "Numeruje nowe dokumenty",
+			"ACTIVE_HINT": "Gdy ta opcja jest wyłączona, dokumenty wymagające numeru z tej serii są odrzucane",
+			"ADVANCE_HINT": "Numery pośrednie zostaną pominięte. Licznika nie można cofnąć.",
+			"RESTART_HINT": "Licznik zaczyna się znowu od 1, najwyżej raz w każdym okresie. Jeśli prefiks się nie zmieni, nowe numery powtórzą wcześniejsze.",
+			"NEXT_NOW": "Następny numer teraz",
+			"COUNTER_NOW": "Licznik teraz",
+			"NEXT_AFTERWARDS": "Następny numer po zmianie",
+			"THEN": "potem",
+			"OFF_AFTERWARDS": "Nie jest nadawany, dopóki seria jest wyłączona",
+			"SAVED": "Zapisano {{ key }}",
+			"SAVE_FAILED": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+			"OFF": "Dokumenty biznesowe są wyłączone dla tej organizacji. Administrator może je włączyć w sekcji Ustawienia, Cechy.",
+			"FORBIDDEN": "Nie masz dostępu do serii numeracji tej organizacji",
+			"LOAD_FAILED": "Nie udało się wczytać serii numeracji",
+			"NO_MATCH": "Żaden klucz serii nie zaczyna się od „{{ text }}”",
+			"NO_ORGANIZATION": "Nie wybrano organizacji, więc nie ma serii numeracji do wyświetlenia.",
+			"ONLY_ELSEWHERE": "Brak serii numeracji do wyświetlenia dla tej organizacji. Jeśli powinny tu być, wybierz w nagłówku inną organizację, a potem ponownie tę.",
+			"EMPTY_TITLE": "Nie ma jeszcze serii numeracji",
+			"EMPTY_HINT": "Seria pojawi się tutaj, gdy funkcja zacznie numerować swoje dokumenty, np. zamówienia lub zwroty"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Nadawca",
 		"BROWSE": "Przeglądaj",

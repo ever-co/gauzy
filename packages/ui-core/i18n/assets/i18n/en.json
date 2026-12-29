@@ -6335,6 +6335,63 @@
 			"CONFIRM": "Delete invitation"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numbering",
+			"TITLE": "Numbering",
+			"SUBTITLE": "Every number series of the organization, with the number its next document gets",
+			"KEY_FILTER": "Key starts with",
+			"COLUMNS": {
+				"SERIES": "Series",
+				"NEXT_NUMBER": "Next number",
+				"PREFIX": "Prefix",
+				"DIGITS": "Digits",
+				"NEXT_VALUE": "Next value",
+				"STEP": "Step",
+				"RESTARTS": "Restarts",
+				"ACTIONS": "Actions"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Never",
+				"YEARLY": "Every year",
+				"MONTHLY": "Every month",
+				"DAILY": "Every day"
+			},
+			"RESTART_DUE": "Due with the next document",
+			"NEVER_RESTARTS": "This series never restarts",
+			"INACTIVE": "Switched off",
+			"CHANNEL": "Sales channel: {{ name }}",
+			"CHANNEL_UNNAMED": "For one sales channel",
+			"ADVANCE": "Move forward",
+			"RESTART": "Restart",
+			"EDIT_TITLE": "Edit {{ key }}",
+			"ADVANCE_TITLE": "Move {{ key }} forward",
+			"RESTART_TITLE": "Restart {{ key }}",
+			"DIGITS_HINT": "Shorter values are filled with zeros, at most {{ max }} digits",
+			"STEP_HINT": "How far the counter moves with each document",
+			"RESTARTS_HINT": "The counter starts at 1 again in each new period (UTC)",
+			"DESCRIPTION": "Description",
+			"ACTIVE": "Numbers new documents",
+			"ACTIVE_HINT": "While this is off, documents that need a number from this series are refused",
+			"ADVANCE_HINT": "The numbers in between are skipped. A counter cannot be moved back.",
+			"RESTART_HINT": "The counter starts at 1 again, at most once in each period. If the prefix stays the same, the new numbers repeat earlier ones.",
+			"NEXT_NOW": "Next number now",
+			"COUNTER_NOW": "Counter now",
+			"NEXT_AFTERWARDS": "Next number afterwards",
+			"THEN": "then",
+			"OFF_AFTERWARDS": "Not given out while the series is switched off",
+			"SAVED": "{{ key }} saved",
+			"SAVE_FAILED": "The change could not be saved. Try again.",
+			"OFF": "Business documents are switched off for this organization. An administrator can switch them on under Settings, Features.",
+			"FORBIDDEN": "You do not have access to the number series of this organization",
+			"LOAD_FAILED": "The number series could not be loaded",
+			"NO_MATCH": "No series key starts with “{{ text }}”",
+			"NO_ORGANIZATION": "No organization is selected, so there are no number series to show.",
+			"ONLY_ELSEWHERE": "There are no number series to show for this organization. If you expect some, select another organization in the header, then this one again.",
+			"EMPTY_TITLE": "No number series yet",
+			"EMPTY_HINT": "A series appears here once a feature numbers its documents, such as orders or returns"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Sender",
 		"BROWSE": "Browse",

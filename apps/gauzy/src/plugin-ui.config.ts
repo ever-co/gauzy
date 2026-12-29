@@ -16,6 +16,7 @@ import { ReturnsUiPlugin } from '@gauzy/plugin-returns-ui';
 import { PurchasingUiPlugin } from '@gauzy/plugin-purchasing-ui';
 import { TaxUiPlugin } from '@gauzy/plugin-tax-ui';
 import { PayrollUiPlugin } from '@gauzy/plugin-payroll-ui';
+import { BusinessDocumentsUiPlugin } from '@gauzy/plugin-business-documents-ui';
 import { IntegrationUpworkPlugin } from '@gauzy/plugin-integration-upwork-ui';
 import { IntegrationPlanePlugin } from '@gauzy/plugin-integration-plane-ui';
 import { IntegrationEverAsyncPlugin } from '@gauzy/plugin-integration-ever-async-ui';
@@ -142,6 +143,11 @@ export const uiPluginConfig: PluginUiConfig = {
 		// Payroll pages (/pages/payroll): pay runs with their lines, approval and totals. The menu group and the route
 		// appear only where FEATURE_PAYROLL is on for the organization, and only to roles that may view payroll.
 		PayrollUiPlugin,
+
+		// Settings → Numbering (every number series of the organization). The Settings entry appears only where
+		// FEATURE_BUSINESS_DOCUMENTS is on, for a user with SEQUENCES_VIEW; elsewhere (the default) the route only
+		// says it is off.
+		BusinessDocumentsUiPlugin,
 
 		// Integration Plugins
 		IntegrationUpworkPlugin,

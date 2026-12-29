@@ -5806,6 +5806,63 @@
 			"CONFIRM": "Uitnodiging verwijderen"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Nummering",
+			"TITLE": "Nummering",
+			"SUBTITLE": "Alle nummerreeksen van de organisatie, met het nummer dat het volgende document krijgt",
+			"KEY_FILTER": "Sleutel begint met",
+			"COLUMNS": {
+				"SERIES": "Reeks",
+				"NEXT_NUMBER": "Volgend nummer",
+				"PREFIX": "Voorvoegsel",
+				"DIGITS": "Cijfers",
+				"NEXT_VALUE": "Volgende waarde",
+				"STEP": "Stap",
+				"RESTARTS": "Herstart",
+				"ACTIONS": "Acties"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Nooit",
+				"YEARLY": "Elk jaar",
+				"MONTHLY": "Elke maand",
+				"DAILY": "Elke dag"
+			},
+			"RESTART_DUE": "Bij het volgende document",
+			"NEVER_RESTARTS": "Deze reeks begint nooit opnieuw",
+			"INACTIVE": "Uitgeschakeld",
+			"CHANNEL": "Verkoopkanaal: {{ name }}",
+			"CHANNEL_UNNAMED": "Voor één verkoopkanaal",
+			"ADVANCE": "Vooruitzetten",
+			"RESTART": "Opnieuw beginnen",
+			"EDIT_TITLE": "{{ key }} bewerken",
+			"ADVANCE_TITLE": "{{ key }} vooruitzetten",
+			"RESTART_TITLE": "{{ key }} opnieuw beginnen",
+			"DIGITS_HINT": "Kortere waarden worden aangevuld met nullen, maximaal {{ max }} cijfers",
+			"STEP_HINT": "Hoeveel de teller bij elk document oploopt",
+			"RESTARTS_HINT": "De teller begint in elke nieuwe periode (UTC) weer bij 1",
+			"DESCRIPTION": "Beschrijving",
+			"ACTIVE": "Nummert nieuwe documenten",
+			"ACTIVE_HINT": "Zolang dit is uitgeschakeld, worden documenten geweigerd die een nummer uit deze reeks nodig hebben",
+			"ADVANCE_HINT": "De nummers ertussen worden overgeslagen. Een teller kan niet worden teruggezet.",
+			"RESTART_HINT": "De teller begint weer bij 1, hoogstens één keer per periode. Blijft het voorvoegsel gelijk, dan herhalen de nieuwe nummers eerdere.",
+			"NEXT_NOW": "Volgend nummer nu",
+			"COUNTER_NOW": "Teller nu",
+			"NEXT_AFTERWARDS": "Volgend nummer daarna",
+			"THEN": "dan",
+			"OFF_AFTERWARDS": "Wordt niet uitgegeven zolang de reeks is uitgeschakeld",
+			"SAVED": "{{ key }} opgeslagen",
+			"SAVE_FAILED": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+			"OFF": "Zakelijke documenten zijn uitgeschakeld voor deze organisatie. Een beheerder kan ze inschakelen onder Instellingen, Kenmerken.",
+			"FORBIDDEN": "U hebt geen toegang tot de nummerreeksen van deze organisatie",
+			"LOAD_FAILED": "De nummerreeksen konden niet worden geladen",
+			"NO_MATCH": "Geen sleutel begint met ‘{{ text }}’",
+			"NO_ORGANIZATION": "Er is geen organisatie geselecteerd, dus er zijn geen nummerreeksen om te tonen.",
+			"ONLY_ELSEWHERE": "Er zijn geen nummerreeksen om te tonen voor deze organisatie. Verwacht u er wel, kies dan in de koptekst een andere organisatie en daarna deze opnieuw.",
+			"EMPTY_TITLE": "Nog geen nummerreeksen",
+			"EMPTY_HINT": "Een reeks verschijnt hier zodra een functie haar documenten nummert, zoals bestellingen of retouren"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Afzender",
 		"BROWSE": "Bladeren",

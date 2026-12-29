@@ -6338,6 +6338,63 @@
 			"CONFIRM": "删除邀请"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "编号",
+			"TITLE": "编号",
+			"SUBTITLE": "组织的所有编号序列，以及下一张单据将获得的编号",
+			"KEY_FILTER": "键的开头为",
+			"COLUMNS": {
+				"SERIES": "序列",
+				"NEXT_NUMBER": "下一个编号",
+				"PREFIX": "前缀",
+				"DIGITS": "位数",
+				"NEXT_VALUE": "下一个值",
+				"STEP": "步长",
+				"RESTARTS": "重新开始",
+				"ACTIONS": "操作"
+			},
+			"RESET_POLICY": {
+				"NEVER": "从不",
+				"YEARLY": "每年",
+				"MONTHLY": "每月",
+				"DAILY": "每天"
+			},
+			"RESTART_DUE": "下一张单据时重新开始",
+			"NEVER_RESTARTS": "此序列从不重新开始",
+			"INACTIVE": "已关闭",
+			"CHANNEL": "销售渠道：{{ name }}",
+			"CHANNEL_UNNAMED": "用于一个销售渠道",
+			"ADVANCE": "向前移动",
+			"RESTART": "重新开始",
+			"EDIT_TITLE": "编辑 {{ key }}",
+			"ADVANCE_TITLE": "向前移动 {{ key }}",
+			"RESTART_TITLE": "重新开始 {{ key }}",
+			"DIGITS_HINT": "较短的值用零补足，最多 {{ max }} 位",
+			"STEP_HINT": "每张单据使计数器前进多少",
+			"RESTARTS_HINT": "每个新周期（UTC）计数器从 1 重新开始",
+			"DESCRIPTION": "说明",
+			"ACTIVE": "为新单据编号",
+			"ACTIVE_HINT": "关闭期间，需要此序列编号的单据会被拒绝",
+			"ADVANCE_HINT": "中间的编号会被跳过。计数器无法后退。",
+			"RESTART_HINT": "计数器从 1 重新开始，每个周期最多一次。如果前缀不变，新编号会与以前的编号重复。",
+			"NEXT_NOW": "当前的下一个编号",
+			"COUNTER_NOW": "当前计数器",
+			"NEXT_AFTERWARDS": "更改后的下一个编号",
+			"THEN": "然后",
+			"OFF_AFTERWARDS": "序列关闭期间不会分配",
+			"SAVED": "{{ key }} 已保存",
+			"SAVE_FAILED": "无法保存更改。请重试。",
+			"OFF": "此组织已关闭业务单据。管理员可以在“设置”的“功能”中将其开启。",
+			"FORBIDDEN": "您无权访问此组织的编号序列",
+			"LOAD_FAILED": "无法加载编号序列",
+			"NO_MATCH": "没有键以“{{ text }}”开头的序列",
+			"NO_ORGANIZATION": "未选择组织，因此没有可显示的编号序列。",
+			"ONLY_ELSEWHERE": "没有可显示的此组织的编号序列。如果应当有，请在页面顶部选择另一个组织，然后重新选择此组织。",
+			"EMPTY_TITLE": "还没有编号序列",
+			"EMPTY_HINT": "当某项功能为其单据（例如订单或退货）编号时，序列会显示在这里"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "发件人",
 		"BROWSE": "浏览",

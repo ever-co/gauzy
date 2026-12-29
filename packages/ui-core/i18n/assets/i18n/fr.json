@@ -5807,6 +5807,63 @@
 			"CONFIRM": "Supprimer l’invitation"
 		}
 	},
+	"BUSINESS_DOCUMENTS": {
+		"NUMBERING": {
+			"MENU": "Numérotation",
+			"TITLE": "Numérotation",
+			"SUBTITLE": "Toutes les séries de numérotation de l’organisation, avec le numéro que recevra le prochain document",
+			"KEY_FILTER": "La clé commence par",
+			"COLUMNS": {
+				"SERIES": "Série",
+				"NEXT_NUMBER": "Prochain numéro",
+				"PREFIX": "Préfixe",
+				"DIGITS": "Chiffres",
+				"NEXT_VALUE": "Prochaine valeur",
+				"STEP": "Pas",
+				"RESTARTS": "Redémarrage",
+				"ACTIONS": "Actions"
+			},
+			"RESET_POLICY": {
+				"NEVER": "Jamais",
+				"YEARLY": "Chaque année",
+				"MONTHLY": "Chaque mois",
+				"DAILY": "Chaque jour"
+			},
+			"RESTART_DUE": "Prévu avec le prochain document",
+			"NEVER_RESTARTS": "Cette série ne redémarre jamais",
+			"INACTIVE": "Désactivée",
+			"CHANNEL": "Canal de vente : {{ name }}",
+			"CHANNEL_UNNAMED": "Pour un seul canal de vente",
+			"ADVANCE": "Avancer",
+			"RESTART": "Redémarrer",
+			"EDIT_TITLE": "Modifier {{ key }}",
+			"ADVANCE_TITLE": "Avancer {{ key }}",
+			"RESTART_TITLE": "Redémarrer {{ key }}",
+			"DIGITS_HINT": "Les valeurs plus courtes sont complétées par des zéros, {{ max }} chiffres au plus",
+			"STEP_HINT": "De combien le compteur avance à chaque document",
+			"RESTARTS_HINT": "Le compteur repart à 1 à chaque nouvelle période (UTC)",
+			"DESCRIPTION": "Description",
+			"ACTIVE": "Numérote les nouveaux documents",
+			"ACTIVE_HINT": "Tant que cette option est désactivée, les documents qui ont besoin d’un numéro de cette série sont refusés",
+			"ADVANCE_HINT": "Les numéros intermédiaires sont sautés. Un compteur ne peut pas revenir en arrière.",
+			"RESTART_HINT": "Le compteur repart à 1, une seule fois au plus par période. Si le préfixe reste le même, les nouveaux numéros répètent les anciens.",
+			"NEXT_NOW": "Prochain numéro actuel",
+			"COUNTER_NOW": "Compteur actuel",
+			"NEXT_AFTERWARDS": "Prochain numéro ensuite",
+			"THEN": "puis",
+			"OFF_AFTERWARDS": "Non attribué tant que la série est désactivée",
+			"SAVED": "{{ key }} enregistrée",
+			"SAVE_FAILED": "La modification n’a pas pu être enregistrée. Réessayez.",
+			"OFF": "Les documents commerciaux sont désactivés pour cette organisation. Un administrateur peut les activer dans Paramètres, Caractéristiques.",
+			"FORBIDDEN": "Vous n’avez pas accès aux séries de numérotation de cette organisation",
+			"LOAD_FAILED": "Les séries de numérotation n’ont pas pu être chargées",
+			"NO_MATCH": "Aucune clé de série ne commence par « {{ text }} »",
+			"NO_ORGANIZATION": "Aucune organisation n’est sélectionnée, il n’y a donc aucune série de numérotation à afficher.",
+			"ONLY_ELSEWHERE": "Aucune série de numérotation à afficher pour cette organisation. Si vous en attendez, sélectionnez une autre organisation dans l’en-tête, puis de nouveau celle-ci.",
+			"EMPTY_TITLE": "Aucune série de numérotation pour le moment",
+			"EMPTY_HINT": "Une série apparaît ici dès qu’une fonctionnalité numérote ses documents, comme les commandes ou les retours"
+		}
+	},
 	"INVOICES_PAGE": {
 		"SENDER": "Expéditeur",
 		"BROWSE": "Parcourir",

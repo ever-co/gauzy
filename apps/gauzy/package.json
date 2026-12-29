@@ -68,6 +68,7 @@
 		"@gauzy/plugin-task-views-ui": "^0.1.0",
 		"@gauzy/plugin-tax-ui": "^0.1.0",
 		"@gauzy/plugin-payroll-ui": "^0.1.0",
+		"@gauzy/plugin-business-documents-ui": "^0.1.0",
 		"@gauzy/plugin-inbox-ui": "^0.1.0",
 		"@gauzy/plugin-auth-zitadel-ui": "^0.1.0",
 		"@gauzy/plugin-ever-stats-ui": "^0.1.0",

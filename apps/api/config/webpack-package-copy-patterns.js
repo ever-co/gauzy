@@ -65,6 +65,7 @@ const SKIP_PACKAGES = new Set([
 	'plugin-task-views-ui',
 	'plugin-tax-ui',
 	'plugin-payroll-ui',
+	'plugin-business-documents-ui',
 	'dashboard-time-track-angular-ui',
 	'dashboard-time-track-react-ui'
 ]);
