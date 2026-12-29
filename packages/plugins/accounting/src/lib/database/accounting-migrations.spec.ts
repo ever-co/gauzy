@@ -471,14 +471,19 @@ describeWhen(postgresUrl !== '')('the accounting tables on PostgreSQL', () => {
 				const other = await current().connect();
 
 				const first = current().dataSource.createQueryRunner();
-				await first.startTransaction();
-				await first.query('UPDATE "ledger_account" SET "name" = $1 WHERE "id" = $2', ['Own funds', assets]);
-				const second = current()
-					.update('ledger_account', equity, 'name', 'Own funds', other)
-					.then(() => 'renamed', String);
-				await waitForBlockedUpdate(current());
-				await first.commitTransaction();
-				await first.release();
+				let second: Promise<string> | undefined;
+				try {
+					await first.startTransaction();
+					await first.query('UPDATE "ledger_account" SET "name" = $1 WHERE "id" = $2', ['Own funds', assets]);
+					second = current()
+						.update('ledger_account', equity, 'name', 'Own funds', other)
+						.then(() => 'renamed', String);
+					await waitForBlockedUpdate(current());
+					await first.commitTransaction();
+				} finally {
+					await endTransaction(first);
+					await second;
+				}
 
 				expect(await second).toMatch(DUPLICATE);
 			},
@@ -490,6 +495,14 @@ describeWhen(postgresUrl !== '')('the accounting tables on PostgreSQL', () => {
 describeWhen(mysqlUrl !== '')('the accounting tables on MySQL', () => {
 	exercise(() => AccountingDatabase.onServer('mysql', mysqlUrl));
 });
+
+/** Gives the connection back without a transaction, whose locks would hold up the tables' removal. */
+async function endTransaction(queryRunner: QueryRunner): Promise<void> {
+	if (queryRunner.isTransactionActive) {
+		await queryRunner.rollbackTransaction();
+	}
+	await queryRunner.release();
+}
 
 /** Waits until a statement of another connection to the database is held up by a lock. */
 async function waitForBlockedUpdate(database: AccountingDatabase): Promise<void> {
