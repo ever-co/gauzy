@@ -709,7 +709,7 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 		const tenantId = RequestContext.currentTenantId();
 
 		// A single statement whose WHERE still names the state we read. A plain read-then-save lets two
-		// concurrent approvals both observe APPROVED and both write PAID — for payroll, a double payment —
+		// concurrent approvals both observe APPROVED and both write PAID, for payroll, a double payment,
 		// and lets an edit or a cancellation write its older status over a run paid in between.
 		const claimed = await this.typeOrmRepository.update(
 			{ id, tenantId, organizationId, status: In(from) } as FindOptionsWhere<PayrollRun>,

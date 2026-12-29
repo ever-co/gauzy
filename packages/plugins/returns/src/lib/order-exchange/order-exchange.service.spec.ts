@@ -886,7 +886,7 @@ describe('OrderExchangeService — one currency per exchange', () => {
 	});
 });
 
-describe('OrderExchangeService — a decision lands only on the status it was read in', () => {
+describe('OrderExchangeService: a decision lands only on the status it was read in', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

@@ -63,7 +63,7 @@ const track = (employeeId?: string) =>
 		employeeId
 	} as any);
 
-describe('ProcessTrackingDataHandler — whose session it is', () => {
+describe('ProcessTrackingDataHandler: whose session it is', () => {
 	let permissions: PermissionsEnum[];
 	let ownEmployeeId: string | null;
 

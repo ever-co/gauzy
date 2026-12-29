@@ -118,7 +118,7 @@ describe('ProductService.applyBulkItem — an item writes only its declared memb
 	});
 });
 
-describe('ProductService.applyBulkItem — the rows an item names are the ones the caller owns', () => {
+describe('ProductService.applyBulkItem: the rows an item names are the ones the caller owns', () => {
 	const TRANSLATION = '00000000-0000-4000-8000-000000000020';
 	const TAG = '00000000-0000-4000-8000-000000000030';
 

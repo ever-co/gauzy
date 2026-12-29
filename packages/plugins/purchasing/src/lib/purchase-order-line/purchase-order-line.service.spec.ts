@@ -727,7 +727,7 @@ describe('PurchaseOrderLineService — the three-way match (I-81, doc 05 §16.2)
 	});
 });
 
-describe('PurchaseOrderLineService — updating one line', () => {
+describe('PurchaseOrderLineService: updating one line', () => {
 	it.each([
 		{ quantity: '0' },
 		{ quantity: '-3' },

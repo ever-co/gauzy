@@ -872,7 +872,7 @@ describe('CarrierManifestService — a parcel appears on one manifest (INV-24)',
 	});
 });
 
-describe('CarrierManifestService — a transition lands only on the status it was read in', () => {
+describe('CarrierManifestService: a transition lands only on the status it was read in', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

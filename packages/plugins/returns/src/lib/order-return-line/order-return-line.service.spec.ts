@@ -1245,7 +1245,7 @@ describe('OrderReturnLineService — retiring, removing and restoring a line (do
  * set is written with: only while the return may be edited, never past what was fulfilled, and with the
  * order's requested counter moved by the difference.
  */
-describe('OrderReturnLineService — writing one line', () => {
+describe('OrderReturnLineService: writing one line', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

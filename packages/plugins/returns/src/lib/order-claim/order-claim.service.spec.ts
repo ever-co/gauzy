@@ -940,7 +940,7 @@ describe('OrderClaimService — the state machine around the decision (doc 10 §
 	});
 });
 
-describe('OrderClaimService — a decision lands only on the status it was read in', () => {
+describe('OrderClaimService: a decision lands only on the status it was read in', () => {
 	const replacement = {
 		id: 'line-1',
 		tenantId: TENANT,

@@ -31,7 +31,7 @@ import { ProductVariantPriceResolver } from './product-variant-price.resolver';
  * - every field reaches the same service method the REST route reaches, so a client does not choose a
  *   better surface by choosing a protocol;
  * - **the guards and the permission of a read are the controller's**, because a resolver that demanded
- *   another one would answer a caller the REST route refuses, or the reverse — and the count route is held to that
+ *   another one would answer a caller the REST route refuses, or the reverse, and the count route is held to that
  *   same parity field by field, since a count narrower than its route is a capability the other
  *   protocol does not have;
  * - **the amounts are `Decimal` and the currencies are `String`**: the delivered shape is a whole

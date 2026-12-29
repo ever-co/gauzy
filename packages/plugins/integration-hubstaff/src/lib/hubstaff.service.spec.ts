@@ -2102,7 +2102,7 @@ describe('HubstaffService.syncClients — new clients linked to the contacts tha
 	});
 });
 
-describe('HubstaffService.syncEmployee — the account of an imported person', () => {
+describe('HubstaffService.syncEmployee: the account of an imported person', () => {
 	it('gets a password of its own, never the published default', async () => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1');
 		const execute = jest.fn().mockResolvedValue({ id: 'employee-1' });

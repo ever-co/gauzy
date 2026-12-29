@@ -866,7 +866,7 @@ describe('PickWaveService — the counters are recomputed, never incremented (do
 	});
 });
 
-describe('PickWaveService — a transition lands only on the status it was read in', () => {
+describe('PickWaveService: a transition lands only on the status it was read in', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

@@ -485,7 +485,7 @@ describe('OrderClaimLineService — a claim is about something that shipped (doc
  * `POST /order-claim-lines` and `PUT /order-claim-lines/:id` write one line, under the rules the whole set is
  * written with.
  */
-describe('OrderClaimLineService — writing one line', () => {
+describe('OrderClaimLineService: writing one line', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

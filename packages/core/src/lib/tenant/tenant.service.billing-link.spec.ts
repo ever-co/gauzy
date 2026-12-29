@@ -169,7 +169,7 @@ describe('TenantService.linkStripeCustomerAtOnboarding', () => {
 	});
 });
 
-describe('TenantService.linkStripeCustomer — the customer found by the address alone', () => {
+describe('TenantService.linkStripeCustomer: the customer found by the address alone', () => {
 	const VERIFIED_AT = new Date('2026-12-01T09:00:00.000Z');
 
 	function buildWithCustomer() {

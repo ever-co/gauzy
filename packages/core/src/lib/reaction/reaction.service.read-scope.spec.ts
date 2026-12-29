@@ -1,5 +1,5 @@
 /**
- * 🛑 This import must stay FIRST, before any import that pulls a core service or controller — see
+ * 🛑 This import must stay FIRST, before any import that pulls a core service or controller: see
  * `channel.controller.spec.ts` for the cycle it avoids.
  */
 import '../core/entities/internal';
@@ -15,7 +15,7 @@ import { Reaction } from './reaction.entity';
 import { ReactionService } from './reaction.service';
 
 /** `GET /reaction`, `GET /reaction/count` and `reactions` state no permission: the rows are kept by their employee. */
-describe('ReactionService — whose reactions a caller lists', () => {
+describe('ReactionService: whose reactions a caller lists', () => {
 	const TENANT = 'a0000000-0000-4000-8000-000000000001';
 	const ORGANIZATION = 'b0000000-0000-4000-8000-000000000001';
 	const AUTHOR_EMPLOYEE = 'd0000000-0000-4000-8000-000000000001';

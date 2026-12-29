@@ -506,7 +506,7 @@ describe('DatabaseSearchProvider — a scope that does not resolve narrows the r
 	});
 });
 
-describe('DatabaseSearchProvider — a facet asked for more than once is one facet', () => {
+describe('DatabaseSearchProvider: a facet asked for more than once is one facet', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1' as never);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(null);

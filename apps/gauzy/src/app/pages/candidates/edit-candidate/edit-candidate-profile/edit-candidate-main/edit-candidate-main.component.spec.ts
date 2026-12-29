@@ -37,7 +37,7 @@ describe('EditCandidateMainComponent — the avatar upload error', () => {
 	});
 });
 
-describe('EditCandidateMainComponent — the current password field', () => {
+describe('EditCandidateMainComponent: the current password field', () => {
 	it('stands under the first column of the form, edge to edge', () => {
 		const styles = readFileSync(join(__dirname, 'edit-candidate-main.component.scss'), 'utf8');
 		const [, footer] = styles.split('.actions:has(ngx-current-password-form-field)');

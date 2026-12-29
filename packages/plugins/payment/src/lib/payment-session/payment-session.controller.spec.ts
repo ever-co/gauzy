@@ -529,7 +529,7 @@ describe('PaymentSessionResolver — the mirrored mutations (17-graphql-api-spec
 	});
 });
 
-describe('PaymentSession — what a read answers', () => {
+describe('PaymentSession: what a read answers', () => {
 	it('leaves the client secret out of every answer that carries a session', () => {
 		const session = Object.assign(new PaymentSession(), {
 			id: SESSION,

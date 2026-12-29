@@ -20,7 +20,7 @@ jest.mock('@nestjs/common', () => {
 
 const LIMIT = 5;
 
-describe('SessionManager — the limit of sessions per user', () => {
+describe('SessionManager: the limit of sessions per user', () => {
 	afterAll(() => sessionManager.shutdown());
 
 	/** The login of a user, kept for one auth key as the login tool keeps it */

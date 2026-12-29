@@ -1165,7 +1165,7 @@ describe('SellerPayoutService — canceling a payout (doc 20 §7.4, MK-12)', () 
 	});
 });
 
-describe('SellerPayoutService — a payout another operation moved after it was read', () => {
+describe('SellerPayoutService: a payout another operation moved after it was read', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);

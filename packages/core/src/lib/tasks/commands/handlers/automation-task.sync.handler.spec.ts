@@ -113,7 +113,7 @@ describe('AutomationTaskSyncHandler — the description of a synced issue', () =
 	});
 });
 
-describe('AutomationTaskSyncHandler.updateTask — an assignee the issue no longer has', () => {
+describe('AutomationTaskSyncHandler.updateTask: an assignee the issue no longer has', () => {
 	const fixture = createTenantFixture({ user: { employeeId: 'employee-1' } as never });
 
 	let restore: () => void;

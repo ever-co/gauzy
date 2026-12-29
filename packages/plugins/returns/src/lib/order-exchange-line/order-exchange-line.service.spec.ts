@@ -513,7 +513,7 @@ describe('OrderExchangeLineService — valuing a set of lines (doc 10 §12.5)', 
  * `POST /order-exchange-lines` and `PUT /order-exchange-lines/:id` write one line, under the rules the whole
  * set is written with: an approval freezes the difference computed from these lines.
  */
-describe('OrderExchangeLineService — writing one line', () => {
+describe('OrderExchangeLineService: writing one line', () => {
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
