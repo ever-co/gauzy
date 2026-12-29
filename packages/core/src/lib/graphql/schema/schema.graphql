@@ -11912,8 +11912,9 @@ type Mutation {
 
   """
   Corrects a goods receipt's own fields, as `PUT /goods-receipts/:id` does and under its grant. What the
-  receipt posted cannot be moved this way: a change of status, cancellation, order or location is refused
-  with `GOODS_RECEIPT_IMMUTABLE` in `userErrors` — `closeGoodsReceipt` is the correction.
+  receipt posted cannot be moved this way: a change of status, cancellation, order or location, or of a
+  posted receipt's number, arrival or receiver, is refused with `GOODS_RECEIPT_IMMUTABLE` in
+  `userErrors` — `closeGoodsReceipt` is the correction.
   """
   updateGoodsReceipt(id: ID!, input: UpdateGoodsReceiptInput!): GoodsReceiptPayload!
 
@@ -56587,8 +56588,9 @@ A correction to a goods receipt's own fields: the members `PUT /goods-receipts/:
 A posted receipt's status, its cancellation, the order it is anchored to and the location it arrived
 at are what its stock movements and the order's received counters were written from, so a value for
 any of them is accepted only when it restates what the receipt already holds; a change is refused with
-`GOODS_RECEIPT_IMMUTABLE` — reversing the receipt (`closeGoodsReceipt`) is the correction. The other
-members are written as given.
+`GOODS_RECEIPT_IMMUTABLE` — reversing the receipt (`closeGoodsReceipt`) is the correction. The same
+holds for its number, when it was received and who received it while it is posted. The other members are
+written as given.
 """
 input UpdateGoodsReceiptInput {
   purchaseOrderId: ID
