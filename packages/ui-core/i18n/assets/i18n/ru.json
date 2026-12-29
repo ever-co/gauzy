@@ -4939,7 +4939,15 @@
 		"IMAGE_WAS_DELETED": "Изображение было удалено",
 		"UPLOAD_IMAGE": "Загрузить изображение",
 		"IMAGES": "Изображения",
-		"NO_IMAGES": "Изображений пока нет"
+		"NO_IMAGES": "Изображений пока нет",
+		"PARENT_CATEGORY": "Родительская категория",
+		"NO_PARENT_CATEGORY": "Верхний уровень",
+		"CATEGORY_ORDER": "Порядок на своём уровне",
+		"CATEGORY_ORDER_PROBLEM": "Введите целое число, 0 или больше",
+		"REMOVE_CATEGORY_IMAGE": "Убрать изображение",
+		"CATEGORY_LANGUAGES": "Название есть на языках: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Дайте категории название хотя бы на одном языке и на каждом языке, на котором есть описание",
+		"CATEGORY_NOT_SAVED": "Категория не сохранена."
 	},
 	"PURCHASING": {
 		"MENU": {

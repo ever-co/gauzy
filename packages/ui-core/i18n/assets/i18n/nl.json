@@ -4906,7 +4906,15 @@
 		"IMAGE_WAS_DELETED": "De afbeelding is verwijderd",
 		"UPLOAD_IMAGE": "Afbeelding uploaden",
 		"IMAGES": "Afbeeldingen",
-		"NO_IMAGES": "Nog geen afbeeldingen"
+		"NO_IMAGES": "Nog geen afbeeldingen",
+		"PARENT_CATEGORY": "Bovenliggende categorie",
+		"NO_PARENT_CATEGORY": "Hoogste niveau",
+		"CATEGORY_ORDER": "Volgorde op het eigen niveau",
+		"CATEGORY_ORDER_PROBLEM": "Voer een geheel getal in, 0 of hoger",
+		"REMOVE_CATEGORY_IMAGE": "Afbeelding verwijderen",
+		"CATEGORY_LANGUAGES": "Heeft een naam in: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Geef de categorie een naam in minstens één taal, en in elke taal waarin ze een beschrijving heeft",
+		"CATEGORY_NOT_SAVED": "De categorie is niet opgeslagen."
 	},
 	"PURCHASING": {
 		"MENU": {

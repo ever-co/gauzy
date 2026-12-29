@@ -1,0 +1,9 @@
+@use '../../styles/catalog' as *;
+
+.featured {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  margin-top: 1rem;
+}

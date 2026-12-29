@@ -46,6 +46,7 @@
 			"@gauzy/plugin-docs": ["./packages/plugins/docs/src/index.ts"],
 			"@gauzy/plugin-docs-ui": ["./packages/plugins/docs-ui/src/index.ts"],
 			"@gauzy/plugin-admin-console-ui": ["./packages/plugins/admin-console-ui/src/index.ts"],
+			"@gauzy/plugin-catalog-ui": ["./packages/plugins/catalog-ui/src/index.ts"],
 			"@gauzy/plugin-chat-ui": ["./packages/plugins/chat-ui/src/index.ts"],
 			"@gauzy/plugin-purchasing-ui": ["./packages/plugins/purchasing-ui/src/index.ts"],
 			"@gauzy/plugin-task-automations-ui": ["./packages/plugins/task-automations-ui/src/index.ts"],

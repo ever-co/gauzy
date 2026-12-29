@@ -5437,7 +5437,15 @@
 		"ERROR": "出现了一些问题",
 		"UPLOAD_IMAGE": "上传图片",
 		"IMAGES": "图片",
-		"NO_IMAGES": "暂无图片"
+		"NO_IMAGES": "暂无图片",
+		"PARENT_CATEGORY": "上级类别",
+		"NO_PARENT_CATEGORY": "顶层",
+		"CATEGORY_ORDER": "同级中的顺序",
+		"CATEGORY_ORDER_PROBLEM": "请输入不小于 0 的整数",
+		"REMOVE_CATEGORY_IMAGE": "移除图片",
+		"CATEGORY_LANGUAGES": "已有名称的语言：{{ languages }}",
+		"CATEGORY_NAME_NEEDED": "请至少用一种语言为类别命名，并为每种有描述的语言填写名称",
+		"CATEGORY_NOT_SAVED": "类别未保存。"
 	},
 	"PURCHASING": {
 		"MENU": {

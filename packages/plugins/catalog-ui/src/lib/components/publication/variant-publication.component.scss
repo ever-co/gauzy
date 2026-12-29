@@ -1,0 +1,15 @@
+@use '../../styles/catalog' as *;
+
+.mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+
+  p {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+}

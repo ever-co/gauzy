@@ -4907,7 +4907,15 @@
 		"IMAGE_WAS_DELETED": "L'image a été supprimée.",
 		"UPLOAD_IMAGE": "Téléverser une image",
 		"IMAGES": "Images",
-		"NO_IMAGES": "Aucune image pour l'instant"
+		"NO_IMAGES": "Aucune image pour l'instant",
+		"PARENT_CATEGORY": "Catégorie parente",
+		"NO_PARENT_CATEGORY": "Premier niveau",
+		"CATEGORY_ORDER": "Ordre à son niveau",
+		"CATEGORY_ORDER_PROBLEM": "Saisissez un nombre entier, 0 ou plus",
+		"REMOVE_CATEGORY_IMAGE": "Retirer l’image",
+		"CATEGORY_LANGUAGES": "Nommée en : {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Donnez un nom à la catégorie dans au moins une langue, et dans chaque langue où elle a une description",
+		"CATEGORY_NOT_SAVED": "La catégorie n’a pas été enregistrée."
 	},
 	"PURCHASING": {
 		"MENU": {

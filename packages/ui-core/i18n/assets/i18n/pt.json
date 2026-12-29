@@ -5434,7 +5434,15 @@
 		"ERROR": "Algo deu errado",
 		"UPLOAD_IMAGE": "Enviar uma imagem",
 		"IMAGES": "Imagens",
-		"NO_IMAGES": "Ainda não há imagens"
+		"NO_IMAGES": "Ainda não há imagens",
+		"PARENT_CATEGORY": "Categoria superior",
+		"NO_PARENT_CATEGORY": "Nível superior",
+		"CATEGORY_ORDER": "Ordem no seu nível",
+		"CATEGORY_ORDER_PROBLEM": "Digite um número inteiro, 0 ou mais",
+		"REMOVE_CATEGORY_IMAGE": "Remover a imagem",
+		"CATEGORY_LANGUAGES": "Com nome em: {{ languages }}",
+		"CATEGORY_NAME_NEEDED": "Dê um nome à categoria em pelo menos um idioma, e em cada idioma em que tenha descrição",
+		"CATEGORY_NOT_SAVED": "A categoria não foi salva."
 	},
 	"PURCHASING": {
 		"MENU": {

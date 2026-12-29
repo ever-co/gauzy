@@ -1,0 +1,42 @@
+<ngx-catalog-notice [refusal]="read.refusal()" [loading]="!read.answer()" (retry)="load()"></ngx-catalog-notice>
+
+@if (read.answer()) {
+	@if (mayEdit()) {
+		<ga-tags-color-input
+			class="tags"
+			data-test="tags"
+			[label]="false"
+			[isOrgLevel]="true"
+			[accessibleLabel]="'CATALOG.TAGS.TITLE' | translate"
+			[selectedTags]="picked()"
+			(selectedTagsEvent)="pick($event)"
+		></ga-tags-color-input>
+		@if (isChanged()) {
+			<div class="actions">
+				<button
+					nbButton
+					size="small"
+					status="primary"
+					type="button"
+					data-test="save-tags"
+					[ngxCatalogInactive]="change.saving()"
+					(click)="save()"
+				>
+					{{ 'BUTTONS.SAVE' | translate }}
+				</button>
+				<button nbButton size="small" status="basic" type="button" data-test="discard-tags" (click)="discard()">
+					{{ 'BUTTONS.CANCEL' | translate }}
+				</button>
+			</div>
+		}
+	} @else {
+		<p class="read-only" data-test="tag-names">
+			@for (tag of picked(); track tag.id) {
+				<span>{{ tag.name }}</span>
+			} @empty {
+				{{ 'CATALOG.TAGS.NONE' | translate }}
+			}
+		</p>
+	}
+}
+<ngx-catalog-refused [change]="change"></ngx-catalog-refused>
