@@ -45,6 +45,12 @@ export class EmployeeAvailabilityController extends CrudController<EmployeeAvail
 	@Post('/bulk')
 	@UseValidationPipe()
 	async createBulk(@Body() entities: CreateEmployeeAvailabilityDTO[]): Promise<IEmployeeAvailability[]> {
+		for (const entity of entities) {
+			await this.availabilityService.assertMayChangeNamedRow(entity as { id?: ID }, [
+				PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE
+			]);
+		}
+
 		return await this.commandBus.execute(new EmployeeAvailabilityBulkCreateCommand(entities));
 	}
 

@@ -20,6 +20,8 @@ import { AppointmentEmployeesController } from '../../appointment-employees/appo
 import { AppointmentEmployeesService } from '../../appointment-employees/appointment-employees.service';
 import { BroadcastController } from '../../broadcast/broadcast.controller';
 import { BroadcastService } from '../../broadcast/broadcast.service';
+import { EmployeeAvailabilityController } from '../../employee-availability/employee-availability.controller';
+import { EmployeeAvailabilityService } from '../../employee-availability/employee-availability.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -73,6 +75,17 @@ const ROUTES: ICreateRoute[] = [
 			entityId: OTHER_ID,
 			organizationId: ORGANIZATION_ID
 		})
+	},
+	{
+		path: '/employee-availability/bulk',
+		controller: EmployeeAvailabilityController,
+		services: [EmployeeAvailabilityService],
+		add: PermissionsEnum.EMPLOYEE_AVAILABILITY_CREATE,
+		edit: [PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE],
+		body: (id) => [
+			{ dayOfWeek: 1, organizationId: ORGANIZATION_ID },
+			{ id, dayOfWeek: 2, organizationId: ORGANIZATION_ID }
+		]
 	}
 ];
 
