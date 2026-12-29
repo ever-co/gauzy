@@ -45,6 +45,8 @@ input RequestEmailResetInput {
 	email: String!
 	"The caller's current password, checked when it is sent."
 	currentPassword: String
+	"The sign-in code e-mailed to the caller's current address. It confirms the change without the password."
+	currentEmailCode: String
 }
 
 """

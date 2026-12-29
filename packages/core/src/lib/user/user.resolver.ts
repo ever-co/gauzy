@@ -51,6 +51,7 @@ export interface IUpdateUserInput extends Partial<ICreateUserInput> {
 	id: Id;
 	hash?: string;
 	currentPassword?: string;
+	currentEmailCode?: string;
 	defaultOrganizationId?: Id;
 	defaultTeamId?: Id;
 	lastOrganizationId?: Id;
@@ -329,11 +330,12 @@ export class UserResolver {
 	async updateUser(@Args('input') input: IUpdateUserInput): Promise<IUser> {
 		assertPasswordLength(input.hash, PROFILE_PASSWORD_MIN_LENGTH);
 
-		const { currentPassword, ...profile } = input;
+		const { currentPassword, currentEmailCode, ...profile } = input;
 		return await this.userService.updateProfile(
 			input.id,
 			{ ...profile, id: input.id } as unknown as User,
-			currentPassword
+			currentPassword,
+			currentEmailCode
 		);
 	}
 

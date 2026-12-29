@@ -712,6 +712,7 @@ describe('UserResolver — one concept, two protocols, the same operations', () 
 		expect(userService.updateProfile).toHaveBeenCalledWith(
 			FIRST,
 			expect.objectContaining({ id: FIRST, firstName: 'Grace', hash: 'a-long-enough-secret' }),
+			undefined,
 			undefined
 		);
 	});
@@ -724,6 +725,16 @@ describe('UserResolver — one concept, two protocols, the same operations', () 
 		const [, columns, currentPassword] = userService.updateProfile.mock.calls[0];
 		expect(currentPassword).toBe('the-one-in-use');
 		expect(columns).not.toHaveProperty('currentPassword');
+	});
+
+	it('hands the code e-mailed to the current address over beside the columns too', async () => {
+		const { resolver, userService } = surfaces();
+
+		await resolver.updateUser({ id: FIRST, hash: 'a-long-enough-secret', currentEmailCode: 'ABCD2345' });
+
+		const [, columns, , currentEmailCode] = userService.updateProfile.mock.calls[0];
+		expect(currentEmailCode).toBe('ABCD2345');
+		expect(columns).not.toHaveProperty('currentEmailCode');
 	});
 
 	it.each(['', 'seven77'])('refuses the new password %j, shorter than the REST route accepts', async (hash) => {
