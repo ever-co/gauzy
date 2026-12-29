@@ -343,7 +343,9 @@
   `warehouses.ts` tools. Files: `packages/mcp-server/src/lib/tools/stock.ts`,
   `packages/mcp-server/src/lib/tools/warehouses.ts`, `packages/mcp-server/src/lib/tools/register-all-tools.ts`. Test:
   `packages/mcp-server/src/lib/tools/stock.spec.ts` (mocked API; preview writes nothing);
-  `packages/mcp-server/src/lib/tools/input-schema-json.spec.ts`.
+  `packages/mcp-server/src/lib/tools/input-schema-json.spec.ts`. Built so far: the reading tools of `stock.ts`, as the
+  `stock` group (off unless `GAUZY_MCP_TOOLS_STOCK=true`). Still open: `get_stock_projection`, the drafts, preview and
+  confirm tools, and the fields on `warehouses.ts`.
 - [ ] **T40**. OpenAPI document regenerated; SDK regeneration noted for release. Files: `packages/core/src/lib/bootstrap/swagger.ts`. Test: OpenAPI diff is additive.
 - [ ] **T41**. User docs (stock locations, documents, transfers, reorder, putaway, picking) and the specs index row;
   spec status `Implemented` for phases 1–2. Files: docs site `website/docs/inventory/`,

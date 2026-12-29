@@ -14,6 +14,7 @@ import { registerHubstaffSyncTools } from './hubstaff-sync';
 import { registerPricingTools } from './pricing';
 import { registerPromotionTools } from './promotions';
 import { registerPurchasingTools } from './purchasing';
+import { registerStockTools } from './stock';
 import { registerSubscriptionTools } from './subscriptions';
 import { registerTaxTools } from './tax';
 import { EXISTING_TOOL_GROUPS, OPT_IN_TOOL_GROUPS, toolGroupAccess } from './tool-groups';
@@ -31,6 +32,7 @@ const PURCHASING = optInGroup('purchasing');
 const TAX = optInGroup('tax');
 const PRICING = optInGroup('pricing');
 const PROMOTIONS = optInGroup('promotions');
+const STOCK = optInGroup('stock');
 const NOTHING = { read: false, write: false };
 const READS = { read: true, write: false };
 const EVERYTHING = { read: true, write: true };
@@ -275,6 +277,65 @@ describe('the grant of the pricing and promotions groups', () => {
 	});
 });
 
+describe('the grant of the stock group', () => {
+	const saved = { ...process.env };
+
+	beforeAll(() => {
+		// Declares the metadata of the stock tools, which says their group and that each only reads.
+		registerStockTools(new McpServer({ name: 'grants-spec', version: '0.0.0' }, { capabilities: { tools: {} } }));
+	});
+
+	beforeEach(() => {
+		delete process.env['GAUZY_MCP_TOOLS_SCOPES'];
+	});
+
+	afterEach(() => {
+		process.env = { ...saved };
+	});
+
+	it('gives a bearer token the stock scope it names, and nothing to one that names only other groups', () => {
+		expect(tokenToolGroupGrant(['stock:read'])(STOCK)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.read', 'stock:read'])(STOCK)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.write', 'purchasing:write'])(STOCK)).toEqual(NOTHING);
+		expect(tokenToolGroupGrant(['stock:read'])(PURCHASING)).toEqual(NOTHING);
+		expect(tokenToolGroupGrant([])(STOCK)).toEqual(NOTHING);
+	});
+
+	it.each([
+		[undefined, EVERYTHING],
+		['stock:read', READS],
+		['chat:read', NOTHING],
+		['tasks:write', NOTHING]
+	])('gives a caller without a token under the list %s only the stock scopes it names', (scopes, access) => {
+		if (scopes !== undefined) {
+			process.env['GAUZY_MCP_TOOLS_SCOPES'] = scopes;
+		}
+
+		expect(sessionToolGroupGrant()(STOCK)).toEqual(access);
+	});
+
+	it('lists and calls the stock tools under their scope only, refusing them as not found otherwise', () => {
+		const stockOnly = tokenToolGroupGrant(['stock:read']);
+		const purchasingOnly = tokenToolGroupGrant(['purchasing:read']);
+		const tools = [
+			{ name: 'find_item_locations' },
+			{ name: 'list_stock_transfers' },
+			{ name: 'purchasing_order_status' },
+			{ name: 'create_task' }
+		];
+
+		expect(filterGrantedTools(tools, stockOnly).map((tool) => tool.name)).toEqual([
+			'find_item_locations',
+			'list_stock_transfers',
+			'create_task'
+		]);
+		expect(() => refuseToolNotGranted('find_item_locations', purchasingOnly)).toThrow(
+			"Tool 'find_item_locations' not found"
+		);
+		expect(() => refuseToolNotGranted('find_item_locations', stockOnly)).not.toThrow();
+	});
+});
+
 describe('the grant of the subscriptions group', () => {
 	const SUBSCRIPTIONS = optInGroup('subscriptions');
 	const saved = { ...process.env };
@@ -360,7 +421,7 @@ describe('the grant of the subscriptions group', () => {
 		);
 	});
 
-	it.each(['tax', 'purchasing', 'timesheets', 'payroll', 'pricing', 'promotions'])(
+	it.each(['tax', 'purchasing', 'timesheets', 'payroll', 'pricing', 'promotions', 'stock'])(
 		'leaves the general scopes of the %s group as they were',
 		(key) => {
 			const group = optInGroup(key);

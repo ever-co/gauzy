@@ -907,7 +907,7 @@ export class OAuth2AuthorizationServer {
 				`${this.config.baseUrl}${this.config.introspectionEndpoint}` : undefined,
 			userinfo_endpoint: this.config.userInfoEndpoint ?
 				`${this.config.baseUrl}${this.config.userInfoEndpoint}` : undefined,
-			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'payroll:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'],
+			scopes_supported: ['openid', 'profile', 'email', 'roles', 'mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'payroll:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'stock:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'],
 			response_types_supported: ['code'],
 			grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
 			code_challenge_methods_supported: ['S256', 'plain'],
@@ -2103,6 +2103,7 @@ export class OAuth2AuthorizationServer {
 			'purchasing:write': 'Send purchase orders and record receipts in your name',
 			'pricing:read': 'Simulate the prices of your price lists',
 			'promotions:read': 'Read promotions, validate coupons and check gift card balances',
+			'stock:read': 'Read stock levels, movements, transfers, adjustments, reservations, alert rules and counts',
 			'subscriptions:read': 'Read subscriptions, their plans and their billing cycles',
 			'subscriptions:write': 'Create subscriptions and run billing, which charges your customers, in your name',
 			'admin-console:read': 'Read the jobs, dead letters, workers, queues, plugins, deployment switches and settings of the installation you operate, and the settings hub',

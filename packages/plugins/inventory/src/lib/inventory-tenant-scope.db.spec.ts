@@ -572,6 +572,33 @@ describe('inventory domain verbs keep to the caller’s tenant (DB-backed, two t
 
 	/*
 	|--------------------------------------------------------------------------
+	| Levels
+	|--------------------------------------------------------------------------
+	*/
+
+	describe('stock levels', () => {
+		/** The caller's one level, with the location the level's aggregate holds. */
+		const LEVEL_OF_A = { levelId: LEVEL_A, warehouseId: WAREHOUSE_A, variantId: VARIANT_A, availableQuantity: 10 };
+
+		beforeEach(() => actAs(TENANT_A, ORG_A));
+
+		it('names the location of every level it lists, whichever filter the caller stated', async () => {
+			for (const filter of [{}, { variantId: VARIANT_A }, { warehouseId: WAREHOUSE_A }]) {
+				expect(await h.engine.findLevels(filter)).toEqual([expect.objectContaining(LEVEL_OF_A)]);
+			}
+		});
+
+		it('names the location of a level read as a counted page, and by its id', async () => {
+			expect(await h.engine.listLevels({ variantId: VARIANT_A })).toEqual({
+				items: [expect.objectContaining(LEVEL_OF_A)],
+				total: 1
+			});
+			expect(await h.engine.findLevelById(LEVEL_A)).toEqual(expect.objectContaining(LEVEL_OF_A));
+		});
+	});
+
+	/*
+	|--------------------------------------------------------------------------
 	| Reservations
 	|--------------------------------------------------------------------------
 	*/
