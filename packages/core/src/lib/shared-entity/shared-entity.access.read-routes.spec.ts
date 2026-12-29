@@ -16,10 +16,10 @@ describe('assertCallerMayShare — types whose read route needs a permission', (
 
 	const metadataOf = (name: string) =>
 		({ name, findRelationWithPropertyPath: () => undefined }) as unknown as EntityMetadata;
-	const share = (name: string) =>
+	const share = (name: string, id = 'record-1') =>
 		assertCallerMayShare(
 			metadataOf(name),
-			{ id: 'record-1', tenantId: 'tenant-1', organizationId: 'organization-1' },
+			{ id, tenantId: 'tenant-1', organizationId: 'organization-1' },
 			{ fields: ['id'] },
 			{} as DataSource,
 			{ isManagerOfTeamsOrProjects: jest.fn(async () => false) } as unknown as ManagedEmployeeService
@@ -28,6 +28,8 @@ describe('assertCallerMayShare — types whose read route needs a permission', (
 	beforeEach(() => {
 		permissions = new Set();
 		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({} as any);
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue(null);
+		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue('user-1');
 		jest.spyOn(RequestContext, 'currentEmployeeId').mockReturnValue('employee-1');
 		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) => permissions.has(permission));
 		jest.spyOn(RequestContext, 'hasAnyPermission').mockImplementation((required) =>
@@ -42,7 +44,18 @@ describe('assertCallerMayShare — types whose read route needs a permission', (
 		['OrganizationProjectModule', PermissionsEnum.PROJECT_MODULE_READ],
 		['Dashboard', PermissionsEnum.DASHBOARD_READ],
 		['DailyPlan', PermissionsEnum.DAILY_PLAN_READ],
-		['OrganizationStrategicInitiative', PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ]
+		['OrganizationStrategicInitiative', PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ],
+		['OrganizationContact', PermissionsEnum.ORG_CONTACT_VIEW],
+		['Contact', PermissionsEnum.ORG_CONTACT_VIEW],
+		['Deal', PermissionsEnum.VIEW_SALES_PIPELINES],
+		['PayrollRun', PermissionsEnum.ORG_PAYROLL_VIEW],
+		['OrganizationRecurringExpense', PermissionsEnum.ORG_EXPENSES_VIEW],
+		['RequestApproval', PermissionsEnum.REQUEST_APPROVAL_VIEW],
+		['Broadcast', PermissionsEnum.BROADCAST_READ],
+		['ScreeningTask', PermissionsEnum.ORG_TASK_VIEW],
+		['TaskView', PermissionsEnum.ORG_TASK_VIEW],
+		['User', PermissionsEnum.ORG_USERS_VIEW],
+		['TypeNobodyListed', PermissionsEnum.ALL_ORG_VIEW]
 	])('refuses to share a %s without %s, and shares it with that permission', async (type, permission) => {
 		await expect(share(type)).rejects.toThrow(ForbiddenException);
 
@@ -66,7 +79,14 @@ describe('assertCallerMayShare — types whose read route needs a permission', (
 		}
 	);
 
-	it('CONTROL: a type whose read routes are open to every member still needs nothing', async () => {
-		await expect(share('Equipment')).resolves.toBeUndefined();
+	it('keeps sharing the own user of a caller who may not read the others', async () => {
+		await expect(share('User', 'user-1')).resolves.toBeUndefined();
 	});
+
+	it.each(['Equipment', 'Organization', 'OrganizationDepartment', 'OrganizationVendor', 'Goal', 'Tag'])(
+		'CONTROL: a %s, whose read routes are open to every member, still needs nothing',
+		async (type) => {
+			await expect(share(type)).resolves.toBeUndefined();
+		}
+	);
 });
