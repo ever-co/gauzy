@@ -274,10 +274,6 @@ const CORE_OPEN = {
 		handlers: ['create', 'update', 'delete', 'softRemove', 'softRecover'],
 		reason: 'no write grant exists for this resource and every member writes it today; the soft pair stays equal to update, which states none (owner decision 5) — awaiting triage'
 	},
-	OrganizationVendorController: {
-		handlers: ['create'],
-		reason: 'the shared vendor select creates a vendor inline from the Expenses dialog, which expense editors reach without ALL_ORG_EDIT'
-	},
 	ReactionController: {
 		handlers: ['create', 'update', 'delete', 'softRemove', 'softRecover'],
 		reason: 'user-owned: ReactionService pins the reacting employee to the caller and refuses another employee’s reaction'
