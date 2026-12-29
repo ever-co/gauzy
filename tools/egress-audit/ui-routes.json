@@ -485,6 +485,43 @@
       "source": "router"
     },
     {
+      "path": "/pages/catalog",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/catalog/collections",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/catalog/items",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/catalog/items/:productId",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/catalog/products",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.routes.ts",
+      "redirect_to": "/pages/organization/inventory",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/catalog/units",
+      "file": "packages/plugins/catalog-ui/src/lib/catalog-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/contacts",
       "file": "apps/gauzy/src/app/pages/contacts/contacts-routing.module.ts:15",
       "redirect_to": "customers",
@@ -1467,6 +1504,30 @@
       "source": "router"
     },
     {
+      "path": "/pages/payroll",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs/:id",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/payroll/runs/new",
+      "file": "packages/plugins/payroll-ui/src/lib/payroll-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/playground",
       "file": "packages/plugins/ai-chat-react-ui/src/lib/playground.routes.ts",
       "source": "manual",
@@ -1700,6 +1761,84 @@
       "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
     },
     {
+      "path": "/pages/sales/returns",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/claims",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/claims/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/exchanges",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/exchanges/:id",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/returns/reasons",
+      "file": "packages/plugins/returns-ui/src/lib/returns-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions/:id",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions/plans",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions/plans/:id",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions/plans/new",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/sales/subscriptions/runs",
+      "file": "packages/plugins/subscription-ui/src/lib/subscription.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
       "path": "/pages/settings",
       "file": "apps/gauzy/src/app/pages/settings/settings.routes.ts:28",
       "redirect_to": "general",
@@ -1709,6 +1848,42 @@
       "path": "/pages/settings/accounting-templates",
       "file": "apps/gauzy/src/app/pages/settings/settings.routes.ts:73",
       "source": "router"
+    },
+    {
+      "path": "/pages/settings/administration",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/dead-letters",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/jobs",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/jobs/:jobId",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/queues",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/administration/workers",
+      "file": "packages/plugins/admin-console-ui/src/lib/admin-console-ui.routes.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
     },
     {
       "path": "/pages/settings/ai",
@@ -1894,6 +2069,30 @@
         "PermissionsGuard"
       ],
       "source": "router"
+    },
+    {
+      "path": "/pages/settings/taxes/categories",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/rates",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/regimes",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
+    },
+    {
+      "path": "/pages/settings/taxes/test-bench",
+      "file": "packages/plugins/tax-ui/src/lib/tax-ui.plugin.ts",
+      "source": "manual",
+      "note": "registered at run time by a UI plugin of apps/gauzy/src/plugin-ui.config.ts or a page module (the generator lists the registry call as a note)"
     },
     {
       "path": "/pages/settings/usage-statistics",

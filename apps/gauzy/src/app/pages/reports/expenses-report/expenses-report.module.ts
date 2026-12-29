@@ -1,5 +1,5 @@
 import { NgModule } from '@angular/core';
-import { NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
+import { NbButtonModule, NbIconModule, NbSpinnerModule, NbCardModule, NbSelectModule } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
 	ExpenseCategorySelectModule,
@@ -17,6 +17,7 @@ import { ExpensesReportComponent } from './expenses-report/expenses-report.compo
 		ExpensesReportRoutingModule,
 		TranslatePipe,
 		SharedModule,
+		NbButtonModule,
 		NbIconModule,
 		NbSpinnerModule,
 		NbCardModule,

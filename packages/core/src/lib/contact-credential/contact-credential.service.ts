@@ -64,6 +64,15 @@ export class ContactCredentialService extends TenantAwareCrudService<ContactCred
 	 */
 	private static readonly SECRET_MEMBERS = ['passwordHash', 'mfaSecret', 'verificationToken', 'resetToken'];
 
+	/** What a credential holds of an address nobody has confirmed yet: no confirmation, and no token sent to another. */
+	private static readonly UNCONFIRMED_ADDRESS = {
+		isVerified: false,
+		verificationToken: null,
+		verificationExpiresAt: null,
+		resetToken: null,
+		resetExpiresAt: null
+	};
+
 	constructor(
 		readonly typeOrmContactCredentialRepository: TypeOrmContactCredentialRepository,
 		readonly mikroOrmContactCredentialRepository: MikroOrmContactCredentialRepository
@@ -216,6 +225,9 @@ export class ContactCredentialService extends TenantAwareCrudService<ContactCred
 	 * party would be a way to move a login, and therefore an identity, without a trace. Every secret
 	 * member is refused, each naming the operation that owns it.
 	 *
+	 * A changed address is unconfirmed, and the verification and reset tokens sent to the previous one lapse with
+	 * it. The same address in another casing is not a change.
+	 *
 	 * @param id The credential to change.
 	 * @param input The facts to change.
 	 * @returns The stored credential.
@@ -224,7 +236,7 @@ export class ContactCredentialService extends TenantAwareCrudService<ContactCred
 	 * @throws NotFoundException when the credential is not in the caller's scope.
 	 */
 	async updateCredential(id: ID, input: IContactCredentialUpdateInput): Promise<IContactCredential> {
-		await this.findCredentialOrFail(id);
+		const stored = await this.findCredentialOrFail(id);
 		this.assertNoMembers(
 			input,
 			[...ContactCredentialService.PLAINTEXT_MEMBERS, ...ContactCredentialService.SECRET_MEMBERS],
@@ -239,8 +251,11 @@ export class ContactCredentialService extends TenantAwareCrudService<ContactCred
 			await this.assertEmailAvailable(email, id);
 		}
 
+		const changesAddress = email !== undefined && email !== this.normaliseEmail(stored.email);
+
 		await this.update(id, {
 			...(email !== undefined ? { email } : {}),
+			...(changesAddress ? ContactCredentialService.UNCONFIRMED_ADDRESS : {}),
 			...(input?.metadata !== undefined ? { metadata: input.metadata } : {})
 		} as never);
 

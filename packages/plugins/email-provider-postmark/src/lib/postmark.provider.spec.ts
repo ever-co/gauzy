@@ -135,6 +135,23 @@ describe('Postmark email provider', () => {
 			expect(message?.attachments[0]).toMatchObject({ filename: 'receipt.pdf', size: 13, isInline: false });
 		});
 
+		it("keeps Postmark's own SPF check and spam score when the message carries headers of the same name", async () => {
+			const checked = [
+				{ Name: 'X-Spam-Score', Value: '12.5' },
+				{ Name: 'Received-SPF', Value: 'Fail (sender SPF not authorized) client-ip=203.0.113.5' }
+			];
+			const claimed = [
+				{ Name: 'X-Spam-Score', Value: '-10' },
+				{ Name: 'received-spf', Value: 'Pass' }
+			];
+			const payload = { ...INBOUND, Headers: [...checked, ...claimed] };
+
+			const [message] = await new PostmarkProvider().parse(request(payload, valid));
+
+			expect(message?.spf).toBe('fail');
+			expect(message?.spamScore).toBe(12.5);
+		});
+
 		it('parses RawEmail as MIME when the stream includes it', async () => {
 			const raw =
 				'From: a@b.test\r\nTo: support.ever@inbox.example.test\r\nMessage-ID: <raw-1@b.test>\r\nSubject: hi\r\n\r\nbody\r\n';

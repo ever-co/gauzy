@@ -13,6 +13,7 @@ import { FindOptionsWhere, SaveOptions, UpdateResult } from 'typeorm';
 // class does not have to load them to call the service.
 import type { IFindOneOptions } from '../core/crud/icrud.service';
 import type { LegacyFindOneOptions } from '../core/utils';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { RequestContext } from '../core/context/request-context';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
@@ -106,11 +107,13 @@ export class ContactGroupService extends TenantAwareCrudService<ContactGroup> {
 	 * @returns The stored group.
 	 * @throws BadRequestException `CONTACT_GROUP_INVALID` when no code is stated, and
 	 * `CONTACT_GROUP_CODE_TAKEN` when the code is already used by a live group of this organization.
+	 * @throws ForbiddenException when its price list belongs to another tenant.
 	 */
 	async createGroup(input: IContactGroupCreateInput): Promise<IContactGroup> {
 		const code = this.normaliseCode(input?.code);
 
 		await this.assertCodeAvailable(code);
+		await this.assertPriceListNotForeign(input);
 
 		const group: IContactGroup = await this.create({
 			...(input ?? {}),
@@ -127,6 +130,16 @@ export class ContactGroupService extends TenantAwareCrudService<ContactGroup> {
 		await this.contactGroupEventPublisher.groupChanged(group, 'created');
 
 		return group;
+	}
+
+	/** Holds the price list a group states, a plain id column, to the caller's tenant. */
+	private async assertPriceListNotForeign(input: Partial<IContactGroupCreateInput>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			input ?? {},
+			{ priceListId: 'price_list' },
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -273,6 +286,7 @@ export class ContactGroupService extends TenantAwareCrudService<ContactGroup> {
 	 * `CONTACT_GROUP_MEMBER_INVALID` when a hand-written membership would be left behind by a change of
 	 * kind.
 	 * @throws NotFoundException when the group is not in the caller's scope.
+	 * @throws ForbiddenException when its price list belongs to another tenant.
 	 */
 	async updateGroup(id: ID, input: IContactGroupUpdateInput, manualMemberCount = 0): Promise<IContactGroup> {
 		const group = await this.findGroupOrFail(id);
@@ -308,6 +322,7 @@ export class ContactGroupService extends TenantAwareCrudService<ContactGroup> {
 			);
 		}
 
+		await this.assertPriceListNotForeign(input);
 		await this.update(id, {
 			...(input.name !== undefined ? { name: String(input.name).trim() } : {}),
 			...(code !== undefined ? { code } : {}),

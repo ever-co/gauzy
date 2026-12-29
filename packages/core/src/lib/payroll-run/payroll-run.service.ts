@@ -133,7 +133,8 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 
 		const [items, total] = await this.typeOrmRepository.findAndCount({
 			where,
-			order: { periodStart: 'DESC' },
+			// Runs that start on the same day need a second key, or a page could repeat one and miss another.
+			order: { periodStart: 'DESC', id: 'DESC' },
 			skip,
 			take
 		});
@@ -184,7 +185,15 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 			throw new BadRequestException('`periodEnd` cannot be before `periodStart`');
 		}
 
-		return this.typeOrmRepository.save(run);
+		// `create` keeps the columns of a run: an update refuses any other member the body carries.
+		const changes = this.typeOrmRepository.create(input);
+		const edited = await this.claim(id, organizationId, OPEN_STATUSES, changes);
+
+		if (!edited) {
+			throw new BadRequestException('This payroll run has already moved on to another state');
+		}
+
+		return this.findOneRun(id, run.organizationId);
 	}
 
 	/**
@@ -282,9 +291,15 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 			throw new BadRequestException('A paid payroll run cannot be cancelled');
 		}
 
-		run.status = PayrollRunStatusEnum.CANCELLED;
+		await this.claim(id, organizationId, OPEN_STATUSES, { status: PayrollRunStatusEnum.CANCELLED });
+		const current = await this.findOneRun(id, organizationId);
 
-		return this.typeOrmRepository.save(run);
+		// Paid since it was read. One cancelled by another call meanwhile is answered as cancelled.
+		if (current.status !== PayrollRunStatusEnum.CANCELLED) {
+			throw new BadRequestException('This payroll run has already moved on to another state');
+		}
+
+		return current;
 	}
 
 	/**
@@ -664,7 +679,6 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 		to: PayrollRunStatusEnum,
 		extra: Partial<PayrollRun> = {}
 	): Promise<IPayrollRun> {
-		const tenantId = RequestContext.currentTenantId();
 		const run = await this.findOneRun(id, organizationId);
 
 		if (!from.includes(run.status)) {
@@ -673,19 +687,37 @@ export class PayrollRunService extends TenantAwareCrudService<PayrollRun> {
 			);
 		}
 
-		// Claim the transition in a single statement whose WHERE still names the state we read.
-		// A plain read-then-save lets two concurrent approvals both observe APPROVED and both
-		// write PAID — for payroll, a double payment.
-		const claimed = await this.typeOrmRepository.update(
-			{ id, tenantId, organizationId, status: In(from) } as FindOptionsWhere<PayrollRun>,
-			{ status: to, ...extra } as QueryDeepPartialEntity<PayrollRun>
-		);
+		const claimed = await this.claim(id, organizationId, from, { status: to, ...extra });
 
-		if (!claimed.affected) {
+		if (!claimed) {
 			throw new BadRequestException('This payroll run has already moved on to another state');
 		}
 
 		return this.findOneRun(id, organizationId);
+	}
+
+	/**
+	 * Write `changes` to a run only while its status is still one of `from`.
+	 *
+	 * @returns whether the run was still in one of those states, and so was written
+	 */
+	private async claim(
+		id: ID,
+		organizationId: ID,
+		from: PayrollRunStatusEnum[],
+		changes: Partial<PayrollRun>
+	): Promise<boolean> {
+		const tenantId = RequestContext.currentTenantId();
+
+		// A single statement whose WHERE still names the state we read. A plain read-then-save lets two
+		// concurrent approvals both observe APPROVED and both write PAID, for payroll, a double payment,
+		// and lets an edit or a cancellation write its older status over a run paid in between.
+		const claimed = await this.typeOrmRepository.update(
+			{ id, tenantId, organizationId, status: In(from) } as FindOptionsWhere<PayrollRun>,
+			changes as QueryDeepPartialEntity<PayrollRun>
+		);
+
+		return Boolean(claimed.affected);
 	}
 
 	/**

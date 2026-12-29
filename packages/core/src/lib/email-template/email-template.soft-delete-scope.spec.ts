@@ -60,7 +60,7 @@ describe('email template soft-delete / recover stay inside the caller’s tenant
 			{ id: 'foreign', name: 'password/html', languageCode: 'en', tenantId: TENANT_B }
 		]);
 
-		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({} as any);
+		jest.spyOn(RequestContext, 'currentRequestContext').mockReturnValue({ _req: {} } as any);
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT_A);
 		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
 		resolver = new EmailTemplateResolver(new EmailTemplateService(templates as any, {} as any), {} as any, {} as any);

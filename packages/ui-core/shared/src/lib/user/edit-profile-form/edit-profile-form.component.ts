@@ -16,6 +16,7 @@ import {
 	UsersService
 } from '@gauzy/ui-core/core';
 import { FormHelpers } from '../../forms/helpers';
+import { CurrentPasswordPrompt } from '../forms/fields';
 
 /** Roles with a USERS_PAGE.ROLE string; any other (INTERVIEWER, a custom role) shows by its name. */
 const TRANSLATED_ROLES: RolesEnum[] = [
@@ -55,6 +56,8 @@ export class EditProfileFormComponent implements OnInit, OnDestroy {
 	/** The photo failed to load: the placeholder shows instead. */
 	avatarFailed = false;
 	listOfTimeFormats = DEFAULT_TIME_FORMATS;
+	/** Opens the "Current password" field when the API asks for it before it changes the email or the password. */
+	readonly currentPassword = new CurrentPasswordPrompt();
 	role: IRole;
 	/** The signed-in user (from the store). */
 	user: IUser;
@@ -377,6 +380,7 @@ export class EditProfileFormComponent implements OnInit, OnDestroy {
 			if (unsavedImageId) {
 				request = { ...request, imageId: unsavedImageId };
 			}
+			request = { ...request, ...this.currentPassword.proof };
 
 			await this._userService
 				.update(this.selectedUser ? this.selectedUser.id : this._store.userId, request)
@@ -399,8 +403,15 @@ export class EditProfileFormComponent implements OnInit, OnDestroy {
 					}
 					this._store.preferredLanguage = preferredLanguage;
 				});
+			if (this.currentPassword.isOpen) {
+				// Left in the form, the new password would go with the next save and be asked for again.
+				this.form.patchValue({ password: null, repeatPassword: null });
+				this.currentPassword.close();
+			}
 		} catch (error) {
-			this._errorHandler.handleError(error);
+			if (!this.currentPassword.asksFor(error)) {
+				this._errorHandler.handleError(error);
+			}
 		} finally {
 			this.saving = false;
 		}

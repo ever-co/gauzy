@@ -72,6 +72,8 @@ jest.mock('@gauzy/core', () => {
 		quoteIdentifier: (identifier: string) => `"${identifier}"`,
 		prepareSQLQuery: (query: string) => query,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `inventory-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -409,8 +411,9 @@ function datastore(tables: Record<string, Row[]>) {
 			rows(entity).filter((row) => matches(row, options.where)),
 		count: async (entity: unknown, options: any = {}) =>
 			rows(entity).filter((row) => matches(row, options.where)).length,
-		update: async (entity: unknown, id: unknown, patch: Row) => {
-			const row = rows(entity).find((candidate) => same(candidate.id, id));
+		update: async (entity: unknown, criteria: unknown, patch: Row) => {
+			const where = typeof criteria === 'object' ? criteria : { id: criteria };
+			const row = rows(entity).find((candidate) => matches(candidate, where));
 
 			if (row) {
 				Object.assign(row, patch);
@@ -926,6 +929,31 @@ describe('StockCountService — closing a session and writing the ledger (doc 09
 		expect(fixture.level(OTHER_VARIANT)).toMatchObject({ quantity: 6, version: 1 });
 		expect(fixture.lineFor(VARIANT).variance).toBe(1);
 	});
+
+	it.each(['close', 'cancel'] as const)(
+		'refuses to %s a session another close took between the read and the write, and corrects nothing for it',
+		async (verb) => {
+			const { fixture, count } = await openSession();
+			await fixture.service.recordLines(count.id, [
+				{ lineId: fixture.lineFor(VARIANT).id, countedQuantity: 7 }
+			]);
+			const manager = fixture.service.typeOrmStockCountRepository.manager as any;
+			const read = manager.findOne;
+
+			jest.spyOn(manager, 'findOne').mockImplementationOnce(async (...args: unknown[]) => {
+				const asRead = { ...(await read(...args)) };
+
+				(await read(...args)).status = StockCountStatus.CLOSED;
+
+				return asRead;
+			});
+
+			await expect(fixture.service[verb](count.id)).rejects.toMatchObject({
+				response: { code: 'STOCK_COUNT_ALREADY_CLOSED', details: { stockCountId: count.id } }
+			});
+			expect(fixture.movements()).toEqual([]);
+		}
+	);
 
 	it('refuses to close a session twice, because a closed session is immutable', async () => {
 		const { fixture, count } = await openSession();

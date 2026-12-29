@@ -89,8 +89,8 @@ export type {
 	ICheckConstraintDefinition,
 	TCheckConstraintOutcome
 } from './lib/database/check-constraint.helper';
-// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, and the step that
-// gives the roles of existing tenants a plugin's default permissions.
+// The probes and idempotent DDL a plugin's hand-written migrations need on all three dialects, the step that gives the
+// roles of existing tenants a plugin's default permissions, and the one that adds its features to their catalogue.
 export {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
@@ -108,6 +108,7 @@ export {
 	quoteIdentifierFor,
 	readDatabaseScopedMysqlLockName,
 	roleGrantsOf,
+	seedDefaultOffFeatures,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
@@ -119,6 +120,7 @@ export {
 export type {
 	MigrationColumnType,
 	MigrationDialect,
+	MigrationFeatureRow,
 	MigrationForeignKeySpec,
 	MigrationIndexSpec,
 	RoleGrants
@@ -129,6 +131,9 @@ export {
 	releaseLockConnectionSlot,
 	takeLockConnectionSlot
 } from './lib/database/lock-connection-slots';
+// Creates a tenant-scoped table with its indexes and foreign keys, for a plugin's migrations as well as core's.
+export { createCoreTableIfMissing } from './lib/database/core-table';
+export type { ICoreTableSpec } from './lib/database/core-table';
 export * from './lib/event-bus';
 export * from './lib/logger';
 export { EVER_REDIS_CLIENT, RedisModule } from './lib/redis';
@@ -152,6 +157,10 @@ export { ActivityLogModule } from './lib/activity-log/activity-log.module';
 // (`@gauzy/plugin-task-automations`): `@nestjs/cqrs` dispatches on the class, so a plugin handler needs this one.
 export { ActivityLogEvent } from './lib/activity-log/events/activity-log.event';
 export { MentionModule } from './lib/mention/mention.module';
+// Links between two records: a package that makes or lists them imports `ResourceLinkModule`, which is not global, and
+// injects `ResourceLinkService`.
+export { ResourceLinkModule } from './lib/resource-link/resource-link.module';
+export { ResourceLinkService } from './lib/resource-link/resource-link.service';
 // The notification facts other packages act on: the Inbox files created notifications as items and mirrors
 // their read state; the real-time channel turns them into addressed hints.
 export {
@@ -202,6 +211,10 @@ export { FEATURE_GRAPHQL } from './lib/feature/graphql-feature.code';
 // graphql-js only.
 export { DecimalScalar } from './lib/graphql/scalars/decimal.scalar';
 export { RoleAuthorizationService, RoleModule, RoleService } from './lib/role';
+// What adds to or narrows the permissions a role grants, user by user (`AUTHORIZATION_STATE_CONTRIBUTORS`): bound by
+// the packages that grant permissions beside the role. Unbound, a user holds what their role grants.
+export { AUTHORIZATION_STATE_CONTRIBUTORS, provideAuthorizationStateContributors, USER_TYPE_FLAG } from './lib/role';
+export type { AuthorizationStateContributors } from './lib/role';
 export { RolePermissionModule, RolePermissionService } from './lib/role-permission';
 // The approval machinery is public API for the same reason as `FeatureModule` above: a package that
 // wants a decision recorded on a document it owns has to file the request against the platform's own
@@ -297,11 +310,30 @@ export {
 	EmployeeAgentProfileService,
 	pickAgentProfileInput
 } from './lib/employee-agent-profile';
+// How the platform reads the days of a time-off request, its weekend and its official holidays, for a plugin that counts
+// days as the time-off balances do.
+export {
+	calendarDayOf,
+	calendarSpan,
+	DEFAULT_WEEKEND_DAYS,
+	holidayDaysWithin,
+	knownTimeZone,
+	workingDaysByYear,
+	yearsOf
+} from './lib/time-off-balance/working-days';
+export type {
+	CalendarBound,
+	CalendarDay,
+	ICalendarSpan,
+	ITimeOffHolidayDates,
+	IWorkingDaysOfYear,
+	IWorkingDaysOptions
+} from './lib/time-off-balance/working-days';
 export { AutomationTaskSyncCommand, TaskCreateCommand, TaskModule, TaskService, TaskUpdateCommand } from './lib/tasks';
 export { normalizeTaskKey, parseTaskReference, parseTaskReferences, TASK_REFERENCES_MAX } from './lib/tasks/task-reference';
 export { TaskLinkClosedEvent } from './lib/tasks/events/task-link-closed.event';
 
-export { IntegrationModule, IntegrationService } from './lib/integration';
+export { IntegrationModule, IntegrationService, integratedUserPassword } from './lib/integration';
 export {
 	DEFAULT_ENTITY_SETTINGS,
 	IntegrationEntitySettingModule,
@@ -407,6 +439,11 @@ export {
 	TIMESHEET_STATUS_CHANGED,
 	TimesheetStatusTransition
 } from './lib/time-tracking/time-tracking-events';
+// The event of an organization whose tracking settings changed: it names the settings, never their values.
+export {
+	ORGANIZATION_AGGREGATE_TYPE,
+	ORGANIZATION_TRACKING_SETTINGS_CHANGED
+} from './lib/organization/tracking-settings-change';
 // The optional ports a feature binds to refuse a time entry, task or timesheet status write before it is written.
 export * from './lib/time-tracking/time-tracking.ports';
 // The reminders of a timer left running. The worker application fires their schedule, so it imports the schedule's
@@ -559,6 +596,11 @@ export * from './lib/api';
  */
 export * from './lib/record-type';
 /**
+ * The registries packages declare their document file kinds and "create from this file" actions in. In core, not in the
+ * documents plugin, so an editor app or a domain declares its own whether or not that plugin is loaded.
+ */
+export * from './lib/document-registry';
+/**
  * The kernel capabilities every domain builds on: exact money arithmetic, the generic rule engine,
  * the money-adjustment and tax ledgers, document numbering, the retry-safe request store, the
  * transactional outbox, the durable-operation runtime, outbound delivery, and platform search.
@@ -654,6 +696,9 @@ export { AuthModule } from './lib/auth/auth.module';
 export { AuthService } from './lib/auth/auth.service';
 // For a plugin's route that lets a holder keep access once a token is gone (linking a sign-in identity, for one).
 export { assertFirstPartyRequest } from './lib/auth/oauth-app-first-party';
+// Whether the owner of an account's address confirmed it: `emailVerifiedAt` alone also stands on an account opened by an
+// invitation, or whose password somebody else set.
+export { awaitingOwnerToken, holdsProvenAddress } from './lib/auth/proven-address';
 // The operator's registration switches as the API applies them (APP_USER_REGISTRATION,
 // ALLOW_TENANTS_REGISTRATION, ADMIN_PASSWORD_RESET), for a plugin that creates accounts or tenants of its own:
 // it asks the same policy, so it can never stay open on a server whose operator closed registration.
@@ -731,3 +776,8 @@ export type {
 	ISharedEntityLinkScope,
 	ISharedEntityLinkVisit
 } from './lib/shared-entity/shared-entity.links';
+
+// The contracts of personal data and retention: a package declares the kinds of records and logs it keeps for a time
+// (`RETENTION_SOURCES`) and how to find, export and erase what it holds of a person (`PERSONAL_DATA_HANDLERS`,
+// `registerPersonalDataHandlers`). Declaring either touches no record.
+export * from './lib/privacy';

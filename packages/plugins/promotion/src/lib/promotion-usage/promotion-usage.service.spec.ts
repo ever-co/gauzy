@@ -189,6 +189,9 @@ function serviceUnderTest(rows: IUsageRow[], dialect: 'postgres' | 'sqlite' = 'p
 
 	const repository = {
 		manager: {
+			// No table is mapped here, so the check of what a row points at has nothing to compare: see
+			// `promotion-references.dual-orm.spec.ts`.
+			connection: { hasMetadata: () => false },
 			transaction: async <T>(work: (manager: unknown) => Promise<T>): Promise<T> => {
 				const undo: Array<() => void> = [];
 				const held: Array<() => void> = [];

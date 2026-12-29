@@ -37,6 +37,9 @@ export const REALTIME_CATCH_UP_HORIZON_REUSE_MS = 1_000;
 /** How long a connection's presence counts without a new report from it (clients report at least every minute). */
 export const REALTIME_PRESENCE_TTL_MS = REALTIME_PRESENCE_TTL_SECONDS * 1000;
 
+/** How many live connections of one employee are kept: far more than the tabs and devices of a person. */
+export const REALTIME_PRESENCE_MAX_CONNECTIONS = 100;
+
 /** How often a process looks for presences whose connections lapsed, to tell the organization. */
 export const REALTIME_PRESENCE_SWEEP_MS = 30_000;
 

@@ -49,6 +49,11 @@ export interface HiddenProjectsOptions {
 	readonly rootRowsAreProjects?: { readonly keep: readonly string[] };
 	/** Fields of a row that tell something of its project beside it (its budget), withheld with a hidden project. */
 	readonly withheldWithProject?: readonly string[];
+	/**
+	 * Whether a project read without anything that tells which one it is (neither its id nor the id column of the row)
+	 * is withheld too. Stated where the request chose the columns, so that leaving the id out does not answer the name.
+	 */
+	readonly withholdsUnidentified?: boolean;
 }
 
 /** A hidden project as every answer names it: its id, and the fact that the caller may not see it. */
@@ -63,10 +68,22 @@ const TIME_ENTRY_LABEL = 'time entry';
 /** The entity name of a time entry's history rows (activity log rows), as `BaseEntityEnum.TimeLog` states it. */
 const TIME_LOG_ENTITY = 'TimeLog';
 
+/** Where a request states what to filter and sort by. */
+const CONDITION_KEYS: readonly string[] = ['where', 'order', 'findInput'];
+
+/** Where it states what to load. */
+const LOADING_KEYS: readonly string[] = ['relations', 'select', 'loadRelationIds'];
+
+/** The relations that lead from a record to a project. */
+const PROJECT_RELATIONS: readonly string[] = ['project', 'projects', 'organizationProject'];
+
 /** A hidden project as every answer names it. */
 function hiddenProjectReference(id: ID): IHiddenProjectReference {
 	return { id, projectHidden: true };
 }
+
+/** A project that cannot be told from a hidden one, as an answer names it. */
+const UNIDENTIFIED_PROJECT = Object.freeze({ projectHidden: true });
 
 /** Whether a value is one the walk looks into: an object or an array, but none of the built-in values that hold data. */
 function isWalkable(value: unknown): value is object {
@@ -125,12 +142,75 @@ function projectIdOfRow(row: Record<string, unknown>): ID | undefined {
 }
 
 /**
+ * The project a project membership names through its `organizationProject` relation: the relation's id, or, where the
+ * relation was read without it, the membership's `organizationProjectId`.
+ */
+function projectIdOfMembership(membership: Record<string, unknown>): ID | undefined {
+	const project = membership['organizationProject'];
+	if (!isWalkable(project)) {
+		return undefined;
+	}
+	const own = projectIdOf(project);
+	if (own !== undefined) {
+		return own;
+	}
+	const column = membership['organizationProjectId'];
+	if (typeof column === 'string') {
+		return column;
+	}
+	return undefined;
+}
+
+/**
+ * Whether the names on the way to a relation reach a project by an assignment to it (an employee's
+ * `projects.organizationProject`), by a task or by a module (`tasks.project`,
+ * `modules.organizationProjectModule.project`).
+ */
+export function leadsToProjectOfWork(path: readonly string[]): boolean {
+	const names = path.map((name) => name.toLowerCase());
+	if (names.includes('organizationproject')) {
+		return true;
+	}
+	const work = names.findIndex((name) => name === 'tasks' || name === 'modules');
+	return work >= 0 && names.includes('project', work + 1);
+}
+
+/**
+ * Whether the names in a request filter or sort by what a project holds, as `where[project][name]` and
+ * `order[task][project][name]` do. The id of a project is left out: it tells nothing the caller did not name.
+ *
+ * @param path - The names, outermost first.
+ * @param isProjectProperty - Tells the properties of a project from the values and the operators beside them.
+ * @param queryIsWhere - Whether what the request states by itself is a filter too, as on the generic count routes
+ * (`GET /tasks/count?project[name]=...`).
+ */
+export function isConditionOnProjectContent(
+	path: readonly string[],
+	isProjectProperty: (name: string) => boolean,
+	queryIsWhere = false
+): boolean {
+	const condition = path.findIndex((name) => CONDITION_KEYS.includes(name));
+	const isStatedByItself = queryIsWhere && !path.some((name) => LOADING_KEYS.includes(name));
+	if (condition < 0 && !isStatedByItself) {
+		return false;
+	}
+	const project = path.findIndex((name, index) => index > condition && PROJECT_RELATIONS.includes(name));
+	if (project < 0) {
+		return false;
+	}
+	const property = path.slice(project + 1).find(isProjectProperty);
+	return property !== undefined && property !== 'id';
+}
+
+/**
  * Walks an answer and withholds every project the caller may not see, the time it holds staying where it is.
  *
  * - The `project` of any row naming a hidden project is answered as `{ id, projectHidden: true }`, and the row loses
  *   the fields `withheldWithProject` names. A row's `project` read without its id is known by the row's `projectId`.
+ * - The `organizationProject` of a project membership naming a hidden project is answered the same way.
  * - The references a time entry's history keeps (`previousEntities`, `updatedEntities`: `{ projectId: { id, name } }`)
  *   answer a hidden project the same way, and the description of a history row loses its name.
+ * - A project that nothing identifies is answered as `{ projectHidden: true }` where `withholdsUnidentified` is stated.
  * - Where the answer is a list of projects (`rootRowsAreProjects`), each hidden one keeps its id and the figures named.
  *
  * Copies only the objects on the way to a change and keeps their class, so the records the services return are never
@@ -151,10 +231,19 @@ export function withHiddenProjectsWithheld<T>(
 	}
 	const isHidden = (id: ID | undefined): id is ID => id !== undefined && hidden.has(id);
 	const withheldWithProject = options.withheldWithProject ?? [];
+	const withholdsUnidentified = options.withholdsUnidentified ?? false;
+	const isUnidentified = (id: ID | undefined, project: unknown): boolean => {
+		const isProject = isWalkable(project) && !Array.isArray(project);
+		return withholdsUnidentified && isProject && id === undefined;
+	};
 	const visiting = new Set<object>();
 
 	const visitProjectRow = (row: object, keep: readonly string[]): object => {
 		const id = projectIdOf(row);
+		const isMembership = 'organizationProject' in row;
+		if (!isMembership && isUnidentified(id, row)) {
+			return UNIDENTIFIED_PROJECT;
+		}
 		if (!isHidden(id)) {
 			return visit(row);
 		}
@@ -228,6 +317,21 @@ export function withHiddenProjectsWithheld<T>(
 			if (isRowProject) {
 				set(key, hiddenProjectReference(hiddenRowProjectId));
 				continue;
+			}
+			if (key === 'project' && isUnidentified(rowProjectId, child)) {
+				set(key, UNIDENTIFIED_PROJECT);
+				continue;
+			}
+			if (key === 'organizationProject') {
+				const membershipProjectId = projectIdOfMembership(record);
+				if (isHidden(membershipProjectId)) {
+					set(key, hiddenProjectReference(membershipProjectId));
+					continue;
+				}
+				if (isUnidentified(membershipProjectId, child)) {
+					set(key, UNIDENTIFIED_PROJECT);
+					continue;
+				}
 			}
 			if (key === 'projectId') {
 				const referencedProjectId = projectIdOf(child);

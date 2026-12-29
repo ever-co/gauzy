@@ -6,6 +6,7 @@ import { minimatch } from 'minimatch';
 import crypto from 'node:crypto';
 import type { CsrfTokenGeneratorRequestUtil } from 'csrf-csrf';
 import { sessionIdForLog } from '../common/error-utils';
+import { clientAddress } from '../common/trust-proxy';
 
 const logger = new Logger('SessionMiddleware');
 
@@ -37,7 +38,6 @@ export interface SessionMiddlewareConfig {
 	csrfHeader: string;
 	allowedPaths?: string[];
 	excludedPaths?: string[];
-	trustedProxies?: string[];
 }
 
 export interface CSRFTokenData {
@@ -69,7 +69,6 @@ class SessionMiddleware {
 			enableRateLimit: false,
 			sessionHeader: 'mcp-session-id',
 			csrfHeader: 'mcp-csrf-token',
-			trustedProxies: [],
 			...config,
 		};
 
@@ -96,7 +95,7 @@ class SessionMiddleware {
 				}
 
 				// Validate session
-				const ipAddress = finalConfig.validateIP ? this.getClientIP(req, finalConfig.trustedProxies) : undefined;
+				const ipAddress = finalConfig.validateIP ? clientAddress(req) : undefined;
 				const userAgent = finalConfig.validateUserAgent ? req.get('User-Agent') : undefined;
 
 				const validation = await sessionManager.validateSession(
@@ -128,7 +127,7 @@ class SessionMiddleware {
 						req.connectionId,
 						'http',
 						{
-							ipAddress: this.getClientIP(req, finalConfig.trustedProxies),
+							ipAddress: clientAddress(req),
 							userAgent: req.get('User-Agent'),
 							path: req.path,
 							method: req.method,
@@ -140,7 +139,7 @@ class SessionMiddleware {
 				sessionManager.updateSessionActivity(sessionId, {
 					lastPath: req.path,
 					lastMethod: req.method,
-					lastIP: this.getClientIP(req, finalConfig.trustedProxies),
+					lastIP: clientAddress(req),
 					lastUserAgent: req.get('User-Agent'),
 				});
 
@@ -249,30 +248,26 @@ class SessionMiddleware {
 		max?: number;
 		skipSuccessfulRequests?: boolean;
 		keyGenerator?: (req: Request) => string;
-		trustedProxies?: string[];
 	} = {}) {
 		const finalConfig = {
 			windowMs: 15 * 60 * 1000, // 15 minutes
 			max: 100, // Limit each session to 100 requests per windowMs
 			skipSuccessfulRequests: false,
-			trustedProxies: [],
 			...config,
 		};
 
-		const { trustedProxies, ...rateLimitConfig } = finalConfig;
-
 		return rateLimit({
-			...rateLimitConfig,
+			...finalConfig,
 			keyGenerator: (req: Request) => {
 				// Use session ID if available, otherwise fall back to IP
-				return req.sessionId || this.getClientIP(req, trustedProxies);
+				return req.sessionId || clientAddress(req);
 			},
 			handler: (req: Request, res: Response) => {
-				logger.warn(`Rate limit exceeded for session: ${sessionIdForLog(req.sessionId)} from IP: ${this.getClientIP(req, trustedProxies)}`);
+				logger.warn(`Rate limit exceeded for session: ${sessionIdForLog(req.sessionId)} from IP: ${clientAddress(req)}`);
 				res.status(429).json({
 					error: 'Too Many Requests',
 					message: 'Rate limit exceeded. Please try again later.',
-					retryAfter: Math.round(rateLimitConfig.windowMs / 1000),
+					retryAfter: Math.round(finalConfig.windowMs / 1000),
 				});
 			},
 			standardHeaders: true,
@@ -391,32 +386,6 @@ class SessionMiddleware {
 		}
 
 		return sessionId || null;
-	}
-
-	private getClientIP(req: Request, trustedProxies: string[] = []): string {
-		// If no trusted proxies configured, use socket address
-		if (trustedProxies.length === 0) {
-			return req.socket.remoteAddress || 'unknown';
-		}
-
-		// Only trust headers if request comes from a trusted proxy
-		const remoteAddress = req.socket.remoteAddress || '';
-		if (!trustedProxies.includes(remoteAddress)) {
-			return remoteAddress;
-		}
-
-		const forwarded = req.get('X-Forwarded-For');
-		const realIP = req.get('X-Real-IP');
-
-		if (forwarded) {
-			return forwarded.split(',')[0].trim();
-		}
-
-		if (realIP) {
-			return realIP.trim();
-		}
-
-		return req.socket.remoteAddress || 'unknown';
 	}
 
 	private shouldExcludePath(path: string, excludedPaths?: string[]): boolean {

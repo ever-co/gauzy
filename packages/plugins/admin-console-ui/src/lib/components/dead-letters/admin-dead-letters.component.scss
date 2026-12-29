@@ -1,0 +1,75 @@
+@use '../../styles/console' as *;
+
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 10rem;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+// The app's global input rules pad and frame every input; a checkbox keeps its own box.
+input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  accent-color: var(--color-primary-default);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+}
+
+// One line of the error in the list; the whole of it is in the details.
+.error-line {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outcome {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: $radius;
+  box-shadow: $panel;
+  font-size: 0.75rem;
+  line-height: 1rem;
+
+  p {
+    margin: 0;
+    font: inherit;
+  }
+
+  ul {
+    margin: 0.5rem 0 0;
+    padding-inline-start: 1rem;
+  }
+}
+
+.decided {
+  margin: 0 0 0.75rem;
+}

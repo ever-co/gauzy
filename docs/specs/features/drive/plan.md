@@ -123,8 +123,12 @@ In `packages/core/src/lib/database/migrations/`, PostgreSQL, MySQL and SQLite br
 2. Core `shared_entity` columns: the core migration `1791000039900-ExtendSharedEntitySocialAccountAndApiCallLog` of
    `access-control-and-security` (its T5); nothing of it is shipped here.
 3. `1791000046110-CreateDriveTables` — the eight new tables.
+4. `1791000046190-SeedDriveFeature` — the catalogue row of `FEATURE_DRIVE` and, unless the deployment sets
+   `FEATURE_DRIVE=true`, a switched-off toggle for each tenant that exists.
 
-Permissions and their default grants are contributions (§9), not a migration.
+The permissions and their default grants are contributions (§9), which reach new tenants. The tenants that exist receive
+them from the docs plugin's own migration `1791000046195-SeedDriveRolePermissions`
+(`packages/plugins/docs/src/lib/database/migrations/`), because the permission reload adds the platform's permissions only.
 
 **Legacy organization documents.** The organization documents page (`packages/core/src/lib/organization-document`) leads to the Documents hub once `FEATURE_DOCUMENTS` is on (`apps/gauzy/src/app/pages/feature-documents-redirect.guard.ts`), but its rows were never carried over. When `FEATURE_DRIVE` is first switched on for an organization (or on demand), a `docs.storage-import` operation copies each `organization_document` row's file (its `image_asset`, on the same storage providers) into a FILE row of an "Organization documents" folder in the organization space, with `externalSource = 'organization-document'` and `externalId` = the row id, idempotent through the existing `UQ_document_external_provenance`; the legacy rows and routes stay as they are. The help-centre articles are carried into the hub by `helpdesk-portal-and-knowledge-base`.
 
@@ -265,7 +269,7 @@ Schedules follow the task-automations layout: the worker loads a `DocsDriveSched
 
 ## 9. Security & Permissions
 
-- Permission contributions of the docs plugin (`PluginPermissionContribution` with `defaultFor`): `DRIVE_LINK_CREATE`, `DRIVE_SETTINGS_MANAGE`, `DRIVE_RETENTION_MANAGE` (administration group), `DRIVE_WEBDAV_USE` (general group); `SUPER_ADMIN` and `ADMIN` all four, `MANAGER` `DRIVE_LINK_CREATE` and `DRIVE_WEBDAV_USE`, `EMPLOYEE` `DRIVE_WEBDAV_USE`; existing tenants get the missing rows from the permission reload. Item levels stay the composition invariant of `document-access.predicate.ts`: permission AND (visibility OR ownership OR admin override OR own share OR inherited share); `MANAGE` is needed to share, link, restrict and delete versions.
+- Permission contributions of the docs plugin (`PluginPermissionContribution` with `defaultFor`): `DRIVE_LINK_CREATE`, `DRIVE_SETTINGS_MANAGE`, `DRIVE_RETENTION_MANAGE` (administration group), `DRIVE_WEBDAV_USE` (general group); `SUPER_ADMIN` and `ADMIN` all four, `MANAGER` `DRIVE_LINK_CREATE` and `DRIVE_WEBDAV_USE`, `EMPLOYEE` `DRIVE_WEBDAV_USE`; existing tenants get the missing rows from the plugin's grant migration (§3), which leaves a grant an administrator decided as it is. Item levels stay the composition invariant of `document-access.predicate.ts`: permission AND (visibility OR ownership OR admin override OR own share OR inherited share); `MANAGE` is needed to share, link, restrict and delete versions.
 - Public routes: tokens hashed in `shared_entity.tokenHash`, constant-time compare, per-address and per-link throttling (existing throttler), password attempts limited (spec FR-23), no session cookie of the platform set, no names beyond the sharer's display name, content served with `Content-Disposition: attachment` for script-capable types and `X-Content-Type-Options: nosniff`. Guest uploads: the existing upload checks, `source = GUEST`, review status `PENDING` with reason `guest-upload`, optional scanner.
 - Network drive: personal API tokens only (never the account password), per-organization mode, method allow-list in read-only mode, locks expire (default 10 minutes, at most 1 hour).
 - Fetch by address through core `createSsrfSafeHttpsAgent()` (`packages/core/src/lib/core/util/ssrf-safe-agent.ts`: resolved addresses checked at connection time) after `getUnsafeOutboundUrlReason` of `@gauzy/utils`, no redirects followed, size and time caps.

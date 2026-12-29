@@ -22,6 +22,8 @@ export interface SessionData {
 	ipAddress?: string;
 	userAgent?: string;
 	loginSource: 'api' | 'websocket' | 'http';
+	/** Who the session belongs to once a request with an OAuth token used it */
+	oauthOwner?: string;
 }
 
 export interface ConnectionData {
@@ -118,18 +120,16 @@ export class SessionStore {
 		ttl?: number,
 		ipAddress?: string,
 		userAgent?: string,
-		loginSource: 'api' | 'websocket' | 'http' = 'api'
+		loginSource: 'api' | 'websocket' | 'http' = 'api',
+		/** Whether the user is known from a login, and not only named by the caller */
+		isUserSignedIn = false
 	): SessionData {
 		const sessionId = this.generateSecureId('session');
 		const now = new Date();
 		const expiresAt = new Date(now.getTime() + (ttl || this.config.defaultTTL));
 
 		// Check if user has reached session limit
-		if (!this.config.securityOptions.allowConcurrentSessions) {
-			this.invalidateUserSessions(userId);
-		} else {
-			this.enforceUserSessionLimit(userId);
-		}
+		this.enforceUserSessionLimit(userId, isUserSignedIn);
 
 		const session: SessionData = {
 			id: sessionId,
@@ -586,21 +586,29 @@ export class SessionStore {
 		return new Date() > session.expiresAt;
 	}
 
-	private enforceUserSessionLimit(userId: string): void {
+	/**
+	 * Make room for a new session of the user, ending the ones used longest ago.
+	 *
+	 * A session can be asked for with any user id. Until a login proves it, the new session takes the place of sessions
+	 * that hold no login either, so that nobody ends the signed-in sessions of a user by naming them.
+	 */
+	private enforceUserSessionLimit(userId: string, isUserSignedIn: boolean): void {
 		const sessionIds = this.userSessions.get(userId);
-		if (!sessionIds || sessionIds.size < this.config.maxSessionsPerUser) {
+		if (!sessionIds) {
 			return;
 		}
+		const maxSessions = this.config.securityOptions.allowConcurrentSessions ? this.config.maxSessionsPerUser : 1;
 
 		// Get sessions sorted by last accessed time (oldest first)
 		const sessions = Array.from(sessionIds)
+			.filter((id) => isUserSignedIn || !authManager.holdsLogin(id))
 			.map(id => this.sessions.get(id))
 			.filter(Boolean) as SessionData[];
 
 		sessions.sort((a, b) => a.lastAccessed.getTime() - b.lastAccessed.getTime());
 
 		// Remove oldest sessions to make room for new one
-		const sessionsToRemove = sessions.length - this.config.maxSessionsPerUser + 1;
+		const sessionsToRemove = sessions.length - maxSessions + 1;
 		for (let i = 0; i < sessionsToRemove; i++) {
 			this.destroySession(sessions[i].id);
 		}

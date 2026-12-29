@@ -8,7 +8,8 @@ const SOURCE_ICONS: Record<DocumentSourceEnum, string> = {
 	[DocumentSourceEnum.EMAIL]: 'email-outline',
 	[DocumentSourceEnum.INTEGRATION]: 'link-2-outline',
 	[DocumentSourceEnum.SYSTEM]: 'settings-2-outline',
-	[DocumentSourceEnum.IMPORT]: 'download-outline'
+	[DocumentSourceEnum.IMPORT]: 'download-outline',
+	[DocumentSourceEnum.GUEST]: 'person-add-outline'
 };
 
 /** Source badge: Eva icon + label per DocumentSourceEnum. */

@@ -55,7 +55,8 @@
 				"{workspaceRoot}/jest.resolver.js",
 				"{workspaceRoot}/jest.interop.js",
 				"{workspaceRoot}/jest.angular-defaults.ts",
-				"{workspaceRoot}/packages/core/src/lib/feature/commerce-feature-catalogue.ts"
+				"{workspaceRoot}/packages/core/src/lib/feature/commerce-feature-catalogue.ts",
+				"{workspaceRoot}/packages/core/src/lib/feature/default-features.ts"
 			],
 			"outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
 			"options": {

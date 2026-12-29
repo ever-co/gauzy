@@ -2,12 +2,18 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DeepPartial, DeleteResult, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CurrencyCode, ID } from '@gauzy/contracts';
-import { LegacyFindOneOptions, RequestContext, TenantAwareCrudService } from '@gauzy/core';
+import {
+	assertPlainReferencesNotForeign,
+	LegacyFindOneOptions,
+	RequestContext,
+	TenantAwareCrudService
+} from '@gauzy/core';
 import { IPriceContext, IResolvedPrice, PriceListStatus } from '../pricing.types';
 import { ProductPriceService } from '../product-price/product-price.service';
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertOrganizationUnchanged, inCallerOrganization, statedOrganizations } from '../organization-scope';
 import { PricingAuthoringGate } from '../pricing-authoring-gate';
+import { PRICE_LIST_REFERENCES } from '../pricing.references';
 import { PriceList } from './price-list.entity';
 import { TypeOrmPriceListRepository } from './repository/type-orm-price-list.repository';
 import { MikroOrmPriceListRepository } from './repository/mikro-orm-price-list.repository';
@@ -75,10 +81,12 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 	 * @returns The stored list.
 	 * @throws BadRequestException when the list is unnamed, uncoded, scoped outside the caller's
 	 * organization, or carries an empty window.
+	 * @throws ForbiddenException when the channel, the region or the contact group belongs to another tenant.
 	 */
 	public async createOne(entity: DeepPartial<PriceList>): Promise<PriceList> {
 		const prepared = this.prepare(entity);
 		await this.assertCurrencyAllowed(entity, prepared.organizationId as ID);
+		await this.assertReferencesNotForeign(entity);
 
 		return await super.create(prepared);
 	}
@@ -94,6 +102,7 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 	 * @param entity The fields to change.
 	 * @returns The update result.
 	 * @throws BadRequestException when the change would leave the list with an empty window.
+	 * @throws ForbiddenException when the channel, the region or the contact group belongs to another tenant.
 	 */
 	public async updateOne(id: ID, entity: DeepPartial<PriceList>): Promise<UpdateResult | PriceList> {
 		const existing = await this.findOneByIdString(id);
@@ -117,6 +126,7 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 		// which on an update would move a list of another organization of the tenant into the caller's.
 		assertOrganizationUnchanged(entity, existing.organizationId, this.scope.organizationId, 'A price list');
 		await this.assertCurrencyAllowed(entity, existing.organizationId ?? this.scope.organizationId);
+		await this.assertReferencesNotForeign(entity);
 
 		// Publishing through an update is the same decision as `activate`, and is refused for the same
 		// reason when the window it would publish has already closed.
@@ -206,6 +216,19 @@ export class PriceListService extends TenantAwareCrudService<PriceList> {
 		await this.findOneByIdString(id);
 
 		return options.force === true ? await this.delete(id) : await this.softDelete(id);
+	}
+
+	/**
+	 * @param written The list as the caller stated it.
+	 * @throws ForbiddenException when it names a channel, a region or a contact group of another tenant.
+	 */
+	private async assertReferencesNotForeign(written: DeepPartial<PriceList>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPriceListRepository.manager,
+			written,
+			PRICE_LIST_REFERENCES,
+			this.scope.tenantId
+		);
 	}
 
 	/**

@@ -1,5 +1,6 @@
 import { Logger, UnprocessableEntityException } from '@nestjs/common';
 import { IOrganization, IOrganizationUpdateInput } from '@gauzy/contracts';
+import { boundImplementations, MultiPortBinding } from '../core/multi-port';
 
 /**
  * The guards core consults before it updates or deletes an organization.
@@ -68,7 +69,7 @@ export interface IOrganizationChangeGuard {
 }
 
 /** What a package binds to {@link ORGANIZATION_CHANGE_GUARDS}: one guard, or a list of them. */
-export type OrganizationChangeGuards = IOrganizationChangeGuard | IOrganizationChangeGuard[];
+export type OrganizationChangeGuards = MultiPortBinding<IOrganizationChangeGuard>;
 
 const logger = new Logger('OrganizationChangeGuards');
 
@@ -79,13 +80,7 @@ const logger = new Logger('OrganizationChangeGuards');
 export function organizationChangeGuardsOf(
 	bound: OrganizationChangeGuards | null | undefined
 ): IOrganizationChangeGuard[] {
-	if (!bound) {
-		return [];
-	}
-	if (Array.isArray(bound)) {
-		return bound.filter(Boolean);
-	}
-	return [bound];
+	return boundImplementations(bound);
 }
 
 /**

@@ -1,0 +1,26 @@
+@use '../../styles/catalog' as *;
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  .field {
+    flex: 0 1 20rem;
+  }
+}
+
+.count {
+  margin: 0;
+  padding-block: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: $muted;
+}
+
+[data-test='more'] {
+  margin-top: 0.75rem;
+}

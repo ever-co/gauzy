@@ -28,6 +28,7 @@ import { ExtractionRegistryService, IDocumentExtractionResult } from '../knowled
 import { DOCS_JOB_CHUNK, DOCS_JOB_EXTRACT } from '../knowledge/queue/constants';
 import { DocsJobReason, IDocsExtractJob, IDocsJobBase } from '../knowledge/queue/docs-job.types';
 import { DocsQueueService } from '../knowledge/queue/docs-queue.service';
+import { withoutRecoveryRecord } from '../knowledge/queue/docs-recovery.predicate';
 import { TypeOrmDocumentRepository } from '../repositories/type-orm-document.repository';
 import { DocumentService } from './document.service';
 
@@ -410,9 +411,8 @@ export class DocumentProcessingService {
 	 * Merges the extraction result metadata under `metadata.extraction`.
 	 */
 	private mergeExtractionMetadata(document: Document, result: IDocumentExtractionResult): any {
-		const existing = (document.metadata && typeof document.metadata === 'object' ? document.metadata : {}) as any;
 		return {
-			...existing,
+			...withoutRecoveryRecord(document),
 			extraction: {
 				pageCount: result.metadata?.pageCount,
 				truncated: result.metadata?.truncated ?? false,

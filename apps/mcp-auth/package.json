@@ -28,7 +28,8 @@
 	"dependencies": {
 		"@gauzy/auth": "^0.1.0",
 		"@gauzy/core": "^0.1.0",
-		"@gauzy/contracts": "^0.1.0"
+		"@gauzy/contracts": "^0.1.0",
+		"@gauzy/utils": "^0.1.0"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.5",

@@ -4,6 +4,7 @@ import { DeleteResult, FindOptionsWhere, IsNull } from 'typeorm';
 import { ID, IWebhookSubscription, JsonData } from '@gauzy/contracts';
 import { EncryptionService } from '../common/encryption/encryption.service';
 import { CrudService } from '../core/crud/crud.service';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { RequestContext } from '../core/context/request-context';
 import { isUniqueViolation } from '../core/errors/unique-violation';
 import { refusalForEndpointHost } from './webhook-endpoint-policy';
@@ -130,10 +131,12 @@ export class WebhookSubscriptionService extends CrudService<WebhookSubscription>
 	 * @returns The subscription and the secret, which is the only time the secret is readable.
 	 * @throws BadRequestException when the endpoint or the event list is unusable.
 	 * @throws ConflictException when the endpoint is already subscribed.
+	 * @throws ForbiddenException when the channel belongs to another tenant.
 	 */
 	async createSubscription(input: IWebhookSubscriptionInput): Promise<IWebhookSubscriptionCredential> {
 		this.assertEvents(input.events);
 		this.assertUrlAllowed(input.url, input.metadata);
+		await this.assertChannelNotForeign(input);
 
 		const secret = this.generateSecret();
 		const subscription = this.typeOrmWebhookSubscriptionRepository.create({
@@ -165,6 +168,16 @@ export class WebhookSubscriptionService extends CrudService<WebhookSubscription>
 		}
 	}
 
+	/** Holds the channel a subscription states, a plain id column, to the caller's tenant. */
+	private async assertChannelNotForeign(input: Partial<IWebhookSubscriptionInput>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmWebhookSubscriptionRepository.manager,
+			input,
+			{ channelId: 'channel' },
+			RequestContext.currentTenantId()
+		);
+	}
+
 	/**
 	 * Updates the mutable fields of a subscription.
 	 *
@@ -172,6 +185,7 @@ export class WebhookSubscriptionService extends CrudService<WebhookSubscription>
 	 * @param input The fields to change.
 	 * @returns The updated subscription.
 	 * @throws NotFoundException when the subscription does not exist.
+	 * @throws ForbiddenException when the channel belongs to another tenant.
 	 */
 	async updateSubscription(id: ID, input: Partial<IWebhookSubscriptionInput>): Promise<IRedactedWebhookSubscription> {
 		const subscription = await this.getSubscription(id);
@@ -183,6 +197,8 @@ export class WebhookSubscriptionService extends CrudService<WebhookSubscription>
 		if (input.url && input.url !== subscription.url) {
 			this.assertUrlAllowed(input.url, input.metadata ?? subscription.metadata);
 		}
+
+		await this.assertChannelNotForeign(input);
 
 		const values: Partial<WebhookSubscription> = {};
 

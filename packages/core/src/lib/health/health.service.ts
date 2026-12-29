@@ -10,6 +10,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryRunner } from 'typeorm';
 import { v4 as uuid } from 'uuid';
 import * as path from 'node:path';
+import { environment } from '@gauzy/config';
 import { getORMType, MultiORM, MultiORMEnum } from '../core/utils';
 import { CacheHealthIndicator } from './indicators/cache-health.indicator';
 import { RedisHealthIndicator } from './indicators/redis-health.indicator';
@@ -18,6 +19,23 @@ import { MikroOrmUserRepository } from '../user/repository/mikro-orm-user.reposi
 
 // Readiness probes call the health check every few seconds: its progress lines are debug-level (LOG_LEVEL).
 const logger = new Logger('HealthService');
+
+/**
+ * What the health answer, which anyone may read, says of a database that failed the check. In production the driver's
+ * own text is only in the log: it can name the host, the port, the user and the database.
+ *
+ * @param error - What the driver threw.
+ */
+function databaseFailureMessage(error: NodeJS.ErrnoException): string {
+	const isProduction = process.env.NODE_ENV === 'production' || environment.production;
+	if (!isProduction) {
+		return error.message;
+	}
+
+	const { code } = error;
+	const isPlainCode = typeof code === 'string' && /^[A-Z0-9_]+$/.test(code);
+	return isPlainCode ? `The database check failed (${code}).` : 'The database check failed.';
+}
 @Injectable()
 export class HealthService {
 	private readonly ormType: MultiORM;
@@ -171,7 +189,7 @@ export class HealthService {
 			return {
 				database: {
 					status: 'down',
-					message: err.message
+					message: databaseFailureMessage(err)
 				}
 			};
 		} finally {
@@ -212,7 +230,7 @@ export class HealthService {
 			return {
 				database: {
 					status: 'down',
-					message: err.message
+					message: databaseFailureMessage(err)
 				}
 			};
 		}

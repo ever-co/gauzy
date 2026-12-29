@@ -31,6 +31,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { TranslateService } from '@ngx-translate/core';
 import { AddTaskDialogComponent } from '@gauzy/ui-core/shared';
 import { GoalDeleteConfirmComponent } from '../delete-confirm/delete-confirm.component';
+import { goalOwnerUser } from '../goal-owner-user';
 import { KeyResultUpdateComponent } from '../keyresult-update/keyresult-update.component';
 import { KeyResultProgressChartComponent } from '../keyresult-progress-chart/keyresult-progress-chart.component';
 
@@ -82,9 +83,9 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 
 	async ngOnInit() {
 		this.organization = this.store.selectedOrganization;
-		const employee = await firstValueFrom(this.employeeService.getEmployeeById(this.keyResult.owner.id, ['user']));
-		this.src = employee.user.imageUrl;
-		this.ownerName = employee.user.name;
+		const owner = await goalOwnerUser(this.keyResult.owner, this.employeeService);
+		this.src = owner?.imageUrl;
+		this.ownerName = owner?.name;
 		this.updates = [...this.keyResult.updates].sort((a, b) =>
 			compareDesc(new Date(a.createdAt), new Date(b.createdAt))
 		);
@@ -225,7 +226,8 @@ export class KeyResultDetailsComponent extends TranslationBaseComponent implemen
 					const { id: organizationId, tenantId } = this.store.selectedOrganization;
 					const update: IKeyResultUpdate = {
 						keyResultId: this.keyResult.id,
-						owner: this.keyResult.owner.id,
+						// An owner who was removed is not read with the key result: its id still names them.
+						owner: this.keyResult.owner?.id ?? this.keyResult.ownerId,
 						update: this.keyResult.update,
 						progress: this.keyResult.progress,
 						status: this.keyResult.status,

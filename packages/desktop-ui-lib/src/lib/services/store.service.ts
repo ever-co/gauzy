@@ -391,6 +391,18 @@ export class Store {
 	}
 
 	/**
+	 * Keeps the features the signed-in user was read with (`UserOrganizationService.detail`), for `hasFeatureEnabled`:
+	 * the tenant's own, and those of the employee's organization, which win over them.
+	 */
+	setFeaturesOf(user: IUser): void {
+		const features = user.tenant?.featureOrganizations ?? [];
+		this.appStore.update({
+			featureTenant: features.filter((item) => !item.organizationId),
+			featureOrganizations: features.filter((item) => !!item.organizationId)
+		});
+	}
+
+	/**
 	 * Check if features are enabled/disabled for tenant organization.
 	 */
 	hasFeatureEnabled(feature: FeatureEnum): boolean {
@@ -411,7 +423,7 @@ export class Store {
 		});
 
 		// Check if feature is enabled
-		return Array.from(uniqueFeatures.values()).some((item) => item.feature.code === feature && item.isEnabled);
+		return Array.from(uniqueFeatures.values()).some((item) => item.feature?.code === feature && item.isEnabled);
 	}
 
 	/**

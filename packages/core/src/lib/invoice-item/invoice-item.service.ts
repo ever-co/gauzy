@@ -4,7 +4,7 @@ import { DeleteResult, FindOptionsWhere, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID, IInvoiceItem, IInvoiceItemCreateInput } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertPlainReferencesNotForeign, TenantAwareCrudService } from './../core/crud';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException } from '../core/errors/api-exception';
 import { IFindOneOptions, IPartialEntity } from './../core/crud/icrud.service';
@@ -25,6 +25,7 @@ import {
 } from './invoice-item-billed-time';
 import { moveTimeOfLinesPast, replaceLinesKeepingTime } from './invoice-item-kept-time';
 import { holdInvoiceUnchanged, INVOICE_LINE_OF_ANOTHER_INVOICE, touchInvoice } from '../invoice/invoice-precondition';
+import { INVOICE_ITEM_REFERENCES } from '../invoice/invoice.references';
 import { MikroOrmInvoiceItemRepository } from './repository/mikro-orm-invoice-item.repository';
 import { TypeOrmInvoiceItemRepository } from './repository/type-orm-invoice-item.repository';
 
@@ -35,6 +36,31 @@ export class InvoiceItemService extends TenantAwareCrudService<InvoiceItem> {
 		mikroOrmInvoiceItemRepository: MikroOrmInvoiceItemRepository
 	) {
 		super(typeOrmInvoiceItemRepository, mikroOrmInvoiceItemRepository);
+	}
+
+	/** @throws ForbiddenException when the ordered line it settles belongs to another tenant. */
+	public async create(entity: IPartialEntity<InvoiceItem>): Promise<InvoiceItem> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.create(entity);
+	}
+
+	/** @throws ForbiddenException when the ordered line it settles belongs to another tenant. */
+	public async update(
+		id: ID | FindOptionsWhere<InvoiceItem>,
+		partialEntity: QueryDeepPartialEntity<InvoiceItem>
+	): Promise<InvoiceItem | UpdateResult> {
+		await this.assertReferencesNotForeign(partialEntity);
+		return await super.update(id, partialEntity);
+	}
+
+	/** Holds the ordered line an invoice line settles, a plain id column, to the caller's tenant. */
+	private async assertReferencesNotForeign(written: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			written,
+			INVOICE_ITEM_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -64,6 +90,8 @@ export class InvoiceItemService extends TenantAwareCrudService<InvoiceItem> {
 		input: IInvoiceItemCreateInput[],
 		expectedUpdatedAt: Date | null = null
 	): Promise<IInvoiceItem[]> {
+		await this.assertReferencesNotForeign(input);
+
 		if (expectedUpdatedAt) {
 			return await this.replaceLinesUnchangedSince(invoiceId, input, expectedUpdatedAt);
 		}

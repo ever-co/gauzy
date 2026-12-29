@@ -42,6 +42,9 @@ jest.mock('@gauzy/core', () => {
 		},
 		TenantAwareCrudService,
 		CrudService: class {},
+		// Whose rows the ids name is decided against real rows, in `marketplace-references.db.spec.ts`.
+		assertGraphNotForeign: async () => undefined,
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -59,6 +62,7 @@ jest.mock('@gauzy/core', () => {
 		EventOutboxService: class {},
 		SequenceService: class {},
 		Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+		readAffectedRows: jest.requireActual('@gauzy/core/src/lib/database/database.helper').readAffectedRows,
 		compareDecimalStrings: jest.requireActual('@gauzy/core/src/lib/money/decimal').compareDecimalStrings,
 		isUniqueViolation: (error: any) => Boolean(error?.code === '23505'),
 		operationOf: jest.requireActual('@gauzy/core/src/lib/api/bulk').operationOf,
@@ -167,6 +171,11 @@ function store(seed: Tables) {
 			transactional,
 			state,
 			save,
+			update: async (entity: any, where: any, changes: Row) => {
+				const found = rows(entity).filter((row) => matches(row, where));
+				found.forEach((row) => Object.assign(row, changes));
+				return { affected: found.length };
+			},
 			getRepository: repositoryOf,
 			transaction: async (work: (manager: any) => Promise<unknown>) => {
 				if (transactional) return await work(managerOver(state, true));

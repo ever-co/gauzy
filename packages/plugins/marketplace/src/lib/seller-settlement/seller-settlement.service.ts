@@ -16,6 +16,7 @@ import { TypeOrmSellerTransactionRepository } from '../seller-transaction/reposi
 import { ISellerScope, assertSellerScope } from '../seller-scope/seller-scope';
 import { assertNoLifecycleMembers } from '../lifecycle-members';
 import { MarketplaceCrudService } from '../marketplace-crud.service';
+import { assertReferencesNotForeign } from '../marketplace.references';
 
 /**
  * The members of a settlement only its own operations write, which an edit therefore refuses.
@@ -171,6 +172,7 @@ export class SellerSettlementService extends MarketplaceCrudService<SellerSettle
 		// "CLOSED"}` wrote a settlement that was final before anything had compared it — and the stamps those
 		// operations write could be stated beside it. A body that restates OPEN is accepted (review R2-G45).
 		assertRecordedOpen(input);
+		await assertReferencesNotForeign(this.typeOrmSellerSettlementRepository, input);
 
 		const decimals = input.currencyDecimals ?? 2;
 		const currency = input.currency as CurrencyCode;

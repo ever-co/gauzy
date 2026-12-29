@@ -21,3 +21,28 @@ export const ORDER_REFERENCES: PlainReferenceColumns = {
 	parentOrderId: 'order',
 	paymentTermId: 'payment_term'
 };
+
+/**
+ * The plain id columns of an order line. They are written by the `/order-lines` routes, by a checkout and by a change
+ * that adds a line, and read back: an invoice takes the product of the line, a grant its product and variant, and the
+ * split of a marketplace order its seller.
+ */
+export const ORDER_LINE_REFERENCES: PlainReferenceColumns = {
+	productId: 'product',
+	variantId: 'product_variant',
+	sellerId: 'seller',
+	taxCategoryId: 'tax_category',
+	warehouseId: 'warehouse',
+	subscriptionId: 'subscription'
+};
+
+/** The plain id columns of a delivery choice frozen on an order. */
+export const ORDER_SHIPPING_METHOD_REFERENCES: PlainReferenceColumns = {
+	shippingOptionId: 'shipping_option',
+	taxCategoryId: 'tax_category'
+};
+
+/** The address book entry an address of an order was copied from. */
+export const ORDER_ADDRESS_REFERENCES: PlainReferenceColumns = {
+	sourceAddressId: 'address'
+};

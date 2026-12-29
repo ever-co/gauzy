@@ -1,19 +1,22 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NbIconModule, NbPopoverModule, NbToggleModule, NbTooltipModule } from '@nebular/theme';
-import { TranslatePipe } from '@ngx-translate/core';
-import { ChatConversationKindEnum, ChatNotifyLevelEnum, ChatVisibilityEnum, IChatCategory, IChatConversationWithState } from '@gauzy/contracts';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ChatConversationKindEnum, ChatNotifyLevelEnum, ChatVisibilityEnum, IChatCategory, IChatConversationWithState, IChatMemberState } from '@gauzy/contracts';
+import { ToastrService } from '@gauzy/ui-core/core';
 import { sortCategories } from '../../chat-categories';
-import { CHAT_COLLAPSED_SECTIONS_KEY, CHAT_LINK, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from '../../chat-ui.constants';
-import { ChatPerson, conversationPerson, conversationTitle, groupShortTitle, hasMessages, isUnread, otherMemberCount } from '../../chat-ui.helpers';
+import { CHAT_COLLAPSED_SECTIONS_KEY, CHAT_LINK, CHAT_NOTIFY_LEVELS, CHAT_SEARCH_PATH, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from '../../chat-ui.constants';
+import { apiErrorMessage, ChatPerson, conversationPerson, conversationTitle, groupShortTitle, hasMessages, isUnread, otherMemberCount } from '../../chat-ui.helpers';
 import { ChatPeople } from '../../services/chat-people.service';
 import { CHAT_TONES, ChatPreferencesService, isChatTone } from '../../services/chat-preferences.service';
 import type { ChatTone } from '../../services/chat-preferences.service';
 import { ChatSoundService } from '../../services/chat-sound.service';
+import { ChatUiService } from '../../services/chat-ui.service';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 
-export type ChatListView = 'conversation' | 'unreads' | 'threads';
+export type ChatListView = 'conversation' | 'unreads' | 'threads' | 'search';
 
 /** One collapsible block of the sidebar. */
 interface ChatListSection {
@@ -69,16 +72,18 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 
 /**
  * The left pane, laid out as chat apps do: the workspace header with its compose actions, a "Jump to…" filter
- * (Ctrl/⌘+K), Unreads and Threads, then the sections (favourites, the channels by category, the direct messages)
- * with an add button each. Every section collapses (its header then counts its unread conversations). Channels and
+ * (Ctrl/⌘+K), Unreads, Threads and the message search, then the sections (favourites, the channels by category, the
+ * direct messages) with an add button each. Every section collapses (its header then counts its unread conversations). Channels and
  * Direct messages always open expanded when the page loads; for favourites and channel categories, which are
- * collapsed is remembered per browser. Alt+↑ / Alt+↓ moves to the previous / next conversation.
+ * collapsed is remembered per browser. Alt+↑ / Alt+↓ moves to the previous / next conversation. A conversation's row
+ * has a menu with my notification level for it, the same setting as in the conversation's header.
  */
 @Component({
 	selector: 'ngx-chat-conversation-list',
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
-		'(document:keydown)': 'onDocumentKey($event)'
+		'(document:keydown)': 'onDocumentKey($event)',
+		'(document:click)': 'onDocumentClick($event)'
 	},
 	imports: [NgTemplateOutlet, RouterLink, NbIconModule, NbPopoverModule, NbToggleModule, NbTooltipModule, TranslatePipe, PersonAvatarComponent],
 	template: `
@@ -210,9 +215,16 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 				@if (query()) {
 					<h3 class="results-title">{{ 'CHAT.LIST.RESULTS' | translate }}</h3>
 					@for (conversation of matches(); track conversation.id) {
-						<ng-container *ngTemplateOutlet="row; context: { $implicit: conversation }"></ng-container>
+						<ng-container *ngTemplateOutlet="row; context: { $implicit: conversation, section: 'results' }"></ng-container>
 					} @empty {
 						<p class="empty">{{ 'CHAT.LIST.NO_MATCHES' | translate: { query: query() } }}</p>
+					}
+					<!-- This box finds conversations by name; what was said in them is one step further. -->
+					@if (query().trim(); as words) {
+						<a class="row search-for" [routerLink]="searchLink" [queryParams]="{ q: words }" data-test="search-for" (click)="clearSearch()">
+							<span class="row-icon"><nb-icon icon="search-outline"></nb-icon></span>
+							<span class="title">{{ 'CHAT.LIST.SEARCH_FOR' | translate: { query: words } }}</span>
+						</a>
 					}
 				} @else {
 					<nav class="views">
@@ -229,6 +241,10 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 							@if (threadCount() > 0) {
 								<span class="count mention">{{ threadCount() }}</span>
 							}
+						</a>
+						<a class="row view" [class.active]="view() === 'search'" [routerLink]="searchLink" data-test="view-search">
+							<span class="row-icon"><nb-icon icon="search-outline"></nb-icon></span>
+							<span class="title">{{ 'CHAT.LIST.SEARCH' | translate }}</span>
 						</a>
 					</nav>
 
@@ -264,7 +280,7 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 								}
 							</div>
 							@for (conversation of shown(section); track conversation.id) {
-								<ng-container *ngTemplateOutlet="row; context: { $implicit: conversation }"></ng-container>
+								<ng-container *ngTemplateOutlet="row; context: { $implicit: conversation, section: section.key }"></ng-container>
 							}
 							@if (!collapsed) {
 								@if (section.key === 'channels' && section.conversations.length === 0) {
@@ -298,41 +314,87 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 			</div>
 		</div>
 
-		<ng-template #row let-conversation>
+		<ng-template #row let-conversation let-section="section">
 			@let person = personOf(conversation);
-			<a
-				class="row"
-				[class.active]="conversation.id === activeId()"
-				[class.unread]="unread(conversation)"
-				[class.muted]="conversation.state?.notifyLevel === mutedLevel"
-				[routerLink]="link(conversation.id)"
-				[attr.data-test]="'conversation-' + conversation.id"
-				(click)="query() && clearSearch()"
-			>
-				@let others = othersOf(conversation);
-				<span class="row-icon">
-					@if (conversation.kind === 'channel') {
-						<nb-icon [icon]="conversation.visibility === privateVisibility ? 'lock-outline' : 'hash-outline'"></nb-icon>
-					} @else if (conversation.kind === 'group' && others > 0) {
-						<!-- A group: how many people besides me, on a tile the size of an avatar. -->
-						<span class="group-count" aria-hidden="true">{{ others }}</span>
-					} @else if (conversation.kind === 'group' || !person) {
-						<nb-icon icon="people-outline"></nb-icon>
-					} @else {
-						<ngx-chat-person-avatar [person]="person" size="tiny"></ngx-chat-person-avatar>
+			<div class="row-host">
+				<a
+					class="row"
+					[class.active]="conversation.id === activeId()"
+					[class.unread]="unread(conversation)"
+					[class.muted]="conversation.state?.notifyLevel === mutedLevel"
+					[class.has-menu]="!!conversation.state"
+					[routerLink]="link(conversation.id)"
+					[attr.data-test]="'conversation-' + conversation.id"
+					(click)="query() && clearSearch()"
+				>
+					@let others = othersOf(conversation);
+					<span class="row-icon">
+						@if (conversation.kind === 'channel') {
+							<nb-icon [icon]="conversation.visibility === privateVisibility ? 'lock-outline' : 'hash-outline'"></nb-icon>
+						} @else if (conversation.kind === 'group' && others > 0) {
+							<!-- A group: how many people besides me, on a tile the size of an avatar. -->
+							<span class="group-count" aria-hidden="true">{{ others }}</span>
+						} @else if (conversation.kind === 'group' || !person) {
+							<nb-icon icon="people-outline"></nb-icon>
+						} @else {
+							<ngx-chat-person-avatar [person]="person" size="tiny"></ngx-chat-person-avatar>
+						}
+					</span>
+					<!-- A direct or group row may be cut short: hovering it tells every name. -->
+					<span class="title" [attr.title]="conversation.kind === 'channel' ? null : title(conversation)">{{ rowTitle(conversation) }}</span>
+					@if (conversation.state?.notifyLevel === mutedLevel) {
+						<nb-icon class="muted-icon" icon="bell-off-outline"></nb-icon>
 					}
-				</span>
-				<!-- A direct or group row may be cut short: hovering it tells every name. -->
-				<span class="title" [attr.title]="conversation.kind === 'channel' ? null : title(conversation)">{{ rowTitle(conversation) }}</span>
-				@if (conversation.state?.notifyLevel === mutedLevel) {
-					<nb-icon class="muted-icon" icon="bell-off-outline"></nb-icon>
+					@if (conversation.state?.mentionCount > 0) {
+						<span class="count mention">{{ conversation.state.mentionCount }}</span>
+					} @else if (conversation.state?.unreadCount > 0) {
+						<span class="count">{{ conversation.state.unreadCount }}</span>
+					}
+				</a>
+				<!-- A member's own setting: none for a conversation I am not in. -->
+				@if (conversation.state) {
+					@let key = section + ':' + conversation.id;
+					@let open = rowMenu() === key;
+					@let label = 'CHAT.LIST.NOTIFY_FOR' | translate: { name: title(conversation) };
+					<button
+						#rowMore
+						type="button"
+						class="row-more"
+						aria-haspopup="menu"
+						[class.open]="open"
+						[attr.data-test]="'row-menu-' + conversation.id"
+						[attr.title]="'CHAT.VIEW.NOTIFY' | translate"
+						[attr.aria-label]="label"
+						[attr.aria-expanded]="open"
+						(click)="toggleRowMenu(key, rowMore)"
+					>
+						<nb-icon icon="more-horizontal-outline"></nb-icon>
+					</button>
+					@if (open) {
+						@let current = conversation.state.notifyLevel ?? allLevel;
+						<div class="row-menu" role="menu" data-test="row-menu" [attr.aria-label]="label" (keydown)="onRowMenuKey($event)">
+							<span class="row-menu-title" aria-hidden="true">{{ 'CHAT.VIEW.NOTIFY' | translate }}</span>
+							@for (level of notifyLevels; track level.value) {
+								<button
+									type="button"
+									class="row-menu-item"
+									role="menuitemradio"
+									tabindex="-1"
+									[attr.aria-checked]="current === level.value"
+									[attr.data-test]="'notify-' + level.value"
+									(click)="setNotifyLevel(conversation, level.value)"
+								>
+									<nb-icon [icon]="level.icon"></nb-icon>
+									<span>{{ level.labelKey | translate }}</span>
+									@if (current === level.value) {
+										<nb-icon icon="checkmark-outline"></nb-icon>
+									}
+								</button>
+							}
+						</div>
+					}
 				}
-				@if (conversation.state?.mentionCount > 0) {
-					<span class="count mention">{{ conversation.state.mentionCount }}</span>
-				} @else if (conversation.state?.unreadCount > 0) {
-					<span class="count">{{ conversation.state.unreadCount }}</span>
-				}
-			</a>
+			</div>
 		</ng-template>
 	`,
 	styles: [
@@ -825,6 +887,121 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 			.row.active .title {
 				font-weight: 700;
 			}
+			/* A conversation's row and its menu button, which lies over the row's end (a button cannot go inside the link). */
+			.row-host {
+				position: relative;
+			}
+			.row-host:hover .row {
+				background: var(--chat-hover, rgba(127, 127, 127, 0.12));
+				color: var(--chat-text, inherit);
+				opacity: 1;
+			}
+			/* The count and the muted bell make room for the button while it shows. */
+			.row-host:hover .row.has-menu,
+			.row.has-menu:focus-visible,
+			.row-host:has(.row-more:focus-visible, .row-more.open) .row.has-menu {
+				padding-right: 2rem;
+			}
+			.row-more {
+				position: absolute;
+				top: 0.1875rem;
+				right: 0.25rem;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 1.5rem;
+				height: 1.5rem;
+				padding: 0;
+				border: 0;
+				border-radius: 0.375rem;
+				background: transparent;
+				color: var(--chat-muted, inherit);
+				cursor: pointer;
+				opacity: 0;
+				transition: opacity 0.12s ease, background-color 0.1s ease;
+			}
+			.row-more nb-icon {
+				font-size: 1rem;
+			}
+			.row-host:hover .row-more,
+			.row.has-menu:focus-visible ~ .row-more,
+			.row-more:focus-visible,
+			.row-more.open {
+				opacity: 1;
+			}
+			.row-more:hover,
+			.row-more.open {
+				background: var(--chat-active-tint, rgba(127, 127, 127, 0.25));
+				color: var(--chat-text, inherit);
+			}
+			.row-more:focus-visible,
+			.row-menu-item:focus-visible {
+				outline: 2px solid var(--chat-accent, #3366ff);
+				outline-offset: -2px;
+			}
+			/* No pointer to hover with (a phone): the button always shows. */
+			@media (hover: none) {
+				.row.has-menu {
+					padding-right: 2rem;
+				}
+				.row-more {
+					opacity: 1;
+				}
+			}
+			/* The menu hangs under its row, inside the list, and scrolls with it. */
+			.row-menu {
+				position: absolute;
+				top: calc(100% + 0.125rem);
+				right: 0;
+				z-index: 5;
+				display: flex;
+				flex-direction: column;
+				box-sizing: border-box;
+				width: 12rem;
+				max-width: 100%;
+				padding: 0.25rem;
+				border: 1px solid var(--chat-border, rgba(127, 127, 127, 0.25));
+				border-radius: 0.5rem;
+				background: var(--chat-raised, #fff);
+				box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+			}
+			.row-menu-title {
+				padding: 0.25rem 0.5rem;
+				color: var(--chat-muted, inherit);
+				font-size: 0.75rem;
+				font-weight: 600;
+				line-height: 1rem;
+			}
+			.row-menu-item {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				height: 2rem;
+				padding: 0 0.5rem;
+				border: 0;
+				border-radius: 0.25rem;
+				background: transparent;
+				color: var(--chat-text, inherit);
+				font: inherit;
+				font-size: 0.8125rem;
+				text-align: left;
+				cursor: pointer;
+			}
+			.row-menu-item span {
+				flex: 1 1 auto;
+			}
+			.row-menu-item nb-icon {
+				color: var(--chat-muted, inherit);
+				font-size: 1rem;
+			}
+			.row-menu-item:hover,
+			.row-menu-item:focus-visible {
+				background: var(--chat-hover, rgba(127, 127, 127, 0.12));
+			}
+			/* The message search for what was typed, under the conversations found. */
+			.search-for {
+				margin-top: 0.5rem;
+			}
 			.row-icon {
 				display: inline-flex;
 				align-items: center;
@@ -899,6 +1076,12 @@ function writeCollapsed(keys: ReadonlySet<string>): void {
 })
 export class ConversationListComponent {
 	private readonly router = inject(Router);
+	private readonly api = inject(ChatUiService);
+	private readonly toastr = inject(ToastrService);
+	private readonly translate = inject(TranslateService);
+	private readonly destroyRef = inject(DestroyRef);
+	private readonly injector = inject(Injector);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	/** The settings dropdown of the header (the gear): sound, flash and counts for new messages, and a test sound. */
 	protected readonly preferences = inject(ChatPreferencesService);
 	protected readonly sound = inject(ChatSoundService);
@@ -944,7 +1127,20 @@ export class ConversationListComponent {
 	 * any button.
 	 */
 	protected onToneListKey(event: KeyboardEvent, trigger: HTMLElement): void {
-		const options = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.tone-option'));
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			this.toneListOpen.set(false);
+			this.focusedTone.set(null);
+			trigger.focus();
+			return;
+		}
+		this.moveFocus(event, '.tone-option');
+	}
+
+	/** The arrows move the focus between the options of a list (round at the ends), Home and End to its first and last. */
+	private moveFocus(event: KeyboardEvent, optionSelector: string): void {
+		const options = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(optionSelector));
 		if (!options.length) return;
 		const index = options.indexOf(document.activeElement as HTMLElement);
 		let next: HTMLElement | undefined;
@@ -961,13 +1157,6 @@ export class ConversationListComponent {
 			case 'End':
 				next = options[options.length - 1];
 				break;
-			case 'Escape':
-				event.preventDefault();
-				event.stopPropagation();
-				this.toneListOpen.set(false);
-				this.focusedTone.set(null);
-				trigger.focus();
-				return;
 			default:
 				return;
 		}
@@ -1017,13 +1206,22 @@ export class ConversationListComponent {
 	readonly newDirect = output<void>();
 	readonly browse = output<void>();
 	readonly manageCategories = output<void>();
+	/** My state in a conversation changed from its row (its notification level). */
+	readonly stateChanged = output<{ conversationId: string; state: IChatMemberState }>();
 
 	private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
 	protected readonly unreadsLink = `${CHAT_LINK}/${CHAT_UNREADS_PATH}`;
 	protected readonly threadsLink = `${CHAT_LINK}/${CHAT_THREADS_PATH}`;
+	protected readonly searchLink = `${CHAT_LINK}/${CHAT_SEARCH_PATH}`;
 	protected readonly privateVisibility = ChatVisibilityEnum.PRIVATE;
 	protected readonly mutedLevel = ChatNotifyLevelEnum.MUTED;
+	protected readonly allLevel = ChatNotifyLevelEnum.ALL;
+	protected readonly notifyLevels = CHAT_NOTIFY_LEVELS;
+	/** The row whose menu is open: its section and conversation (a favourite direct message has a row in two sections). */
+	protected readonly rowMenu = signal<string | null>(null);
+	/** The button of the open menu, which gets the focus back. */
+	private rowMenuTrigger: HTMLElement | null = null;
 	protected readonly shortcut = isApplePlatform() ? '⌘K' : 'Ctrl K';
 
 	protected readonly query = signal('');
@@ -1174,6 +1372,61 @@ export class ConversationListComponent {
 
 	protected link(id: string): string {
 		return `${CHAT_LINK}/${encodeURIComponent(id)}`;
+	}
+
+	// ---------------------------------------------------------------- the row menu
+
+	/** Opens a row's menu, with the focus on the level in use, or closes it. */
+	protected toggleRowMenu(key: string, trigger: HTMLElement): void {
+		if (this.rowMenu() === key) return this.closeRowMenu();
+		this.rowMenu.set(key);
+		this.rowMenuTrigger = trigger;
+		afterNextRender(
+			() => {
+				const menu = this.host.nativeElement.querySelector<HTMLElement>('.row-menu');
+				menu?.scrollIntoView?.({ block: 'nearest' });
+				menu?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+			},
+			{ injector: this.injector }
+		);
+	}
+
+	/** Closes the row menu; the focus goes back to its button (not when the person clicked elsewhere). */
+	private closeRowMenu(focusTrigger = true): void {
+		this.rowMenu.set(null);
+		if (focusTrigger) this.rowMenuTrigger?.focus();
+		this.rowMenuTrigger = null;
+	}
+
+	/** The arrows move between the levels; Escape and Tab close the menu (Tab goes on from its button). */
+	protected onRowMenuKey(event: KeyboardEvent): void {
+		if (event.key === 'Tab') return this.closeRowMenu();
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			return this.closeRowMenu();
+		}
+		this.moveFocus(event, '.row-menu-item');
+	}
+
+	/** A click elsewhere closes the row menu. */
+	protected onDocumentClick(event: Event): void {
+		if (this.rowMenu() === null || (event.target as Element | null)?.closest?.('.row-menu, .row-more')) return;
+		this.closeRowMenu(false);
+	}
+
+	/** Writes my notification level for a conversation, as its header does; the page puts the new state in the list. */
+	protected setNotifyLevel(conversation: IChatConversationWithState, notifyLevel: ChatNotifyLevelEnum): void {
+		this.closeRowMenu();
+		if (conversation.state?.notifyLevel === notifyLevel) return;
+		const conversationId = String(conversation.id);
+		this.api
+			.setState(conversationId, { notifyLevel })
+			.pipe(takeUntilDestroyed(this.destroyRef))
+			.subscribe({
+				next: ({ state }) => this.stateChanged.emit({ conversationId, state }),
+				error: (error) => this.toastr.danger(apiErrorMessage(error) ?? this.translate.instant('CHAT.DIALOG.FAILED'))
+			});
 	}
 
 	protected asInput(event: Event): HTMLInputElement {

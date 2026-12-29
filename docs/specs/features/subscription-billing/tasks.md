@@ -159,21 +159,28 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T23**. Angular plugin scaffold `packages/plugins/subscription-ui` (`subui/subscription-ui.plugin.ts`,
+- [x] **T23**. Angular plugin scaffold `packages/plugins/subscription-ui` (`subui/subscription-ui.plugin.ts`,
       `subui/subscription.routes.ts`, `subui/services/subscriptions-api.service.ts`), registered in
       `apps/gauzy/src/plugin-ui.config.ts`; routes under `pages/sales/subscriptions`; gating by feature and
       permissions; i18n keys `SUBSCRIPTIONS.*` in every locale of `packages/ui-core/i18n/assets/i18n/`. Test: plugin
       spec; menu hidden with the feature off.
+      Note (2026-12-28): built. The feature catalogue already linked to this address.
 - [ ] **T24**. Plans pages (list, editor with price basis, timing, collection, components, provider prices).
       Files: `subui/pages/plans/subscription-plans-page.component.ts`, `subui/pages/plans/subscription-plan-editor.component.ts`.
       Test: rendering specs.
+      Note (2026-12-28): the list and the editor are built with every field the plan routes take. Open: the price
+      basis, collection, components and provider prices, which have no routes yet.
 - [ ] **T25**. Subscriptions list (saved view) and detail (overview, lines, timeline, billing history with heat
       map, cycle actions pay, waive, refund, release). Files: `subui/pages/subscriptions/subscriptions-page.component.ts`,
       `subui/pages/subscription-detail/subscription-detail.component.ts`,
       `subui/components/billing-heat-map/billing-heat-map.component.ts`. Test: rendering specs; keyboard navigation.
+      Note (2026-12-28): built, with filters by state, plan and customer in the list, and with every action the routes
+      have on the detail page. Open: saved views, the timeline and the release of a held period, which have no routes
+      yet.
 - [ ] **T26** (parallel). Runs page (preview, start, history and failures from core operations) and settings page.
       Files: `subui/pages/runs/subscription-runs-page.component.ts`, `subui/pages/settings/subscription-settings-page.component.ts`.
       Test: rendering specs.
+      Note (2026-12-28): the runs page is built. Open: the settings page, whose routes do not exist yet.
 - [ ] **T27** (parallel). Supplier subscriptions pages; "Supplier subscription" action and link on the existing
       recurring expenses page. Files: `subui/pages/suppliers/supplier-subscriptions-page.component.ts`,
       `apps/gauzy/src/app/pages/expense-recurring/expense-recurring.component.ts`. Test: rendering specs.

@@ -27,14 +27,23 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-report-builder' &&
 		name !== '@gauzy/plugin-integration-hub' &&
 		name !== '@gauzy/plugin-advanced-access' &&
+		name !== '@gauzy/plugin-accounting' &&
 		name !== '@gauzy/plugin-email-provider-resend' &&
 		name !== '@gauzy/plugin-email-provider-postmark' &&
 		name !== '@gauzy/plugin-email-provider-mailgun' &&
 		name !== '@gauzy/plugin-email-provider-sendgrid' &&
 		name !== '@gauzy/plugin-email-provider-ses' &&
 		name !== '@gauzy/plugin-business-documents' &&
+		name !== '@gauzy/plugin-performance-reviews' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
+		name !== '@gauzy/plugin-time-off-policies' &&
+		name !== '@gauzy/plugin-manufacturing' &&
 		name !== '@gauzy/plugin-organization-structure' &&
+		name !== '@gauzy/plugin-hr-lifecycle' &&
+		name !== '@gauzy/plugin-attendance' &&
+		name !== '@gauzy/plugin-shifts' &&
+		name !== '@gauzy/plugin-payroll' &&
+		name !== '@gauzy/plugin-fixed-assets' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -57,6 +66,7 @@ class TaskAutomationsPlugin {}
 class ReportBuilderPlugin {}
 class IntegrationHubPlugin {}
 class AdvancedAccessPlugin {}
+class AccountingPlugin {}
 class EmailProviderSesPlugin {}
 class EmailProviderSendGridPlugin {}
 class EmailProviderMailgunPlugin {}
@@ -65,9 +75,17 @@ class InboxEmailPlugin {}
 class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
 class BusinessDocumentsPlugin {}
+class PerformanceReviewsPlugin {}
 class InventoryValuationPlugin {}
+class TimeOffPoliciesPlugin {}
+class ManufacturingPlugin {}
 class OrganizationStructurePlugin {}
+class HrLifecyclePlugin {}
+class PayrollPlugin {}
 class AdminConsolePlugin {}
+class AttendancePlugin {}
+class ShiftsPlugin {}
+class FixedAssetsPlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -172,6 +190,10 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				isAdvancedAccessEnabled: jest.requireActual('../../../packages/plugins/advanced-access/src/lib/advanced-access-enabled')
 					.isAdvancedAccessEnabled
 			}));
+			jest.doMock('@gauzy/plugin-accounting', () => ({
+				AccountingPlugin,
+				isAccountingEnabled: jest.requireActual('../../../packages/plugins/accounting/src/lib/accounting-enabled').isAccountingEnabled
+			}));
 			// The Docs package also exports the switch of its live sessions, called while the list is built.
 			jest.doMock('@gauzy/plugin-docs', () => ({
 				DocsPlugin: stubPluginClass(),
@@ -199,9 +221,17 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				isSesEnabled: jest.requireActual('../../../packages/plugins/email-provider-ses/src/lib/ses-enabled').isSesEnabled
 			}));
 			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
+			jest.doMock('@gauzy/plugin-performance-reviews', () => ({ PerformanceReviewsPlugin }));
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
+			jest.doMock('@gauzy/plugin-time-off-policies', () => ({ TimeOffPoliciesPlugin }));
+			jest.doMock('@gauzy/plugin-manufacturing', () => ({ ManufacturingPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
+			jest.doMock('@gauzy/plugin-hr-lifecycle', () => ({ HrLifecyclePlugin }));
+			jest.doMock('@gauzy/plugin-payroll', () => ({ PayrollPlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
+			jest.doMock('@gauzy/plugin-attendance', () => ({ AttendancePlugin }));
+			jest.doMock('@gauzy/plugin-shifts', () => ({ ShiftsPlugin }));
+			jest.doMock('@gauzy/plugin-fixed-assets', () => ({ FixedAssetsPlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -607,6 +637,70 @@ describe('API plugin list: advanced access', () => {
 	});
 });
 
+describe('API plugin list: accounting', () => {
+	it.each([
+		['unset (the default)', undefined, false, 0],
+		['empty', '', false, 0],
+		['false', 'false', false, 0],
+		['true', 'true', true, 0],
+		['TRUE', 'TRUE', false, 1],
+		['1', '1', false, 1],
+		['yes', 'yes', false, 1]
+	])('GAUZY_ACCOUNTING_ENABLED %s: loaded %s, %i log line(s)', (_name, value, loaded, lines) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins({ GAUZY_ACCOUNTING_ENABLED: value });
+			expect(plugins.includes(AccountingPlugin)).toBe(loaded);
+			expect(warn.mock.calls.filter(([message]) => String(message).includes('GAUZY_ACCOUNTING_ENABLED'))).toHaveLength(lines);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('adds itself and nothing else when switched on, and leaves the list as it is when off', () => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const off = loadPlugins({ GAUZY_ACCOUNTING_ENABLED: undefined });
+			const on = loadPlugins({ GAUZY_ACCOUNTING_ENABLED: 'true' });
+			expect(off.includes(AccountingPlugin)).toBe(false);
+			expect(on.filter((plugin) => plugin === AccountingPlugin)).toHaveLength(1);
+			expect(on).toHaveLength(off.length + 1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: time-off policies', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === TimeOffPoliciesPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: performance reviews', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === PerformanceReviewsPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
 describe('API plugin list: organization structure', () => {
 	it.each([
 		['with every switch unset', {}],
@@ -622,6 +716,36 @@ describe('API plugin list: organization structure', () => {
 	});
 });
 
+describe('API plugin list: HR lifecycle', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === HrLifecyclePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: payroll', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === PayrollPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
 describe('API plugin list: administration console', () => {
 	it.each([
 		['with every switch unset', {}],
@@ -631,6 +755,37 @@ describe('API plugin list: administration console', () => {
 		try {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === AdminConsolePlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: attendance and shifts', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('are loaded once each %s: they have no switch of their own and wait for their feature toggles', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === AttendancePlugin)).toHaveLength(1);
+			expect(plugins.filter((plugin) => plugin === ShiftsPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: fixed assets', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === FixedAssetsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
@@ -845,6 +1000,19 @@ describe('API plugin list: stock valuation', () => {
 	])('loads the plugin once %s: its layers are switched per tenant by FEATURE_INVENTORY_VALUATION', (_name, env) => {
 		const plugins = loadPlugins(env);
 		expect(plugins.filter((plugin) => plugin === InventoryValuationPlugin)).toHaveLength(1);
+	});
+});
+
+describe('API plugin list: manufacturing', () => {
+	it.each([
+		['with no switch set', {}],
+		[
+			'with every optional plugin switched off',
+			{ GAUZY_INBOX_ENABLED: 'false', GAUZY_REALTIME_ENABLED: 'false', GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }
+		]
+	])('loads the plugin once %s: it is switched per tenant by FEATURE_MANUFACTURING', (_name, env) => {
+		const plugins = loadPlugins(env);
+		expect(plugins.filter((plugin) => plugin === ManufacturingPlugin)).toHaveLength(1);
 	});
 });
 

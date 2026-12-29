@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional, Type } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { EverConnectAuditService } from '../ever-connect-audit.service';
+import { isTenantAdmin } from '../ever-connect-link-maker';
 import { EverConnectSql, num, Row, str } from '../ever-connect-sql';
 import { EVER_CONNECT_CLOCK, EVER_CONNECT_ENV, ULID_SHAPE } from '../ever-connect.constants';
 import { EverConnectStore, LinkRecord } from '../ever-connect.store';
@@ -45,6 +46,7 @@ export const MEMBERSHIP_AUDIT_ACTION = 'membership.sync';
  * Applied, and audited: `added` (the user joined the linked organization), `removed` (left it), `role_granted`,
  * `role_revoked`, `unchanged`, `kept_for_other_link` (another linked organization of the tenant still makes them an
  * administrator), `changed_here` (the role was changed in Gauzy since the sync granted it: left as it is),
+ * `link_not_by_admin` (no ADMIN is granted through a link that someone who is no admin of the tenant made),
  * `super_admin_kept`, `not_a_member`, `account_missing`, `role_missing` (the tenant has no ADMIN role to grant; the
  * tenant: nothing changed, tried again on the next change).
  *
@@ -60,6 +62,7 @@ export type MembershipSyncOutcome =
 	| 'unchanged'
 	| 'kept_for_other_link'
 	| 'changed_here'
+	| 'link_not_by_admin'
 	| 'super_admin_kept'
 	| 'not_a_member'
 	| 'account_missing'
@@ -753,17 +756,17 @@ export class MembershipSyncHandler {
 					await this.join(tx, link, userId, membership.inactiveId);
 					added = true;
 				}
-				const step = await this.role(tx, target, account, position, holds, grant, other);
+				const step = await this.role(tx, link, target, account, position, holds, grant, other);
 				return added ? { ...step, outcome: 'added' } : step;
 			}
 			case 'role_changed': {
 				if (!membership.active) {
 					return { outcome: 'not_a_member', ...kept, from: account.role, to: account.role };
 				}
-				return this.role(tx, target, account, position, holds, grant, other);
+				return this.role(tx, link, target, account, position, holds, grant, other);
 			}
 			default: {
-				const step = await this.role(tx, null, account, position, holds, grant, other);
+				const step = await this.role(tx, link, null, account, position, holds, grant, other);
 				if (membership.active) {
 					await this.leave(tx, link, userId);
 					return { ...step, outcome: 'removed' };
@@ -783,6 +786,7 @@ export class MembershipSyncHandler {
 	 */
 	private async role(
 		tx: EverConnectSql,
+		link: LinkRecord,
 		target: typeof GAUZY_ADMIN | null,
 		account: Account,
 		position: MembershipPosition,
@@ -799,6 +803,9 @@ export class MembershipSyncHandler {
 				}
 				// An ADMIN given in Gauzy: not the sync's to take away later.
 				return { ...NO_HOLD, outcome: 'unchanged', ...same };
+			}
+			if (!(await this.isApprovedByAdmin(tx, link))) {
+				return { ...NO_HOLD, outcome: 'link_not_by_admin', ...same };
 			}
 			const adminId = roleIdOf(account.roles, GAUZY_ADMIN);
 			if (!adminId) {
@@ -846,6 +853,32 @@ export class MembershipSyncHandler {
 			from: account.role,
 			to: restore === null ? null : (account.roles.get(restore) ?? null)
 		};
+	}
+
+	/**
+	 * Whether the link may make administrators: linking asks for INTEGRATION_ADD, which a tenant can give to any role,
+	 * and only an admin may agree to that. The maker is judged by the role they hold, or held when their account was
+	 * deleted. A link of which neither is known goes on, as it did before this was recorded.
+	 */
+	private async isApprovedByAdmin(tx: EverConnectSql, link: LinkRecord): Promise<boolean> {
+		const { tenantId, linkId } = link;
+		const [row] = await tx.select('ever_connect_link', { tenantId, linkId });
+		const madeBy = str(row?.['linkedByUserId']);
+		const isAdmin = madeBy ? await isTenantAdmin(tx, tenantId, madeBy) : undefined;
+		return isAdmin ?? (await this.wasMadeByAdmin(tx, link)) ?? true;
+	}
+
+	/** What was recorded about its maker when the link was made; `undefined` for a link made before that was. */
+	private async wasMadeByAdmin(tx: EverConnectSql, link: LinkRecord): Promise<boolean | undefined> {
+		const q = (name: string) => tx.q(name);
+		const { rows } = await tx.run(
+			`SELECT ${q('details')} FROM ${q('ever_connect_audit')} WHERE ${q('tenantId')} = ${tx.ph(1)} ` +
+				`AND ${q('action')} = ${tx.ph(2)} AND ${q('details')} LIKE ${tx.ph(3)} ` +
+				`ORDER BY ${q('at')} DESC, ${q('id')} DESC LIMIT 1`,
+			[link.tenantId, 'link.create', `%"link_id":${JSON.stringify(link.linkId)}%`]
+		);
+		const details = rows[0] ? JSON.parse(String(rows[0]['details'])) : {};
+		return typeof details.by_admin === 'boolean' ? details.by_admin : undefined;
 	}
 
 	/** The user (not deleted) of the tenant with their role, and the tenant's roles; `null` when there is no user. */

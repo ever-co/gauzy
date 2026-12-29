@@ -4,6 +4,10 @@ export const INBOX_PUSH_FOCUSED_WINDOW_MS = 90_000;
 export const INBOX_PUSH_MAX_FAILURES = 5;
 /** How long the push service keeps a push for a device that is offline. */
 export const INBOX_PUSH_TTL_SECONDS = 24 * 60 * 60;
+/** How long one push may take, whatever the push service does with the connection. */
+export const INBOX_PUSH_DEADLINE_MS = 10_000;
+/** Devices kept per person: far more than anyone uses. A new one beyond it takes the place of the oldest. */
+export const INBOX_PUSH_MAX_DEVICES = 50;
 export const INBOX_PUSH_ENDPOINT_MAX = 2048;
 export const INBOX_PUSH_KEY_MAX = 512;
 

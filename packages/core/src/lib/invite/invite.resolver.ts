@@ -41,6 +41,7 @@ import { Invite } from './invite.entity';
 import { InviteService } from './invite.service';
 import { FindInviteByEmailCodeQuery, FindInviteByEmailTokenQuery } from './queries';
 import { deleteRemovedRows } from '../graphql/delete-answer';
+import { INVITE_PASSWORD_MIN_LENGTH, assertPasswordLength } from '../password-hash/password-length';
 
 /** The members `CreateInvitesInput` declares in the schema. */
 export interface ICreateInvitesInput {
@@ -375,6 +376,8 @@ export class InviteResolver {
 	@Public()
 	@Throttle({ default: { limit: 5, ttl: 60000 } })
 	async acceptInvite(@Args('input') input: IAcceptInviteInput): Promise<unknown> {
+		assertPasswordLength(input.password, INVITE_PASSWORD_MIN_LENGTH);
+
 		return await this.commandBus.execute(
 			new InviteAcceptCommand(
 				{ ...input, originalUrl: this.originOfTheCaller() } as unknown as IInviteAcceptInput,
@@ -414,6 +417,8 @@ export class InviteResolver {
 	async acceptOrganizationContactInvite(
 		@Args('input') input: IAcceptOrganizationContactInviteInput
 	): Promise<unknown> {
+		assertPasswordLength(input.password, INVITE_PASSWORD_MIN_LENGTH);
+
 		return await this.commandBus.execute(
 			new InviteAcceptOrganizationContactCommand(
 				{ ...input, originalUrl: this.originOfTheCaller() } as unknown as IOrganizationContactAcceptInviteInput,

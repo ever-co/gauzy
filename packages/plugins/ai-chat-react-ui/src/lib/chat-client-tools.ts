@@ -1,5 +1,6 @@
 import type { Injector } from '@angular/core';
 import { AgentFormBridgeService, AgentPageBridgeService } from '@gauzy/ui-core/core';
+import { mayAssistantOpen, withoutPasswordValues } from './assistant-page-access';
 
 /** Tool names executed in the browser (declared server-side without `execute`). */
 export const CLIENT_TOOL_NAMES = ['list_pages', 'open_page', 'read_page', 'fill_form', 'submit_form'] as const;
@@ -29,10 +30,14 @@ export async function executeClientTool(injector: Injector, toolName: string, in
 			return { pages };
 		}
 		case 'open_page': {
+			if (!mayAssistantOpen(input?.path)) {
+				throw new Error('The assistant cannot open this page. Ask the user to open it themselves.');
+			}
 			return injector.get(AgentPageBridgeService).openPage(input?.path, input?.queryParams);
 		}
 		case 'read_page': {
-			return injector.get(AgentFormBridgeService).readPage();
+			const page = injector.get(AgentFormBridgeService).readPage();
+			return withoutPasswordValues(page);
 		}
 		case 'fill_form': {
 			return injector.get(AgentFormBridgeService).fillForm(input?.fields ?? [], input?.formIndex);

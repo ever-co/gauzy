@@ -138,6 +138,25 @@ describe('the public plugin and category reads', () => {
 		expect(query.args[0].relations).toEqual(['category']);
 	});
 
+	it.each([
+		{ version: '1.0.0' },
+		{ license: 'MIT' },
+		{ minDownloads: 0 },
+		{ hasInstallations: false },
+		{ isVerified: true },
+		{ sortBy: 'downloadCount' }
+	])('GET /plugins with only %j goes through the search, which applies it', async (params) => {
+		await new PluginController(queryBus as any).findAll(params as any);
+
+		expect((queryBus.execute.mock.calls[0][0] as any).name).toBe('SearchPluginsQuery');
+	});
+
+	it('GET /plugins with an empty search is the plain list', async () => {
+		await new PluginController(queryBus as any).findAll({ search: '', take: 10 } as any);
+
+		expect((queryBus.execute.mock.calls[0][0] as any).name).toBe('ListPluginsQuery');
+	});
+
 	it('GET /plugins/:id answers the plugin of the path, with public relations only', async () => {
 		const controller = new PluginController(queryBus as any);
 

@@ -1,0 +1,131 @@
+$hairline: inset 0 0 0 1px var(--gauzy-border-default-color, var(--border-basic-color-3));
+$muted: var(--text-hint-color);
+$radius: var(--gauzy-radius-sm, 0.375rem);
+
+:host {
+  display: block;
+  text-align: start;
+}
+
+.dialog {
+  width: min(38rem, 92vw);
+  margin: 0;
+}
+
+h5 {
+  margin: 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  color: $muted;
+
+  &.wide {
+    grid-column: 1 / -1;
+  }
+
+  input,
+  textarea,
+  nb-select {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+.image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8rem;
+  height: 6rem;
+  overflow: hidden;
+  border-radius: $radius;
+  background: var(--background-basic-color-2);
+  box-shadow: $hairline;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: center;
+  color: $muted;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.upload {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border-radius: $radius;
+  box-shadow: $hairline;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--text-basic-color);
+  cursor: pointer;
+
+  // The label is the button; its field stays reachable for the keyboard.
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: 2px;
+  }
+
+  &.busy {
+    color: $muted;
+    cursor: default;
+  }
+}
+
+.note,
+p.problem {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.note {
+  color: $muted;
+}
+
+.problem {
+  color: var(--text-danger-color);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

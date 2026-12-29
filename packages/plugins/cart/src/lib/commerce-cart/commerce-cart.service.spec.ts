@@ -2574,6 +2574,37 @@ describe('CommerceCartService — the discount is the promotion engine’s (R3-0
 		expect(priced.grandTotal).toBe(36);
 	});
 
+	it('records a stated coupon only when it is one of the promotion granted', async () => {
+		const { service, tables, promotionService } = cartFixture({ promotions: { TENOFF: 4 } });
+		const cart = await service.create({ channelId: 'channel-1', currency: 'USD' });
+		await service.addLine(cart.id, { variantId: 'v1', title: 'A', quantity: 2, unitPrice: 20 });
+		await service.applyPromotion(cart.id, { code: 'TENOFF' } as any);
+		const [{ promotionId }] = tables.commerce_cart_promotion.splice(0);
+
+		const coupons = [
+			{ id: 'coupon-of-it', promotionId },
+			{ id: 'coupon-of-another', promotionId: 'another-promotion' }
+		];
+		Object.assign(promotionService.typeOrmCommerceCartPromotionRepository, {
+			manager: {
+				connection: { hasMetadata: () => true, getMetadata: () => ({ target: 'coupon' }) },
+				countBy: async (_target: unknown, where: any) =>
+					coupons.filter((row) => row.id === where.id && row.promotionId === where.promotionId).length
+			}
+		});
+		const version = () => Number(tables.commerce_cart.find((row: any) => row.id === cart.id).version);
+		const before = version();
+
+		await expect(
+			service.applyPromotion(cart.id, { code: 'TENOFF', couponId: 'coupon-of-another' } as any)
+		).rejects.toMatchObject({ response: { code: 'CART_PROMOTION_COUPON_MISMATCH' } });
+		expect(tables.commerce_cart_promotion).toHaveLength(0);
+		expect(version()).toBe(before);
+
+		await service.applyPromotion(cart.id, { code: 'TENOFF', couponId: 'coupon-of-it' } as any);
+		expect(tables.commerce_cart_promotion).toEqual([expect.objectContaining({ couponId: 'coupon-of-it', promotionId })]);
+	});
+
 	it('hands the engine the cart and every code it carries, and no amount', async () => {
 		const { service, promotionPort } = cartFixture({ promotions: { TENOFF: 4, FIVE: 5 } });
 		const cart = await service.create({ channelId: 'channel-1', currency: 'USD', customerId: 'customer-1' });
@@ -2724,6 +2755,103 @@ describe('CommerceCartService — the discount is the promotion engine’s (R3-0
 		await service.applyPromotion(cart.id, { code: 'BUNDLE' } as any);
 
 		expect(tables.commerce_cart_promotion.map((row: any) => Number(row.amount))).toEqual([5]);
+	});
+
+	describe('a cart that changed after its promotion was applied', () => {
+		/** A digital cart of 100 with a code worth 30 from 50 upwards, then cut down to 10. */
+		async function reducedCart(fixture: ReturnType<typeof cartFixture>, notice?: string) {
+			fixture.promotionPort!.evaluate.mockImplementation(async (query: any) => {
+				const subtotal = query.lines.reduce((sum: number, line: any) => sum + Number(line.amount), 0);
+				const isGranted = (query.codes ?? []).includes('SAVE30') && subtotal >= 50;
+				const application = {
+					promotionId: 'promotion-SAVE30',
+					code: 'SAVE30',
+					isAutomatic: false,
+					amount: String(subtotal * 0.3),
+					currency: 'USD'
+				};
+				const refusal = {
+					promotionId: 'promotion-SAVE30',
+					code: 'SAVE30',
+					notice: notice ?? 'RULES_NOT_MET',
+					message: 'Not granted.'
+				};
+
+				return {
+					result: {
+						applications: isGranted ? [application] : [],
+						notices: isGranted ? [] : [refusal],
+						discountTotal: '0',
+						currency: 'USD'
+					}
+				};
+			});
+
+			const cart = await fixture.service.create({
+				channelId: 'channel-1',
+				currency: 'USD',
+				email: 'buyer@example.com'
+			});
+			await fixture.service.addLine(cart.id, {
+				variantId: 'v1',
+				title: 'A',
+				quantity: 10,
+				unitPrice: 10,
+				requiresShipping: false
+			});
+			await fixture.service.applyPromotion(cart.id, { code: 'SAVE30' } as any);
+
+			return cart;
+		}
+
+		const setQuantity = async (fixture: ReturnType<typeof cartFixture>, cartId: string, quantity: number) => {
+			const [line] = fixture.tables.commerce_cart_line;
+
+			await fixture.service.updateLine(cartId, line.id, { quantity } as any);
+		};
+
+		const livePromotions = (fixture: ReturnType<typeof cartFixture>) =>
+			fixture.tables.commerce_cart_promotion.filter((row: any) => !row.deletedAt);
+
+		it('is checked out without a promotion it no longer qualifies for', async () => {
+			const fixture = cartFixture();
+			const cart = await reducedCart(fixture);
+			await setQuantity(fixture, cart.id, 1);
+			registerCheckoutHandler();
+
+			const completed = await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+			expect(livePromotions(fixture)).toHaveLength(0);
+			expect(completed.cart.discountTotal).toBe(0);
+			expect(completed.cart.grandTotal).toBe(10);
+		});
+
+		it('is checked out at what the promotion grants on the cart as it is now', async () => {
+			const fixture = cartFixture();
+			const cart = await reducedCart(fixture);
+			await setQuantity(fixture, cart.id, 6);
+			registerCheckoutHandler();
+
+			const completed = await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+			expect(livePromotions(fixture).map((row: any) => Number(row.amount))).toEqual([18]);
+			expect(completed.cart.discountTotal).toBe(18);
+			expect(completed.cart.grandTotal).toBe(42);
+		});
+
+		it.each(['USAGE_LIMIT_EXCEEDED', 'PER_CUSTOMER_LIMIT_EXCEEDED'])(
+			'leaves a promotion refused with %s to the order, which reserves its use',
+			async (notice) => {
+				const fixture = cartFixture();
+				const cart = await reducedCart(fixture, notice);
+				await setQuantity(fixture, cart.id, 1);
+				registerCheckoutHandler();
+
+				await fixture.service.complete(cart.id, { idempotencyKey: 'key-1' });
+
+				expect(livePromotions(fixture)).toHaveLength(1);
+			}
+		);
 	});
 
 	it('refuses a request that names no promotion at all', async () => {
@@ -3402,12 +3530,14 @@ describe('CommerceCartService — the ids a cart names (CART_REFERENCES)', () =>
 		expect(tables.commerce_cart[0].customerId).toBeUndefined();
 	});
 
-	it('states the channel, region, customer and user', () => {
+	it('states the channel, region, customer, user and addresses', () => {
 		expect(CART_REFERENCES).toEqual({
 			channelId: 'channel',
 			regionId: 'region',
 			customerId: 'organization_contact',
-			userId: 'user'
+			userId: 'user',
+			shippingAddressId: 'address',
+			billingAddressId: 'address'
 		});
 	});
 });

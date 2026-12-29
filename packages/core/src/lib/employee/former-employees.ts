@@ -207,3 +207,19 @@ export function withFormerEmployeeLinks<
 	);
 	return [...stated, ...former];
 }
+
+/**
+ * The employees a record is linked to, reduced to their ids. `members` of a department and of an employment type
+ * cascades updates, so any other field of a member would be written onto the employee its id names.
+ *
+ * @param members The members as the caller states them: ids alone, or whole employees as the forms send them back.
+ * @returns The links to save. A member without an id is left as stated.
+ */
+export function asEmployeeLinks<T extends { id?: ID }>(members: T[]): T[] {
+	return members.map((member) => {
+		if (!member?.id) {
+			return member;
+		}
+		return { id: member.id } as T;
+	});
+}

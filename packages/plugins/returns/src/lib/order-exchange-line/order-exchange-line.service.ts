@@ -1,6 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { FindOptionsWhere, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { Money, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext } from '@gauzy/core';
 import {
 	IOrderExchangeLineInput,
 	IOrderFulfillmentPort,
@@ -15,9 +17,14 @@ import { OrderExchangeLine } from './order-exchange-line.entity';
 import { MikroOrmOrderExchangeLineRepository } from './repository/mikro-orm-order-exchange-line.repository';
 import { TypeOrmOrderExchangeLineRepository } from './repository/type-orm-order-exchange-line.repository';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_EXCHANGE_LINE_REFERENCES } from '../returns.references';
+import { changedMembers } from '../returns-line-changes';
 
 /** The exchange statuses in which its outbound line set may still be written. */
 const EDITABLE_STATUSES: OrderExchangeStatus[] = [OrderExchangeStatus.OPEN, OrderExchangeStatus.REQUESTED];
+
+/** The members of a line that state what is shipped, and at what price. */
+const PRICED_MEMBERS = ['exchangeId', 'orderLineId', 'variantId', 'quantity', 'unitPrice'];
 
 /**
  * The outbound half of an exchange, and the prices the difference is computed from.
@@ -73,19 +80,16 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 	 * @returns The written lines.
 	 * @throws BadRequestException when the exchange is not editable, or when a replacement price
 	 * cannot be resolved.
+	 * @throws ForbiddenException when a line names an order line of another tenant.
 	 */
 	public async replaceLines(exchangeId: ID, inputs: IOrderExchangeLineInput[]): Promise<OrderExchangeLine[]> {
-		const exchange = await this.readExchange(exchangeId);
-
-		if (!EDITABLE_STATUSES.includes(exchange.status)) {
-			throw new BadRequestException(
-				`The lines of an exchange in status "${exchange.status}" cannot be changed; only an open or requested exchange can be edited.`
-			);
-		}
+		const exchange = await this.readEditableExchange(exchangeId);
 
 		if (!Array.isArray(inputs) || inputs.length === 0) {
 			throw new BadRequestException('An exchange needs at least one outbound line.');
 		}
+
+		await this.assertReferencesNotForeign(inputs);
 
 		const fulfilled = await this.readFulfilledLines(exchange.orderId);
 		const priced = inputs.map((input) => this.price(input, fulfilled, exchange.currency));
@@ -114,6 +118,76 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 		}
 
 		return lines;
+	}
+
+	/**
+	 * Adds one outbound line to an exchange, under the rules {@link replaceLines} writes a whole set with.
+	 *
+	 * @param entity The line to add.
+	 * @returns The created line.
+	 * @throws BadRequestException when the exchange is not editable, or when its price cannot be resolved.
+	 * @throws ForbiddenException when the line names an order line of another tenant.
+	 */
+	public async create(entity: Partial<OrderExchangeLine>): Promise<OrderExchangeLine> {
+		const exchange = await this.readEditableExchange(entity.exchangeId);
+		await this.assertReferencesNotForeign(entity);
+
+		const fulfilled = await this.readFulfilledLines(exchange.orderId);
+		const priced = this.price(entity as IOrderExchangeLineInput, fulfilled, exchange.currency);
+
+		return await super.create({
+			...entity,
+			...priced,
+			tenantId: exchange.tenantId,
+			organizationId: exchange.organizationId
+		});
+	}
+
+	/**
+	 * Updates one line. A change of what it ships, or of its price, follows the rules {@link replaceLines}
+	 * writes a set with: the difference an approval froze was computed from these lines.
+	 *
+	 * @param criteria The line to update, by its identifier or by conditions that name it.
+	 * @param changes The members to change.
+	 * @returns What the platform's update answers.
+	 * @throws BadRequestException when the exchange is not editable, or when its price cannot be resolved.
+	 * @throws ForbiddenException when the change names an order line of another tenant.
+	 */
+	public async update(
+		criteria: string | FindOptionsWhere<OrderExchangeLine>,
+		changes: QueryDeepPartialEntity<OrderExchangeLine>
+	): Promise<OrderExchangeLine | UpdateResult> {
+		const id = typeof criteria === 'string' ? criteria : (criteria.id as ID);
+		const line = await this.findOneByIdString(id);
+
+		await this.assertReferencesNotForeign(changes);
+
+		if (!changedMembers(line, changes, PRICED_MEMBERS).length) {
+			return await super.update(criteria, changes);
+		}
+
+		const edited = { ...line, ...changes } as OrderExchangeLine;
+
+		await this.readEditableExchange(line.exchangeId);
+
+		const exchange = await this.readEditableExchange(edited.exchangeId);
+		const fulfilled = await this.readFulfilledLines(exchange.orderId);
+		const { quantity, unitPrice } = this.price(edited as IOrderExchangeLineInput, fulfilled, exchange.currency);
+
+		return await super.update(criteria, { ...changes, quantity, unitPrice });
+	}
+
+	/**
+	 * @param written The lines, or the change of one, as the caller stated them.
+	 * @throws ForbiddenException when one names an order line of another tenant.
+	 */
+	private async assertReferencesNotForeign(written: unknown): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderExchangeLineRepository.manager,
+			written,
+			ORDER_EXCHANGE_LINE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -196,6 +270,30 @@ export class OrderExchangeLineService extends ReturnsCrudService<OrderExchangeLi
 		}
 
 		return fulfilled;
+	}
+
+	/**
+	 * Reads an exchange whose line set may still be written.
+	 *
+	 * @param exchangeId The exchange to read.
+	 * @returns The exchange.
+	 * @throws BadRequestException when no exchange is named, or when it was already decided.
+	 * @throws NotFoundException when it does not exist in this tenant and organization.
+	 */
+	private async readEditableExchange(exchangeId: ID | null | undefined): Promise<OrderExchange> {
+		if (!exchangeId) {
+			throw new BadRequestException('An exchange line must name the exchange it belongs to.');
+		}
+
+		const exchange = await this.readExchange(exchangeId);
+
+		if (!EDITABLE_STATUSES.includes(exchange.status)) {
+			throw new BadRequestException(
+				`The lines of an exchange in status "${exchange.status}" cannot be changed; only an open or requested exchange can be edited.`
+			);
+		}
+
+		return exchange;
 	}
 
 	/**

@@ -11,6 +11,7 @@ import {
 	Put,
 	Query,
 	UseGuards,
+	UseInterceptors,
 	UsePipes
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
@@ -27,9 +28,14 @@ import { TaskViewsEnabledGuard } from '../task-views-enabled';
 import { TaskViewCreateCommand, TaskViewUpdateCommand } from './commands';
 import { Permissions } from '../../shared/decorators';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
+import { SensitiveRelations } from '../../core/decorators/sensitive-relations.decorator';
+import { SensitiveRelationsInterceptor } from '../../core/interceptors/sensitive-relations.interceptor';
+import { TASK_ROW_SENSITIVE_RELATIONS } from '../task-row-sensitive-relations.config';
 
 @ApiTags('Task views')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
+@UseInterceptors(SensitiveRelationsInterceptor)
+@SensitiveRelations(TASK_ROW_SENSITIVE_RELATIONS)
 @Controller('/task-views')
 export class TaskViewController extends CrudController<TaskView> {
 	constructor(

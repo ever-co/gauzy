@@ -3,7 +3,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as webPush from 'web-push';
 import { pinnedWebhookLookup, refusalForResolvedEndpoint, WebhookEndpointRefusedError } from '@gauzy/core';
 import type { InboxPushSubscription } from './inbox-push-subscription.entity';
-import { IInboxWebPushConfig, INBOX_PUSH_TTL_SECONDS, readInboxWebPushConfig } from './inbox-push.constants';
+import {
+	IInboxWebPushConfig,
+	INBOX_PUSH_DEADLINE_MS,
+	INBOX_PUSH_TTL_SECONDS,
+	readInboxWebPushConfig
+} from './inbox-push.constants';
 
 /** What a push carries: the entry's title, text and kind, where it opens, and a tag so a device shows one per entry. */
 export interface IInboxPushPayload {
@@ -52,8 +57,6 @@ export class InboxPushRefusedError extends Error {
 export class InboxDeliveryPusher {
 	private readonly logger = new Logger(InboxDeliveryPusher.name);
 	private readonly config: IInboxWebPushConfig | null = readInboxWebPushConfig();
-	/** The connection resolves the host under the policy: one resolution, checked, then used. */
-	private readonly agent = new Agent({ lookup: pinnedWebhookLookup as never });
 
 	constructor() {
 		if (!this.config) {
@@ -87,16 +90,27 @@ export class InboxDeliveryPusher {
 		if (refusal) {
 			throw new InboxPushRefusedError(refusal);
 		}
+		// The connection resolves the host under the policy: one resolution, checked, then used.
+		const agent = new Agent({ lookup: pinnedWebhookLookup as never });
+		let deadline: NodeJS.Timeout | undefined;
+		// `web-push` waits for the answer without a limit, and every push of the installation waits behind this one.
+		const late = new Promise<never>((_resolve, reject) => {
+			deadline = setTimeout(() => {
+				reject(new Error('The push service did not answer in time.'));
+				agent.destroy();
+			}, INBOX_PUSH_DEADLINE_MS);
+		});
 		try {
-			await webPush.sendNotification(
+			const sent = webPush.sendNotification(
 				{ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
 				JSON.stringify(payload),
 				{
 					TTL: INBOX_PUSH_TTL_SECONDS,
 					vapidDetails: { subject: this.config.subject, publicKey: this.config.publicKey, privateKey: this.config.privateKey },
-					agent: this.agent
+					agent
 				} as never
 			);
+			await Promise.race([sent, late]);
 		} catch (error) {
 			if (error instanceof WebhookEndpointRefusedError) {
 				throw new InboxPushRefusedError(error.message);
@@ -106,6 +120,8 @@ export class InboxDeliveryPusher {
 				throw new InboxPushGoneError(statusCode);
 			}
 			throw error;
+		} finally {
+			clearTimeout(deadline);
 		}
 	}
 }

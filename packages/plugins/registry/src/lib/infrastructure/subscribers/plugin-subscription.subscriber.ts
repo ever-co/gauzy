@@ -49,7 +49,9 @@ export class PluginSubscriptionSubscriber implements EntitySubscriberInterface<P
 			entity.endDate &&
 			entity.endDate <= new Date() &&
 			entity.status !== PluginSubscriptionStatus.EXPIRED &&
-			entity.status !== PluginSubscriptionStatus.CANCELLED
+			entity.status !== PluginSubscriptionStatus.CANCELLED &&
+			// A child follows the renewal of its parent when it has expired, not when it was suspended
+			!(entity.parentId && entity.status === PluginSubscriptionStatus.SUSPENDED)
 		) {
 			this.logger.debug(`Subscription ${entity.id} has expired, updating status`);
 			// Note: This updates the in-memory entity only

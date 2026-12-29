@@ -25,6 +25,11 @@ export class IntervalService implements IIntervalService<IntervalTO> {
 			if (!interval) {
 				return console.error('WARN[INTERVAL_SERVICE]: Without data interval cannot be created');
 			}
+			// A time slot tracked while activity levels are not measured comes without counts. It is stored with none (0):
+			// the columns refuse an empty value, and the slot would be lost.
+			interval.keyboard ??= 0;
+			interval.mouse ??= 0;
+			interval.overall ??= 0;
 			interval.activities = JSON.stringify(interval.activities);
 			interval.screenshots = JSON.stringify(interval.screenshots) as any;
 			await this._intervalDAO.save(interval);

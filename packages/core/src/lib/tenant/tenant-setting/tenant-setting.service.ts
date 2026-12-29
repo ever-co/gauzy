@@ -14,8 +14,9 @@ import { FindOptions } from '@mikro-orm/core';
 import { indexBy, keys, object, pluck } from 'underscore';
 import { S3Client, CreateBucketCommand, CreateBucketCommandInput, CreateBucketCommandOutput } from '@aws-sdk/client-s3';
 import { ID, ITenantSetting, IWasabiFileStorageProviderConfig } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../../core/crud';
+import { assertPlainReferencesNotForeign, TenantAwareCrudService } from './../../core/crud';
 import { IFindOneOptions, IPartialEntity } from '../../core/crud/icrud.service';
+import { toMikroOrmRow } from '../../core/crud/mikro-orm-insert.helper';
 import { refusalForStorageEndpoint, tenantStorageHttpsAgent } from '../../core/file-storage/storage-endpoint-policy';
 import { LegacyFindOneOptions, MultiORMEnum, parseTypeORMFindToMikroOrm } from '../../core/utils';
 import { RequestContext } from '../../core/context';
@@ -73,6 +74,7 @@ export class TenantSettingService extends TenantAwareCrudService<TenantSetting> 
 	 */
 	public async create(entity: IPartialEntity<TenantSetting>): Promise<TenantSetting> {
 		assertMayWriteTenantSettings([entity?.name]);
+		await this.assertChannelNotForeign(entity);
 		return await super.create(entity);
 	}
 
@@ -88,7 +90,18 @@ export class TenantSettingService extends TenantAwareCrudService<TenantSetting> 
 			(partialEntity as Partial<TenantSetting> | undefined)?.name,
 			...(await this.namesOfRows(id))
 		]);
+		await this.assertChannelNotForeign(partialEntity);
 		return await super.update(id, partialEntity);
+	}
+
+	/** Holds the channel a setting row states, a plain id column, to the caller's tenant. */
+	private async assertChannelNotForeign(written: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			written ?? {},
+			{ channelId: 'channel' },
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -469,7 +482,8 @@ export class TenantSettingService extends TenantAwareCrudService<TenantSetting> 
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
-				await this.mikroOrmRepository.getEntityManager().persistAndFlush(saveInput);
+				const rows = saveInput.map((setting) => toMikroOrmRow<TenantSetting>(this.mikroOrmRepository, setting));
+				await this.mikroOrmRepository.getEntityManager().persistAndFlush(rows);
 				break;
 			}
 			case MultiORMEnum.TypeORM: {

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { OidcValidatedIdToken } from '@gauzy/auth';
 import { ID, LanguagesEnum } from '@gauzy/contracts';
-import { User } from '@gauzy/core';
+import { holdsProvenAddress, User } from '@gauzy/core';
 import { ZitadelAccount } from '../entities/zitadel-account.entity';
 import { GAUZY_AUTH, GauzyAuthPort } from '../ports/gauzy-auth.port';
 import { ZitadelAccountService, ZitadelIdentity } from './zitadel-account.service';
@@ -211,14 +211,17 @@ export class ZitadelLinkService {
 	}
 
 	/**
-	 * The same-address accounts the signed-in account may link as well: none while its own address is unverified.
+	 * The same-address accounts the signed-in account may link as well: none while its owner has not confirmed its address.
 	 *
 	 * They are found by the signed-in account's address and the preview lists them with their workspace names before
 	 * any code is asked for. Registration and password sign-in do not wait for an address to be verified, so an
 	 * account registered with someone else's address would otherwise list every workspace that address belongs to.
 	 */
 	private async siblingsOf(user: User, identity: ZitadelIdentity): Promise<User[]> {
-		return user.emailVerifiedAt ? this.accounts.findSiblings(user, identity) : [];
+		if (!holdsProvenAddress(user)) {
+			return [];
+		}
+		return await this.accounts.findSiblings(user, identity);
 	}
 
 	private async pendingFor(key: string, userId: ID): Promise<{ pending: ZitadelPendingLink; user: User }> {

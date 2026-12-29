@@ -987,6 +987,40 @@ describe('OrderReturnLineService — recording what arrived (doc 10 §11.2, §11
 		).rejects.toThrow(/received with no quantity at all/);
 	});
 
+	it.each([
+		{ receivedQuantity: '1000', damagedQuantity: '-998' },
+		{ receivedQuantity: '-998', damagedQuantity: '1000' }
+	])('refuses a receipt whose sum fits the request but whose parts are %o', async (quantities) => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
+
+		await expect(
+			fixture.service.recordReceipt('return-1', [{ lineId: 'line-1', ...quantities }])
+		).rejects.toThrow(/received with a negative quantity/);
+
+		expect(fixture.line('line-1')).toMatchObject({ receivedQuantity: '0', damagedQuantity: '0' });
+	});
+
+	it('measures a line stated twice in one delivery as one receipt', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
+
+		await expect(
+			fixture.service.planReceipt('return-1', [
+				{ lineId: 'line-1', receivedQuantity: '5' },
+				{ lineId: 'line-1', receivedQuantity: '5' }
+			])
+		).rejects.toThrow(/was requested for 5\.000000 but 10\.000000 was received/);
+
+		const plan = await fixture.service.planReceipt('return-1', [
+			{ lineId: 'line-1', receivedQuantity: '3' },
+			{ lineId: 'line-1', receivedQuantity: '1', damagedQuantity: '1', restock: false }
+		]);
+
+		expect(plan.map((entry) => entry.receipt)).toEqual([
+			{ receivedQuantity: '4.000000', damagedQuantity: '1.000000', restock: false }
+		]);
+		expect(plan[0].previous).toEqual({ receivedQuantity: '0', damagedQuantity: '0', restock: true });
+	});
+
 	it('refuses a receipt naming a line that does not belong to the return', async () => {
 		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '5.000000' })] });
 
@@ -1203,5 +1237,98 @@ describe('OrderReturnLineService — retiring, removing and restoring a line (do
 		]);
 		expect(fixture.typeOrmReads()).toEqual([]);
 		expect(fixture.mikroOrmReads().length).toBeGreaterThan(0);
+	});
+});
+
+/**
+ * `POST /order-return-lines` and `PUT /order-return-lines/:id` write one line, and follow the rules the whole
+ * set is written with: only while the return may be edited, never past what was fulfilled, and with the
+ * order's requested counter moved by the difference.
+ */
+describe('OrderReturnLineService: writing one line', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const approvedReturn = () => returnRow('return-1', { status: OrderReturnStatus.APPROVED });
+
+	it('adds a line to an open return, counts it on the order and gives it the tenancy of its return', async () => {
+		const fixture = lineFixture();
+
+		const created = await fixture.service.create({
+			returnId: 'return-1',
+			orderLineId: ORDER_LINE,
+			quantity: '2',
+			organizationId: OTHER_ORG
+		});
+
+		expect(created).toMatchObject({ quantity: '2.000000', tenantId: TENANT, organizationId: ORG });
+		expect(fixture.requestMoves).toEqual([
+			{ orderId: ORDER, moves: [{ orderLineId: ORDER_LINE, quantityDelta: '2.000000' }] }
+		]);
+	});
+
+	it('adds no line to a return that was decided, to one it does not name, or past what was fulfilled', async () => {
+		const decided = lineFixture({ returns: [approvedReturn()] });
+		const open = lineFixture({ lines: [lineRow('line-1', { quantity: '4.000000' })] });
+		const line = { returnId: 'return-1', orderLineId: ORDER_LINE, quantity: '2' };
+
+		await expect(decided.service.create(line)).rejects.toThrow(/cannot be changed/);
+		await expect(open.service.create({ ...line, returnId: undefined })).rejects.toThrow(/must name the return/);
+		await expect(open.service.create(line)).rejects.toThrow(/would exceed the 5\.000000/);
+
+		expect(decided.liveLines('return-1')).toEqual([]);
+		expect(open.liveLines('return-1')).toHaveLength(1);
+		expect([...decided.requestMoves, ...open.requestMoves]).toEqual([]);
+	});
+
+	it('moves the order by the difference when an open line asks for another quantity', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantity: '2.000000' })] });
+
+		await fixture.service.update('line-1', { quantity: '5' });
+
+		expect(fixture.line('line-1')).toMatchObject({ quantity: '5' });
+		expect(fixture.requestMoves).toEqual([
+			{ orderId: ORDER, moves: [{ orderLineId: ORDER_LINE, quantityDelta: '3.000000' }] }
+		]);
+
+		await expect(fixture.service.update('line-1', { quantity: '6' })).rejects.toThrow(/would exceed the 5\.000000/);
+		await expect(fixture.service.update('line-1', { orderLineId: null as never })).rejects.toThrow(
+			/must name the order line/
+		);
+		expect(fixture.line('line-1')).toMatchObject({ quantity: '5', orderLineId: ORDER_LINE });
+	});
+
+	it('keeps what a decided return asks back, and still writes the rest of its line', async () => {
+		const fixture = lineFixture({
+			returns: [approvedReturn(), returnRow('return-2')],
+			lines: [lineRow('line-1', { quantity: '2.000000' }), lineRow('line-2', { returnId: 'return-2', quantity: '1' })]
+		});
+
+		await expect(fixture.service.update('line-1', { quantity: '3' })).rejects.toThrow(/cannot be changed/);
+		await expect(fixture.service.update('line-2', { returnId: 'return-1' })).rejects.toThrow(/cannot be changed/);
+
+		await fixture.service.update('line-1', { quantity: '2', note: 'fragile' });
+
+		expect(fixture.line('line-1')).toMatchObject({ note: 'fragile' });
+		expect(fixture.line('line-2')).toMatchObject({ returnId: 'return-2' });
+		expect(fixture.requestMoves).toEqual([]);
+	});
+
+	it('gives the units back to one order and asks the other when a line moves between their returns', async () => {
+		const fixture = lineFixture({
+			returns: [returnRow('return-1'), returnRow('return-2', { orderId: 'order-2' })],
+			lines: [lineRow('line-1', { quantity: '2.000000' })]
+		});
+
+		await fixture.service.update('line-1', { returnId: 'return-2' });
+
+		expect(fixture.requestMoves).toEqual([
+			{ orderId: ORDER, moves: [{ orderLineId: ORDER_LINE, quantityDelta: '-2.000000' }] },
+			{ orderId: 'order-2', moves: [{ orderLineId: ORDER_LINE, quantityDelta: '2.000000' }] }
+		]);
 	});
 });

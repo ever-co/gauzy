@@ -142,10 +142,12 @@ const SERVICES: ReadonlyArray<{ name: string; build: (typeOrm: unknown, mikroOrm
 ];
 
 /**
- * What the tenant-aware base can learn from TypeORM about an entity under `DB_ORM=mikro-orm`: that it has no
- * column. It is the only member of the TypeORM repository the MikroORM branch of the pair reads.
+ * What the tenant-aware base can learn from TypeORM about an entity here: that it has no column and no relation.
+ * They are the only members of the TypeORM repository the MikroORM branch of the pair reads.
  */
-const TYPEORM_WITHOUT_COLUMNS = { metadata: { hasColumnWithPropertyPath: () => false } };
+const TYPEORM_WITHOUT_COLUMNS = {
+	metadata: { hasColumnWithPropertyPath: () => false, findRelationWithPropertyPath: () => undefined }
+};
 
 /** The caller the request context answers with; each case states it. */
 const caller: { tenantId: string | null; organizationId: string | null } = { tenantId: null, organizationId: null };

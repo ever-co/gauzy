@@ -31,7 +31,8 @@ export class DeleteTimeSlotHandler implements ICommandHandler<DeleteTimeSlotComm
 	 *
 	 * @param command - The `DeleteTimeSlotCommand` containing the query with time slot IDs and organization data.
 	 * @returns A promise that resolves to `true` if the deletion process is successful, or throws an exception if no IDs are provided.
-	 * @throws NotAcceptableException if no time slot IDs are provided in the query.
+	 * @throws NotAcceptableException if no time slot IDs are provided in the query, or if the caller has no employee
+	 * record and may not act for other employees.
 	 */
 	public async execute(command: DeleteTimeSlotCommand): Promise<boolean> {
 		const { ids, organizationId, forceDelete } = command.options;
@@ -48,7 +49,13 @@ export class DeleteTimeSlotHandler implements ICommandHandler<DeleteTimeSlotComm
 		const hasChangeSelectedEmployeePermission: boolean = RequestContext.hasPermission(
 			PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
 		);
-		const employeeIds: ID[] = !hasChangeSelectedEmployeePermission ? [RequestContext.currentEmployeeId()] : [];
+		const currentEmployeeId = RequestContext.currentEmployeeId();
+
+		// A caller with neither the permission nor an employee record owns no time slot
+		if (!hasChangeSelectedEmployeePermission && !currentEmployeeId) {
+			throw new NotAcceptableException('You do not have permission to delete time slots of other employees');
+		}
+		const employeeIds: ID[] = !hasChangeSelectedEmployeePermission ? [currentEmployeeId] : [];
 
 		for await (const id of Object.values(ids)) {
 			let timeSlots: ITimeSlot[] = [];

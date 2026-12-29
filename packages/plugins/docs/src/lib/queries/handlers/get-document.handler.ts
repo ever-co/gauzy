@@ -1,5 +1,6 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { IDocument } from '@gauzy/contracts';
+import { withPublicActors } from '../../services/document-people';
 import { DocumentService } from '../../services/document.service';
 import { GetDocumentQuery } from '../get-document.query';
 
@@ -21,6 +22,6 @@ export class GetDocumentHandler implements IQueryHandler<GetDocumentQuery> {
 	public async execute(query: GetDocumentQuery): Promise<IDocument> {
 		const document = await this.documentService.findOneScoped(query.id, query.relations, query.organizationId);
 		document.canWrite = await this.documentService.canWrite(document);
-		return document;
+		return withPublicActors(document);
 	}
 }

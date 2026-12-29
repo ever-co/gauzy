@@ -77,6 +77,7 @@ jest.mock('@gauzy/core', () => {
 		EventBus: class {},
 		EventOutboxService: class {},
 		Money: jest.requireActual('@gauzy/core/src/lib/money/money').Money,
+		readAffectedRows: jest.requireActual('@gauzy/core/src/lib/database/database.helper').readAffectedRows,
 		// The decimal comparison the commission bands and the settlement's discrepancy are decided by is
 		// the kernel's own, so the double hands over the real one: a comparison doubled here would agree
 		// with the service about arithmetic the platform never performs.
@@ -307,6 +308,15 @@ function payoutFixture(
 			}
 
 			return Array.isArray(rowOrRows) ? list : list[0];
+		},
+		update: async (entity: unknown, where: Row, changes: Row) => {
+			const found = tableOf(entity).filter((row) => matches(row, where));
+
+			for (const row of found) {
+				Object.assign(row, changes);
+			}
+
+			return { affected: found.length };
 		},
 		softRemove: async (entity: unknown, rows: Row[]) => {
 			for (const row of rows ?? []) {
@@ -735,6 +745,22 @@ describe('SellerPayoutService — the run (doc 20 §7.5, MK-12, MK-21)', () => {
 		expect(fixture.tables.seller_payout).toEqual([]);
 	});
 
+	it.each([SellerVerificationStatus.PENDING, SellerVerificationStatus.EXPIRED])(
+		'holds the rows of a seller whose payout account is %s, on a dry run too',
+		async (payoutAccountStatus) => {
+			const fixture = payoutFixture({
+				sellers: [sellerRow({ payoutAccountStatus })],
+				transactions: [transactionRow('t1')]
+			});
+			const held = { skippedReason: 'PAYOUT_ACCOUNT_NOT_VERIFIED' };
+
+			expect((await fixture.service.run({ dryRun: true }))[0]).toMatchObject(held);
+			expect((await fixture.service.run())[0]).toMatchObject(held);
+			expect(fixture.tables.seller_payout).toEqual([]);
+			expect(fixture.rows()[0].status).toBe(SellerTransactionStatus.SETTLEABLE);
+		}
+	);
+
 	it('creates nothing on a dry run and reports what it would have paid', async () => {
 		const fixture = payoutFixture({ transactions: [transactionRow('t1', { netAmount: '80.000000' })] });
 
@@ -1136,6 +1162,55 @@ describe('SellerPayoutService — canceling a payout (doc 20 §7.4, MK-12)', () 
 		await expect(paid.service.cancel('p1', 'why')).rejects.toThrow(/not canceled/);
 		expect((await canceled.service.cancel('p1', 'why')).releasedTransactionCount).toBe(0);
 		expect(canceled.appended).toEqual([]);
+	});
+});
+
+describe('SellerPayoutService: a payout another operation moved after it was read', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	/** A payout stored in one status and read, by the operation under test, in the status it held before. */
+	const movedPayout = (stored: SellerPayoutStatus, read: SellerPayoutStatus, rowStatus: SellerTransactionStatus) => {
+		const fixture = payoutFixture({
+			payouts: [payoutRow('p1', { status: stored })],
+			lines: [{ id: 'l1', sellerPayoutId: 'p1', sellerTransactionId: 't1', amount: '100.000000' }],
+			transactions: [transactionRow('t1', { status: rowStatus })]
+		});
+
+		jest.spyOn(fixture.service, 'getPayout').mockResolvedValue(payoutRow('p1', { status: read }) as never);
+
+		return fixture;
+	};
+
+	it('does not cancel a payout that was paid in the meantime, so its rows are not paid again', async () => {
+		const fixture = movedPayout(SellerPayoutStatus.PAID, SellerPayoutStatus.APPROVED, SellerTransactionStatus.PAID);
+
+		await expect(fixture.service.cancel('p1', 'why')).rejects.toBeInstanceOf(ConflictException);
+
+		expect(fixture.store('p1')?.status).toBe(SellerPayoutStatus.PAID);
+		expect(fixture.rows()[0].status).toBe(SellerTransactionStatus.PAID);
+		expect(fixture.tables.seller_payout_line[0].deletedAt).toBeUndefined();
+		expect(fixture.events()).toEqual([]);
+	});
+
+	it.each([
+		['approve', SellerPayoutStatus.PENDING, (service: SellerPayoutService) => service.approve('p1')],
+		['record as paid', SellerPayoutStatus.APPROVED, (service: SellerPayoutService) => service.recordExecution('p1', { paid: true })],
+		['record as failed', SellerPayoutStatus.APPROVED, (service: SellerPayoutService) => service.recordExecution('p1', { paid: false })],
+		['retry', SellerPayoutStatus.FAILED, (service: SellerPayoutService) => service.retry('p1')]
+	])('does not %s a payout that was canceled in the meantime', async (_operation, read, run) => {
+		const fixture = movedPayout(SellerPayoutStatus.CANCELED, read, SellerTransactionStatus.SETTLEABLE);
+		const save = jest.spyOn(fixture.manager, 'save');
+
+		await expect(run(fixture.service)).rejects.toBeInstanceOf(ConflictException);
+
+		expect(fixture.store('p1')?.status).toBe(SellerPayoutStatus.CANCELED);
+		expect(save).not.toHaveBeenCalled();
+		expect(fixture.events()).toEqual([]);
 	});
 });
 

@@ -72,7 +72,7 @@ export class TaskAutomationRuleService {
 		if (!current) {
 			const member = userId
 				? await this.dataSource.getRepository(UserOrganization).findOne({
-						where: { userId, organizationId, tenantId, isActive: true } as never,
+						where: { userId, organizationId, tenantId, isActive: true, isArchived: false } as never,
 						select: { id: true } as never
 					})
 				: null;

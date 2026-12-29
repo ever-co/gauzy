@@ -84,6 +84,7 @@ import { UserService } from '../user/user.service';
 import { RequestContext } from './../core/context';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
 import { IAuthenticatedUser } from './../core/context/types';
+import { assertGraphNotForeign } from './../core/crud/nested-graph-ownership.helper';
 import { runOutsideOrganizationBoundary } from './../core/crud/organization-boundary';
 import { OrganizationTeam, Tenant, User } from './../core/entities/internal';
 import { Employee } from '../employee/employee.entity';
@@ -98,6 +99,7 @@ import { PasswordResetCreateCommand, PasswordResetGetCommand } from './../passwo
 import { TypeOrmPasswordResetRepository } from './../password-reset/repository/type-orm-password-reset.repository';
 import { MikroOrmPasswordResetRepository } from './../password-reset/repository/mikro-orm-password-reset.repository';
 import { RoleService } from './../role/role.service';
+import { contributedVerdict } from './../role/authorization-state-contributor';
 import { isDeactivatedEmployee } from './deactivated-employee';
 import { isPlaceholderAccount } from './placeholder-account';
 import { EmailConfirmationService } from './email-confirmation.service';
@@ -133,7 +135,7 @@ import { createClient } from 'redis';
 import { EVER_REDIS_CLIENT } from '../redis/redis.module';
 import { OAuthClientService } from './oauth-client/oauth-client.service';
 import { OAuthClient } from './oauth-client/oauth-client.entity';
-import { holdsProvenAddress } from './proven-address';
+import { awaitingOwnerToken, holdsProvenAddress } from './proven-address';
 import { EntitlementResult, StripeSubscriptionService } from '../shared/billing/stripe-subscription.service';
 import { paywallCheckoutUrl } from '../shared/guards/subscription-required.guard';
 import { TermsAcceptanceService } from '../terms-acceptance/terms-acceptance.service';
@@ -154,6 +156,8 @@ import {
 	narrowPermissionsToOAuthAppScopes,
 	narrowRolesToOAuthAppScopes
 } from './oauth-app-scope';
+import { proveAddressForSession, sessionProvesAddress } from './user-session/session-address-proof';
+import { isIssuedForCurrentPassword, passwordFingerprintOf } from './workspace-signin-password';
 import {
 	IUserSessionClaims,
 	keepSessionForRequest,
@@ -179,6 +183,15 @@ function throwIfDatabaseUnavailable(error: unknown): void {
 	if (isDatabaseUnavailableError(error)) {
 		throw new ServiceUnavailableException(DATABASE_UNAVAILABLE_MESSAGE, { cause: error });
 	}
+}
+
+/** What a workspace sign-in token says: the account it opens, and whether its holder proved they hold the address. */
+interface IWorkspaceSigninClaims {
+	userId: string;
+	email: string;
+	tenantId?: string | null;
+	holdsAddress?: boolean;
+	passwordFingerprint?: string;
 }
 
 @Injectable()
@@ -367,6 +380,15 @@ export class AuthService extends SocialAuthService {
 			tenantId: client.tenantId ?? null,
 			clientType: client.clientType
 		};
+	}
+
+	/**
+	 * Whether the third-party app an access token was issued to is still registered and active.
+	 *
+	 * @param clientId The public id the token names.
+	 */
+	public async isOAuthAppActive(clientId: string): Promise<boolean> {
+		return await this.oauthClientService.isClientActive(clientId);
 	}
 
 	/**
@@ -1124,6 +1146,8 @@ export class AuthService extends SocialAuthService {
 						try {
 							const newHash = await this.passwordHashService.hash(password);
 							await this.userService.changePassword(user.id, newHash);
+							// The workspace token issued below names the password as it is stored now
+							user.hash = newHash;
 						} catch (rehashError) {
 							this.logger.warn(`Failed to rehash password for user ${user.id}: ${rehashError.message}`);
 						}
@@ -1167,12 +1191,14 @@ export class AuthService extends SocialAuthService {
 				throw new Error(`ORM type not implemented: ${this.ormType}`);
 		}
 
-		// Determining the response based on the number of matching users
+		// Determining the response based on the number of matching users. The password of an account whose address is
+		// confirmed says the same person holds the others that take it.
 		const response: IUserSigninWorkspaceResponse = await this.createUserSigninWorkspaceResponse({
 			users,
 			code,
 			email,
-			includeTeams
+			includeTeams,
+			holdsAddress: users.some((user: IUser) => holdsProvenAddress(user))
 		});
 
 		if (response.total_workspaces > 0) {
@@ -1336,7 +1362,8 @@ export class AuthService extends SocialAuthService {
 			users,
 			code,
 			email,
-			includeTeams
+			includeTeams,
+			holdsAddress: true
 		});
 
 		if (response.total_workspaces > 0) {
@@ -1388,16 +1415,20 @@ export class AuthService extends SocialAuthService {
 	 * access token (GHSA-28wv-vrxj-rp4q).
 	 *
 	 * @param user - The user object for which to generate the token.
+	 * @param code - The code of the sign-in.
+	 * @param holdsAddress - Whether the person proved they hold the address (see session-address-proof.ts).
 	 * @returns The JWT token as a string.
 	 */
-	private generateToken(user: IUser, code: string): string {
+	private generateToken(user: IUser, code: string, holdsAddress = false): string {
 		return signPurposeToken(
 			TokenPurposeEnum.WORKSPACE_SIGNIN,
 			{
 				userId: user.id,
 				email: user.email,
 				tenantId: user.tenant ? user.tenantId : null,
-				code
+				code,
+				passwordFingerprint: passwordFingerprintOf(user),
+				...(holdsAddress && { holdsAddress })
 			},
 			{ expiresIn: `${environment.JWT_TOKEN_EXPIRATION_TIME}s` }
 		);
@@ -1653,6 +1684,29 @@ export class AuthService extends SocialAuthService {
 	}
 
 	/**
+	 * Records that the owner of an address holds it, after they used the password reset link sent there.
+	 *
+	 * The link went to the address of the reset record, and the confirmation is written only while the account still
+	 * holds that one. The password is reset by then, so a failure here is logged and the reset stands.
+	 *
+	 * @param user - The account, as read before the reset.
+	 * @param email - The address the link was sent to.
+	 */
+	private async recordAddressProvenByReset(user: IUser, email: string): Promise<void> {
+		// Without the address, the confirmation would be written for whichever one the account holds
+		if (!email || holdsProvenAddress(user)) {
+			return;
+		}
+		try {
+			await this.userService.markEmailAsVerified(user.id, email);
+		} catch (error) {
+			this.logger.warn(
+				`Could not record the e-mail confirmation of user ${user.id} after a password reset: ${error?.message}`
+			);
+		}
+	}
+
+	/**
 	 * Resets the user's password based on a valid password reset token.
 	 *
 	 * @param request - The request object containing the new password and the reset token.
@@ -1718,6 +1772,8 @@ export class AuthService extends SocialAuthService {
 			// holds. Done after the new hash, so a sign-in with the old password just before it is signed out too. A
 			// failure here fails the reset (the user asks for a new link) rather than leaving earlier sessions running.
 			await this.userSessionService.signOutAllSessionsOf(user.id);
+
+			await this.recordAddressProvenByReset(user, record.email);
 
 			// Sweep up any other password-reset records for this user. The consumed record is already
 			// gone; this only clears leftovers, so a failure here is not worth failing the reset over.
@@ -1942,10 +1998,11 @@ export class AuthService extends SocialAuthService {
 					await this.mikroOrmEmployeeRepository.persistAndFlush(empEntity);
 				}
 
-				// 4. Email is automatically verified after accepting an invitation
+				// 4. Accepting an invitation verifies the email in its workspace; the owner still confirms it (step 8)
 				if (input.inviteId) {
 					await this.mikroOrmUserRepository.nativeUpdate(user.id, {
-						emailVerifiedAt: freshTimestamp()
+						emailVerifiedAt: freshTimestamp(),
+						emailToken: awaitingOwnerToken()
 					});
 				}
 
@@ -1954,7 +2011,7 @@ export class AuthService extends SocialAuthService {
 					where: { id: user.id },
 					relations: { role: true }
 				});
-				user = (await this.mikroOrmUserRepository.findOne(where, mikroOptions)) as User;
+				user = this.serialize((await this.mikroOrmUserRepository.findOne(where, mikroOptions)) as User);
 				break;
 			}
 			case MultiORMEnum.TypeORM: {
@@ -1976,10 +2033,11 @@ export class AuthService extends SocialAuthService {
 					await this.typeOrmEmployeeRepository.save(employee);
 				}
 
-				// 4. Email is automatically verified after accepting an invitation
+				// 4. Accepting an invitation verifies the email in its workspace; the owner still confirms it (step 8)
 				if (input.inviteId) {
 					await this.typeOrmUserRepository.update(user.id, {
-						emailVerifiedAt: freshTimestamp()
+						emailVerifiedAt: freshTimestamp(),
+						emailToken: awaitingOwnerToken()
 					});
 				}
 
@@ -2063,8 +2121,8 @@ export class AuthService extends SocialAuthService {
 			warnRejectedEmailLink(this.logger, 'the registration emails')
 		);
 
-		// 8. If the user's email is not verified, send an email verification
-		if (!user.emailVerifiedAt) {
+		// 8. If the owner of the email has not confirmed it, send an email verification
+		if (!holdsProvenAddress(user)) {
 			this.emailConfirmationService.sendEmailVerification(user, integration);
 		}
 
@@ -2155,6 +2213,16 @@ export class AuthService extends SocialAuthService {
 				if (permissions.length === 0) {
 					return false;
 				}
+			}
+
+			// What a contributor (`AUTHORIZATION_STATE_CONTRIBUTORS`) added or left out is not in the role's rows
+			const contribution = RequestContext.currentUser()?.permissionContribution;
+			if (contribution) {
+				const verdict = contributedVerdict(permissions, contribution);
+				if (typeof verdict === 'boolean') {
+					return verdict;
+				}
+				permissions = verdict;
 			}
 
 			// Get the current role ID from the request context
@@ -2833,14 +2901,19 @@ export class AuthService extends SocialAuthService {
 				// Still do NOT log the magic link: only EmailService prints it, in local development or with PRINT_EMAIL_CODES
 				this.logger.debug(`Magic link generated for email: ${email}`);
 
-				// Send the magic code to the user's email
-				await this.emailService.sendMagicLoginCode({
-					email,
-					magicCode,
-					magicLink,
-					locale,
-					integration
-				});
+				// Sent without waiting, as the password reset is: an address with an account must not answer later than
+				// one without.
+				this.emailService
+					.sendMagicLoginCode({
+						email,
+						magicCode,
+						magicLink,
+						locale,
+						integration
+					})
+					.catch((error) => {
+						this.logger.error(`Error while sending workspace magic login code: ${error?.message}`);
+					});
 			}
 		} catch (error) {
 			this.logger.error(`Error while sending workspace magic login code: ${error?.message}`);
@@ -2910,7 +2983,8 @@ export class AuthService extends SocialAuthService {
 				users,
 				code,
 				email,
-				includeTeams
+				includeTeams,
+				holdsAddress: true
 			});
 
 			// Return the response if there are matching workspaces
@@ -2973,6 +3047,7 @@ export class AuthService extends SocialAuthService {
 			const payload = this.verifyToken(token);
 
 			const { userId, tenantId } = payload;
+			const holdsAddress = payload.holdsAddress === true;
 
 			// A tenant-less user (not onboarded yet) legitimately carries `tenantId: null`, which the
 			// lookup below turns into `IS NULL`. Anything else must be a real id: an absent value
@@ -2990,6 +3065,10 @@ export class AuthService extends SocialAuthService {
 			// The signed JWT is the proof of auth — verify identity and account status only.
 			const { user, employee } = await this.findSigninAccount(userId, payload.email, tenantId);
 
+			if (!isIssuedForCurrentPassword(payload.passwordFingerprint, user)) {
+				throw new UnauthorizedException();
+			}
+
 			// Two-factor authentication on: the first factor is proven (this token), and the session waits for a code
 			// (`POST /auth/two-factor/verify`), which issues it here with the same organization and team.
 			if (await this.asksForTwoFactorCode(user.id)) {
@@ -2998,10 +3077,14 @@ export class AuthService extends SocialAuthService {
 					email: user.email,
 					tenantId: user.tenantId ?? null,
 					lastOrganizationId,
-					lastTeamId
+					lastTeamId,
+					holdsAddress
 				});
 			}
 
+			if (holdsAddress) {
+				proveAddressForSession(user);
+			}
 			return await this.issueWorkspaceSession(user, employee, { lastOrganizationId, lastTeamId });
 		} catch (error) {
 			if (error instanceof TwoFactorRequiredException) {
@@ -3032,6 +3115,9 @@ export class AuthService extends SocialAuthService {
 
 		try {
 			const { user, employee } = await this.findSigninAccount(claims.userId, claims.email, claims.tenantId);
+			if (claims.holdsAddress) {
+				proveAddressForSession(user);
+			}
 			return await this.issueWorkspaceSession(user, employee, {
 				lastOrganizationId: claims.lastOrganizationId,
 				lastTeamId: claims.lastTeamId
@@ -3135,6 +3221,7 @@ export class AuthService extends SocialAuthService {
 		// stale value, which a second, unconditional write here would undo when another request switched the
 		// user's organization in the meantime.
 		const organizationToStore = requested || !storedOrganizationId ? organizationId : undefined;
+		const teamToStore = await this.teamOfTenant(lastTeamId, user.tenantId);
 
 		// Generate access and refresh tokens concurrently
 		const [accessToken, refreshToken] = await Promise.all([
@@ -3149,7 +3236,7 @@ export class AuthService extends SocialAuthService {
 
 			// Persist the resolved organization/team preference so the DB stays
 			// in sync with whatever value was embedded in the tokens above.
-			this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, lastTeamId)
+			this.userService.setLastOrganizationAndTeam(user.id, organizationToStore, teamToStore)
 		]);
 
 		const twoFactorSetupRequired = await this.isTwoFactorSetupRequired(user, organizationId);
@@ -3163,6 +3250,26 @@ export class AuthService extends SocialAuthService {
 			refresh_token: refreshToken,
 			...(twoFactorSetupRequired && { twoFactorSetupRequired })
 		};
+	}
+
+	/**
+	 * The team a sign-in asks to open next, when the user's tenant may link it. A team of another tenant is left out and
+	 * the sign-in goes on, as it does for an organization the user is not a member of.
+	 *
+	 * @param teamId The team the sign-in names.
+	 * @param tenantId The user's tenant.
+	 */
+	private async teamOfTenant(teamId: ID | undefined, tenantId: ID | null): Promise<ID | undefined> {
+		if (!teamId || !tenantId) {
+			return undefined;
+		}
+		const { manager, metadata } = this.typeOrmUserRepository;
+		try {
+			await assertGraphNotForeign(manager, metadata, [{ lastTeamId: teamId }], tenantId);
+			return teamId;
+		} catch {
+			return undefined;
+		}
 	}
 
 	/**
@@ -3227,9 +3334,9 @@ export class AuthService extends SocialAuthService {
 	 * @param token - The JWT token to verify.
 	 * @returns The token payload or throws an error.
 	 */
-	private verifyToken(token: string): JwtPayload & { userId: string; email: string; tenantId?: string | null } {
+	private verifyToken(token: string): JwtPayload & IWorkspaceSigninClaims {
 		try {
-			return verifyPurposeToken<{ userId: string; email: string; tenantId?: string | null }>(
+			return verifyPurposeToken<IWorkspaceSigninClaims>(
 				token,
 				TokenPurposeEnum.WORKSPACE_SIGNIN,
 				{ requiredClaims: ['userId', 'email'] }
@@ -3409,19 +3516,23 @@ export class AuthService extends SocialAuthService {
 		users,
 		email,
 		code,
-		includeTeams
+		includeTeams,
+		holdsAddress
 	}: {
 		users: IUser[];
 		email: string;
 		code: string;
 		includeTeams: boolean;
+		holdsAddress: boolean;
 	}): Promise<IUserSigninWorkspaceResponse> {
 		// The accounts whose sign-in will ask for a two-factor code, read once for the whole list
 		const askingForCode = await this.usersAskingForTwoFactorCode(users.map((user: IUser) => user.id));
 
 		// Build all workspace responses concurrently — each user is independent
 		const workspaces = await Promise.all(
-			users.map((user: IUser) => this.createWorkspace(user, code, includeTeams, askingForCode.has(user.id)))
+			users.map((user: IUser) =>
+				this.createWorkspace(user, code, includeTeams, askingForCode.has(user.id), holdsAddress)
+			)
 		);
 
 		return {
@@ -3439,20 +3550,22 @@ export class AuthService extends SocialAuthService {
 	 * @param code The code used for generating the user token.
 	 * @param includeTeams Flag indicating whether to include team information in the response.
 	 * @param asksForCode Whether signing in to this workspace asks for a two-factor code (said only when it does).
+	 * @param holdsAddress Whether the person proved they hold the address, which the session then carries.
 	 * @returns A promise that resolves to the workspace response object of type IWorkspaceResponse.
 	 */
 	private async createWorkspace(
 		user: IUser,
 		code: string,
 		includeTeams: boolean,
-		asksForCode = false
+		asksForCode = false,
+		holdsAddress = false
 	): Promise<IWorkspaceResponse> {
 		const tenantId = user.tenant ? user.tenantId : null;
 		const employeeId = await this.employeeService.findEmployeeIdByUserId(user.id);
 
 		const workspace: IWorkspaceResponse = {
 			user: this.createUserObject(user),
-			token: this.generateToken(user, code)
+			token: this.generateToken(user, code, holdsAddress)
 		};
 		if (asksForCode) {
 			workspace.twoFactorRequired = true;
@@ -3508,19 +3621,21 @@ export class AuthService extends SocialAuthService {
 	 * any user's of their tenant). The new address is stored unconfirmed — `emailVerifiedAt` is cleared
 	 * with it (UserService.moveToUnconfirmedAddress) — so without this check anyone could type another
 	 * person's address into a profile they control and be handed that person's accounts, in every tenant,
-	 * with their tokens. A confirmation is only recorded for an address its owner received mail at: the
-	 * confirmation link or code, or an accepted invitation.
+	 * with their tokens. A confirmation only counts for an address its owner received mail at: the
+	 * confirmation link or code, or a password reset by e-mail. An accepted invitation confirms the address
+	 * in its own workspace only, since whoever sent it can open its link too.
 	 *
 	 * A magic sign-in code does not record one. It unlocks EVERY account that holds the address, including
 	 * one someone else created with it in a tenant they run (and holds the password of): counting the
 	 * owner's next sign-in as a confirmation of all of them would hand that account the owner's workspaces.
-	 * An unconfirmed caller still reaches them all by signing in with a code, which lists every workspace.
+	 * An unconfirmed caller still reaches them all by signing in with a code, which lists every workspace; the
+	 * session it opens carries that proof, for itself only (see session-address-proof.ts).
 	 *
 	 * @param user - The authenticated caller, as loaded for this request.
-	 * @returns Whether the caller's address is confirmed.
+	 * @returns Whether the caller's address is confirmed, or their session was opened by someone who proved it.
 	 */
 	private sharesProvenAddress(user: IUser): boolean {
-		return holdsProvenAddress(user);
+		return holdsProvenAddress(user) || sessionProvesAddress(user);
 	}
 
 	/**
@@ -3583,7 +3698,8 @@ export class AuthService extends SocialAuthService {
 				users: users.map((user) => this.serialize(user)),
 				code: '', // Empty code - not needed for authenticated workspace retrieval
 				email,
-				includeTeams
+				includeTeams,
+				holdsAddress: this.sharesProvenAddress(currentUser)
 			});
 
 			return response;
@@ -3677,6 +3793,8 @@ export class AuthService extends SocialAuthService {
 					throw new Error(`Method not implemented for ORM type: ${this.ormType}`);
 			}
 
+			const holdsAddress = this.sharesProvenAddress(currentUser);
+
 			// The account of the other workspace has two-factor authentication on: its session waits for its code, as a
 			// sign-in into it would (`POST /auth/two-factor/verify` issues it).
 			if (await this.asksForTwoFactorCode(user.id)) {
@@ -3684,8 +3802,14 @@ export class AuthService extends SocialAuthService {
 					userId: user.id,
 					email: user.email,
 					tenantId: user.tenantId ?? null,
-					lastOrganizationId: employee?.organizationId
+					lastOrganizationId: employee?.organizationId,
+					holdsAddress
 				});
+			}
+
+			// The new session keeps the proof, so the person can switch back
+			if (holdsAddress) {
+				proveAddressForSession(user);
 			}
 
 			// Determine organization context for tokens. The stored organization counts only while the user is
@@ -3788,7 +3912,8 @@ export class AuthService extends SocialAuthService {
 		if (!caller?.email) {
 			throw new UnauthorizedException();
 		}
-		if (!this.sharesProvenAddress(caller)) {
+		// The new account is recorded as confirmed for good, so the caller's own must be: a session's proof is not enough
+		if (!holdsProvenAddress(caller)) {
 			throw new ForbiddenException(WORKSPACE_ADDRESS_UNPROVEN_MESSAGE);
 		}
 		await this.assertWorkspaceEntitlement(caller.email);

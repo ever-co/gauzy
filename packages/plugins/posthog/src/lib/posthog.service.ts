@@ -1,9 +1,16 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { PostHog } from 'posthog-node';
+import { PostHog, PostHogOptions } from 'posthog-node';
 import { DEFAULT_POSTHOG_HOST } from '@gauzy/common';
 import { RequestContext } from '@gauzy/core';
 import { PosthogModuleOptions } from './posthog.interfaces';
 import { POSTHOG_MODULE_OPTIONS } from './posthog.constants';
+import { allowsPrivatePosthogHosts, fetchFromTenantHost, refusalForPosthogUrl } from './tenant-host-fetch';
+
+/** The configuration of a request, and which part of it comes from the tenant rather than from the installation. */
+interface RequestPosthogConfig extends PosthogModuleOptions {
+	hasTenantHost: boolean;
+	hasTenantKey: boolean;
+}
 
 /**
  * Service that provides an interface to the PostHog analytics platform.
@@ -16,8 +23,8 @@ export class PosthogService implements OnModuleDestroy {
 	private readonly logger = new Logger(PosthogService.name);
 	/** Default client initialized from startup options (env vars) */
 	private defaultClient: PostHog | null = null;
-	/** Cache of tenant-specific clients, keyed by apiKey */
-	private clientCache: Map<string, PostHog> = new Map();
+	/** Cache of tenant-specific clients, keyed by configuration; null when the tenant's host may not be used */
+	private clientCache: Map<string, PostHog | null> = new Map();
 	private static instance: PosthogService;
 
 	/**
@@ -73,35 +80,75 @@ export class PosthogService implements OnModuleDestroy {
 
 	/**
 	 * Creates a PostHog client with the given options.
+	 *
+	 * @param options - The client's configuration.
+	 * @param fetch - How the client sends its requests; the runtime's own `fetch` when absent.
 	 */
-	private createClient(options: PosthogModuleOptions): PostHog {
+	private createClient(options: PosthogModuleOptions, fetch?: PostHogOptions['fetch']): PostHog {
 		return new PostHog(options.apiKey, {
 			host: options.apiHost || DEFAULT_POSTHOG_HOST,
 			enableExceptionAutocapture: options.enableErrorTracking,
 			flushAt: options.flushAt || 20,
 			flushInterval: options.flushInterval || 10000,
-			personalApiKey: options.personalApiKey
+			personalApiKey: options.personalApiKey,
+			fetch
 		});
+	}
+
+	/**
+	 * Creates the client of a request whose configuration differs from the startup one, or null when the tenant's host
+	 * may not be used.
+	 *
+	 * Exception autocapture listens to the whole process, so a client that reports to a tenant's own project never has
+	 * it: it would receive the uncaught errors of every other tenant. The errors of the tenant's own requests still
+	 * reach it through `captureException`. The personal API key is the installation's and is not sent to a tenant's host.
+	 */
+	private createRequestClient(config: RequestPosthogConfig): PostHog | null {
+		const isTenantClient = config.hasTenantHost || config.hasTenantKey;
+		if (!isTenantClient) {
+			return this.createClient(config);
+		}
+
+		const tenantOptions: PosthogModuleOptions = {
+			...config,
+			enableErrorTracking: false,
+			personalApiKey: undefined
+		};
+		if (!config.hasTenantHost || allowsPrivatePosthogHosts()) {
+			return this.createClient(tenantOptions);
+		}
+
+		const refusal = refusalForPosthogUrl(config.apiHost);
+		if (refusal) {
+			this.logger.warn(`The PostHog host of a tenant is not used: ${refusal}`);
+			return null;
+		}
+		return this.createClient(tenantOptions, fetchFromTenantHost);
 	}
 
 	/**
 	 * Gets the current PostHog configuration by merging default options with resolved settings.
 	 */
-	private getCurrentConfig(): PosthogModuleOptions {
-		let config: PosthogModuleOptions = { ...this.options };
+	private getCurrentConfig(): RequestPosthogConfig {
+		let config: RequestPosthogConfig = { ...this.options, hasTenantHost: false, hasTenantKey: false };
 
 		try {
 			const request = RequestContext.currentRequest();
 
 			if (request) {
 				const settings = request['resolvedSettings'];
+				const tenantSettings = request['tenantSettings'];
 
 				if (settings) {
 					if (settings.posthogKey) {
-						config = { ...config, apiKey: settings.posthogKey };
+						const hasTenantKey =
+							!!tenantSettings?.posthogKey && settings.posthogKey !== this.options.apiKey;
+						config = { ...config, apiKey: settings.posthogKey, hasTenantKey };
 					}
 					if (settings.posthogHost) {
-						config = { ...config, apiHost: settings.posthogHost };
+						const hasTenantHost =
+							!!tenantSettings?.posthogHost && settings.posthogHost !== this.options.apiHost;
+						config = { ...config, apiHost: settings.posthogHost, hasTenantHost };
 					}
 					if (settings.posthogEnabled !== undefined) {
 						const enabled = settings.posthogEnabled === 'true' || settings.posthogEnabled === true;
@@ -152,12 +199,15 @@ export class PosthogService implements OnModuleDestroy {
 			return this.defaultClient;
 		}
 
-		if (this.clientCache.has(cacheKey)) {
-			return this.clientCache.get(cacheKey)!;
+		// A tenant may name the same host and project as the global settings: its client is still its own
+		const clientKey = `${cacheKey}:${config.hasTenantHost}:${config.hasTenantKey}`;
+		const cached = this.clientCache.get(clientKey);
+		if (cached !== undefined) {
+			return cached;
 		}
 
-		const client = this.createClient(config);
-		this.clientCache.set(cacheKey, client);
+		const client = this.createRequestClient(config);
+		this.clientCache.set(clientKey, client);
 
 		return client;
 	}
@@ -222,7 +272,7 @@ export class PosthogService implements OnModuleDestroy {
 
 		// Shutdown all cached tenant clients
 		for (const client of this.clientCache.values()) {
-			await client.shutdown();
+			await client?.shutdown();
 		}
 		this.clientCache.clear();
 

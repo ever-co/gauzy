@@ -17,6 +17,9 @@ import { DEFAULT_KEY_PREFIX_LENGTH, LicenceKeyFormat } from '../entitlement.enum
  *    for a recoverable key, and even then the row is marked secret so no serializer carries it.
  */
 
+/** The members under which an answer carries a key in clear. The record a retry is answered from keeps them sealed. */
+export const LICENCE_KEY_ANSWER_FIELDS: readonly string[] = ['plaintext', 'plaintextKey'];
+
 /** The encryption algorithm, matching the platform's own at-rest encryption. */
 export const KEY_ENCRYPTION_ALGORITHM = 'aes-256-gcm';
 

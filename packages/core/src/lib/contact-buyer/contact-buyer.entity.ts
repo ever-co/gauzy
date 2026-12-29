@@ -1,6 +1,17 @@
 import { JoinColumn, RelationId } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDate, IsEnum, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import {
+	IsBoolean,
+	IsDate,
+	IsEnum,
+	IsNumber,
+	IsOptional,
+	IsString,
+	IsUUID,
+	Max,
+	MaxLength,
+	Min
+} from 'class-validator';
 import {
 	ContactBuyerRole,
 	ID,
@@ -45,6 +56,7 @@ import { MikroOrmContactBuyerRepository } from './repository/mikro-orm-contact-b
 })
 @ColumnIndex('IDX_contact_buyer_buyer', ['buyerCustomerId'], { where: '"deletedAt" IS NULL' })
 @ColumnIndex('IDX_contact_buyer_company', ['companyCustomerId', 'isActive'], { where: '"deletedAt" IS NULL' })
+@ColumnIndex('IDX_contact_buyer_company_primary', ['companyCustomerId', 'isPrimary'])
 @MultiORMEntity('contact_buyer', { mikroOrmRepository: () => MikroOrmContactBuyerRepository })
 export class ContactBuyer extends TenantOrganizationBaseEntity implements IContactBuyer {
 	/**
@@ -195,6 +207,64 @@ export class ContactBuyer extends TenantOrganizationBaseEntity implements IConta
 	@RelationId((it: ContactBuyer) => it.invitedByUser)
 	@MultiORMColumn({ nullable: true, relationId: true })
 	invitedByUserId?: ID;
+
+	/**
+	 * The job title of the person at the company.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	jobTitle?: string;
+
+	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true })
+	department?: string;
+
+	/**
+	 * The membership of the person this one reports to, in the same company. Released when that membership is
+	 * removed: the person stays a member and reports to nobody.
+	 */
+	@ApiPropertyOptional({ type: () => ContactBuyer })
+	@IsOptional()
+	@MultiORMManyToOne(() => ContactBuyer, {
+		nullable: true,
+		onDelete: 'SET NULL'
+	})
+	@JoinColumn()
+	reportsToBuyer?: IContactBuyer;
+
+	/**
+	 * Id of the membership this one reports to.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@RelationId((it: ContactBuyer) => it.reportsToBuyer)
+	@MultiORMColumn({ nullable: true, relationId: true })
+	reportsToBuyerId?: ID;
+
+	/**
+	 * Whether this is the first person to contact at the company.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isPrimary?: boolean;
+
+	/**
+	 * When the person left the company. The row stays as history.
+	 */
+	@ApiPropertyOptional({ type: () => Date })
+	@IsOptional()
+	@IsDate()
+	@MultiORMColumn({ nullable: true })
+	endedAt?: Date;
 
 	/** Tenant-defined extras. */
 	@ApiPropertyOptional({ type: () => Object })

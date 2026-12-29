@@ -243,7 +243,7 @@ REDIS_URL=redis://localhost:6379 # Redis connection for sessions
 THROTTLE_ENABLED=true
 THROTTLE_TTL=60000 # 1 minute (milliseconds)
 THROTTLE_LIMIT=100 # requests per minute
-MCP_TRUSTED_PROXIES=192.168.1.1,10.0.0.1
+MCP_TRUSTED_PROXIES=192.168.1.1,10.0.0.1 # or how many proxies are in front, e.g. 2; one when it is not set
 
 # Required Gauzy API settings
 API_BASE_URL=https://apidemo.gauzy.co

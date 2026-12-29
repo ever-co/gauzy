@@ -24,6 +24,7 @@ import { Seller } from '../seller/seller.entity';
 import { TypeOrmSellerRepository } from '../seller/repository/type-orm-seller.repository';
 import { ISellerScope, assertSellerScope } from '../seller-scope/seller-scope';
 import { MarketplaceCrudService } from '../marketplace-crud.service';
+import { assertReferencesNotForeign } from '../marketplace.references';
 
 /** The members of an offering only its state moves write (review R4-19). */
 const OFFERING_LIFECYCLE_MEMBERS = ['status', 'approvedAt', 'approvedByUserId'] as const;
@@ -149,6 +150,7 @@ export class SellerOfferingService extends MarketplaceCrudService<SellerOffering
 		const seller = await this.requireSeller(input.sellerId);
 		const window = this.assertWindow(input.availableFrom, input.availableTo);
 		this.assertPrice(input.priceAmount, input.priceCurrency);
+		await assertReferencesNotForeign(this.typeOrmSellerOfferingRepository, input);
 
 		const offering = this.typeOrmSellerOfferingRepository.create({
 			...input,
@@ -271,6 +273,8 @@ export class SellerOfferingService extends MarketplaceCrudService<SellerOffering
 			delete values[field];
 		}
 
+		await assertReferencesNotForeign(this.typeOrmSellerOfferingRepository, values);
+
 		Object.assign(offering, values);
 
 		const saved = await this.repository(manager).save(offering);
@@ -319,6 +323,7 @@ export class SellerOfferingService extends MarketplaceCrudService<SellerOffering
 		const seller = await this.requireSeller(offering.sellerId, manager);
 
 		if (channelIds?.length) {
+			await assertReferencesNotForeign(this.typeOrmSellerOfferingRepository, { channelIds });
 			offering.channelIds = channelIds;
 		}
 
@@ -395,6 +400,11 @@ export class SellerOfferingService extends MarketplaceCrudService<SellerOffering
 		scope?: ISellerScope
 	): Promise<SellerOffering> {
 		const offering = await this.getOffering(id, scope);
+
+		await assertReferencesNotForeign(this.typeOrmSellerOfferingRepository, {
+			channelIds: sets.channelIds,
+			regionIds: sets.regionIds
+		});
 
 		if (sets.channelIds !== undefined) {
 			offering.channelIds = sets.channelIds;

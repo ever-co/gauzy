@@ -28,7 +28,7 @@ import {
 import { Employee } from '@gauzy/core';
 import { directKeyOf } from '../chat-direct-key';
 import { ChatPublishedPresence, chatPresenceOf, REALTIME_PRESENCE_ENTITY, REALTIME_PUBLISHED_PRESENCE_KEY } from '../chat-presence';
-import { CHAT_MAX_STATES, CHAT_PEOPLE_MAX } from '../chat.constants';
+import { CHAT_BROWSE_MAX, CHAT_MAX_STATES, CHAT_PEOPLE_MAX } from '../chat.constants';
 import { ChatCategory } from '../entities/chat-category.entity';
 import { ChatConversation } from '../entities/chat-conversation.entity';
 import { ChatMember } from '../entities/chat-member.entity';
@@ -268,7 +268,8 @@ export class ChatConversationService {
 				archivedAt: IsNull(),
 				...(mine.length ? { id: Not(In(mine.map((member) => member.conversationId))) } : {})
 			},
-			order: { name: 'ASC' }
+			order: { name: 'ASC' },
+			take: CHAT_BROWSE_MAX
 		});
 		const counts = await this.memberCounts(
 			caller.tenantId,

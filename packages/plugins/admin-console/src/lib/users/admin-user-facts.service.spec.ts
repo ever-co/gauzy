@@ -11,7 +11,7 @@ jest.mock('@gauzy/core', () => ({
 
 import { EmployeeKindEnum, ID, InviteStatusEnum, IUserSignInFacts, UserTypeEnum } from '@gauzy/contracts';
 import { AdminConsoleFeatures } from '../admin-console.features';
-import { AdminUserFactsReader } from './admin-user-facts.reader';
+import { AdminUserFactsReader, FACTS_READ_CHUNK_SIZE } from './admin-user-facts.reader';
 import { AdminUserFactsService } from './admin-user-facts.service';
 import { IAdminAcceptedInvite, IAdminFactsUser, IAdminUserFactsReader } from './admin-user-facts.types';
 
@@ -180,6 +180,32 @@ describe('AdminUserFactsReader', () => {
 		expect(options.where.kind).toBe(EmployeeKindEnum.AGENT);
 		expect(options.select).toBeUndefined();
 		expect(agents).toEqual([ROBOT]);
+	});
+
+	it('reads 1,200 ids in three reads of each table and joins what they answer', async () => {
+		const { reader, userService, employeeService, inviteService } = readerOver();
+		const ids = Array.from({ length: 1200 }, (_, index) => `user-${index}`);
+		const [first, second, third] = [ids.slice(0, 500), ids.slice(500, 1000), ids.slice(1000)];
+		userService.find.mockImplementation((async ({ where }: IFindOptions) =>
+			(inValuesOf(where.id) as ID[]).map((id) => ({ id }))) as never);
+		employeeService.find.mockImplementation((async ({ where }: IFindOptions) =>
+			(inValuesOf(where.userId) as ID[]).map((userId) => ({ userId }))) as never);
+		inviteService.findAcceptedInvitationsInReach.mockImplementation((async (userIds: ID[]) =>
+			userIds.map((userId) => ({ id: `invite-of-${userId}`, userId }))) as never);
+
+		const users = await reader.usersByIds(ids);
+		const agents = await reader.agentUserIds(ids);
+		const invites = await reader.acceptedInvites(ids);
+
+		const readsOf = (find: jest.Mock, field: string) =>
+			(find.mock.calls as Array<[IFindOptions]>).map(([{ where }]) => inValuesOf(where[field]));
+		expect(FACTS_READ_CHUNK_SIZE).toBe(500);
+		expect(readsOf(userService.find, 'id')).toEqual([first, second, third]);
+		expect(readsOf(employeeService.find, 'userId')).toEqual([first, second, third]);
+		expect(inviteService.findAcceptedInvitationsInReach.mock.calls).toEqual([[first], [second], [third]]);
+		expect(users.map((user) => user.id)).toEqual(ids);
+		expect(agents).toEqual(ids);
+		expect(invites.map((invite) => invite.userId)).toEqual(ids);
 	});
 
 	it('reads the accepted invitations the invitation list shows the caller, never the unscoped table', async () => {

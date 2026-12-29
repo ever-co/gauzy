@@ -25,6 +25,23 @@ export function isPassedThrough(data: unknown): boolean {
 	);
 }
 
+/**
+ * A handler's result as its caller receives it: class-transformer's `instanceToPlain`, then the credential columns of
+ * any user that reached it WITHOUT its prototype (object spread, MikroORM `toJSON()`), where `@Exclude` cannot apply
+ * (GHSA-hh83-hq74-gh9f). Only the pay rate route answers a pay rate; every other response loses it (see
+ * employee-pay-rate-scrub.ts).
+ *
+ * @param ctx The execution context of the request.
+ * @param data What the handler answered.
+ * @returns The answer, without the columns it leaves out.
+ */
+export function serializeAnswer(ctx: ExecutionContext, data: unknown): unknown {
+	if (isPassedThrough(data)) {
+		return data;
+	}
+	return scrubUserCredentials(instanceToPlain(data), { keepPayRate: respondsWithPayRate(ctx) });
+}
+
 @Injectable()
 export class TransformInterceptor implements NestInterceptor {
 	/**
@@ -36,13 +53,8 @@ export class TransformInterceptor implements NestInterceptor {
 	 * @returns An observable that represents the intercepted response.
 	 */
 	intercept(ctx: ExecutionContext, next: CallHandler): Observable<any> {
-		// Only the pay rate route answers a pay rate; every other response loses it (see employee-pay-rate-scrub.ts)
-		const keepPayRate = respondsWithPayRate(ctx);
 		return next.handle().pipe(
-			// Transform the data using class-transformer's instanceToPlain, then strip credential columns
-			// from any user that reached it WITHOUT its prototype (object spread, MikroORM `toJSON()`),
-			// where `@Exclude` cannot apply (GHSA-hh83-hq74-gh9f)
-			map((data) => (isPassedThrough(data) ? data : scrubUserCredentials(instanceToPlain(data), { keepPayRate }))),
+			map((data) => serializeAnswer(ctx, data)),
 			// Catch and handle errors
 			// One rule for every error that escapes a controller — see `toSafeHttpException`:
 			// BadRequest bodies intact, other HTTP exceptions keep their STRUCTURED body minus

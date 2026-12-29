@@ -186,6 +186,14 @@ export const ENV_GAUZY_DOCS_IMPORT_MAX_UNCOMPRESSED_BYTES = 'GAUZY_DOCS_IMPORT_M
 export const ENV_GAUZY_DOCS_PDF_EXPORT_ENABLED = 'GAUZY_DOCS_PDF_EXPORT_ENABLED';
 /** The most pages one subtree PDF export takes. */
 export const ENV_GAUZY_DOCS_PDF_MAX_PAGES = 'GAUZY_DOCS_PDF_MAX_PAGES';
+/** Exactly `true` opens the public links of the drive to people without an account. Off by default. */
+export const ENV_GAUZY_DRIVE_PUBLIC_LINKS_ENABLED = 'GAUZY_DRIVE_PUBLIC_LINKS_ENABLED';
+/** Exactly `true` opens the network drive (WebDAV) endpoint. Off by default. */
+export const ENV_GAUZY_DRIVE_WEBDAV_ENABLED = 'GAUZY_DRIVE_WEBDAV_ENABLED';
+/** The largest file a resumable upload accepts, in bytes. */
+export const ENV_GAUZY_DRIVE_MAX_FILE_SIZE = 'GAUZY_DRIVE_MAX_FILE_SIZE';
+/** The size of each part of a resumable upload but the last, in bytes. */
+export const ENV_GAUZY_DRIVE_UPLOAD_PART_BYTES = 'GAUZY_DRIVE_UPLOAD_PART_BYTES';
 
 /**
  * Defaults for the environment variables above.
@@ -196,6 +204,8 @@ export const DEFAULT_DOCS_IMPORT_MAX_ZIP_BYTES = 104857600; // 100 MiB
 export const DEFAULT_DOCS_IMPORT_MAX_ENTRIES = 5000;
 export const DEFAULT_DOCS_IMPORT_MAX_UNCOMPRESSED_BYTES = 1073741824; // 1 GiB
 export const DEFAULT_DOCS_PDF_MAX_PAGES = 200;
+export const DEFAULT_DRIVE_MAX_FILE_SIZE = 5368709120; // 5 GiB
+export const DEFAULT_DRIVE_UPLOAD_PART_BYTES = 8388608; // 8 MiB
 export const DEFAULT_DOCS_EMBEDDING_MODEL = 'text-embedding-3-small';
 export const DEFAULT_DOCS_VERSION_DEBOUNCE_MINUTES = 10;
 export const DEFAULT_DOCS_QUEUE_CONCURRENCY = 2;
@@ -315,6 +325,7 @@ export const DOCS_FEATURE_DISABLED_PARK_DELAY_MS = 900_000; // 15 minutes
 export const DOCS_RECOVERY_STARTUP_DELAY_MS = 15_000; // settle delay after boot
 export const DOCS_RECOVERY_UPLOADED_STALE_MINUTES = 5; // UPLOADED older than this with no job → re-enqueue
 export const DOCS_RECOVERY_FAILED_AFTER_HOURS = 24; // PROCESSING stuck longer than this → FAILED
+export const DOCS_RECOVERY_MAX_RUNS = 5; // PROCESSING restarted this often without an end → FAILED
 
 /**
  * Namespace prefix for the org-defaults settings persisted as `tenant_setting` rows

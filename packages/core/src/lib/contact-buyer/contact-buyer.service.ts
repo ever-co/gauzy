@@ -91,6 +91,7 @@ export class ContactBuyerService extends TenantAwareCrudService<ContactBuyer> {
 	 * `CONTACT_BUYER_EXISTS` when the pair already has a live membership,
 	 * `CONTACT_BUYER_COMPANY_EXISTS` when the buyer already belongs to another live account, and
 	 * `CONTACT_BUYER_TERMS_INVALID` for a role, limit or period day the account cannot hold.
+	 * @throws NotFoundException `CONTACT_NOT_FOUND` when the account or the buyer is not in the caller's scope.
 	 */
 	async addBuyer(input: IContactBuyerCreateInput): Promise<IContactBuyer> {
 		const companyCustomerId = input?.companyCustomerId;
@@ -109,6 +110,11 @@ export class ContactBuyerService extends TenantAwareCrudService<ContactBuyer> {
 		}
 
 		this.assertTerms(input);
+		// The membership is written through the transaction's manager, past the check the base service's writes make
+		await this.assertNestedGraphNotForeign(
+			[{ invitedByUserId: input.invitedByUserId }],
+			RequestContext.currentTenantId()
+		);
 
 		const role = input.role ?? ContactBuyerRole.PURCHASER;
 
@@ -116,6 +122,7 @@ export class ContactBuyerService extends TenantAwareCrudService<ContactBuyer> {
 			const company = await this.lockParty(manager, companyCustomerId);
 
 			await this.assertCompanyAccount(company, companyCustomerId);
+			await this.assertBuyerInScope(manager, buyerCustomerId);
 			await this.assertNoMembership(manager, companyCustomerId, buyerCustomerId);
 			await this.assertBuyerIsUnattached(manager, buyerCustomerId);
 
@@ -447,6 +454,25 @@ export class ContactBuyerService extends TenantAwareCrudService<ContactBuyer> {
 					)}' is not one.`
 				);
 			}
+		}
+	}
+
+	/**
+	 * Refuses a buyer who is not a contact of the caller's organization, as the account itself is refused.
+	 *
+	 * @param manager The transaction manager.
+	 * @param buyerCustomerId The buyer.
+	 * @throws NotFoundException `CONTACT_NOT_FOUND`.
+	 */
+	private async assertBuyerInScope(manager: EntityManager, buyerCustomerId: ID): Promise<void> {
+		const buyer = await manager.findOne(OrganizationContact, {
+			where: { id: buyerCustomerId, ...this.scope }
+		} as never);
+
+		if (!buyer) {
+			throw new NotFoundException(
+				`${ApiErrorCode.CONTACT_NOT_FOUND}: contact '${buyerCustomerId}' could not be found.`
+			);
 		}
 	}
 

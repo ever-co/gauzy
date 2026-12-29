@@ -12,6 +12,7 @@ import { JwtPayload } from 'jsonwebtoken';
 import { environment as env } from '@gauzy/config';
 import { IAuthenticatedUser } from '../../core/context/types';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from '../../core/errors/database-unavailable';
+import { credentialOfAccessToken } from '../access-token-credential';
 import { AuthService } from '../auth.service';
 import {
 	isOAuthAppTokenScopeEnforcementEnabled,
@@ -71,7 +72,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 	 * @param {JwtPayload} payload - The JWT payload to validate.
 	 * @returns {Promise<IAuthenticatedUser>} The authenticated user.
 	 * @throws {UnauthorizedException} When the token does not authenticate a user.
-	 * @throws {ServiceUnavailableException} When the database could not be reached to judge the token.
+	 * @throws {ServiceUnavailableException} When the database, or a contributor to what the user holds, could not be
+	 * reached to judge the token.
 	 */
 	async validate(payload: JwtPayload): Promise<IAuthenticatedUser> {
 		let outcome: IAuthenticatedUser | UnauthorizedException;
@@ -84,6 +86,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 			// re-authenticate, multiplying the load that caused the outage; a 503 is retried with the same token.
 			if (isDatabaseUnavailableError(error)) {
 				throw new ServiceUnavailableException(DATABASE_UNAVAILABLE_MESSAGE, { cause: error });
+			}
+			// A contributor that says it cannot answer now has not judged the token either.
+			if (this._roleAuthorizationService.hasContributors && error instanceof ServiceUnavailableException) {
+				throw error;
 			}
 			// Logged above and kept as the cause; never sent: it can name database, DNS or TLS internals (CWE-209).
 			throw new UnauthorizedException('unauthorized', { cause: error });
@@ -131,13 +137,23 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 			return new UnauthorizedException('unauthorized');
 		}
 
+		// Revoking a third-party app ends the tokens it already holds, not only the next ones
+		const appClientId = readOAuthAppTokenGrant(payload)?.clientId;
+		if (appClientId && !(await this._authService.isOAuthAppActive(appClientId))) {
+			return new UnauthorizedException('unauthorized');
+		}
+
 		// The rest reads the database. A context validated moments ago for the same claims is reused, and
 		// concurrent requests with the same claims share one lookup (JWT_AUTHENTICATED_USER_TTL_MS; 0 judges every
 		// request afresh). Only a context that authenticated is reused: a refusal is never remembered.
-		const outcome = await this.authenticatedUsers.resolve(
-			{ id, thirdPartyId, employeeId, organizationId, tenantId },
-			() => this.loadAuthenticatedUser(payload)
-		);
+		//
+		// With a contributor bound (`AUTHORIZATION_STATE_CONTRIBUTORS`) nothing is reused: what the user holds may then
+		// depend on the credential, which the claims do not name, and a changed grant applies at the next request.
+		const outcome = this._roleAuthorizationService.hasContributors
+			? await this.loadAuthenticatedUser(payload)
+			: await this.authenticatedUsers.resolve({ id, thirdPartyId, employeeId, organizationId, tenantId }, () =>
+					this.loadAuthenticatedUser(payload)
+				);
 
 		// Applied to this request's own user, after the shared context is resolved: the cache is keyed by the claims
 		// above, which an OAuth-app or embed token and a first-party token of the same user can share, so the context
@@ -328,7 +344,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 		// `role` / `permissions` claims frozen into the token, so a demotion also takes effect on the
 		// next request that is judged. If the role cannot be resolved the user gets none — authorization
 		// fails closed.
-		await this._roleAuthorizationService.attachAuthorizationState(user);
+		await this._roleAuthorizationService.attachAuthorizationState(user, credentialOfAccessToken(payload));
 
 		// Validate the employee/organization claims and attach them to the user.
 		const contextError = await this.attachEmployeeAndOrganizationContext(user, {

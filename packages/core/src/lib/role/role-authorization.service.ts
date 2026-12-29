@@ -1,10 +1,16 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cache } from 'cache-manager';
 import { Utils, wrap } from '@mikro-orm/core';
-import { ID, IRole, PermissionsEnum } from '@gauzy/contracts';
+import { IAuthorizationStateContributor, ICredentialRef, ID, IRole, PermissionsEnum } from '@gauzy/contracts';
 import { IAuthenticatedUser } from '../core/context/types';
+import { boundImplementations } from '../core/multi-port';
 import { getORMType, MultiORM, MultiORMEnum, parseTypeORMFindToMikroOrm } from '../core/utils';
+import {
+	AUTHORIZATION_STATE_CONTRIBUTORS,
+	AuthorizationStateContributors,
+	contributedAuthorizationState
+} from './authorization-state-contributor';
 import { Role } from './role.entity';
 import { MikroOrmRoleRepository } from './repository/mikro-orm-role.repository';
 import { TypeOrmRoleRepository } from './repository/type-orm-role.repository';
@@ -58,11 +64,25 @@ export class RoleAuthorizationService {
 	 */
 	private readonly loading = new Map<ID, Promise<IRoleAuthorizationState | null>>();
 
+	/** What adds to or narrows a role's permissions, user by user; empty unless a package binds some. */
+	private readonly contributors: readonly IAuthorizationStateContributor[];
+
 	constructor(
 		readonly typeOrmRoleRepository: TypeOrmRoleRepository,
 		readonly mikroOrmRoleRepository: MikroOrmRoleRepository,
-		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache
-	) {}
+		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+		@Optional() @Inject(AUTHORIZATION_STATE_CONTRIBUTORS) contributors?: AuthorizationStateContributors
+	) {
+		this.contributors = boundImplementations(contributors);
+	}
+
+	/**
+	 * Whether what a user holds may differ from what their role grants, because a contributor is bound. It then
+	 * depends on the user and on the credential of the request, so it is asked for every time and kept nowhere.
+	 */
+	get hasContributors(): boolean {
+		return this.contributors.length > 0;
+	}
 
 	/**
 	 * Loads the current name and enabled permissions of a role.
@@ -137,6 +157,26 @@ export class RoleAuthorizationService {
 	}
 
 	/**
+	 * Forgets the cached permission set of roles whose permissions were just edited, so that the edit counts from the
+	 * next request instead of when the cached state expires. A cache outage never fails the edit: the state then expires
+	 * by itself, as before.
+	 *
+	 * @param cacheManager - The cache the states are kept in.
+	 * @param roleIds - The roles whose permissions changed.
+	 */
+	static async forget(cacheManager: Cache | undefined, roleIds: ID[]): Promise<void> {
+		const keys = roleIds.filter(Boolean).map((roleId) => `${RoleAuthorizationService.CACHE_KEY_PREFIX}${roleId}`);
+
+		try {
+			await Promise.all(keys.map((key) => cacheManager?.del(key)));
+		} catch (error) {
+			new Logger(RoleAuthorizationService.name).warn(
+				`Could not forget the role authorization state: ${error?.message}`
+			);
+		}
+	}
+
+	/**
 	 * Pins the database-fresh role and permissions of a user onto the object that is about to become
 	 * `request.user`.
 	 *
@@ -146,13 +186,22 @@ export class RoleAuthorizationService {
 	 * Under MikroORM a user the request's unit of work manages is given the managed role entity instead
 	 * of the lean state (see {@link managedRoleOf}); under TypeORM the lean state is pinned as it always was.
 	 *
+	 * Contributors bound to `AUTHORIZATION_STATE_CONTRIBUTORS` are then asked about this user, and what they answer is
+	 * applied to the pinned permissions. A user whose role does not resolve is not asked about: nothing is granted
+	 * without a role.
+	 *
 	 * @param user The authenticated user.
+	 * @param credential The credential the request came with, for the contributors; absent for a person's own session.
 	 * @returns The same user instance, with `role` and `permissions` set.
 	 */
-	async attachAuthorizationState<T extends IAuthenticatedUser>(user: T): Promise<T> {
+	async attachAuthorizationState<T extends IAuthenticatedUser>(user: T, credential?: ICredentialRef): Promise<T> {
 		if (!user) {
 			return user;
 		}
+
+		// Never inherited: a user object handed in again must not keep what an earlier request contributed.
+		delete user.permissionContribution;
+		delete user.authorizationFlags;
 
 		const state = await this.getAuthorizationState(user.roleId);
 		const role =
@@ -161,6 +210,9 @@ export class RoleAuthorizationService {
 		if (state && role) {
 			user.role = role;
 			user.permissions = state.permissions;
+			if (this.hasContributors) {
+				await this.applyContributions(user, state.permissions, credential);
+			}
 		} else {
 			// Do not leave behind a role the caller brought with them (an eagerly loaded relation, or a
 			// value set earlier in the request): `RequestContext.hasRoles()` reads `user.role`, so a role
@@ -178,6 +230,44 @@ export class RoleAuthorizationService {
 		}
 
 		return user;
+	}
+
+	/**
+	 * Applies what the contributors answer about a user to the permissions pinned on them.
+	 *
+	 * The role's list may be the very one the role state cache keeps, so it is copied for the contributors and never
+	 * changed: a contribution belongs to one user, and the cache is shared by every user of the role.
+	 *
+	 * @param user The user, with the role pinned.
+	 * @param granted What the role grants.
+	 * @param credential The credential the request came with.
+	 * @throws What a contributor throws. The user is left with no permission: the one that failed may be the one that
+	 * narrows them.
+	 */
+	private async applyContributions(
+		user: IAuthenticatedUser,
+		granted: readonly PermissionsEnum[],
+		credential?: ICredentialRef
+	): Promise<void> {
+		user.permissions = [...granted];
+		try {
+			const { permissions, contribution, flags } = await contributedAuthorizationState(
+				this.contributors,
+				user,
+				{ roleId: user.roleId, permissions: Object.freeze([...granted]) },
+				{ tenantId: user.tenantId, ...(credential && { credential }) }
+			);
+			user.permissions = permissions as PermissionsEnum[];
+			if (contribution) {
+				user.permissionContribution = contribution;
+			}
+			if (flags) {
+				user.authorizationFlags = flags;
+			}
+		} catch (error) {
+			user.permissions = [];
+			throw error;
+		}
 	}
 
 	/**

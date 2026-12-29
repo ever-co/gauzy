@@ -1,0 +1,116 @@
+<nb-card class="dialog wide" data-test="receive-dialog">
+	<nb-card-header>{{ 'PURCHASING.RECEIVE.TITLE' | translate: { number: context.order.number } }}</nb-card-header>
+	<nb-card-body>
+		<ngx-purchasing-error [error]="error()"></ngx-purchasing-error>
+		<p>{{ 'PURCHASING.RECEIVE.TEXT' | translate: { warehouse: context.order.warehouse?.name ?? '' } }}</p>
+
+		<div class="table-scroll">
+			<table class="entry">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'PURCHASING.FIELDS.PRODUCT' | translate }}</th>
+						<th scope="col" class="number">{{ 'PURCHASING.FIELDS.ORDERED' | translate }}</th>
+						<th scope="col" class="number">{{ 'PURCHASING.FIELDS.OPEN' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.RECEIVE.GOOD' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.DAMAGED' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.BATCH' | translate }}</th>
+						<th scope="col">{{ 'PURCHASING.FIELDS.EXPIRES_AT' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of rows(); track row.lineId) {
+						<tr [attr.data-test]="'receive-' + row.lineId">
+							<td>
+								{{ context.names().get(row.variantId) ?? ('PURCHASING.UNKNOWN_PRODUCT' | translate) }}
+							</td>
+							<td class="number">{{ row.ordered }}</td>
+							<td class="number">{{ row.open }}</td>
+							<td>
+								<input
+									nbInput
+									class="amount"
+									fieldSize="small"
+									inputmode="decimal"
+									[attr.data-test]="'quantity-' + row.lineId"
+									[attr.aria-label]="'PURCHASING.RECEIVE.GOOD' | translate"
+									[attr.aria-invalid]="checked() && isWrong(row.quantity)"
+									[status]="checked() && isWrong(row.quantity) ? 'danger' : 'basic'"
+									[value]="row.quantity"
+									(input)="change(row.lineId, { quantity: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="amount"
+									fieldSize="small"
+									inputmode="decimal"
+									[attr.data-test]="'damaged-' + row.lineId"
+									[attr.aria-label]="'PURCHASING.FIELDS.DAMAGED' | translate"
+									[attr.aria-invalid]="checked() && isWrong(row.damaged)"
+									[status]="checked() && isWrong(row.damaged) ? 'danger' : 'basic'"
+									[value]="row.damaged"
+									(input)="change(row.lineId, { damaged: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="text"
+									fieldSize="small"
+									maxlength="64"
+									[attr.data-test]="'batch-' + row.lineId"
+									[attr.aria-label]="'PURCHASING.FIELDS.BATCH' | translate"
+									[value]="row.batchNumber"
+									(input)="change(row.lineId, { batchNumber: $any($event.target).value })"
+								/>
+							</td>
+							<td>
+								<input
+									nbInput
+									class="text"
+									fieldSize="small"
+									type="date"
+									[attr.data-test]="'expires-' + row.lineId"
+									[attr.aria-label]="'PURCHASING.FIELDS.EXPIRES_AT' | translate"
+									[value]="row.expiresAt"
+									(change)="change(row.lineId, { expiresAt: $any($event.target).value })"
+								/>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		@if (checked() && hasWrong()) {
+			<p class="field-error" role="alert" data-test="wrong-quantity">
+				{{ 'PURCHASING.VALIDATION.QUANTITY' | translate }}
+			</p>
+		} @else if (checked() && hasNone()) {
+			<p class="field-error" role="alert" data-test="nothing-received">
+				{{ 'PURCHASING.RECEIVE.NOTHING' | translate }}
+			</p>
+		}
+
+		<div class="field section">
+			<label for="receive-note">{{ 'PURCHASING.FIELDS.NOTE' | translate }}</label>
+			<textarea
+				nbInput
+				fullWidth
+				rows="2"
+				id="receive-note"
+				data-test="receive-note"
+				[ngModel]="note()"
+				(ngModelChange)="note.set($event)"
+			></textarea>
+		</div>
+	</nb-card-body>
+	<nb-card-footer>
+		<button nbButton ghost type="button" data-test="receive-dismiss" [disabled]="busy()" (click)="dismiss()">
+			{{ 'PURCHASING.ACTIONS.DISMISS' | translate }}
+		</button>
+		<button nbButton status="primary" type="button" data-test="receive-save" [disabled]="busy()" (click)="save()">
+			{{ 'PURCHASING.ACTIONS.RECEIVE' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

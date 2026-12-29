@@ -530,6 +530,12 @@ describe('Task automations on SQLite', () => {
 			await expect(rules.callerScope()).rejects.toBeInstanceOf(BadRequestException);
 		});
 
+		it('take an archived membership for none', async () => {
+			asManager(null);
+			await dataSource.query(`UPDATE "user_organization" SET "isArchived" = 1 WHERE "userId" = ?`, [MANAGER]);
+			await expect(rules.callerScope(ORG)).rejects.toBeInstanceOf(ForbiddenException);
+		});
+
 		it('create from a template (on, its key kept) and blank, at the end of the order, with the creator', async () => {
 			const first = await rules.create(scope, { templateKey: 'close-parent-when-subtasks-done' });
 			expect(first).toMatchObject({

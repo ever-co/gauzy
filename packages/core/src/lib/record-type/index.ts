@@ -3,6 +3,7 @@ export * from './core-record-types';
 export * from './core-record-writers';
 export * from './record-access';
 export * from './record-list-source';
+export * from './record-reader.service';
 export * from './record-timeline-sources';
 export * from './record-type.registry';
 export * from './record-type.module';

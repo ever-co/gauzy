@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { In, ObjectLiteral, Repository } from 'typeorm';
 import { ID } from '@gauzy/contracts';
 import { RequestContext } from './../core/context/request-context';
+import { assertGraphNotForeign } from './../core/crud/nested-graph-ownership.helper';
 
 /** A relation as a request can state it: by an object carrying its id, or by the id itself. */
 type RelationInput = { id?: ID } | ID | null;
@@ -11,6 +12,8 @@ interface ITranslationInput {
 	id?: ID;
 	tenantId?: ID | null;
 	tenant?: RelationInput;
+	organizationId?: ID | null;
+	organization?: RelationInput;
 	referenceId?: ID;
 	reference?: RelationInput;
 }
@@ -22,7 +25,8 @@ interface ITenantRow {
 }
 
 /** The checks only read, through the repositories the translations and their parents are written with. */
-type RowReader = Pick<Repository<ObjectLiteral>, 'find'>;
+type RowReader = Pick<Repository<ObjectLiteral>, 'find'> &
+	Partial<Pick<Repository<ObjectLiteral>, 'manager' | 'metadata'>>;
 
 const sameId = (a: unknown, b: unknown): boolean =>
 	a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
@@ -41,8 +45,9 @@ const relationId = (relation: RelationInput | undefined): unknown =>
  * input states, without any tenant check. A stored row is the caller's when it carries the caller's tenant,
  * or when it carries none and the row it translates does: option and option group translations sent by the
  * product form are stored without a tenant. On the save paths a stated tenant must be the caller's, since
- * the write keeps it, and a stated parent, by object or by bare id, must be a row of the caller's tenant. Ids
- * that name no row are left to the write, as before, and nothing is checked without a request tenant (seeds).
+ * the write keeps it, a stated organization must not be another tenant's, and a stated parent, by object or by bare
+ * id, must be a row of the caller's tenant. Ids that name no row are left to the write, as before, and nothing is
+ * checked without a request tenant (seeds).
  *
  * @param translationRepository The TypeORM repository the translations are written through.
  * @param input The translation or translations about to be saved or removed.
@@ -88,6 +93,10 @@ export async function assertTranslationsOfTenant(
 	if (!parentRepository) {
 		return;
 	}
+
+	const organizations = translations.map(({ organization, organizationId }) => ({ organization, organizationId }));
+	await assertGraphNotForeign(translationRepository.manager, translationRepository.metadata, organizations, tenantId);
+
 	const parentIds = uniqueIds(
 		translations.flatMap((translation) => [relationId(translation.reference), translation.referenceId])
 	);

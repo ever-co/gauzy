@@ -1,0 +1,303 @@
+@if (isNew()) {
+	<nb-card data-test="new-run">
+		<nb-card-header>
+			<a class="back" [routerLink]="link">{{ 'PAYROLL.RUN.BACK' | translate }}</a>
+			<h4>{{ 'PAYROLL.RUNS.NEW' | translate }}</h4>
+			<p class="hint">{{ 'PAYROLL.RUN.NEW_HINT' | translate }}</p>
+		</nb-card-header>
+		<nb-card-body>
+			<ngx-run-details-form
+				[currency]="scope()?.currency"
+				[busy]="busy()"
+				[error]="error()"
+				(save)="save($event)"
+				(dismiss)="leave()"
+			></ngx-run-details-form>
+		</nb-card-body>
+	</nb-card>
+} @else {
+	<nb-card data-test="pay-run">
+		<nb-card-header>
+			<a class="back" [routerLink]="link">{{ 'PAYROLL.RUN.BACK' | translate }}</a>
+			@if (run(); as run) {
+				<div class="head">
+					<div class="head-title">
+						<h4>
+							{{ 'PAYROLL.RUN.TITLE' | translate }}
+							<span class="period"
+								>{{ dayShown(run.periodStart) | dateFormat }} –
+								{{ dayShown(run.periodEnd) | dateFormat }}</span
+							>
+						</h4>
+						<ngx-payroll-status [status]="run.status"></ngx-payroll-status>
+					</div>
+					@if (actions(); as can) {
+						<div class="actions">
+							<!-- Not while the details are open: what was typed there and not saved would be lost. -->
+							@if (can.submit && !isEditing()) {
+								<button
+									nbButton
+									size="small"
+									status="primary"
+									type="button"
+									data-test="submit"
+									(click)="take('submit')"
+								>
+									{{ 'PAYROLL.ACTIONS.SUBMIT' | translate }}
+								</button>
+							}
+							@if (can.approve) {
+								<button
+									nbButton
+									size="small"
+									status="primary"
+									type="button"
+									data-test="approve"
+									(click)="take('approve')"
+								>
+									{{ 'PAYROLL.ACTIONS.APPROVE' | translate }}
+								</button>
+							}
+							@if (can.process) {
+								<button
+									nbButton
+									size="small"
+									status="primary"
+									type="button"
+									data-test="process"
+									(click)="take('process')"
+								>
+									{{ 'PAYROLL.ACTIONS.PROCESS' | translate }}
+								</button>
+							}
+							@if (can.edit && !isEditing()) {
+								<button
+									nbButton
+									size="small"
+									type="button"
+									data-test="edit"
+									(click)="isEditing.set(true)"
+								>
+									{{ 'PAYROLL.RUN.EDIT_DETAILS' | translate }}
+								</button>
+							}
+							@if (can.cancel) {
+								<button
+									nbButton
+									ghost
+									size="small"
+									status="danger"
+									type="button"
+									data-test="cancel"
+									(click)="take('cancel')"
+								>
+									{{ 'PAYROLL.ACTIONS.CANCEL' | translate }}
+								</button>
+							}
+						</div>
+					}
+				</div>
+			}
+		</nb-card-header>
+		<nb-card-body>
+			<ngx-payroll-load-state [view]="view()" (retry)="reload()"></ngx-payroll-load-state>
+
+			@if (run(); as run) {
+				@if (notice(); as notice) {
+					<p class="notice" data-test="notice">{{ notice | translate }}</p>
+				}
+
+				@if (isEditing() && actions()?.edit) {
+					<section class="panel" data-test="details-panel">
+						<h5>{{ 'PAYROLL.RUN.EDIT_DETAILS' | translate }}</h5>
+						<ngx-run-details-form
+							[run]="run"
+							[busy]="busy()"
+							[error]="error()"
+							(save)="save($event)"
+							(dismiss)="leave()"
+						></ngx-run-details-form>
+					</section>
+				} @else {
+					<dl class="facts" data-test="facts">
+						<div>
+							<dt>{{ 'PAYROLL.FIELDS.PAY_DATE' | translate }}</dt>
+							<dd>{{ dayShown(run.payDate) | dateFormat }}</dd>
+						</div>
+						<div>
+							<dt>{{ 'PAYROLL.FIELDS.FREQUENCY' | translate }}</dt>
+							<dd>{{ 'PAYROLL.FREQUENCY.' + run.frequency | translate }}</dd>
+						</div>
+						<div>
+							<dt>{{ 'PAYROLL.FIELDS.CURRENCY' | translate }}</dt>
+							<dd>{{ run.currency }}</dd>
+						</div>
+						@if (run.approvedAt) {
+							<div>
+								<dt>{{ 'PAYROLL.FIELDS.APPROVED_AT' | translate }}</dt>
+								<dd>{{ run.approvedAt | dateFormat }}</dd>
+							</div>
+						}
+						@if (run.paidAt) {
+							<div>
+								<dt>{{ 'PAYROLL.FIELDS.PAID_AT' | translate }}</dt>
+								<dd>{{ run.paidAt | dateFormat }}</dd>
+							</div>
+						}
+						@if (run.notes) {
+							<div class="wide">
+								<dt>{{ 'PAYROLL.FIELDS.NOTES' | translate }}</dt>
+								<dd class="text">{{ run.notes }}</dd>
+							</div>
+						}
+					</dl>
+				}
+
+				<section class="section">
+					<div class="section-head">
+						<h5>{{ 'PAYROLL.LINES.TITLE' | translate }}</h5>
+						@if (actions()?.edit) {
+							<button nbButton size="small" type="button" data-test="add-line" (click)="openLine()">
+								<nb-icon icon="plus-outline"></nb-icon>{{ 'PAYROLL.LINES.ADD' | translate }}
+							</button>
+						}
+					</div>
+					@if (areNamesMissing()) {
+						<p class="notice" data-test="names-missing">{{ 'PAYROLL.RUN.NAMES_MISSING' | translate }}</p>
+					}
+					@if (!lines().length) {
+						<p class="empty" data-test="no-lines">
+							{{ (actions()?.edit ? 'PAYROLL.LINES.EMPTY_DRAFT' : 'PAYROLL.LINES.EMPTY') | translate }}
+						</p>
+					} @else {
+						<div class="table-scroll">
+							<table data-test="lines">
+								<thead>
+									<tr>
+										<th scope="col" class="person">{{ 'PAYROLL.FIELDS.EMPLOYEE' | translate }}</th>
+										<th scope="col">{{ 'PAYROLL.FIELDS.TYPE' | translate }}</th>
+										<th scope="col">{{ 'PAYROLL.FIELDS.DESCRIPTION' | translate }}</th>
+										@if (hasUnits()) {
+											<th scope="col" class="number">
+												{{ 'PAYROLL.FIELDS.QUANTITY' | translate }}
+											</th>
+											<th scope="col" class="number">
+												{{ 'PAYROLL.FIELDS.UNIT_PRICE' | translate }}
+											</th>
+										}
+										<th scope="col" class="number">{{ 'PAYROLL.FIELDS.AMOUNT' | translate }}</th>
+										@if (actions()?.edit) {
+											<th scope="col"></th>
+										}
+									</tr>
+								</thead>
+								<tbody>
+									@for (row of lines(); track row.line.id) {
+										<tr [attr.data-test]="'line-' + row.line.id">
+											<td [class.unnamed]="!row.name">
+												{{ row.name ?? ('PAYROLL.UNKNOWN_EMPLOYEE' | translate) }}
+											</td>
+											<td>
+												{{ 'PAYROLL.TYPE.' + row.line.type | translate }}
+												@if (isUntaxed(row.line)) {
+													<div class="hint">
+														{{ 'PAYROLL.LINES.NOT_TAXABLE' | translate }}
+													</div>
+												}
+											</td>
+											<td>{{ row.line.description }}</td>
+											@if (hasUnits()) {
+												<td class="number">{{ row.line.quantity | payrollQuantity }}</td>
+												<td class="number">
+													@if (hasUnitPrice(row.line)) {
+														{{ row.line.unitPrice | payrollMoney: run.currency }}
+													}
+												</td>
+											}
+											<td class="number">{{ signed(row.line) | payrollMoney: run.currency }}</td>
+											@if (actions()?.edit) {
+												<td class="controls">
+													<button
+														nbButton
+														ghost
+														size="small"
+														type="button"
+														data-test="edit-line"
+														(click)="openLine(row.line)"
+													>
+														{{ 'BUTTONS.EDIT' | translate }}
+													</button>
+													<button
+														nbButton
+														ghost
+														size="small"
+														type="button"
+														data-test="remove-line"
+														(click)="removeLine(row.line)"
+													>
+														{{ 'PAYROLL.ACTIONS.REMOVE' | translate }}
+													</button>
+												</td>
+											}
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+						<ngx-payroll-sum
+							class="sum"
+							data-test="run-total"
+							[gross]="run.totalGross"
+							[deductions]="run.totalDeductions"
+							[net]="run.totalNet"
+							[currency]="run.currency"
+						></ngx-payroll-sum>
+					}
+				</section>
+
+				@if (summary().length) {
+					<section class="section">
+						<div class="section-head">
+							<h5>{{ 'PAYROLL.RUN.PER_EMPLOYEE' | translate }}</h5>
+						</div>
+						<div class="table-scroll">
+							<table data-test="summary">
+								<thead>
+									<tr>
+										<th scope="col" class="person">{{ 'PAYROLL.FIELDS.EMPLOYEE' | translate }}</th>
+										<th scope="col" class="number">{{ 'PAYROLL.FIELDS.GROSS' | translate }}</th>
+										<th scope="col" class="number">
+											{{ 'PAYROLL.FIELDS.DEDUCTIONS' | translate }}
+										</th>
+										<th scope="col" class="number">{{ 'PAYROLL.FIELDS.NET' | translate }}</th>
+									</tr>
+								</thead>
+								<tbody>
+									@for (row of summary(); track row.pay.employeeId) {
+										<tr [attr.data-test]="'summary-' + row.pay.employeeId">
+											<td [class.unnamed]="!row.name">
+												{{ row.name ?? ('PAYROLL.UNKNOWN_EMPLOYEE' | translate) }}
+											</td>
+											<td class="number">
+												{{ row.pay.grossPay | payrollMoney: row.pay.currency }}
+											</td>
+											<td class="number">
+												{{
+													(row.pay.totalDeductions ? -row.pay.totalDeductions : 0)
+														| payrollMoney: row.pay.currency
+												}}
+											</td>
+											<td class="number">
+												{{ row.pay.netPay | payrollMoney: row.pay.currency }}
+											</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					</section>
+				}
+			}
+		</nb-card-body>
+	</nb-card>
+}

@@ -13,6 +13,7 @@ import {
 import { FeatureFlagGuard, TenantPermissionGuard, PermissionGuard } from '../shared/guards';
 import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
 import { Contact } from './contact.entity';
+import { CONTACT_READ_PERMISSIONS } from './contact-read-access';
 import { ContactService } from './contact.service';
 import { Permissions } from '../shared/decorators';
 import { deleteRemovedRows } from '../graphql/delete-answer';
@@ -94,14 +95,11 @@ const CONTACT_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * REST and GraphQL are two views of the same operations, so this resolver owns no business logic of
  * its own: every field below calls the same `ContactService` the `/api/contact` routes call.
  *
- * **The guard is the controller's guard, and no permission is stated above it.** The delivered
- * controller carries `TenantPermissionGuard` on the class and states no `@Permissions` on its reads —
- * not on its own list route and not on the node and count routes it inherits from the CRUD base — so
- * those are tenant-guarded and otherwise unpermissioned. A resolver that demanded a permission there
- * would refuse a caller the REST route serves, which is exactly the asymmetry the two-protocol rule
- * forbids.
+ * **The guards are the controller's guards.** The controller carries `TenantPermissionGuard` on the class and
+ * states `CONTACT_READ_PERMISSIONS` on each of its reads, and `ContactService` keeps every caller to the contacts
+ * they may read. The three queries below state the same permissions and call the same methods.
  *
- * **Except every write.** The controller overrides the inherited create, update, delete, soft delete and
+ * **The writes state one of their own.** The controller overrides the inherited create, update, delete, soft delete and
  * recovery only to state `ORG_CONTACT_EDIT` behind `PermissionGuard` — the CRUD base declares no
  * permission, and `PermissionGuard` answers `true` to empty metadata, so any member of the tenant could
  * write a contact (GHSA-v79w-54p2-wmh5) — so every mutation below states the same, neither wider nor
@@ -125,8 +123,10 @@ export class ContactResolver {
 	constructor(private readonly contactService: ContactService) {}
 
 	/**
-	 * The contacts of the caller's tenant.
+	 * The contacts the caller may read.
 	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
 	@Query('contacts')
 	async contacts(
 		@Args('filter') filter?: ConnectionFilter,
@@ -157,16 +157,18 @@ export class ContactResolver {
 	}
 
 	/**
-	 * One contact of the caller's tenant.
+	 * One contact the caller may read.
 	 *
 	 * A contact that is not there answers `null` rather than a refusal: GraphQL has one answer for
 	 * "no such row" on a field that may have none, and the REST route's `404` is that same fact
 	 * stated in the other protocol's vocabulary.
 	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
 	@Query('contact')
 	async contact(@Args('id', { type: () => ID }) id: Id): Promise<Contact | null> {
 		try {
-			return await this.contactService.findOneByIdString(id);
+			return await this.contactService.findReadableById(id);
 		} catch (error) {
 			if (error instanceof NotFoundException) {
 				return null;
@@ -177,14 +179,14 @@ export class ContactResolver {
 	}
 
 	/**
-	 * How many contacts the caller's tenant holds.
+	 * How many contacts the caller may read.
 	 *
-	 * The same call the count route makes, with the same absence of narrowing. That route binds its
-	 * query string to the store's own `where` and hands it to `countBy`; the connection protocol has
-	 * no argument of that shape, so the field passes none and counts the caller's own rows — the
-	 * tenant is applied to the criterion by the service, from the credential rather than from the
-	 * caller, which is what the route's bare call counts too.
+	 * The same call the count route makes. That route binds its query string to the store's own `where`
+	 * and hands it to `countBy`; the connection protocol has no argument of that shape, so the field
+	 * passes none, which is what the route's bare call counts too.
 	 */
+	@UseGuards(PermissionGuard)
+	@Permissions(...CONTACT_READ_PERMISSIONS)
 	@Query('contactCount')
 	async contactCount(): Promise<number> {
 		return await this.contactService.countBy();

@@ -10,6 +10,7 @@ import { TypeOrmDocumentShareRepository } from '../repositories/type-orm-documen
 import { DocumentAccessService } from './document-access.service';
 import { DocumentLiveBridge } from './document-live.bridge';
 import { DocumentNotifierService } from './document-notifier.service';
+import { withPublicGrantee } from './document-people';
 import { DocumentService } from './document.service';
 
 /**
@@ -47,7 +48,7 @@ export class DocumentShareService extends TenantAwareCrudService<DocumentShare> 
 	 * Lists the share overlay of one document.
 	 *
 	 * @param documentId The document whose overlay to read.
-	 * @returns The share rows with their employee/team relations.
+	 * @returns The share rows with their employee/team relations, kept to what the caller may read of them.
 	 */
 	async findAllForDocument(documentId: ID): Promise<IPagination<DocumentShare>> {
 		await this.assertCanAdminister(documentId);
@@ -57,7 +58,7 @@ export class DocumentShareService extends TenantAwareCrudService<DocumentShare> 
 			relations: { employee: true, team: true },
 			order: { createdAt: 'ASC' }
 		});
-		return { items, total };
+		return { items: items.map(withPublicGrantee), total };
 	}
 
 	/**
@@ -199,6 +200,6 @@ export class DocumentShareService extends TenantAwareCrudService<DocumentShare> 
 		if (!share) {
 			throw new NotFoundException(`Document share ${shareId} was not found`);
 		}
-		return share;
+		return withPublicGrantee(share);
 	}
 }

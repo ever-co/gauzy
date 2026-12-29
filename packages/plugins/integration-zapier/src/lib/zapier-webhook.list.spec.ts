@@ -205,3 +205,65 @@ describe('DELETE /integration/zapier/webhooks/:id with the integration the web a
 		expect(repository.delete).not.toHaveBeenCalled();
 	});
 });
+
+describe('subscribing and unsubscribing with a bearer token', () => {
+	const build = (findIntegrationForCurrentUser: () => Promise<unknown>) => {
+		const repository = {
+			create: jest.fn((row: unknown) => row),
+			save: jest.fn(async (row: unknown) => row),
+			find: jest.fn().mockResolvedValue([]),
+			findOne: jest.fn().mockResolvedValue({ ...INTEGRATION, id: 'subscription-1' }),
+			delete: jest.fn().mockResolvedValue({ affected: 1 })
+		};
+		const service = new ZapierWebhookService(repository as any, {} as any);
+		const createSubscription = jest
+			.spyOn(service, 'createSubscription')
+			.mockImplementation(async (input: any) => input);
+		const zapierService = {
+			findIntegrationForCurrentUser: jest.fn(findIntegrationForCurrentUser),
+			resolveIntegrationFromBearerToken: jest.fn(async () => INTEGRATION)
+		};
+		const controller = new ZapierWebhookController(service, zapierService as any);
+		jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
+		jest.spyOn((controller as any).logger, 'error').mockImplementation(() => undefined);
+		return { controller, repository, createSubscription, zapierService };
+	};
+	const body = { target_url: 'https://hooks.example.com/catch/1', event: 'timer.status.changed' };
+	const outsider = async () => {
+		throw new ForbiddenException();
+	};
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it("refuses a caller outside the integration's organization on both routes, writing nothing", async () => {
+		const { controller, repository, createSubscription } = build(outsider);
+
+		await expect(controller.createWebhook(body as any, 'Bearer user-session')).rejects.toBeInstanceOf(
+			ForbiddenException
+		);
+		await expect(controller.deleteWebhook('subscription-1', 'Bearer user-session')).rejects.toBeInstanceOf(
+			ForbiddenException
+		);
+
+		expect(createSubscription).not.toHaveBeenCalled();
+		expect(repository.delete).not.toHaveBeenCalled();
+	});
+
+	it('serves a member of the organization on both routes', async () => {
+		const { controller, repository, createSubscription, zapierService } = build(async () => INTEGRATION);
+
+		await controller.createWebhook(body as any, 'Bearer zapier-token');
+		await controller.deleteWebhook('subscription-1', 'Bearer zapier-token');
+
+		expect(zapierService.resolveIntegrationFromBearerToken).toHaveBeenCalledWith('zapier-token');
+		expect(zapierService.findIntegrationForCurrentUser).toHaveBeenCalledWith('integration-1');
+		expect(createSubscription).toHaveBeenCalledWith({
+			targetUrl: body.target_url,
+			event: body.event,
+			integrationId: 'integration-1',
+			tenantId: 'tenant-1',
+			organizationId: 'organization-1'
+		});
+		expect(repository.delete).toHaveBeenCalledWith('subscription-1');
+	});
+});

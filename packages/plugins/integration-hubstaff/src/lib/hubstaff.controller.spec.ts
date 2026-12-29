@@ -92,6 +92,22 @@ describe('HubstaffController — which token a request uses', () => {
 		expect(service.autoSync).toHaveBeenCalledWith({ sourceId: 7, integrationId: CONNECTION, token: connection });
 	});
 
+	it('answers an automatic sync as the sync did, entry by entry: clients of the route read that shape', async () => {
+		const { service, controller: hubstaff } = controller();
+		const imported = [
+			{
+				projectsMap: [{ id: 'project-map' }],
+				tasks: [[{ id: 'task-map' }]],
+				activities: undefined,
+				screenshots: undefined
+			},
+			{ clients: [{ id: 'client-map' }] }
+		];
+		service.autoSync.mockResolvedValueOnce(imported as never);
+
+		await expect(hubstaff.autoSync(CONNECTION, { sourceId: 7 })).resolves.toBe(imported);
+	});
+
 	it('lets the pickers a person waits on wait twenty seconds for Hubstaff, and the syncs two hours', async () => {
 		const { service, controller: hubstaff } = controller();
 

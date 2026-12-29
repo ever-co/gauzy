@@ -1,5 +1,6 @@
 import { CqrsModule } from '@nestjs/cqrs';
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { OrganizationProject } from './organization-project.entity';
@@ -8,6 +9,7 @@ import { OrganizationProjectController } from './organization-project.controller
 import { OrganizationProjectResolver } from './organization-project.resolver';
 import { OrganizationProjectService } from './organization-project.service';
 import { OrganizationProjectRateService } from './organization-project-rate.service';
+import { HiddenProjectsOfWorkInterceptor } from './hidden-projects-of-work.interceptor';
 import { CommandHandlers } from './commands/handlers';
 import { RolePermissionModule } from '../role-permission/role-permission.module';
 import { RoleModule } from './../role/role.module';
@@ -46,6 +48,7 @@ import { MikroOrmOrganizationProjectEmployeeRepository } from './repository/mikr
 		OrganizationProjectResolver,
 		TypeOrmOrganizationProjectRepository, MikroOrmOrganizationProjectRepository,
 		TypeOrmOrganizationProjectEmployeeRepository, MikroOrmOrganizationProjectEmployeeRepository,
+		{ provide: APP_INTERCEPTOR, useClass: HiddenProjectsOfWorkInterceptor },
 		...CommandHandlers
 	],
 	exports: [

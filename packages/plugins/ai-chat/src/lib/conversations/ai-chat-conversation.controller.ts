@@ -17,13 +17,16 @@ import {
 	UseGuards
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsString, IsUUID, Length } from 'class-validator';
 import type { Request, Response } from 'express';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, RequestContext, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import { AiChatConversationService } from './ai-chat-conversation.service';
+import { currentHistoryOwner } from './history-owner';
 import { consultationStream, parseQuestion } from './consultation-turn';
 import { AiChatToolRegistry } from '../tools/tool-registry';
+import { AI_CHAT_CONSULTATION_LIMIT } from '../ai-usage-limits';
 
 class ConsultationDto {
 	@ApiProperty({ maxLength: 4000 })
@@ -41,8 +44,8 @@ class ConsultationDto {
  *
  * All routes require the `AI_CHAT_ACCESS` permission (every chat user
  * manages their OWN history — no admin permission needed) and operate
- * strictly on `RequestContext.currentUserId()`: a user can only ever
- * list, read, or delete conversations they own, within their tenant.
+ * within the current member's tenant and active organization. Personal
+ * history is separate and requires an unscoped request.
  */
 @ApiTags('AI Chat Plugin')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -55,6 +58,7 @@ export class AiChatConversationController {
 	@ApiOperation({ summary: 'Consult an approved company source for this conversation' })
 	@ApiBody({ type: ConsultationDto })
 	@ApiResponse({ status: 200, description: 'One transient UI message part, followed by stream completion.' })
+	@Throttle(AI_CHAT_CONSULTATION_LIMIT)
 	@Post('/:id/consultations')
 	async consult(
 		@Param('id', UUIDValidationPipe) conversationId: string,
@@ -129,10 +133,8 @@ export class AiChatConversationController {
 	@ApiResponse({ status: HttpStatus.OK, description: 'Conversations retrieved successfully.' })
 	@Get('/')
 	async findAll(): Promise<Array<{ id: string; title: string; updatedAt: Date }>> {
-		return await this.aiChatConversationService.listForUser(
-			RequestContext.currentUserId(),
-			RequestContext.currentTenantId()
-		);
+		const { userId, tenantId, organizationId } = currentHistoryOwner();
+		return this.aiChatConversationService.listForUser(userId, tenantId, undefined, organizationId);
 	}
 
 	/**
@@ -149,11 +151,8 @@ export class AiChatConversationController {
 	async findById(
 		@Param('id', UUIDValidationPipe) id: ID
 	): Promise<{ id: string; title: string; messages: unknown[] }> {
-		const conversation = await this.aiChatConversationService.getForUser(
-			id,
-			RequestContext.currentUserId(),
-			RequestContext.currentTenantId()
-		);
+		const { userId, tenantId, organizationId } = currentHistoryOwner();
+		const conversation = await this.aiChatConversationService.getForUser(id, userId, tenantId, organizationId);
 		if (!conversation) {
 			throw new NotFoundException(`Conversation '${id}' was not found`);
 		}
@@ -171,11 +170,8 @@ export class AiChatConversationController {
 	@HttpCode(HttpStatus.NO_CONTENT)
 	@Delete('/:id')
 	async delete(@Param('id', UUIDValidationPipe) id: ID): Promise<void> {
-		const deleted = await this.aiChatConversationService.deleteForUser(
-			id,
-			RequestContext.currentUserId(),
-			RequestContext.currentTenantId()
-		);
+		const { userId, tenantId, organizationId } = currentHistoryOwner();
+		const deleted = await this.aiChatConversationService.deleteForUser(id, userId, tenantId, organizationId);
 		if (!deleted) {
 			throw new NotFoundException(`Conversation '${id}' was not found`);
 		}

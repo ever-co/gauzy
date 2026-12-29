@@ -19,6 +19,7 @@ import { MikroOrmSharedEntityRepository } from "./repository/mikro-orm-shared-en
 import { TypeOrmSharedEntityRepository } from "./repository/type-orm-shared-entity.repository";
 import { SharedEntity } from "./shared-entity.entity";
 import {
+    assertShareFieldsArePublishable,
     assertShareRulesAreSafe,
     buildSharedEntityRelations,
     buildSharedEntitySelect,
@@ -80,6 +81,7 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
             const shareRules = this.parseShareRules(input.shareRules);
             // Only real, tenant-scoped relations, to a bounded depth (see assertShareRulesAreSafe).
             assertShareRulesAreSafe(targetRepository.metadata, shareRules);
+            assertShareFieldsArePublishable(targetRepository.metadata, shareRules);
             const owned = await targetRepository.findOne({
                 where: this.buildScopedWhere(targetRepository, input.entityId, tenantId, organizationId)
             });
@@ -465,6 +467,7 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
             const targetRepository = this.resolveRepository(existing.entity);
             const shareRules = this.parseShareRules(safeInput.shareRules);
             assertShareRulesAreSafe(targetRepository.metadata, shareRules);
+            assertShareFieldsArePublishable(targetRepository.metadata, shareRules);
             // Only an edit that widens the share is checked like a new one: REST and GraphQL both
             // require the rules on every edit, so a sharedOptions edit resends them unchanged.
             if (!isWithinShareRules(shareRules, existing.shareRules)) {

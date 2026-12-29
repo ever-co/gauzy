@@ -48,3 +48,34 @@
     margin: 0 5px 0 0;
   }
 }
+
+.sync-options {
+  max-width: 24rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-basic-color-3);
+
+  .label {
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
+  .field {
+    margin-top: 1rem;
+  }
+
+  .hint,
+  .error {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  .hint {
+    color: var(--text-hint-color);
+  }
+
+  .error {
+    color: var(--text-danger-color);
+  }
+}

@@ -16,7 +16,8 @@ services:
       - postgres_data:/var/lib/postgresql/data/
       - ./.deploy/db/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
     ports:
-      - '5432:5432'
+      # This computer only; GAUZY_INFRA_HOST=0.0.0.0 publishes it on every network interface
+      - '${GAUZY_INFRA_HOST:-127.0.0.1}:5432:5432'
     networks:
       - overlay
 

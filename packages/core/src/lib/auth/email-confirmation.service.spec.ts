@@ -3,7 +3,9 @@ import '../core/entities/internal';
 import { BadRequestException, HttpStatus, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { environment } from '@gauzy/config';
 import { IUser } from '@gauzy/contracts';
+import { sign } from 'jsonwebtoken';
 import { EmailConfirmationService } from './email-confirmation.service';
+import { awaitingOwnerToken } from './proven-address';
 
 /**
  * The verification link and the resend endpoint.
@@ -174,6 +176,66 @@ describe('EmailConfirmationService', () => {
 			});
 			await expect(service.resendConfirmationLink({})).rejects.toBeInstanceOf(BadRequestException);
 			expect(emailService.emailVerification).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('an account verified by its invitation, whose owner has yet to confirm the address', () => {
+		const INVITED = {
+			...USER,
+			emailVerifiedAt: new Date(),
+			emailToken: awaitingOwnerToken('stored-hash')
+		} as unknown as IUser;
+
+		/** The service with a stored user and a hash check that accepts only the stored hash. */
+		function makeConfirmation(user: IUser) {
+			const { service, userService } = makeService({ user });
+			const verifyHash = jest.fn(async (_token: string, hash: string) => hash === 'stored-hash');
+			Object.assign(userService, {
+				findOneByOptions: jest.fn(async () => user),
+				claimEmailVerificationCode: jest.fn(async () => 1)
+			});
+			Object.assign((service as any).passwordHashService, { verify: verifyHash });
+			return { service, userService };
+		}
+
+		const linkToken = () => sign({ id: USER.id, email: USER.email }, environment.JWT_VERIFICATION_TOKEN_SECRET);
+
+		it('keeps waiting for its owner when a new link is sent', async () => {
+			const { service, userService } = makeService({ user: INVITED });
+
+			await expect(service.resendConfirmationLink({})).resolves.toMatchObject({ status: HttpStatus.OK });
+
+			expect(userService.storeEmailVerificationCode).toHaveBeenCalledWith(
+				USER.id,
+				USER.email,
+				expect.objectContaining({ emailToken: awaitingOwnerToken('hashed') })
+			);
+		});
+
+		it('accepts the link its owner received', async () => {
+			const { service } = makeConfirmation(INVITED);
+
+			await expect(service.decodeConfirmationToken(linkToken())).resolves.toBe(INVITED);
+		});
+
+		it('accepts the code its owner received', async () => {
+			const { service } = makeConfirmation(INVITED);
+
+			await expect(
+				service.confirmationByCode({ email: USER.email, code: 'ABC123', tenantId: 'tenant-1' })
+			).resolves.toBe(INVITED);
+		});
+
+		it('refuses a link when none was sent to it', async () => {
+			const { service } = makeConfirmation({ ...INVITED, emailToken: awaitingOwnerToken() } as IUser);
+
+			await expect(service.decodeConfirmationToken(linkToken())).rejects.toBeInstanceOf(BadRequestException);
+		});
+
+		it('refuses the link of an account its owner already confirmed', async () => {
+			const { service } = makeConfirmation({ ...INVITED, emailToken: 'stored-hash' } as IUser);
+
+			await expect(service.decodeConfirmationToken(linkToken())).rejects.toThrow('already verified');
 		});
 	});
 

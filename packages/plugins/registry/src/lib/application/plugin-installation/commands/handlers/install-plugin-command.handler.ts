@@ -1,8 +1,13 @@
-import { PluginScope } from '@gauzy/contracts';
+import { ID, PluginScope } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { PluginInstallation, PluginInstallationService, PluginSubscriptionAccessService } from '../../../../domain';
+import {
+	PluginInstallation,
+	PluginInstallationService,
+	PluginSubscriptionAccessService,
+	PluginVersionService
+} from '../../../../domain';
 import { IPluginInstallation } from '../../../../shared';
 import { InstallPluginCommand } from '../../commands/install-plugin.command';
 
@@ -28,7 +33,11 @@ export class InstallPluginCommandHandler implements ICommandHandler<InstallPlugi
 		/**
 		 * Service responsible for validating plugin subscription access.
 		 */
-		private readonly subscriptionAccessService: PluginSubscriptionAccessService
+		private readonly subscriptionAccessService: PluginSubscriptionAccessService,
+		/**
+		 * Service responsible for reading the versions of a plugin.
+		 */
+		private readonly versionService: PluginVersionService
 	) {}
 
 	/**
@@ -69,6 +78,7 @@ export class InstallPluginCommandHandler implements ICommandHandler<InstallPlugi
 
 		// Ensure user has access to install the plugin
 		this.ensurePluginAccess(state);
+		await this.ensureVersionOfPlugin(versionId, pluginId);
 
 		// Build where clause for finding existing installation (status excluded to avoid UNIQUE constraint violations
 		// when re-installing after a previous uninstall)
@@ -104,6 +114,20 @@ export class InstallPluginCommandHandler implements ICommandHandler<InstallPlugi
 
 		// Persist the plugin installation record
 		return this.installationService.save(installation);
+	}
+
+	/**
+	 * Access was checked for the plugin of the path alone, so the version has to be one of it. A retired version still
+	 * is: what was installed can be installed again.
+	 */
+	private async ensureVersionOfPlugin(versionId: ID, pluginId: ID): Promise<void> {
+		const isVersionOfPlugin = await this.versionService.typeOrmPluginVersionRepository.exists({
+			where: { id: versionId, pluginId },
+			withDeleted: true
+		});
+		if (!isVersionOfPlugin) {
+			throw new NotFoundException(`Version with ID ${versionId} not found for plugin ${pluginId}`);
+		}
 	}
 
 	private ensurePluginAccess(state: { hasAccess: boolean; accessLevel: PluginScope }): void {

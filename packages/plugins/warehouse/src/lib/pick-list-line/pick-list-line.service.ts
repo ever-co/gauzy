@@ -2,8 +2,9 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Opt
 import { EntityManager as TypeOrmEntityManager, FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DecimalString, ID } from '@gauzy/contracts';
-import { EventOutboxService, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventOutboxService, RequestContext } from '@gauzy/core';
 import { PickList } from '../pick-list/pick-list.entity';
+import { WarehouseBin } from '../warehouse-bin/warehouse-bin.entity';
 import { TypeOrmPickListRepository } from '../pick-list/repository/type-orm-pick-list.repository';
 import {
 	IPickOutcomeInput,
@@ -17,6 +18,7 @@ import {
 	WarehouseStockMovementKind
 } from '../warehouse.types';
 import { editByIdOnly, landEdit, warehouseEditOf } from '../warehouse.writable';
+import { PICK_LIST_LINE_REFERENCES } from '../warehouse.references';
 import {
 	fromQuantityUnits,
 	isPositiveQuantity,
@@ -54,6 +56,19 @@ import { WarehouseCrudService } from '../warehouse-crud.service';
  * picker owns it; its slip is attached and detached by packing.
  */
 const PICK_LIST_LINE_WRITABLE_MEMBERS = ['note', 'metadata'] as const;
+
+/** What pick, substitute, skip and packing write on a line, which a new line therefore starts without. */
+const PICK_LIST_LINE_OPERATION_MEMBERS = [
+	'status',
+	'quantityPicked',
+	'quantityShort',
+	'substituteVariantId',
+	'substituteQuantity',
+	'substitutionReason',
+	'pickedAt',
+	'pickedByUserId',
+	'packSlipId'
+] as const;
 
 @Injectable()
 export class PickListLineService extends WarehouseCrudService<PickListLine> {
@@ -190,8 +205,12 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	 * list that was unassigned when its lines were written is still unassigned and may still be given to
 	 * a picker.
 	 *
+	 * The line starts `PENDING` with nothing picked. An outcome the caller states is ignored rather than refused, so a
+	 * client that sends the whole line with its defaults keeps working.
+	 *
 	 * @param entity The line to add.
 	 * @returns The created line.
+	 * @throws ForbiddenException when it names a variant or a line of another tenant.
 	 */
 	public async create(entity: Partial<PickListLine>): Promise<PickListLine> {
 		const tenantId = RequestContext.currentTenantId();
@@ -208,12 +227,25 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 			throw new BadRequestException('A pick line must request a positive quantity.');
 		}
 
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPickListLineRepository.manager,
+			entity,
+			PICK_LIST_LINE_REFERENCES,
+			tenantId
+		);
+
+		const requested = { ...entity };
+
+		for (const member of PICK_LIST_LINE_OPERATION_MEMBERS) {
+			delete requested[member];
+		}
+
 		const line = await super.create({
-			...entity,
+			...requested,
 			quantityRequested: normalizeQuantity(entity.quantityRequested),
-			quantityPicked: normalizeQuantity(entity.quantityPicked ?? 0),
-			quantityShort: normalizeQuantity(entity.quantityShort ?? 0),
-			status: entity.status ?? PickListLineStatus.PENDING,
+			quantityPicked: normalizeQuantity(0),
+			quantityShort: normalizeQuantity(0),
+			status: PickListLineStatus.PENDING,
 			position: entity.position ?? 0,
 			tenantId,
 			organizationId
@@ -238,6 +270,10 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 		const picked = toQuantityUnits(input.pickedQuantity);
 		const requested = toQuantityUnits(line.quantityRequested);
 
+		if (picked < 0n) {
+			throw new BadRequestException('A pick cannot record a negative quantity.');
+		}
+
 		if (picked > requested) {
 			throw new BadRequestException(
 				`PICK_OVER_QUANTITY: ${fromQuantityUnits(picked)} was recorded against a line that asks for ${fromQuantityUnits(requested)}.`
@@ -248,6 +284,10 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 			throw new BadRequestException(
 				`A line in status "${line.status}" already has an outcome and cannot be picked again.`
 			);
+		}
+
+		if (input.binId && input.binId !== line.binId) {
+			await this.assertBinOfLocation(line, input.binId);
 		}
 
 		const shortfall = requested - picked;
@@ -284,6 +324,7 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 	 * @returns The recorded line.
 	 * @throws BadRequestException when the substitute and its quantity are not stated together, or when
 	 * there is something to move and no inventory capability is registered.
+	 * @throws ForbiddenException when the bin is one of another tenant.
 	 */
 	public async recordSubstitution(id: ID, input: ISubstitutionInput): Promise<PickListLine> {
 		const line = await this.findOneScoped(id);
@@ -303,6 +344,9 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 				'PICK_OVER_QUANTITY: a substitution may not take more than the line asks for.'
 			);
 		}
+
+		// The outcome writes the row itself, past the check `update` runs on the ids it is given.
+		await this.assertNestedGraphNotForeign([{ binId: input.binId }], RequestContext.currentTenantId());
 
 		const binId = input.binId ?? line.binId;
 		const movements = await this.substitutionMovements(line, input, binId);
@@ -781,6 +825,32 @@ export class PickListLineService extends WarehouseCrudService<PickListLine> {
 				reason: 'SUBSTITUTION: the substitute variant left the building instead.'
 			}
 		];
+	}
+
+	/**
+	 * Refuses a bin that is not a position of the location a line's list is picked at.
+	 *
+	 * @param line The line being picked.
+	 * @param binId The bin the picker says the units came from.
+	 * @throws BadRequestException with `BIN_LOCATION_MISMATCH` when it is not one.
+	 */
+	private async assertBinOfLocation(line: PickListLine, binId: ID): Promise<void> {
+		const list = await this.findListOrFail(line.pickListId);
+		const bins = this.rows(WarehouseBin, () => this.typeOrmPickListRepository.manager.getRepository(WarehouseBin));
+		const bin = await bins.findOne({
+			where: {
+				id: binId,
+				warehouseId: list.warehouseId,
+				tenantId: RequestContext.currentTenantId(),
+				organizationId: RequestContext.currentOrganizationId()
+			}
+		});
+
+		if (!bin) {
+			throw new BadRequestException(
+				`BIN_LOCATION_MISMATCH: bin ${binId} is not a position of the location this list is picked at.`
+			);
+		}
 	}
 
 	/**

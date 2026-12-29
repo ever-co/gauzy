@@ -10,7 +10,7 @@ import {
 	Optional
 } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
-import { Money, RequestContext, SequenceService, readAffectedRows } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext, SequenceService } from '@gauzy/core';
 import {
 	IOrderClaimLineInput,
 	IOrderTotalsPort,
@@ -28,7 +28,9 @@ import { TypeOrmOrderExchangeRepository } from '../order-exchange/repository/typ
 import { OrderClaim } from './order-claim.entity';
 import { MikroOrmOrderClaimRepository } from './repository/mikro-orm-order-claim.repository';
 import { TypeOrmOrderClaimRepository } from './repository/type-orm-order-claim.repository';
+import { conditionalWriteLanded } from '../returns-conditional-write';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_REFERENCES } from '../returns.references';
 
 /** The series key claims are numbered from. */
 const CLAIM_NUMBER_KEY = 'CLAIM';
@@ -82,6 +84,7 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 	 *
 	 * @param entity The claim to create, with its claimed lines.
 	 * @returns The created claim, with its lines.
+	 * @throws ForbiddenException when the order belongs to another tenant.
 	 */
 	public async create(entity: Partial<OrderClaim> & { lines?: IOrderClaimLineInput[] }): Promise<OrderClaim> {
 		const tenantId = RequestContext.currentTenantId();
@@ -99,6 +102,13 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 		if (!lines.length) {
 			throw new BadRequestException('A claim needs at least one line.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderClaimRepository.manager,
+			header,
+			ORDER_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 
@@ -214,6 +224,7 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 				throw error;
 			}
 
+			// Unconditional on purpose: the money has moved, so the claim records it whatever its status became.
 			await super.update(id, {
 				status: OrderClaimStatus.CLOSED,
 				refundAmount: refund.amount,
@@ -223,10 +234,10 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 			return { claim: await this.findOneScoped(id), refund };
 		}
 
-		await super.update(id, {
+		await this.decide(id, decidedFrom, {
 			status: OrderClaimStatus.APPROVED,
 			note: note ?? claim.note
-		} as any);
+		});
 
 		return { claim: await this.findOneScoped(id) };
 	}
@@ -243,10 +254,10 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 
 		this.assertStatus(claim, [...DECIDABLE_STATUSES, OrderClaimStatus.APPROVED], 'reject');
 
-		await super.update(id, {
+		await this.decide(id, claim.status, {
 			status: OrderClaimStatus.REJECTED,
 			reason: reason ?? claim.reason
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -263,11 +274,11 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 
 		this.assertStatus(claim, [...DECIDABLE_STATUSES, OrderClaimStatus.APPROVED], 'cancel');
 
-		await super.update(id, {
+		await this.decide(id, claim.status, {
 			status: OrderClaimStatus.CANCELED,
 			canceledAt: new Date(),
 			reason: reason ?? claim.reason
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -288,10 +299,10 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 
 		this.assertStatus(claim, [OrderClaimStatus.APPROVED], 'close');
 
-		await super.update(id, {
+		await this.decide(id, claim.status, {
 			status: OrderClaimStatus.CLOSED,
 			note: note ?? claim.note
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -482,6 +493,25 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 	}
 
 	/**
+	 * Moves a claim to another status, conditionally on the status the decision was read in.
+	 *
+	 * @param id The claim to move.
+	 * @param from The status the decision was read in.
+	 * @param patch The status and what goes with it.
+	 * @throws ConflictException with `CLAIM_DECISION_CONFLICT` when another call moved the claim first.
+	 */
+	private async decide(id: ID, from: OrderClaimStatus, patch: Record<string, unknown>): Promise<void> {
+		const landed = await conditionalWriteLanded(() => super.update({ id, status: from } as any, patch as any));
+
+		if (!landed) {
+			throw new ConflictException({
+				message: `CLAIM_DECISION_CONFLICT: claim '${id}' was moved by another call while this one was reading it. Read the claim again.`,
+				code: 'CLAIM_DECISION_CONFLICT'
+			});
+		}
+	}
+
+	/**
 	 * Moves a `REFUND` claim out of its decidable status before its refund is settled, conditionally on the
 	 * status this approval read, so exactly one of two overlapping approvals goes on to pay anything back.
 	 * `APPROVED` is the in-flight status: the claim is decided and its money is on its way, and the approval
@@ -492,10 +522,8 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 	 * @throws ConflictException with `CLAIM_DECISION_CONFLICT` when another call decided the claim first.
 	 */
 	private async takeRefundDecision(claim: OrderClaim, from: OrderClaimStatus, decisionKey: string): Promise<void> {
-		let affected = 0;
-
-		try {
-			const result = await super.update(
+		const taken = await conditionalWriteLanded(() =>
+			super.update(
 				{ id: claim.id, status: from } as any,
 				{
 					status: OrderClaimStatus.APPROVED,
@@ -507,19 +535,10 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 						[REFUND_DECIDED_FROM]: from
 					}
 				} as any
-			);
+			)
+		);
 
-			// Whichever ORM and driver answered: a count read as zero would be a refusal of a write that landed.
-			affected = readAffectedRows(result);
-		} catch (error) {
-			// The scoped update reads the row under the same criteria first; a claim whose status moved on reads
-			// as missing there, which is the same lost race as a statement that changed no row.
-			if (!(error instanceof NotFoundException)) {
-				throw error;
-			}
-		}
-
-		if (affected === 0) {
+		if (!taken) {
 			throw new ConflictException({
 				message: `CLAIM_DECISION_CONFLICT: claim '${claim.id}' was decided by another call while this approval was reading it, so no second refund was issued. Read the claim again.`,
 				code: 'CLAIM_DECISION_CONFLICT'
@@ -588,6 +607,7 @@ export class OrderClaimService extends ReturnsCrudService<OrderClaim> {
 			}
 		}
 
+		// Unconditional on purpose, as in `approve`: a refund stands behind this claim.
 		await super.update(claim.id, {
 			status: OrderClaimStatus.CLOSED,
 			refundAmount: refund.amount,

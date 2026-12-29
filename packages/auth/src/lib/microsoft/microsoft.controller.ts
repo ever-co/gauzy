@@ -1,12 +1,12 @@
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { Response, Request } from 'express';
 import { FeatureFlagEnabledGuard, FeatureFlag, Public } from '@gauzy/common';
 import { FeatureEnum } from '@gauzy/contracts';
+import { SocialAuthGuard } from './../social-auth.guard';
 import { SocialAuthService } from './../social-auth.service';
 import { IIncomingRequest, RequestCtx } from './../request-context.decorator';
 
-@UseGuards(FeatureFlagEnabledGuard, AuthGuard('microsoft'))
+@UseGuards(FeatureFlagEnabledGuard, SocialAuthGuard('microsoft'))
 @FeatureFlag(FeatureEnum.FEATURE_MICROSOFT_LOGIN)
 @Public()
 @Controller('/auth')

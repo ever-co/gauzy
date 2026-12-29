@@ -80,13 +80,13 @@ const PRODUCT_VARIANT_PRICE_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * its own: every field below calls the same `ProductVariantPriceService` the
  * `/api/product-variant-price` routes call.
  *
- * **The guard is the controller's guard, and no permission is stated above it.** The delivered read
- * routes carry `TenantPermissionGuard` and no `@Permissions`, so a resolver that demanded one would
- * refuse here a caller the REST route serves — two surfaces of one concept with two scopes is exactly
- * what this delivery exists to prevent.
+ * **The guards are the controller's guards, and so is the permission of a read.** The controller states
+ * `ORG_INVENTORY_VIEW` or `ORG_INVENTORY_PRODUCT_EDIT` over its read routes, as the product routes ask for
+ * the view grant: two surfaces of one concept with two scopes is exactly what this delivery exists to
+ * prevent.
  *
- * **Except every write.** The controller states `ORG_INVENTORY_PRODUCT_EDIT` behind `PermissionGuard` on
- * each of its write routes — overriding the inherited ones only to attach it, because the CRUD base
+ * **Every write asks for the edit grant.** The controller states `ORG_INVENTORY_PRODUCT_EDIT` behind
+ * `PermissionGuard` on each of its write routes — overriding the inherited ones only to attach it, because the CRUD base
  * declares no permission and `PermissionGuard` answers `true` to empty metadata, so any member of the
  * tenant could write the inventory (GHSA-v79w-54p2-wmh5) — so every mutation below states the same,
  * neither wider nor narrower than REST.
@@ -98,7 +98,8 @@ const PRODUCT_VARIANT_PRICE_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  * appended to the guard chain the routes below already carry rather than replacing any part of it.
  */
 @Resolver('ProductVariantPrice')
-@UseGuards(TenantPermissionGuard, FeatureFlagGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard, FeatureFlagGuard)
+@Permissions(PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT)
 @FeatureFlag(FEATURE_GRAPHQL)
 export class ProductVariantPriceResolver {
 	constructor(private readonly productVariantPriceService: ProductVariantPriceService) {}

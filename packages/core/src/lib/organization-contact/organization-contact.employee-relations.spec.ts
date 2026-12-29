@@ -159,6 +159,9 @@ describe('OrganizationContactService.getOrganizationContactByEmployee', () => {
 	});
 
 	it('refuses a relation outside the allowlist, financial ones included', async () => {
+		// The caller holds every permission, so it is the allowlist that refuses.
+		granted = Object.values(PermissionsEnum);
+
 		for (const relation of ['invoices', 'payments', 'expenses', 'incomes', 'timeLogs', 'members.user']) {
 			await expect(call([relation])).rejects.toThrow(BadRequestException);
 		}

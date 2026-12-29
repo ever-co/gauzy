@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 
 jest.mock('./../../../../core/context', () => ({
-	RequestContext: { currentTenantId: () => 'a0000000-0000-4000-8000-00000000000a' }
+	RequestContext: { currentTenantId: () => 'a0000000-0000-4000-8000-00000000000a', currentUserId: () => 'an-importer' }
 }));
 jest.mock('./../../../import-record', () => ({
 	ImportRecordFindOrFailCommand: class ImportRecordFindOrFailCommand {
@@ -10,6 +10,8 @@ jest.mock('./../../../import-record', () => ({
 }));
 
 import { ExportRedacted, OPAQUE_EXPORT_MASK } from '../../../export-redact.decorator';
+import { RequestContext } from '../../../../core/context';
+import { holdsProvenAddress } from '../../../../auth/proven-address';
 import { ImportEntityFieldMapOrCreateCommand } from '../import-entity-field-map-or-create.command';
 import { ImportEntityFieldMapOrCreateHandler } from './import-entity-field-map-or-create.handler';
 
@@ -181,6 +183,44 @@ describe('ImportEntityFieldMapOrCreateHandler', () => {
 
 			expect(saved).toEqual({ id: DESTINATION_ID, firstName: 'Ada' });
 			expect(repository.findOne).not.toHaveBeenCalled();
+		});
+
+		describe('that bring a password', () => {
+			const LIVE = {
+				id: DESTINATION_ID,
+				email: 'ada@example.com',
+				hash: 'live-hash',
+				emailVerifiedAt: VERIFIED_AT,
+				emailToken: null
+			};
+			const reimportOverLive = async (row: Record<string, unknown>) => {
+				const repository = buildUserRepository(LIVE.email);
+				repository.findOne.mockResolvedValue(LIVE);
+				return { ...LIVE, ...(await reimport(repository, row)) };
+			};
+
+			afterEach(() => jest.restoreAllMocks());
+
+			it.each([{ hash: 'archive-hash' }, { hash: 'archive-hash', email: 'ada@example.com' }])(
+				'ask the owner to confirm the address again: %j',
+				async (row) => {
+					const account = await reimportOverLive(row);
+
+					expect(account.hash).toBe('archive-hash');
+					expect(account.emailVerifiedAt).toBe(VERIFIED_AT);
+					expect(holdsProvenAddress(account as any)).toBe(false);
+				}
+			);
+
+			it('leave the address confirmed when the password is the one in use', async () => {
+				expect(holdsProvenAddress((await reimportOverLive({ hash: 'live-hash' })) as any)).toBe(true);
+			});
+
+			it('leave the address confirmed when the owner imports their own row', async () => {
+				jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(DESTINATION_ID);
+
+				expect(holdsProvenAddress((await reimportOverLive({ hash: 'archive-hash' })) as any)).toBe(true);
+			});
 		});
 	});
 

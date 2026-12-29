@@ -12,6 +12,7 @@ import {
 	PaymentAccountHolderType,
 	PaymentAccountVerificationStatus
 } from '@gauzy/contracts';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context/request-context';
@@ -133,6 +134,7 @@ export class PaymentAccountHolderService extends TenantAwareCrudService<PaymentA
 	 * @returns The stored account, `PENDING`.
 	 * @throws BadRequestException when the provider key is missing, when the body carries a lifecycle
 	 * member this operation does not own, or when it states an account kind the party cannot hold.
+	 * @throws ForbiddenException when the provider's registration belongs to another tenant.
 	 */
 	async createHolder(input: IPaymentAccountHolderCreateInput): Promise<IPaymentAccountHolder> {
 		if (!input?.providerKey || !String(input.providerKey).trim()) {
@@ -152,6 +154,7 @@ export class PaymentAccountHolderService extends TenantAwareCrudService<PaymentA
 		}
 
 		const type = input.type ?? PaymentAccountHolderType.CUSTOMER;
+		await this.assertProviderNotForeign(input);
 
 		return this.create({
 			...input,
@@ -245,6 +248,7 @@ export class PaymentAccountHolderService extends TenantAwareCrudService<PaymentA
 	 * @throws BadRequestException when the body carries a lifecycle member, when the account is terminal,
 	 * or when the change contradicts the account's status.
 	 * @throws NotFoundException when the account is not in the caller's scope.
+	 * @throws ForbiddenException when the provider's registration belongs to another tenant.
 	 */
 	async updateHolder(id: ID, input: IPaymentAccountHolderUpdateInput): Promise<IPaymentAccountHolder> {
 		const holder = await this.findHolderOrFail(id);
@@ -265,6 +269,8 @@ export class PaymentAccountHolderService extends TenantAwareCrudService<PaymentA
 			}
 		}
 
+		await this.assertProviderNotForeign(input);
+
 		await this.update(id, {
 			...(input.contactId !== undefined ? { contactId: input.contactId } : {}),
 			...(input.paymentProviderId !== undefined ? { paymentProviderId: input.paymentProviderId } : {}),
@@ -276,6 +282,16 @@ export class PaymentAccountHolderService extends TenantAwareCrudService<PaymentA
 		} as never);
 
 		return this.findHolderOrFail(id);
+	}
+
+	/** Holds the provider registration an account states, a plain id column, to the caller's tenant. */
+	private async assertProviderNotForeign(input: IPaymentAccountHolderUpdateInput): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPaymentAccountHolderRepository.manager,
+			input,
+			{ paymentProviderId: 'payment_provider' },
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

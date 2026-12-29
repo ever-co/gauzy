@@ -15,7 +15,10 @@ export interface IContactEntityInput {
 export interface IContact extends IBasePerTenantAndOrganizationEntityModel {
 	name?: string;
 	firstName?: string;
+	middleName?: string;
 	lastName?: string;
+	/** An item of the organization's list of salutations. */
+	salutationId?: ID;
 	country?: string;
 	city?: string;
 	address?: string;

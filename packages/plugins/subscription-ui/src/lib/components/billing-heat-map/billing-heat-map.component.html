@@ -1,0 +1,46 @@
+<table class="map" role="grid" data-test="heat-map" [attr.aria-label]="'SUBSCRIPTIONS.HEAT_MAP.TITLE' | translate">
+	<thead>
+		<tr>
+			<td></td>
+			@for (month of months; track month) {
+				<th scope="col">{{ format.monthName(month) }}</th>
+			}
+		</tr>
+	</thead>
+	<tbody>
+		@for (year of years(); track year.year) {
+			<tr>
+				<th scope="row">{{ year.year }}</th>
+				@for (month of year.months; track $index) {
+					<td role="gridcell">
+						@if (month) {
+							<button
+								#square
+								type="button"
+								[attr.data-month]="month.key"
+								[attr.data-outcome]="month.outcome"
+								[attr.aria-label]="nameOf(month)"
+								[attr.aria-pressed]="month.key === picked()"
+								[attr.aria-disabled]="!month.cycles.length"
+								[attr.tabindex]="month.key === stop() ? 0 : -1"
+								[title]="nameOf(month)"
+								(click)="choose(month)"
+								(keydown)="move($event, month)"
+							></button>
+						}
+					</td>
+				}
+			</tr>
+		}
+	</tbody>
+</table>
+@if (outcomes().length) {
+	<ul class="legend" data-test="legend" [attr.aria-label]="'SUBSCRIPTIONS.HEAT_MAP.LEGEND' | translate">
+		@for (outcome of outcomes(); track outcome) {
+			<li>
+				<span class="swatch" [attr.data-outcome]="outcome" aria-hidden="true"></span
+				>{{ keys.cycle + outcome | translate }}
+			</li>
+		}
+	</ul>
+}

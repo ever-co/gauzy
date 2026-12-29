@@ -420,6 +420,8 @@ nb-card.dialog {
 .dialog-footer {
 	flex: 0 0 auto;
 	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
 	justify-content: flex-end;
 	gap: $gap-sm;
 	padding: $gap-md 1.25rem;

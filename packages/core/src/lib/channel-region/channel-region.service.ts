@@ -138,6 +138,7 @@ export class ChannelRegionService extends TenantAwareCrudService<ChannelRegion> 
 	 * @param regions The regions the channel sells into afterwards.
 	 * @returns The stored membership rows.
 	 * @throws BadRequestException when two members name the same region, or two claim the fallback flag.
+	 * @throws ForbiddenException when a member names a region of another tenant.
 	 * @throws NotFoundException when the channel is not in the caller's scope.
 	 */
 	async replaceRegions(channelId: ID, regions: IChannelRegionInput[]): Promise<IChannelRegion[]> {
@@ -174,6 +175,12 @@ export class ChannelRegionService extends TenantAwareCrudService<ChannelRegion> 
 				`${ApiErrorCode.UNIQUE_CONSTRAINT_VIOLATION}: a channel has at most one fallback region, and ${defaults} were stated.`
 			);
 		}
+
+		// The set is written through the transaction's manager, past the check the base service's writes make
+		await this.assertNestedGraphNotForeign(
+			members.map(({ regionId }) => ({ regionId })),
+			RequestContext.currentTenantId()
+		);
 
 		await this.typeOrmChannelRegionRepository.manager.transaction(async (manager) => {
 			const channel = await manager.findOne(Channel, { where: { id: channelId, ...this.scope } } as never);

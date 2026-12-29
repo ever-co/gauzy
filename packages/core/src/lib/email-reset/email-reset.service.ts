@@ -7,9 +7,10 @@ import { RequestContext } from '../core/context';
 import { UserService } from '../user/user.service';
 import { TenantAwareCrudService } from '../core/crud';
 import { freshTimestamp, MultiORMEnum } from '../core/utils';
+import { accountChangeRequiresPassword } from '../user/current-password';
 import { UNCONFIRMED_EMAIL_STATE } from '../user/email-change.util';
 import { EmailReset } from './email-reset.entity';
-import { UserEmailDTO } from '../user/dto';
+import { CurrentPasswordDTO, UserEmailDTO } from '../user/dto';
 import { EmailResetCreateCommand } from './commands';
 import { EmailResetGetQuery } from './queries';
 import { VerifyEmailResetRequestDTO } from './dto/verify-email-reset-request.dto';
@@ -17,6 +18,7 @@ import { EmailService } from './../email-send/email.service';
 import { EmployeeService } from './../employee/employee.service';
 import { AuthService } from './../auth/auth.service';
 import { assertFirstPartyRequest } from './../auth/oauth-app-first-party';
+import { awaitingOwnerToken } from './../auth/proven-address';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TypeOrmEmailResetRepository } from './repository/type-orm-email-reset.repository';
 import { MikroOrmEmailResetRepository } from './repository/mikro-orm-email-reset.repository';
@@ -112,10 +114,21 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 		}));
 	}
 
-	async requestChangeEmail(request: UserEmailDTO, languageCode: LanguagesEnum) {
+	/** Checks the caller's current password, where sent or asked for (see `UserService.assertCurrentPassword`). */
+	private async assertCurrentPasswordOfCaller(currentPassword?: string): Promise<void> {
+		const mayApply = !!currentPassword || accountChangeRequiresPassword();
+		if (!mayApply) {
+			return;
+		}
+		const caller = await this.userService.findOneByIdString(RequestContext.currentUserId());
+		await this.userService.assertCurrentPassword(caller, currentPassword);
+	}
+
+	async requestChangeEmail(request: UserEmailDTO & CurrentPasswordDTO, languageCode: LanguagesEnum) {
 		// Before the `try`, whose `finally` answers "OK" whatever happens: an address is how an account is kept for good,
 		// so a session that came from an API token does not move it (see `user-api-token-session.ts`).
 		assertFirstPartyRequest('Changing the address of an account');
+		await this.assertCurrentPasswordOfCaller(request.currentPassword);
 
 		try {
 			let user = RequestContext.currentUser();
@@ -217,6 +230,8 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 			// The code was e-mailed to the new address, so entering it confirms that address: record a
 			// fresh confirmation instead of keeping the one made for the previous address, and drop any
 			// confirmation link or code that was issued for the previous address.
+			// That e-mail goes through the organization's own mail settings and is kept in its e-mail history, so its
+			// administrators can read the code too: the address is confirmed for this workspace only.
 			await this.userService.update(
 				{
 					id: record.userId
@@ -224,7 +239,8 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 				{
 					email: record.email,
 					...UNCONFIRMED_EMAIL_STATE,
-					emailVerifiedAt: freshTimestamp()
+					emailVerifiedAt: freshTimestamp(),
+					emailToken: awaitingOwnerToken()
 				}
 			);
 		} finally {

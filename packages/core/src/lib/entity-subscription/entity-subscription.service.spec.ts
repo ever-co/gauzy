@@ -6,6 +6,7 @@ import { RequestContext } from '../core/context';
 import { CrudService } from '../core/crud/crud.service';
 import { asTenantUser, createTenantFixture } from '../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { EntitySubscriptionService } from './entity-subscription.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * Mentions and assignments publish a subscription for the mentioned / assigned employee. `create` used to
@@ -42,7 +43,7 @@ describe('EntitySubscriptionService.create', () => {
 		service = new EntitySubscriptionService(
 			{
 				metadata: { tableName: 'entity_subscription', hasColumnWithPropertyPath: () => true },
-				manager: { getRepository: () => ({ existsBy: employeeExists }) }
+				manager: { ...managerWithoutTables, getRepository: () => ({ existsBy: employeeExists }) }
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any

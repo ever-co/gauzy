@@ -1,0 +1,275 @@
+<a class="back" data-test="back" [routerLink]="home">{{ 'SUBSCRIPTIONS.PLANS.ALL' | translate }}</a>
+
+<h5 class="page-title" data-test="title">
+	{{ (id() ? 'SUBSCRIPTIONS.PLANS.EDIT' : 'SUBSCRIPTIONS.PLANS.NEW') | translate }}
+</h5>
+
+<ngx-subscription-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !draft()"
+	(retry)="load()"
+></ngx-subscription-notice>
+
+@if (draft(); as plan) {
+	<form novalidate data-test="plan-form" (ngSubmit)="save()">
+		<div class="fields">
+			<div class="field">
+				<label for="plan-name">{{ 'SUBSCRIPTIONS.FIELDS.NAME' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-name"
+					name="name"
+					type="text"
+					autocomplete="off"
+					data-test="name"
+					aria-required="true"
+					aria-describedby="plan-name-note"
+					[maxlength]="nameMaxLength"
+					[attr.aria-invalid]="isWrong('name')"
+					[ngModel]="plan.name"
+					(ngModelChange)="type('name', $event)"
+				/>
+				@if (isWrong('name')) {
+					<p id="plan-name-note" class="missing" data-test="name-wrong">
+						{{ 'SUBSCRIPTIONS.ERRORS.NAME' | translate }}
+					</p>
+				}
+			</div>
+			<div class="field">
+				<label for="plan-code">{{ 'SUBSCRIPTIONS.FIELDS.CODE' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-code"
+					name="code"
+					type="text"
+					autocomplete="off"
+					data-test="code"
+					aria-required="true"
+					aria-describedby="plan-code-note"
+					[maxlength]="codeMaxLength"
+					[attr.aria-invalid]="isWrong('code')"
+					[ngModel]="plan.code"
+					(ngModelChange)="type('code', $event)"
+				/>
+				<p id="plan-code-note" [class.missing]="isWrong('code')">
+					{{ (isWrong('code') ? 'SUBSCRIPTIONS.ERRORS.CODE' : 'SUBSCRIPTIONS.PLANS.CODE_HINT') | translate }}
+				</p>
+			</div>
+			<div class="field wide">
+				<label for="plan-description">{{ 'SUBSCRIPTIONS.FIELDS.DESCRIPTION' | translate }}</label>
+				<textarea
+					nbInput
+					fullWidth
+					id="plan-description"
+					name="description"
+					rows="2"
+					data-test="description"
+					[maxlength]="descriptionMaxLength"
+					[ngModel]="plan.description"
+					(ngModelChange)="type('description', $event)"
+				></textarea>
+			</div>
+			<div class="field wide">
+				<label for="plan-target">{{ 'SUBSCRIPTIONS.FIELDS.SELLS' | translate }}</label>
+				<ngx-subscription-picker
+					inputId="plan-target"
+					describedBy="plan-target-note"
+					data-test="target"
+					[choices]="targets()"
+					[value]="plan.target"
+					[fallback]="targetName()"
+					[disabled]="!mayReadProducts()"
+					(valueChange)="type('target', $event)"
+				></ngx-subscription-picker>
+				<p id="plan-target-note">
+					{{
+						(mayReadProducts() ? 'SUBSCRIPTIONS.PLANS.SELLS_HINT' : 'SUBSCRIPTIONS.PLANS.SELLS_HIDDEN')
+							| translate
+					}}
+				</p>
+			</div>
+		</div>
+
+		<h6 class="section-title">{{ 'SUBSCRIPTIONS.PLANS.TIMING' | translate }}</h6>
+		<div class="fields">
+			<div class="field">
+				<label for="plan-billingPeriod">{{ 'SUBSCRIPTIONS.FIELDS.PERIOD' | translate }}</label>
+				<nb-select
+					ngxSubscriptionSelectLabel
+					id="plan-billingPeriod"
+					fullWidth
+					data-test="billing-period"
+					[attr.aria-label]="'SUBSCRIPTIONS.FIELDS.PERIOD' | translate"
+					[selected]="plan.billingPeriod"
+					(selectedChange)="type('billingPeriod', $event)"
+				>
+					@for (period of periods; track period) {
+						<nb-option [value]="period">{{ 'SUBSCRIPTIONS.PERIOD.' + period | translate }}</nb-option>
+					}
+				</nb-select>
+			</div>
+			<div class="field">
+				<label for="plan-billingInterval">{{ 'SUBSCRIPTIONS.FIELDS.INTERVAL' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-billingInterval"
+					name="billingInterval"
+					type="text"
+					inputmode="numeric"
+					autocomplete="off"
+					data-test="interval"
+					aria-required="true"
+					aria-describedby="plan-billingInterval-note"
+					[attr.aria-invalid]="isWrong('billingInterval')"
+					[ngModel]="plan.billingInterval"
+					(ngModelChange)="type('billingInterval', $event)"
+				/>
+				@if (isWrong('billingInterval')) {
+					<p id="plan-billingInterval-note" class="missing" data-test="interval-wrong">
+						{{ 'SUBSCRIPTIONS.ERRORS.WHOLE_FROM_ONE' | translate }}
+					</p>
+				}
+			</div>
+			<div class="field">
+				<label for="plan-maxBillingCycles">{{ 'SUBSCRIPTIONS.FIELDS.PERIODS_LIMIT' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-maxBillingCycles"
+					name="maxBillingCycles"
+					type="text"
+					inputmode="numeric"
+					autocomplete="off"
+					data-test="max-cycles"
+					aria-describedby="plan-maxBillingCycles-note"
+					[attr.aria-invalid]="isWrong('maxBillingCycles')"
+					[ngModel]="plan.maxBillingCycles"
+					(ngModelChange)="type('maxBillingCycles', $event)"
+				/>
+				<p id="plan-maxBillingCycles-note" [class.missing]="isWrong('maxBillingCycles')">
+					{{
+						(isWrong('maxBillingCycles')
+							? 'SUBSCRIPTIONS.ERRORS.WHOLE_FROM_ONE'
+							: 'SUBSCRIPTIONS.PLANS.PERIODS_LIMIT_HINT'
+						) | translate
+					}}
+				</p>
+			</div>
+			<div class="field">
+				<label for="plan-trialDays">{{ 'SUBSCRIPTIONS.FIELDS.TRIAL_DAYS' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-trialDays"
+					name="trialDays"
+					type="text"
+					inputmode="numeric"
+					autocomplete="off"
+					data-test="trial-days"
+					aria-describedby="plan-trialDays-note"
+					[attr.aria-invalid]="isWrong('trialDays')"
+					[ngModel]="plan.trialDays"
+					(ngModelChange)="type('trialDays', $event)"
+				/>
+				@if (isWrong('trialDays')) {
+					<p id="plan-trialDays-note" class="missing" data-test="trial-days-wrong">
+						{{ 'SUBSCRIPTIONS.ERRORS.WHOLE' | translate }}
+					</p>
+				}
+			</div>
+		</div>
+
+		<h6 class="section-title">{{ 'SUBSCRIPTIONS.PLANS.PRICE' | translate }}</h6>
+		<div class="fields">
+			<div class="field wide">
+				<label for="plan-currency">{{ 'SUBSCRIPTIONS.FIELDS.CURRENCY' | translate }}</label>
+				<ngx-subscription-picker
+					inputId="plan-currency"
+					describedBy="plan-currency-note"
+					data-test="currency"
+					[choices]="currencies()"
+					[value]="plan.currency"
+					[fallback]="plan.currency ?? ''"
+					[invalid]="isWrong('currency')"
+					(valueChange)="type('currency', $event)"
+				></ngx-subscription-picker>
+				@if (isWrong('currency')) {
+					<p id="plan-currency-note" class="missing" data-test="currency-wrong">
+						{{ 'SUBSCRIPTIONS.ERRORS.CURRENCY' | translate }}
+					</p>
+				}
+			</div>
+			<div class="field">
+				<label for="plan-setupFee">{{ 'SUBSCRIPTIONS.FIELDS.SETUP_FEE' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-setupFee"
+					name="setupFee"
+					type="text"
+					inputmode="decimal"
+					autocomplete="off"
+					data-test="setup-fee"
+					aria-describedby="plan-setupFee-note"
+					[attr.aria-invalid]="isWrong('setupFee')"
+					[ngModel]="plan.setupFee"
+					(ngModelChange)="type('setupFee', $event)"
+				/>
+				<p id="plan-setupFee-note" data-test="setup-fee-note" [class.missing]="isWrong('setupFee')">
+					{{
+						(isWrong('setupFee') ? 'SUBSCRIPTIONS.ERRORS.AMOUNT' : 'SUBSCRIPTIONS.PLANS.SETUP_FEE_HINT')
+							| translate: { decimals: decimals() }
+					}}
+				</p>
+			</div>
+			<div class="field">
+				<label for="plan-discount">{{ 'SUBSCRIPTIONS.FIELDS.DISCOUNT_PERCENT' | translate }}</label>
+				<input
+					nbInput
+					fullWidth
+					id="plan-discount"
+					name="discount"
+					type="text"
+					inputmode="decimal"
+					autocomplete="off"
+					data-test="discount"
+					aria-describedby="plan-discount-note"
+					[attr.aria-invalid]="isWrong('discount')"
+					[ngModel]="plan.discount"
+					(ngModelChange)="type('discount', $event)"
+				/>
+				<p id="plan-discount-note" data-test="discount-note" [class.missing]="isWrong('discount')">
+					{{
+						(isWrong('discount') ? 'SUBSCRIPTIONS.ERRORS.PERCENT' : 'SUBSCRIPTIONS.PLANS.DISCOUNT_HINT')
+							| translate
+					}}
+				</p>
+			</div>
+			<div class="field wide">
+				<nb-checkbox data-test="offered" [checked]="plan.isActive" (checkedChange)="type('isActive', $event)">{{
+					'SUBSCRIPTIONS.PLANS.OFFER' | translate
+				}}</nb-checkbox>
+			</div>
+		</div>
+
+		<ngx-subscription-problem [error]="problem()"></ngx-subscription-problem>
+		<div class="form-actions">
+			<button
+				nbButton
+				size="small"
+				status="primary"
+				type="submit"
+				data-test="save"
+				[ngxSubscriptionInactive]="saving()"
+			>
+				{{ (saving() ? 'SUBSCRIPTIONS.DIALOG.WORKING' : 'BUTTONS.SAVE') | translate }}
+			</button>
+			<a nbButton size="small" status="basic" data-test="leave" [routerLink]="home">{{
+				'BUTTONS.CANCEL' | translate
+			}}</a>
+		</div>
+	</form>
+}

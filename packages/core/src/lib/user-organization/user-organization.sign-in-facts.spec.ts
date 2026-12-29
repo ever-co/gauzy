@@ -1,6 +1,7 @@
 // Prime the entity graph first: entering it through the controller trips the pre-existing circular imports.
 import '../core/entities/internal';
 
+import { Logger } from '@nestjs/common';
 import {
 	IPagination,
 	IUser,
@@ -93,6 +94,19 @@ describe('Sign-in facts on the memberships list the users page reads (platform-a
 		expect(factsFor).toHaveBeenCalledWith([MARIE, ZOE]);
 		expect(factsOf(answer)).toEqual([undefined, ZOE_FACTS, undefined]);
 		expect(answer.items[1].user).toBeInstanceOf(User);
+	});
+
+	it('answers the memberships without facts when they cannot be read', async () => {
+		const { controller, factsFor, page } = world();
+		jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		factsFor.mockRejectedValueOnce(new Error('The facts table is locked'));
+		const params = { relations: ['user'], includeSignInFacts: 'true' };
+
+		const answer = await controller.findAll(params as never, params as never);
+
+		expect(factsFor).toHaveBeenCalledTimes(1);
+		expect(answer).toBe(page);
+		expect(factsOf(answer)).toEqual([undefined, undefined, undefined]);
 	});
 
 	it('gives no facts to a member without ORG_USERS_VIEW, who still reads the memberships as before', async () => {

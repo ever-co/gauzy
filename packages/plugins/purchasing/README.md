@@ -106,7 +106,7 @@ units back, or adjusts them, and reverses again.
 **A receipt, a further line and a reversal are each one transaction.** The
 orders they touch are locked first (always in id order), then the order lines'
 counters are claimed against their ceilings, the receipt and its lines written,
-the stock movements and put-aways posted — the port takes the caller's
+the stock movements and put-away moves posted — the port takes the caller's
 transaction and the ledger writes on it — and each order's status derived, all
 on that one transaction on the platform's relational connection (under either
 `DB_ORM`). A delivery or a reversal that stops part way, for whatever reason,
@@ -126,6 +126,8 @@ price snapshotted onto a placed order cannot be told apart from a real one. When
 nothing matches, the variant's own cost price is used if it is stated, and
 otherwise the line is entered by hand: a missing term is a **warning**
 (`VENDOR_TERM_NOT_FOUND`) on the line's `metadata.pricing`, never a refusal.
+`metadata.pricing.discountStated` says whether the caller stated the line's
+discount or left it to the term.
 
 `purchase_order_line.vendorTermId` is **provenance**: the line never re-reads
 the term, so a term renegotiated today changes future orders only. Two live rows

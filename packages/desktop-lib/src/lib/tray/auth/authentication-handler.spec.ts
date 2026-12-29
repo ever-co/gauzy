@@ -77,6 +77,28 @@ describe('AuthenticationHandler', () => {
 		expect(configStore.set).not.toHaveBeenCalled();
 	});
 
+	describe('what the timer read last about measuring activity levels', () => {
+		const measurement = { measureActivityLevel: false, timeTrackingControls: true };
+		const storedAuth = async (last: Record<string, unknown>) => {
+			configStore.get.mockReturnValue(last);
+			await handler.handleAuthSuccess(arg);
+			return configStore.set.mock.calls[0][0].auth;
+		};
+
+		it('stays when the Gauzy window hands the same sign-in over again, as it does each time it loads', async () => {
+			const last = { userId: 'user-1', organizationId: 'org-b', token: 'older', isLogout: true, ...measurement };
+
+			expect(await storedAuth(last)).toEqual({ ...arg, ...measurement, isLogout: false });
+		});
+
+		it.each([
+			['another organization', { userId: 'user-1', organizationId: 'org-a' }],
+			['another user', { userId: 'user-2', organizationId: 'org-b' }]
+		])('does not pass from %s', async (_label, account) => {
+			expect(await storedAuth({ ...account, ...measurement })).toEqual({ ...arg, isLogout: false });
+		});
+	});
+
 	it('still goes on after a failed save for the sign-in, which does not require it', async () => {
 		userRepository.save.mockRejectedValue(new Error('SQLITE_BUSY'));
 

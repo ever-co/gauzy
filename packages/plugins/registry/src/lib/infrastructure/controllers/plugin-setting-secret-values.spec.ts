@@ -10,7 +10,8 @@ jest.mock('@gauzy/core', () => ({
 	RequestContext: {
 		currentTenantId: () => 'tenant-1',
 		currentOrganizationId: () => 'organization-1',
-		hasPermission: (permission: string) => mockGranted.has(permission)
+		hasPermission: (permission: string) => mockGranted.has(permission),
+		hasAnyPermission: (permissions: string[]) => permissions.some((permission) => mockGranted.has(permission))
 	}
 }));
 jest.mock('../../application', () => new Proxy({}, { get: () => class {} }));

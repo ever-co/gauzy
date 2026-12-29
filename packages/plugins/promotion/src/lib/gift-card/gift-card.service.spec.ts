@@ -178,7 +178,9 @@ function serviceUnderTest(cards: IGiftCardRow[], storage: IStorageOptions = {}) 
 	 * @param held The transaction's row locks.
 	 */
 	const transactionalManager = (undo: Array<() => void>, held: Array<() => void>) => ({
-		connection: { options: { type: dialect } },
+		// No table is mapped here, so the check of what a row points at has nothing to compare: see
+		// `promotion-references.dual-orm.spec.ts`.
+		connection: { options: { type: dialect }, hasMetadata: () => false },
 		createQueryBuilder: () => {
 			let where: Record<string, unknown> = {};
 			let locked = false;

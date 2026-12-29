@@ -5,12 +5,27 @@ import { version } from '../common/version';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
 import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
-import { TOOLS_REGISTRY, getToolCounts, getTotalToolCount } from '../config/index';
+import { getOfferedTools, getToolCounts, getTotalToolCount } from '../config/index';
 import { SERVER_INFO } from '../config/server-info';
+import { currentCollaborationScopes, filterCollaborationTools } from './collaboration/scopes';
+import { currentToolGroupGrant, filterGrantedTools } from './tool-group-grants';
+import { registeredToolsOf } from './tool-groups';
 import { registerNoArgsTool } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
 
 const logger = new Logger('TestConnectionTools');
+
+/**
+ * The names of the tools the caller of the request can call, as `tools/list` answers them: those the server registered
+ * (a group that is switched off registers none), without those its scopes do not grant.
+ */
+function callableToolNames(server: McpServer): Set<string> {
+	const registered = Object.keys(registeredToolsOf(server)).map((name) => ({ name }));
+	const scopes = currentCollaborationScopes();
+	const allowed = scopes ? filterCollaborationTools(registered, scopes) : registered;
+	const granted = filterGrantedTools(allowed, currentToolGroupGrant());
+	return new Set(granted.map(({ name }) => name));
+}
 
 /**
  * Register test connection tools with the MCP server
@@ -123,10 +138,11 @@ Connection Details:
 		'Test all MCP server tools and list available functionality',
 		async () => {
 			try {
-				// Use the centralized tools registry
-				const tools = TOOLS_REGISTRY;
-				const toolCounts = getToolCounts();
-				const totalTools = getTotalToolCount();
+				// The registry also names tools of groups that are switched off or not granted: only the callable ones stay
+				const callable = callableToolNames(server);
+				const tools = getOfferedTools((name) => callable.has(name));
+				const toolCounts = getToolCounts(tools);
+				const totalTools = getTotalToolCount(tools);
 
 				const results = {
 					tools,

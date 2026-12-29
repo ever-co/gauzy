@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { FindOptionsWhere, ObjectLiteral, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
@@ -55,6 +55,8 @@ const CARRIER_MANIFEST_WRITABLE_MEMBERS = ['manifestDate', 'windowFrom', 'window
 
 @Injectable()
 export class CarrierManifestService extends WarehouseCrudService<CarrierManifest> {
+	private readonly logger = new Logger(CarrierManifestService.name);
+
 	constructor(
 		readonly typeOrmCarrierManifestRepository: TypeOrmCarrierManifestRepository,
 		readonly mikroOrmCarrierManifestRepository: MikroOrmCarrierManifestRepository,
@@ -180,6 +182,7 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 	 * @param id The manifest.
 	 * @returns The closed manifest.
 	 * @throws BadRequestException with `MANIFEST_EMPTY` or `MANIFEST_FULFILLMENT_NOT_SHIPPED`.
+	 * @throws ConflictException with `CARRIER_MANIFEST_EDIT_CONFLICT` when another call moved the manifest first.
 	 */
 	public async close(id: ID): Promise<CarrierManifestWithMembers> {
 		const manifest = await this.findOneScoped(id);
@@ -204,27 +207,32 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 			);
 		}
 
-		await this.fulfillment?.claimForManifest({
-			manifestId: manifest.id,
-			fulfillmentIds: members.map((member) => member.fulfillmentId)
-		});
+		const fulfillmentIds = members.map((member) => member.fulfillmentId);
+
+		await this.fulfillment?.claimForManifest({ manifestId: manifest.id, fulfillmentIds });
 
 		const totals = summarize(members);
 
-		await super.update(id, {
-			status: CarrierManifestStatus.CLOSED,
-			closedAt: new Date(),
-			shipmentCount: members.length,
-			packageCount: totals.packageCount,
-			totalWeight: totals.totalWeight,
-			// The membership is recorded as it is frozen: it is what every later read answers with, and the
-			// only thing that keeps a parcel shipped afterwards out of a manifest it was never on.
-			metadata: {
-				...(manifest.metadata ?? {}),
-				[MANIFEST_MEMBERS_KEY]: members.map((member) => String(member.fulfillmentId))
-			},
-			version: (manifest.version ?? 1) + 1
-		} as any);
+		try {
+			await this.move(manifest, {
+				status: CarrierManifestStatus.CLOSED,
+				closedAt: new Date(),
+				shipmentCount: members.length,
+				packageCount: totals.packageCount,
+				totalWeight: totals.totalWeight,
+				// The membership is recorded as it is frozen: it is what every later read answers with, and the
+				// only thing that keeps a parcel shipped afterwards out of a manifest it was never on.
+				metadata: {
+					...(manifest.metadata ?? {}),
+					[MANIFEST_MEMBERS_KEY]: fulfillmentIds.map(String)
+				},
+				version: (manifest.version ?? 1) + 1
+			});
+		} catch (error) {
+			await this.releaseUnrecorded(id, fulfillmentIds);
+
+			throw error;
+		}
 
 		return await this.findOneDetailed(id);
 	}
@@ -258,7 +266,7 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 			(trackingNumber) => !known.has(String(trackingNumber))
 		);
 
-		await super.update(id, {
+		await this.move(manifest, {
 			status: CarrierManifestStatus.HANDED_OVER,
 			handedOverAt: new Date(),
 			note: input.note ?? manifest.note,
@@ -269,7 +277,7 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 				reconciliation
 			},
 			version: (manifest.version ?? 1) + 1
-		} as any);
+		});
 
 		return await this.findOneDetailed(id);
 	}
@@ -280,6 +288,9 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 	 * Its members are released back to the pool a later draft derives from. A handed-over manifest is
 	 * never cancelled: custody has passed, and reversing that is a carrier dispute rather than a data
 	 * change.
+	 *
+	 * The status moves first, so a hand-over that lands meanwhile refuses the cancellation while its parcels are
+	 * still claimed. A release that fails puts the status back, and the cancellation can be repeated.
 	 *
 	 * @param id The manifest.
 	 * @param reason Why it was withdrawn.
@@ -296,19 +307,86 @@ export class CarrierManifestService extends WarehouseCrudService<CarrierManifest
 
 		const members = await this.membersOf(manifest);
 
-		await this.fulfillment?.releaseFromManifest({
-			manifestId: manifest.id,
-			fulfillmentIds: members.map((member) => member.fulfillmentId)
-		});
+		const readFrom = { status: manifest.status, note: manifest.note ?? null, version: manifest.version ?? 1 };
 
-		await super.update(id, {
+		await this.move(manifest, {
 			status: CarrierManifestStatus.CANCELED,
 			canceledAt: new Date(),
 			note: reason ?? manifest.note,
-			version: (manifest.version ?? 1) + 1
-		} as any);
+			version: readFrom.version + 1
+		});
+
+		try {
+			await this.fulfillment?.releaseFromManifest({
+				manifestId: manifest.id,
+				fulfillmentIds: members.map((member) => member.fulfillmentId)
+			});
+		} catch (error) {
+			await this.restoreCanceled(id, { ...readFrom, version: readFrom.version + 2 });
+
+			throw error;
+		}
 
 		return await this.findOneDetailed(id);
+	}
+
+	/**
+	 * Writes a transition, predicated on the status the manifest was read in, so of two overlapping operations only
+	 * one lands.
+	 *
+	 * @param manifest The manifest as the operation read it.
+	 * @param patch The columns the transition writes.
+	 * @throws ConflictException with `CARRIER_MANIFEST_EDIT_CONFLICT` when the manifest moved since it was read.
+	 */
+	private async move(
+		manifest: Pick<CarrierManifest, 'id' | 'status'>,
+		patch: QueryDeepPartialEntity<CarrierManifest>
+	): Promise<void> {
+		const { id, status } = manifest;
+
+		await landEdit(
+			() => super.update({ id, status } as FindOptionsWhere<CarrierManifest>, patch),
+			'CARRIER_MANIFEST_EDIT_CONFLICT',
+			'carrier manifest',
+			id
+		);
+	}
+
+	/**
+	 * Returns to the pool what a refused close had claimed, except the shipments the manifest does record: another
+	 * close of the same manifest may have landed, and those are its members.
+	 *
+	 * @param id The manifest.
+	 * @param fulfillmentIds The shipments the refused close claimed.
+	 */
+	private async releaseUnrecorded(id: ID, fulfillmentIds: ID[]): Promise<void> {
+		try {
+			const current = await this.findOneScoped(id);
+			const isCanceled = current.status === CarrierManifestStatus.CANCELED;
+			const recorded = isCanceled ? undefined : recordedMemberIds(current);
+			const unrecorded = fulfillmentIds.filter((fulfillmentId) => !recorded?.has(String(fulfillmentId)));
+
+			await this.fulfillment?.releaseFromManifest({ manifestId: id, fulfillmentIds: unrecorded });
+		} catch (error) {
+			this.logger.error(`The shipments claimed for manifest ${id} could not be released: ${describe(error)}`);
+		}
+	}
+
+	/**
+	 * Puts a manifest back to what it was before a cancellation whose release failed.
+	 *
+	 * @param id The manifest.
+	 * @param patch What the manifest held before the cancellation, with its next version.
+	 */
+	private async restoreCanceled(
+		id: ID,
+		patch: Pick<QueryDeepPartialEntity<CarrierManifest>, 'status' | 'note' | 'version'>
+	): Promise<void> {
+		try {
+			await this.move({ id, status: CarrierManifestStatus.CANCELED }, { ...patch, canceledAt: null });
+		} catch (error) {
+			this.logger.error(`Manifest ${id} stays cancelled with its shipments claimed: ${describe(error)}`);
+		}
 	}
 
 	/**
@@ -452,6 +530,18 @@ function recordedMemberIds(manifest: CarrierManifest): Set<string> | undefined {
 	}
 
 	return new Set(recorded.map(String));
+}
+
+/**
+ * @param error What was thrown.
+ * @returns Its message, for a log line.
+ */
+function describe(error: unknown): string {
+	if (error instanceof Error) {
+		return error.message;
+	}
+
+	return String(error);
 }
 
 /**

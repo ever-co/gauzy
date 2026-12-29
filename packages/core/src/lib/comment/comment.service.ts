@@ -23,7 +23,7 @@ import {
 	IPagination,
 	PermissionsEnum
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { LegacyFindManyOptions, LegacyFindOneOptions, normalizeRelationsToPaths } from '../core/utils';
 import { RequestContext } from '../core/context';
@@ -91,6 +91,7 @@ export class CommentService extends TenantAwareCrudService<Comment> {
 	 * @returns {Promise<IComment>} A promise that resolves to the newly created comment.
 	 * @throws {NotFoundException} If the employee associated with the comment is not found.
 	 * @throws {BadRequestException} If any error occurs during the creation of the comment.
+	 * @throws {ForbiddenException} If the record commented on belongs to another tenant.
 	 */
 	async create(input: ICommentCreateInput): Promise<IComment> {
 		try {
@@ -117,6 +118,9 @@ export class CommentService extends TenantAwareCrudService<Comment> {
 			// the record's own organization. Every other record keeps the rules above, unchanged.
 			this._parentAccess.assertCanonical(input.entity);
 			const parent = await this._parentAccess.assertMay('write', input.entity, input.entityId);
+			if (!parent) {
+				await assertEntityReferenceNotForeign(this.typeOrmCommentRepository.manager, input, tenantId);
+			}
 			await this.assertReplyStaysInThread(input.entity, input.entityId, data.parentId);
 
 			// Validate that the employee exists (only a real id can be looked up — an empty one used to

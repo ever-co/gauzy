@@ -11,7 +11,7 @@ chat sidebar rendered between the navigation menu and the page content
 
 | Endpoint | Method | Permission | Description |
 |---|---|---|---|
-| `/api/ai-chat` | POST | `AI_CHAT_ACCESS` | One chat turn. Accepts `{ messages: UIMessage[], providerId?, modelId? }`, streams back a Vercel AI SDK **UI message stream** (SSE) with text, tool calls, tool results and approval requests. |
+| `/api/ai-chat` | POST | `AI_CHAT_ACCESS` | One chat turn. Accepts `{ messages: UIMessage[], conversationId?, providerId?, modelId? }`, streams back a Vercel AI SDK **UI message stream** (SSE) with text, tool calls, tool results and approval requests. |
 | `/api/ai-chat/config` | GET | `AI_CHAT_ACCESS` or `AI_CHAT_SETTINGS` | Providers/models/config status for the current tenant (never returns secrets). When `enabled` is `false`, `disabledReason` says why (`globally-disabled` = `GAUZY_AI_CHAT_ENABLED=false`, `no-providers` = no provider has usable credentials) so the UI can explain it instead of silently hiding the chat. |
 | `/api/ai-chat/credentials` | CRUD | `AI_CHAT_SETTINGS` | Per-tenant BYOK provider credentials (API keys stored encrypted; reads return masked keys). Rows also carry the voice preferences `isVoiceDefault` / `speechModel`. |
 | `/api/ai-chat/transcribe` | POST | `AI_CHAT_ACCESS` | Dictation: multipart `file` (audio as recorded by the browser, ≤ 25 MB) → `{ text }`. On failure a **503 with a structured body** `{ message, code, settingsPath }` where `code` ∈ `AI_SPEECH_NOT_CONFIGURED` / `AI_SPEECH_KEY_REJECTED` / `AI_SPEECH_FAILED` and `settingsPath` = `/pages/settings/ai` (see *Voice / speech-to-text providers*). |
@@ -20,6 +20,20 @@ chat sidebar rendered between the navigation menu and the page content
 With `GAUZY_AI_CHAT_ENABLED=false`, the two routes that reach a model provider (`POST /api/ai-chat` and
 `POST /api/ai-chat/transcribe`) answer **503** before resolving any credential, so the switch holds even for
 a client that ignores `/config`.
+
+### Conversation history
+
+The embedded panel supplies a conversation UUID for each chat. A new chat gets a new UUID.
+API clients can omit `conversationId` for a turn that skips both history lookup and saving.
+For a saved conversation, access is scoped to the current tenant, member and active organization
+(or personal scope). A missing or foreign conversation and a scope mismatch at the history
+boundary produce the same 404. Request permission checks can reject the request earlier.
+
+History is saved on a best-effort basis at the end of the stream. Receiving the full reply does
+not confirm that it was saved. For example, two first turns can both start with the same unused
+UUID. Only one insert can succeed. A late save also cannot restore a conversation its owner
+deleted. In either case the server logs a warning and the completed stream carries no save
+error. The reply can be visible in the panel yet absent when history is reloaded.
 
 ## Architecture
 
@@ -66,12 +80,14 @@ against a running stack:
 | Employee (no `ORG_INCOMES_VIEW`) calls `GET /api/income` directly | **403** |
 | The same employee asks the agent for income records (`get_incomes` tool) | tool receives the **same 403** and the agent reports it honestly |
 | User A's conversation fetched/deleted by user B (same tenant) | **404** (read and delete) |
-| Conversation ids | client-supplied ids honored only when globally unused (no overwrite of another user's row) |
+| Same member switches organization | Only conversations in the active organization appear. Personal history requires no active organization. |
+| Conversation ids | A fresh UUID starts a new conversation. An existing UUID must belong to this member, tenant and organization before streaming. |
+| Deleted conversations | One scoped update clears the original title and transcript and records deletion. The UUID, owner, scope and timestamps remain as a hidden tombstone so a late stream cannot recreate the conversation. |
 
 Why this holds by construction: the user's own JWT (plus `Tenant-Id`/`Organization-Id`) is the
 ONLY credential in the server-tool path — there is no service account; client/canvas tools run
 in the user's own browser session where route guards and server-side validation still apply;
-history queries are explicitly scoped by `(tenantId, userId)`; provider API keys can only reach
+history queries use `(tenantId, userId, organizationId)` with explicit `IS NULL` for personal history. Provider API keys can only reach
 LLM endpoints, never the Gauzy API; MCP tools are disabled by default (see the security note).
 
 ### Provider plugins

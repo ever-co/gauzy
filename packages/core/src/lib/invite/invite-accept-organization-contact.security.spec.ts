@@ -304,6 +304,27 @@ describe('POST /invite/contact cannot carry privileged fields into the sinks (GH
 			expect(inviteService.update).not.toHaveBeenCalled();
 		});
 
+		it('provisions nothing for an invitation past its date, and hands the claim back', async () => {
+			const expireDate = new Date(Date.now() - 60_000);
+			const { handler, inviteService, tenantService, authService } = buildHandler({ ...contactInvite, expireDate });
+
+			await expect(handler.execute(hostileCommand())).rejects.toMatchObject({ status: 400 });
+			expect(tenantService.create).not.toHaveBeenCalled();
+			expect(authService.register).not.toHaveBeenCalled();
+			expect(inviteService.releaseInvite).toHaveBeenCalledWith(INVITE_ID);
+		});
+
+		it.each([
+			['before its date', new Date(Date.now() + 60_000)],
+			['that never expires', null]
+		])('accepts an invitation %s', async (_case, expireDate) => {
+			const { handler, authService } = buildHandler({ ...contactInvite, expireDate });
+
+			await handler.execute(hostileCommand());
+
+			expect(authService.register).toHaveBeenCalledTimes(1);
+		});
+
 		it('keeps the claim once provisioning has started, so a retry cannot build a second tenant', async () => {
 			const { handler, inviteService, roleService } = buildHandler(contactInvite);
 			roleService.findOneByWhereOptions.mockRejectedValue(new Error('role lookup failed'));

@@ -1,6 +1,15 @@
-import { DeleteResult, FindOptionsWhere, SaveOptions } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, SaveOptions, UpdateResult } from 'typeorm';
 import { ID } from '@gauzy/contracts';
-import { assertCriteriaHasPredicate, BaseEntity, CrudService, LegacyFindOneOptions, RequestContext } from '@gauzy/core';
+import {
+	assertCriteriaHasPredicate,
+	assertGraphNotForeign,
+	assertPlainReferencesNotForeign,
+	BaseEntity,
+	CrudService,
+	LegacyFindOneOptions,
+	RequestContext
+} from '@gauzy/core';
+import { PAYMENT_REFERENCES } from './payment.references';
 
 /**
  * The CRUD base of the payment services that keep their own tables: the provider registry, the
@@ -35,6 +44,9 @@ import { assertCriteriaHasPredicate, BaseEntity, CrudService, LegacyFindOneOptio
  * connection settings turn into `IS NULL` on TypeORM (`TYPEORM_INVALID_WHERE_VALUES_BEHAVIOR`) and
  * which MikroORM reads the same way, so a call outside a request matches no payment row — every one of
  * them carries both columns — rather than every row.
+ *
+ * **What a row points at is held to the tenant too.** `create` and `update` refuse values whose relations or plain ids
+ * (`payment.references.ts`) name a row of another tenant, as `TenantAwareCrudService` does for the relations.
  */
 export abstract class PaymentScopedCrudService<T extends BaseEntity> extends CrudService<T> {
 	/**
@@ -45,6 +57,50 @@ export abstract class PaymentScopedCrudService<T extends BaseEntity> extends Cru
 			tenantId: RequestContext.currentTenantId(),
 			organizationId: RequestContext.currentOrganizationId()
 		};
+	}
+
+	/**
+	 * Creates a row that points only at rows the caller's tenant may use.
+	 *
+	 * @param entity The row to create.
+	 * @param options The create and assign options of the MikroORM branch.
+	 * @returns The created row.
+	 * @throws ForbiddenException when the values name a row of another tenant.
+	 */
+	public async create(...[entity, ...options]: Parameters<CrudService<T>['create']>): Promise<T> {
+		await this.assertReferencesNotForeign(entity);
+
+		return super.create(entity, ...options);
+	}
+
+	/**
+	 * Writes columns of a row, provided they point only at rows the caller's tenant may use.
+	 *
+	 * @param criteria The row's identifier, or a criterion over the table.
+	 * @param values The columns to write.
+	 * @returns The kernel's update result.
+	 * @throws ForbiddenException when the values name a row of another tenant.
+	 */
+	public async update(...[criteria, values]: Parameters<CrudService<T>['update']>): Promise<UpdateResult | T> {
+		await this.assertReferencesNotForeign(values);
+
+		return super.update(criteria, values);
+	}
+
+	/**
+	 * Refuses values that point at a row of another tenant, through a relation or a plain id. Rows of no tenant stay
+	 * linkable, and a call with no signed-in user (a provider callback, a job) is not checked. Read on the TypeORM
+	 * manager, which maps every table under either ORM.
+	 *
+	 * @param values The row, or the change to one, about to be written.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(values: object): Promise<void> {
+		const { manager, metadata } = this.typeOrmRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertGraphNotForeign(manager, metadata, [values], tenantId);
+		await assertPlainReferencesNotForeign(manager, values, PAYMENT_REFERENCES, tenantId);
 	}
 
 	/**

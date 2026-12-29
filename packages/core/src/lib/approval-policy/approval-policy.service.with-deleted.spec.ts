@@ -25,7 +25,11 @@ const ORGANIZATION = '62000000-0000-4000-8000-0000000000a1';
 /** The service over scripted repositories. */
 function surfaces() {
 	const typeOrmRepository = {
-		metadata: { tableName: 'approval_policy', hasColumnWithPropertyPath: (path: string) => path === 'tenantId' },
+		metadata: {
+			tableName: 'approval_policy',
+			hasColumnWithPropertyPath: (path: string) => path === 'tenantId',
+			findRelationWithPropertyPath: () => undefined
+		},
 		findAndCount: jest.fn().mockResolvedValue([[], 0])
 	};
 	const mikroOrmRepository = { findAndCount: jest.fn().mockResolvedValue([[], 0]) };

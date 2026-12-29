@@ -1,4 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { FindOptionsWhere, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
 import { RequestContext } from '@gauzy/core';
 import {
@@ -15,9 +17,13 @@ import { OrderClaimLine } from './order-claim-line.entity';
 import { MikroOrmOrderClaimLineRepository } from './repository/mikro-orm-order-claim-line.repository';
 import { TypeOrmOrderClaimLineRepository } from './repository/type-orm-order-claim-line.repository';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { changedMembers } from '../returns-line-changes';
 
 /** The claim statuses in which its line set may still be written. */
 const EDITABLE_STATUSES: OrderClaimStatus[] = [OrderClaimStatus.OPEN, OrderClaimStatus.REQUESTED];
+
+/** The members of a line that state what is claimed. */
+const CLAIMED_MEMBERS = ['claimId', 'orderLineId', 'variantId', 'quantity', 'isAdditionalItem'];
 
 /**
  * The lines of a claim.
@@ -75,13 +81,7 @@ export class OrderClaimLineService extends ReturnsCrudService<OrderClaimLine> {
 	 * order line nor a variant.
 	 */
 	public async replaceLines(claimId: ID, inputs: IOrderClaimLineInput[]): Promise<OrderClaimLine[]> {
-		const claim = await this.readClaim(claimId);
-
-		if (!EDITABLE_STATUSES.includes(claim.status)) {
-			throw new BadRequestException(
-				`The lines of a claim in status "${claim.status}" cannot be changed; only an open or requested claim can be edited.`
-			);
-		}
+		const claim = await this.readEditableClaim(claimId);
 
 		if (!Array.isArray(inputs) || inputs.length === 0) {
 			throw new BadRequestException('A claim needs at least one line.');
@@ -116,6 +116,60 @@ export class OrderClaimLineService extends ReturnsCrudService<OrderClaimLine> {
 		}
 
 		return lines;
+	}
+
+	/**
+	 * Adds one line to a claim, under the rules {@link replaceLines} writes a whole set with.
+	 *
+	 * @param entity The line to add.
+	 * @returns The created line.
+	 * @throws BadRequestException when the claim is not editable, or when the line is ambiguous.
+	 */
+	public async create(entity: Partial<OrderClaimLine>): Promise<OrderClaimLine> {
+		const claim = await this.readEditableClaim(entity.claimId);
+		const framed = this.frame(entity as IOrderClaimLineInput);
+
+		await this.assertOrderLinesWereFulfilled(claim.orderId, [framed]);
+
+		return await super.create({
+			...entity,
+			quantity: normalizeQuantity(framed.quantity),
+			reason: framed.reason ?? OrderClaimReason.OTHER,
+			isAdditionalItem: framed.isAdditionalItem,
+			tenantId: claim.tenantId,
+			organizationId: claim.organizationId
+		});
+	}
+
+	/**
+	 * Updates one line. A change of what it claims follows the rules {@link replaceLines} writes a set with.
+	 *
+	 * @param criteria The line to update, by its identifier or by conditions that name it.
+	 * @param changes The members to change.
+	 * @returns What the platform's update answers.
+	 * @throws BadRequestException when the claim is not editable, or when the line is ambiguous.
+	 */
+	public async update(
+		criteria: string | FindOptionsWhere<OrderClaimLine>,
+		changes: QueryDeepPartialEntity<OrderClaimLine>
+	): Promise<OrderClaimLine | UpdateResult> {
+		const id = typeof criteria === 'string' ? criteria : (criteria.id as ID);
+		const line = await this.findOneByIdString(id);
+
+		if (!changedMembers(line, changes, CLAIMED_MEMBERS).length) {
+			return await super.update(criteria, changes);
+		}
+
+		const edited = { ...line, ...changes } as OrderClaimLine;
+
+		await this.readEditableClaim(line.claimId);
+
+		const claim = await this.readEditableClaim(edited.claimId);
+		const framed = this.frame(edited as IOrderClaimLineInput);
+
+		await this.assertOrderLinesWereFulfilled(claim.orderId, [framed]);
+
+		return await super.update(criteria, { ...changes, isAdditionalItem: framed.isAdditionalItem });
 	}
 
 	/**
@@ -176,6 +230,30 @@ export class OrderClaimLineService extends ReturnsCrudService<OrderClaimLine> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * Reads a claim whose line set may still be written.
+	 *
+	 * @param claimId The claim to read.
+	 * @returns The claim.
+	 * @throws BadRequestException when no claim is named, or when it was already decided.
+	 * @throws NotFoundException when it does not exist in this tenant and organization.
+	 */
+	private async readEditableClaim(claimId: ID | null | undefined): Promise<OrderClaim> {
+		if (!claimId) {
+			throw new BadRequestException('A claim line must name the claim it belongs to.');
+		}
+
+		const claim = await this.readClaim(claimId);
+
+		if (!EDITABLE_STATUSES.includes(claim.status)) {
+			throw new BadRequestException(
+				`The lines of a claim in status "${claim.status}" cannot be changed; only an open or requested claim can be edited.`
+			);
+		}
+
+		return claim;
 	}
 
 	/**

@@ -275,6 +275,7 @@ export * from '../../shared-entity/shared-entity.subscriber';
 export * from '../../reports/report.subscriber';
 export * from '../../resource-link/resource-link.subscriber';
 export * from '../../role/role.subscriber';
+export * from '../../shared-entity/shared-entity.subscriber';
 export * from '../../tags/tag.subscriber';
 export * from '../../tasks/issue-type/issue-type.subscriber';
 export * from '../../tasks/priorities/priority.subscriber';

@@ -1,6 +1,7 @@
 import { ConfigService, environment } from '@gauzy/config';
 import { LanguagesEnum } from '@gauzy/contracts';
 import { isSchedulerQueueRootEnabled, SchedulerModule } from '@gauzy/scheduler';
+import { buildRedisUrl, resolveRedisCredentials } from '@gauzy/utils';
 import { createKeyvNonBlocking } from '@keyv/redis';
 import { CacheModule as NestCacheModule } from '@nestjs/cache-manager';
 import { Module, OnModuleInit } from '@nestjs/common';
@@ -313,11 +314,10 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 						isGlobal: true,
 						useFactory: async () => {
 							// Build Redis URL from environment variables
-							const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } =
-								process.env;
+							const url = buildRedisUrl(process.env);
 
 							// Validate Redis configuration
-							if (!REDIS_URL && (!REDIS_HOST || !REDIS_PORT)) {
+							if (!url) {
 								console.warn(
 									'Redis is enabled but neither REDIS_URL nor REDIS_HOST/REDIS_PORT are configured. Falling back to in-memory cache.'
 								);
@@ -325,21 +325,13 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 								return {};
 							}
 
-							// Construct Redis URL
-							const url =
-								REDIS_URL ||
-								(() => {
-									const redisProtocol = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-									const auth = REDIS_USER && REDIS_PASSWORD ? `${REDIS_USER}:${REDIS_PASSWORD}@` : '';
-									return `${redisProtocol}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
-								})();
-
 							try {
+								const { REDIS_HOST, REDIS_PORT } = process.env;
+
 								// Parse Redis URL
 								const parsedUrl = new URL(url);
 								const isTls = parsedUrl.protocol === 'rediss:';
-								const username = parsedUrl.username || REDIS_USER;
-								const password = parsedUrl.password || REDIS_PASSWORD || undefined;
+								const { username, password } = resolveRedisCredentials(parsedUrl, process.env);
 								const host = parsedUrl.hostname || REDIS_HOST;
 								const port = parseInt(parsedUrl.port || REDIS_PORT || '6379', 10);
 

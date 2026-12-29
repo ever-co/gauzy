@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
-import { FindManyOptions, FindOptionsOrder, FindOptionsWhere, Not } from 'typeorm';
+import { And, FindManyOptions, FindOperator, FindOptionsOrder, FindOptionsWhere, In, Like, Not } from 'typeorm';
 import {
 	ActionTypeEnum,
 	ActorTypeEnum,
 	BaseEntityEnum,
+	DOCUMENT_HISTORY_ENTITY_PREFIX,
 	IActivityLog,
 	IActivityLogInput,
 	ID,
@@ -20,6 +21,7 @@ import {
 	generateActivityLogDescription,
 	serializeActivityLogForSqlite
 } from './activity-log.helper';
+import { historyKindsReadByGrant, isHistoryReadByGrant } from './activity-log-read-access';
 import { ActivityLogEvent } from './events/activity-log.event';
 import { GetActivityLogsDTO, allowedOrderDirections, allowedOrderFields } from './dto/get-activity-logs.dto';
 import { ActivityLog } from './activity-log.entity';
@@ -106,13 +108,27 @@ export class ActivityLogService extends TenantAwareCrudService<ActivityLog> {
 			return { items: [], total: 0 };
 		}
 
+		// A business document's history is read under the view permission of its type, so it is left out here as well.
+		const generalEntities = And<string>(
+			Not(BaseEntityEnum.TimeLog),
+			Not(Like(`${DOCUMENT_HISTORY_ENTITY_PREFIX}%`))
+		) as FindOperator<BaseEntityEnum>;
+		let entityCondition: FindOptionsWhere<ActivityLog>['entity'] = entity ?? generalEntities;
+		if (isHistoryReadByGrant()) {
+			const kinds = historyKindsReadByGrant(entityId).filter((kind) => !entity || kind === entity);
+			if (kinds.length === 0) {
+				return { items: [], total: 0 };
+			}
+			entityCondition = In(kinds);
+		}
+
 		// Define order option
 		const orderOption: FindOptionsOrder<ActivityLog> = { [orderField]: orderDirection };
 
 		// Build the 'where' condition using concise syntax
 		const where: FindOptionsWhere<ActivityLog> = {
 			...(organizationId && { organizationId }),
-			entity: entity ?? Not(BaseEntityEnum.TimeLog),
+			entity: entityCondition,
 			...(entityId && { entityId }),
 			...(action && { action }),
 			...(isNotNullOrUndefined(actorType) && { actorType }),

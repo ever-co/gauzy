@@ -61,6 +61,18 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 		expect(warn).not.toHaveBeenCalled();
 	});
 
+	it('answers without waiting for the mail server, as for an address without an account', async () => {
+		sendMagicLoginCode.mockReturnValue(new Promise(() => undefined));
+
+		await send({});
+	});
+
+	it('answers the same when the email cannot be sent', async () => {
+		sendMagicLoginCode.mockRejectedValue(new Error('mail server down'));
+
+		await send({});
+	});
+
 	it('uses the configured sign-in page when none is supplied', async () => {
 		const { magicLink, magicCode } = await send({});
 

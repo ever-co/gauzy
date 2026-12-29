@@ -121,4 +121,18 @@ describe('AdminUserFactsReader on MikroORM', () => {
 
 		expect(agents.sort()).toEqual([RETIRED_ROBOT, ROBOT].sort());
 	});
+
+	it('reads 1,200 users in three reads and answers the agents of all of them once', async () => {
+		const find = jest.spyOn(employees, 'find');
+		const reader = new AdminUserFactsReader({} as never, employees as never, {} as never);
+		const ids = Array.from({ length: 1200 }, (_, index) => `user-absent-${index}`);
+		ids[0] = MARIE;
+		ids[499] = ROBOT;
+		ids[1199] = RETIRED_ROBOT;
+
+		const agents = await reader.agentUserIds(ids);
+
+		expect(find).toHaveBeenCalledTimes(3);
+		expect(agents).toEqual([ROBOT, RETIRED_ROBOT]);
+	});
 });

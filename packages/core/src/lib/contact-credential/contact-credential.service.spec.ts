@@ -276,6 +276,45 @@ describe('ContactCredentialService — what a descriptive write may carry', () =
 		expect(updated.email).toBe(EMAIL);
 	});
 
+	describe('the confirmation and the tokens of the address', () => {
+		const LAPSES = new Date('2099-01-01T00:00:00.000Z');
+		const CONFIRMED = {
+			isVerified: true,
+			verificationToken: 'hashed-verification',
+			verificationExpiresAt: LAPSES,
+			resetToken: 'hashed-reset',
+			resetExpiresAt: LAPSES
+		};
+
+		it('are dropped when the address changes, and the password stays', async () => {
+			const { service, credential } = world([credentialRow(CREDENTIAL, CONFIRMED)]);
+
+			await service.updateCredential(CREDENTIAL, { email: 'ada.lovelace@example.com' });
+
+			expect(credential()).toMatchObject({
+				email: 'ada.lovelace@example.com',
+				isVerified: false,
+				verificationToken: null,
+				verificationExpiresAt: null,
+				resetToken: null,
+				resetExpiresAt: null,
+				passwordHash: HASH
+			});
+		});
+
+		it.each([
+			['the same address is sent back', { email: EMAIL }],
+			['only its casing differs', { email: ` ${EMAIL.toUpperCase()} ` }],
+			['another fact changes', { metadata: { source: 'import' } }]
+		])('are kept when %s', async (_name, input) => {
+			const { service, credential } = world([credentialRow(CREDENTIAL, CONFIRMED)]);
+
+			await service.updateCredential(CREDENTIAL, input);
+
+			expect(credential()).toMatchObject({ email: EMAIL, ...CONFIRMED });
+		});
+	});
+
 	it('refuses every secret member on a descriptive write, naming the operation that owns each', async () => {
 		const { service } = world([credentialRow(CREDENTIAL)]);
 

@@ -2430,11 +2430,7 @@ type Query {
   """
   One request, or null when there is none.
   
-  **No permission is stated, and that is the parity rather than an omission.** The delivered
-  `GET /:id` is inherited from the CRUD base without a permission of its own, so it runs under the
-  controller's class chain and no permission; a permission here would be a scope the REST route does
-  not have, and the asymmetry between reading one request and listing them is the controller's to
-  resolve rather than this surface's to resolve on one protocol only.
+  It runs under the read grant of the register, as the delivered `GET /:id` does.
   
   A request that is not there answers `null` rather than a refusal: GraphQL has one answer for "no
   such row" on a field that may have none, and the REST route's `404` is that same fact stated in the
@@ -16874,6 +16870,11 @@ enum ContactBuyerRole {
 
   """May read the account's orders and invoices, and may not place one."""
   VIEWER
+
+  """
+  Works for the company and is no buyer of its account: no order, no approval, no administration.
+  """
+  CONTACT
 }
 
 """The boundary of one page of memberships."""
@@ -18599,6 +18600,9 @@ input RequestEmailResetInput {
   The address the account is to be changed to. The code is mailed to this address.
   """
   email: String!
+
+  """The caller's current password, checked when it is sent."""
+  currentPassword: String
 }
 
 """
@@ -20526,8 +20530,8 @@ type EmployeeSetting {
   id: ID!
 
   """
-  What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View` or
-  `Custom`. Carried as its value rather than declared as a schema enum, because the value set belongs
+  What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View`,
+  `Custom` or `Docs-View`. Carried as its value rather than declared as a schema enum, because the value set belongs
   to the column that stores it.
   """
   settingType: String
@@ -23999,8 +24003,9 @@ Deliberately absent, each for its own reason:
   surface answers while appearing to be the answer. The enablement is `FeatureToggle.isEnabled`.
 - `imageUrl` is a virtual column too, derived from `image` for the administration UI, and it is
   likewise not populated by the read this surface mirrors. `image` carries the file name.
-- `parent`, `children` and `featureOrganizations` are relations. A REST caller loads them by naming
-  them in `relations`; the GraphQL reads pass none, so the members would always be absent. The roots
+- `parent` and `children` are relations. A REST caller loads them by naming them in `relations`; the
+  GraphQL reads pass none, so the members would always be absent. `featureOrganizations` is a relation
+  too, and no read of a feature loads it: a feature is shared by every tenant, its toggles are not. The roots
   of the catalogue are reachable as `features(filter: { parentId: { isNull: true } })` — the delivered
   parent route stated as the filter it is — and the toggles of an entry as
   `featureToggles(filter: { featureId: { eq: … } })`.
@@ -34936,15 +34941,16 @@ input UpdatePaymentInput {
 }
 
 """
-The recipient of a receipt, as the delivered dispatch reads the recipient off the invoice.
+The client a receipt is for, as the caller reads it off the invoice.
 
-Two members, and both are read: the address the message is sent to and the name it is addressed to.
+The receipt goes to the address stored for the invoice's client, under the name stored there, whatever
+these two members state.
 """
 input PaymentReceiptContactInput {
-  """The address the receipt is sent to."""
+  """The client's address."""
   primaryEmail: String!
 
-  """The name the receipt addresses."""
+  """The client's name."""
   name: String!
 }
 
@@ -34988,8 +34994,9 @@ input PaymentReceiptInvoiceInput {
 """
 What a receipt states about the money it acknowledges.
 
-The amount is the exact decimal of the movement: it is the figure the receipt prints, and a receipt
-that prints a rounded figure acknowledges an amount that was never paid.
+With the document's number, the two members name the stored payment, and a receipt is sent for a stored
+payment only. The amount is the exact decimal of the movement: it is the figure the receipt prints, and
+a receipt that prints a rounded figure acknowledges an amount that was never paid.
 """
 input PaymentReceiptPaymentInput {
   """The amount the receipt acknowledges."""
@@ -44123,6 +44130,10 @@ project's budget is stated in hours. `spentPercentage` is a percentage of the bu
 amount. `remainingBudget` is floored at zero by the delivered calculation: a project over its budget
 reports nothing remaining rather than a negative remainder, and the overrun is what `spentPercentage`
 above a hundred says.
+
+Where the organization keeps its private projects private, the line of a project the caller may not see
+carries its identifier and what was spent on it: `projectHidden` is then true, and `budgetType`, `budget`,
+`remainingBudget` and `spentPercentage` are null.
 """
 type ProjectBudgetLimit {
   """
@@ -44131,26 +44142,36 @@ type ProjectBudgetLimit {
   projectId: ID!
 
   """
+  True for a private project the caller may not see (neither on it nor holding `ACCESS_PRIVATE_PROJECTS`), where the organization keeps its private projects private: the line then carries its identifier and what was spent on it, and nothing of its budget.
+  """
+  projectHidden: Boolean
+
+  """
   What the budget is measured in: the delivered vocabulary is `hours` or `cost`, carried as its value
-  because it is shared with the client's own budget column rather than owned here.
+  because it is shared with the client's own budget column rather than owned here. Null for a project the
+  caller may not see.
   """
   budgetType: String
 
   """
-  The budget itself. Money, or a number of hours where `budgetType` says so.
+  The budget itself. Money, or a number of hours where `budgetType` says so. Null for a project the caller may not see.
   """
-  budget: Decimal!
+  budget: Decimal
 
   """
   What the range consumed against it. Money, or hours, on the same terms.
   """
   spent: Decimal!
 
-  """What is left of the budget. Never negative."""
-  remainingBudget: Decimal!
+  """
+  What is left of the budget. Never negative. Null for a project the caller may not see.
+  """
+  remainingBudget: Decimal
 
-  """What share of the budget was consumed, as a percentage."""
-  spentPercentage: Float!
+  """
+  What share of the budget was consumed, as a percentage. Null for a project the caller may not see.
+  """
+  spentPercentage: Float
 }
 
 """
@@ -45694,6 +45715,9 @@ input UpdateUserInput {
   The new password, in clear text. Hashed by the service before it is stored.
   """
   hash: String
+
+  """The caller's password, to change their own password or address."""
+  currentPassword: String
   defaultOrganizationId: ID
   defaultTeamId: ID
   lastOrganizationId: ID
@@ -45770,9 +45794,9 @@ type Warehouse {
 
   """
   What kind of place this is, as the kernel extension's own value: `WAREHOUSE`, `STORE`,
-  `THIRD_PARTY`, `DROPSHIP` or `VIRTUAL`. It decides which locations an allocation may pick and
-  whether the stock held there is own stock or a supplier's. The vocabulary is the extension's, so
-  the member is carried as its value rather than declared as an enum here.
+  `THIRD_PARTY`, `DROPSHIP`, `VIRTUAL` or `TRANSIT`. It decides which locations an allocation may
+  pick and whether the stock held there is own stock or a supplier's. The vocabulary is the
+  extension's, so the member is carried as its value rather than declared as an enum here.
   """
   type: String
 

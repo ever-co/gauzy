@@ -1,5 +1,6 @@
 import {
 	getDefaultQuickActionShortcuts,
+	getQuickActionDefinitions,
 	IQuickActionDefinition,
 	QUICK_ACTION_DEFINITIONS,
 	QuickActionGroupEnum
@@ -192,6 +193,21 @@ describe('quick-actions-preferences.util', () => {
 			expect(shortcuts['createTask']).toBe('y');
 			expect(shortcuts['createInvoice']).toBe('i');
 		});
+
+		it('keeps a clashing choice of an action the page does not offer, for when it does again', () => {
+			const before = { createInvoice: 'y', startTimer: 'y', stopTimer: 'y' };
+			const withoutTimer = getQuickActionDefinitions(false);
+			const overrides = withQuickActionShortcut(before, 'createTask', 'y', withoutTimer);
+			expect(overrides).toEqual({ startTimer: 'y', stopTimer: 'y', createTask: 'y' });
+
+			// -- the timer is back: the key is still the other action's, and the timer gets it once it is free
+			const back = resolveQuickActionShortcuts({ shortcuts: overrides });
+			expect([back['createTask'], back['startTimer']]).toEqual(['y', 's']);
+			const freed = resolveQuickActionShortcuts({
+				shortcuts: withQuickActionShortcut(overrides, 'createTask', 'shift+y')
+			});
+			expect([freed['createTask'], freed['startTimer']]).toEqual(['shift+y', 'y']);
+		});
 	});
 
 	describe('getAvailableQuickActionIds', () => {
@@ -211,6 +227,18 @@ describe('quick-actions-preferences.util', () => {
 				'stopTimer'
 			]);
 			expect([...getAvailableQuickActionIds(undefined)]).toEqual(['startTimer', 'stopTimer']);
+		});
+
+		it('leaves the timer actions out, listed or not, while the web timer is off', () => {
+			const menu = [{ data: { action: 'startTimer' } }, { data: { action: 'viewTimeActivity' } }];
+			expect([...getAvailableQuickActionIds(menu, getQuickActionDefinitions(false))]).toEqual([
+				'viewTimeActivity'
+			]);
+			expect([...getAvailableQuickActionIds(menu, getQuickActionDefinitions(true))]).toEqual([
+				'viewTimeActivity',
+				'startTimer',
+				'stopTimer'
+			]);
 		});
 	});
 

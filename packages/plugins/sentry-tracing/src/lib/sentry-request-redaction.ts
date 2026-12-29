@@ -111,6 +111,17 @@ export function redactedRequestOf(request: any): Record<string, unknown> {
 }
 
 /**
+ * What an error event says about a socket message or a microservice call: the names of its fields, never their values,
+ * which carry the same passwords and tokens as a request body.
+ *
+ * @param data The message as it was received.
+ */
+export function fieldNamesOf(data: unknown): string[] {
+	const isRecord = typeof data === 'object' && data !== null && !Array.isArray(data);
+	return isRecord ? Object.keys(data) : [];
+}
+
+/**
  * Who an event is about: the user's id, and nothing else of the row. `request.user` is the whole `User` entity, its
  * password hash, refresh token, e-mail token and pending sign-in code included, and it was handed to `setUser` as it
  * was (`dataCollection.userInfo` in `SentryService` is off).

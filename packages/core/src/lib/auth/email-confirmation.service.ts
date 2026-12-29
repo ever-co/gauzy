@@ -30,6 +30,12 @@ import { JWT_ALGORITHMS } from './purpose-token';
 import { describeEmailSendError } from './../email-send/email-send-error';
 import { redactDatabaseError } from './../core/errors/database-error';
 import { warnRejectedEmailLink, withAllowedEmailLinks } from './email-link-origin';
+import {
+	awaitingOwnerToken,
+	awaitsOwnerConfirmation,
+	confirmationLinkHashOf,
+	holdsProvenAddress
+} from './proven-address';
 
 @Injectable()
 export class EmailConfirmationService {
@@ -87,8 +93,9 @@ export class EmailConfirmationService {
 			// Stored only while the account still holds the address this message goes to: the code
 			// endpoint matches a stored code against the CURRENT address, so a code for an address the
 			// user has just left must not be stored next to the new one (nor mailed out).
+			const linkHash = await this.passwordHashService.hash(token);
 			const stored = await this.userService.storeEmailVerificationCode(id, email, {
-				emailToken: await this.passwordHashService.hash(token),
+				emailToken: awaitsOwnerConfirmation(user) ? awaitingOwnerToken(linkHash) : linkHash,
 				code: verificationCode,
 				codeExpireAt: moment(new Date()).add(verificationExpiry, 'seconds').toDate()
 			});
@@ -122,7 +129,7 @@ export class EmailConfirmationService {
 		}
 		try {
 			const user = await this.userService.getIfExists(RequestContext.currentUserId());
-			if (!!user.emailVerifiedAt) {
+			if (holdsProvenAddress(user)) {
 				throw new BadRequestException('Your email is already verified.');
 			}
 			const sent = await this.sendEmailVerification(user, config);
@@ -212,10 +219,10 @@ export class EmailConfirmationService {
 						email
 					}
 				});
-				if (!!user.emailVerifiedAt) {
+				if (holdsProvenAddress(user)) {
 					throw new BadRequestException('Your email is already verified.');
 				}
-				if (!!user.emailToken && !!(await this.passwordHashService.verify(token, user.emailToken))) {
+				if (await this.passwordHashService.verify(token, confirmationLinkHashOf(user))) {
 					return user;
 				}
 			}
@@ -252,7 +259,7 @@ export class EmailConfirmationService {
 						codeExpireAt: MoreThanOrEqual(new Date())
 					}
 				});
-				if (!!user.emailVerifiedAt) {
+				if (holdsProvenAddress(user)) {
 					throw new BadRequestException('Your email is already verified.');
 				}
 

@@ -11,7 +11,7 @@ import { FileStorageProviderEnum, isKnownDefaultSecret } from '@gauzy/contracts'
 import { IEnvironment, IGauzyFeatures } from './ienvironment';
 import { DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME } from './token-lifetimes';
 import { isEnvFlagEnabled, isFeatureEnabled, parseNonNegativeInt, resolveAppLink } from './environment.helper';
-import { resolveSocialAuthClients } from './social-auth.helper';
+import { resolveSocialAuthClients, resolveSocialAuthStateCheck } from './social-auth.helper';
 import { resolveAuthSwitches } from './auth-switches.helper';
 import { resolveSecret } from './secret-resolver';
 
@@ -229,6 +229,7 @@ export const environment: IEnvironment = {
 	 * routes. Defaults to Gauzy's own OAuth apps; see `resolveSocialAuthClients` (GHSA-58x4-7mw9-gmqg).
 	 */
 	socialAuth: resolveSocialAuthClients(),
+	socialAuthStateCheck: resolveSocialAuthStateCheck(),
 
 	jira: {
 		/** Jira Integration Configuration */
@@ -278,7 +279,7 @@ export const environment: IEnvironment = {
 		posthogFlushInterval: Number.parseInt(process.env.POSTHOG_FLUSH_INTERVAL) || 10000
 	},
 
-	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS || '123456',
+	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS,
 
 	upwork: {
 		apiKey: process.env.UPWORK_API_KEY,
@@ -463,6 +464,8 @@ export const gauzyToggleFeatures: IGauzyFeatures = {
 	FEATURE_OPEN_STATS: process.env.FEATURE_OPEN_STATS === 'true', // enable/disable global open stats endpoint configuration
 	// Chat is new behaviour: off unless FEATURE_CHAT=true (the other features default on).
 	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true',
+	// The drive of the Documents hub is new behaviour too: off unless FEATURE_DRIVE=true.
+	FEATURE_DRIVE: process.env['FEATURE_DRIVE'] === 'true',
 	// The organization's time tracking controls are new behaviour too: off unless FEATURE_TIME_TRACKING_CONTROLS=true.
 	FEATURE_TIME_TRACKING_CONTROLS: process.env['FEATURE_TIME_TRACKING_CONTROLS'] === 'true'
 };

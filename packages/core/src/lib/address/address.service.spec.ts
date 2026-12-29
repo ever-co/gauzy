@@ -177,6 +177,8 @@ function world(seed: { addresses?: Row[]; countries?: Row[]; roles?: Row[]; cont
 	};
 
 	const manager: any = {
+		// Whose row the owner is, is asked in `plain-reference-writes.db.spec.ts`: this store has no owner table.
+		connection: { hasMetadata: () => false },
 		transaction: async (run: (transactional: any) => Promise<any>) => run(manager),
 		create: (entity: unknown, partial: Row) => ({ ...partial, __table: tableOf(entity) }),
 		save: async (entity: unknown, rows?: Row | Row[]) => {

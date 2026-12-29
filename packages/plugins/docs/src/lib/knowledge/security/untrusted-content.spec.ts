@@ -66,6 +66,21 @@ describe('stripChatTemplateMarkers (the single shared neutralizer)', () => {
 		expect(stripChatTemplateMarkers('real content\nsystem: hello')).toBe('real content\nsystem: hello');
 	});
 
+	it.each([
+		['an invisible character', `<${ZERO_WIDTH_SPACE}|im_start|>`],
+		['a control character', `[IN${ch(0x07)}ST]`],
+		['another marker', '<|im_<s>start|>'],
+		['markers inside each other', `${'[IN'.repeat(5_000)}${'ST]'.repeat(5_000)}`]
+	])('strips a marker that is split by %s', (_label, marker) => {
+		expect(stripChatTemplateMarkers(`before ${marker}after`)).toBe('before after');
+	});
+
+	it('keeps text that only looks like a marker', () => {
+		const prose = 'a <b> c [1] <span> if (x < 3 | y > 4) <|not closed, [INSTALL] <SYS> 😀>';
+
+		expect(stripChatTemplateMarkers(prose)).toBe(prose);
+	});
+
 	it('tolerates null/undefined content', () => {
 		expect(stripChatTemplateMarkers(undefined as any)).toBe('');
 		expect(stripChatTemplateMarkers(null as any)).toBe('');

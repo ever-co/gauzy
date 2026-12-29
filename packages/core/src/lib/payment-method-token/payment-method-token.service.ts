@@ -11,6 +11,7 @@ import {
 	PaymentMethodTokenStatus,
 	PaymentMethodTokenType
 } from '@gauzy/contracts';
+import { assertPlainReferencesNotForeign } from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { IFindOneOptions } from '../core/crud/icrud.service';
 import { RequestContext } from '../core/context/request-context';
@@ -106,9 +107,11 @@ export class PaymentMethodTokenService extends TenantAwareCrudService<PaymentMet
 	 * new instruments.
 	 * @throws NotFoundException `PAYMENT_ACCOUNT_HOLDER_NOT_FOUND` when the account is not in the
 	 * caller's scope.
+	 * @throws ForbiddenException when the billing address belongs to another tenant.
 	 */
 	async recordProviderInstrument(input: IPaymentMethodTokenCreateInput): Promise<IPaymentMethodToken> {
 		const fields = this.assertProviderIssued(input);
+		await this.assertBillingAddressNotForeign(input);
 		const holder = await this.findHolderRecord(input.accountHolderId);
 
 		if (String(holder.providerKey) !== fields.providerKey) {
@@ -244,6 +247,7 @@ export class PaymentMethodTokenService extends TenantAwareCrudService<PaymentMet
 	 * @throws BadRequestException when the instrument is terminal, or when the change would give an
 	 * instrument an expiry its kind cannot carry.
 	 * @throws NotFoundException when the instrument is not in the caller's scope.
+	 * @throws ForbiddenException when the billing address belongs to another tenant.
 	 */
 	async updateToken(id: ID, input: IPaymentMethodTokenUpdateInput): Promise<IPaymentMethodToken> {
 		const token = await this.findTokenOrFail(id);
@@ -260,6 +264,7 @@ export class PaymentMethodTokenService extends TenantAwareCrudService<PaymentMet
 		};
 
 		this.assertExpiryFitsKind(token.type, expiry.expiryMonth, expiry.expiryYear);
+		await this.assertBillingAddressNotForeign(input);
 
 		await this.update(id, {
 			...(input.brand !== undefined ? { brand: input.brand } : {}),
@@ -282,6 +287,16 @@ export class PaymentMethodTokenService extends TenantAwareCrudService<PaymentMet
 		} as never);
 
 		return this.findTokenOrFail(id);
+	}
+
+	/** Holds the billing address an instrument states, a plain id column, to the caller's tenant. */
+	private async assertBillingAddressNotForeign(input: IPaymentMethodTokenUpdateInput): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmPaymentMethodTokenRepository.manager,
+			input,
+			{ billingAddressId: 'address' },
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

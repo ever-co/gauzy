@@ -52,10 +52,11 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 	 * @param taxRegimeId The regime to read.
 	 * @returns The membership rows of the regime.
 	 */
-	public async listByRegime(taxRegimeId: ID): Promise<TaxRegimeRate[]> {
-		return await this.typeOrmTaxRegimeRateRepository.find({
-			where: { taxRegimeId, organizationId: RequestContext.currentOrganizationId() }
-		});
+	public async listByRegime(
+		taxRegimeId: ID,
+		organizationId: ID = RequestContext.currentOrganizationId()
+	): Promise<TaxRegimeRate[]> {
+		return await this.typeOrmTaxRegimeRateRepository.find({ where: { taxRegimeId, organizationId } });
 	}
 
 	/**
@@ -82,12 +83,18 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 	 *
 	 * @param taxRegimeId The regime whose membership is being written.
 	 * @param taxRateIds The complete set of rates the regime should select.
+	 * @param organizationId The organization of the regime, which its rows belong to; the caller's when it is not stated.
 	 * @returns The membership rows after the write.
 	 * @throws BadRequestException when the set names the same rate twice, when it is empty — a regime
 	 * that selects nothing is a silently untaxed jurisdiction rather than a configuration — or when a
 	 * named rate is not one of the organization's.
+	 * @throws ForbiddenException when the regime or a named rate belongs to another tenant.
 	 */
-	public async replaceForRegime(taxRegimeId: ID, taxRateIds: ID[]): Promise<TaxRegimeRate[]> {
+	public async replaceForRegime(
+		taxRegimeId: ID,
+		taxRateIds: ID[],
+		organizationId: ID = RequestContext.currentOrganizationId()
+	): Promise<TaxRegimeRate[]> {
 		if (!taxRateIds?.length) {
 			throw new BadRequestException(
 				'TAX_REGIME_EMPTY: a regime has to select at least one rate, because a regime that selects nothing leaves a jurisdiction untaxed.'
@@ -97,8 +104,10 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 			throw new BadRequestException('A rate belongs to a regime once.');
 		}
 
-		const organizationId = RequestContext.currentOrganizationId();
 		const tenantId = RequestContext.currentTenantId();
+		const memberships = taxRateIds.map((taxRateId) => ({ taxRegimeId, taxRateId }));
+		await this.assertNestedGraphNotForeign(memberships, tenantId);
+
 		const existing = await this.typeOrmTaxRegimeRateRepository.find({ where: { taxRegimeId } });
 		const kept = new Set(taxRateIds);
 		const removed = existing.filter((row) => !kept.has(row.taxRateId));
@@ -125,7 +134,7 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 			}
 		});
 
-		return await this.listByRegime(taxRegimeId);
+		return await this.listByRegime(taxRegimeId, organizationId);
 	}
 
 	/**

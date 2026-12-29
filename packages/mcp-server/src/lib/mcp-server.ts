@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { version } from './common/version';
 import { sanitizeErrorMessage, sanitizeForLogging } from './common/error-utils';
 import { toolFailureForLog } from './common/tool-failure-log';
+import { SERVER_INSTRUCTIONS } from './common/server-instructions';
 import { TransportFactory, TransportResult } from './transports';
 import { sessionManager } from './session/session-manager';
 import { registerAllMcpTools } from './tools/register-all-tools';
@@ -309,7 +310,8 @@ export function createMcpServer(sessionId?: string) {
 		{
 			capabilities: {
 				tools: {}
-			}
+			},
+			instructions: SERVER_INSTRUCTIONS
 		}
 	);
 

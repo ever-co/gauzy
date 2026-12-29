@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, FindManyOptions, FindOptionsWhere, In, LessThanOrEqual, Not, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID, IPagination } from '@gauzy/contracts';
-import { RequestContext, WarehouseProductVariant } from '@gauzy/core';
+import { RequestContext, WarehouseProductVariant, assertPlainReferencesNotForeign } from '@gauzy/core';
 import { StockMovementType, StockMovementReferenceType, StockReservationReferenceType, StockReservationStatus } from './../inventory.enums';
 import { InventoryErrorCode, invariantViolation, inventoryError } from './../inventory.errors';
 import { assertLocationInScope, assertVariantInScope, narrowLevelReadToTenant, requestScope } from './../inventory.scope';
@@ -12,6 +12,7 @@ import { StockReservation } from './stock-reservation.entity';
 import { TypeOrmStockReservationRepository } from './repository/type-orm-stock-reservation.repository';
 import { MikroOrmStockReservationRepository } from './repository/mikro-orm-stock-reservation.repository';
 import { InventoryCrudService } from '../inventory-crud.service';
+import { STOCK_RESERVATION_REFERENCES } from '../inventory.references';
 
 /** Default lifetimes, in minutes, of a hold that names no expiry of its own. */
 const DEFAULT_TTL_MINUTES: Record<StockReservationReferenceType, number> = {
@@ -162,6 +163,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * @param input the quantity to hold, the policy for this call and the document it belongs to.
 	 * @returns the persisted hold, with the level row it was counted against.
+	 * @throws ForbiddenException when the document or its line belongs to another tenant.
 	 */
 	public async reserve(input: {
 		variantId: ID;
@@ -191,6 +193,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		const manager = this.typeOrmStockReservationRepository.manager;
 		await assertLocationInScope(manager, input.warehouseId);
 		await assertVariantInScope(manager, input.variantId);
+		await this.assertDocumentNotForeign(input.referenceType, input);
 
 		// The caller may tighten the level’s backorder policy for this call, never widen it (review R2-02):
 		// the GraphQL input carried `allowBackorder` straight here, and `true` let a hold past what a
@@ -290,9 +293,10 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 			const reservation = await this.requireActive(manager, id);
 			const quantity = Number(reservation.quantity);
 
-			reservation.status = StockReservationStatus.CONSUMED;
-			reservation.consumedAt = new Date();
-			const saved = await manager.save(StockReservation, reservation);
+			const saved = await this.closeActive(manager, reservation, {
+				status: StockReservationStatus.CONSUMED,
+				consumedAt: new Date()
+			});
 
 			await this.stockLevelService.applyMovement(
 				{
@@ -318,7 +322,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * **Correctness is the state guard, not a row lock.** The batch is an ordinary read — no dialect the
 	 * platform runs on is asked for `FOR UPDATE SKIP LOCKED` here, and the docstring used to claim one
-	 * that the statement below never took. It does not need one: `close` refuses a hold that is not
+	 * that the statement below never took. It does not need one: `close` writes the hold only while it is
 	 * `ACTIVE`, inside the transaction that would release it, so a hold another worker has already
 	 * closed is a refusal rather than a second release, and two sweeps running at once cannot double
 	 * count.
@@ -434,6 +438,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 * nothing means every active hold of that document — which is what the operator-facing route asks
 	 * for, and what it could never get while it was passing the document id as the kind.
 	 *
+	 * One statement, predicated on the hold still being active: a hold released or consumed by another call
+	 * stays closed and is not counted, exactly as if it had been closed before this call.
+	 *
 	 * @param referenceType kind of the owning document, when the caller narrows it to one.
 	 * @param referenceId id of the owning document.
 	 * @param expiresAt the new expiry.
@@ -444,19 +451,16 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		referenceId: ID,
 		expiresAt: Date
 	): Promise<number> {
-		const active = await this.typeOrmStockReservationRepository.find({
-			where: {
+		const extended = await this.typeOrmStockReservationRepository.update(
+			{
 				...(referenceType ? { referenceType } : {}),
 				referenceId,
 				status: StockReservationStatus.ACTIVE,
 				...requestScope()
-			} as any
-		});
-		for (const reservation of active) {
-			reservation.expiresAt = expiresAt;
-		}
-		await this.typeOrmStockReservationRepository.save(active);
-		return active.length;
+			} as any,
+			{ expiresAt }
+		);
+		return extended.affected ?? 0;
 	}
 
 	/**
@@ -465,6 +469,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 *
 	 * The read is narrowed to the tenant and organization the request runs in, for the same reason
 	 * `extend`'s is: a hold of another tenant or organization is not a hold this caller may re-point.
+	 *
+	 * Each write is predicated on the hold still being active and still belonging to `from`, so a hold closed or
+	 * re-pointed by another call since the read stays as that call left it and is not counted.
 	 *
 	 * @param from the document the holds belong to today.
 	 * @param to the document they will belong to.
@@ -484,15 +491,28 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 				...requestScope()
 			} as any
 		});
-		for (const reservation of active) {
-			reservation.referenceType = to.referenceType;
-			reservation.referenceId = to.referenceId;
-			if (reservation.lineId && lineMap[reservation.lineId]) {
-				reservation.lineId = lineMap[reservation.lineId];
+		return await this.typeOrmStockReservationRepository.manager.transaction(async (manager) => {
+			let moved = 0;
+			for (const reservation of active) {
+				const lineId = reservation.lineId ? lineMap[reservation.lineId] : undefined;
+				const written = await manager.update(
+					StockReservation,
+					{
+						id: reservation.id,
+						status: StockReservationStatus.ACTIVE,
+						referenceType: from.referenceType,
+						referenceId: from.referenceId
+					},
+					{
+						referenceType: to.referenceType,
+						referenceId: to.referenceId,
+						...(lineId ? { lineId } : {})
+					}
+				);
+				moved += written.affected ?? 0;
 			}
-		}
-		await this.typeOrmStockReservationRepository.save(active);
-		return active.length;
+			return moved;
+		});
 	}
 
 	/**
@@ -513,6 +533,7 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	 * @returns The update result, as the base class answers it.
 	 * @throws ConflictException with `STOCK_INVARIANT_VIOLATION` (invariant `INV-03`) when the change would move a
 	 * hold's quantity, status, location or variant.
+	 * @throws ForbiddenException when the change names a document or a line of another tenant.
 	 */
 	public async update(
 		id: ID | FindOptionsWhere<StockReservation>,
@@ -520,8 +541,9 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	): Promise<StockReservation | UpdateResult> {
 		const patch = (partialEntity ?? {}) as Record<string, unknown>;
 		const stated = HOLD_COUNTED_MEMBERS.filter((member) => patch[member] !== undefined);
+		const namesDocument = patch.referenceId !== undefined || patch.lineId !== undefined;
 
-		if (stated.length > 0) {
+		if (stated.length > 0 || namesDocument) {
 			const current =
 				typeof id === 'string' ? [await this.findOneByIdString(id)] : await this.find({ where: id });
 
@@ -539,10 +561,32 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 						{ reservationId: reservation.id, fields: moved }
 					);
 				}
+
+				const referenceType = patch.referenceType ?? reservation.referenceType;
+				await this.assertDocumentNotForeign(referenceType as StockReservationReferenceType, patch);
 			}
 		}
 
 		return super.update(id as any, partialEntity);
+	}
+
+	/**
+	 * Refuses a hold whose document or line is a row of another tenant.
+	 *
+	 * @param referenceType The kind of the document, which says what tables the two ids are of.
+	 * @param written The members of the hold as the caller stated them.
+	 * @throws ForbiddenException when one of the two belongs to another tenant.
+	 */
+	private async assertDocumentNotForeign(
+		referenceType: StockReservationReferenceType,
+		written: object
+	): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmStockReservationRepository.manager,
+			written,
+			STOCK_RESERVATION_REFERENCES[referenceType] ?? {},
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/** Lists holds with the filters the resource exposes. */
@@ -571,9 +615,8 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 	/**
 	 * Loads a hold and refuses one that has already been closed.
 	 *
-	 * The guard is inside the transaction that would close it, which is what makes a second closer a
-	 * refusal rather than a second credit — and it is stated once because both closing paths, the
-	 * release and the consumption, need exactly the same one.
+	 * It answers a caller that comes after the hold was closed. Two callers that read it at once are told apart by
+	 * `closeActive`, which both closing paths, the release and the consumption, write the hold with.
 	 *
 	 * The hold is loaded inside the request's tenant and organization: a hold of another tenant is a hold
 	 * that does not exist for this caller, not one it may consume or release (review R2-01). The expiry
@@ -604,14 +647,46 @@ export class StockReservationService extends InventoryCrudService<StockReservati
 		return reservation;
 	}
 
+	/**
+	 * Closes a hold only while it is still `ACTIVE`, in the statement that writes it.
+	 *
+	 * Two closers can both have read the hold before either wrote it. The second one changes no row and is refused
+	 * here, before it moves the level a second time.
+	 *
+	 * @param manager The transaction the close runs in.
+	 * @param reservation The hold, as `requireActive` read it.
+	 * @param closing The status and the instant the hold closes with.
+	 * @returns The hold, closed.
+	 * @throws ApiException with `RESERVATION_ALREADY_CLOSED` when another closer was first.
+	 */
+	private async closeActive(
+		manager: EntityManager,
+		reservation: StockReservation,
+		closing: Pick<StockReservation, 'status'> & Partial<Pick<StockReservation, 'consumedAt' | 'releasedAt'>>
+	): Promise<StockReservation> {
+		const closed = await manager.update(
+			StockReservation,
+			{ id: reservation.id, status: StockReservationStatus.ACTIVE },
+			closing
+		);
+
+		if (!closed.affected) {
+			throw inventoryError(
+				InventoryErrorCode.RESERVATION_ALREADY_CLOSED,
+				'The reservation was closed by another operation and can only be closed once.',
+				{ details: { reservationId: reservation.id } }
+			);
+		}
+
+		return Object.assign(reservation, closing);
+	}
+
 	/** Closes a hold exactly once and writes the matching ledger row. */
 	private async close(id: ID, status: StockReservationStatus, reason?: string): Promise<StockReservation> {
 		return await this.typeOrmStockReservationRepository.manager.transaction(async (manager) => {
 			const reservation = await this.requireActive(manager, id);
 
-			reservation.status = status;
-			reservation.releasedAt = new Date();
-			const saved = await manager.save(StockReservation, reservation);
+			const saved = await this.closeActive(manager, reservation, { status, releasedAt: new Date() });
 
 			await this.stockLevelService.applyMovement(
 				{

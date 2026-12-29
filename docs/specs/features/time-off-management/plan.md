@@ -71,7 +71,7 @@ flowchart LR
 | ------- | ------ | --------- |
 | Package | `packages/plugins/time-off-policies` (new), `time-off-policies-ui` (Angular); no React package | Principle I; the core module is extended, not copied |
 | Flag | tenant feature `FEATURE_TIME_OFF_POLICIES` (`time-off-policies.features.ts`), `@FeatureFlag` + `FeatureFlagGuard` on every plugin controller; hooks check it per tenant | default off; `FEATURE_EMPLOYEE_TIMEOFF` unchanged |
-| Settings and permissions | `time-off-policies.settings.ts` setting contributions in `tenant_setting` at `ORGANIZATION` scope (`timeOff.approverMandatory` (false), `.backdatedLimitDays` (null: no limit), `.refuseOverlap` (false), `.refuseInactiveDays` (false), `.reapproveOnGrowth` (false), `.forbidSelfDecision` (false), `.absencesVisibleToDepartment`, `.holidayDigest`, `.compensatoryThresholdHours`, `.approvalReminderHours`, `.collisionLookaheadDays`, `.trackedTimeWindowWeeks`); `time-off-policies.permissions.ts` with `defaultFor` | no settings table, no seed migration |
+| Settings and permissions | `time-off-policies.settings.ts` setting contributions in `tenant_setting` at `ORGANIZATION` scope (`timeOff.approverMandatory` (false), `.backdatedLimitDays` (null: no limit), `.refuseOverlap` (false), `.refuseInactiveDays` (false), `.reapproveOnGrowth` (false), `.forbidSelfDecision` (false), `.absencesVisibleToDepartment`, `.holidayDigest`, `.compensatoryThresholdHours`, `.approvalReminderHours`, `.collisionLookaheadDays`, `.trackedTimeWindowWeeks`); `time-off-policies.permissions.ts` with `defaultFor` | no settings table; a new tenant gets its feature toggle, off, and its grants at sign-up, an existing one from two data migrations |
 | Conditions | core `rule` rows of owner types `TIME_OFF_ASSIGNMENT_RULE`, `TIME_OFF_BLOCK_PERIOD`, evaluated by `rule.evaluator.ts` with `HR_EMPLOYEE_RULE_CONTEXT` (core employee fields when `hr-core-lifecycle` is absent) | no third condition format |
 | Runs | scheduled passes are core `job_execution` rows; "run now" and retries are core operation `TIME_OFF_ACCRUAL_RUN`; accrual lines keep their own outcome | one run ledger |
 | Notices | `NOTIFICATION_DISPATCHER.notify({ …, dedupeKey })` (`time-off:approval-reminder:<request>:<n>`, `time-off:holiday-digest:<calendar>:<period>:<employee>`, …); else `INBOX_ITEM_WRITER` with the key as `externalId` | no notice log |
@@ -122,7 +122,11 @@ flowchart LR
 - Plugin (`packages/plugins/time-off-policies/src/lib/database/migrations/`): `1791000097100-CreateTimeOffLedgerAndAccrualTables` (ledger, assignments, rules, accrual lines), `1791000097110-CreateHolidayCalendarTables`,
   `1791000097120-CreateTimeOffControlTables` (block periods, coverage rules), `1791000097130-CreateTimeOffEncashmentAndCompensatoryTables`
   (encashments, claims, claim days), `1791000097140-CreateTimeOffCoverTables` (proposals). Permissions, role grants, feature and
-  settings are contributions; no seed migration.
+  settings are contributions; `1791000097190-SeedTimeOffPoliciesFeature` and
+  `1791000097195-SeedTimeOffPoliciesRolePermissions` give existing tenants the feature row, switched off, and the grants.
+- The four tables of the first migration stay out of the tenant archive until an import can write them for a new tenant:
+  the archive holds no balances, which ledger entries and accrual lines need, and an import keeps the old ids inside
+  `policies` of a rule and `liveKey` of an assignment. The tasks that first write these tables decide what to add.
 - Idempotent, additive, per dialect; open-assignment uniqueness through `liveKey` on all dialects. The opening ledger
   entries and the first assignments mirroring today's `time_off_policy_employee` rows (source `MANUAL`, so no
   assignment rule ever ends them) are written by the feature-enable handler per tenant (FR-15), not by a migration.
@@ -163,7 +167,8 @@ pagination; `Idempotency-Key` on creating, granting and confirming routes; `vers
 | `GET` | `/time-off/payroll-feed`, `/time-off/calendar`, `/time-off/analytics/*` | `TIME_OFF_REPORTS_VIEW`; calendar `TIME_OFF_VIEW` (organization scope `TIME_OFF_CALENDAR_VIEW`) | feed rows; calendar cells; report sources | New |
 | `*` | `/calendar/feeds` of `calendar-and-scheduling` | as there | personal and team feeds carry the time-off and holiday layers; no feed route of this plugin | Sibling feature |
 
-Errors: `400` with stable codes (`TIME_OFF_OVERLAP`, `TIME_OFF_INSUFFICIENT_BALANCE`, `TIME_OFF_NOT_ELIGIBLE`,
+Errors: `400` with stable codes (`TIME_OFF_INVALID_RANGE`, `TIME_OFF_RANGE_TOO_LONG`, `TIME_OFF_HALF_DAY_ON_HOLIDAY`,
+`TIME_OFF_OVERLAP`, `TIME_OFF_INSUFFICIENT_BALANCE`, `TIME_OFF_NOT_ELIGIBLE`,
 `TIME_OFF_CONSECUTIVE_LIMIT`, `TIME_OFF_BACKDATED`, `TIME_OFF_BLOCKED`, `TIME_OFF_PERIOD_CLOSED`,
 `TIME_OFF_NO_APPROVER`, `TIME_OFF_AGENT_EMPLOYEE`), `403`, `404`, `409` (decided already, version).
 
@@ -255,8 +260,11 @@ the sweeps on in-process timers under the same locks. Batches of 500 employees p
 - New keys (contributed): `TIME_OFF_REQUEST_OWN`, `TIME_OFF_APPROVE`, `TIME_OFF_ALLOCATE` (group `ADMINISTRATION`),
   `TIME_OFF_ENCASH` (`ADMINISTRATION`), `TIME_OFF_BACKDATE`, `TIME_OFF_BLOCK_OVERRIDE`, `TIME_OFF_CALENDAR_VIEW`,
   `TIME_OFF_HOLIDAYS_EDIT`, `TIME_OFF_REPORTS_VIEW`. Existing `TIME_OFF_POLICY_*` and `TIME_OFF_*` keys are reused.
-- Default grants through the contributions' `defaultFor`: super admin and admin all new keys plus the four
-  `TIME_OFF_POLICY_*` keys (held by no role today); manager `TIME_OFF_REQUEST_OWN`, `TIME_OFF_REPORTS_VIEW` (their
+  The platform grants the four `TIME_OFF_POLICY_*` keys to super admin and admin of a new tenant; an administrator of an
+  older tenant passes the same checks with `ALL_ORG_VIEW` and `ALL_ORG_EDIT`, which every route of this feature accepts
+  beside them, as the existing policy routes do.
+- Default grants through the contributions' `defaultFor`: super admin and admin all new keys; manager
+  `TIME_OFF_REQUEST_OWN`, `TIME_OFF_REPORTS_VIEW` (their
   reports); employee `TIME_OFF_REQUEST_OWN`. Being the resolved approver authorises a decision on that request without
   a key.
 - Self-service writes are limited to the caller's own employee; a manager reads their reports through the reporting

@@ -79,6 +79,23 @@
   }
 }
 
+// The current password, once asked for, sits beside the Save button.
+.actions:has(ngx-current-password-form-field) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+
+  // Under the first column: the row above overhangs the form by 10px and pads its columns by 15px.
+  @include respond-to(md) {
+    padding-inline: 5px;
+
+    ngx-current-password-form-field {
+      max-width: calc(50% - 15px);
+    }
+  }
+}
+
 @include respond(lg) {
   .organization-container {
     width: 350px;

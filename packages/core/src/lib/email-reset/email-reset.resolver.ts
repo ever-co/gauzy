@@ -1,5 +1,6 @@
 import { UseGuards } from '@nestjs/common';
 import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Throttle } from '@nestjs/throttler';
 import { ID as Id, LanguagesEnum, PermissionsEnum } from '@gauzy/contracts';
 import {
 	ConnectionFilter,
@@ -19,6 +20,7 @@ import { ResetEmailRequestDTO, VerifyEmailResetRequestDTO } from './dto';
 /** The members `RequestEmailResetInput` declares in the schema. */
 export interface IRequestEmailResetInput {
 	email: string;
+	currentPassword?: string;
 }
 
 /** The members `VerifyEmailResetInput` declares in the schema. */
@@ -97,11 +99,12 @@ export class EmailResetResolver {
 	 * an error would tell a caller something the REST route does not.
 	 */
 	@Mutation('requestEmailReset')
+	@Throttle({ default: { limit: 3, ttl: 60000 } })
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async requestEmailReset(
 		@Args('input') input: IRequestEmailResetInput
 	): Promise<IEmailResetOutcome> {
-		const request = { email: input.email } as ResetEmailRequestDTO;
+		const request: ResetEmailRequestDTO = { email: input.email, currentPassword: input.currentPassword };
 
 		return (await this.emailResetService.requestChangeEmail(
 			request,
@@ -119,6 +122,7 @@ export class EmailResetResolver {
 	 * The answer is the same acknowledgement, produced by the same `finally`.
 	 */
 	@Mutation('verifyEmailReset')
+	@Throttle({ default: { limit: 5, ttl: 60000 } })
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async verifyEmailReset(@Args('input') input: IVerifyEmailResetInput): Promise<IEmailResetOutcome> {
 		const request = { code: input.code } as VerifyEmailResetRequestDTO;

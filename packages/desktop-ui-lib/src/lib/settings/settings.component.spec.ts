@@ -29,4 +29,41 @@ describe('SettingsComponent', () => {
 	it('should create', () => {
 		expect(component).toBeTruthy();
 	});
+
+	/** The panel on the Timer page, which stays open while the timer window reads the organization's settings again. */
+	describe('what is measured', () => {
+		const measured = () => fixture.nativeElement.querySelector('ngx-what-is-measured');
+		const activityLevel = () => measured().querySelector('.activity-level dd').textContent.trim();
+		const openTimerPage = () => {
+			component.authSetting = { isLogout: false, timeTrackingControls: true, measureActivityLevel: true };
+			component.selectMenu('TIMER_TRACKER.TIMER');
+			fixture.detectChanges();
+		};
+		const timerRead = (data: Record<string, unknown>) => {
+			component.handleIpcEvent(null, { type: 'auth_setting_update', data });
+			fixture.detectChanges();
+		};
+
+		it('follows what the timer read last while the page is open', () => {
+			openTimerPage();
+			expect(activityLevel()).toBe('TIMER_TRACKER.WHAT_IS_MEASURED.ACTIVITY_LEVEL_ON');
+
+			timerRead({ timeTrackingControls: true, measureActivityLevel: false });
+			expect(activityLevel()).toBe('TIMER_TRACKER.WHAT_IS_MEASURED.ACTIVITY_LEVEL_OFF');
+
+			// A read whose features failed says nothing about them: what was read before stays
+			timerRead({ allowScreenshotCapture: false });
+			expect(activityLevel()).toBe('TIMER_TRACKER.WHAT_IS_MEASURED.ACTIVITY_LEVEL_OFF');
+
+			timerRead({ timeTrackingControls: false, measureActivityLevel: true });
+			expect(measured().textContent.trim()).toBe('');
+		});
+
+		it('is left out of the agent app, whose settings it does not state', () => {
+			jest.spyOn(component, 'isAgent', 'get').mockReturnValue(true);
+			openTimerPage();
+
+			expect(measured()).toBeNull();
+		});
+	});
 });

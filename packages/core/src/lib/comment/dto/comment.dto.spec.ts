@@ -38,4 +38,19 @@ describe('Comment REST DTOs — a body cannot assign a comment to employees or t
 		expect(value).not.toHaveProperty('members');
 		expect(value).not.toHaveProperty('teams');
 	});
+
+	// The update DTO makes every documented member optional, which accepts it: the pin has to be left out by name.
+	it.each([
+		['CreateCommentDTO', CreateCommentDTO],
+		['UpdateCommentDTO', UpdateCommentDTO]
+	])('%s drops a pin and keeps the comment and what resolved it', async (_name, metatype) => {
+		const value = await pipe.transform(
+			{ ...body, resolved: true, isPinned: true, pinnedAt: '2026-12-28T09:00:00.000Z' },
+			{ type: 'body', metatype, data: '' }
+		);
+
+		expect(value).toEqual(expect.objectContaining({ comment: body.comment, resolved: true }));
+		expect(value).not.toHaveProperty('isPinned');
+		expect(value).not.toHaveProperty('pinnedAt');
+	});
 });

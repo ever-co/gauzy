@@ -34,6 +34,7 @@
 		"@gauzy/config": "^0.1.0",
 		"@gauzy/core": "^0.1.0",
 		"@gauzy/plugin": "^0.1.0",
+		"@gauzy/utils": "^0.1.0",
 		"@jitsu/js": "^1.11.0",
 		"chalk": "^4.1.0",
 		"node-fetch": "^3.3.2",

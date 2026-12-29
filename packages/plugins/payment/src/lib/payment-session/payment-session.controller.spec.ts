@@ -110,10 +110,12 @@ jest.mock('@gauzy/core/src/lib/idempotency/idempotency.service', () => ({
 
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { instanceToPlain } from 'class-transformer';
 import { from, lastValueFrom } from 'rxjs';
 import { IdempotencyInterceptor } from '@gauzy/core/src/lib/idempotency/idempotency.interceptor';
 import { IDEMPOTENT_METADATA_KEY } from '@gauzy/core/src/lib/idempotency/idempotency.policy';
 import { PaymentSessionController } from './payment-session.controller';
+import { PaymentSession } from './payment-session.entity';
 import { PaymentSessionResolver } from '../graphql/resolvers/payment-session.resolver';
 
 /**
@@ -524,5 +526,17 @@ describe('PaymentSessionResolver — the mirrored mutations (17-graphql-api-spec
 
 		expect(second.result).toEqual(first.result);
 		expect(surface.kernel.voidSession).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('PaymentSession: what a read answers', () => {
+	it('leaves the client secret out of every answer that carries a session', () => {
+		const session = Object.assign(new PaymentSession(), {
+			id: SESSION,
+			amount: '20.0000',
+			clientSecret: 'cs_secret'
+		});
+
+		expect(instanceToPlain({ items: [session] })).toEqual({ items: [{ id: SESSION, amount: '20.0000' }] });
 	});
 });

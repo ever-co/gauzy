@@ -11,6 +11,7 @@ import { RequestContext } from '../core/context/request-context';
 import { CrudService } from '../core/crud/crud.service';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { ReactionService } from './reaction.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * Reactions on comments (comments-and-trash P2-P4):
@@ -46,6 +47,7 @@ describe('ReactionService — reactions on comments', () => {
 
 	beforeEach(() => {
 		service = Object.create(ReactionService.prototype);
+		(service as any).typeOrmReactionRepository = { manager: managerWithoutTables };
 		comments = {
 			find: jest.fn().mockResolvedValue([{ id: COMMENT_1 }, { id: COMMENT_2 }]),
 			findReadableById: jest.fn().mockResolvedValue({ id: COMMENT_1 }),

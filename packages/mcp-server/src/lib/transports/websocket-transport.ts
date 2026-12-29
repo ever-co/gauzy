@@ -11,7 +11,7 @@ import { getEnhancedTLSOptions, validateMCPToolInput, validateRequestSize } from
 import { SecurityLogger, SecurityEvents } from '../common/security-logger';
 import { runWithAuthKey } from '../common/auth-context';
 import { filterCollaborationTools, isCollaborationTool, requestScopes, runWithCollaborationScopes } from '../tools/collaboration/scopes';
-import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, ToolGroupGrant } from '../tools/tool-group-grants';
+import { filterGrantedTools, refuseToolNotGranted, requestToolGroupGrant, runWithToolGroupGrant, ToolGroupGrant } from '../tools/tool-group-grants';
 import { hasPrivateArguments } from '../tools/tool-metadata';
 import { failureForLog, toolFailureForLog } from '../common/tool-failure-log';
 import { isLocalCaller } from '../common/local-caller';
@@ -23,6 +23,8 @@ import {
 	logAuthorizationSetup,
 	OAuthValidator
 } from '../common/auth-types';
+import { upgradeAddressReader } from '../common/trust-proxy';
+import { SERVER_INSTRUCTIONS } from '../common/server-instructions';
 
 const logger = new Logger('WebSocketTransport');
 
@@ -181,6 +183,7 @@ export class WebSocketTransport {
 	private isInitialized = false;
 	private readonly authorizationConfig: AuthorizationConfig;
 	private readonly tokenValidator: OAuthValidator | null;
+	private readAddress?: (request: IncomingMessage) => string;
 
 	constructor(options: WebSocketTransportOptions) {
 		this.mcpServer = options.server;
@@ -327,7 +330,7 @@ export class WebSocketTransport {
 		}
 
 		const connectionId = this.generateConnectionId();
-		const clientIP = this.getClientIP(request, this.transportConfig.trustedProxies || []);
+		const clientIP = this.addressOf(request);
 		const userAgent = request.headers['user-agent'];
 
 		const connection: WebSocketConnection = {
@@ -409,6 +412,7 @@ export class WebSocketTransport {
 		});
 
 		// OAuth bearer token: required unless the caller is on this machine and sends none (loopback desktop mode)
+		let tokenOwner: { subject?: string; clientId?: string } = {};
 		if (this.tokenValidator) {
 			const bearerToken = this.extractBearerToken(request);
 			if (bearerToken) {
@@ -421,6 +425,7 @@ export class WebSocketTransport {
 					refuse(1008, 'Invalid token');
 					return;
 				}
+				tokenOwner = validation;
 				connection.bearerToken = bearerToken;
 				connection.tokenScopes = Array.isArray(validation.scopes) ? validation.scopes : [];
 				connection.collaborationOnly = !!validation.collaborationOnly;
@@ -443,6 +448,11 @@ export class WebSocketTransport {
 						origin: request.headers.origin
 					});
 
+					if (validation.valid && !sessionManager.admitsTokenOf(sessionId, tokenOwner)) {
+						logger.warn('WebSocket connection rejected: the session belongs to another account');
+						refuse(1008, 'This session belongs to another account. Create a new session.');
+						return;
+					}
 					if (validation.valid) {
 						connection.sessionId = sessionId;
 						connection.userContext = validation.userContext;
@@ -652,7 +662,8 @@ export class WebSocketTransport {
 							serverInfo: {
 								name: 'gauzy-mcp-server',
 								version: '0.1.0'
-							}
+							},
+							instructions: SERVER_INSTRUCTIONS
 						}
 					});
 					break;
@@ -679,15 +690,18 @@ export class WebSocketTransport {
 						throw new Error(`Tool '${String((params as Record<string, unknown>)?.['name'] ?? '')}' not found`);
 					}
 					// A tool of a group added since that the connection's grant does not allow is not found either.
-					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], this.toolGroupGrantOf(connection));
+					const grant = this.toolGroupGrantOf(connection);
+					refuseToolNotGranted((params as Record<string, unknown>)?.['name'], grant);
 					const call = this.startCall(connection, id);
 					try {
-						const result = await runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
-							this.callTool(
-								params as Record<string, unknown>,
-								this.resolveAuthKey(connection),
-								connection.isLocal,
-								call.signal
+						const result = await runWithToolGroupGrant(grant, () =>
+							runWithCollaborationScopes(this.collaborationScopesOf(connection), () =>
+								this.callTool(
+									params as Record<string, unknown>,
+									this.resolveAuthKey(connection),
+									connection.isLocal,
+									call.signal
+								)
 							)
 						);
 						// A call its client cancelled gets no answer, as over stdio
@@ -961,40 +975,15 @@ export class WebSocketTransport {
 			const url = new URL(request.url || '/', baseUrl);
 			return url.searchParams.get('sessionId') || null;
 		} catch (error) {
-			logger.warn(
-				`Failed to parse WebSocket URL for session extraction (host: ${host}, url: ${request.url}):`,
-				error
-			);
+			// Neither the address nor the error, which repeats it: it may hold a session id.
+			logger.warn(`Failed to parse WebSocket URL for session extraction (host: ${host})`);
 			return null;
 		}
 	}
 
-	private getClientIP(request: IncomingMessage, trustedProxies: string[] = []): string {
-		// If no trusted proxies configured, use socket address
-		if (trustedProxies.length === 0) {
-			return request.socket.remoteAddress || 'unknown';
-		}
-
-		// Only trust headers if request comes from a trusted proxy
-		const remoteAddress = request.socket.remoteAddress || '';
-		if (!trustedProxies.includes(remoteAddress)) {
-			return remoteAddress;
-		}
-
-		const forwarded = request.headers['x-forwarded-for'];
-		const realIP = request.headers['x-real-ip'];
-
-		if (forwarded) {
-			const forwardedIPs = Array.isArray(forwarded) ? forwarded : [forwarded];
-			return forwardedIPs[0].split(',')[0].trim();
-		}
-
-		if (realIP) {
-			const realIPs = Array.isArray(realIP) ? realIP : [realIP];
-			return realIPs[0].trim();
-		}
-
-		return request.socket.remoteAddress || 'unknown';
+	private addressOf(request: IncomingMessage): string {
+		this.readAddress ??= upgradeAddressReader(this.transportConfig.trustedProxies);
+		return this.readAddress(request);
 	}
 
 	// Session management methods (now delegated to centralized session manager)
@@ -1116,7 +1105,7 @@ export class WebSocketTransport {
 	private verifyClient(info: { req: IncomingMessage; origin: string; secure: boolean }): boolean {
 		const req = info.req;
 		const origin = info.origin;
-		const ip = this.getClientIP(req, this.transportConfig.trustedProxies || []);
+		const ip = this.addressOf(req);
 
 		// Lightweight in-memory rate limiting by IP
 		const now = Date.now();

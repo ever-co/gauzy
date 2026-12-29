@@ -3,7 +3,11 @@ import { SelectQueryBuilder, Brackets, WhereExpressionBuilder } from 'typeorm';
 import { ICandidateCreateInput, BaseEntityEnum } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { Candidate } from './candidate.entity';
-import { TenantAwareCrudService } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from './../core/crud';
 import {
 	flatten,
 	mikroOrmContains,
@@ -67,7 +71,7 @@ export class CandidateService extends TenantAwareCrudService<Candidate> {
 			switch (this.ormType) {
 				case MultiORMEnum.MikroORM: {
 					const tenantId = RequestContext.currentTenantId();
-					const mikroWhere: any = { tenantId };
+					const mikroWhere: any = { tenantId, ...mikroOrmOrganizationBoundary() };
 
 					if (isNotEmpty(options?.where)) {
 						const { where } = options;
@@ -135,6 +139,7 @@ export class CandidateService extends TenantAwareCrudService<Candidate> {
 								web.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), {
 									tenantId: RequestContext.currentTenantId()
 								});
+								andWithinOrganizationBoundary(web, qb.alias);
 								if (isNotEmpty(options.where)) {
 									const { where } = options;
 									if (isNotEmpty(where.organizationId)) {

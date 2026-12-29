@@ -1,0 +1,114 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'ADMIN_CONSOLE.WORKERS.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'ADMIN_CONSOLE.WORKERS.HINT' | translate }}</p>
+	</div>
+	<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="load()">
+		{{ 'BUTTONS.REFRESH' | translate }}
+	</button>
+</div>
+
+<ngx-admin-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-admin-notice>
+
+@if (workers(); as list) {
+	@if (list.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[class.busy]="read.loading()"
+			[attr.aria-label]="'ADMIN_CONSOLE.WORKERS.TITLE' | translate"
+		>
+			<table class="console-table" data-test="workers">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'ADMIN_CONSOLE.PROCESS' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.STATE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.WORKERS.RELEASE' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.STARTED' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.WORKERS.SERVES_JOBS' | translate }}</th>
+						<th scope="col">{{ 'ADMIN_CONSOLE.WORKERS.SERVES_QUEUES' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (worker of list; track worker.nodeId) {
+						<tr [attr.data-test]="'worker-' + worker.nodeId">
+							<td>
+								<span class="mono" dir="ltr">{{ worker.nodeId }}</span>
+								<div class="sub">
+									{{
+										(worker.processKind === 'WORKER'
+											? 'ADMIN_CONSOLE.WORKERS.KIND_WORKER'
+											: 'ADMIN_CONSOLE.WORKERS.KIND_API'
+										) | translate
+									}}
+								</div>
+							</td>
+							<td>
+								<ngx-admin-status [tone]="worker.lost ? 'bad' : 'good'">{{
+									(worker.lost ? 'ADMIN_CONSOLE.WORKERS.LOST' : 'ADMIN_CONSOLE.WORKERS.REPORTING')
+										| translate
+								}}</ngx-admin-status>
+								<div class="sub" [title]="format.dateTime(worker.lastSeenAt)">
+									{{
+										'ADMIN_CONSOLE.WORKERS.LAST_SEEN'
+											| translate: { ago: format.ago(worker.lastSeenAt) }
+									}}
+								</div>
+							</td>
+							<td>{{ worker.release || '–' }}</td>
+							<td class="nowrap">{{ format.dateTime(worker.startedAt) }}</td>
+							<td>
+								@if (worker.jobs.length) {
+									<details>
+										<summary>
+											{{
+												'ADMIN_CONSOLE.WORKERS.JOB_COUNT'
+													| translate: { total: format.number(worker.jobs.length) }
+											}}
+										</summary>
+										<ul class="served">
+											@for (job of worker.jobs; track job.jobId) {
+												<li>
+													<a [routerLink]="[jobsLink, job.jobId]">{{ job.jobName }}</a>
+													@if (job.running && !worker.lost) {
+														<span class="sub">{{
+															'ADMIN_CONSOLE.WORKERS.JOB_RUNNING' | translate
+														}}</span>
+													} @else if (!job.enabled) {
+														<span class="sub">{{
+															'ADMIN_CONSOLE.WORKERS.JOB_DISABLED' | translate
+														}}</span>
+													}
+												</li>
+											}
+										</ul>
+									</details>
+								} @else {
+									<span class="sub">{{ 'ADMIN_CONSOLE.NONE' | translate }}</span>
+								}
+							</td>
+							<td>
+								@if (worker.queues.length) {
+									<ul class="served">
+										@for (queue of worker.queues; track queue) {
+											<li class="mono">{{ queue }}</li>
+										}
+									</ul>
+								} @else {
+									<span class="sub">{{ 'ADMIN_CONSOLE.NONE' | translate }}</span>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="empty">{{ 'ADMIN_CONSOLE.WORKERS.EMPTY' | translate }}</p>
+	}
+}

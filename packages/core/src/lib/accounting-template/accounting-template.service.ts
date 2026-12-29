@@ -19,7 +19,12 @@ import {
 	globalAccountingTemplateWhere,
 	tenantAccountingTemplateWhere
 } from './accounting-template.criteria';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from './../core/crud';
 import { MultiORMEnum } from './../core/utils';
 import { RequestContext } from './../core/context';
 import { prepareSQLQuery as p } from './../database/database.helper';
@@ -312,7 +317,8 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 						{
 							...(isNotEmpty(mOrgId) ? { organizationId: mOrgId } : {}),
 							...(isNotEmpty(mLangCode) ? { languageCode: mLangCode } : {}),
-							tenantId: mTenantId
+							tenantId: mTenantId,
+							...mikroOrmOrganizationBoundary()
 						},
 						{
 							...(isNotEmpty(mLangCode) ? { languageCode: mLangCode } : {}),
@@ -370,6 +376,7 @@ export class AccountingTemplateService extends TenantAwareCrudService<Accounting
 							bck.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), {
 								tenantId: RequestContext.currentTenantId()
 							});
+							andWithinOrganizationBoundary(bck, qb.alias);
 						})
 					);
 					qb.orWhere(

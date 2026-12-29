@@ -2,7 +2,9 @@ import { ForbiddenException } from '@nestjs/common';
 import { DataSource, EntityMetadata } from 'typeorm';
 import { ID, IShareRule, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
+import { EMPLOYEE_MONEY_COLUMNS } from '../core/util/caller-restricted-columns.config';
 import { assertSensitiveRelationsAllowed } from '../core/util/sensitive-relations.helper';
+import { mayReadMoneyOf, readsEveryEmployeeMoney } from '../employee/employee-money';
 import { ManagedEmployeeService } from '../employee/managed-employee.service';
 import { canViewTrackedData } from '../shared/guards/employee-tracked-data.guard';
 import { buildSharedEntityRelations } from './shared-entity.helper';
@@ -193,6 +195,32 @@ function assertSharedRelationsReadable(metadata: EntityMetadata, rules: IShareRu
 }
 
 /**
+ * Refuses an employee's money fields (billing rates, and the income, expense and bonus averages) to an author whose
+ * own reads leave them out: the link is opened without signing in, so nothing leaves them out there.
+ *
+ * @param metadata - Metadata of the entity the rules apply to.
+ * @param rules - The rules, already validated by `assertShareRulesAreSafe`.
+ * @param mayReadMoney - Whether the author sees the money of the employees these rules publish.
+ * @throws ForbiddenException when the rules name a money field the author does not see.
+ */
+function assertSharedMoneyReadable(metadata: EntityMetadata, rules: IShareRule, mayReadMoney: boolean): void {
+	const moneyColumns = EMPLOYEE_MONEY_COLUMNS[metadata.name] ?? [];
+	const moneyField = rules.fields.find((field: string) => moneyColumns.includes(field));
+	if (moneyField && !mayReadMoney) {
+		throw new ForbiddenException(
+			`"${moneyField}" of ${metadata.name} cannot be shared without permission to read it. Remove it from shareRules.fields.`
+		);
+	}
+	for (const [relationName, subRules] of Object.entries(rules.relations ?? {})) {
+		const target = metadata.findRelationWithPropertyPath(relationName)?.inverseEntityMetadata;
+		if (target) {
+			// Which employees a relation reaches is known only once the link is opened, so the author must see every one's
+			assertSharedMoneyReadable(target, subRules as IShareRule, readsEveryEmployeeMoney());
+		}
+	}
+}
+
+/**
  * Refuses a share whose author may not read what it publishes: the record it points at, or a relation
  * its rules add.
  *
@@ -224,6 +252,7 @@ export async function assertCallerMayShare(
 	// The same gate a read of the record through its own routes applies to these relations.
 	assertSensitiveRelationsAllowed(metadata, buildSharedEntityRelations(rules));
 	assertSharedRelationsReadable(metadata, rules, readable === true);
+	assertSharedMoneyReadable(metadata, rules, mayReadMoneyOf(record?.['id'] as ID));
 }
 
 /**

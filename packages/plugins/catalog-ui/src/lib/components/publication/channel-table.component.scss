@@ -1,0 +1,24 @@
+@use '../../styles/catalog' as *;
+
+.code {
+  margin-inline-start: 0.5rem;
+}
+
+.name {
+  overflow-wrap: break-word;
+}
+
+// On a narrow screen the texts wrap, so the buttons stay in view for longer before the table has to scroll.
+@media (max-width: 40rem) {
+  .catalog-table {
+    th,
+    td {
+      padding-inline: 0.5rem;
+    }
+
+    .nowrap,
+    .row-actions {
+      white-space: normal;
+    }
+  }
+}

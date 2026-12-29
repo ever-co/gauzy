@@ -1,5 +1,8 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { UntypedFormBuilder } from '@angular/forms';
 import { CandidateStore, Store, ToastrService } from '@gauzy/ui-core/core';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 import { EditCandidateMainComponent } from './edit-candidate-main.component';
 
 /*
@@ -15,7 +18,8 @@ describe('EditCandidateMainComponent — the avatar upload error', () => {
 			new UntypedFormBuilder(),
 			{} as Store,
 			{ danger } as unknown as ToastrService,
-			{} as CandidateStore
+			{} as CandidateStore,
+			new CurrentPasswordPrompt()
 		);
 	});
 
@@ -30,5 +34,16 @@ describe('EditCandidateMainComponent — the avatar upload error', () => {
 		component.handleImageUploadError(error);
 
 		expect(danger).toHaveBeenCalledWith(shown);
+	});
+});
+
+describe('EditCandidateMainComponent: the current password field', () => {
+	it('stands under the first column of the form, edge to edge', () => {
+		const styles = readFileSync(join(__dirname, 'edit-candidate-main.component.scss'), 'utf8');
+		const [, footer] = styles.split('.actions:has(ngx-current-password-form-field)');
+
+		expect(footer).toMatch(
+			/padding-inline:\s*5px;\s*ngx-current-password-form-field\s*\{\s*max-width:\s*calc\(50% - 15px\);/
+		);
 	});
 });
