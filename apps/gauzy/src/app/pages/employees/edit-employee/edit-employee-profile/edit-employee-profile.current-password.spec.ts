@@ -220,11 +220,13 @@ describe('EditEmployeeProfileComponent, asked for the current password', () => {
 		updateUser.mockImplementationOnce(refuseWith(REQUIRED));
 		await save();
 
+		typePassword('not-it');
 		await tab.updateImageAsset({ id: 'image-2', fullUrl: 'new.png' } as any);
 		await settle(RELOAD_WAIT);
 
 		expect(updateUser.mock.calls[1][1]).toMatchObject({ imageId: 'image-2' });
 		expect(updateUser.mock.calls[1][1]).not.toHaveProperty('email');
+		expect(updateUser.mock.calls[1][1]).not.toHaveProperty('currentPassword');
 		expect(field()).not.toBeNull();
 		expect(tab.form.value.email).toBe(NEW_EMAIL);
 	});

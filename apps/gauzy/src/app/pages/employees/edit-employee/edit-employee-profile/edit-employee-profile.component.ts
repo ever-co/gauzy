@@ -370,7 +370,8 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 				// Update the user using userService
 				const updated: IUser = await this._userService.update(userId, {
 					...user,
-					...this._currentPassword.proof
+					// Only a change of email is asked for the password, so a photo is saved without it.
+					...(user.email && this._currentPassword.proof)
 				});
 				// A photo saved meanwhile leaves the field open: the email still waits for the password.
 				if (user.email) {

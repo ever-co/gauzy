@@ -182,6 +182,7 @@ describe('EditCandidateProfileComponent, asked for the current password', () => 
 		updateUser.mockImplementationOnce(refuseWith(REQUIRED));
 		await save();
 
+		typePassword('not-it');
 		await tab.updateImageAsset({ id: 'image-2' } as any);
 		await settle();
 

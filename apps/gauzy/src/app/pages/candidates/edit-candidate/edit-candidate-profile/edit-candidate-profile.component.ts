@@ -223,7 +223,8 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 			try {
 				await this.userService.update(this.selectedCandidate.user.id, {
 					...value,
-					...this.currentPassword.proof
+					// Only a change of email is asked for the password, so a photo is saved without it.
+					...(value.email && this.currentPassword.proof)
 				});
 				// A photo saved meanwhile leaves the field open: the email still waits for the password.
 				if (value.email) {
