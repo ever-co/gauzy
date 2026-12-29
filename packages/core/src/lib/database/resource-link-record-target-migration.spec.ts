@@ -41,8 +41,9 @@ function currentSqliteSchema(): { table: string; indexes: string[] } {
 
 /** Both ORMs' mapping of `resource_link`, built from the platform's entities. */
 async function resourceLinkMappings(): Promise<{ typeOrm: EntityMetadata; mikroOrm: MikroOrmEntityMetadata }> {
-	const previous = process.env.DB_ORM;
-	process.env.DB_ORM = 'mikro-orm';
+	const { DB_ORM, DB_TYPE } = process.env;
+	// The id columns are declared per database: these are the ones of the SQLite table below.
+	Object.assign(process.env, { DB_ORM: 'mikro-orm', DB_TYPE: 'better-sqlite3' });
 	let mappings: { typeOrm: EntityMetadata; mikroOrm: MikroOrmEntityMetadata };
 
 	try {
@@ -70,8 +71,10 @@ async function resourceLinkMappings(): Promise<{ typeOrm: EntityMetadata; mikroO
 			await orm.close(true);
 		});
 	} finally {
-		if (previous === undefined) delete process.env.DB_ORM;
-		else process.env.DB_ORM = previous;
+		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
 	}
 
 	return mappings;
