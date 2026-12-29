@@ -150,6 +150,7 @@
 		"maxmemory",
 		"xmark",
 		"unstocked",
+		"metacharacter",
 		"msgbox",
 		"nocookie",
 		"nocheck",
