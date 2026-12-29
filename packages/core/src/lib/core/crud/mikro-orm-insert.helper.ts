@@ -196,6 +196,22 @@ export function createNewMikroOrmEntity<T extends object>(
 }
 
 /**
+ * The row MikroORM can insert for an instance a caller built with `new` (`new Role()` with its tenant a plain row),
+ * which its unit of work refuses as it stands. An instance MikroORM manages already is that row; one handed to a
+ * stand-in that is not a MikroORM repository is passed on as it is.
+ *
+ * @param repository The MikroORM repository of the entity.
+ * @param instance The instance to store.
+ * @returns The entity to persist, not yet flushed.
+ */
+export function toMikroOrmRow<T extends object>(repository: EntityRepository<T>, instance: T): T {
+	if (isManagedByMikroOrm(instance) || !isMikroOrmRepository(repository)) {
+		return instance;
+	}
+	return createNewMikroOrmEntity<T>(repository, statedValues(instance), { partial: true, managed: true });
+}
+
+/**
  * The payload MikroORM's `upsert` is handed by `save()`, with the primary key a new row needs.
  *
  * TypeORM's `save()` of an object without a primary key inserts it with a generated uuid. MikroORM's `upsert`

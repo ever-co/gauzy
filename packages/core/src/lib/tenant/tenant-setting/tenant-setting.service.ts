@@ -16,6 +16,7 @@ import { S3Client, CreateBucketCommand, CreateBucketCommandInput, CreateBucketCo
 import { ID, ITenantSetting, IWasabiFileStorageProviderConfig } from '@gauzy/contracts';
 import { assertPlainReferencesNotForeign, TenantAwareCrudService } from './../../core/crud';
 import { IFindOneOptions, IPartialEntity } from '../../core/crud/icrud.service';
+import { toMikroOrmRow } from '../../core/crud/mikro-orm-insert.helper';
 import { refusalForStorageEndpoint, tenantStorageHttpsAgent } from '../../core/file-storage/storage-endpoint-policy';
 import { LegacyFindOneOptions, MultiORMEnum, parseTypeORMFindToMikroOrm } from '../../core/utils';
 import { RequestContext } from '../../core/context';
@@ -481,7 +482,8 @@ export class TenantSettingService extends TenantAwareCrudService<TenantSetting> 
 
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
-				await this.mikroOrmRepository.getEntityManager().persistAndFlush(saveInput);
+				const rows = saveInput.map((setting) => toMikroOrmRow<TenantSetting>(this.mikroOrmRepository, setting));
+				await this.mikroOrmRepository.getEntityManager().persistAndFlush(rows);
 				break;
 			}
 			case MultiORMEnum.TypeORM: {
