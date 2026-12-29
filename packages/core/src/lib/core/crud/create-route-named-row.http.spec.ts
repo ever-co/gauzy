@@ -34,6 +34,9 @@ import { OrganizationSprintController } from '../../organization-sprint/organiza
 import { OrganizationSprintService } from '../../organization-sprint/organization-sprint.service';
 import { OrganizationStrategicInitiativeController } from '../../organization-strategic-initiative/organization-strategic-initiative.controller';
 import { OrganizationStrategicInitiativeService } from '../../organization-strategic-initiative/organization-strategic-initiative.service';
+import { ScreeningTasksController } from '../../tasks/screening-tasks/screening-tasks.controller';
+import { ScreeningTasksService } from '../../tasks/screening-tasks/screening-tasks.service';
+import { TaskService } from '../../tasks/task.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -141,6 +144,32 @@ const ROUTES: ICreateRoute[] = [
 			title: 'Open a second office',
 			state: OrganizationStrategicStateEnum.DRAFT,
 			visibilityScope: OrganizationStrategicVisibilityScopeEnum.ORGANIZATION,
+			organizationId: ORGANIZATION_ID
+		})
+	},
+	{
+		path: '/screening-tasks',
+		controller: ScreeningTasksController,
+		services: [ScreeningTasksService, TaskService],
+		add: PermissionsEnum.ORG_TASK_ADD,
+		edit: [PermissionsEnum.ORG_TASK_EDIT],
+		body: (id) => ({
+			id,
+			taskId: OTHER_ID,
+			task: { title: 'Check the invoices' },
+			organizationId: ORGANIZATION_ID
+		})
+	},
+	{
+		path: '/screening-tasks',
+		controller: ScreeningTasksController,
+		services: [ScreeningTasksService, TaskService],
+		namedRowOf: TaskService,
+		add: PermissionsEnum.ORG_TASK_ADD,
+		edit: [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.ORG_TASK_EDIT],
+		body: (id) => ({
+			taskId: OTHER_ID,
+			task: { id, title: 'Check the invoices' },
 			organizationId: ORGANIZATION_ID
 		})
 	}
