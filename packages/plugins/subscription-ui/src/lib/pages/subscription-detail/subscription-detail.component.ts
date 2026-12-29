@@ -184,7 +184,7 @@ export class SubscriptionDetailComponent {
 			resume: () => this.ask('RESUME', () => this.api.resume(this.seen())),
 			undoCancellation: () =>
 				this.ask('UNDO_CANCELLATION', () => this.api.undoCancellation(this.seen()), {
-					params: { date: this.format.day(this.seen().currentPeriodEnd) }
+					params: () => ({ date: this.format.day(this.seen().currentPeriodEnd) })
 				}),
 			changePlan: () => this.changePlan(),
 			pause: () => this.pause(),
@@ -229,7 +229,7 @@ export class SubscriptionDetailComponent {
 			'CANCEL',
 			({ choice, text }) => this.api.cancel(this.seen(), { immediate: choice !== 'PERIOD_END', reason: text }),
 			{
-				params: { date: this.format.day(record.currentPeriodEnd) },
+				params: () => ({ date: this.format.day(this.seen().currentPeriodEnd) }),
 				...(canWait
 					? {
 							choice: {

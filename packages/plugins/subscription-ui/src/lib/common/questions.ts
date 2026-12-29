@@ -12,6 +12,9 @@ export const REASON_OPTIONAL = { labelKey: 'SUBSCRIPTIONS.DIALOG.REASON_OPTIONAL
 export type ChangeName =
 	'ACTIVATE' | 'PAUSE' | 'RESUME' | 'CANCEL' | 'UNDO_CANCELLATION' | 'EXPIRE' | 'PAY' | 'WAIVE' | 'REFUND';
 
+/** What the words of a question name. A function where it can change while the question is open. */
+export type QuestionParams = Record<string, unknown> | (() => Record<string, unknown>);
+
 /** The changes that take something away for good. */
 const DANGEROUS: readonly ChangeName[] = ['CANCEL', 'EXPIRE', 'WAIVE'];
 
@@ -19,7 +22,7 @@ const DANGEROUS: readonly ChangeName[] = ['CANCEL', 'EXPIRE', 'WAIVE'];
  * The words a change is asked with. A button that only says "Cancel" would read as leaving the dialog, so that one
  * says more.
  */
-export function questionWords(change: ChangeName, params: Record<string, unknown> = {}) {
+export function questionWords(change: ChangeName, params: QuestionParams = {}) {
 	const words = `SUBSCRIPTIONS.ACTIONS.${change}`;
 	return {
 		titleKey: `${words}.TITLE`,
