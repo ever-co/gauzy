@@ -12,6 +12,7 @@ import {
 } from '@gauzy/contracts';
 import { CrudController, BaseQueryDTO } from './../core/crud';
 import { Permissions } from './../shared/decorators';
+import { withoutNestedContactCrmFields } from './../shared/crm-fields';
 import { RelationsQueryDTO } from './../shared/dto';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
@@ -217,7 +218,7 @@ export class WarehouseController extends CrudController<Warehouse> {
 	@Post('/')
 	@UseValidationPipe({ whitelist: true })
 	async create(@Body() entity: CreateWarehouseDTO): Promise<IWarehouse> {
-		return await this.warehouseService.create(entity);
+		return await this.warehouseService.create(withoutNestedContactCrmFields(entity));
 	}
 
 	/**
@@ -248,7 +249,7 @@ export class WarehouseController extends CrudController<Warehouse> {
 		@Body() entity: UpdateWarehouseDTO
 	): Promise<IWarehouse | UpdateResult> {
 		return await this.warehouseService.create({
-			...entity,
+			...withoutNestedContactCrmFields(entity),
 			id
 		});
 	}

@@ -1,12 +1,14 @@
 import { IBasePerTenantAndOrganizationEntityModel, ID, JsonData } from './base-entity.model';
+import { IContactMembershipFields } from './crm-party.model';
 
 /**
  * What a buyer may do inside the company account it belongs to.
  *
  * The role is the membership discriminator and not a capability: it says what kind of member this is,
  * while the approval capability of an approver is the platform permission the staff side already
- * evaluates. The three values are closed on purpose — a membership with an approval axis needs no
- * fourth, and a tenant that wants a different approval shape writes a policy rule instead of a role.
+ * evaluates. The buying roles are closed on purpose — a membership with an approval axis needs no
+ * further one, and a tenant that wants a different approval shape writes a policy rule instead of a
+ * role. `CONTACT` is the one role that is not a buying role.
  */
 export enum ContactBuyerRole {
 	/** Administers the company account: maintains the buyer list, the limits and the approval thresholds of the other buyers. */
@@ -16,8 +18,21 @@ export enum ContactBuyerRole {
 	/** May place orders on the company account, inside its own per-order and rolling-period limits. */
 	PURCHASER = 'PURCHASER',
 	/** May read the company account's orders and invoices, and may not place one. */
-	VIEWER = 'VIEWER'
+	VIEWER = 'VIEWER',
+	/** Works for the company and nothing more: no order, no approval, no administration of the account. */
+	CONTACT = 'CONTACT'
 }
+
+/**
+ * The roles that say what a buyer may do in the account. `CONTACT` is not among them: it is a person the
+ * organization knows at the company, and it becomes a buyer only when one of these roles is given.
+ */
+export const CONTACT_BUYER_BUYING_ROLES: readonly ContactBuyerRole[] = Object.freeze([
+	ContactBuyerRole.ADMIN,
+	ContactBuyerRole.APPROVER,
+	ContactBuyerRole.PURCHASER,
+	ContactBuyerRole.VIEWER
+]);
 
 /**
  * The columns of one company-account membership — the pivot between a company account and one of its
@@ -27,7 +42,7 @@ export enum ContactBuyerRole {
  * company relationship is a relation and not a duplicate record. Membership state uses the inherited
  * `isActive` / `deletedAt` columns, so there is no second active flag to keep in step with the first.
  */
-export interface IContactBuyer extends IBasePerTenantAndOrganizationEntityModel {
+export interface IContactBuyer extends IBasePerTenantAndOrganizationEntityModel, IContactMembershipFields {
 	/** The company account. It is a contact whose `partyKind` is `COMPANY`. */
 	companyCustomerId: ID;
 	/** The individual buyer. A different contact from the company account, always. */
@@ -133,7 +148,7 @@ export interface IContactBuyerFindInput extends IBasePerTenantAndOrganizationEnt
 export interface IContactBuyerAuthority {
 	/** The membership that was evaluated. */
 	membership: IContactBuyer;
-	/** Whether the role may place an order at all: `PURCHASER`, `APPROVER` and `ADMIN` may; `VIEWER` may not. */
+	/** Whether the role may place an order at all: `PURCHASER`, `APPROVER` and `ADMIN` may; `VIEWER` and `CONTACT` may not. */
 	mayPurchase: boolean;
 	/** Whether the role may approve an order above a threshold. */
 	mayApprove: boolean;

@@ -1,4 +1,4 @@
-import { UseGuards } from '@nestjs/common';
+import { BadRequestException, UseGuards } from '@nestjs/common';
 import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { FeatureFlag } from '@gauzy/common';
 import { ContactBuyerRole, IContactBuyer, ID as Id, PermissionsEnum } from '@gauzy/contracts';
@@ -9,6 +9,7 @@ import {
 	GraphqlConnection,
 	buildConnection
 } from '../api/graphql-connection';
+import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { Permissions } from '../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
@@ -140,10 +141,18 @@ export class ContactBuyerResolver {
 
 	/**
 	 * Attaches a buyer to a company account.
+	 *
+	 * The schema has one role enum for what is read and what is written, so `CONTACT`, which a membership may
+	 * hold and a buyer may not be given, is refused here as the REST body refuses it.
 	 */
 	@Mutation('createContactBuyer')
 	@Permissions(PermissionsEnum.ORG_CONTACT_EDIT)
 	async createContactBuyer(@Args('input') input: ICreateContactBuyerInput): Promise<IContactBuyer> {
+		if (input?.role === ContactBuyerRole.CONTACT) {
+			throw new BadRequestException(
+				`${ApiErrorCode.CONTACT_BUYER_TERMS_INVALID}: '${input.role}' is not a role a buyer may hold.`
+			);
+		}
 		return this.contactBuyerService.addBuyer(input as never);
 	}
 

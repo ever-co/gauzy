@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { AddCrmColumnsToContactsAndDeals1791000051100 } from './migrations/1791000051100-AddCrmColumnsToContactsAndDeals';
 import { DropDealClientUniqueConstraint1791000094600 } from './migrations/1791000094600-DropDealClientUniqueConstraint';
 
 /**
@@ -143,6 +144,59 @@ describe('DropDealClientUniqueConstraint on SQLite', () => {
 		await up();
 
 		expect((await deals()).map((deal: { amount: number }) => deal.amount)).toEqual([1250.5, null]);
+	});
+
+	it.each([
+		['before', true],
+		['after', false]
+	])('keeps the columns, values and indexes of the CRM added %s it', async (_order, crmFirst) => {
+		// The other tables that migration writes, as far as it reads them.
+		for (const table of ['contact', 'pipeline', 'contact_buyer']) {
+			await dataSource.query(`CREATE TABLE IF NOT EXISTS "${table}" ("id" varchar PRIMARY KEY NOT NULL)`);
+		}
+		const scopeColumns = ['tenantId', 'organizationId'];
+		for (const [table, columnNames] of Object.entries({
+			organization_contact: [...scopeColumns, 'contactType', 'acquiredChannel'],
+			pipeline: scopeColumns,
+			pipeline_stage: ['pipelineId'],
+			contact_buyer: ['companyCustomerId']
+		})) {
+			for (const column of columnNames) {
+				await dataSource.query(`ALTER TABLE "${table}" ADD COLUMN "${column}" varchar`);
+			}
+		}
+		await dataSource.query(`UPDATE "pipeline_stage" SET "pipelineId" = 'sales'`);
+		const addCrmColumns = async () => {
+			const queryRunner = dataSource.createQueryRunner();
+			await new AddCrmColumnsToContactsAndDeals1791000051100().up(queryRunner);
+			await queryRunner.release();
+		};
+
+		if (crmFirst) {
+			await addCrmColumns();
+			await up();
+		} else {
+			await up();
+			await addCrmColumns();
+		}
+
+		await insertDeal('d-3', ACME);
+		expect(
+			(await deals()).map((deal: Record<string, unknown>) => [
+				deal['id'],
+				deal['clientId'],
+				deal['outcome'],
+				deal['pipelineId'],
+				deal['probabilityPercent']
+			])
+		).toEqual([
+			['d-1', ACME, 'OPEN', 'sales', 60],
+			['d-2', null, 'OPEN', 'sales', 60],
+			['d-3', ACME, 'OPEN', null, null]
+		]);
+		expect(await indexNames()).toEqual(
+			expect.arrayContaining([INDEX, 'IDX_deal_org_pipeline', 'UQ_deal_org_reference'])
+		);
 	});
 
 	it('converts a unique key of another name, and does nothing on a second run', async () => {

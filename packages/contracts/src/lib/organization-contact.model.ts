@@ -5,6 +5,8 @@ import { IOrganizationCreateInput } from './organization.model';
 import { IUser, LanguagesEnum } from './user.model';
 import { ITaggable } from './tag.model';
 import { IContact, IContactCreateInput } from './contact.model';
+import { IContactLeadFields } from './crm-lead.model';
+import { IContactProfileFields } from './crm-party.model';
 import {
 	IBasePerTenantAndOrganizationEntityModel,
 	IBasePerTenantAndOrganizationEntityMutationInput,
@@ -38,7 +40,9 @@ interface IOrganizationContactAssociations extends ITaggable {
 export interface IOrganizationContact
 	extends IBaseEntityWithMembers,
 		IRelationalImageAsset,
-		IOrganizationContactAssociations {
+		IOrganizationContactAssociations,
+		IContactLeadFields,
+		IContactProfileFields {
 	name: string;
 	contactType: ContactType;
 	primaryEmail: string;

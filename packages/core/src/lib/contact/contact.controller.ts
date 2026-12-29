@@ -23,6 +23,7 @@ import { Contact } from './contact.entity';
 
 import { ContactService } from './contact.service';
 import { Permissions } from '../shared/decorators';
+import { withoutContactCrmFields } from '../shared/crm-fields';
 import { TenantOrganizationBaseDTO } from '../core/dto';
 @ApiTags('Contact')
 @UseGuards(TenantPermissionGuard)
@@ -71,7 +72,7 @@ export class ContactController extends CrudController<Contact> {
 	@Permissions(PermissionsEnum.ORG_CONTACT_EDIT)
 	@Post()
 	async create(@Body() entity: DeepPartial<Contact>, ...options: any[]): Promise<Contact> {
-		return await super.create(entity, ...options);
+		return await super.create(withoutContactCrmFields(entity), ...options);
 	}
 
 	/**
@@ -98,7 +99,7 @@ export class ContactController extends CrudController<Contact> {
 		@Body() entity: QueryDeepPartialEntity<Contact>,
 		...options: any[]
 	): Promise<any> {
-		return await super.update(id, entity, ...options);
+		return await super.update(id, withoutContactCrmFields(entity), ...options);
 	}
 
 	/**

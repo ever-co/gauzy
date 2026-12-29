@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsUUID, MaxLength } from 'class-validator';
 import {
+	ID,
 	ICandidate,
 	IContact,
 	IEmployee,
@@ -36,6 +37,23 @@ export class Contact extends TenantOrganizationBaseEntity implements IContact {
 	@IsOptional()
 	@MultiORMColumn({ nullable: true })
 	lastName?: string;
+
+	/**
+	 * Written by the CRM only, as `salutationId` is: the existing contact routes do not accept them
+	 * (see `crm-fields.ts`).
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 100 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(100)
+	@MultiORMColumn({ type: 'varchar', length: 100, nullable: true })
+	middleName?: string;
+
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	salutationId?: ID;
 
 	@ApiProperty({ type: () => String })
 	@IsString()

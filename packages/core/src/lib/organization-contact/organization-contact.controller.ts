@@ -38,6 +38,7 @@ import { OrganizationContactService } from './organization-contact.service';
 import { organizationContactCreateOptions } from './organization-contact.permissions';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
 import { Permissions } from './../shared/decorators';
+import { withoutOrganizationContactCrmFields } from './../shared/crm-fields';
 import { CountQueryDTO } from './../shared/dto';
 import { AbstractValidationPipe, ParseJsonPipe, UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
 import {
@@ -269,7 +270,10 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 	@UseValidationPipe()
 	async create(@Body() entity: CreateOrganizationContactDTO): Promise<IOrganizationContact> {
 		return await this.commandBus.execute(
-			new OrganizationContactCreateCommand(entity, organizationContactCreateOptions())
+			new OrganizationContactCreateCommand(
+				withoutOrganizationContactCrmFields(entity),
+				organizationContactCreateOptions()
+			)
 		);
 	}
 
@@ -289,7 +293,9 @@ export class OrganizationContactController extends CrudController<OrganizationCo
 		@Param('id', UUIDValidationPipe) id: ID,
 		@Body() entity: UpdateOrganizationContactDTO
 	): Promise<IOrganizationContact> {
-		return await this.commandBus.execute(new OrganizationContactUpdateCommand(id, entity));
+		return await this.commandBus.execute(
+			new OrganizationContactUpdateCommand(id, withoutOrganizationContactCrmFields(entity))
+		);
 	}
 
 	/**
