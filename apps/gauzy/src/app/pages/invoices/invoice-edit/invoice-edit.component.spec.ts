@@ -92,7 +92,7 @@ describe('InvoiceEditComponent, save and send email', () => {
 				Object.assign(dialog, context);
 				dialog.ngOnInit();
 				dialog.form.setValue({ email: 'client@example.com' });
-				return { onClose: closed.asObservable() };
+				return { onClose: closed.asObservable(), componentRef: { instance: dialog } };
 			})
 		};
 
@@ -346,6 +346,28 @@ describe('InvoiceEditComponent, save and send email', () => {
 		const recorded = calls.filter((call) => call === 'INVOICES_PAGE.INVOICED_REMAINING_AMOUNT');
 		expect(recorded).toHaveLength(1);
 		expect(invoices.updateWithItems.mock.calls[1][1]).toMatchObject({ hasRemainingAmountInvoiced: true });
+	});
+
+	it('sends no second email while the first one leaves behind a dialog closed by Escape', async () => {
+		const { page, dialog, dialogs, closed, invoices } = openPage();
+		let leave: () => void;
+		invoices.sendEmail.mockImplementationOnce(() => new Promise<void>((resolve) => (leave = resolve)));
+
+		const sending = page.sendViaEmail();
+		await settle();
+		const emailing = dialog.sendEmail();
+		closed.next(undefined);
+		closed.complete();
+		await settle();
+		expect(page.loading).toBe(true);
+		await page.sendViaEmail();
+
+		leave();
+		await emailing;
+		await sending;
+		expect(page.loading).toBe(false);
+		expect(dialogs.open).toHaveBeenCalledTimes(1);
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(1);
 	});
 
 	it('stays on the page when the dialog is closed by Escape or its backdrop while the email leaves', async () => {

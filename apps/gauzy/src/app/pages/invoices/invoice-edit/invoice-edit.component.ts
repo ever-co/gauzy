@@ -820,18 +820,21 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			invoice.invoiceItems = invoiceItems;
 
-			const result = await firstValueFrom(
-				this.dialogService.open(InvoiceEmailMutationComponent, {
-					context: {
-						invoice: invoice,
-						isEstimate: this.isEstimate
-					}
-				}).onClose
-			);
+			const dialogRef = this.dialogService.open(InvoiceEmailMutationComponent, {
+				context: {
+					invoice: invoice,
+					isEstimate: this.isEstimate
+				}
+			});
+			const result = await firstValueFrom(dialogRef.onClose);
 
 			if (result) {
 				this.goBackToList();
+				return;
 			}
+			// Escape and the backdrop close the dialog even while its email is leaving: the page stays busy until it has.
+			this.loading = true;
+			await dialogRef.componentRef?.instance?.changed();
 		} else {
 			this.toastrService.danger('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
 		}
