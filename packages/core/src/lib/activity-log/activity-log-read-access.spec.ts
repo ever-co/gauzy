@@ -1,7 +1,7 @@
 // Must stay first: loads the entity graph before the service pulls an entity (see activity.controller.spec.ts).
 import '../core/entities/internal';
 
-import { In, Not } from 'typeorm';
+import { And, In, Like, Not } from 'typeorm';
 import { BaseEntityEnum, PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { ActivityLogService } from './activity-log.service';
@@ -16,7 +16,10 @@ const ONE_ENTRY = { items: [{ id: 'row-1' }], total: 1 };
 describe('ActivityLogService.findActivityLogs for a caller with no employee record', () => {
 	function setup(caller: { employeeId?: string; role?: RolesEnum; granted?: PermissionsEnum[] }) {
 		const granted = caller.granted ?? [];
-		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({ id: 'user-1', employeeId: caller.employeeId } as never);
+		jest.spyOn(RequestContext, 'currentUser').mockReturnValue({
+			id: 'user-1',
+			employeeId: caller.employeeId
+		} as never);
 		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) => granted.includes(permission));
 		jest.spyOn(RequestContext, 'hasAnyPermission').mockImplementation((permissions) =>
 			permissions.some((permission) => granted.includes(permission))
@@ -112,6 +115,6 @@ describe('ActivityLogService.findActivityLogs for a caller with no employee reco
 		const { service, entityRead } = setup(caller);
 
 		expect(await service.findActivityLogs({ organizationId: 'org-1' } as never)).toEqual(ONE_ENTRY);
-		expect(entityRead()).toEqual(Not(BaseEntityEnum.TimeLog));
+		expect(entityRead()).toEqual(And<string>(Not(BaseEntityEnum.TimeLog), Not(Like('document.%'))));
 	});
 });
