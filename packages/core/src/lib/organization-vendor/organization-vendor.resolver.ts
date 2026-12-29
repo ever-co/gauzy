@@ -15,6 +15,7 @@ import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../sha
 import { Permissions } from '../shared/decorators';
 import { OrganizationVendor } from './organization-vendor.entity';
 import { OrganizationVendorService } from './organization-vendor.service';
+import { VENDOR_CREATE_PERMISSIONS } from './vendor-create-permissions';
 
 /**
  * The members `CreateOrganizationVendorInput` declares in the schema.
@@ -116,11 +117,10 @@ const ORGANIZATION_VENDOR_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  *
  * **The guard chain is the controller's and so is the permission, field by field.** The controller
  * carries `TenantPermissionGuard` on the class and states `PermissionGuard` with `ALL_ORG_EDIT` on the
- * four write routes — the edit, the removal, the withdrawal and the restoration — so the class here
- * carries that guard beside the gate and those four fields state the permission guard and the
- * permission their own route states. `create` is inherited from the CRUD base and carries neither, so
- * `createOrganizationVendor` states neither, and the two reads state nothing either: a field that
- * demanded a permission its route does not would refuse a caller the REST route serves, which is the
+ * four write routes — the edit, the removal, the withdrawal and the restoration — and with
+ * `VENDOR_CREATE_PERMISSIONS` on the creation, so the class here carries that guard beside the gate and
+ * those five fields state the permission guard and the permissions their own route states. The two reads
+ * state nothing: a field that demanded a permission its route does not would refuse a caller the REST route serves, which is the
  * narrowing this delivery exists to prevent. `PermissionGuard` allows a handler that asks for no
  * permission, which is why a field without one is unaffected by the guard its sibling carries.
  *
@@ -224,6 +224,8 @@ export class OrganizationVendorResolver {
 	 * column stores.
 	 */
 	@Mutation('createOrganizationVendor')
+	@UseGuards(PermissionGuard)
+	@Permissions(...VENDOR_CREATE_PERMISSIONS)
 	async createOrganizationVendor(
 		@Args('input') input: ICreateOrganizationVendorInput
 	): Promise<OrganizationVendor> {

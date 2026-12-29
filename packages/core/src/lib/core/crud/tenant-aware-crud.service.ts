@@ -995,6 +995,44 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	}
 
 	/**
+	 * Refuses a create that names a stored row, for a caller who may add such rows but not change them.
+	 *
+	 * create() with an id is an upsert, so a create route whose permission is wider than the one of the edit route
+	 * would change the row the body names. An id no row has yet stays welcome.
+	 *
+	 * @param entity - The payload about to be created.
+	 * @param editPermissions - The permissions of the edit route, any one of which is enough.
+	 * @throws {ForbiddenException} When the row exists and the caller holds none of them.
+	 */
+	protected async assertMayChangeNamedRow(
+		entity: { id?: unknown },
+		editPermissions: PermissionsEnum[]
+	): Promise<void> {
+		const id = entity?.id;
+		if (!id || !RequestContext.currentUser()) {
+			return;
+		}
+		const mayEdit = editPermissions.some((permission) => RequestContext.hasPermission(permission));
+		if (mayEdit) {
+			return;
+		}
+		if (await this.isStoredRow(id)) {
+			throw new ForbiddenException('The record exists already, and changing it takes the permission to edit it');
+		}
+	}
+
+	/** Whether a row has this id, a soft-deleted one included, in any tenant. */
+	private async isStoredRow(id: unknown): Promise<boolean> {
+		switch (this.ormType) {
+			case MultiORMEnum.MikroORM:
+				return (await this.mikroOrmRepository.count({ id } as any, { filters: false })) > 0;
+			case MultiORMEnum.TypeORM:
+			default:
+				return (await this.typeOrmRepository.count({ where: { id } as any, withDeleted: true })) > 0;
+		}
+	}
+
+	/**
 	 * Batch form of {@link assertNotForeignRow} for createMany()/saveMany() (one lookup for all ids).
 	 */
 	protected async assertNotForeignRows(entities: IPartialEntity<T>[], tenantId: ID | null): Promise<void> {

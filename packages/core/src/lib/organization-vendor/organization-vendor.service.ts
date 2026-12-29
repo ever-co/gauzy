@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { FindOptionsWhere, In, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { BaseEntityEnum, ID } from '@gauzy/contracts';
+import { BaseEntityEnum, ID, PermissionsEnum } from '@gauzy/contracts';
 import { OrganizationVendor } from './organization-vendor.entity';
 import { Expense } from '../expense/expense.entity';
 import { RequestContext } from './../core/context';
@@ -30,8 +30,12 @@ export class OrganizationVendorService extends TenantAwareCrudService<Organizati
 		super(typeOrmOrganizationVendorRepository, mikroOrmOrganizationVendorRepository);
 	}
 
-	/** @throws ForbiddenException when its payment term, tax regime or party record belongs to another tenant. */
+	/**
+	 * @throws ForbiddenException when its payment term, tax regime or party record belongs to another tenant, or when it
+	 * names a stored vendor and the caller may not edit vendors.
+	 */
 	public async create(entity: IPartialEntity<OrganizationVendor>): Promise<OrganizationVendor> {
+		await this.assertMayChangeNamedRow(entity, [PermissionsEnum.ALL_ORG_EDIT]);
 		await this.assertReferencesNotForeign(entity);
 		return await super.create(entity);
 	}

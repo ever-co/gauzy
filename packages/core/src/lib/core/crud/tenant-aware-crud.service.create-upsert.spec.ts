@@ -56,6 +56,14 @@ const NoteSchema = new EntitySchema<any>({
 
 class NoteService extends TenantAwareCrudService<any> {}
 
+/** A service whose create route is open to callers who may not edit its rows. */
+class AddOnlyNoteService extends TenantAwareCrudService<any> {
+	override async create(entity: any): Promise<any> {
+		await this.assertMayChangeNamedRow(entity, [PermissionsEnum.ORG_PROJECT_EDIT, PermissionsEnum.ALL_ORG_EDIT]);
+		return await super.create(entity);
+	}
+}
+
 /** A service whose rows are strictly personal: a caller with no employee record reaches none. */
 class PersonalNoteService extends TenantAwareCrudService<any> {
 	protected override findConditionsWithoutOwnEmployee() {
@@ -173,5 +181,51 @@ describe('TenantAwareCrudService.create — an id that names an existing row', (
 		// The default (tenant-wide) scope still reaches the row, as update() does.
 		await new NoteService(notes as any, {} as any).create({ id: COLLEAGUE_ROW, text: 'tenant-wide' } as any);
 		expect(await row(COLLEAGUE_ROW)).toEqual({ text: 'tenant-wide', employeeId: EMPLOYEE_B });
+	});
+
+	describe('a service that lets callers add rows they may not edit', () => {
+		const NEW_ID = 'c1000000-0000-4000-8000-000000000a03';
+
+		it('refuses the id of a stored row, a soft-deleted one included', async () => {
+			signIn(EMPLOYEE_A, [PermissionsEnum.ORG_PROJECT_ADD]);
+			const service = new AddOnlyNoteService(notes as any, {} as any);
+
+			await expect(service.create({ id: OWN_ROW, text: 'rewritten' })).rejects.toBeInstanceOf(ForbiddenException);
+			await notes.softDelete(OWN_ROW);
+			await expect(service.create({ id: OWN_ROW, text: 'rewritten' })).rejects.toBeInstanceOf(ForbiddenException);
+
+			expect(await row(OWN_ROW)).toEqual({ text: 'mine', employeeId: EMPLOYEE_A });
+		});
+
+		it('still adds rows, with or without an id', async () => {
+			signIn(EMPLOYEE_A, [PermissionsEnum.ORG_PROJECT_ADD]);
+			const service = new AddOnlyNoteService(notes as any, {} as any);
+
+			await service.create({ text: 'fresh' });
+			await service.create({ id: NEW_ID, text: 'with an id' });
+
+			expect(await notes.count({ where: { text: 'fresh' } })).toBe(1);
+			expect(await row(NEW_ID)).toEqual({ text: 'with an id', employeeId: EMPLOYEE_A });
+		});
+
+		it('lets a holder of any one edit permission change the row', async () => {
+			signIn(EMPLOYEE_A, [PermissionsEnum.ALL_ORG_EDIT]);
+
+			await new AddOnlyNoteService(notes as any, {} as any).create({ id: OWN_ROW, text: 'edited' });
+
+			expect(await row(OWN_ROW)).toEqual({ text: 'edited', employeeId: EMPLOYEE_A });
+		});
+
+		it('looks the row up on MikroORM past its soft-delete filter', async () => {
+			signIn(EMPLOYEE_A, [PermissionsEnum.ORG_PROJECT_ADD]);
+			jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.MikroORM);
+			const count = jest.fn().mockResolvedValue(1);
+
+			await expect(
+				new AddOnlyNoteService(notes as any, { count } as any).create({ id: OWN_ROW, text: 'rewritten' })
+			).rejects.toBeInstanceOf(ForbiddenException);
+
+			expect(count).toHaveBeenCalledWith({ id: OWN_ROW }, { filters: false });
+		});
 	});
 });
