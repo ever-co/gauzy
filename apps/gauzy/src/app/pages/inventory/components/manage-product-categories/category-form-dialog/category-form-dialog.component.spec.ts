@@ -205,6 +205,31 @@ describe('CategoryFormDialogComponent', () => {
 		expect(ref.close).toHaveBeenCalledWith('Mugs');
 	});
 
+	it('stays open until the save is answered, on Cancel and on Escape', async () => {
+		const { api, find, ref, save, settle, type } = await open(null);
+		const answer = new Subject<void>();
+		api.create.mockImplementation((created) => firstValueFrom(answer.pipe(map(() => created))));
+		type('name', 'Mugs');
+		await save();
+		find('cancel')?.click();
+		document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }));
+		expect(ref.close).not.toHaveBeenCalled();
+		answer.next();
+		await settle();
+		expect(ref.close.mock.calls).toEqual([['Mugs']]);
+	});
+
+	it('closes without a name on Escape, also while a picture is uploaded', async () => {
+		const { find, images, ref, settle } = await open(MUGS);
+		images.upload.mockImplementation(() => new Promise(() => undefined));
+		const field = find('upload') as HTMLInputElement;
+		Object.defineProperty(field, 'files', { value: [new File(['x'], 'mug.png')] });
+		field.dispatchEvent(new Event('change'));
+		await settle();
+		document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }));
+		expect(ref.close.mock.calls).toEqual([[]]);
+	});
+
 	it('removes the picture', async () => {
 		const { api, find, fixture, save } = await open(MUGS);
 		expect(find('image')?.getAttribute('src')).toBe('/old.png');
