@@ -164,6 +164,12 @@ describe('the current password field beside a button', () => {
 
 		expect(reason?.[1]).toMatch(/text-wrap:\s*balance;/);
 	});
+
+	it('keeps the eye button from lifting the input off the edge it shares with the button', () => {
+		const eyeButton = /\.nb-form-field-addon\s*\{([^}]*)\}/.exec(styles);
+
+		expect(eyeButton?.[1]).toMatch(/margin-block:\s*-1px;/);
+	});
 });
 
 describe('the current password strings', () => {
