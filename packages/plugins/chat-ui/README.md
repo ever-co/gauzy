@@ -36,9 +36,12 @@ The UI has no switch of its own. It follows the API:
 
 ## What it shows
 
-- **The list** (left): Unreads and Threads, favourites, the channels by
-  category, the direct and group messages, with unread and mention counts;
-  New channel, New message and Browse channels open dialogs.
+- **The list** (left): Unreads, Threads and Search messages, favourites, the
+  channels by category, the direct and group messages, with unread and mention
+  counts; New channel, New message and Browse channels open dialogs. The menu
+  on a conversation's row sets my notification level for it (every message,
+  mentions only, muted), as the conversation's header does. "Jump to…" finds
+  conversations by name and offers to search the messages for the same words.
 - **A conversation** (middle): its header (title, topic, members, favourite,
   notification level, join / leave, archive for managers, pinned messages,
   files, settings),
@@ -114,6 +117,18 @@ The UI has no switch of its own. It follows the API:
   channel's `typing.signalled` (asked on the same subscription where the
   platform offers it), each typist for the few seconds the signal asks, ended
   by their message; a polite live region, its dots still under reduced motion.
+- **The message search** (`/pages/chat/search?q=…`, one conversation with
+  `&in=<conversationId>`): `GET /api/chat/search` over the conversations I am
+  in, a page at a time. The URL is the whole state, so a search can be linked
+  and come back to. A hit shows its author, conversation, time and a piece of
+  its text with the matched words marked (as text, never as HTML), or its file
+  names when only those matched, and leads to the message's permalink.
+- **A message's permalink** (`/pages/chat/<conversationId>/m/<messageId>`;
+  `?message=<messageId>` still works): the conversation opens around the
+  message, highlighted. A reply that is only in its thread opens the thread
+  too, scrolled to the reply. A message that is not in the conversation, or a
+  deleted reply, says so and opens the newest page; another deleted message
+  shows as deleted in its place.
 - **A thread** (right, `?thread=<rootMessageId>`): the root, the replies
   (a page at a time, newer ones live), follow / unfollow, and a composer
   with "also send to the conversation"; showing the replies marks the thread read.
@@ -150,8 +165,8 @@ and asks again.
 
 ## Not yet in this plugin
 
-The icon of a link preview (the platform serves pictures only), search
-(`GET /chat/search` exists), presence.
+The icon of a link preview (the platform serves pictures only), and the files,
+links and polls tabs of the search (the platform searches messages only).
 
 ## Tests
 
@@ -167,4 +182,8 @@ suggestions and replacement, uploads and what a message with files sends),
 `chat-catch-up.spec.ts`, `chat-tasks.spec.ts`, `chat-categories.spec.ts`,
 `chat-ui.extensions.spec.ts` (the task-page extension) and
 `dialogs/chat-settings-dialogs.component.spec.ts` (what the settings save,
-members, categories).
+members, categories), `chat-search.spec.ts` (what a hit shows and marks), and
+under `components/`: `search-page` (the URL, paging, states),
+`conversation-list` (the search entry, the notification menu),
+`conversation-view` and `thread-pane` (opening at a linked message) and
+`chat-page` (the views, the permalink).

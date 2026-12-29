@@ -6066,6 +6066,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Aanmelden via directory en provisioning",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Verzoeken over persoonsgegevens en bewaring",
 		"DOCUMENTS": "Documenten",
+		"DRIVE": "Drive",
 		"TIME_TRACKING_CONTROLS": "Instellingen voor tijdregistratie"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6305,6 +6306,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centrale plek voor bedrijfsdocumenten: uploads, wikipagina's, beoordeling en AI-kennis"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Drive voor de documentenhub: grote uploads, mappen delen, openbare links, bestandsversies, prullenbak en quota"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Organisatie-instellingen: tijd onder het project van de taak, de webtimer, activiteitsmeting"

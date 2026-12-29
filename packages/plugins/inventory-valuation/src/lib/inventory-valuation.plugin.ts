@@ -1,6 +1,9 @@
 import { GauzyCorePlugin as Plugin } from '@gauzy/plugin';
 import { InventoryValuationModule } from './inventory-valuation.module';
+import { INVENTORY_VALUATION_ENTITIES } from './inventory-valuation.entities';
 import { INVENTORY_VALUATION_FEATURES } from './inventory-valuation.features';
+import { INVENTORY_VALUATION_PERMISSIONS } from './inventory-valuation.permissions';
+import { INVENTORY_VALUATION_SETTINGS } from './inventory-valuation.settings';
 import { INVENTORY_VALUATION_MIGRATIONS } from './database/migrations';
 
 /**
@@ -12,7 +15,10 @@ import { INVENTORY_VALUATION_MIGRATIONS } from './database/migrations';
  */
 @Plugin({
 	imports: [InventoryValuationModule],
+	entities: [...INVENTORY_VALUATION_ENTITIES],
 	features: [...INVENTORY_VALUATION_FEATURES],
+	permissions: [...INVENTORY_VALUATION_PERMISSIONS],
+	settings: [...INVENTORY_VALUATION_SETTINGS],
 	migrations: [...INVENTORY_VALUATION_MIGRATIONS],
 	dependsOn: ['@gauzy/plugin-inventory']
 })

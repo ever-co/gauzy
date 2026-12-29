@@ -22,6 +22,8 @@ import {
 	DEFAULT_DOCS_STUCK_THRESHOLD_MINUTES,
 	DEFAULT_DOCS_UPLOAD_RATE_LIMIT,
 	DEFAULT_DOCS_VERSION_DEBOUNCE_MINUTES,
+	DEFAULT_DRIVE_MAX_FILE_SIZE,
+	DEFAULT_DRIVE_UPLOAD_PART_BYTES,
 	DOCS_RATE_LIMIT_WINDOW_MS,
 	ENV_GAUZY_DOCS_ADMIN_OPS_RATE_LIMIT,
 	ENV_GAUZY_DOCS_AI_ENABLED,
@@ -59,12 +61,16 @@ import {
 	ENV_GAUZY_DOCS_STUCK_THRESHOLD_MINUTES,
 	ENV_GAUZY_DOCS_UPLOAD_RATE_LIMIT,
 	ENV_GAUZY_DOCS_VECTOR_STORE,
-	ENV_GAUZY_DOCS_VERSION_DEBOUNCE_MINUTES
+	ENV_GAUZY_DOCS_VERSION_DEBOUNCE_MINUTES,
+	ENV_GAUZY_DRIVE_MAX_FILE_SIZE,
+	ENV_GAUZY_DRIVE_PUBLIC_LINKS_ENABLED,
+	ENV_GAUZY_DRIVE_UPLOAD_PART_BYTES,
+	ENV_GAUZY_DRIVE_WEBDAV_ENABLED
 } from './docs.constants';
 import { isSchedulerQueueRootEnabled } from '@gauzy/scheduler';
 
 /**
- * Typed configuration object parsed from the `GAUZY_DOCS_*` environment variables.
+ * Typed configuration object parsed from the `GAUZY_DOCS_*` and `GAUZY_DRIVE_*` environment variables.
  */
 export interface IDocsConfig {
 	/** Per-file upload size limit in bytes. */
@@ -144,6 +150,14 @@ export interface IDocsConfig {
 	pdfExportEnabled: boolean;
 	/** The most pages one subtree PDF export takes. */
 	pdfMaxPages: number;
+	/** Public links of the drive, for people without an account. On only when the variable is exactly `true`. */
+	drivePublicLinksEnabled: boolean;
+	/** The network drive (WebDAV) endpoint. On only when the variable is exactly `true`. */
+	driveWebdavEnabled: boolean;
+	/** The largest file a resumable upload accepts, in bytes. */
+	driveMaxFileSize: number;
+	/** The size of each part of a resumable upload but the last, in bytes. */
+	driveUploadPartBytes: number;
 }
 
 /**
@@ -189,7 +203,16 @@ const parseBoolEnv = (key: string, fallback: boolean): boolean => {
 };
 
 /**
- * Reads the `GAUZY_DOCS_*` environment variables into a typed config object.
+ * Reads a switch that opens a surface people reach without signing in to the app: on only for exactly `true`, so no
+ * other value, mistyped or meant for something else, opens it.
+ *
+ * @param key The environment variable name.
+ * @returns True when the variable is exactly `true`.
+ */
+const isExactlyTrue = (key: string): boolean => process.env[key] === 'true';
+
+/**
+ * Reads the `GAUZY_DOCS_*` and `GAUZY_DRIVE_*` environment variables into a typed config object.
  * All variables are optional; documented defaults apply.
  *
  * @returns The resolved Documents plugin configuration.
@@ -249,7 +272,11 @@ export const getDocsConfig = (): IDocsConfig => ({
 		DEFAULT_DOCS_IMPORT_MAX_UNCOMPRESSED_BYTES
 	),
 	pdfExportEnabled: parseBoolEnv(ENV_GAUZY_DOCS_PDF_EXPORT_ENABLED, false),
-	pdfMaxPages: parseIntEnv(ENV_GAUZY_DOCS_PDF_MAX_PAGES, DEFAULT_DOCS_PDF_MAX_PAGES)
+	pdfMaxPages: parseIntEnv(ENV_GAUZY_DOCS_PDF_MAX_PAGES, DEFAULT_DOCS_PDF_MAX_PAGES),
+	drivePublicLinksEnabled: isExactlyTrue(ENV_GAUZY_DRIVE_PUBLIC_LINKS_ENABLED),
+	driveWebdavEnabled: isExactlyTrue(ENV_GAUZY_DRIVE_WEBDAV_ENABLED),
+	driveMaxFileSize: parseIntEnv(ENV_GAUZY_DRIVE_MAX_FILE_SIZE, DEFAULT_DRIVE_MAX_FILE_SIZE),
+	driveUploadPartBytes: parseIntEnv(ENV_GAUZY_DRIVE_UPLOAD_PART_BYTES, DEFAULT_DRIVE_UPLOAD_PART_BYTES)
 });
 
 /**

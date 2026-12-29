@@ -1,6 +1,7 @@
 // Prime the entity graph first: entering it through the controller trips the pre-existing circular imports.
 import '../core/entities/internal';
 
+import { Logger } from '@nestjs/common';
 import { instanceToPlain } from 'class-transformer';
 import {
 	IPagination,
@@ -128,6 +129,20 @@ describe('Sign-in facts on the user list routes (platform-administration T20)', 
 			const answer = await controller[route](query as never, query as never);
 
 			expect(answer).toBe(page);
+			expect(answer.items.map((user) => Object.keys(user).includes('signInFacts'))).toEqual([false, false]);
+		});
+
+		it('answers the list without facts when they cannot be read', async () => {
+			const { controller, factsFor, page } = world();
+			jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+			factsFor.mockRejectedValueOnce(new Error('The facts table is locked'));
+			const query = { includeSignInFacts: 'true' };
+
+			const answer = await controller[route](query as never, query as never);
+
+			expect(factsFor).toHaveBeenCalledTimes(1);
+			expect(answer).toBe(page);
+			expect(answer.items.map((user) => user.id)).toEqual([MARIE, ZOE]);
 			expect(answer.items.map((user) => Object.keys(user).includes('signInFacts'))).toEqual([false, false]);
 		});
 

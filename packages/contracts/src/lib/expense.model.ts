@@ -29,6 +29,12 @@ export interface IExpense extends IBasePerTenantAndOrganizationEntityModel, IEmp
 	splitExpense: boolean;
 	tags?: ITag[];
 	status?: ExpenseStatusesEnum;
+	/** Where a claim line stands in its approval. Empty on a direct expense, which counts as spending at once. */
+	approvalState?: ExpenseApprovalStateEnum;
+	/** How the expense came to be recorded. Empty reads as `DIRECT`. */
+	source?: ExpenseSourceEnum;
+	/** The expense claim that owns the row, and is the only place it is changed from. Empty on a direct expense. */
+	expenseClaimId?: ID;
 }
 
 export interface IExpenseCreateInput extends IBasePerTenantAndOrganizationEntityModel, IEmployeeEntityInput {
@@ -128,6 +134,26 @@ export enum ExpenseStatusesEnum {
 	UNINVOICED = 'UNINVOICED',
 	PAID = 'PAID',
 	NOT_BILLABLE = 'NOT_BILLABLE'
+}
+
+/**
+ * The approval state of an expense that belongs to a claim. Only an `APPROVED` one is spending: the others are left
+ * out of every expense list, total and report.
+ */
+export enum ExpenseApprovalStateEnum {
+	DRAFT = 'DRAFT',
+	SUBMITTED = 'SUBMITTED',
+	APPROVED = 'APPROVED',
+	REJECTED = 'REJECTED',
+	CANCELLED = 'CANCELLED'
+}
+
+/** How an expense came to be recorded. */
+export enum ExpenseSourceEnum {
+	DIRECT = 'DIRECT',
+	CLAIM = 'CLAIM',
+	CARD = 'CARD',
+	VEHICLE_LOG = 'VEHICLE_LOG'
 }
 
 export interface IGetExpenseInput extends IPaginationInput, IBasePerTenantAndOrganizationEntityModel {

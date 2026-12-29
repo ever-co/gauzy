@@ -1,8 +1,10 @@
-import { Injector } from '@angular/core';
+import { Component, Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { PermissionsEnum } from '@gauzy/contracts';
 import { NavigationBuilderService, NavMenuBuilderService } from '@gauzy/ui-core/core';
-import { CHAT_HEADER_ACTION_ID, CHAT_LINK, CHAT_NAV_BEFORE, CHAT_NAV_ID, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from './chat-ui.constants';
+import { CHAT_HEADER_ACTION_ID, CHAT_LINK, CHAT_NAV_BEFORE, CHAT_NAV_ID, CHAT_SEARCH_PATH, CHAT_THREADS_PATH, CHAT_UNREADS_PATH } from './chat-ui.constants';
 import { CHAT_CHILD_ROUTES, CHAT_PAGE_ROUTE, CHAT_VIEW_ROUTES, ChatUiPlugin, registerChatEntryPoints } from './chat-ui.plugin';
 import { ChatAvailabilityService } from './services/chat-availability.service';
 import { ChatUnreadService } from './services/chat-unread.service';
@@ -33,12 +35,34 @@ describe('ChatUiPlugin', () => {
 		expect(CHAT_CHILD_ROUTES[0].path).toBe('');
 		expect(CHAT_CHILD_ROUTES[0].loadComponent).toBeDefined();
 		expect(CHAT_CHILD_ROUTES[0].children).toBe(CHAT_VIEW_ROUTES);
-		expect(CHAT_VIEW_ROUTES.map((route) => route.path)).toEqual(['', CHAT_UNREADS_PATH, CHAT_THREADS_PATH, ':conversationId']);
+		expect(CHAT_VIEW_ROUTES.map((route) => route.path)).toEqual([
+			'',
+			CHAT_UNREADS_PATH,
+			CHAT_THREADS_PATH,
+			CHAT_SEARCH_PATH,
+			':conversationId/m/:messageId',
+			':conversationId'
+		]);
 		expect(CHAT_VIEW_ROUTES.every((route) => !route.component && !route.loadComponent)).toBe(true);
-		expect(CHAT_VIEW_ROUTES.map((route) => route.data?.['view'] ?? null)).toEqual([null, 'unreads', 'threads', null]);
+		expect(CHAT_VIEW_ROUTES.map((route) => route.data?.['view'] ?? null)).toEqual([null, 'unreads', 'threads', 'search', null, null]);
 		expect(ChatUiPlugin.id).toBe('chat');
 		expect(ChatUiPlugin.translationNamespace).toBe('CHAT');
 		expect(ChatUiPlugin.routes).toEqual([CHAT_PAGE_ROUTE]);
+	});
+
+	it('opens the search by its name and a message by its permalink, never as a conversation called "search"', async () => {
+		@Component({ template: '' })
+		class PageStub {}
+		TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'pages/chat', component: PageStub, children: CHAT_VIEW_ROUTES }])] });
+		const router = TestBed.inject(Router);
+		const activeAt = async (url: string) => {
+			await router.navigateByUrl(url);
+			const view = router.routerState.snapshot.root.firstChild?.firstChild;
+			return { view: view?.data['view'] ?? null, params: view?.params };
+		};
+		expect(await activeAt('/pages/chat/search?q=invoice')).toEqual({ view: 'search', params: {} });
+		expect(await activeAt('/pages/chat/c1/m/m1')).toEqual({ view: null, params: { conversationId: 'c1', messageId: 'm1' } });
+		expect(await activeAt('/pages/chat/c1')).toEqual({ view: null, params: { conversationId: 'c1' } });
 	});
 
 	it('adds the nav entry and the badge once the chat is served, and hides them when it is not', () => {

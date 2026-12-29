@@ -286,6 +286,7 @@ const schemas = [
 			reservedAfter: quantity(),
 			referenceType: { type: 'varchar' },
 			referenceId: { type: 'varchar' },
+			referenceLineId: optionalId,
 			reason: optionalText,
 			note: optionalText,
 			occurredAt: { type: 'datetime' }
@@ -830,6 +831,46 @@ describe('inventory domain verbs keep to the caller’s tenant (DB-backed, two t
 			expect((await h.adjustments.cancel(canceled.id)).status).toBe(StockAdjustmentStatus.CANCELED);
 			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 6, reservedQuantity: 0 });
 		});
+
+		it('a movement hook that refuses takes the whole instruction back, with what other hooks wrote', async () => {
+			const draft = await draftOf(TENANT_A, ORG_A, WAREHOUSE_A, VARIANT_A);
+			await h.dataSource.query('CREATE TABLE "hook_row" ("movementId" varchar NOT NULL)');
+			let refuses = true;
+			const engine = new StockLevelService(h.dataSource, [
+				{
+					after: async ({ movementId }, manager) => {
+						await manager.query('INSERT INTO "hook_row" ("movementId") VALUES (?)', [movementId]);
+					}
+				},
+				{
+					after: async () => {
+						if (refuses) {
+							throw new Error('refused by another package');
+						}
+					}
+				}
+			]);
+			const adjustments = new StockAdjustmentService(
+				h.dataSource.getRepository(StockAdjustment) as any,
+				undefined as any,
+				undefined as any,
+				engine
+			);
+
+			await expect(adjustments.apply(draft.id)).rejects.toThrow('refused by another package');
+
+			expect((await h.row('stock_adjustment', draft.id))?.status).toBe(StockAdjustmentStatus.DRAFT);
+			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 10, reservedQuantity: 0 });
+			expect(await h.countOf('stock_movement')).toBe(0);
+			expect(await h.countOf('hook_row')).toBe(0);
+
+			refuses = false;
+			await adjustments.apply(draft.id);
+
+			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 6, reservedQuantity: 0 });
+			expect(await h.countOf('stock_movement')).toBe(1);
+			expect(await h.countOf('hook_row')).toBe(1);
+		});
 	});
 
 	/*
@@ -1256,6 +1297,38 @@ describe('inventory domain verbs keep to the caller’s tenant (DB-backed, two t
 			expect(await levelState(h, LEVEL_A)).toEqual({ quantity: 8, reservedQuantity: 0 });
 			expect(await h.countOf('stock_movement', TENANT_A)).toBe(2);
 			expect(await h.countOf('stock_movement', TENANT_B)).toBe(1);
+		});
+
+		it('writes the document line a movement names to its ledger row, and nothing where it names none', async () => {
+			actAs(TENANT_A, ORG_A);
+			const line = '00000000-0000-4000-8000-0000000006c1';
+			const receipt = { ...movement, quantityDelta: 1, warehouseId: WAREHOUSE_A, variantId: VARIANT_A };
+
+			const named = await h.engine.applyMovement({ ...receipt, referenceLineId: line } as any);
+			const unnamed = await h.engine.applyMovement(receipt as any);
+
+			expect(await h.row('stock_movement', named.movementId)).toMatchObject({
+				referenceId: movement.referenceId,
+				referenceLineId: line
+			});
+			expect((await h.row('stock_movement', unnamed.movementId))?.referenceLineId).toBeNull();
+		});
+
+		it('tells a hook whose stock moves when no request is there to say it', async () => {
+			actAs(null);
+			const told: unknown[] = [];
+			const engine = new StockLevelService(h.dataSource, [
+				{ before: async ({ tenantId, organizationId }) => void told.push({ tenantId, organizationId }) }
+			]);
+
+			await engine.applyMovement({
+				...movement,
+				quantityDelta: -1,
+				warehouseId: WAREHOUSE_B,
+				variantId: VARIANT_B
+			} as any);
+
+			expect(told).toEqual([{ tenantId: TENANT_B, organizationId: ORG_B }]);
 		});
 	});
 

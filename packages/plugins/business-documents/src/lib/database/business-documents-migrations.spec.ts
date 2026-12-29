@@ -2,8 +2,8 @@
  * The plugin's migration set, run on a real SQLite file database: the platform receives the set, oldest first,
  * running it twice adds the plugin's tables once, and each migration opens on the core helpers.
  */
-// The core barrel boots the whole application graph; the set calls only the migration helpers.
-jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
+// The core barrel boots the whole application graph; the plugin is loaded for its migrations only.
+jest.mock('@gauzy/core', () => jest.requireActual('../testing/core-declarations'));
 
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';

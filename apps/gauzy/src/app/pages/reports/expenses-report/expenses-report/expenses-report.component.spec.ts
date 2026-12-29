@@ -1,14 +1,29 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NbThemeService } from '@nebular/theme';
+import moment from 'moment';
+import { NEVER } from 'rxjs';
+import { IOrganization, IExpenseReportData, ReportGroupFilterEnum } from '@gauzy/contracts';
+import { DateRangePickerBuilderService, DEFAULT_DATE_PICKER_CONFIG, ExpensesService } from '@gauzy/ui-core/core';
+import { IExpensesReportExportRow, IReportExportTable, ReportExportService } from '@gauzy/ui-core/shared';
 import { ExpensesReportComponent } from './expenses-report.component';
 import { ExpensesReportModule } from '../expenses-report.module';
-import { DateRangePickerBuilderService, DEFAULT_DATE_PICKER_CONFIG } from '@gauzy/ui-core/core';
+
+/** The day the grid shows for 2026-10-01: it depends on the time zone of the machine. */
+const shownDay = moment(new Date('2026-10-01')).format('YYYY-MM-DD');
+
+/** Lets the grid's `await` continuations run. */
+const flush = () => new Promise((resolve) => setTimeout(resolve));
+
 describe('ExpensesReportComponent', () => {
 	let component: ExpensesReportComponent;
 	let fixture: ComponentFixture<ExpensesReportComponent>;
+	let reportExportService: { export: jest.Mock };
 	beforeEach(async () => {
+		reportExportService = { export: jest.fn() };
 		await TestBed.configureTestingModule({
 			// Not standalone: import the NgModule that declares it, for the template's real scope.
 			imports: [ExpensesReportModule],
+			providers: [{ provide: ReportExportService, useValue: reportExportService }],
 			teardown: { destroyAfterEach: false }
 		}).compileComponents();
 	});
@@ -16,11 +31,132 @@ describe('ExpensesReportComponent', () => {
 		// In the app the page's route data sets this before the page renders; the template reads
 		// `(datePickerConfig$ | async).isSaveDatePicker`, which is null until something does.
 		TestBed.inject(DateRangePickerBuilderService).setDatePickerConfig(DEFAULT_DATE_PICKER_CONFIG);
+		// The test theme has no chart colors, which the page's chart reads
+		jest.spyOn(TestBed.inject(NbThemeService), 'getJsTheme').mockReturnValue(NEVER);
 		fixture = TestBed.createComponent(ExpensesReportComponent);
 		component = fixture.componentInstance;
 		fixture.detectChanges();
 	});
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	/** The Export to CSV action: the rows the grid shows, in its grouping, for the selected range. */
+	describe('Export to CSV', () => {
+		/** The report as the employee grouping answers it, with one expense. */
+		const report = [
+			{
+				employee: { id: 'e-1', fullName: 'Ada Lovelace' },
+				dates: [
+					{
+						date: '2026-10-01',
+						projects: [
+							{
+								project: { id: 'p-1', name: 'Apollo' },
+								expanse: [
+									{
+										id: 'x-1',
+										category: { id: 'g-1', name: 'Travel' },
+										purpose: 'Train to Vienna',
+										amount: 1234.5,
+										currency: 'EUR'
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		] as unknown as IExpenseReportData[];
+
+		const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('.export-csv-button');
+
+		/** The grid's report requests, each answered when the test says so. */
+		let answers: ((data: IExpenseReportData[]) => void)[];
+
+		beforeEach(() => {
+			answers = [];
+			jest.spyOn(TestBed.inject(ExpensesService), 'getDailyExpensesReport').mockImplementation(
+				() => new Promise<IExpenseReportData[]>((resolve) => answers.push(resolve))
+			);
+		});
+
+		/** Selects a date range, as the header's selectors do: the grid requests the report for it. */
+		const selectOctober = () => {
+			const range = { startDate: new Date(2026, 9, 1), endDate: new Date(2026, 9, 31, 23, 59, 59) };
+			component.reportGrid.organization = { id: 'org-1', tenantId: 'tenant-1' } as IOrganization;
+			component.reportGrid.request = { ...component.reportGrid.request, ...range };
+			// What the page's filters emit once they are ready: the page hands them to its grid
+			component.filtersChange(range);
+			fixture.detectChanges();
+		};
+
+		/** Answers the grid's report request at this position. */
+		const answer = async (index: number, data: IExpenseReportData[]) => {
+			answers[index](data);
+			await flush();
+			fixture.detectChanges();
+		};
+
+		it('shows the action, disabled while the grid is loading and when it has no rows', async () => {
+			selectOctober();
+			expect(component.reportGrid.loading).toBe(true);
+			expect(button()).not.toBeNull();
+			expect(button().disabled).toBe(true);
+
+			await answer(0, []);
+			expect(component.reportGrid.loading).toBe(false);
+			expect(button().disabled).toBe(true);
+
+			component.exportToCsv();
+			expect(reportExportService.export).not.toHaveBeenCalled();
+		});
+
+		it('exports the loaded rows, in the grid grouping, named after the selected range', async () => {
+			component.reportGrid.groupBy = ReportGroupFilterEnum.employee;
+			selectOctober();
+			await answer(0, report);
+
+			expect(button().disabled).toBe(false);
+			button().click();
+
+			// The rows on screen are exported: no second request
+			expect(answers).toHaveLength(1);
+			expect(reportExportService.export).toHaveBeenCalledTimes(1);
+			const [table, options] = reportExportService.export.mock.calls[0] as [
+				IReportExportTable<IExpensesReportExportRow>,
+				{ fileName: string; format: string }
+			];
+			expect(options).toEqual({ fileName: 'expenses_2026-10-01_2026-10-31', format: 'csv' });
+			// The employee grouping puts its own column first
+			expect(table.columns[0].key).toBe('employee');
+			expect(table.rows).toEqual([
+				{
+					date: shownDay,
+					employee: 'Ada Lovelace',
+					project: 'Apollo',
+					category: 'Travel',
+					description: 'Train to Vienna',
+					currency: 'EUR',
+					amount: 1234.5
+				}
+			]);
+		});
+
+		it('is disabled again as soon as another category is chosen, until the report for it is in', async () => {
+			component.reportGrid.groupBy = ReportGroupFilterEnum.employee;
+			selectOctober();
+			await answer(0, report);
+			expect(button().disabled).toBe(false);
+
+			component.filterByCategory({ id: 'g-1' });
+			fixture.detectChanges();
+
+			expect(answers).toHaveLength(2);
+			expect(button().disabled).toBe(true);
+
+			await answer(1, report);
+			expect(button().disabled).toBe(false);
+		});
 	});
 });

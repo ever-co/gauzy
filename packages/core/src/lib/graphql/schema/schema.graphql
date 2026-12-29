@@ -20526,8 +20526,8 @@ type EmployeeSetting {
   id: ID!
 
   """
-  What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View` or
-  `Custom`. Carried as its value rather than declared as a schema enum, because the value set belongs
+  What kind of setting this is, as the contracts package's own value: `Normal`, `Task-View`,
+  `Custom` or `Docs-View`. Carried as its value rather than declared as a schema enum, because the value set belongs
   to the column that stores it.
   """
   settingType: String
@@ -45784,9 +45784,9 @@ type Warehouse {
 
   """
   What kind of place this is, as the kernel extension's own value: `WAREHOUSE`, `STORE`,
-  `THIRD_PARTY`, `DROPSHIP` or `VIRTUAL`. It decides which locations an allocation may pick and
-  whether the stock held there is own stock or a supplier's. The vocabulary is the extension's, so
-  the member is carried as its value rather than declared as an enum here.
+  `THIRD_PARTY`, `DROPSHIP`, `VIRTUAL` or `TRANSIT`. It decides which locations an allocation may
+  pick and whether the stock held there is own stock or a supplier's. The vocabulary is the
+  extension's, so the member is carried as its value rather than declared as an enum here.
   """
   type: String
 

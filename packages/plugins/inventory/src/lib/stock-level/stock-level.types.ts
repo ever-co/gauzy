@@ -43,6 +43,8 @@ export interface IStockMovementInput {
 	readonly referenceType: StockMovementReferenceType;
 	/** Id of the document that caused the change. */
 	readonly referenceId: ID;
+	/** Id of the document line the change comes from, when the document has lines. */
+	readonly referenceLineId?: ID;
 	/** Machine-readable reason code, required for a manual correction. */
 	readonly reason?: string;
 	/** Free text from the operator. */

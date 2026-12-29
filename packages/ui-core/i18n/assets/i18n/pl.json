@@ -6065,6 +6065,7 @@
 		"DIRECTORY_SIGN-IN_AND_PROVISIONING": "Logowanie przez katalog i aprowizacja",
 		"PERSONAL_DATA_REQUESTS_AND_RETENTION": "Wnioski o dane osobowe i retencja",
 		"DOCUMENTS": "Dokumenty",
+		"DRIVE": "Dysk",
 		"TIME_TRACKING_CONTROLS": "Ustawienia rejestrowania czasu"
 	},
 	"SETTINGS_FEATURES_DESCRIPTION": {
@@ -6304,6 +6305,9 @@
 		},
 		"DOCUMENTS": {
 			"CENTRAL_HUB_FOR_COMPANY_DOCUMENTS_UPLOADS_WIKI_PAGES_REVIEW_AND_AI_KNOWLEDGE": "Centralne miejsce na dokumenty firmy: przesyłanie, strony wiki, przegląd i wiedza AI"
+		},
+		"DRIVE": {
+			"DRIVE_FOR_THE_DOCUMENTS_HUB_LARGE_UPLOADS_FOLDER_SHARING_PUBLIC_LINKS_FILE_VERSIONS_TRASH_AND_QUOTAS": "Dysk dla centrum dokumentów: przesyłanie dużych plików, udostępnianie folderów, linki publiczne, wersje plików, kosz i limity miejsca"
 		},
 		"TIME_TRACKING_CONTROLS": {
 			"ORGANIZATION_SETTINGS_TIME_UNDER_THE_TASK_PROJECT_THE_WEB_TIMER_ACTIVITY_MEASUREMENT": "Ustawienia organizacji: czas w projekcie zadania, licznik czasu w przeglądarce, pomiar aktywności"

@@ -1,6 +1,7 @@
 import '../../../core/entities/internal';
 
 import { Logger } from '@nestjs/common';
+import { ExpenseClaimOwnedException } from '../../expense-claim-owned.guard';
 import { ExpenseUpdateCommand } from '../expense.update.command';
 import { ExpenseUpdateHandler } from './expense.update.handler';
 
@@ -13,6 +14,7 @@ describe('ExpenseUpdateHandler', () => {
 
 	const setup = (statistics: () => Promise<unknown>) => {
 		const expenseService = {
+			assertNotClaimOwned: jest.fn().mockResolvedValue(undefined),
 			findOneByIdString: jest.fn().mockResolvedValue({ id: 'x-1', employeeId: 'e-1' }),
 			create: jest.fn().mockResolvedValue(saved),
 			countStatistic: jest.fn().mockReturnValue(125)
@@ -29,7 +31,7 @@ describe('ExpenseUpdateHandler', () => {
 		);
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const execute = () => handler.execute(new ExpenseUpdateCommand('x-1', { amount: 250 } as any));
-		return { execute, employeeService, employeeStatisticsService };
+		return { execute, expenseService, employeeService, employeeStatisticsService };
 	};
 
 	afterEach(() => jest.restoreAllMocks());
@@ -52,5 +54,27 @@ describe('ExpenseUpdateHandler', () => {
 
 		expect(employeeService.create).not.toHaveBeenCalled();
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('e-1'));
+	});
+
+	it('refuses an expense a claim owns with 409 EXPENSE_CLAIM_OWNED, not as a 400, and writes nothing', async () => {
+		const { execute, expenseService, employeeService } = setup(() => Promise.resolve({ expenseStatistics: [] }));
+		expenseService.assertNotClaimOwned.mockRejectedValue(new ExpenseClaimOwnedException('x-1'));
+
+		const refusal = await execute().catch((thrown) => thrown);
+
+		expect(refusal.getStatus()).toBe(409);
+		expect(refusal.code).toBe('EXPENSE_CLAIM_OWNED');
+		expect(refusal.details).toEqual({ expenseId: 'x-1' });
+		expect(expenseService.assertNotClaimOwned).toHaveBeenCalledWith('x-1');
+		expect(expenseService.create).not.toHaveBeenCalled();
+		expect(employeeService.create).not.toHaveBeenCalled();
+	});
+
+	it('answers a failed look-up of the owner as a 400, like every other failure, and writes nothing', async () => {
+		const { execute, expenseService } = setup(() => Promise.resolve({ expenseStatistics: [] }));
+		expenseService.assertNotClaimOwned.mockRejectedValue(new Error('invalid input syntax for type uuid'));
+
+		await expect(execute()).rejects.toMatchObject({ status: 400 });
+		expect(expenseService.create).not.toHaveBeenCalled();
 	});
 });

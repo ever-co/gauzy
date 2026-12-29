@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NbCheckboxModule, NbIconModule, NbSpinnerModule, NbTooltipModule } from '@nebular/theme';
@@ -22,6 +22,10 @@ import { clearDraft, ComposerSubmission, MessageComposerComponent } from '../mes
 import { MessageAction, MessageItemComponent } from '../message-item/message-item.component';
 import { TypingIndicatorComponent } from '../typing-indicator/typing-indicator.component';
 import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-dialog.component';
+
+/** A linked reply is looked for in pages of the API's largest size, this many at most (a longer thread is read by hand). */
+const REVEAL_PAGE_SIZE = 200;
+const REVEAL_PAGES = 10;
 
 /**
  * A thread: its root message, the replies (the first page, more on request, newer ones as the chat events announce
@@ -106,6 +110,7 @@ import { ChatConfirm, deleteMessageConfirm } from '../../dialogs/chat-confirm-di
 							[canMarkUnread]="false"
 							[showThreadSummary]="false"
 							[readOnly]="readOnly()"
+							[highlighted]="reply.id === highlightId()"
 							(action)="onAction(reply, $event)"
 						></ngx-chat-message-item>
 					}
@@ -293,6 +298,8 @@ export class ThreadPaneComponent {
 	private readonly translate = inject(TranslateService);
 	private readonly confirm = inject(ChatConfirm);
 	private readonly destroyRef = inject(DestroyRef);
+	private readonly injector = inject(Injector);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
 	readonly rootMessageId = input.required<string>();
 	readonly conversationId = input.required<string>();
@@ -310,6 +317,8 @@ export class ThreadPaneComponent {
 	/** The selected organization and its tenant, for the projects a task can be created in. */
 	readonly organizationId = input<string | null>(null);
 	readonly tenantId = input<string | null>(null);
+	/** A reply to scroll to and highlight (its permalink); the replies are read on until it is among them. */
+	readonly highlightId = input<string | null>(null);
 
 	readonly closed = output<void>();
 	/**
@@ -358,18 +367,36 @@ export class ThreadPaneComponent {
 	private visit = 0;
 	/** The last reply a thread read was sent for, so the same read is not sent twice. */
 	private lastMarkedId: string | null = null;
+	/** The linked reply still to be scrolled to, and how many more pages may be read for it. */
+	private wanted: { id: string; pages: number } | null = null;
+	/**
+	 * My replies shown as soon as they were sent, until a page of the thread brings them too: what was written before
+	 * them may not be read yet, so what follows is never asked for from one of them.
+	 */
+	private readonly ahead = new Set<string>();
 
 	constructor() {
 		effect(() => {
 			this.rootMessageId();
 			untracked(() => {
 				this.visit += 1;
+				this.catchUpRun += 1;
 				this.stopPolling();
 				this.editing.set(null);
 				this.loadingMore.set(false);
 				this.sending.set(false);
 				this.lastMarkedId = null;
+				this.wanted = null;
 				this.reload();
+			});
+		});
+		// After the first page, and again when another reply of the thread is linked to.
+		effect(() => {
+			const highlight = this.highlightId();
+			const loading = this.loading();
+			untracked(() => {
+				this.wanted = highlight && !loading ? { id: highlight, pages: REVEAL_PAGES } : null;
+				this.reveal();
 			});
 		});
 		// A reply (or the root) that names a file not read yet reads the conversation's files.
@@ -390,17 +417,18 @@ export class ThreadPaneComponent {
 	}
 
 	protected reload(): void {
-		const id = this.rootMessageId();
+		const visit = this.visit;
 		this.stopPolling();
 		this.loading.set(true);
 		this.error.set(false);
 		this.api
-			.thread(id)
+			.thread(this.rootMessageId())
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
-					if (!this.isCurrent(id)) return;
+					if (visit !== this.visit) return;
 					this.root.set(page.root);
+					this.ahead.clear();
 					this.replies.set(this.repliesOf(page, []));
 					this.hasAfter.set(page.hasAfter);
 					this.loading.set(false);
@@ -408,38 +436,75 @@ export class ThreadPaneComponent {
 					this.startPolling();
 				},
 				error: () => {
-					if (!this.isCurrent(id)) return;
+					if (visit !== this.visit) return;
 					this.loading.set(false);
 					this.error.set(true);
 				}
 			});
 	}
 
-	/** The next page of replies after the last loaded one. */
-	protected loadMore(): void {
-		const id = this.rootMessageId();
-		const last = this.replies()[this.replies().length - 1];
-		if (!last || this.loadingMore()) return;
+	/**
+	 * Scrolls to the linked reply, once. One past the loaded replies is reached by reading on: the pane always holds the
+	 * thread from its first reply (what follows, and its catch-up, build on that), so it never opens in the middle.
+	 * Called again whenever replies came in: a page asked for by hand, or a reply so new that the poll brings it.
+	 */
+	private reveal(): void {
+		const wanted = this.wanted;
+		if (!wanted) return;
+		if (this.replies().some((reply) => String(reply.id) === wanted.id)) {
+			this.wanted = null;
+			afterNextRender(
+				() => this.host.nativeElement.querySelector(`[data-message-id="${CSS.escape(wanted.id)}"]`)?.scrollIntoView({ block: 'center' }),
+				{ injector: this.injector }
+			);
+		} else if (this.hasAfter() && wanted.pages > 0 && !this.loadingMore()) {
+			wanted.pages -= 1;
+			this.loadMore(REVEAL_PAGE_SIZE);
+		}
+	}
+
+	/** The next page of replies after the last one read (the first page when every one read was deleted since). */
+	protected loadMore(limit?: number): void {
+		if (this.loadingMore()) return;
+		const visit = this.visit;
+		const last = this.lastRead();
 		this.loadingMore.set(true);
 		this.api
-			.thread(id, { after: last.id })
+			.thread(this.rootMessageId(), { ...(last ? { after: last.id } : {}), ...(limit ? { limit } : {}) })
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (page) => {
-					if (!this.isCurrent(id)) return;
-					this.replies.set(this.repliesOf(page, this.replies()));
-					this.hasAfter.set(page.hasAfter);
+					if (visit !== this.visit) return;
+					this.addPage(page);
 					this.loadingMore.set(false);
 					this.markRead();
+					this.reveal();
 				},
 				error: () => {
-					if (this.isCurrent(id)) this.loadingMore.set(false);
+					if (visit !== this.visit) return;
+					this.loadingMore.set(false);
+					// The way to a linked reply ends here: nothing asks for the page again but the person.
+					this.wanted = null;
 				}
 			});
 	}
 
+	/** The reply up to which the thread is read without a gap: the next page, and the poll, start after it. */
+	private lastRead(): IChatMessageWithRelations | undefined {
+		return this.replies()
+			.filter((reply) => !this.ahead.has(String(reply.id)))
+			.pop();
+	}
+
+	/** Adds the page read after `lastRead()`. */
+	private addPage(page: ChatThreadPage): void {
+		for (const message of page.messages) this.ahead.delete(String(message.id));
+		this.replies.set(this.repliesOf(page, this.replies()));
+		this.hasAfter.set(page.hasAfter);
+	}
+
 	/**
-	 * Newer replies than the last loaded one, while every loaded page is shown: on a tick of the poll (every 5 s, or
+	 * Newer replies than the last one read, while every loaded page is shown: on a tick of the poll (every 5 s, or
 	 * once a minute while live) and when a reply is created or the thread changes. A reply or the root changed
 	 * elsewhere (edited, deleted, reacted to, pinned) is read again. After a reconnect (or the tab shown again) the
 	 * root and the first page are read again and reconciled with what is loaded, then the newer replies.
@@ -457,7 +522,7 @@ export class ThreadPaneComponent {
 				filter(() => isTabVisible()),
 				filter(() => !this.hasAfter()),
 				switchMap(() => {
-					const last = this.replies()[this.replies().length - 1];
+					const last = this.lastRead();
 					return this.api.thread(id, last ? { after: last.id } : {}).pipe(catchError(() => EMPTY));
 				}),
 				takeUntilDestroyed(this.destroyRef)
@@ -465,8 +530,7 @@ export class ThreadPaneComponent {
 			.subscribe((page) => {
 				if (!this.isCurrent(id)) return;
 				const before = this.replies().length;
-				this.replies.set(this.repliesOf(page, this.replies()));
-				this.hasAfter.set(page.hasAfter);
+				this.addPage(page);
 				const root = this.root();
 				if (root && page.root.replyCount !== root.replyCount) {
 					const next = { ...root, replyCount: page.root.replyCount, lastReplyAt: page.root.lastReplyAt };
@@ -477,6 +541,7 @@ export class ThreadPaneComponent {
 					this.readAfterNewer = false;
 					this.markRead();
 				}
+				this.reveal();
 			});
 		poll.add(
 			hints$
@@ -527,6 +592,7 @@ export class ThreadPaneComponent {
 					if (!wasComplete && !result.beyond) this.hasAfter.set(page.hasAfter);
 					// The thread is marked read once the newer replies are in too (the poll's answer), never before.
 					if (result.added.length) this.readAfterNewer = true;
+					this.reveal();
 					this.newerNow.next();
 				},
 				error: () => undefined
@@ -664,6 +730,7 @@ export class ThreadPaneComponent {
 						this.replace(result.message);
 					} else {
 						this.replies.set(mergeMessages(this.replies(), [result.message]));
+						this.ahead.add(String(result.message.id));
 						const current = this.root() ?? root;
 						const next = { ...current, replyCount: current.replyCount + 1, lastReplyAt: result.message.createdAt, following: true };
 						// A running catch-up overrules neither the new reply nor the root's reply fields (its other fields it may).

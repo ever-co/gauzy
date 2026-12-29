@@ -463,6 +463,8 @@ export const gauzyToggleFeatures: IGauzyFeatures = {
 	FEATURE_OPEN_STATS: process.env.FEATURE_OPEN_STATS === 'true', // enable/disable global open stats endpoint configuration
 	// Chat is new behaviour: off unless FEATURE_CHAT=true (the other features default on).
 	FEATURE_CHAT: process.env['FEATURE_CHAT'] === 'true',
+	// The drive of the Documents hub is new behaviour too: off unless FEATURE_DRIVE=true.
+	FEATURE_DRIVE: process.env['FEATURE_DRIVE'] === 'true',
 	// The organization's time tracking controls are new behaviour too: off unless FEATURE_TIME_TRACKING_CONTROLS=true.
 	FEATURE_TIME_TRACKING_CONTROLS: process.env['FEATURE_TIME_TRACKING_CONTROLS'] === 'true'
 };

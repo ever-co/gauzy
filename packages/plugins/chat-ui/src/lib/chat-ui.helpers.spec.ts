@@ -8,6 +8,7 @@ import {
 	continuesGroup,
 	conversationPerson,
 	conversationTitle,
+	fileNamesOf,
 	groupShortTitle,
 	hasMessages,
 	initialsOf,
@@ -21,6 +22,7 @@ import {
 	mentionsMe,
 	mentionQueryAt,
 	mergeMessages,
+	messageLink,
 	nameHue,
 	namesToTokens,
 	newNonce,
@@ -471,5 +473,20 @@ describe('display', () => {
 		expect(isSameDay(new Date(2026, 10, 7, 0, 1), new Date(2026, 10, 7, 23, 59))).toBe(true);
 		expect(isSameDay(new Date(2026, 10, 7, 23, 59), new Date(2026, 10, 8, 0, 1))).toBe(false);
 		expect(isSameDay(new Date(2025, 10, 7), new Date(2026, 10, 7))).toBe(false);
+	});
+});
+
+describe('fileNamesOf', () => {
+	it("answers a message's file names, one per line of what the platform recorded", () => {
+		expect(fileNamesOf({ attachmentNames: 'report.pdf\r\n chart.png \n\n' })).toEqual(['report.pdf', 'chart.png']);
+		expect(fileNamesOf({ attachmentNames: null })).toEqual([]);
+		expect(fileNamesOf({})).toEqual([]);
+	});
+});
+
+describe('messageLink', () => {
+	it("leads to a message's permalink, with its thread open when it is a reply", () => {
+		expect(messageLink({ id: 'm1', conversationId: 'c1', threadRootId: null })).toEqual({ commands: ['/pages/chat', 'c1', 'm', 'm1'], queryParams: {} });
+		expect(messageLink({ id: 'm2', conversationId: 'c1', threadRootId: 'm1' })).toEqual({ commands: ['/pages/chat', 'c1', 'm', 'm2'], queryParams: { thread: 'm1' } });
 	});
 });
