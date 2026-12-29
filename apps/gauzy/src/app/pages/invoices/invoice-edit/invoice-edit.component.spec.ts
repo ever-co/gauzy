@@ -25,9 +25,9 @@ import { InvoiceEmailMutationComponent } from '../invoice-email/invoice-email-mu
 import { InvoiceEditComponent } from './invoice-edit.component';
 
 /**
- * The email carries a PDF the server makes from the stored invoice. "Save and send email" therefore stores the edit
- * before the email leaves: a price changed from 100 to 120 reaches the client as 120. The page is tested with the
- * real email dialog, over services that keep the order of the calls.
+ * The dialog's preview and the PDF of the email are both made by the server from the stored invoice. "Save and send
+ * email" therefore stores the edit before the dialog opens: a price changed from 100 to 120 is previewed as 120, and
+ * reaches the client as 120. The page is tested with the real dialog, over services that keep the order of the calls.
  */
 describe('InvoiceEditComponent, save and send email', () => {
 	const organization = { id: 'org-1', tenantId: 'tenant-1' } as IOrganization;
@@ -84,10 +84,11 @@ describe('InvoiceEditComponent, save and send email', () => {
 		);
 		const dialogs = {
 			open: jest.fn((_component: unknown, { context }: { context: Partial<InvoiceEmailMutationComponent> }) => {
+				calls.push('open dialog');
 				Object.assign(dialog, context);
 				dialog.ngOnInit();
 				dialog.form.setValue({ email: 'client@example.com' });
-				return { onClose: closed.asObservable(), componentRef: { instance: dialog } };
+				return { onClose: closed.asObservable() };
 			})
 		};
 
@@ -131,10 +132,10 @@ describe('InvoiceEditComponent, save and send email', () => {
 		page.smartTableSource.load([{ description: 'Design', price: 120, quantity: 1, totalValue: 120 }]);
 		page.total = 120;
 
-		return { page, dialog, closed, calls, stored, holders, invoices, history, toastr, router };
+		return { page, dialog, closed, calls, stored, holders, invoices, toastr, router, dialogs };
 	}
 
-	it('stores the edited amounts before the email leaves', async () => {
+	it('stores the edited amounts before the dialog previews them and the email leaves', async () => {
 		const { page, dialog, calls, invoices } = openPage();
 
 		const sending = page.sendViaEmail();
@@ -145,6 +146,7 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(calls).toEqual([
 			'save invoice and lines',
 			'INVOICES_PAGE.INVOICES_EDIT_INVOICE',
+			'open dialog',
 			'send email',
 			'mark as sent',
 			'INVOICES_PAGE.INVOICE_SENT_TO'
@@ -171,45 +173,28 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(router.navigate).toHaveBeenCalledWith([list], { queryParams: { date: '12-01-2026' } });
 	});
 
-	it('stores nothing when the dialog is cancelled', async () => {
-		const { page, dialog, calls, router } = openPage();
-
-		const sending = page.sendViaEmail();
-		await settle();
-		dialog.cancel();
-		await sending;
-
-		expect(calls).toEqual([]);
-		expect(router.navigate).not.toHaveBeenCalled();
-	});
-
-	it('sends no email when the edit cannot be stored, and says why', async () => {
+	it('stays on the page when the dialog is cancelled, and says the edit is saved', async () => {
 		const { page, dialog, invoices, toastr, router } = openPage();
-		const refusal = new Error('The invoice was not saved');
-		invoices.updateWithItems.mockRejectedValueOnce(refusal);
 
 		const sending = page.sendViaEmail();
 		await settle();
-		await dialog.sendEmail();
-
-		expect(invoices.sendEmail).not.toHaveBeenCalled();
-		expect(toastr.danger).toHaveBeenCalledWith(refusal);
-		expect(dialog.sending).toBe(false);
-
 		dialog.cancel();
 		await sending;
 
+		expect(toastr.success).toHaveBeenCalledTimes(1);
+		expect(toastr.success).toHaveBeenCalledWith('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
+		expect(invoices.sendEmail).not.toHaveBeenCalled();
 		expect(router.navigate).not.toHaveBeenCalled();
 	});
 
-	it('leaves the status as it is until the email went out', async () => {
+	it('keeps the stored status until the email went out', async () => {
 		const { page, dialog, stored, invoices } = openPage();
 		stored.status = InvoiceStatusTypesEnum.PARTIALLY_PAID;
-		invoices.sendEmail.mockRejectedValueOnce(new Error('No connection'));
 
-		void page.sendViaEmail();
+		const sending = page.sendViaEmail();
 		await settle();
-		await expect(dialog.sendEmail()).rejects.toThrow('No connection');
+		dialog.cancel();
+		await sending;
 
 		expect(invoices.updateWithItems.mock.calls[0][1]).toMatchObject({
 			status: InvoiceStatusTypesEnum.PARTIALLY_PAID
@@ -217,84 +202,72 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(invoices.updateAction).not.toHaveBeenCalled();
 	});
 
-	it('stores the edit once when a failed email is sent again', async () => {
-		const { page, dialog, invoices } = openPage();
-		invoices.sendEmail.mockRejectedValueOnce(new Error('No connection'));
+	it('opens no dialog when the edit cannot be stored, and says why', async () => {
+		const { page, dialogs, invoices, toastr, router } = openPage();
+		const refusal = new Error('The invoice was not saved');
+		invoices.updateWithItems.mockRejectedValueOnce(refusal);
 
-		const sending = page.sendViaEmail();
-		await settle();
-		await expect(dialog.sendEmail()).rejects.toThrow('No connection');
-		await dialog.sendEmail();
-		await sending;
+		await page.sendViaEmail();
 
-		expect(invoices.sendEmail).toHaveBeenCalledTimes(2);
-		expect(invoices.updateWithItems).toHaveBeenCalledTimes(1);
+		expect(toastr.danger).toHaveBeenCalledWith(refusal);
+		expect(toastr.success).not.toHaveBeenCalled();
+		expect(dialogs.open).not.toHaveBeenCalled();
+		expect(router.navigate).not.toHaveBeenCalled();
 	});
 
-	it('goes back to the list when the edit was stored and the failed email is given up', async () => {
-		const { page, dialog, invoices, toastr, router } = openPage();
-		invoices.sendEmail.mockRejectedValueOnce(new Error('No connection'));
+	it('stores a renumbered invoice again after its dialog was cancelled', async () => {
+		const { page, dialog, dialogs, invoices, toastr } = openPage();
+		page.form.patchValue({ invoiceNumber: 8 });
 
 		const sending = page.sendViaEmail();
 		await settle();
-		await expect(dialog.sendEmail()).rejects.toThrow('No connection');
 		dialog.cancel();
 		await sending;
+		await page.updateInvoice(InvoiceStatusTypesEnum.DRAFT);
 
-		expect(toastr.success).toHaveBeenCalledTimes(1);
-		expect(toastr.success).toHaveBeenCalledWith('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
-		expect(router.navigate).toHaveBeenCalledTimes(1);
+		expect(dialogs.open).toHaveBeenCalledTimes(1);
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(2);
+		expect(toastr.danger).not.toHaveBeenCalled();
 	});
 
-	it('waits for a send on its way when the dialog is closed by Escape or its backdrop', async () => {
-		const { page, dialog, closed, invoices, router } = openPage();
-		let deliver: () => void;
-		invoices.sendEmail.mockImplementationOnce(() => new Promise<void>((resolve) => (deliver = resolve)));
+	it('refuses the number of another invoice', async () => {
+		const { page, holders, dialogs, invoices, toastr } = openPage();
+		holders.set(8, 'invoice-2');
+		page.form.patchValue({ invoiceNumber: 8 });
+
+		await page.sendViaEmail();
+
+		expect(toastr.danger).toHaveBeenCalledWith('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
+		expect(invoices.updateWithItems).not.toHaveBeenCalled();
+		expect(dialogs.open).not.toHaveBeenCalled();
+	});
+
+	it('records an invoiced remaining amount once, however often the page saves', async () => {
+		const { page, dialog, calls, invoices } = openPage();
+		page.isRemainingAmount = 'true';
+
+		const sending = page.sendViaEmail();
+		await settle();
+		dialog.cancel();
+		await sending;
+		await page.updateInvoice(InvoiceStatusTypesEnum.DRAFT);
+
+		const recorded = calls.filter((call) => call === 'INVOICES_PAGE.INVOICED_REMAINING_AMOUNT');
+		expect(recorded).toHaveLength(1);
+		expect(invoices.updateWithItems.mock.calls[1][1]).toMatchObject({ hasRemainingAmountInvoiced: true });
+	});
+
+	it('stays on the page when the dialog is closed by Escape or its backdrop while the email leaves', async () => {
+		const { page, dialog, closed, router } = openPage();
 
 		const sending = page.sendViaEmail();
 		await settle();
 		const emailing = dialog.sendEmail();
-		await settle();
 		closed.next(undefined);
 		closed.complete();
-		await settle();
-		expect(router.navigate).not.toHaveBeenCalled();
-
-		deliver();
 		await emailing;
 		await sending;
 
-		expect(router.navigate).toHaveBeenCalledTimes(1);
-	});
-
-	it('sends a renumbered invoice again after its history could not be written the first time', async () => {
-		const { page, dialog, invoices, history, toastr } = openPage();
-		page.form.patchValue({ invoiceNumber: 8 });
-		history.add.mockRejectedValueOnce(new Error('No connection'));
-
-		const sending = page.sendViaEmail();
-		await settle();
-		await dialog.sendEmail();
-		expect(invoices.sendEmail).not.toHaveBeenCalled();
-
-		await dialog.sendEmail();
-		await sending;
-
-		expect(invoices.sendEmail).toHaveBeenCalledTimes(1);
-		expect(toastr.danger).not.toHaveBeenCalledWith('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
-	});
-
-	it('refuses a number another invoice took while the dialog was open', async () => {
-		const { page, dialog, holders, invoices, toastr } = openPage();
-		page.form.patchValue({ invoiceNumber: 8 });
-
-		void page.sendViaEmail();
-		await settle();
-		holders.set(8, 'invoice-2');
-		await dialog.sendEmail();
-
-		expect(toastr.danger).toHaveBeenCalledWith('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
-		expect(invoices.updateWithItems).not.toHaveBeenCalled();
-		expect(invoices.sendEmail).not.toHaveBeenCalled();
+		expect(router.navigate).not.toHaveBeenCalled();
 	});
 });

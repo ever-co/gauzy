@@ -499,7 +499,8 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		await this.refreshAlreadyPaid();
 		const isSaved = await this.saveInvoice(status, sendTo);
 		if (isSaved) {
-			this.leaveSavedInvoice();
+			this.showSaved();
+			this.goBackToList();
 		}
 	}
 
@@ -619,6 +620,9 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 					organization: this.invoice.fromOrganization,
 					organizationId: this.invoice.fromOrganization.id
 				});
+				// Recorded once: the page stays open when the email is cancelled, and may save again
+				this.invoice.hasRemainingAmountInvoiced = true;
+				this.isRemainingAmount = null;
 			}
 
 			return true;
@@ -628,18 +632,24 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		}
 	}
 
-	/** Says the edit was saved and goes back to the list, on the invoice's date. */
-	private leaveSavedInvoice(): void {
-		const { invoiceDate } = this.form.getRawValue();
+	private showSaved(): void {
 		if (this.isEstimate) {
 			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_ESTIMATE');
+		} else {
+			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
+		}
+	}
+
+	/** Goes back to the list, on the invoice's date. */
+	private goBackToList(): void {
+		const { invoiceDate } = this.form.getRawValue();
+		if (this.isEstimate) {
 			this.router.navigate(['/pages/accounting/invoices/estimates'], {
 				queryParams: {
 					date: moment(invoiceDate).format('MM-DD-YYYY')
 				}
 			});
 		} else {
-			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
 			this.router.navigate(['/pages/accounting/invoices'], {
 				queryParams: {
 					date: moment(invoiceDate).format('MM-DD-YYYY')
@@ -673,7 +683,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async sendViaEmail() {
-		await this.refreshAlreadyPaid();
+		const { status } = await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -766,27 +776,23 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			invoice.invoiceItems = invoiceItems;
 
-			let isSaved = false;
-			const saveOnce = async (): Promise<boolean> => {
-				// An email that failed can be sent again from the dialog, which then finds the edit already saved
-				if (!isSaved) {
-					isSaved = await this.saveBeforeEmail();
-				}
-				return isSaved;
-			};
-			const dialogRef = this.dialogService.open(InvoiceEmailMutationComponent, {
-				context: {
-					invoice: invoice,
-					isEstimate: this.isEstimate,
-					beforeSend: saveOnce
-				}
-			});
-			await firstValueFrom(dialogRef.onClose);
-			// Escape and the backdrop close the dialog even while it saves or sends
-			await dialogRef.componentRef?.instance?.changed();
+			const isSaved = await this.saveBeforeEmail(status);
+			if (!isSaved) {
+				return;
+			}
+			this.showSaved();
 
-			if (isSaved) {
-				this.leaveSavedInvoice();
+			const result = await firstValueFrom(
+				this.dialogService.open(InvoiceEmailMutationComponent, {
+					context: {
+						invoice: invoice,
+						isEstimate: this.isEstimate
+					}
+				}).onClose
+			);
+
+			if (result) {
+				this.goBackToList();
 			}
 		} else {
 			this.toastrService.danger('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
@@ -794,11 +800,11 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	/**
-	 * Saves the edit before its email leaves, since the PDF attached to the email is made from the saved invoice. The
-	 * status stays as it is stored: the dialog marks the invoice as sent once the email went out.
+	 * Saves the edit before its email: the dialog's preview and the PDF of the email are both made from the saved invoice.
+	 *
+	 * @param status The status the invoice is stored with, kept: the dialog marks it as sent once the email went out.
 	 */
-	private async saveBeforeEmail(): Promise<boolean> {
-		const { status } = await this.refreshAlreadyPaid();
+	private async saveBeforeEmail(status: string): Promise<boolean> {
 		try {
 			return await this.saveInvoice(status);
 		} catch (error) {

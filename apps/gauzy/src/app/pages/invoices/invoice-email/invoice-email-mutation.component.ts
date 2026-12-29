@@ -20,8 +20,6 @@ export class InvoiceEmailMutationComponent extends TranslationBaseComponent impl
 	isEstimate: boolean;
 	invoiceItems: IInvoiceItem[];
 	createdInvoice: IInvoice;
-	/** Runs once the address is confirmed, before the email leaves. When it answers false, no email is sent. */
-	beforeSend?: () => Promise<boolean>;
 	/** The email is being sent: the dialog cannot be cancelled meanwhile, or the list behind would miss it (#12011). */
 	sending = false;
 	/** The email went out: closing the dialog still brings the list up to date, even after a later step failed. */
@@ -63,13 +61,6 @@ export class InvoiceEmailMutationComponent extends TranslationBaseComponent impl
 		let settle = (): void => undefined;
 		this._settled = new Promise<void>((resolve) => (settle = resolve));
 		try {
-			if (this.beforeSend) {
-				const isReady = await this.beforeSend();
-				if (!isReady) {
-					return;
-				}
-			}
-
 			await this.invoiceService.sendEmail(
 				email,
 				this.invoice.invoiceNumber,
