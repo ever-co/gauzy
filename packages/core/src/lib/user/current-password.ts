@@ -1,4 +1,5 @@
 import { BadRequestException, HttpStatus } from '@nestjs/common';
+import { CurrentPasswordErrorCode } from '@gauzy/contracts';
 
 /**
  * The environment variable that makes a person state their current password to change their own password or address.
@@ -8,12 +9,6 @@ import { BadRequestException, HttpStatus } from '@nestjs/common';
  * sets the password of somebody else, nor an account that has no password yet.
  */
 export const ACCOUNT_CHANGE_PASSWORD_ENV = 'ACCOUNT_CHANGE_REQUIRES_PASSWORD';
-
-/** What a client reads to show the refusal next to the right field. */
-export enum CurrentPasswordErrorCode {
-	REQUIRED = 'CURRENT_PASSWORD_REQUIRED',
-	INVALID = 'CURRENT_PASSWORD_INVALID'
-}
 
 const MESSAGES: Record<CurrentPasswordErrorCode, string> = {
 	[CurrentPasswordErrorCode.REQUIRED]: 'Enter your current password to change your password or email address.',

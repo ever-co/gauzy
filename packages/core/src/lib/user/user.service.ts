@@ -30,6 +30,7 @@ import { JwtPayload } from 'jsonwebtoken';
 import * as moment from 'moment';
 import {
 	ComponentLayoutStyleEnum,
+	CurrentPasswordErrorCode,
 	EmployeeKindEnum,
 	ID,
 	IEmployee,
@@ -81,7 +82,7 @@ import {
 import { assertFirstPartyRequest } from '../auth/oauth-app-first-party';
 import { LoginAttemptScope, LoginAttemptService } from '../auth/login-attempt.service';
 import { awaitingOwnerToken, holdsProvenAddress } from '../auth/proven-address';
-import { CurrentPasswordErrorCode, CurrentPasswordException, accountChangeRequiresPassword } from './current-password';
+import { CurrentPasswordException, accountChangeRequiresPassword } from './current-password';
 import {
 	detachEmployeeReferences,
 	detachUserReferences,
