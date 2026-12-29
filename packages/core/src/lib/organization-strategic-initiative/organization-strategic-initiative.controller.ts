@@ -179,6 +179,10 @@ export class OrganizationStrategicInitiativeController extends CrudController<Or
 	async create(
 		@Body() entity: CreateOrganizationStrategicInitiativeDTO
 	): Promise<IOrganizationStrategicInitiative> {
+		await this._organizationStrategicInitiativeService.assertMayChangeNamedRow(entity, [
+			PermissionsEnum.ORG_STRATEGIC_INITIATIVE_UPDATE
+		]);
+
 		return await this._commandBus.execute(new OrganizationStrategicInitiativeCreateCommand(entity));
 	}
 

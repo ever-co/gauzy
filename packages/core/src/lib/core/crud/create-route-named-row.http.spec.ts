@@ -12,6 +12,8 @@ import {
 	ID,
 	IntegrationEnum,
 	OrganizationSprintStatusEnum,
+	OrganizationStrategicStateEnum,
+	OrganizationStrategicVisibilityScopeEnum,
 	PermissionsEnum
 } from '@gauzy/contracts';
 import { RequestContext } from '../context';
@@ -30,6 +32,8 @@ import { IntegrationTenantController } from '../../integration-tenant/integratio
 import { IntegrationTenantService } from '../../integration-tenant/integration-tenant.service';
 import { OrganizationSprintController } from '../../organization-sprint/organization-sprint.controller';
 import { OrganizationSprintService } from '../../organization-sprint/organization-sprint.service';
+import { OrganizationStrategicInitiativeController } from '../../organization-strategic-initiative/organization-strategic-initiative.controller';
+import { OrganizationStrategicInitiativeService } from '../../organization-strategic-initiative/organization-strategic-initiative.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -123,6 +127,20 @@ const ROUTES: ICreateRoute[] = [
 			length: 14,
 			status: OrganizationSprintStatusEnum.DRAFT,
 			projectId: OTHER_ID,
+			organizationId: ORGANIZATION_ID
+		})
+	},
+	{
+		path: '/organization-strategic-initiative',
+		controller: OrganizationStrategicInitiativeController,
+		services: [OrganizationStrategicInitiativeService],
+		add: PermissionsEnum.ORG_STRATEGIC_INITIATIVE_CREATE,
+		edit: [PermissionsEnum.ORG_STRATEGIC_INITIATIVE_UPDATE],
+		body: (id) => ({
+			id,
+			title: 'Open a second office',
+			state: OrganizationStrategicStateEnum.DRAFT,
+			visibilityScope: OrganizationStrategicVisibilityScopeEnum.ORGANIZATION,
 			organizationId: ORGANIZATION_ID
 		})
 	}
