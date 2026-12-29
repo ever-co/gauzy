@@ -2,6 +2,7 @@ import '../../core/entities/internal';
 
 import { BadRequestException } from '@nestjs/common';
 import { CurrentPasswordErrorCode } from '@gauzy/contracts';
+import { toSafeHttpException } from '../../core/interceptors/safe-http-exception';
 import { CurrentPasswordException } from '../../user/current-password';
 import { GraphqlExceptionFilter } from './graphql-exception.filter';
 
@@ -15,6 +16,17 @@ describe('GraphqlExceptionFilter', () => {
 
 		expect(message).toBe(exception.message);
 		expect(extensions).toMatchObject({ code, status: 400, details: { acceptsEmailCode: true } });
+	});
+
+	it('still names it once the interceptor of every request has made its body safe', () => {
+		const exception = toSafeHttpException(new CurrentPasswordException(CurrentPasswordErrorCode.EMAIL_CODE_REQUIRED));
+
+		const { extensions } = filter.catch(exception);
+
+		expect(extensions).toMatchObject({
+			code: CurrentPasswordErrorCode.EMAIL_CODE_REQUIRED,
+			details: { acceptsEmailCode: true }
+		});
 	});
 
 	it('keeps the code of its status for any other refusal, and none of the fields of its body', () => {
