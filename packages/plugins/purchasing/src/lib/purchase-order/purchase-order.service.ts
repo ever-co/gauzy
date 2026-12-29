@@ -283,6 +283,9 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		let lines = await this.lineService.findForOrder(id);
 
 		if (replacesLines) {
+			// A line set that is refused leaves the order, and its approval, as they were.
+			const prices = await this.lineService.priceLines(supplied as IPurchaseOrderLineInput[], context);
+
 			// The lines are committed before the header is. The approval goes first, so a request that stops between
 			// the two cannot leave new lines standing under the approval of the old ones.
 			if (purchaseOrder.approvedAt) {
@@ -295,7 +298,12 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			}
 
 			lines = await this.restatedOnFailure(purchaseOrder, async () => {
-				const written = await this.lineService.replaceLines(id, supplied as IPurchaseOrderLineInput[], context);
+				const written = await this.lineService.replaceLines(
+					id,
+					supplied as IPurchaseOrderLineInput[],
+					context,
+					prices
+				);
 
 				return await this.lineService.writeLineTotals(written, currency);
 			});
