@@ -67,7 +67,7 @@ export class CurrentEmailCodeFormFieldComponent {
 		this.delivery.set('sending');
 		try {
 			const email = await this._readAddress();
-			await firstValueFrom(this._authService.sendSigninCode({ email }));
+			await firstValueFrom(this._authService.sendSigninCode({ email, codeOnly: true }));
 			this.delivery.set('sent');
 			this.inputRef.nativeElement.focus();
 		} catch (error) {

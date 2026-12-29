@@ -317,7 +317,7 @@ describe('CurrentPasswordFormFieldComponent with the emailed code', () => {
 		await send();
 
 		expect(sendSigninCode).toHaveBeenCalledTimes(1);
-		expect(sendSigninCode).toHaveBeenCalledWith({ email: 'marie@example.com' });
+		expect(sendSigninCode).toHaveBeenCalledWith({ email: 'marie@example.com', codeOnly: true });
 		expect(delivery()).toContain('PROFILE_PAGE.CURRENT_PASSWORD.CODE_SENT');
 		expect(document.activeElement).toBe(code());
 	});
