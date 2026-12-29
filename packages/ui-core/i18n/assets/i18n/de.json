@@ -6566,16 +6566,19 @@
 		"ADMINISTRATION_CONSOLE": "Verwaltungskonsole",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Nutzungsrechte, Aktivierungen und Lizenzschlüssel",
 		"REPORT_BUILDER": "Berichtsdesigner",
+		"MANUFACTURING": "Fertigung",
 		"MARKETPLACE": "Marktplatz",
 		"INTEGRATION_HUB": "Integrations-Hub",
 		"GLOBAL_SEARCH": "Globale Suche",
 		"BUSINESS_DOCUMENTS": "Geschäftsdokumente",
 		"TIME-OFF_POLICIES": "Urlaubsrichtlinien",
+		"PERFORMANCE_REVIEWS": "Leistungsbeurteilungen",
 		"ORGANIZATION_STRUCTURE": "Organisationsstruktur",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Personalwesen und Mitarbeiterlebenszyklus",
 		"ATTENDANCE": "Anwesenheit",
 		"SHIFTS": "Schichten",
 		"PAYROLL": "Lohnabrechnung",
+		"FIXED_ASSETS": "Anlagevermögen",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
 		"MULTI-CURRENCY_PRICING": "Preise in mehreren Währungen",
@@ -6753,6 +6756,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Berichtsdefinitionen über beliebige Datensätze, Berichtskarten auf Dashboards, Zeitpläne und Exporte."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Stücklisten, Arbeitsgänge, Arbeitspläne und was die Herstellung jedes Artikels kostet."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Verkäufer, Angebote, Provisionen, Auszahlungen und Abrechnungen."
 		},
@@ -6768,6 +6774,9 @@
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Salden mit Buchungsjournal, Zuweisung von Richtlinien, Ansparung, Feiertagskalender, halbe Tage und Stunden."
 		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Schwerpunktbereiche, Bewertungskriterien und Skalen, Beurteilungsvorlagen, Beurteilungszyklen, Kalibrierung und Feedback."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Unternehmensprofile, Gruppenstrukturen, vererbte Standardwerte und zwischen Organisationen geteilte Datensätze."
 		},
@@ -6782,6 +6791,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Lohnläufe mit Bezügen und Abzügen je Mitarbeiter, ihre Genehmigung und die gezahlten Summen je Währung."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Anlagenverzeichnis, Abschreibungen, Umzüge, Reparaturen, Abgänge, Wartung und Inventuren."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-Importe, die im Hintergrund laufen, mit Optionen pro Verbindung, Fortschritt, Problemen und einer Vorschau."

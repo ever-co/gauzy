@@ -155,9 +155,9 @@ const deletedCodes = (executed: ExecutedQuery[], table: string): string[] =>
 const laterCodes: string[] = catalogueCodes.filter((code) => !SHIPPED_CATALOGUE_CODES.includes(code));
 
 describe('the commerce feature catalogue', () => {
-	it('is the 52 codes the programme introduces, each exactly once', () => {
+	it('is the 55 codes the programme introduces, each exactly once', () => {
 		// Counted in its two halves as well as whole, so the number says where it comes from rather than
-		// standing as a bare total: twenty-nine module capabilities and twenty-three detail capabilities. The
+		// standing as a bare total: thirty-two module capabilities and twenty-three detail capabilities. The
 		// thirty-third is the marketplace payouts code, which the payout scheduler gained a flag of its
 		// own for — a capability that could not be switched from the marketplace flag beside it. The
 		// thirty-fourth is the business documents module, the thirty-fifth the integration hub and the
@@ -172,11 +172,14 @@ describe('the commerce feature catalogue', () => {
 		// as well. The forty-eighth is the time-off policies module, the twenty-sixth module capability, off by default
 		// as well. The forty-ninth and the fiftieth are the attendance and the shifts modules, and the fifty-first is
 		// the switch of the self-service screens of Ever Teams, a detail capability; all three are off by default. The
-		// fifty-second is the payroll module, off by default as well.
-		expect(MODULE_FEATURES).toHaveLength(29);
+		// fifty-second is the payroll module, off by default as well. The fifty-third is the fixed assets module, off
+		// by default like the others. The fifty-fourth is the performance reviews module, the thirty-first module
+		// capability, off by default as well. The fifty-fifth is the manufacturing module, the thirty-second module
+		// capability, off by default as well.
+		expect(MODULE_FEATURES).toHaveLength(32);
 		expect(DETAIL_FEATURES).toHaveLength(23);
-		expect(COMMERCE_CATALOGUE).toHaveLength(52);
-		expect(new Set(catalogueCodes).size).toBe(52);
+		expect(COMMERCE_CATALOGUE).toHaveLength(55);
+		expect(new Set(catalogueCodes).size).toBe(55);
 		catalogueCodes.forEach((code) => expect(code).toMatch(/^FEATURE_[A-Z0-9_]+$/));
 	});
 
@@ -307,6 +310,7 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ORGANIZATION_STRUCTURE');
 		expect(laterCodes).toContain('FEATURE_HR_LIFECYCLE');
 		expect(laterCodes).toContain('FEATURE_PAYROLL');
+		expect(laterCodes).toContain('FEATURE_PERFORMANCE_REVIEWS');
 		expect(laterCodes).toContain('FEATURE_REPORT_BUILDER');
 		expect(laterCodes).toContain('FEATURE_ADVANCED_ACCESS');
 		expect(laterCodes).toContain('FEATURE_ACCESS_RECORD_RULES');
@@ -316,6 +320,8 @@ describe('SeedCoreFeatures1791000000510', () => {
 		expect(laterCodes).toContain('FEATURE_ATTENDANCE');
 		expect(laterCodes).toContain('FEATURE_SHIFTS');
 		expect(laterCodes).toContain('FEATURE_TEAMS_PEOPLE_SELF_SERVICE');
+		expect(laterCodes).toContain('FEATURE_FIXED_ASSETS');
+		expect(laterCodes).toContain('FEATURE_MANUFACTURING');
 	});
 
 	it.each(SQL_DIALECTS)('leaves the rows and toggles of a code the catalogue gained later on %s', async (type) => {

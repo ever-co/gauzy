@@ -6595,16 +6595,19 @@
 		"ADMINISTRATION_CONSOLE": "Консоль администрирования",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Лицензионные права, активации и ключи",
 		"REPORT_BUILDER": "Конструктор отчётов",
+		"MANUFACTURING": "Производство",
 		"MARKETPLACE": "Маркетплейс",
 		"INTEGRATION_HUB": "Центр интеграций",
 		"GLOBAL_SEARCH": "Глобальный поиск",
 		"BUSINESS_DOCUMENTS": "Деловые документы",
 		"TIME-OFF_POLICIES": "Политики отпусков",
+		"PERFORMANCE_REVIEWS": "Оценка эффективности",
 		"ORGANIZATION_STRUCTURE": "Структура организаций",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Кадры и жизненный цикл сотрудника",
 		"ATTENDANCE": "Посещаемость",
 		"SHIFTS": "Смены",
 		"PAYROLL": "Зарплата",
+		"FIXED_ASSETS": "Основные средства",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
@@ -6782,6 +6785,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Определения отчётов по любому набору данных, карточки отчётов на дашбордах, расписания и экспорт."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Спецификации материалов, операции, технологические маршруты и стоимость изготовления каждой позиции."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Продавцы, предложения, комиссии, выплаты и взаиморасчёты."
 		},
@@ -6797,6 +6803,9 @@
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Остатки с журналом движений, назначение политик, начисление, календари праздников, половины дня и часы."
 		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Приоритетные области, критерии и шкалы оценки, шаблоны оценки, циклы оценки, калибровка и обратная связь."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили компаний, деревья групп, наследуемые значения по умолчанию и записи, общие для нескольких организаций."
 		},
@@ -6811,6 +6820,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Расчёты зарплаты с начислениями и удержаниями по каждому сотруднику, их утверждение и выплаченные суммы по валютам."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Реестр основных средств, амортизация, перемещения, ремонты, выбытия, обслуживание и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорт из Hubstaff в фоновом режиме с параметрами для каждого подключения, ходом выполнения, проблемами и предпросмотром."

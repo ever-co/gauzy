@@ -6621,16 +6621,19 @@
 		"ADMINISTRATION_CONSOLE": "Административна конзола",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Права за ползване, активации и лицензни ключове",
 		"REPORT_BUILDER": "Конструктор на отчети",
+		"MANUFACTURING": "Производство",
 		"MARKETPLACE": "Маркетплейс",
 		"INTEGRATION_HUB": "Център за интеграции",
 		"GLOBAL_SEARCH": "Глобално търсене",
 		"BUSINESS_DOCUMENTS": "Бизнес документи",
 		"TIME-OFF_POLICIES": "Политики за отпуск",
+		"PERFORMANCE_REVIEWS": "Оценяване на представянето",
 		"ORGANIZATION_STRUCTURE": "Структура на организацията",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "Човешки ресурси и жизнен цикъл на служителя",
 		"ATTENDANCE": "Присъствие",
 		"SHIFTS": "Смени",
 		"PAYROLL": "Заплати",
+		"FIXED_ASSETS": "Дълготрайни активи",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
@@ -6808,6 +6811,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Дефиниции на отчети върху всеки набор от данни, карти с отчети на таблата, графици и експорти."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Спецификации на материалите, операции, технологични маршрути и колко струва производството на всеки артикул."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Продавачи, оферти, комисиони, изплащания и разплащания."
 		},
@@ -6823,6 +6829,9 @@
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Салда с дневник на движенията, назначаване на политики, натрупване, календари с почивни дни, половин дни и часове."
 		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Области на фокус, критерии и скали за оценка, шаблони за оценяване, цикли на оценяване, калибриране и обратна връзка."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Профили на компании, дървета на групи, наследени стойности по подразбиране и записи, споделени между организациите."
 		},
@@ -6837,6 +6846,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Ведомости за заплати с начисления и удръжки за всеки служител, одобряването им и изплатените суми по валути."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Регистър на активите, амортизация, премествания, ремонти, отписвания, поддръжка и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорти от Hubstaff, които се изпълняват във фонов режим, с настройки за всяка връзка, напредък, проблеми и преглед."

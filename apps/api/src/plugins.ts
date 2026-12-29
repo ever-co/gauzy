@@ -84,16 +84,19 @@ import { ReturnsPlugin } from '@gauzy/plugin-returns';
 import { SubscriptionPlugin } from '@gauzy/plugin-subscription';
 import { PurchasingPlugin } from '@gauzy/plugin-purchasing';
 import { EntitlementPlugin } from '@gauzy/plugin-entitlement';
+import { ManufacturingPlugin } from '@gauzy/plugin-manufacturing';
 import { MarketplacePlugin } from '@gauzy/plugin-marketplace';
 import { SearchPlugin } from '@gauzy/plugin-search';
 import { BusinessDocumentsPlugin } from '@gauzy/plugin-business-documents';
 import { TimeOffPoliciesPlugin } from '@gauzy/plugin-time-off-policies';
+import { PerformanceReviewsPlugin } from '@gauzy/plugin-performance-reviews';
 import { OrganizationStructurePlugin } from '@gauzy/plugin-organization-structure';
 import { HrLifecyclePlugin } from '@gauzy/plugin-hr-lifecycle';
 import { PayrollPlugin } from '@gauzy/plugin-payroll';
 import { AdminConsolePlugin } from '@gauzy/plugin-admin-console';
 import { AttendancePlugin } from '@gauzy/plugin-attendance';
 import { ShiftsPlugin } from '@gauzy/plugin-shifts';
+import { FixedAssetsPlugin } from '@gauzy/plugin-fixed-assets';
 
 import { SentryTracing as SentryPlugin } from './sentry';
 import { PosthogAnalytics as PosthogPlugin } from './posthog';
@@ -390,6 +393,9 @@ export const plugins = [
 	SubscriptionPlugin,
 	PurchasingPlugin,
 	EntitlementPlugin,
+	// Manufacturing (bills of materials, operations and routings). Loaded everywhere and switched per tenant: with
+	// FEATURE_MANUFACTURING off, which it is by default, it answers no route.
+	ManufacturingPlugin,
 	MarketplacePlugin,
 	SearchPlugin,
 
@@ -402,6 +408,10 @@ export const plugins = [
 	// on every installation; its FEATURE_TIME_OFF_POLICIES toggle is off by default, and until a tenant turns it on
 	// requests and balances are kept and counted by the core module alone.
 	TimeOffPoliciesPlugin,
+
+	// Performance management (focus areas, rating criteria and scales, review templates). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_PERFORMANCE_REVIEWS toggle is on, off by default.
+	PerformanceReviewsPlugin,
 
 	// Organization structure (profiles, group trees, inherited defaults, shared records). Loaded on every
 	// installation; its routes answer only tenants whose FEATURE_ORGANIZATION_STRUCTURE toggle is on, off by default.
@@ -425,6 +435,11 @@ export const plugins = [
 	// Shifts (templates, patterns, the roster, open shifts, demand). Loaded on every installation; its routes answer
 	// only tenants whose FEATURE_SHIFTS toggle is on, off by default. It works with and without attendance.
 	ShiftsPlugin,
+
+	// Fixed assets (the register, depreciation, movements, repairs, disposals, maintenance, audits). Loaded on every
+	// installation; its routes answer only tenants whose FEATURE_FIXED_ASSETS toggle is on, off by default. Equipment
+	// and its lending stay as they are.
+	FixedAssetsPlugin,
 
 	// Not a plugin: this installation's composition point, and the one entry here that carries no
 	// plugin metadata. It declares no table, migration or route — it is what binds the capabilities

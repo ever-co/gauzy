@@ -56,6 +56,9 @@ const SHARED_TABLE_NATURAL_KEYS: Readonly<Record<string, readonly string[]>> = O
 	report_category: ['name']
 });
 
+/** The table of the links records carry: to a URL, or to another record. */
+const RESOURCE_LINK_TABLE = 'resource_link';
+
 /** The table of the tenant's settings, some of whose rows only the installation operator may write. */
 const TENANT_SETTING_TABLE = 'tenant_setting';
 
@@ -544,7 +547,12 @@ export class ImportService {
 	}
 
 	/**
-	 * Whether an archive row may be written. A `tenant_setting` row only the installation operator may write
+	 * Whether an archive row may be written.
+	 *
+	 * A link between two records is not: the import gives every record a new id and does not follow the two ids the
+	 * link consists of, so it would name records of the exporting tenant. Links to a URL are imported.
+	 *
+	 * A `tenant_setting` row only the installation operator may write
 	 * (`operator-only-tenant-settings.ts`: an organization's Documents storage limit) is skipped for anyone else, as
 	 * `POST /tenant-setting/dynamic` refuses it: an archive must not set or lift the limit.
 	 *
@@ -557,7 +565,12 @@ export class ImportService {
 	 * @param row - The archive row, as read (its `id` is still the archive's).
 	 */
 	private async mayImportRow(item: IRepositoryModel, row: Record<string, unknown>): Promise<boolean> {
-		if (item.repository.metadata.tableName !== TENANT_SETTING_TABLE || isInstallationOperator()) {
+		const table = item.repository.metadata.tableName;
+		if (table === RESOURCE_LINK_TABLE && isNotEmpty(row?.['targetEntityId'])) {
+			this.logger.warn(`Skipped the link ${String(row['id'])}: a link between two records is not imported.`);
+			return false;
+		}
+		if (table !== TENANT_SETTING_TABLE || isInstallationOperator()) {
 			return true;
 		}
 		if (isOperatorOnlyTenantSetting(row?.['name'])) {

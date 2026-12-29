@@ -22,28 +22,29 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Plugin scaffold: `packages/plugins/manufacturing` (package, project, tsconfig, jest), `manufacturing.plugin.ts`
+- [x] **T1**. Plugin scaffold: `packages/plugins/manufacturing` (package, project, tsconfig, jest), `manufacturing.plugin.ts`
   (`@GauzyCorePlugin`, entities, migrations, permissions, features, settings), `manufacturing.module.ts`, listed in
   `apps/api/src/plugins.ts`; `ManufacturingSchedulePlugin` listed in `apps/worker/src/plugins.ts`. Test: plugin metadata
-  spec (entities, migrations, `dependsOn`), both plugin lists. Migration timestamps: `1791000089100` to `1791000089199` (`packages/plugins/manufacturing`).
-- [ ] **T2**. `manufacturing.features.ts` with `FEATURE_MANUFACTURING` (`defaultEnabled: false`, `dependsOn: FEATURE_CATALOG`)
-  and the feature guard helper used by every controller. Test: catalogue contribution spec; guard answers 404 when off.
-- [ ] **T3**. `manufacturing.permissions.ts` (seven structure keys of plan §9 as permission contributions with
+  spec (entities, migrations, `dependsOn`), both plugin lists. (`ManufacturingSchedulePlugin` comes with the first
+  schedule, T24.) Migration timestamps: `1791000089100` to `1791000089199` (`packages/plugins/manufacturing`).
+- [x] **T2**. `manufacturing.features.ts` with `FEATURE_MANUFACTURING` (`defaultEnabled: false`, `dependsOn: FEATURE_CATALOG`)
+  and the feature guard helper used by every controller (`ManufacturingGuarded` in `manufacturing.guards.ts`). Test: catalogue contribution spec; guard answers 404 when off.
+- [x] **T3**. `manufacturing.permissions.ts` (eight structure keys of plan §9 as permission contributions with
   `defaultFor`) and `manufacturing.settings.ts` (setting contributions of spec FR-63, organization scope, defaults, stored
   in the platform settings store). Test: contribution specs.
-- [ ] **T4**. Contracts `packages/contracts/src/lib/manufacturing-structure.model.ts` (+ `packages/contracts/src/index.ts`
+- [x] **T4**. Contracts `packages/contracts/src/lib/manufacturing-structure.model.ts` (+ `packages/contracts/src/index.ts`
   export): enums, interfaces, port shapes, operation payloads; `STRUCTURE_CHANGE` added to `ApprovalPolicyTypesStringEnum`
   (`packages/contracts/src/lib/approval-policy.model.ts`). Test:
   contracts build; enum value snapshot.
-- [ ] **T5**. Migration list `database/manufacturing-migrations.ts` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`), no copy in the plugin.
+- [x] **T5**. Migration list `database/manufacturing-migrations.ts` on the shared core migration helpers of `procurement` T4 (`@gauzy/core`), no copy in the plugin.
   Test: list spec (every migration registered once for both ORMs).
-- [ ] **T6**. Entities and MikroORM repositories in `structure/entities/`: `manufacturing-operation.entity.ts`,
+- [x] **T6**. Entities and MikroORM repositories in `structure/entities/`: `manufacturing-operation.entity.ts`,
   `manufacturing-operation-step.entity.ts`, `routing.entity.ts`, `routing-operation.entity.ts`,
   `bill-of-materials.entity.ts`, `bill-of-materials-default.entity.ts`, `bill-of-materials-line.entity.ts`,
   `bill-of-materials-substitute.entity.ts`, `bill-of-materials-line-rule.entity.ts`, `bill-of-materials-output.entity.ts`,
   `bill-of-materials-operation.entity.ts` (structure operation), `bill-of-materials-explosion.entity.ts`; repositories in
   `structure/entities/repository/`. Test: entity metadata spec for both ORMs.
-- [ ] **T7**. Migration `CreateManufacturingStructureTables` (PostgreSQL, SQLite, MySQL). Files:
+- [x] **T7**. Migration `CreateManufacturingStructureTables` (PostgreSQL, SQLite, MySQL). Files:
   `database/migrations/1791000089100-CreateManufacturingStructureTables.ts`, `database/manufacturing-migrations.ts`. Test:
   SQLite migration spec
   (up twice is a no-op; indexes present).
@@ -55,9 +56,12 @@
   `MANUFACTURING_STRUCTURE_REPLACE` (aggregate = the replaced structure) and `MANUFACTURING_DESIGN_BUILD` (aggregate = the
   design) registered with `OperationRegistry` in `jobs/structure-operations.ts`; no job tables. Test: registry spec; a
   second live cost refresh of one organization is refused with the running operation's handle.
-- [ ] **T10**. Default role grants of plan §9 as `defaultFor` of the permission contributions (super admin, admin,
-  manager); no seed migration. Files: `manufacturing.permissions.ts`. Test: contribution spec; the permission reload adds the grants to an existing tenant
-  once and leaves other roles untouched.
+- [x] **T10**. Default role grants of plan §9 as `defaultFor` of the permission contributions (super admin, admin,
+  manager). The permission reload adds platform permissions only, so
+  `database/migrations/1791000089195-SeedManufacturingRolePermissions.ts` gives them to the roles of existing tenants, and
+  `database/migrations/1791000089190-SeedManufacturingFeature.ts` gives existing installations the catalogue row of the
+  feature. Files: `manufacturing.permissions.ts`. Test: contribution spec; the grant step adds the grants to an existing
+  tenant once and leaves other roles untouched.
 - [ ] **T11**. Ports in `manufacturing.types.ts` (`MANUFACTURING_CATALOG`, `_VALUATION`, `_PURCHASE_PRICES`, `_PRICE_LISTS`,
   `_DOCUMENTS`, `_QUALITY`, `_USAGE`, `_WORK_CENTRES`) with fallback adapters (valuation falls back to
   `product_variant_price.unitCost`; purchase prices read the latest `goods_receipt_line.unitCost`; work centres unbound:

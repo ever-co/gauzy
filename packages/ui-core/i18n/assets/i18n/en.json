@@ -7130,16 +7130,19 @@
 		"ADMINISTRATION_CONSOLE": "Administration console",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "Entitlements, activations and licence keys",
 		"REPORT_BUILDER": "Report builder",
+		"MANUFACTURING": "Manufacturing",
 		"MARKETPLACE": "Marketplace",
 		"INTEGRATION_HUB": "Integration hub",
 		"GLOBAL_SEARCH": "Global search",
 		"BUSINESS_DOCUMENTS": "Business documents",
 		"TIME-OFF_POLICIES": "Time-off policies",
+		"PERFORMANCE_REVIEWS": "Performance reviews",
 		"ORGANIZATION_STRUCTURE": "Organization structure",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "HR and employee lifecycle",
 		"ATTENDANCE": "Attendance",
 		"SHIFTS": "Shifts",
 		"PAYROLL": "Payroll",
+		"FIXED_ASSETS": "Fixed assets",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
@@ -7317,6 +7320,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "Report definitions over any dataset, report cards on dashboards, schedules and exports."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "Bills of materials, operations, routings and what each item costs to make."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "Sellers, offerings, commission, payouts and settlements."
 		},
@@ -7332,6 +7338,9 @@
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "Balances with a ledger, policy assignments, accrual, holiday calendars, half days and hours."
 		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "Focus areas, rating criteria and scales, review templates, review cycles, calibration and feedback."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "Company profiles, group trees, inherited defaults and records shared across organizations."
 		},
@@ -7346,6 +7355,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Pay runs with earnings and deductions per employee, their approval and the totals paid per currency."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "The asset register, depreciation, movements, repairs, disposals, maintenance and audits."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff imports that run in the background, with options per connection, progress, issues and a preview."

@@ -6568,16 +6568,19 @@
 		"ADMINISTRATION_CONSOLE": "وحدة تحكم الإدارة",
 		"ENTITLEMENTS_ACTIVATIONS_AND_LICENCE_KEYS": "الاستحقاقات والتفعيلات ومفاتيح الترخيص",
 		"REPORT_BUILDER": "منشئ التقارير",
+		"MANUFACTURING": "التصنيع",
 		"MARKETPLACE": "السوق الإلكتروني",
 		"INTEGRATION_HUB": "مركز التكاملات",
 		"GLOBAL_SEARCH": "البحث الشامل",
 		"BUSINESS_DOCUMENTS": "المستندات التجارية",
 		"TIME-OFF_POLICIES": "سياسات الإجازات",
+		"PERFORMANCE_REVIEWS": "تقييمات الأداء",
 		"ORGANIZATION_STRUCTURE": "هيكل المؤسسة",
 		"HR_AND_EMPLOYEE_LIFECYCLE": "الموارد البشرية ودورة حياة الموظف",
 		"ATTENDANCE": "الحضور",
 		"SHIFTS": "الورديات",
 		"PAYROLL": "الرواتب",
+		"FIXED_ASSETS": "الأصول الثابتة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
@@ -6755,6 +6758,9 @@
 		"REPORT_BUILDER": {
 			"REPORT_DEFINITIONS_OVER_ANY_DATASET_REPORT_CARDS_ON_DASHBOARDS_SCHEDULES_AND_EXPORTS.": "تعريفات تقارير على أي مجموعة بيانات، وبطاقات تقارير على لوحات المعلومات، وجداول زمنية وتصدير."
 		},
+		"MANUFACTURING": {
+			"BILLS_OF_MATERIALS_OPERATIONS_ROUTINGS_AND_WHAT_EACH_ITEM_COSTS_TO_MAKE.": "قوائم المواد والعمليات ومسارات الإنتاج وتكلفة تصنيع كل صنف."
+		},
 		"MARKETPLACE": {
 			"SELLERS_OFFERINGS_COMMISSION_PAYOUTS_AND_SETTLEMENTS.": "البائعون والعروض والعمولات والمدفوعات والتسويات."
 		},
@@ -6770,6 +6776,9 @@
 		"TIME-OFF_POLICIES": {
 			"BALANCES_WITH_A_LEDGER_POLICY_ASSIGNMENTS_ACCRUAL_HOLIDAY_CALENDARS_HALF_DAYS_AND_HOURS.": "أرصدة لها سجل حركات، وتعيين السياسات، والاستحقاق التدريجي، وتقاويم العطلات، وأنصاف الأيام والساعات."
 		},
+		"PERFORMANCE_REVIEWS": {
+			"FOCUS_AREAS_RATING_CRITERIA_AND_SCALES_REVIEW_TEMPLATES_REVIEW_CYCLES_CALIBRATION_AND_FEEDBACK.": "مجالات التركيز ومعايير التقييم ومقاييسه وقوالب التقييم ودورات التقييم والمعايرة والملاحظات."
+		},
 		"ORGANIZATION_STRUCTURE": {
 			"COMPANY_PROFILES_GROUP_TREES_INHERITED_DEFAULTS_AND_RECORDS_SHARED_ACROSS_ORGANIZATIONS.": "ملفات الشركات وأشجار المجموعات والقيم الافتراضية الموروثة والسجلات المشتركة بين المؤسسات."
 		},
@@ -6784,6 +6793,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "دورات الرواتب بمستحقات كل موظف واستقطاعاته، واعتمادها، والإجماليات المدفوعة لكل عملة."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "سجل الأصول والإهلاك والنقل والإصلاحات والاستبعادات والصيانة وعمليات الجرد."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "عمليات استيراد من Hubstaff تعمل في الخلفية، مع خيارات لكل اتصال وتقدّم العملية والمشكلات ومعاينة."

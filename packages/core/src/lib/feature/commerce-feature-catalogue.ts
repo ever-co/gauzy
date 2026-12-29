@@ -240,6 +240,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Manufacturing',
+		code: 'FEATURE_MANUFACTURING',
+		description: 'Bills of materials, operations, routings and what each item costs to make.',
+		image: null,
+		link: 'pages/manufacturing/structures',
+		status: 'info',
+		icon: 'layers-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Marketplace',
 		code: 'FEATURE_MARKETPLACE',
 		description: 'Sellers, offerings, commission, payouts and settlements.',
@@ -301,6 +311,17 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		defaultEnabled: false
 	},
 	{
+		name: 'Performance reviews',
+		code: 'FEATURE_PERFORMANCE_REVIEWS',
+		description:
+			'Focus areas, rating criteria and scales, review templates, review cycles, calibration and feedback.',
+		image: null,
+		link: 'pages/goals',
+		status: 'info',
+		icon: 'award-outline',
+		defaultEnabled: false
+	},
+	{
 		name: 'Organization structure',
 		code: 'FEATURE_ORGANIZATION_STRUCTURE',
 		description: 'Company profiles, group trees, inherited defaults and records shared across organizations.',
@@ -350,6 +371,16 @@ export const MODULE_FEATURES: IFeatureCatalogueEntry[] = [
 		link: 'pages/payroll/runs',
 		status: 'info',
 		icon: 'credit-card-outline',
+		defaultEnabled: false
+	},
+	{
+		name: 'Fixed assets',
+		code: 'FEATURE_FIXED_ASSETS',
+		description: 'The asset register, depreciation, movements, repairs, disposals, maintenance and audits.',
+		image: null,
+		link: 'pages/accounting/assets/register',
+		status: 'info',
+		icon: 'cube-outline',
 		defaultEnabled: false
 	},
 	{
@@ -616,7 +647,7 @@ export const DETAIL_FEATURES: IFeatureCatalogueEntry[] = [
 	}
 ];
 
-/** The 52 codes this programme introduces: the module flags and the finer-grained flags. */
+/** The 55 codes this programme introduces: the module flags and the finer-grained flags. */
 export const COMMERCE_CATALOGUE: IFeatureCatalogueEntry[] = [...MODULE_FEATURES, ...DETAIL_FEATURES];
 
 /** The features a tenant provisioned from scratch gets an **enabled** toggle row for. */

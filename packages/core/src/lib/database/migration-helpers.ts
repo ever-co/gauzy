@@ -359,6 +359,58 @@ export async function addColumnIfMissing(
 }
 
 /**
+ * Changes what SQLite cannot alter in place, such as a column that may now be empty or a constraint `CREATE TABLE`
+ * declares: the table is copied under its changed definition, dropped and replaced by the copy, and its indexes and
+ * triggers are created again. The definition is the table's own current one with `change` applied, never one restated
+ * by hand, which could leave out a column added since.
+ *
+ * The old table is dropped before the copy takes its name, so the foreign keys other tables have on it stay as they are.
+ * Foreign keys must be off, as TypeORM turns them off around migrations: with them on, SQLite deletes the rows that
+ * reference the dropped ones.
+ *
+ * @param table The table. Its columns stay the same.
+ * @param change Answers the changed `CREATE TABLE` statement.
+ * @throws Error when the table is missing, or `change` changed nothing: the definition is not the one it was written for.
+ */
+export async function rebuildSqliteTable(
+	queryRunner: QueryRunner,
+	table: string,
+	change: (definition: string) => string
+): Promise<void> {
+	const [current]: Array<{ sql: string }> = await queryRunner.query(
+		`SELECT "sql" FROM "sqlite_master" WHERE "type" = 'table' AND "name" = ?`,
+		[table]
+	);
+	if (!current?.sql) {
+		throw new Error(`Cannot rebuild ${table}: the table was not found.`);
+	}
+	const definition = change(current.sql);
+	if (definition === current.sql) {
+		throw new Error(`Cannot rebuild ${table}: its definition holds nothing to change: ${current.sql}`);
+	}
+
+	// Dropping the table drops both. An index SQLite made for a constraint has no statement: the copy makes its own.
+	const indexesAndTriggers: Array<{ sql: string }> = await queryRunner.query(
+		`SELECT "sql" FROM "sqlite_master" WHERE "type" IN ('index', 'trigger') AND "tbl_name" = ? AND "sql" IS NOT NULL ORDER BY "type"`,
+		[table]
+	);
+	// `table_info` leaves generated columns out, which the copy computes itself.
+	const columns: Array<{ name: string }> = await queryRunner.query(`PRAGMA table_info("${table}")`);
+	const columnList = columns.map(({ name }) => `"${name}"`).join(', ');
+	const copy = `temporary_${table}`;
+
+	await queryRunner.query(
+		definition.replace(/^CREATE TABLE\s+("[^"]+"|'[^']+'|`[^`]+`|\w+)/i, `CREATE TABLE "${copy}"`)
+	);
+	await queryRunner.query(`INSERT INTO "${copy}" (${columnList}) SELECT ${columnList} FROM "${table}"`);
+	await queryRunner.query(`DROP TABLE "${table}"`);
+	await queryRunner.query(`ALTER TABLE "${copy}" RENAME TO "${table}"`);
+	for (const { sql } of indexesAndTriggers) {
+		await queryRunner.query(sql);
+	}
+}
+
+/**
  * Adds a foreign key unless it exists, on PostgreSQL and MySQL. SQLite is skipped: it declares foreign keys in
  * `CREATE TABLE` only (see `sqliteTenantOrganizationForeignKeys`).
  */

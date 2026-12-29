@@ -34,13 +34,16 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-email-provider-sendgrid' &&
 		name !== '@gauzy/plugin-email-provider-ses' &&
 		name !== '@gauzy/plugin-business-documents' &&
+		name !== '@gauzy/plugin-performance-reviews' &&
 		name !== '@gauzy/plugin-inventory-valuation' &&
 		name !== '@gauzy/plugin-time-off-policies' &&
+		name !== '@gauzy/plugin-manufacturing' &&
 		name !== '@gauzy/plugin-organization-structure' &&
 		name !== '@gauzy/plugin-hr-lifecycle' &&
 		name !== '@gauzy/plugin-attendance' &&
 		name !== '@gauzy/plugin-shifts' &&
 		name !== '@gauzy/plugin-payroll' &&
+		name !== '@gauzy/plugin-fixed-assets' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -72,14 +75,17 @@ class InboxEmailPlugin {}
 class InboxDeliveryPlugin {}
 class EmailProviderResendPlugin {}
 class BusinessDocumentsPlugin {}
+class PerformanceReviewsPlugin {}
 class InventoryValuationPlugin {}
 class TimeOffPoliciesPlugin {}
+class ManufacturingPlugin {}
 class OrganizationStructurePlugin {}
 class HrLifecyclePlugin {}
 class PayrollPlugin {}
 class AdminConsolePlugin {}
 class AttendancePlugin {}
 class ShiftsPlugin {}
+class FixedAssetsPlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -215,14 +221,17 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 				isSesEnabled: jest.requireActual('../../../packages/plugins/email-provider-ses/src/lib/ses-enabled').isSesEnabled
 			}));
 			jest.doMock('@gauzy/plugin-business-documents', () => ({ BusinessDocumentsPlugin }));
+			jest.doMock('@gauzy/plugin-performance-reviews', () => ({ PerformanceReviewsPlugin }));
 			jest.doMock('@gauzy/plugin-inventory-valuation', () => ({ InventoryValuationPlugin }));
 			jest.doMock('@gauzy/plugin-time-off-policies', () => ({ TimeOffPoliciesPlugin }));
+			jest.doMock('@gauzy/plugin-manufacturing', () => ({ ManufacturingPlugin }));
 			jest.doMock('@gauzy/plugin-organization-structure', () => ({ OrganizationStructurePlugin }));
 			jest.doMock('@gauzy/plugin-hr-lifecycle', () => ({ HrLifecyclePlugin }));
 			jest.doMock('@gauzy/plugin-payroll', () => ({ PayrollPlugin }));
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
 			jest.doMock('@gauzy/plugin-attendance', () => ({ AttendancePlugin }));
 			jest.doMock('@gauzy/plugin-shifts', () => ({ ShiftsPlugin }));
+			jest.doMock('@gauzy/plugin-fixed-assets', () => ({ FixedAssetsPlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -677,6 +686,21 @@ describe('API plugin list: time-off policies', () => {
 	});
 });
 
+describe('API plugin list: performance reviews', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === PerformanceReviewsPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
 describe('API plugin list: organization structure', () => {
 	it.each([
 		['with every switch unset', {}],
@@ -747,6 +771,21 @@ describe('API plugin list: attendance and shifts', () => {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === AttendancePlugin)).toHaveLength(1);
 			expect(plugins.filter((plugin) => plugin === ShiftsPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: fixed assets', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === FixedAssetsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
@@ -961,6 +1000,19 @@ describe('API plugin list: stock valuation', () => {
 	])('loads the plugin once %s: its layers are switched per tenant by FEATURE_INVENTORY_VALUATION', (_name, env) => {
 		const plugins = loadPlugins(env);
 		expect(plugins.filter((plugin) => plugin === InventoryValuationPlugin)).toHaveLength(1);
+	});
+});
+
+describe('API plugin list: manufacturing', () => {
+	it.each([
+		['with no switch set', {}],
+		[
+			'with every optional plugin switched off',
+			{ GAUZY_INBOX_ENABLED: 'false', GAUZY_REALTIME_ENABLED: 'false', GAUZY_TASK_AUTOMATIONS_ENABLED: 'false' }
+		]
+	])('loads the plugin once %s: it is switched per tenant by FEATURE_MANUFACTURING', (_name, env) => {
+		const plugins = loadPlugins(env);
+		expect(plugins.filter((plugin) => plugin === ManufacturingPlugin)).toHaveLength(1);
 	});
 });
 
