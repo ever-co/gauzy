@@ -224,6 +224,12 @@ export interface IUserEmailInput {
 	email: string;
 }
 
+/** Asks for the sign-in code of an address by email (`POST /api/auth/signin.email`). */
+export interface ISigninCodeRequestInput extends IUserEmailInput {
+	/** The email carries the code without the sign-in link, whose use would spend the code. */
+	codeOnly?: boolean;
+}
+
 export interface IUserPasswordInput {
 	password: string;
 }
