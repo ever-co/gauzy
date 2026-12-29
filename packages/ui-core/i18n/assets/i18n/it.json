@@ -5758,7 +5758,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Password attuale",
 			"REQUIRED": "Inserisci la password attuale per salvare questa modifica. Se l’hai dimenticata o non ne hai mai ricevuta una, esci e scegli \"{{ forgotPassword }}\" nella pagina di accesso.",
-			"INVALID": "Questa non è la tua password attuale: riprova, oppure esci e scegli \"{{ forgotPassword }}\" nella pagina di accesso."
+			"INVALID": "Questa non è la tua password attuale: riprova, oppure esci e scegli \"{{ forgotPassword }}\" nella pagina di accesso.",
+			"REQUIRED_OR_CODE": "Inserisci la password attuale per salvare questa modifica.",
+			"INVALID_OR_CODE": "Questa non è la tua password attuale. Non è stato modificato nulla.",
+			"USE_CODE": "Usa invece un codice inviato via email",
+			"USE_PASSWORD": "Usa invece la password",
+			"CODE_LABEL": "Codice ricevuto via email",
+			"CODE_REQUIRED": "Per salvare questa modifica, invia un codice al tuo indirizzo email attuale e inseriscilo qui.",
+			"CODE_INVALID": "Il codice non è corretto o è scaduto. Non è stato modificato nulla.",
+			"CODE_GOES_TO": "Il codice viene inviato a {{ email }}.",
+			"CODE_SENT": "Codice inviato a {{ email }}. Può impiegare un minuto ad arrivare.",
+			"CODE_NOT_SENT": "Non è stato possibile inviare il codice. Riprova.",
+			"CODE_TOO_OFTEN": "Sono stati richiesti troppi codici. Attendi un minuto, poi riprova.",
+			"SEND_CODE": "Invia codice",
+			"SEND_CODE_AGAIN": "Invia un nuovo codice"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "L'email è obbligatoria!",

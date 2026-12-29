@@ -88,6 +88,11 @@ export class EquipmentSharingPolicyController extends CrudController<EquipmentSh
 	@Post('/')
 	@UseValidationPipe()
 	async create(@Body() entity: UpdateOrCreateEquipmentSharingPolicyDTO): Promise<IEquipmentSharingPolicy> {
+		await this.equipmentSharingPolicyService.assertMayChangeNamedRow(entity, [
+			PermissionsEnum.ALL_ORG_EDIT,
+			PermissionsEnum.EQUIPMENT_SHARING_POLICY_EDIT
+		]);
+
 		return await this.equipmentSharingPolicyService.create(entity);
 	}
 

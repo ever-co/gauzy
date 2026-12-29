@@ -136,7 +136,9 @@ export class InvoiceItemService extends TenantAwareCrudService<InvoiceItem> {
 	): Promise<IInvoiceItem[]> {
 		const service = this.onTransaction(transaction);
 		const lines = await service.linesOfInvoice(invoiceId, input);
-		return await service.createBulk(invoiceId, lines);
+		const saved = await service.createBulk(invoiceId, lines);
+		// On MikroORM a saved line and its invoice point at each other, so writing them as JSON would never end
+		return saved.map((line) => service.serialize(line as InvoiceItem));
 	}
 
 	/**

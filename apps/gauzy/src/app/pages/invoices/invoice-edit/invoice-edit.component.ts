@@ -10,6 +10,7 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import {
 	BaseEntityEnum,
 	IInvoice,
+	IInvoiceUpdateInput,
 	IOrganizationContact,
 	IInvoiceItem,
 	IOrganization,
@@ -31,7 +32,6 @@ import { InvoiceEmailMutationComponent } from '../invoice-email/invoice-email-mu
 import { calculateInvoiceFormTotals, taxCalculationTypeMatters } from '../invoice-totals';
 import {
 	InvoiceEstimateHistoryService,
-	InvoiceItemService,
 	InvoicesService,
 	OrganizationSettingService,
 	TranslatableService
@@ -46,6 +46,9 @@ import {
 } from '../table-components';
 import { any } from 'underscore';
 import { IPaginationBase, PaginationFilterBaseComponent } from '@gauzy/ui-core/shared';
+
+/** How many times a save reads the invoice again when another write changed it first. */
+const SAVE_ATTEMPTS = 3;
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -120,7 +123,6 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		private readonly store: Store,
 		private readonly router: Router,
 		private readonly fb: UntypedFormBuilder,
-		private readonly invoiceItemService: InvoiceItemService,
 		private readonly translate: TranslateService,
 		private readonly invoicesService: InvoicesService,
 		private readonly toastrService: ToastrService,
@@ -497,7 +499,43 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async updateInvoice(status: string, sendTo?: string) {
-		await this.refreshAlreadyPaid();
+		const stored = await this.refreshAlreadyPaid();
+		let isSaved: boolean;
+		try {
+			isSaved = await this.saveOverStored(stored, status, sendTo);
+		} catch (error) {
+			this.toastrService.danger(error);
+			// Rethrown so the caller stops: an invoice that was not saved is not logged as sent.
+			throw error;
+		}
+		if (isSaved) {
+			this.showSaved();
+			this.goBackToList();
+		}
+	}
+
+	/**
+	 * Saves the edit over the invoice as it was just read. A payment recorded since then has the server refuse the save:
+	 * it starts again from a fresh read, so an older amount never replaces that payment.
+	 *
+	 * @param status The status to save. Left out, the stored one is kept.
+	 */
+	private async saveOverStored(stored: IInvoice, status?: string, sendTo?: string): Promise<boolean> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this.saveInvoice(stored, status ?? stored.status, sendTo);
+			} catch (error) {
+				const hasChangedSinceRead = error?.status === 409;
+				if (!hasChangedSinceRead || attempt >= SAVE_ATTEMPTS) {
+					throw error;
+				}
+			}
+			stored = await this.refreshAlreadyPaid();
+		}
+	}
+
+	/** Saves the invoice with its lines. Answers whether it did: a refused edit says why in a toast. */
+	private async saveInvoice(stored: IInvoice, status: string, sendTo?: string): Promise<boolean> {
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -507,7 +545,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				compareDate(invoiceData.invoiceDate, invoiceData.dueDate)
 			) {
 				this.toastrService.danger('INVOICES_PAGE.INVALID_DATES');
-				return;
+				return false;
 			}
 			const { tenantId } = this.store.user;
 			const { id: organizationId } = this.organization;
@@ -517,13 +555,12 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tenantId
 			});
 
-			if (invoice.items.length && +invoice.items[0].invoiceNumber !== +this.invoice.invoiceNumber) {
+			if (invoice.items.length && invoice.items[0].id !== this.invoice.id) {
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
-				return;
+				return false;
 			}
 
-			const { invoiceDate } = this.form.getRawValue();
-			await this.invoicesService.update(this.invoice.id, {
+			const changes: IInvoiceUpdateInput = {
 				invoiceNumber: invoiceData.invoiceNumber,
 				invoiceDate: moment(invoiceData.invoiceDate).startOf('day').toDate(),
 				dueDate: moment(invoiceData.dueDate).endOf('day').toDate(),
@@ -548,8 +585,9 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.leftToPay()
-			});
+				amountDue: this.leftToPay(),
+				expectedUpdatedAt: stored.updatedAt
+			};
 
 			const invoiceItems: IInvoiceItemCreateInput[] = [];
 			for (const invoiceItem of tableData) {
@@ -588,7 +626,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				invoiceItems.push(itemToAdd);
 			}
 
-			await this.invoiceItemService.createBulk(this.invoice.id, invoiceItems);
+			await this.invoicesService.updateWithItems(this.invoice.id, changes, invoiceItems);
 
 			await this.invoiceEstimateHistoryService.add({
 				action: this.isEstimate
@@ -613,25 +651,41 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 					organization: this.invoice.fromOrganization,
 					organizationId: this.invoice.fromOrganization.id
 				});
+				// Recorded once: the page stays open when the email is cancelled, and may save again
+				this.invoice.hasRemainingAmountInvoiced = true;
+				this.isRemainingAmount = null;
 			}
 
-			if (this.isEstimate) {
-				this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_ESTIMATE');
-				this.router.navigate(['/pages/accounting/invoices/estimates'], {
-					queryParams: {
-						date: moment(invoiceDate).format('MM-DD-YYYY')
-					}
-				});
-			} else {
-				this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
-				this.router.navigate(['/pages/accounting/invoices'], {
-					queryParams: {
-						date: moment(invoiceDate).format('MM-DD-YYYY')
-					}
-				});
-			}
+			return true;
 		} else {
 			this.toastrService.warning('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
+			return false;
+		}
+	}
+
+	private showSaved(): void {
+		if (this.isEstimate) {
+			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_ESTIMATE');
+		} else {
+			this.toastrService.success('INVOICES_PAGE.INVOICES_EDIT_INVOICE');
+		}
+	}
+
+	/** Goes back to the list, on the invoice's date. */
+	private goBackToList(): void {
+		const { invoiceDate } = this.form.getRawValue();
+		if (this.isEstimate) {
+			this.router.navigate(['/pages/accounting/invoices/estimates'], {
+				queryParams: {
+					date: moment(invoiceDate).format('MM-DD-YYYY')
+				}
+			});
+		} else {
+			this.router.navigate(['/pages/accounting/invoices'], {
+				queryParams: {
+					date: moment(invoiceDate).format('MM-DD-YYYY')
+				}
+			});
 		}
 	}
 
@@ -659,8 +713,21 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		}
 	}
 
+	/** The page is busy until the edit is saved: a second click would save it twice, and later typing would be lost. */
 	async sendViaEmail() {
-		await this.refreshAlreadyPaid();
+		if (this.loading) {
+			return;
+		}
+		this.loading = true;
+		try {
+			await this.saveAndEmail();
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	private async saveAndEmail(): Promise<void> {
+		const stored = await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -680,10 +747,17 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tenantId
 			});
 
-			if (invoiceExists.items.length && +invoiceExists.items[0].invoiceNumber !== +this.invoice.invoiceNumber) {
+			if (invoiceExists.items.length && invoiceExists.items[0].id !== this.invoice.id) {
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
 				return;
 			}
+
+			const isSaved = await this.saveBeforeEmail(stored);
+			if (!isSaved) {
+				return;
+			}
+			this.showSaved();
+			this.loading = false;
 
 			const invoice = {
 				id: invoiceData.id,
@@ -753,20 +827,37 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			invoice.invoiceItems = invoiceItems;
 
-			const result = await firstValueFrom(
-				this.dialogService.open(InvoiceEmailMutationComponent, {
-					context: {
-						invoice: invoice,
-						isEstimate: this.isEstimate
-					}
-				}).onClose
-			);
+			const dialogRef = this.dialogService.open(InvoiceEmailMutationComponent, {
+				context: {
+					invoice: invoice,
+					isEstimate: this.isEstimate
+				}
+			});
+			const result = await firstValueFrom(dialogRef.onClose);
 
 			if (result) {
-				await this.updateInvoice('SENT');
+				this.goBackToList();
+				return;
 			}
+			// Escape and the backdrop close the dialog even while its email is leaving: the page stays busy until it has.
+			this.loading = true;
+			await dialogRef.componentRef?.instance?.changed();
 		} else {
 			this.toastrService.danger('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
+		}
+	}
+
+	/**
+	 * Saves the edit before its email: the dialog's preview and the PDF of the email are both made from the saved invoice.
+	 *
+	 * The stored status is kept: the dialog marks the invoice as sent once the email went out.
+	 */
+	private async saveBeforeEmail(stored: IInvoice): Promise<boolean> {
+		try {
+			return await this.saveOverStored(stored);
+		} catch (error) {
+			this.toastrService.danger(error);
+			return false;
 		}
 	}
 
@@ -829,15 +920,19 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		this.refreshPagination();
 	}
 
-	/** Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened. */
-	private async refreshAlreadyPaid(): Promise<void> {
+	/**
+	 * Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened.
+	 * Answers the invoice as it is stored.
+	 */
+	private async refreshAlreadyPaid(): Promise<IInvoice> {
 		const { id: organizationId } = this.organization;
 		const { tenantId } = this.store.user;
 		try {
-			const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
-			this.invoice.alreadyPaid = alreadyPaid;
-			this.alreadyPaid = +alreadyPaid;
+			const stored = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
+			this.invoice.alreadyPaid = stored.alreadyPaid;
+			this.alreadyPaid = +stored.alreadyPaid;
 			this.amountDue = this.leftToPay();
+			return stored;
 		} catch (error) {
 			this.toastrService.danger(error);
 			// Rethrown so the caller stops: nothing is saved with an old amount or logged as sent.

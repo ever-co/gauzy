@@ -21,6 +21,7 @@ import {
 	IOrganizationTeam,
 	IPasswordReset,
 	IResetPasswordRequest,
+	ISigninCodeRequestInput,
 	ISocialAccount,
 	ISocialAccountBase,
 	ISocialAccountExistUser,
@@ -2778,7 +2779,7 @@ export class AuthService extends SocialAuthService {
 	 * @returns {Promise<void>} - A promise indicating the completion of the operation.
 	 */
 	async sendWorkspaceSigninCode(
-		input: IUserEmailInput & Partial<IAppIntegrationConfig>,
+		input: ISigninCodeRequestInput & Partial<IAppIntegrationConfig>,
 		locale: LanguagesEnum
 	): Promise<void> {
 		const { email } = input;
@@ -2881,8 +2882,9 @@ export class AuthService extends SocialAuthService {
 				const { email: mailbox } = users.find((user) => user.email === email) ?? users[0];
 
 				let magicLink: string;
+				const hasLink = !input.codeOnly && !!integration.appMagicSignUrl;
 
-				if (integration.appMagicSignUrl) {
+				if (hasLink) {
 					magicLink = `${integration.appMagicSignUrl}?email=${encodeURIComponent(
 						mailbox
 					)}&code=${encodeURIComponent(magicCode)}`;

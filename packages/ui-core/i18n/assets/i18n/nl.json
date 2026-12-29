@@ -5758,7 +5758,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Huidig wachtwoord",
 			"REQUIRED": "Vul je huidige wachtwoord in om deze wijziging op te slaan. Als je het bent vergeten of er nooit een hebt gekregen, meld je dan af en kies \"{{ forgotPassword }}\" op de inlogpagina.",
-			"INVALID": "Dit is niet je huidige wachtwoord: probeer het opnieuw, of meld je af en kies \"{{ forgotPassword }}\" op de inlogpagina."
+			"INVALID": "Dit is niet je huidige wachtwoord: probeer het opnieuw, of meld je af en kies \"{{ forgotPassword }}\" op de inlogpagina.",
+			"REQUIRED_OR_CODE": "Vul je huidige wachtwoord in om deze wijziging op te slaan.",
+			"INVALID_OR_CODE": "Dat is niet je huidige wachtwoord. Er is niets gewijzigd.",
+			"USE_CODE": "Gebruik in plaats daarvan een code per e-mail",
+			"USE_PASSWORD": "Gebruik in plaats daarvan je wachtwoord",
+			"CODE_LABEL": "Code uit de e-mail",
+			"CODE_REQUIRED": "Stuur een code naar je huidige e-mailadres en vul die hier in om deze wijziging op te slaan.",
+			"CODE_INVALID": "Die code klopt niet of is verlopen. Er is niets gewijzigd.",
+			"CODE_GOES_TO": "De code gaat naar {{ email }}.",
+			"CODE_SENT": "Code verstuurd naar {{ email }}. Het kan een minuut duren voordat die aankomt.",
+			"CODE_NOT_SENT": "De code kon niet worden verstuurd. Probeer het opnieuw.",
+			"CODE_TOO_OFTEN": "Er zijn te veel codes aangevraagd. Wacht een minuut en probeer het dan opnieuw.",
+			"SEND_CODE": "Code versturen",
+			"SEND_CODE_AGAIN": "Nieuwe code versturen"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "E-mail is verplicht!",

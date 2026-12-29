@@ -21,7 +21,7 @@ import { RequestContext } from '../context';
 import { TenantBaseEntity } from '../entities/internal';
 import { CrudService } from './crud.service';
 import { assertCriteriaHasPredicate } from './criteria.helper';
-import { assertGraphNotForeign } from './nested-graph-ownership.helper';
+import { assertGraphNotForeign, namesStoredChildRow } from './nested-graph-ownership.helper';
 import {
 	IMikroOrmScopeColumn,
 	readMikroOrmScopeColumn,
@@ -1000,14 +1000,14 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	 * create() with an id is an upsert, so a create route whose permission is wider than the one of the edit route
 	 * would change the row the body names. An id no row has yet stays welcome.
 	 *
+	 * Call it where the create route comes in, in its controller: update handlers and server-side flows go through
+	 * create() with an id too, for callers who hold no edit permission.
+	 *
 	 * @param entity - The payload about to be created.
 	 * @param editPermissions - The permissions of the edit route, any one of which is enough.
 	 * @throws {ForbiddenException} When the row exists and the caller holds none of them.
 	 */
-	protected async assertMayChangeNamedRow(
-		entity: { id?: unknown },
-		editPermissions: PermissionsEnum[]
-	): Promise<void> {
+	public async assertMayChangeNamedRow(entity: { id?: unknown }, editPermissions: PermissionsEnum[]): Promise<void> {
 		const id = entity?.id;
 		if (!id || !RequestContext.currentUser()) {
 			return;
@@ -1018,6 +1018,30 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 		}
 		if (await this.isStoredRow(id)) {
 			throw new ForbiddenException('The record exists already, and changing it takes the permission to edit it');
+		}
+	}
+
+	/**
+	 * The same question for the lists a create saves along with its record (the sprint links of a task, the
+	 * settings of an integration): see {@link assertMayChangeNamedRow}.
+	 *
+	 * @param entity The create payload, without the lists the service does not take from it.
+	 * @param editPermissions The permissions of the edit route; holding one of them is enough.
+	 * @throws ForbiddenException when a list names a stored row and the caller holds none of them.
+	 */
+	public async assertMayChangeNamedChildren(entity: unknown, editPermissions: PermissionsEnum[]): Promise<void> {
+		if (!RequestContext.currentUser()) {
+			return;
+		}
+		const mayEdit = editPermissions.some((permission) => RequestContext.hasPermission(permission));
+		if (mayEdit) {
+			return;
+		}
+		const { manager, metadata } = this.typeOrmRepository;
+		if (await namesStoredChildRow(manager, metadata, entity)) {
+			throw new ForbiddenException(
+				'A listed record exists already, and changing it takes the permission to edit it'
+			);
 		}
 	}
 

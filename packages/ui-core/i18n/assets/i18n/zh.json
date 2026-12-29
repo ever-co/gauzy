@@ -6290,7 +6290,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "当前密码",
 			"REQUIRED": "请输入当前密码以保存此更改。如果您忘记了密码或从未获得过密码，请退出登录，然后在登录页面选择“{{ forgotPassword }}”。",
-			"INVALID": "这不是您的当前密码：请重试，或退出登录后在登录页面选择“{{ forgotPassword }}”。"
+			"INVALID": "这不是您的当前密码：请重试，或退出登录后在登录页面选择“{{ forgotPassword }}”。",
+			"REQUIRED_OR_CODE": "请输入当前密码以保存此更改。",
+			"INVALID_OR_CODE": "这不是您的当前密码。未作任何更改。",
+			"USE_CODE": "改用电子邮件验证码",
+			"USE_PASSWORD": "改用密码",
+			"CODE_LABEL": "邮件中的验证码",
+			"CODE_REQUIRED": "要保存此更改，请将验证码发送到您当前的电子邮件地址，然后在此输入。",
+			"CODE_INVALID": "验证码不正确或已过期。未作任何更改。",
+			"CODE_GOES_TO": "验证码将发送至 {{ email }}。",
+			"CODE_SENT": "验证码已发送至 {{ email }}，可能需要一分钟才能收到。",
+			"CODE_NOT_SENT": "无法发送验证码，请重试。",
+			"CODE_TOO_OFTEN": "请求验证码的次数过多。请等待一分钟后重试。",
+			"SEND_CODE": "发送验证码",
+			"SEND_CODE_AGAIN": "重新发送验证码"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email 是必填的！",

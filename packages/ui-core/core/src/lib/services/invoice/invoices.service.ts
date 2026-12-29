@@ -6,6 +6,7 @@ import {
 	IInvoice,
 	IInvoiceCreateInput,
 	IInvoiceFindInput,
+	IInvoiceItemCreateInput,
 	IInvoiceUpdateInput,
 	IPagination
 } from '@gauzy/contracts';
@@ -58,6 +59,17 @@ export class InvoicesService {
 
 	update(id: ID, updateInput: IInvoiceUpdateInput): Promise<IInvoice> {
 		return firstValueFrom(this.http.put<IInvoice>(`${API_PREFIX}/invoices/${id}`, updateInput));
+	}
+
+	/** Saves an invoice's fields and all its lines together: a save that fails writes neither. */
+	updateWithItems(
+		id: ID,
+		updateInput: IInvoiceUpdateInput,
+		invoiceItems: IInvoiceItemCreateInput[]
+	): Promise<IInvoice> {
+		return firstValueFrom(
+			this.http.put<IInvoice>(`${API_PREFIX}/invoices/${id}/with-items`, { ...updateInput, invoiceItems })
+		);
 	}
 
 	updateEstimate(id: ID, updateInput: IInvoiceUpdateInput): Promise<IInvoice> {

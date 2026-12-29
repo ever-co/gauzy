@@ -20,6 +20,7 @@ import { SeedSellerPayoutSequence1791000000790 } from '../../database/migrations
 import { OrganizationCreateCommand } from '../../organization/commands';
 import { CommandHandlers } from '../../organization/commands/handlers';
 import { OrganizationService } from '../../organization/organization.service';
+import { TrackingSettingsChangeRecorder } from '../../organization/tracking-settings-change';
 import { Sequence } from '../../sequence/sequence.entity';
 import { SequenceService } from '../../sequence/sequence.service';
 import { UserService } from '../../user/user.service';
@@ -228,7 +229,8 @@ describe('R5-05 — an organization created at runtime gets the commerce default
 				{ provide: UserService, useValue: { find: jest.fn(async () => []) } },
 				{ provide: UserOrganizationService, useValue: { create: jest.fn(async () => ({})) } },
 				{ provide: ContactService, useValue: { create: jest.fn(async () => ({ id: 'contact' })) } },
-				{ provide: ActivityLogService, useValue: {} }
+				{ provide: ActivityLogService, useValue: {} },
+				{ provide: TrackingSettingsChangeRecorder, useValue: { record: jest.fn() } }
 			]
 		}).compile();
 		moduleRef.useLogger(false);

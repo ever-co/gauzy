@@ -239,6 +239,15 @@ describe('EmailResetResolver — one concept, two protocols, the same operations
 		expect(request).toEqual({ email: ADDRESS, currentPassword: 'the-one-in-use' });
 	});
 
+	it('passes the code e-mailed to the current address on', async () => {
+		const { resolver, emailResetService } = surfaces();
+
+		await resolver.requestEmailReset({ email: ADDRESS, currentEmailCode: 'ABCD2345' });
+
+		const [request] = emailResetService.requestChangeEmail.mock.calls[0];
+		expect(request).toEqual({ email: ADDRESS, currentEmailCode: 'ABCD2345' });
+	});
+
 	it('verifies a change through the same service method the REST route calls', async () => {
 		const { resolver, emailResetService } = surfaces();
 

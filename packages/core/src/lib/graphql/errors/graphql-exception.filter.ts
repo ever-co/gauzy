@@ -7,6 +7,7 @@ import { ApiException } from '../../core/errors/api-exception';
 import { resolveDriverPayload } from '../../core/errors/api-exception.filter';
 import { describeDatabaseError, isDatabaseErrorPayload, safeMessageForDatabaseText } from '../../core/errors/database-error';
 import { toSafeHttpException } from '../../core/interceptors/safe-http-exception';
+import { CurrentPasswordException } from '../../user/current-password';
 
 /**
  * Gives a GraphQL error the code its REST counterpart carries.
@@ -43,10 +44,10 @@ export class GraphqlExceptionFilter implements GqlExceptionFilter {
 		// The existing helper, unchanged: it decides the status and normalises everything that is
 		// not already an HttpException.
 		const http = toSafeHttpException(exception);
-		const api = exception instanceof ApiException ? exception : undefined;
+		const named = namedRefusalOf(exception);
 		// The same classification the HTTP envelope runs, so a driver payload cannot be a 409 with a
 		// described message over REST and a 400 VALIDATION_FAILED here.
-		const driver = api ? undefined : resolveDriverPayload(exception instanceof HttpException ? exception.getResponse() : exception);
+		const driver = named ? undefined : resolveDriverPayload(exception instanceof HttpException ? exception.getResponse() : exception);
 		const traceId = RequestContext.currentTraceId();
 
 		// A failure the caller cannot act on is the server's problem, and the caller is told only
@@ -55,7 +56,7 @@ export class GraphqlExceptionFilter implements GqlExceptionFilter {
 		// has no counterpart anywhere in the server's output, so the only way to find the cause is to
 		// reproduce it. Log it here, where the original is still in hand, and keep what the client
 		// receives exactly as it was: the two sides of that trade are the point of the contract.
-		if (!api && !driver && http.getStatus() >= HttpStatus.INTERNAL_SERVER_ERROR) {
+		if (!named && !driver && http.getStatus() >= HttpStatus.INTERNAL_SERVER_ERROR) {
 			this.logger.error(
 				`GraphQL operation failed (${http.getStatus()})${traceId ? ` traceId=${traceId}` : ''}: ${
 					exception instanceof Error ? exception.message : String(exception)
@@ -67,17 +68,31 @@ export class GraphqlExceptionFilter implements GqlExceptionFilter {
 		return new GraphQLError(driver ? describeDatabaseError(driver) : safeMessageFor(exception, http), {
 			extensions: {
 				code:
-					api?.code ??
+					named?.code ??
 					(driver ? ApiErrorCode.INTERNAL_ERROR : DEFAULT_CODE_BY_STATUS[http.getStatus()]) ??
 					ApiErrorCode.INTERNAL_ERROR,
 				status: http.getStatus(),
-				...(api?.details ? { details: api.details } : {}),
+				...(named?.details ? { details: named.details } : {}),
 				// Omitted rather than sent as null when no request context exists, so a client never
 				// has to distinguish "no trace" from "trace is empty".
 				...(traceId ? { traceId } : {})
 			}
 		});
 	}
+}
+
+/**
+ * The exception when it names its own code and details, written for the client. The body of any other exception is not
+ * read: a wrapped driver or transport error has a `code` of its own there, beside fields no client may see.
+ */
+function namedRefusalOf(exception: unknown): ApiException | CurrentPasswordException | undefined {
+	if (exception instanceof ApiException) {
+		return exception;
+	}
+	if (exception instanceof CurrentPasswordException) {
+		return exception;
+	}
+	return undefined;
 }
 
 /**

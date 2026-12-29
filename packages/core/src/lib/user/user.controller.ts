@@ -403,8 +403,8 @@ export class UserController extends CrudController<User> {
 	@Put('/:id')
 	@UseValidationPipe({ transform: true, whitelist: true })
 	async update(@Param('id', UUIDValidationPipe) id: ID, @Body() entity: UpdateUserDTO): Promise<IUser> {
-		const { currentPassword, ...profile } = entity;
-		return await this._userService.updateProfile(id, { ...profile, id }, currentPassword);
+		const { currentPassword, currentEmailCode, ...profile } = entity;
+		return await this._userService.updateProfile(id, { ...profile, id }, currentPassword, currentEmailCode);
 	}
 
 	/**
