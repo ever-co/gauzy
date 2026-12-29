@@ -1,12 +1,15 @@
 import { ForbiddenException } from '@nestjs/common';
 import { DataSource, EntityMetadata } from 'typeorm';
 import { ID, IShareRule, PermissionsEnum } from '@gauzy/contracts';
+import { CONTACT_READ_PERMISSIONS, readableContactsWhere } from '../contact/contact-read-access';
+import { Contact } from '../contact/contact.entity';
 import { RequestContext } from '../core/context';
 import { EMPLOYEE_MONEY_COLUMNS } from '../core/util/caller-restricted-columns.config';
 import { assertSensitiveRelationsAllowed } from '../core/util/sensitive-relations.helper';
 import { mayReadMoneyOf, readsEveryEmployeeMoney } from '../employee/employee-money';
 import { ManagedEmployeeService } from '../employee/managed-employee.service';
 import { canViewTrackedData } from '../shared/guards/employee-tracked-data.guard';
+import { RecordReadRoutes } from './record-read-routes';
 import { buildSharedEntityRelations } from './shared-entity.helper';
 
 /**
@@ -33,9 +36,9 @@ const SHARED_ROOT_READ_PERMISSIONS: Readonly<Record<string, PermissionsEnum[]>> 
 	Task: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
 	OrganizationTeam: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TEAM_VIEW],
 	OrganizationProject: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_PROJECT_VIEW],
-	// Each of these types needs a permission one of its own read routes requires to be shared. These mirror the `GET /:id` routes of each type; a daily plan's `GET /:id` is the
-	// inherited CRUD route, which takes the class's edit pair, while its list routes take the read pair, so either
-	// pair lets its holder open a plan and share it.
+	// Each of these types needs a permission one of its own read routes requires to be shared. These mirror the
+	// `GET /:id` routes of each type; a daily plan's `GET /:id` is the inherited CRUD route, which takes the class's
+	// edit pair, while its list routes take the read pair, so either pair lets its holder open a plan and share it.
 	OrganizationSprint: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_SPRINT_VIEW],
 	OrganizationProjectModule: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.PROJECT_MODULE_READ],
 	Dashboard: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.DASHBOARD_READ],
@@ -47,32 +50,16 @@ const SHARED_ROOT_READ_PERMISSIONS: Readonly<Record<string, PermissionsEnum[]>> 
 	],
 	OrganizationStrategicInitiative: [PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ],
 	OrganizationContact: [PermissionsEnum.ORG_CONTACT_VIEW],
-	Contact: [PermissionsEnum.ORG_CONTACT_VIEW, PermissionsEnum.ORG_CONTACT_EDIT],
 	Deal: [PermissionsEnum.VIEW_SALES_PIPELINES],
 	PayrollRun: [PermissionsEnum.ORG_PAYROLL_VIEW],
 	OrganizationRecurringExpense: [PermissionsEnum.ORG_EXPENSES_VIEW],
 	RequestApproval: [PermissionsEnum.REQUEST_APPROVAL_VIEW],
 	Broadcast: [PermissionsEnum.BROADCAST_READ],
-	ScreeningTask: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW],
-	TaskView: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
+	ScreeningTask: [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW]
 };
 
-/** Types whose read routes are open to every member, so every member may share them. */
-const MEMBER_READABLE_TYPES: ReadonlySet<string> = new Set([
-	'Country',
-	'Currency',
-	'Equipment',
-	'EventType',
-	'Goal',
-	'KeyResult',
-	'Language',
-	'Organization',
-	'OrganizationDepartment',
-	'OrganizationEmploymentType',
-	'OrganizationPosition',
-	'OrganizationVendor',
-	'Tag'
-]);
+/** Reference lists every member reads, which no CRUD controller serves, and equipment. */
+const MEMBER_READABLE_TYPES: ReadonlySet<string> = new Set(['Country', 'Currency', 'Equipment', 'Language']);
 
 /**
  * Types that hold one employee's tracked data. GraphQL takes any entity name, so they can be a share's
@@ -137,6 +124,7 @@ function mayReadSharedRecord(name: string, record: Record<string, unknown> | nul
  * @param dataSource - Where the time slot of a screenshot or a minute, and the organization's tracked-data
  * setting, are looked up.
  * @param managedEmployeeService - Which employees the caller manages.
+ * @param readRoutes - What the routes of the types without a rule here ask for.
  * @param name - The entity name, from the metadata.
  * @param record - The shared record.
  * @returns Whether the caller may read it.
@@ -144,6 +132,7 @@ function mayReadSharedRecord(name: string, record: Record<string, unknown> | nul
 async function mayReadSharedRoot(
 	dataSource: DataSource,
 	managedEmployeeService: ManagedEmployeeService,
+	readRoutes: RecordReadRoutes | undefined,
 	name: string,
 	record: Record<string, unknown> | null
 ): Promise<boolean> {
@@ -170,9 +159,11 @@ async function mayReadSharedRoot(
 	if (MEMBER_READABLE_TYPES.has(name)) {
 		return true;
 	}
+	if (name === 'Contact') {
+		return await mayReadContact(dataSource, record);
+	}
 	if (!TRACKED_DATA_TYPES.has(name)) {
-		// GraphQL takes any entity name, so a type nobody listed is shared only by who sees the whole organization.
-		return RequestContext.hasPermission(PermissionsEnum.ALL_ORG_VIEW);
+		return mayOpenByRoute(readRoutes?.permissionsOf(name));
 	}
 	let employeeId = record?.['employeeId'] as ID | undefined;
 	let organizationId = record?.['organizationId'] as ID | undefined;
@@ -192,6 +183,26 @@ async function mayReadSharedRoot(
 		(await managedEmployeeService.canManageEmployee(employeeId, undefined, organizationId)) &&
 		(await canViewTrackedData(dataSource, [organizationId]))
 	);
+}
+
+/**
+ * Whether the caller may open a record of a type without a rule here, as the route that opens one decides. GraphQL takes
+ * any entity name, so a type no route opens is shared only by who sees the whole organization.
+ */
+function mayOpenByRoute(permissions: PermissionsEnum[] | undefined): boolean {
+	if (!permissions) {
+		return RequestContext.hasPermission(PermissionsEnum.ALL_ORG_VIEW);
+	}
+	return permissions.length === 0 || RequestContext.hasAnyPermission(permissions);
+}
+
+/** Whether the caller may read a contact, which follows whose address it is, as `GET /contact/:id` decides. */
+async function mayReadContact(dataSource: DataSource, record: Record<string, unknown> | null): Promise<boolean> {
+	if (!record?.['id'] || !RequestContext.hasAnyPermission(CONTACT_READ_PERMISSIONS)) {
+		return false;
+	}
+	const where = readableContactsWhere({ id: record['id'] as ID });
+	return await dataSource.getRepository(Contact).exists({ where });
 }
 
 /**
@@ -258,6 +269,7 @@ function assertSharedMoneyReadable(metadata: EntityMetadata, rules: IShareRule, 
  * @param rules - The share rules, already validated by `assertShareRulesAreSafe`.
  * @param dataSource - The data source the shared record was read from.
  * @param managedEmployeeService - Which employees the caller manages.
+ * @param readRoutes - What the routes that open one record ask for.
  * @throws ForbiddenException when the caller lacks a permission the share needs.
  */
 export async function assertCallerMayShare(
@@ -265,14 +277,16 @@ export async function assertCallerMayShare(
 	record: Record<string, unknown> | null,
 	rules: IShareRule,
 	dataSource: DataSource,
-	managedEmployeeService: ManagedEmployeeService
+	managedEmployeeService: ManagedEmployeeService,
+	readRoutes?: RecordReadRoutes
 ): Promise<void> {
 	// Without a request there is no caller to check, as for the sensitive relations below.
 	if (!RequestContext.currentRequestContext()) {
 		return;
 	}
 	const readable = mayReadSharedRecord(metadata.name, record);
-	const mayRead = readable ?? (await mayReadSharedRoot(dataSource, managedEmployeeService, metadata.name, record));
+	const mayRead =
+		readable ?? (await mayReadSharedRoot(dataSource, managedEmployeeService, readRoutes, metadata.name, record));
 	if (!mayRead) {
 		throw new ForbiddenException(`Cannot share this ${metadata.name}: you are not allowed to read it`);
 	}

@@ -17,6 +17,7 @@ import { TenantAwareCrudService } from "../core/crud";
 import { hashRandomToken } from "../core/util/hashed-token";
 import { MikroOrmSharedEntityRepository } from "./repository/mikro-orm-shared-entity.repository";
 import { TypeOrmSharedEntityRepository } from "./repository/type-orm-shared-entity.repository";
+import { RecordReadRoutes } from "./record-read-routes";
 import { SharedEntity } from "./shared-entity.entity";
 import {
     assertShareFieldsArePublishable,
@@ -55,7 +56,8 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
         typeOrmSharedEntityRepository: TypeOrmSharedEntityRepository,
         mikroOrmSharedEntityRepository: MikroOrmSharedEntityRepository,
         private readonly managedEmployeeService: ManagedEmployeeService,
-        @Optional() @Inject(SHARED_ENTITY_LINK_POLICY) private readonly linkPolicy?: ISharedEntityLinkPolicy
+        @Optional() @Inject(SHARED_ENTITY_LINK_POLICY) private readonly linkPolicy?: ISharedEntityLinkPolicy,
+        @Optional() private readonly readRoutes?: RecordReadRoutes
     ) {
         super(typeOrmSharedEntityRepository, mikroOrmSharedEntityRepository);
     }
@@ -94,7 +96,8 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
                 owned,
                 shareRules,
                 this.dataSource,
-                this.managedEmployeeService
+                this.managedEmployeeService,
+                this.readRoutes
             );
 
             const linkOptions = linkOptionsOf(input, new Date());
@@ -484,7 +487,8 @@ export class SharedEntityService extends TenantAwareCrudService<SharedEntity> {
                     target,
                     shareRules,
                     this.dataSource,
-                    this.managedEmployeeService
+                    this.managedEmployeeService,
+                    this.readRoutes
                 );
             }
         }
