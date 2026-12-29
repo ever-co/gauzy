@@ -46,7 +46,7 @@ export function MarkdownImage({ src, alt, node: _node, ...props }: MarkdownImage
 		backgroundColor: 'transparent',
 		color: chatTheme.textPrimary,
 		fontFamily: chatTheme.fontFamily,
-		fontSize: chatTheme.fontSizeSmall,
+		fontSize: 'inherit',
 		textAlign: 'left',
 		cursor: 'pointer'
 	};

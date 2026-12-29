@@ -43,6 +43,11 @@ describe('MarkdownContent media', () => {
 		expect(host.querySelector('button')?.textContent).toMatch(/^Show image from .*example\.com: Chart$/);
 	});
 
+	it('offers the image in the text size of the answer', () => {
+		show('img', { src: 'https://images.example.com/p.png', alt: 'Chart' });
+		expect(host.querySelector('button')?.style.fontSize).toBe('inherit');
+	});
+
 	it('shows an image from another site once the user asks for it', () => {
 		const src = 'https://images.example.com/p.png';
 		show('img', { src, alt: 'Chart' });
