@@ -90,6 +90,11 @@ export interface IInvoiceUpdateInput extends IInvoiceCreateInput {
 	amountDue?: number;
 	hasRemainingAmountInvoiced?: boolean;
 	isArchived?: boolean;
+	/**
+	 * The `updatedAt` the invoice was read with: stated, the update is saved only while the invoice still holds it, else
+	 * nothing is saved and the answer is 409 `CONCURRENT_MODIFICATION`. Left out, it is always saved. Never a column.
+	 */
+	expectedUpdatedAt?: Date | string | null;
 }
 export interface IInvoiceFindInput extends IBasePerTenantAndOrganizationEntityModel {
 	organizationContactId?: string;

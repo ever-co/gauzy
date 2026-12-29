@@ -47,6 +47,9 @@ import {
 import { any } from 'underscore';
 import { IPaginationBase, PaginationFilterBaseComponent } from '@gauzy/ui-core/shared';
 
+/** How many times a save reads the invoice again when another write changed it first. */
+const SAVE_ATTEMPTS = 3;
+
 @UntilDestroy({ checkProperties: true })
 @Component({
     selector: 'ga-invoice-edit',
@@ -496,16 +499,36 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async updateInvoice(status: string, sendTo?: string) {
-		await this.refreshAlreadyPaid();
-		const isSaved = await this.saveInvoice(status, sendTo);
+		const stored = await this.refreshAlreadyPaid();
+		const isSaved = await this.saveOverStored(stored, status, sendTo);
 		if (isSaved) {
 			this.showSaved();
 			this.goBackToList();
 		}
 	}
 
+	/**
+	 * Saves the edit over the invoice as it was just read. A payment recorded since then has the server refuse the save:
+	 * it starts again from a fresh read, so an older amount never replaces that payment.
+	 *
+	 * @param status The status to save. Left out, the stored one is kept.
+	 */
+	private async saveOverStored(stored: IInvoice, status?: string, sendTo?: string): Promise<boolean> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this.saveInvoice(stored, status ?? stored.status, sendTo);
+			} catch (error) {
+				const hasChangedSinceRead = error?.status === 409;
+				if (!hasChangedSinceRead || attempt >= SAVE_ATTEMPTS) {
+					throw error;
+				}
+			}
+			stored = await this.refreshAlreadyPaid();
+		}
+	}
+
 	/** Saves the invoice with its lines. Answers whether it did: a refused edit says why in a toast. */
-	private async saveInvoice(status: string, sendTo?: string): Promise<boolean> {
+	private async saveInvoice(stored: IInvoice, status: string, sendTo?: string): Promise<boolean> {
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -555,7 +578,8 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.leftToPay()
+				amountDue: this.leftToPay(),
+				expectedUpdatedAt: stored.updatedAt
 			};
 
 			const invoiceItems: IInvoiceItemCreateInput[] = [];
@@ -696,7 +720,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	private async saveAndEmail(): Promise<void> {
-		const { status } = await this.refreshAlreadyPaid();
+		const stored = await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -720,6 +744,13 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				this.toastrService.danger('INVOICES_PAGE.INVOICE_NUMBER_DUPLICATE');
 				return;
 			}
+
+			const isSaved = await this.saveBeforeEmail(stored);
+			if (!isSaved) {
+				return;
+			}
+			this.showSaved();
+			this.loading = false;
 
 			const invoice = {
 				id: invoiceData.id,
@@ -789,13 +820,6 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			invoice.invoiceItems = invoiceItems;
 
-			const isSaved = await this.saveBeforeEmail(status);
-			if (!isSaved) {
-				return;
-			}
-			this.showSaved();
-			this.loading = false;
-
 			const result = await firstValueFrom(
 				this.dialogService.open(InvoiceEmailMutationComponent, {
 					context: {
@@ -816,11 +840,11 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	/**
 	 * Saves the edit before its email: the dialog's preview and the PDF of the email are both made from the saved invoice.
 	 *
-	 * @param status The status the invoice is stored with, kept: the dialog marks it as sent once the email went out.
+	 * The stored status is kept: the dialog marks the invoice as sent once the email went out.
 	 */
-	private async saveBeforeEmail(status: string): Promise<boolean> {
+	private async saveBeforeEmail(stored: IInvoice): Promise<boolean> {
 		try {
-			return await this.saveInvoice(status);
+			return await this.saveOverStored(stored);
 		} catch (error) {
 			this.toastrService.danger(error);
 			return false;

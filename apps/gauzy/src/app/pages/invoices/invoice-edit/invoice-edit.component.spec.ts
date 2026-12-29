@@ -43,7 +43,11 @@ describe('InvoiceEditComponent, save and send email', () => {
 			userId: 'user-1',
 			selectedOrganization: organization
 		};
-		const stored = { alreadyPaid: 0, status: InvoiceStatusTypesEnum.DRAFT as string };
+		const stored = {
+			alreadyPaid: 0,
+			status: InvoiceStatusTypesEnum.DRAFT as string,
+			updatedAt: '2026-12-01T09:00:00.000Z'
+		};
 		/** Which invoice holds each number, as the server knows it. */
 		const holders = new Map<number, string>([[7, 'invoice-1']]);
 		const invoices = {
@@ -213,6 +217,64 @@ describe('InvoiceEditComponent, save and send email', () => {
 		expect(toastr.success).not.toHaveBeenCalled();
 		expect(dialogs.open).not.toHaveBeenCalled();
 		expect(router.navigate).not.toHaveBeenCalled();
+	});
+
+	/** Someone records a payment of 50 right after the page has read the invoice: its first save comes too late. */
+	function payBeforeTheSave({ stored, invoices }: ReturnType<typeof openPage>) {
+		invoices.updateWithItems.mockImplementationOnce(async () => {
+			stored.alreadyPaid = 50;
+			stored.status = InvoiceStatusTypesEnum.PARTIALLY_PAID;
+			stored.updatedAt = '2026-12-01T09:00:05.000Z';
+			throw { status: 409 };
+		});
+	}
+
+	it('keeps a payment recorded while the edit was on its way, and emails the invoice with it', async () => {
+		const opened = openPage();
+		const { page, dialog, dialogs, invoices, toastr } = opened;
+		payBeforeTheSave(opened);
+
+		const sending = page.sendViaEmail();
+		await settle();
+		dialog.cancel();
+		await sending;
+
+		const saves = invoices.updateWithItems.mock.calls.map(([, changes]) => changes);
+		expect(saves).toMatchObject([
+			{ expectedUpdatedAt: '2026-12-01T09:00:00.000Z', alreadyPaid: 0 },
+			{
+				expectedUpdatedAt: '2026-12-01T09:00:05.000Z',
+				alreadyPaid: 50,
+				amountDue: 70,
+				status: InvoiceStatusTypesEnum.PARTIALLY_PAID
+			}
+		]);
+		expect(dialogs.open).toHaveBeenCalledTimes(1);
+		expect(dialog.invoice).toMatchObject({ alreadyPaid: 50, amountDue: 70 });
+		expect(toastr.danger).not.toHaveBeenCalled();
+	});
+
+	it('keeps such a payment when the page only saves', async () => {
+		const opened = openPage();
+		payBeforeTheSave(opened);
+
+		await opened.page.updateInvoice(InvoiceStatusTypesEnum.DRAFT);
+
+		expect(opened.invoices.updateWithItems).toHaveBeenCalledTimes(2);
+		expect(opened.invoices.updateWithItems.mock.calls[1][1]).toMatchObject({ alreadyPaid: 50, amountDue: 70 });
+		expect(opened.router.navigate).toHaveBeenCalledTimes(1);
+	});
+
+	it('gives up on an invoice that changes before every save, and says why', async () => {
+		const { page, dialogs, invoices, toastr } = openPage();
+		const refusal = { status: 409 };
+		invoices.updateWithItems.mockRejectedValue(refusal);
+
+		await page.sendViaEmail();
+
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(3);
+		expect(toastr.danger).toHaveBeenCalledWith(refusal);
+		expect(dialogs.open).not.toHaveBeenCalled();
 	});
 
 	it('is busy until the edit is stored, so a second click stores nothing more', async () => {
