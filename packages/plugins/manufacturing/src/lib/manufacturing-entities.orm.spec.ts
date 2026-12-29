@@ -126,11 +126,53 @@ function mikroOrmMapping(metadata: MikroOrmEntityMetadata): IMapping {
 	};
 }
 
-async function measure(): Promise<IMeasurement> {
+/** Runs a read of the entities as they are decorated for one ORM and database, and puts the environment back. */
+async function decoratedFor<T>(environment: { DB_ORM: string; DB_TYPE: string }, read: () => Promise<T>): Promise<T> {
 	const { DB_ORM, DB_TYPE } = process.env;
-	// The mapping depends on the database as well: the live-unique rules take a key column on MySQL.
-	Object.assign(process.env, { DB_ORM: 'mikro-orm', DB_TYPE: 'better-sqlite3' });
+	Object.assign(process.env, environment);
 	try {
+		return await read();
+	} finally {
+		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
+			if (value === undefined) {
+				delete process.env[name];
+			} else {
+				process.env[name] = value;
+			}
+		}
+	}
+}
+
+/** The columns that hold ASCII only on MySQL: the ones the entities declare, and the ones the migration creates. */
+async function measureMysqlAsciiColumns(): Promise<{ declared: string[]; migrated: string[] }> {
+	const measured = { declared: [] as string[], migrated: [] as string[] };
+	await jest.isolateModulesAsync(async () => {
+		const { CORE_STAND_IN } = require('./testing/core-stand-in');
+		jest.doMock('@gauzy/core', () => CORE_STAND_IN);
+		const { MANUFACTURING_ENTITIES } = require('./manufacturing-entities');
+		const { MANUFACTURING_TABLES } = require('./database/manufacturing-migrations');
+		const { getMetadataArgsStorage } = require('typeorm') as typeof import('typeorm');
+		const entities: EntityClass[] = MANUFACTURING_ENTITIES;
+		const tables: IManufacturingTable[] = MANUFACTURING_TABLES;
+		const storage = getMetadataArgsStorage();
+		const tableOf = (entity: unknown) => storage.tables.find((table) => table.target === entity)?.name;
+
+		measured.declared = storage.columns
+			.filter(({ target }) => entities.includes(target as EntityClass))
+			.filter(({ options }) => options.charset === 'ascii' && options.collation === 'ascii_bin')
+			.map(({ target, propertyName }) => `${tableOf(target)}.${propertyName}`);
+		measured.migrated = tables.flatMap((table) =>
+			table.columns
+				.filter(({ type }) => type.mysql.includes('CHARACTER SET ascii COLLATE ascii_bin'))
+				.map(({ name }) => `${table.name}.${name}`)
+		);
+	});
+	return measured;
+}
+
+async function measure(): Promise<IMeasurement> {
+	// The mapping depends on the database as well: the live-unique rules take a key column on MySQL.
+	return decoratedFor({ DB_ORM: 'mikro-orm', DB_TYPE: 'better-sqlite3' }, async () => {
 		let measurement: IMeasurement | undefined;
 		await jest.isolateModulesAsync(async () => {
 			const { CORE_STAND_IN } = require('./testing/core-stand-in');
@@ -172,15 +214,7 @@ async function measure(): Promise<IMeasurement> {
 			throw new Error('The entities could not be measured.');
 		}
 		return measurement;
-	} finally {
-		for (const [name, value] of Object.entries({ DB_ORM, DB_TYPE })) {
-			if (value === undefined) {
-				delete process.env[name];
-			} else {
-				process.env[name] = value;
-			}
-		}
-	}
+	});
 }
 
 describe('manufacturing entities under both ORMs', () => {
@@ -257,4 +291,12 @@ describe('manufacturing entities under both ORMs', () => {
 			});
 		}
 	});
+
+	it('hold ASCII only where the migration says so on MySQL, so that a long text fits in an index', async () => {
+		const environment = { DB_ORM: 'typeorm', DB_TYPE: 'mysql' };
+		const { declared, migrated } = await decoratedFor(environment, measureMysqlAsciiColumns);
+
+		expect(migrated).toEqual(['bill_of_materials_explosion.path']);
+		expect(declared).toEqual(migrated);
+	}, 120_000);
 });
