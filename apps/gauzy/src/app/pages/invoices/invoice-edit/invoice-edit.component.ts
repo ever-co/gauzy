@@ -767,20 +767,44 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 
 			invoice.invoiceItems = invoiceItems;
 
-			const result = await firstValueFrom(
-				this.dialogService.open(InvoiceEmailMutationComponent, {
-					context: {
-						invoice: invoice,
-						isEstimate: this.isEstimate
-					}
-				}).onClose
-			);
+			let isSaved = false;
+			const saveOnce = async (): Promise<boolean> => {
+				// An email that failed can be sent again from the dialog, which then finds the edit already saved
+				if (!isSaved) {
+					isSaved = await this.saveBeforeEmail();
+				}
+				return isSaved;
+			};
+			const dialogRef = this.dialogService.open(InvoiceEmailMutationComponent, {
+				context: {
+					invoice: invoice,
+					isEstimate: this.isEstimate,
+					beforeSend: saveOnce
+				}
+			});
+			await firstValueFrom(dialogRef.onClose);
+			// Escape and the backdrop close the dialog even while it saves or sends
+			await dialogRef.componentRef?.instance?.changed();
 
-			if (result) {
-				await this.updateInvoice('SENT');
+			if (isSaved) {
+				this.leaveSavedInvoice();
 			}
 		} else {
 			this.toastrService.danger('INVOICES_PAGE.INVOICE_ITEM.NO_ITEMS');
+		}
+	}
+
+	/**
+	 * Saves the edit before its email leaves, since the PDF attached to the email is made from the saved invoice. The
+	 * status stays as it is stored: the dialog marks the invoice as sent once the email went out.
+	 */
+	private async saveBeforeEmail(): Promise<boolean> {
+		const { status } = await this.refreshAlreadyPaid();
+		try {
+			return await this.saveInvoice(status);
+		} catch (error) {
+			this.toastrService.danger(error);
+			return false;
 		}
 	}
 
@@ -843,15 +867,19 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		this.refreshPagination();
 	}
 
-	/** Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened. */
-	private async refreshAlreadyPaid(): Promise<void> {
+	/**
+	 * Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened.
+	 * Answers the invoice as it is stored.
+	 */
+	private async refreshAlreadyPaid(): Promise<IInvoice> {
 		const { id: organizationId } = this.organization;
 		const { tenantId } = this.store.user;
 		try {
-			const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
-			this.invoice.alreadyPaid = alreadyPaid;
-			this.alreadyPaid = +alreadyPaid;
+			const stored = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
+			this.invoice.alreadyPaid = stored.alreadyPaid;
+			this.alreadyPaid = +stored.alreadyPaid;
 			this.amountDue = this.leftToPay();
+			return stored;
 		} catch (error) {
 			this.toastrService.danger(error);
 			// Rethrown so the caller stops: nothing is saved with an old amount or logged as sent.
