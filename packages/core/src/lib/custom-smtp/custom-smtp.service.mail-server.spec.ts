@@ -4,7 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { DataSource, EntitySchema, Repository } from 'typeorm';
 import { ICustomSmtp } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
-import { AddCustomSmtpPublicHostOnly1791000095100 } from '../database/migrations/1791000095100-AddCustomSmtpPublicHostOnly';
+import { AddCustomSmtpPublicHostOnly1791000201600 } from '../database/migrations/1791000201600-AddCustomSmtpPublicHostOnly';
 import { SMTPUtils } from '../email-send/utils';
 import { openPublicMailSocket } from '../email-send/mail-server-policy';
 import { CustomSmtp } from './custom-smtp.entity';
@@ -80,7 +80,7 @@ describe('CustomSmtpService: the mail server a tenant names', () => {
 				[id, tenantId, host]
 			);
 		}
-		const migration = new AddCustomSmtpPublicHostOnly1791000095100();
+		const migration = new AddCustomSmtpPublicHostOnly1791000201600();
 		await migration.up(queryRunner);
 		await migration.down(queryRunner);
 		await migration.up(queryRunner);

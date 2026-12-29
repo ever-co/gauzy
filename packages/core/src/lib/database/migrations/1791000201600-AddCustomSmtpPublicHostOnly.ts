@@ -9,8 +9,8 @@ const COLUMN = 'isPublicHostOnly';
  * Whether the mail server of a tenant's SMTP settings must have a public address. Nullable and without a default: the
  * settings saved so far stay empty, which is what lets those on a private network go on working.
  */
-export class AddCustomSmtpPublicHostOnly1791000095100 implements MigrationInterface {
-	name = 'AddCustomSmtpPublicHostOnly1791000095100';
+export class AddCustomSmtpPublicHostOnly1791000201600 implements MigrationInterface {
+	name = 'AddCustomSmtpPublicHostOnly1791000201600';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		console.log(chalk.yellow(this.name + ' start running!'));
