@@ -1,3 +1,4 @@
+// cspell:ignore subscr ptions ubscriptions
 import '../entities/internal';
 
 import { ForbiddenException } from '@nestjs/common';
