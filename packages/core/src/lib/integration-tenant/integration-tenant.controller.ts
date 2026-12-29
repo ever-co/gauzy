@@ -140,6 +140,7 @@ export class IntegrationTenantController extends CrudController<IntegrationTenan
 		// Fail closed: anything under `settings` that is not a plain array of allowlisted settings is refused.
 		// The GraphQL `createIntegrationTenant` makes the same call (SEC-E-03).
 		assertClientMayWriteIntegrationSettings(input?.name, input?.settings);
+		await this._integrationTenantService.assertMayChangeNamedRow(input, [PermissionsEnum.INTEGRATION_EDIT]);
 
 		const { entityMaps: _entityMaps, ...integrationTenant } = input as IIntegrationTenantCreateInput &
 			Pick<IntegrationTenant, 'entityMaps'>;

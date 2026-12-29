@@ -10,6 +10,7 @@ import {
 	BroadcastCategoryEnum,
 	BroadcastVisibilityModeEnum,
 	ID,
+	IntegrationEnum,
 	PermissionsEnum
 } from '@gauzy/contracts';
 import { RequestContext } from '../context';
@@ -24,6 +25,8 @@ import { EmployeeAvailabilityController } from '../../employee-availability/empl
 import { EmployeeAvailabilityService } from '../../employee-availability/employee-availability.service';
 import { EquipmentSharingPolicyController } from '../../equipment-sharing-policy/equipment-sharing-policy.controller';
 import { EquipmentSharingPolicyService } from '../../equipment-sharing-policy/equipment-sharing-policy.service';
+import { IntegrationTenantController } from '../../integration-tenant/integration-tenant.controller';
+import { IntegrationTenantService } from '../../integration-tenant/integration-tenant.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -96,6 +99,14 @@ const ROUTES: ICreateRoute[] = [
 		add: PermissionsEnum.EQUIPMENT_SHARING_POLICY_ADD,
 		edit: [PermissionsEnum.ALL_ORG_EDIT, PermissionsEnum.EQUIPMENT_SHARING_POLICY_EDIT],
 		body: (id) => ({ id, name: 'Laptops', organizationId: ORGANIZATION_ID })
+	},
+	{
+		path: '/integration-tenant',
+		controller: IntegrationTenantController,
+		services: [IntegrationTenantService],
+		add: PermissionsEnum.INTEGRATION_ADD,
+		edit: [PermissionsEnum.INTEGRATION_EDIT],
+		body: (id) => ({ id, name: IntegrationEnum.GAUZY_AI, organizationId: ORGANIZATION_ID })
 	}
 ];
 
