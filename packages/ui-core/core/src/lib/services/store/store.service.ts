@@ -34,6 +34,8 @@ export interface AppState {
 	selectedWorkspace: IWorkSpace;
 	workspacesLoading: boolean;
 	workspacesError: string | null;
+	/** Whether the listed workspaces are incomplete until the user confirms their address by e-mail. */
+	workspacesAwaitAddress: boolean;
 	systemLanguages: ILanguage[];
 	featureToggles: IFeatureToggle[];
 	featureOrganizations: IFeatureOrganization[];
@@ -66,6 +68,7 @@ export function createInitialAppState(): AppState {
 		workspaces: [],
 		workspacesLoading: false,
 		workspacesError: null,
+		workspacesAwaitAddress: false,
 		featureToggles: [],
 		featureOrganizations: [],
 		featureTenant: [],
@@ -158,6 +161,7 @@ export class Store {
 	selectedWorkspace$ = this.appQuery.select((state) => state.selectedWorkspace);
 	workspacesLoading$ = this.appQuery.select((state) => state.workspacesLoading);
 	workspacesError$ = this.appQuery.select((state) => state.workspacesError);
+	workspacesAwaitAddress$ = this.appQuery.select((state) => state.workspacesAwaitAddress);
 	userRolePermissions$ = this.appQuery.select((state) => state.userRolePermissions);
 	featureToggles$ = this.appQuery.select((state) => state.featureToggles);
 	featureOrganizations$ = this.appQuery.select((state) => state.featureOrganizations);
@@ -606,12 +610,18 @@ export class Store {
 		this.appStore.update({ workspacesError: error });
 	}
 
+	/** Whether the listed workspaces are incomplete until the user confirms their address by e-mail. */
+	get workspacesAwaitAddress(): boolean {
+		return this.appQuery.getValue().workspacesAwaitAddress;
+	}
+
 	/**
 	 * Load workspaces and update the store
 	 * @param workspaces - Array of workspaces to set
 	 * @param selectedWorkspaceId - ID of the workspace to mark as selected
+	 * @param awaitAddress - Whether the list is incomplete until the user confirms their address by e-mail
 	 */
-	setWorkspaces(workspaces: IWorkSpace[], selectedWorkspaceId?: string): void {
+	setWorkspaces(workspaces: IWorkSpace[], selectedWorkspaceId?: string, awaitAddress = false): void {
 		// Mark the selected workspace
 		const updatedWorkspaces = workspaces.map((workspace) => ({
 			...workspace,
@@ -626,7 +636,8 @@ export class Store {
 			workspaces: updatedWorkspaces,
 			selectedWorkspace,
 			workspacesLoading: false,
-			workspacesError: null
+			workspacesError: null,
+			workspacesAwaitAddress: awaitAddress
 		});
 	}
 
