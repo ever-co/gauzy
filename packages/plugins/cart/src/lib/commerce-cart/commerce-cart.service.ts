@@ -239,7 +239,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 	}
 
 	/**
-	 * Refuses a cart, or a change to one, that names a channel, region, customer or user of another tenant
+	 * Refuses a cart, or a change to one, that names a channel, region, customer, user or address of another tenant
 	 * (`CART_REFERENCES`). Checked on the TypeORM manager, which reads these tables under either ORM.
 	 *
 	 * @param payload The cart, or the change set, about to be written.

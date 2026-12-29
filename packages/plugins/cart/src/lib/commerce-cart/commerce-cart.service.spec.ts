@@ -3530,12 +3530,14 @@ describe('CommerceCartService — the ids a cart names (CART_REFERENCES)', () =>
 		expect(tables.commerce_cart[0].customerId).toBeUndefined();
 	});
 
-	it('states the channel, region, customer and user', () => {
+	it('states the channel, region, customer, user and addresses', () => {
 		expect(CART_REFERENCES).toEqual({
 			channelId: 'channel',
 			regionId: 'region',
 			customerId: 'organization_contact',
-			userId: 'user'
+			userId: 'user',
+			shippingAddressId: 'address',
+			billingAddressId: 'address'
 		});
 	});
 });
