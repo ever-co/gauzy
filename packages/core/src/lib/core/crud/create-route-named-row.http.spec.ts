@@ -5,13 +5,21 @@ import { CanActivate, INestApplication, Type } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
-import { ID, PermissionsEnum } from '@gauzy/contracts';
+import {
+	BaseEntityEnum,
+	BroadcastCategoryEnum,
+	BroadcastVisibilityModeEnum,
+	ID,
+	PermissionsEnum
+} from '@gauzy/contracts';
 import { RequestContext } from '../context';
 import { MultiORMEnum } from '../utils';
 import { PermissionGuard, TenantPermissionGuard } from '../../shared/guards';
 import { OrganizationBelongsToUserConstraint } from '../../shared/validators/constraints/organization-belongs-to-user.constraint';
 import { AppointmentEmployeesController } from '../../appointment-employees/appointment-employees.controller';
 import { AppointmentEmployeesService } from '../../appointment-employees/appointment-employees.service';
+import { BroadcastController } from '../../broadcast/broadcast.controller';
+import { BroadcastService } from '../../broadcast/broadcast.service';
 import { CrudService } from './crud.service';
 
 /**
@@ -48,6 +56,23 @@ const ROUTES: ICreateRoute[] = [
 		add: PermissionsEnum.EMPLOYEE_AVAILABILITY_CREATE,
 		edit: [PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE],
 		body: (id) => ({ id, appointmentId: OTHER_ID, organizationId: ORGANIZATION_ID })
+	},
+	{
+		path: '/broadcasts',
+		controller: BroadcastController,
+		services: [BroadcastService],
+		add: PermissionsEnum.BROADCAST_CREATE,
+		edit: [PermissionsEnum.BROADCAST_UPDATE],
+		body: (id) => ({
+			id,
+			title: 'Office closed on Friday',
+			content: { text: 'Back on Monday' },
+			category: BroadcastCategoryEnum.ANNOUNCEMENT,
+			visibilityMode: BroadcastVisibilityModeEnum.ORGANIZATION,
+			entity: BaseEntityEnum.OrganizationTeam,
+			entityId: OTHER_ID,
+			organizationId: ORGANIZATION_ID
+		})
 	}
 ];
 
