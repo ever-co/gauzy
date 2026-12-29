@@ -1,3 +1,4 @@
+// cspell:ignore cret
 import { EventEmitter } from 'node:events';
 import { createPerfMetricsMiddleware, currentRequestPerf, instrumentPg, pgPoolStats } from './perf-metrics';
 
