@@ -1000,14 +1000,14 @@ export abstract class TenantAwareCrudService<T extends TenantBaseEntity>
 	 * create() with an id is an upsert, so a create route whose permission is wider than the one of the edit route
 	 * would change the row the body names. An id no row has yet stays welcome.
 	 *
+	 * Call it where the create route comes in, in its controller: update handlers and server-side flows go through
+	 * create() with an id too, for callers who hold no edit permission.
+	 *
 	 * @param entity - The payload about to be created.
 	 * @param editPermissions - The permissions of the edit route, any one of which is enough.
 	 * @throws {ForbiddenException} When the row exists and the caller holds none of them.
 	 */
-	protected async assertMayChangeNamedRow(
-		entity: { id?: unknown },
-		editPermissions: PermissionsEnum[]
-	): Promise<void> {
+	public async assertMayChangeNamedRow(entity: { id?: unknown }, editPermissions: PermissionsEnum[]): Promise<void> {
 		const id = entity?.id;
 		if (!id || !RequestContext.currentUser()) {
 			return;
