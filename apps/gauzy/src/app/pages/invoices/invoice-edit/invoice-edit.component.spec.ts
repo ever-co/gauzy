@@ -6,14 +6,15 @@ import { Subject } from 'rxjs';
 import {
 	DiscountTaxTypeEnum,
 	IInvoice,
-	IInvoiceItem,
+	IInvoiceFindInput,
+	IInvoiceItemCreateInput,
+	IInvoiceUpdateInput,
 	IOrganization,
 	InvoiceStatusTypesEnum,
 	InvoiceTypeEnum
 } from '@gauzy/contracts';
 import {
 	InvoiceEstimateHistoryService,
-	InvoiceItemService,
 	InvoicesService,
 	OrganizationSettingService,
 	Store,
@@ -43,18 +44,23 @@ describe('InvoiceEditComponent, save and send email', () => {
 			selectedOrganization: organization
 		};
 		const stored = { alreadyPaid: 0, status: InvoiceStatusTypesEnum.DRAFT as string };
+		/** Which invoice holds each number, as the server knows it. */
+		const holders = new Map<number, string>([[7, 'invoice-1']]);
 		const invoices = {
-			getAll: jest.fn(async () => ({ items: [], total: 0 })),
+			getAll: jest.fn(async ({ invoiceNumber }: IInvoiceFindInput) => {
+				const id = holders.get(+invoiceNumber);
+				return { items: id ? [{ id, invoiceNumber }] : [] };
+			}),
 			getById: jest.fn(async () => ({ ...stored })),
-			update: jest.fn<Promise<void>, [string, Partial<IInvoice>]>(async () => void calls.push('save invoice')),
+			updateWithItems: jest.fn<Promise<void>, [string, IInvoiceUpdateInput, IInvoiceItemCreateInput[]]>(
+				async (id, { invoiceNumber }) => {
+					calls.push('save invoice and lines');
+					holders.set(invoiceNumber, id);
+				}
+			),
 			sendEmail: jest.fn(async () => void calls.push('send email')),
 			updateAction: jest.fn<Promise<void>, [string, Partial<IInvoice>]>(
 				async () => void calls.push('mark as sent')
-			)
-		};
-		const items = {
-			createBulk: jest.fn<Promise<void>, [string, Partial<IInvoiceItem>[]]>(
-				async () => void calls.push('save lines')
 			)
 		};
 		const history = { add: jest.fn(async ({ action }: { action: string }) => void calls.push(action)) };
@@ -89,7 +95,6 @@ describe('InvoiceEditComponent, save and send email', () => {
 			store as unknown as Store,
 			router as unknown as Router,
 			new UntypedFormBuilder(),
-			items as unknown as InvoiceItemService,
 			translate,
 			invoices as unknown as InvoicesService,
 			toastr as unknown as ToastrService,
@@ -126,11 +131,11 @@ describe('InvoiceEditComponent, save and send email', () => {
 		page.smartTableSource.load([{ description: 'Design', price: 120, quantity: 1, totalValue: 120 }]);
 		page.total = 120;
 
-		return { page, dialog, closed, calls, stored, invoices, items, toastr, router };
+		return { page, dialog, closed, calls, stored, holders, invoices, toastr, router };
 	}
 
 	it('stores the edited amounts before the email leaves', async () => {
-		const { page, dialog, calls, invoices, items } = openPage();
+		const { page, dialog, calls, invoices } = openPage();
 
 		const sending = page.sendViaEmail();
 		await settle();
@@ -138,15 +143,16 @@ describe('InvoiceEditComponent, save and send email', () => {
 		await sending;
 
 		expect(calls).toEqual([
-			'save invoice',
-			'save lines',
+			'save invoice and lines',
 			'INVOICES_PAGE.INVOICES_EDIT_INVOICE',
 			'send email',
 			'mark as sent',
 			'INVOICES_PAGE.INVOICE_SENT_TO'
 		]);
-		expect(invoices.update.mock.calls[0][1]).toMatchObject({ totalValue: 120 });
-		expect(items.createBulk.mock.calls[0][1]).toMatchObject([{ price: 120, totalValue: 120 }]);
+		const [id, changes, lines] = invoices.updateWithItems.mock.calls[0];
+		expect(id).toBe('invoice-1');
+		expect(changes).toMatchObject({ totalValue: 120 });
+		expect(lines).toMatchObject([{ price: 120, totalValue: 120 }]);
 	});
 
 	it.each([
@@ -178,9 +184,9 @@ describe('InvoiceEditComponent, save and send email', () => {
 	});
 
 	it('sends no email when the edit cannot be stored, and says why', async () => {
-		const { page, dialog, invoices, items, toastr, router } = openPage();
-		const refusal = new Error('The lines were not saved');
-		items.createBulk.mockRejectedValueOnce(refusal);
+		const { page, dialog, invoices, toastr, router } = openPage();
+		const refusal = new Error('The invoice was not saved');
+		invoices.updateWithItems.mockRejectedValueOnce(refusal);
 
 		const sending = page.sendViaEmail();
 		await settle();
@@ -205,12 +211,14 @@ describe('InvoiceEditComponent, save and send email', () => {
 		await settle();
 		await expect(dialog.sendEmail()).rejects.toThrow('No connection');
 
-		expect(invoices.update.mock.calls[0][1]).toMatchObject({ status: InvoiceStatusTypesEnum.PARTIALLY_PAID });
+		expect(invoices.updateWithItems.mock.calls[0][1]).toMatchObject({
+			status: InvoiceStatusTypesEnum.PARTIALLY_PAID
+		});
 		expect(invoices.updateAction).not.toHaveBeenCalled();
 	});
 
 	it('stores the edit once when a failed email is sent again', async () => {
-		const { page, dialog, invoices, items } = openPage();
+		const { page, dialog, invoices } = openPage();
 		invoices.sendEmail.mockRejectedValueOnce(new Error('No connection'));
 
 		const sending = page.sendViaEmail();
@@ -220,8 +228,7 @@ describe('InvoiceEditComponent, save and send email', () => {
 		await sending;
 
 		expect(invoices.sendEmail).toHaveBeenCalledTimes(2);
-		expect(invoices.update).toHaveBeenCalledTimes(1);
-		expect(items.createBulk).toHaveBeenCalledTimes(1);
+		expect(invoices.updateWithItems).toHaveBeenCalledTimes(1);
 	});
 
 	it('goes back to the list when the edit was stored and the failed email is given up', async () => {

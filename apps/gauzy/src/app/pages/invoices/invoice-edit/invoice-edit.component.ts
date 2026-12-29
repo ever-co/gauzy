@@ -10,6 +10,7 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import {
 	BaseEntityEnum,
 	IInvoice,
+	IInvoiceUpdateInput,
 	IOrganizationContact,
 	IInvoiceItem,
 	IOrganization,
@@ -31,7 +32,6 @@ import { InvoiceEmailMutationComponent } from '../invoice-email/invoice-email-mu
 import { calculateInvoiceFormTotals, taxCalculationTypeMatters } from '../invoice-totals';
 import {
 	InvoiceEstimateHistoryService,
-	InvoiceItemService,
 	InvoicesService,
 	OrganizationSettingService,
 	TranslatableService
@@ -120,7 +120,6 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		private readonly store: Store,
 		private readonly router: Router,
 		private readonly fb: UntypedFormBuilder,
-		private readonly invoiceItemService: InvoiceItemService,
 		private readonly translate: TranslateService,
 		private readonly invoicesService: InvoicesService,
 		private readonly toastrService: ToastrService,
@@ -530,7 +529,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				return false;
 			}
 
-			await this.invoicesService.update(this.invoice.id, {
+			const changes: IInvoiceUpdateInput = {
 				invoiceNumber: invoiceData.invoiceNumber,
 				invoiceDate: moment(invoiceData.invoiceDate).startOf('day').toDate(),
 				dueDate: moment(invoiceData.dueDate).endOf('day').toDate(),
@@ -556,7 +555,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				alreadyPaid: this.invoice.alreadyPaid,
 				amountDue: this.leftToPay()
-			});
+			};
 
 			const invoiceItems: IInvoiceItemCreateInput[] = [];
 			for (const invoiceItem of tableData) {
@@ -595,7 +594,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				invoiceItems.push(itemToAdd);
 			}
 
-			await this.invoiceItemService.createBulk(this.invoice.id, invoiceItems);
+			await this.invoicesService.updateWithItems(this.invoice.id, changes, invoiceItems);
 
 			await this.invoiceEstimateHistoryService.add({
 				action: this.isEstimate
