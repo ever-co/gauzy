@@ -6605,6 +6605,7 @@
 		"ATTENDANCE": "Посещаемость",
 		"SHIFTS": "Смены",
 		"PAYROLL": "Зарплата",
+		"FIXED_ASSETS": "Основные средства",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Расширенный контроль доступа",
 		"MULTI-CURRENCY_PRICING": "Мультивалютные цены",
@@ -6811,6 +6812,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Расчёты зарплаты с начислениями и удержаниями по каждому сотруднику, их утверждение и выплаченные суммы по валютам."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Реестр основных средств, амортизация, перемещения, ремонты, выбытия, обслуживание и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорт из Hubstaff в фоновом режиме с параметрами для каждого подключения, ходом выполнения, проблемами и предпросмотром."

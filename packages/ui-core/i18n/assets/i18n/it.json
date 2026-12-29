@@ -6580,6 +6580,7 @@
 		"ATTENDANCE": "Presenze",
 		"SHIFTS": "Turni",
 		"PAYROLL": "Buste paga",
+		"FIXED_ASSETS": "Cespiti",
 		"HUBSTAFF_SYNC_RUNS": "Sincronizzazioni Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Controllo degli accessi avanzato",
 		"MULTI-CURRENCY_PRICING": "Prezzi multivaluta",
@@ -6786,6 +6787,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Cicli paga con competenze e trattenute per dipendente, la loro approvazione e i totali pagati per valuta."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Il registro dei cespiti, ammortamenti, spostamenti, riparazioni, dismissioni, manutenzione e inventari."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importazioni da Hubstaff eseguite in background, con opzioni per connessione, avanzamento, problemi e un'anteprima."

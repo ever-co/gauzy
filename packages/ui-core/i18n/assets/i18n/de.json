@@ -6576,6 +6576,7 @@
 		"ATTENDANCE": "Anwesenheit",
 		"SHIFTS": "Schichten",
 		"PAYROLL": "Lohnabrechnung",
+		"FIXED_ASSETS": "Anlagevermögen",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff-Synchronisierungsläufe",
 		"ADVANCED_ACCESS_CONTROL": "Erweiterte Zugriffskontrolle",
 		"MULTI-CURRENCY_PRICING": "Preise in mehreren Währungen",
@@ -6782,6 +6783,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Lohnläufe mit Bezügen und Abzügen je Mitarbeiter, ihre Genehmigung und die gezahlten Summen je Währung."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Anlagenverzeichnis, Abschreibungen, Umzüge, Reparaturen, Abgänge, Wartung und Inventuren."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff-Importe, die im Hintergrund laufen, mit Optionen pro Verbindung, Fortschritt, Problemen und einer Vorschau."

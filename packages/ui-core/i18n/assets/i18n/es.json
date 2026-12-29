@@ -6582,6 +6582,7 @@
 		"ATTENDANCE": "Asistencia",
 		"SHIFTS": "Turnos",
 		"PAYROLL": "Nómina",
+		"FIXED_ASSETS": "Activos fijos",
 		"HUBSTAFF_SYNC_RUNS": "Ejecuciones de sincronización de Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Control de acceso avanzado",
 		"MULTI-CURRENCY_PRICING": "Precios en varias monedas",
@@ -6788,6 +6789,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Ejecuciones de nómina con ingresos y deducciones por empleado, su aprobación y los totales pagados por moneda."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "El registro de activos, amortizaciones, traslados, reparaciones, bajas, mantenimiento e inventarios."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importaciones de Hubstaff que se ejecutan en segundo plano, con opciones por conexión, progreso, incidencias y una vista previa."

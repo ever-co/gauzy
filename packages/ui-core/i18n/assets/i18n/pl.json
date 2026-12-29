@@ -6579,6 +6579,7 @@
 		"ATTENDANCE": "Obecność",
 		"SHIFTS": "Zmiany",
 		"PAYROLL": "Płace",
+		"FIXED_ASSETS": "Środki trwałe",
 		"HUBSTAFF_SYNC_RUNS": "Synchronizacje Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Zaawansowana kontrola dostępu",
 		"MULTI-CURRENCY_PRICING": "Ceny w wielu walutach",
@@ -6785,6 +6786,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Listy płac ze składnikami i potrąceniami każdego pracownika, ich zatwierdzanie i sumy wypłacone w każdej walucie."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Ewidencja środków trwałych, amortyzacja, przeniesienia, naprawy, likwidacje i sprzedaż, konserwacja oraz inwentaryzacje."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Importy z Hubstaff działające w tle, z opcjami dla każdego połączenia, postępem, problemami i podglądem."

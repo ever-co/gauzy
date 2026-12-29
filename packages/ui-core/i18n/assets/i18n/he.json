@@ -6598,6 +6598,7 @@
 		"ATTENDANCE": "נוכחות",
 		"SHIFTS": "משמרות",
 		"PAYROLL": "שכר",
+		"FIXED_ASSETS": "רכוש קבוע",
 		"HUBSTAFF_SYNC_RUNS": "הרצות סנכרון של Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "בקרת גישה מתקדמת",
 		"MULTI-CURRENCY_PRICING": "תמחור בריבוי מטבעות",
@@ -6804,6 +6805,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "הרצות שכר עם תשלומים וניכויים לכל עובד, אישורן והסכומים ששולמו לפי מטבע."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "מרשם הנכסים, פחת, העברות, תיקונים, גריעות, תחזוקה וספירות."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "ייבוא מ-Hubstaff שרץ ברקע, עם אפשרויות לכל חיבור, התקדמות, בעיות ותצוגה מקדימה."

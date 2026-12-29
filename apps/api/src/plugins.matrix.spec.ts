@@ -41,6 +41,7 @@ const STUBBED = Array.from(PLUGINS_SOURCE.matchAll(/from '((?:@gauzy\/plugin-|\.
 		name !== '@gauzy/plugin-attendance' &&
 		name !== '@gauzy/plugin-shifts' &&
 		name !== '@gauzy/plugin-payroll' &&
+		name !== '@gauzy/plugin-fixed-assets' &&
 		name !== '@gauzy/plugin-admin-console'
 );
 
@@ -80,6 +81,7 @@ class PayrollPlugin {}
 class AdminConsolePlugin {}
 class AttendancePlugin {}
 class ShiftsPlugin {}
+class FixedAssetsPlugin {}
 
 /** A stand-in plugin class; `init()` mimics the configurable plugins. */
 function stubPluginClass() {
@@ -223,6 +225,7 @@ function loadPlugins(env: Record<string, string | undefined>, before?: () => voi
 			jest.doMock('@gauzy/plugin-admin-console', () => ({ AdminConsolePlugin }));
 			jest.doMock('@gauzy/plugin-attendance', () => ({ AttendancePlugin }));
 			jest.doMock('@gauzy/plugin-shifts', () => ({ ShiftsPlugin }));
+			jest.doMock('@gauzy/plugin-fixed-assets', () => ({ FixedAssetsPlugin }));
 			// eslint-disable-next-line @typescript-eslint/no-var-requires
 			plugins = require('./plugins').plugins;
 		});
@@ -747,6 +750,21 @@ describe('API plugin list: attendance and shifts', () => {
 			const plugins = loadPlugins(env);
 			expect(plugins.filter((plugin) => plugin === AttendancePlugin)).toHaveLength(1);
 			expect(plugins.filter((plugin) => plugin === ShiftsPlugin)).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe('API plugin list: fixed assets', () => {
+	it.each([
+		['with every switch unset', {}],
+		['with optional plugins switched on', { GAUZY_INBOX_ENABLED: 'true', GAUZY_CHAT_ENABLED: 'true' }]
+	])('is loaded once %s: it has no switch of its own and waits for its feature toggle', (_name, env) => {
+		const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		try {
+			const plugins = loadPlugins(env);
+			expect(plugins.filter((plugin) => plugin === FixedAssetsPlugin)).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}

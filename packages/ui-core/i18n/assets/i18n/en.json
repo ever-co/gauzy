@@ -7140,6 +7140,7 @@
 		"ATTENDANCE": "Attendance",
 		"SHIFTS": "Shifts",
 		"PAYROLL": "Payroll",
+		"FIXED_ASSETS": "Fixed assets",
 		"HUBSTAFF_SYNC_RUNS": "Hubstaff sync runs",
 		"ADVANCED_ACCESS_CONTROL": "Advanced access control",
 		"MULTI-CURRENCY_PRICING": "Multi-currency pricing",
@@ -7346,6 +7347,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Pay runs with earnings and deductions per employee, their approval and the totals paid per currency."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "The asset register, depreciation, movements, repairs, disposals, maintenance and audits."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Hubstaff imports that run in the background, with options per connection, progress, issues and a preview."

@@ -6631,6 +6631,7 @@
 		"ATTENDANCE": "Присъствие",
 		"SHIFTS": "Смени",
 		"PAYROLL": "Заплати",
+		"FIXED_ASSETS": "Дълготрайни активи",
 		"HUBSTAFF_SYNC_RUNS": "Синхронизации с Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "Разширен контрол на достъпа",
 		"MULTI-CURRENCY_PRICING": "Ценообразуване в няколко валути",
@@ -6837,6 +6838,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "Ведомости за заплати с начисления и удръжки за всеки служител, одобряването им и изплатените суми по валути."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "Регистър на активите, амортизация, премествания, ремонти, отписвания, поддръжка и инвентаризации."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "Импорти от Hubstaff, които се изпълняват във фонов режим, с настройки за всяка връзка, напредък, проблеми и преглед."

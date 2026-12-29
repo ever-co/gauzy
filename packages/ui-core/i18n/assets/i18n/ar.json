@@ -6578,6 +6578,7 @@
 		"ATTENDANCE": "الحضور",
 		"SHIFTS": "الورديات",
 		"PAYROLL": "الرواتب",
+		"FIXED_ASSETS": "الأصول الثابتة",
 		"HUBSTAFF_SYNC_RUNS": "عمليات مزامنة Hubstaff",
 		"ADVANCED_ACCESS_CONTROL": "التحكم المتقدم في الوصول",
 		"MULTI-CURRENCY_PRICING": "التسعير متعدد العملات",
@@ -6784,6 +6785,9 @@
 		},
 		"PAYROLL": {
 			"PAY_RUNS_WITH_EARNINGS_AND_DEDUCTIONS_PER_EMPLOYEE_THEIR_APPROVAL_AND_THE_TOTALS_PAID_PER_CURRENCY.": "دورات الرواتب بمستحقات كل موظف واستقطاعاته، واعتمادها، والإجماليات المدفوعة لكل عملة."
+		},
+		"FIXED_ASSETS": {
+			"THE_ASSET_REGISTER_DEPRECIATION_MOVEMENTS_REPAIRS_DISPOSALS_MAINTENANCE_AND_AUDITS.": "سجل الأصول والإهلاك والنقل والإصلاحات والاستبعادات والصيانة وعمليات الجرد."
 		},
 		"HUBSTAFF_SYNC_RUNS": {
 			"HUBSTAFF_IMPORTS_THAT_RUN_IN_THE_BACKGROUND_WITH_OPTIONS_PER_CONNECTION_PROGRESS_ISSUES_AND_A_PREVIEW.": "عمليات استيراد من Hubstaff تعمل في الخلفية، مع خيارات لكل اتصال وتقدّم العملية والمشكلات ومعاينة."

@@ -167,6 +167,7 @@ COPY --chown=node:node packages/plugins/time-off-policies/package.json ./package
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/hr-lifecycle/package.json ./packages/plugins/hr-lifecycle/
 COPY --chown=node:node packages/plugins/payroll/package.json ./packages/plugins/payroll/
+COPY --chown=node:node packages/plugins/fixed-assets/package.json ./packages/plugins/fixed-assets/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build Wakatime plugin here, because it is used in Desktop Apps for now
@@ -343,6 +344,7 @@ COPY --chown=node:node packages/plugins/time-off-policies/package.json ./package
 COPY --chown=node:node packages/plugins/organization-structure/package.json ./packages/plugins/organization-structure/
 COPY --chown=node:node packages/plugins/hr-lifecycle/package.json ./packages/plugins/hr-lifecycle/
 COPY --chown=node:node packages/plugins/payroll/package.json ./packages/plugins/payroll/
+COPY --chown=node:node packages/plugins/fixed-assets/package.json ./packages/plugins/fixed-assets/
 COPY --chown=node:node packages/plugins/admin-console/package.json ./packages/plugins/admin-console/
 
 # We do not build here Wakatime plugin, because it used in Desktop Apps for now
@@ -608,6 +610,7 @@ RUN --mount=type=bind,from=prod-dependencies,source=/srv/gauzy/node_modules,targ
     if [ -d /mnt/packages/plugins/time-off-policies/node_modules ]; then cp -r /mnt/packages/plugins/time-off-policies/node_modules ./node_modules/@gauzy/plugin-time-off-policies/; fi && \
     if [ -d /mnt/packages/plugins/shifts/node_modules ]; then cp -r /mnt/packages/plugins/shifts/node_modules ./node_modules/@gauzy/plugin-shifts/; fi && \
     if [ -d /mnt/packages/plugins/business-documents/node_modules ]; then cp -r /mnt/packages/plugins/business-documents/node_modules ./node_modules/@gauzy/plugin-business-documents/; fi && \
+    if [ -d /mnt/packages/plugins/fixed-assets/node_modules ]; then cp -r /mnt/packages/plugins/fixed-assets/node_modules ./node_modules/@gauzy/plugin-fixed-assets/; fi && \
     if [ -d /mnt/packages/plugins/admin-console/node_modules ]; then cp -r /mnt/packages/plugins/admin-console/node_modules ./node_modules/@gauzy/plugin-admin-console/; fi && \
     if [ -d /mnt/packages/plugins/integration-hub/node_modules ]; then cp -r /mnt/packages/plugins/integration-hub/node_modules ./node_modules/@gauzy/plugin-integration-hub/; fi && \
     if [ -d /mnt/packages/plugins/accounting/node_modules ]; then cp -r /mnt/packages/plugins/accounting/node_modules ./node_modules/@gauzy/plugin-accounting/; fi && \

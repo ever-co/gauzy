@@ -9,6 +9,7 @@ import {
 	CART_TAX_CATEGORY
 } from '@gauzy/plugin-cart';
 import { CatalogItemService, CatalogModule, ProductVariantSaleService } from '@gauzy/plugin-catalog';
+import { FIXED_ASSETS_STOCK } from '@gauzy/plugin-fixed-assets';
 import {
 	FulfillmentModule,
 	ReturnShipmentService,
@@ -225,6 +226,11 @@ import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-war
 		// the ledger is the same seam, and the put-away is the operation that writes the home bin a pick
 		// reads. Bound to the same instance as the two above, because one ledger serves all three.
 		{ provide: PURCHASING_INVENTORY, useExisting: StockLedgerService },
+		// A repair or a capitalization of a fixed asset takes parts from stock, and gives them back when it is
+		// cancelled, through the same ledger. The other five ports of the fixed assets package (ledger, invoicing,
+		// documents, approvals, field service) stay unbound until a service of their shape exists: until then an
+		// asset document is confirmed without postings and external maintenance work becomes a task.
+		{ provide: FIXED_ASSETS_STOCK, useExisting: StockLedgerService },
 		// A pick list is built from what the fulfilment rows say was shipped, and a return or an
 		// exchange needs an outbound shipment of its own.
 		{ provide: WAREHOUSE_FULFILLMENT, useExisting: WarehouseFulfillmentService },
@@ -267,6 +273,7 @@ import { WAREHOUSE_FULFILLMENT, WAREHOUSE_STOCK_LEDGER } from '@gauzy/plugin-war
 		WAREHOUSE_STOCK_LEDGER,
 		RETURNS_STOCK_LEDGER,
 		PURCHASING_INVENTORY,
+		FIXED_ASSETS_STOCK,
 		WAREHOUSE_FULFILLMENT,
 		RETURNS_SHIPMENT_GATEWAY,
 		RETURNS_REFUND_GATEWAY,
