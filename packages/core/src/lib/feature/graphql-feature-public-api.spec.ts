@@ -15,14 +15,38 @@ import { FEATURE_GRAPHQL } from './graphql-feature.code';
  *
  * Both checks read sources rather than loading them: importing the barrel would evaluate the whole kernel.
  * Specs are not scanned, because a spec that doubles `@gauzy/core` deliberately pulls single kernel modules
- * through the seam with `jest.requireActual('@gauzy/core/src/...')` so as not to boot it.
+ * through the seam with `jest.requireActual('@gauzy/core/src/...')` so as not to boot it. The same holds for the
+ * helpers specs share in a `testing` directory, where the plugin's library build leaves that directory out.
  */
 
 /** The repository root, five levels above this directory (`packages/core/src/lib/feature`). */
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
 
+const PLUGINS_ROOT = path.join(REPO_ROOT, 'packages', 'plugins');
+
 /** An import, export or require of a path inside the kernel's sources. */
 const DEEP_IMPORT = /(?:from\s+|import\s+|require\(\s*)['"]@gauzy\/core\/src\//;
+
+/** An import, export or require of a relative path, up to the `testing` directory it leads into. */
+const TESTING_IMPORT = /(?:from\s+|import\s*\(?\s*|require\(\s*)['"](\.{1,2}\/(?:[^'"]*\/)?testing)(?:\/[^'"]*)?['"]/g;
+
+/** Whether a directory holds test helpers only: a `testing` directory that its plugin does not ship. */
+function isUnshippedTesting(directory: string): boolean {
+	if (path.basename(directory) !== 'testing') {
+		return false;
+	}
+	const [plugin, ...inside] = path.relative(PLUGINS_ROOT, directory).split(path.sep);
+	const libraryBuild = JSON.parse(fs.readFileSync(path.join(PLUGINS_ROOT, plugin, 'tsconfig.lib.json'), 'utf8'));
+	const leftOut: string[] = libraryBuild.exclude ?? [];
+	return leftOut.includes('src/**/testing/**') || leftOut.includes(`${inside.join('/')}/**`);
+}
+
+/** Whether a source imports a helper from a `testing` directory that its plugin leaves out of the build. */
+function importsUnshippedTesting(file: string): boolean {
+	const imports = fs.readFileSync(file, 'utf8').matchAll(TESTING_IMPORT);
+	const directories = [...imports].map(([, directory]) => path.resolve(path.dirname(file), directory));
+	return directories.some(isUnshippedTesting);
+}
 
 /**
  * The non-spec TypeScript sources under a directory.
@@ -38,6 +62,10 @@ function sources(directory: string, found: string[] = []): string[] {
 		}
 
 		const child = path.join(directory, entry.name);
+
+		if (entry.isDirectory() && isUnshippedTesting(child)) {
+			continue;
+		}
 
 		if (entry.isDirectory()) {
 			sources(child, found);
@@ -59,8 +87,7 @@ describe('FEATURE_GRAPHQL is public API', () => {
 	});
 
 	it('is the only thing plugins needed from the kernel sources, and no plugin source reaches into them now', () => {
-		const pluginsRoot = path.join(REPO_ROOT, 'packages', 'plugins');
-		const files = sources(pluginsRoot);
+		const files = sources(PLUGINS_ROOT);
 		const deep = files
 			.filter((file) => DEEP_IMPORT.test(fs.readFileSync(file, 'utf8')))
 			.map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'));
@@ -68,5 +95,13 @@ describe('FEATURE_GRAPHQL is public API', () => {
 		// The control: the scan reads the plugin tree, resolvers included.
 		expect(files.filter((file) => file.endsWith('.resolver.ts')).length).toBeGreaterThan(80);
 		expect(deep).toEqual([]);
+	});
+
+	it('leaves out no helper that a plugin ships after all, by importing it from its own sources', () => {
+		const importing = sources(PLUGINS_ROOT)
+			.filter(importsUnshippedTesting)
+			.map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'));
+
+		expect(importing).toEqual([]);
 	});
 });
