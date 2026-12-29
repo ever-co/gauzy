@@ -57,18 +57,30 @@ export class AccountingDatabase {
 	private static async open(options: DataSourceOptions, directory?: string): Promise<AccountingDatabase> {
 		const dataSource = await new DataSource(options).initialize();
 		const database = new AccountingDatabase(dataSource, directory);
-		for (const table of PLATFORM_TABLES) {
-			await dataSource.query(
-				`CREATE TABLE ${database.quote(table)} (${database.quote('id')} ${PLATFORM_ID_TYPE[database.dialect]} PRIMARY KEY NOT NULL)`
-			);
+		const created: string[] = [];
+		try {
+			for (const table of PLATFORM_TABLES) {
+				await dataSource.query(
+					`CREATE TABLE ${database.quote(table)} (${database.quote('id')} ${PLATFORM_ID_TYPE[database.dialect]} PRIMARY KEY NOT NULL)`
+				);
+				created.push(table);
+			}
+			await database.write('tenant', { id: database.tenantId });
+			await database.write('organization', { id: database.organizationId });
+		} catch (error) {
+			// Only what this attempt created: a table that was there before is not this fixture's to drop.
+			await database.disconnect(created);
+			throw error;
 		}
-		await database.write('tenant', { id: database.tenantId });
-		await database.write('organization', { id: database.organizationId });
 		return database;
 	}
 
 	/** Disconnects, and removes the SQLite file or, on a server, the platform's tables and the ones given. */
-	async close(tables: readonly string[]): Promise<void> {
+	close(tables: readonly string[]): Promise<void> {
+		return this.disconnect([...PLATFORM_TABLES, ...tables]);
+	}
+
+	private async disconnect(created: readonly string[]): Promise<void> {
 		for (const other of this.others) {
 			await other.destroy();
 		}
@@ -77,7 +89,7 @@ export class AccountingDatabase {
 			rmSync(this.directory, { recursive: true, force: true });
 			return;
 		}
-		const dependentFirst = [...PLATFORM_TABLES, ...tables].reverse();
+		const dependentFirst = [...created].reverse();
 		for (const table of dependentFirst) {
 			await this.dataSource.query(`DROP TABLE IF EXISTS ${this.quote(table)}`);
 		}
