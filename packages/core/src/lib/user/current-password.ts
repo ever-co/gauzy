@@ -19,15 +19,20 @@ const MESSAGES: Record<CurrentPasswordErrorCode, string> = {
 	[CurrentPasswordErrorCode.EMAIL_CODE_INVALID]: 'The code is not right or has expired. Nothing was changed.'
 };
 
+/** What this API takes, for a client that also talks to older ones: beside `code` over REST, in `details` over GraphQL. */
+const ACCEPTED_PROOFS = { acceptsEmailCode: true };
+
 /** The current password or the e-mailed code is missing or wrong. A 400: a 401 would sign the client out. */
 export class CurrentPasswordException extends BadRequestException {
+	readonly details = ACCEPTED_PROOFS;
+
 	constructor(readonly code: CurrentPasswordErrorCode) {
 		super({
 			statusCode: HttpStatus.BAD_REQUEST,
 			error: 'Bad Request',
 			message: MESSAGES[code],
 			code,
-			acceptsEmailCode: true
+			...ACCEPTED_PROOFS
 		});
 	}
 }
