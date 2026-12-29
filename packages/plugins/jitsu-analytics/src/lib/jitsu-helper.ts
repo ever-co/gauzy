@@ -1,3 +1,4 @@
+import type { Agent } from 'http';
 import { environment } from '@gauzy/config';
 import { AnalyticsInterface, JitsuOptions, jitsuAnalytics } from '@jitsu/js';
 import fetch from 'node-fetch';
@@ -132,7 +133,11 @@ export function fetchWithTimeout(url: any, init: any = {}, timeoutMs = JITSU_REQ
 	return fetch(url, { ...init, signal });
 }
 
-export const createJitsu = (opts: JitsuOptions): AnalyticsInterface => {
+/**
+ * @param opts The Jitsu options.
+ * @param agent The agent of each request, by URL; Node's own when omitted.
+ */
+export const createJitsu = (opts: JitsuOptions, agent?: (url: URL) => Agent): AnalyticsInterface => {
 	// Parse the configuration options
 	const config = parseConfig(opts);
 
@@ -141,7 +146,7 @@ export const createJitsu = (opts: JitsuOptions): AnalyticsInterface => {
 	}
 
 	const timeoutMs = jitsuRequestTimeoutMs();
-	config.fetch = (url: any, init?: any) => fetchWithTimeout(url, init, timeoutMs);
+	config.fetch = (url: any, init?: any) => fetchWithTimeout(url, { ...init, agent }, timeoutMs);
 
 	// Create and return a Jitsu Analytics instance with the parsed configuration properties, replaced after a
 	// bounded number of events (see DEFAULT_JITSU_CLIENT_RECYCLE_EVENTS).

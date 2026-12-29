@@ -23,6 +23,11 @@ export class UpdateStaticServer extends StaticServer implements ILocalUpdateServ
 		return this._instance;
 	}
 
+	/** Only the updater of this computer reads the folder, at `http://localhost:11999/download`. */
+	protected override get host(): string {
+		return 'localhost';
+	}
+
 	public kill() {
 		UpdateStaticServer._instance = null;
 		super.kill();

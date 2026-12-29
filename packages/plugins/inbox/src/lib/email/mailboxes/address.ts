@@ -55,11 +55,14 @@ export function normalizeAddresses(raw: unknown[]): INormalizedAddress[] {
 /** Reply / forward prefixes of the common mail clients (`Re:`, `RE[2]:`, `Fwd:`, `AW:`, `SV:`, `VS:`, `Antw:`). */
 const SUBJECT_PREFIX = /^\s*((re|fwd|fw|aw|wg|sv|vs|antw|tr|rif)\s*(\[\d+\]|\(\d+\))?\s*:\s*)+/i;
 
+/** Far more of a subject than is kept: the pattern above is quadratic on a long run of spaces. */
+const MAX_SUBJECT_READ = 2000;
+
 /** A subject as threads are matched by: without reply / forward prefixes, lower-case, single spaces, ≤ 300. */
 export function normalizeSubject(subject: unknown): string {
 	if (typeof subject !== 'string') return '';
 	// Stacked prefixes ("Re: Fwd: Re: hello") go in one pass: the pattern repeats.
-	return subject.replace(SUBJECT_PREFIX, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 300);
+	return subject.slice(0, MAX_SUBJECT_READ).replace(SUBJECT_PREFIX, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 300);
 }
 
 /**

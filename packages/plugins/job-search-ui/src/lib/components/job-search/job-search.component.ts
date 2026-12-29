@@ -45,7 +45,7 @@ import {
 	PaginationFilterBaseComponent,
 	getAdjustDateRangeFutureAllowed
 } from '@gauzy/ui-core/shared';
-import { API_PREFIX, distinctUntilChange, isNotEmpty, toUTC } from '@gauzy/ui-core/common';
+import { API_PREFIX, distinctUntilChange, isNotEmpty, toHttpUrl, toUTC } from '@gauzy/ui-core/common';
 import { ApplyJobManuallyComponent } from '../apply-job-manually/apply-job-manually.component';
 import { JobTitleDescriptionDetailsComponent } from '../job-title-description-details/job-title-description-details.component';
 
@@ -370,7 +370,7 @@ export class JobSearchComponent extends PaginationFilterBaseComponent implements
 		switch ($event.action) {
 			case 'view':
 				if ($event.data.jobPost) {
-					window.open($event.data.jobPost.url, '_blank');
+					this.openJobPost($event.data.jobPost.url);
 				}
 				break;
 			case 'apply':
@@ -399,7 +399,7 @@ export class JobSearchComponent extends PaginationFilterBaseComponent implements
 							await this.copyTextToClipboard(proposalTemplate.content);
 						}
 						// Open a new window with job post URL
-						window.open($event.data.jobPost.url, '_blank');
+						this.openJobPost($event.data.jobPost.url);
 					}
 				} catch (error) {
 					console.error('Error while applying job:', error);
@@ -448,7 +448,15 @@ export class JobSearchComponent extends PaginationFilterBaseComponent implements
 		}
 
 		if (this.selectedJob.jobPost && this.selectedJob.jobPost.url) {
-			window.open(this.selectedJob.jobPost.url, '_blank');
+			this.openJobPost(this.selectedJob.jobPost.url);
+		}
+	}
+
+	/** Opens a job post on the site it was found on. The link comes from that site, so only http(s) is followed. */
+	private openJobPost(link: string): void {
+		const url = toHttpUrl(link);
+		if (url) {
+			window.open(url.href, '_blank');
 		}
 	}
 
@@ -583,7 +591,7 @@ export class JobSearchComponent extends PaginationFilterBaseComponent implements
 					}
 				}
 				// Open job post URL in a new tab
-				window.open(this.selectedJob.jobPost.url, '_blank');
+				this.openJobPost(this.selectedJob.jobPost.url);
 			}
 		} catch (error) {
 			// Log and handle any errors that occur during job application

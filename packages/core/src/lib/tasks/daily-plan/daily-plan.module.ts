@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DailyPlanService } from './daily-plan.service';
@@ -10,6 +11,7 @@ import { TaskModule } from '../task.module';
 import { TypeOrmDailyPlanRepository } from './repository/type-orm-daily-plan.repository';
 import { MikroOrmDailyPlanRepository } from './repository/mikro-orm-daily-plan.repository';
 import { DailyPlanResolver } from './daily-plan.resolver';
+import { ReadableDailyPlansInterceptor } from './readable-daily-plans.interceptor';
 
 /**
  * The days planned for the people who work them.
@@ -27,7 +29,13 @@ import { DailyPlanResolver } from './daily-plan.resolver';
 		TaskModule
 	],
 	controllers: [DailyPlanController],
-	providers: [DailyPlanService, DailyPlanResolver, TypeOrmDailyPlanRepository, MikroOrmDailyPlanRepository],
+	providers: [
+		DailyPlanService,
+		DailyPlanResolver,
+		TypeOrmDailyPlanRepository,
+		MikroOrmDailyPlanRepository,
+		{ provide: APP_INTERCEPTOR, useClass: ReadableDailyPlansInterceptor }
+	],
 	exports: [DailyPlanService]
 })
 export class DailyPlanModule {}

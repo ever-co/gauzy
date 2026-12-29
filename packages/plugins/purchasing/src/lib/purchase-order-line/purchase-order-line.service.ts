@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, IsNull, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { Money, readAffectedRows, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, readAffectedRows, RequestContext } from '@gauzy/core';
 import {
 	IPurchaseOrderLine,
 	IPurchaseOrderLineInput,
@@ -11,6 +12,7 @@ import {
 	PurchaseBillingPolicy,
 	PurchasingCodes
 } from '../purchasing.types';
+import { PURCHASE_ORDER_LINE_REFERENCES } from '../purchasing.references';
 import {
 	addQuantity,
 	isGreaterThanQuantity,
@@ -243,6 +245,47 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	}
 
 	/**
+	 * Updates one line, held to the figures a line set is held to.
+	 *
+	 * @param id The line to update.
+	 * @param changes The fields to change.
+	 * @returns The updated line.
+	 * @throws BadRequestException when the quantity is not positive, or a figure is not an exact decimal.
+	 * @throws ForbiddenException when the change points at a row of another tenant.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<PurchaseOrderLine>,
+		changes: QueryDeepPartialEntity<PurchaseOrderLine>
+	): Promise<PurchaseOrderLine | UpdateResult> {
+		const stated = changes as Partial<IPurchaseOrderLineInput>;
+
+		if (stated.quantity !== undefined && !isPositiveQuantity(stated.quantity)) {
+			throw new BadRequestException('A purchase-order line is ordered in a positive quantity.');
+		}
+
+		for (const figure of [stated.conversionFactor, stated.unitCost, stated.taxRate, stated.discountTotal]) {
+			normalizeQuantity(figure);
+		}
+
+		await this.assertReferencesNotForeign(changes);
+
+		return await super.update(id, changes);
+	}
+
+	/**
+	 * Refuses lines that name a variant, a unit or a supplier term of another tenant.
+	 *
+	 * @param lines The lines, or the change to one, as the caller states them.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	public async assertReferencesNotForeign(lines: object | object[]): Promise<void> {
+		const { manager } = this.typeOrmPurchaseOrderLineRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, lines, PURCHASE_ORDER_LINE_REFERENCES, tenantId);
+	}
+
+	/**
 	 * Checks a line set and resolves the price of each of its lines, and writes nothing.
 	 *
 	 * An order that is being raised asks this before its header is written: a line nothing prices then
@@ -308,12 +351,15 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * @param input The line to add.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
 	 * @returns The line that was written.
+	 * @throws ForbiddenException when the line points at a row of another tenant.
 	 */
 	public async addLine(
 		purchaseOrderId: ID,
 		input: IPurchaseOrderLineInput,
 		context: IPurchaseOrderLineContext = {}
 	): Promise<PurchaseOrderLine> {
+		await this.assertReferencesNotForeign(input);
+
 		const existing = await this.findForOrder(purchaseOrderId);
 		const inputs: IPurchaseOrderLineInput[] = existing.map((line) => ({
 			variantId: line.variantId,

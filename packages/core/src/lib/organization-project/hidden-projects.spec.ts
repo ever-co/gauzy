@@ -1,4 +1,5 @@
 import {
+	leadsToProjectOfWork,
 	PROJECT_ID_OF_ROW,
 	withEntryProjectsKept,
 	withHiddenProjectsWithheld,
@@ -129,6 +130,44 @@ describe('withHiddenProjectsWithheld', () => {
 		expect(withHiddenProjectsWithheld(keptBeside, HIDDEN).project).toEqual({
 			id: CONFIDENTIAL,
 			projectHidden: true
+		});
+	});
+
+	it('answers the hidden project of a membership the same way, read with its id or beside the membership column', () => {
+		const withheld = { id: CONFIDENTIAL, projectHidden: true };
+		const withId = { id: 'member-1', isManager: false, organizationProject: confidentialProject };
+		const withColumn = {
+			id: 'member-2',
+			organizationProjectId: CONFIDENTIAL,
+			organizationProject: { name: 'Client X redesign' }
+		};
+		const visible = { id: 'member-3', organizationProject: publicProject };
+
+		const { projects } = withHiddenProjectsWithheld({ projects: [withId, withColumn, visible] }, HIDDEN);
+
+		expect(projects).toEqual([
+			{ id: 'member-1', isManager: false, organizationProject: withheld },
+			{ id: 'member-2', organizationProjectId: CONFIDENTIAL, organizationProject: withheld },
+			visible
+		]);
+	});
+
+	it('answers a project that nothing identifies as the marker alone, where it is told to', () => {
+		const named = { name: 'Client X redesign' };
+		const identified = { projects: [{ id: 'member-1', organizationProjectId: PUBLIC, organizationProject: named }] };
+		const answer = {
+			tasks: [{ id: 'task-1', project: named }],
+			member: { projects: [{ organizationProject: named }] },
+			client: { projects: [named, publicProject] }
+		};
+		const options = { withholdsUnidentified: true };
+
+		expect(withHiddenProjectsWithheld(answer, HIDDEN)).toBe(answer);
+		expect(withHiddenProjectsWithheld(identified, HIDDEN, options)).toBe(identified);
+		expect(withHiddenProjectsWithheld(answer, HIDDEN, options)).toEqual({
+			tasks: [{ id: 'task-1', project: { projectHidden: true } }],
+			member: { projects: [{ organizationProject: { projectHidden: true } }] },
+			client: { projects: [{ projectHidden: true }, publicProject] }
 		});
 	});
 
@@ -280,4 +319,22 @@ describe('withHiddenProjectsWithheld', () => {
 		expect(withheld.items[0]['startedAt']).toBe(startedAt);
 		expect(withheld.items[0]['project']).toEqual({ id: CONFIDENTIAL, projectHidden: true });
 	});
+});
+
+describe('leadsToProjectOfWork', () => {
+	it.each([
+		'relations.members.employee.projects.organizationProject',
+		'relations.projects.organizationProject.members',
+		'relations.employee.tasks.project',
+		'relations.modules.organizationProjectModule.project'
+	])('tells %s', (path) => {
+		expect(leadsToProjectOfWork(path.split('.'))).toBe(true);
+	});
+
+	it.each(['relations.project', 'relations.project.tasks', 'relations.projects', 'where.organizationProjectId'])(
+		'leaves %s',
+		(path) => {
+			expect(leadsToProjectOfWork(path.split('.'))).toBe(false);
+		}
+	);
 });

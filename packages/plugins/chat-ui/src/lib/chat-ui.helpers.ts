@@ -172,6 +172,12 @@ export function nameHue(name: string): number {
 const REMOTE_MEDIA_TAGS = /<\/?(img|picture|source|video|audio|track)\b[^>]*>/gi;
 
 /**
+ * The attribute of a table or a cell that loads its address on sight; the sanitizer keeps it. It writes every `"` of a
+ * text as an entity, so this matches attributes only.
+ */
+const REMOTE_BACKGROUND = /\sbackground="[^"]*"/gi;
+
+/**
  * A body as safe HTML: the Markdown subset the API stores (paragraphs, emphasis, code, lists, quotes, links)
  * with the mention tokens as chips. The chips are put in before Markdown runs (plain HTML passes through it), the
  * whole result goes through Angular's sanitizer, so nothing a member typed can script the page, and the media
@@ -201,7 +207,7 @@ export function renderBodyHtml(
 	const safe = sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
 	// After the sanitizer (Angular's serializer encodes `<` inside attribute values, so a tag pattern is reliable on
 	// its output); one more gate behind the sanitizer, never the only one.
-	return safe.replace(REMOTE_MEDIA_TAGS, '');
+	return safe.replace(REMOTE_MEDIA_TAGS, '').replace(REMOTE_BACKGROUND, '');
 }
 
 /** The message an API refusal carries (a string, or the validation messages joined), or null when it has none. */

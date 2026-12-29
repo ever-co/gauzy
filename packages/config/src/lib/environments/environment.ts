@@ -11,7 +11,7 @@ import { FileStorageProviderEnum } from '@gauzy/contracts';
 import { IEnvironment, IGauzyFeatures } from './ienvironment';
 import { DEFAULT_JWT_REFRESH_TOKEN_EXPIRATION_TIME } from './token-lifetimes';
 import { isEnvFlagEnabled, isFeatureEnabled, parseNonNegativeInt, resolveAppLink } from './environment.helper';
-import { resolveSocialAuthClients } from './social-auth.helper';
+import { resolveSocialAuthClients, resolveSocialAuthStateCheck } from './social-auth.helper';
 import { resolveAuthSwitches } from './auth-switches.helper';
 import { resolveSecret } from './secret-resolver';
 
@@ -199,6 +199,7 @@ export const environment: IEnvironment = {
 	 * routes. Defaults to Gauzy's own OAuth apps; see `resolveSocialAuthClients` (GHSA-58x4-7mw9-gmqg).
 	 */
 	socialAuth: resolveSocialAuthClients(),
+	socialAuthStateCheck: resolveSocialAuthStateCheck(),
 
 	jira: {
 		/** Jira Integration Configuration */
@@ -248,7 +249,7 @@ export const environment: IEnvironment = {
 		posthogFlushInterval: Number.parseInt(process.env.POSTHOG_FLUSH_INTERVAL) || 10000
 	},
 
-	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS || '123456',
+	defaultIntegratedUserPass: process.env.INTEGRATED_USER_DEFAULT_PASS,
 
 	upwork: {
 		apiKey: process.env.UPWORK_API_KEY,

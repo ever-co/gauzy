@@ -744,7 +744,8 @@ export class TaskService extends TenantAwareCrudService<Task> {
 			await Promise.all(
 				members.map(
 					async (member) =>
-						await this._entitySubscriptionService.delete({
+						// `delete` is kept to the caller's own employee: a manager ended their own subscription instead
+						await this._entitySubscriptionService.deleteForEmployee({
 							entity: BaseEntityEnum.Task,
 							entityId: taskId,
 							employeeId: member.id,

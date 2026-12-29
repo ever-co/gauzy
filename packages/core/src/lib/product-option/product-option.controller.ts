@@ -12,7 +12,8 @@ import { DeepPartial } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 @ApiTags('ProductOption')
-@UseGuards(TenantPermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard)
+@Permissions(PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT)
 @Controller('/product-options')
 export class ProductOptionController extends CrudController<ProductOption> {
 	constructor(private readonly productOptionService: ProductOptionService) {

@@ -88,6 +88,7 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 	 * @throws BadRequestException when the set names the same rate twice, when it is empty — a regime
 	 * that selects nothing is a silently untaxed jurisdiction rather than a configuration — or when a
 	 * named rate is not one of the organization's.
+	 * @throws ForbiddenException when the regime or a named rate belongs to another tenant.
 	 */
 	public async replaceForRegime(
 		taxRegimeId: ID,
@@ -104,6 +105,9 @@ export class TaxRegimeRateService extends TenantAwareCrudService<TaxRegimeRate> 
 		}
 
 		const tenantId = RequestContext.currentTenantId();
+		const memberships = taxRateIds.map((taxRateId) => ({ taxRegimeId, taxRateId }));
+		await this.assertNestedGraphNotForeign(memberships, tenantId);
+
 		const existing = await this.typeOrmTaxRegimeRateRepository.find({ where: { taxRegimeId } });
 		const kept = new Set(taxRateIds);
 		const removed = existing.filter((row) => !kept.has(row.taxRateId));

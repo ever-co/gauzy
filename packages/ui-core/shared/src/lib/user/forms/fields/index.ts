@@ -1,3 +1,6 @@
+export * from './current-password/current-password-prompt';
+export * from './current-password/current-password.component';
+export * from './current-password/current-password.module';
 export * from './password/password.component';
 export * from './password/password.module';
 export * from './phone/phone.component';

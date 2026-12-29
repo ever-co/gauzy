@@ -153,6 +153,8 @@ class SeriesTable {
 	private managerOf(inTransaction: boolean) {
 		return {
 			...(inTransaction ? { queryRunner: { isTransactionActive: true } } : {}),
+			// The tenant of a channel is read here before the series, and this store holds no channel table.
+			connection: { hasMetadata: () => false },
 			transaction: (work: (manager: unknown) => Promise<unknown>) => this.transaction(work),
 			createQueryBuilder: (_entity: unknown, alias: string) => this.queryBuilder(alias, inTransaction),
 			findOne: async (_entity: unknown, options: { where: Row }) => {

@@ -5,6 +5,7 @@ import { EmployeeNotificationTypeEnum, IUser, PermissionsEnum } from '@gauzy/con
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { asTenantUser, createTenantFixture } from '../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { EmployeeNotificationService } from './employee-notification.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * `POST /employee-notification` and GraphQL `createEmployeeNotification` persisted the body's
@@ -43,7 +44,8 @@ describe('EmployeeNotificationService — notifications a caller files are filed
 				metadata: {
 					tableName: 'employee_notification',
 					hasColumnWithPropertyPath: (column: string) => column !== 'employeeId'
-				}
+				},
+				manager: managerWithoutTables
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any

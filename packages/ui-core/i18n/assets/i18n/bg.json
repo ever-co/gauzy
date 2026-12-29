@@ -5807,6 +5807,11 @@
 		"REPEAT_PASSWORD": "Repeat Password",
 		"ERROR": "Error",
 		"SAVE": "Запази",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Текуща парола",
+			"REQUIRED": "Въведете текущата си парола, за да запазите тази промяна. Ако сте я забравили или никога не сте получавали парола, излезте от профила си и изберете „{{ forgotPassword }}“ на страницата за вход.",
+			"INVALID": "Това не е текущата ви парола: опитайте отново или излезте от профила си и изберете „{{ forgotPassword }}“ на страницата за вход."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email is required!",
 			"PASSWORDS_DO_NOT_MATCH": "Password Do Not Match!"

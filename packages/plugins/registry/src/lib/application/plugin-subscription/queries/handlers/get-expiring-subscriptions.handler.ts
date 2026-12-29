@@ -1,4 +1,5 @@
-import { PluginSubscriptionStatus } from '@gauzy/contracts';
+import { ID, PermissionsEnum, PluginSubscriptionStatus } from '@gauzy/contracts';
+import { RequestContext } from '@gauzy/core';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Between, In } from 'typeorm';
 import { PluginSubscriptionService } from '../../../../domain';
@@ -11,6 +12,7 @@ export class GetExpiringSubscriptionsQueryHandler implements IQueryHandler<GetEx
 
 	async execute(query: GetExpiringSubscriptionsQuery): Promise<IPluginSubscription[]> {
 		const { days } = query;
+		const visible = this.visibleSubscriptions();
 
 		try {
 			// Calculate date range for expiring subscriptions
@@ -24,6 +26,7 @@ export class GetExpiringSubscriptionsQueryHandler implements IQueryHandler<GetEx
 			// Find subscriptions that expire within the specified number of days
 			const expiringSubscriptions = await this.pluginSubscriptionService.find({
 				where: {
+					...visible,
 					// Only active and trial subscriptions that have an end date
 					status: In([
 						PluginSubscriptionStatus.ACTIVE,
@@ -41,6 +44,7 @@ export class GetExpiringSubscriptionsQueryHandler implements IQueryHandler<GetEx
 			// Also find trial subscriptions that are expiring within the specified period
 			const { items: expiringTrialSubscriptions } = await this.pluginSubscriptionService.findAll({
 				where: {
+					...visible,
 					status: PluginSubscriptionStatus.TRIAL,
 					trialEndDate: Between(today, futureDate)
 				},
@@ -74,5 +78,16 @@ export class GetExpiringSubscriptionsQueryHandler implements IQueryHandler<GetEx
 			console.error('Error finding expiring subscriptions:', error);
 			return [];
 		}
+	}
+
+	/**
+	 * Whose subscriptions the caller reads: all of the tenant's for whoever configures its plugins, their own for
+	 * anyone else.
+	 */
+	private visibleSubscriptions(): { subscriberId?: ID } {
+		if (RequestContext.hasPermission(PermissionsEnum.PLUGIN_CONFIGURE)) {
+			return {};
+		}
+		return { subscriberId: RequestContext.currentUserId() };
 	}
 }

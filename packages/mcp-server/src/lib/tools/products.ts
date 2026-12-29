@@ -154,7 +154,7 @@ export const registerProductTools = (server: McpServer) => {
 					...(limit && { _limit: limit })
 				};
 
-				const response = await apiClient.get(`/api/products/local/${langCode}`, { params });
+				const response = await apiClient.get(`/api/products/local/${encodeURIComponent(langCode)}`, { params });
 
 				return {
 					content: [
@@ -327,7 +327,7 @@ export const registerProductTools = (server: McpServer) => {
 					data: JSON.stringify(data)
 				};
 
-				const response = await apiClient.get(`/api/products/local/${langCode}/${id}`, { params });
+				const response = await apiClient.get(`/api/products/local/${encodeURIComponent(langCode)}/${id}`, { params });
 
 				return {
 					content: [

@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { IsNull } from 'typeorm';
 import { Public } from '@gauzy/common';
 import { RolesEnum } from '@gauzy/contracts';
+import { holdsProvenAddress } from '../../auth/proven-address';
 import { TypeOrmTenantRepository } from '../../tenant/repository/type-orm-tenant.repository';
 import { TypeOrmUserRepository } from '../../user/repository/type-orm-user.repository';
 import {
@@ -175,7 +176,7 @@ export class StripeWebhookController {
 		const users: MatchedUser[] = await this.typeOrmUserRepository
 			.createQueryBuilder('user')
 			.leftJoin('user.role', 'role')
-			.select(['user.id', 'user.tenantId', 'user.emailVerifiedAt', 'role.id', 'role.name'])
+			.select(['user.id', 'user.tenantId', 'user.emailVerifiedAt', 'user.emailToken', 'role.id', 'role.name'])
 			.where('LOWER(user.email) = LOWER(:email)', { email: email.toLowerCase() })
 			.andWhere('user.tenantId IS NOT NULL')
 			.limit(2)
@@ -220,7 +221,7 @@ export class StripeWebhookController {
 		// confirmed the address closes that, on the same reasoning as the onboarding path — an attacker
 		// can type a victim's address but cannot read their mail. An unverified match is left alone; the
 		// link is made later, once the address is confirmed.
-		if (!user.emailVerifiedAt) {
+		if (!holdsProvenAddress(user)) {
 			outcome.decision = 'unverified';
 			return;
 		}
@@ -353,6 +354,8 @@ interface MatchedUser {
 	id?: string;
 	tenantId?: string | null;
 	emailVerifiedAt?: Date | null;
+	/** Says whether the owner of the address has yet to confirm it, see `holdsProvenAddress`. */
+	emailToken?: string | null;
 	role?: { id?: string; name?: string } | null;
 }
 

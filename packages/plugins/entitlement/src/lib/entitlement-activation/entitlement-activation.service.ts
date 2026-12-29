@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { EntityManager, FindOptionsWhere, Repository, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { EventBus, EventOutboxService, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, EventBus, EventOutboxService, RequestContext } from '@gauzy/core';
 import { Entitlement } from '../entitlement/entitlement.entity';
 import { EntitlementActivation } from './entitlement-activation.entity';
 import { EntitlementKey } from '../entitlement-key/entitlement-key.entity';
@@ -19,6 +19,7 @@ import { EntitlementKeyService } from '../entitlement-key/entitlement-key.servic
 import { EntitlementCheckService } from '../entitlement-check/entitlement-check.service';
 import { countLiveActivations, recountEntitlementOccupancy } from '../entitlement-counts';
 import { lockEntitlement } from '../entitlement-lock';
+import { ENTITLEMENT_ACTIVATION_REFERENCES } from '../entitlement.references';
 import { appendEntitlementEvent, entitlementRowsOf, runEntitlementTransaction } from '../entitlement-persistence';
 import { evaluateEntitlementState, remainingQuantity } from '../entitlement-check/entitlement-rules';
 import { MikroOrmEntitlementActivationRepository } from './repository/mikro-orm-entitlement-activation.repository';
@@ -103,6 +104,7 @@ export class EntitlementActivationService extends EntitlementCrudService<Entitle
 	 * @returns The activation, the right it occupies a slot of, and what is left afterwards.
 	 * @throws NotFoundException when the right is not the caller's.
 	 * @throws BadRequestException when the right refuses the activation, carrying the stable code.
+	 * @throws ForbiddenException when the activating customer is one of another tenant.
 	 */
 	public async activate(input: IEntitlementActivationInput): Promise<IEntitlementActivationResult> {
 		if (!input?.deviceId) {
@@ -113,6 +115,7 @@ export class EntitlementActivationService extends EntitlementCrudService<Entitle
 		const organizationId = RequestContext.currentOrganizationId();
 		const userId = RequestContext.currentUserId();
 		const now = new Date();
+		await this.assertCustomerNotForeign(input);
 
 		const outcome = await this.transaction(async (manager) => {
 			const entitlement = await lockEntitlement(manager, input.entitlementId);
@@ -277,6 +280,7 @@ export class EntitlementActivationService extends EntitlementCrudService<Entitle
 	 * @param partialEntity The fields to change.
 	 * @returns The update result, or the updated row, whichever the ORM answers.
 	 * @throws BadRequestException naming every refused member the partial carries.
+	 * @throws ForbiddenException when the activating customer is one of another tenant.
 	 */
 	public async update(
 		id: string | FindOptionsWhere<EntitlementActivation>,
@@ -294,7 +298,23 @@ export class EntitlementActivationService extends EntitlementCrudService<Entitle
 			);
 		}
 
+		await this.assertCustomerNotForeign(partialEntity);
+
 		return await super.update(id, partialEntity);
+	}
+
+	/**
+	 * Refuses an activating customer of another tenant. Read on the TypeORM manager, which maps the contacts under
+	 * either ORM.
+	 *
+	 * @param values The slot, or the change to one, as the caller names it.
+	 * @throws ForbiddenException when the customer is one of another tenant.
+	 */
+	private async assertCustomerNotForeign(values: object): Promise<void> {
+		const { manager } = this.typeOrmEntitlementActivationRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, values, ENTITLEMENT_ACTIVATION_REFERENCES, tenantId);
 	}
 
 	/**

@@ -178,7 +178,8 @@ export function textFromHtml(html: string): string {
 			return match;
 		})
 		.replace(/ /g, ' ')
-		.replace(/[ \t]+\n/g, '\n')
+		// The lookbehind starts a match only at the head of a run of spaces: from each space of it, a long run is quadratic.
+		.replace(/(?<![ \t])[ \t]+\n/g, '\n')
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
 }

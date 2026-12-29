@@ -11,6 +11,8 @@ export interface IPluginDownloadStrategy {
 
 export interface ICdnDownloadConfig {
 	url: string;
+	/** The integrity value the publisher gave for the archive (`sha384-…`); the download is refused when it differs. */
+	integrity?: string | null;
 	pluginPath: string;
 }
 

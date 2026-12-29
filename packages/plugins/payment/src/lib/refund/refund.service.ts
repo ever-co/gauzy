@@ -373,7 +373,7 @@ export class RefundService extends PaymentScopedCrudService<Refund> {
 			await this.assertReasonInScope(changes.reasonId as ID);
 		}
 
-		await this.update(id, { ...changes } as never);
+		await this.updatePending(id, { ...changes });
 
 		return this.findRefundOrFail(id);
 	}
@@ -702,11 +702,11 @@ export class RefundService extends PaymentScopedCrudService<Refund> {
 			throw new BadRequestException('REFUND_ALREADY_SETTLED');
 		}
 
-		await this.update(id, {
+		await this.updatePending(id, {
 			status: RefundStatus.CANCELED,
 			refundedAt: null,
 			...(reason ? { reason } : {})
-		} as never);
+		});
 
 		return this.findRefundOrFail(id);
 	}
@@ -726,12 +726,31 @@ export class RefundService extends PaymentScopedCrudService<Refund> {
 			throw new BadRequestException('REFUND_ALREADY_SETTLED');
 		}
 
-		await this.update(id, {
+		await this.updatePending(id, {
 			status: RefundStatus.FAILED,
 			metadata: { ...(refund.metadata ?? {}), ...(lastError ? { lastError } : {}) }
-		} as never);
+		});
 
 		return this.findRefundOrFail(id);
+	}
+
+	/**
+	 * Writes a refund only while it is still pending.
+	 *
+	 * An approval can settle the refund between the read that found it pending and this statement. A settled
+	 * refund has to keep counting as money given back, so the write names the status and changes nothing then.
+	 *
+	 * @param id The refund to write.
+	 * @param changes The columns to write.
+	 * @throws BadRequestException when the refund is no longer pending.
+	 */
+	private async updatePending(id: ID, changes: Record<string, unknown>): Promise<void> {
+		const pending = { id, status: RefundStatus.PENDING, ...this.scope };
+		const written = await this.update(pending as never, changes as never);
+
+		if (readAffectedRows(written) === 0) {
+			throw new BadRequestException('REFUND_ALREADY_SETTLED');
+		}
 	}
 
 	/**

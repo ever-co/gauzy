@@ -20,6 +20,8 @@ jest.mock('@gauzy/core', () => {
 		// The ORM the services branch on. These suites drive the TypeORM path, which is what the doubles model;
 		// both ORMs are driven against real SQLite in `entitlement-lifecycle.dual-orm.spec.ts`.
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
+		// Whose customer an id names is decided against real rows, in `entitlement-lifecycle.dual-orm.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		TenantAwareCrudService: class {},
 		CrudService: class {},
 		BaseEntity,

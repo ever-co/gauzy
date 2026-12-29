@@ -137,6 +137,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 			return new UnauthorizedException('unauthorized');
 		}
 
+		// Revoking a third-party app ends the tokens it already holds, not only the next ones
+		const appClientId = readOAuthAppTokenGrant(payload)?.clientId;
+		if (appClientId && !(await this._authService.isOAuthAppActive(appClientId))) {
+			return new UnauthorizedException('unauthorized');
+		}
+
 		// The rest reads the database. A context validated moments ago for the same claims is reused, and
 		// concurrent requests with the same claims share one lookup (JWT_AUTHENTICATED_USER_TTL_MS; 0 judges every
 		// request afresh). Only a context that authenticated is reused: a refusal is never remembered.

@@ -1,6 +1,13 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+	BadRequestException,
+	ConflictException,
+	Inject,
+	Injectable,
+	NotFoundException,
+	Optional
+} from '@nestjs/common';
 import { DecimalString, ID } from '@gauzy/contracts';
-import { Money, RequestContext, SequenceService } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext, SequenceService } from '@gauzy/core';
 import {
 	IOrderExchangeLineInput,
 	IOrderFulfillmentPort,
@@ -13,7 +20,9 @@ import { OrderReturnLineService } from '../order-return-line/order-return-line.s
 import { OrderExchange } from './order-exchange.entity';
 import { MikroOrmOrderExchangeRepository } from './repository/mikro-orm-order-exchange.repository';
 import { TypeOrmOrderExchangeRepository } from './repository/type-orm-order-exchange.repository';
+import { conditionalWriteLanded } from '../returns-conditional-write';
 import { ReturnsCrudService } from '../returns-crud.service';
+import { ORDER_REFERENCES } from '../returns.references';
 
 /** The series key exchanges are numbered from. */
 const EXCHANGE_NUMBER_KEY = 'EXCHANGE';
@@ -62,6 +71,7 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 	 *
 	 * @param entity The exchange to create, with its outbound lines.
 	 * @returns The created exchange, with its lines.
+	 * @throws ForbiddenException when the order belongs to another tenant.
 	 */
 	public async create(
 		entity: Partial<OrderExchange> & { lines?: IOrderExchangeLineInput[] }
@@ -81,6 +91,13 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 		if (!lines.length) {
 			throw new BadRequestException('An exchange needs at least one outbound line.');
 		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderExchangeRepository.manager,
+			header,
+			ORDER_REFERENCES,
+			tenantId
+		);
 
 		const number = await this.allocateNumber();
 
@@ -151,6 +168,7 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 	 */
 	public async approve(id: ID, note?: string): Promise<OrderExchange> {
 		const exchange = await this.findOneScoped(id);
+		const decidedFrom = exchange.status;
 
 		this.assertStatus(exchange, DECIDABLE_STATUSES, 'approve');
 
@@ -174,11 +192,11 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 
 		const differenceDue = await this.computeDifference(exchange);
 
-		await super.update(id, {
+		await this.decide(id, decidedFrom, {
 			status: OrderExchangeStatus.APPROVED,
 			differenceDue,
 			note: note ?? exchange.note
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -195,10 +213,10 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 
 		this.assertStatus(exchange, [...DECIDABLE_STATUSES, OrderExchangeStatus.APPROVED], 'reject');
 
-		await super.update(id, {
+		await this.decide(id, exchange.status, {
 			status: OrderExchangeStatus.REJECTED,
 			note: reason ?? exchange.note
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -215,11 +233,11 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 
 		this.assertStatus(exchange, [...DECIDABLE_STATUSES, OrderExchangeStatus.APPROVED], 'cancel');
 
-		await super.update(id, {
+		await this.decide(id, exchange.status, {
 			status: OrderExchangeStatus.CANCELED,
 			canceledAt: new Date(),
 			note: reason ?? exchange.note
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -240,10 +258,10 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 
 		this.assertStatus(exchange, [OrderExchangeStatus.APPROVED], 'close');
 
-		await super.update(id, {
+		await this.decide(id, exchange.status, {
 			status: OrderExchangeStatus.CLOSED,
 			note: note ?? exchange.note
-		} as any);
+		});
 
 		return await this.findOneScoped(id);
 	}
@@ -385,6 +403,25 @@ export class OrderExchangeService extends ReturnsCrudService<OrderExchange> {
 		}
 
 		return exchange;
+	}
+
+	/**
+	 * Moves an exchange to another status, conditionally on the status the decision was read in.
+	 *
+	 * @param id The exchange to move.
+	 * @param from The status the decision was read in.
+	 * @param patch The status and what goes with it.
+	 * @throws ConflictException with `EXCHANGE_DECISION_CONFLICT` when another call moved the exchange first.
+	 */
+	private async decide(id: ID, from: OrderExchangeStatus, patch: Record<string, unknown>): Promise<void> {
+		const landed = await conditionalWriteLanded(() => super.update({ id, status: from } as any, patch as any));
+
+		if (!landed) {
+			throw new ConflictException({
+				message: `EXCHANGE_DECISION_CONFLICT: exchange '${id}' was moved by another call while this one was reading it. Read the exchange again.`,
+				code: 'EXCHANGE_DECISION_CONFLICT'
+			});
+		}
 	}
 
 	/**

@@ -21,6 +21,9 @@ import {
 	PermissionsEnum
 } from '@gauzy/contracts';
 import {
+	andWithinOrganizationBoundary,
+	currentOrganizationBoundary,
+	isWithinOrganizationBoundary,
 	LIKE_OPERATOR,
 	MultiORMEnum,
 	parseFindOptionsRelations,
@@ -103,7 +106,8 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 			case MultiORMEnum.MikroORM: {
 				// MikroORM: Use Knex for left join on employees relation
 				const knex = (this.mikroOrmRepository as any).getKnex();
-				const qb = jobPresetListQuery(knex, { tenantId, organizationId, search, employeeId });
+				const boundary = currentOrganizationBoundary();
+				const qb = jobPresetListQuery(knex, { tenantId, organizationId, search, employeeId, boundary });
 
 				const rawItems = await qb;
 				return rawItems.map((row: any) => this.mikroOrmRepository.map(row));
@@ -130,6 +134,7 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 				query.where((qb: SelectQueryBuilder<JobPreset>) => {
 					// Filter by tenant ID
 					qb.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), { tenantId });
+					andWithinOrganizationBoundary(qb, qb.alias);
 
 					// Filter by organization ID if provided
 					if (isNotEmpty(organizationId)) {
@@ -161,6 +166,15 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 * @returns A Promise that resolves to the retrieved job preset.
 	 */
 	public async get(id: ID, request?: IGetJobPresetCriterionInput) {
+		const jobPreset = await this.findPresetOfTenant(id, request);
+		if (!jobPreset || !isWithinOrganizationBoundary(jobPreset.organizationId)) {
+			return null;
+		}
+		return jobPreset;
+	}
+
+	/** The preset with its criteria, in the caller's tenant. */
+	private async findPresetOfTenant(id: ID, request?: IGetJobPresetCriterionInput) {
 		const selected = request?.employeeId ? await this.criteriaOwner(request.employeeId) : undefined;
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
@@ -223,10 +237,11 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 */
 	public async getJobPresetCriterion(presetId: string) {
 		// Use the job preset ID to find related job preset criterion
-		return await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.findBy({
+		const criteria = await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.findBy({
 			jobPresetId: presetId,
 			tenantId: this.requireTenantId()
 		});
+		return criteria.filter(({ organizationId }) => isWithinOrganizationBoundary(organizationId));
 	}
 
 	/** Scope reads and removals to the same employee as the save handlers. */
@@ -335,10 +350,12 @@ export class JobPresetService extends TenantAwareCrudService<JobPreset> {
 	 * @returns A Promise that resolves to the result of the deletion operation.
 	 */
 	async deleteJobPresetCriterion(creationId: string) {
+		const scope = { id: creationId, tenantId: this.requireTenantId() };
+		const criterion = await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.findOneBy(scope);
+		if (criterion && !isWithinOrganizationBoundary(criterion.organizationId)) {
+			throw new NotFoundException('Job preset criterion not found');
+		}
 		// Delete the job preset criterion with the specified ID, in the caller's tenant only
-		return await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.delete({
-			id: creationId,
-			tenantId: this.requireTenantId()
-		});
+		return await this.typeOrmJobPresetUpworkJobSearchCriterionRepository.delete(scope);
 	}
 }

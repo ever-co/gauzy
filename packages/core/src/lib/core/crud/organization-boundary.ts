@@ -1,5 +1,7 @@
+import { WhereExpressionBuilder } from 'typeorm';
 import { ID, RolesEnum } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
+import { prepareSQLQuery as p } from '../../database/database.helper';
 import { RequestContext } from '../context';
 
 /**
@@ -105,4 +107,40 @@ export function isWithinOrganizationBoundary(
 		return true;
 	}
 	return isNotEmpty(boundary.organizationId) && String(organizationId) === String(boundary.organizationId);
+}
+
+/**
+ * Keeps a query a service builds itself inside the organization boundary of the current request, as the CRUD base
+ * keeps its own reads: the caller's organization, and the rows stored without one.
+ *
+ * The organization a request names does not replace it. `TenantOrganizationBaseDTO` accepts a request without an
+ * `organizationId` when it carries `sentTo` or an `organization` object, and a filter on a missing organization is
+ * left out of the query, which then reads the whole tenant.
+ *
+ * @param query The expression that holds the tenant's condition, so that both bind to the same rows when the query
+ * has an `OR` beside them.
+ * @param alias The alias of the entity in the query.
+ */
+export function andWithinOrganizationBoundary(query: WhereExpressionBuilder, alias: string): void {
+	const boundary = currentOrganizationBoundary();
+	if (!boundary) {
+		return;
+	}
+	query.andWhere(
+		p(`("${alias}"."organizationId" = :boundaryOrganizationId OR "${alias}"."organizationId" IS NULL)`),
+		{ boundaryOrganizationId: boundary.organizationId }
+	);
+}
+
+/**
+ * The criteria {@link andWithinOrganizationBoundary} adds, for a MikroORM `where` a service builds itself.
+ *
+ * @returns The members to merge beside the tenant's, none when the caller is not confined.
+ */
+export function mikroOrmOrganizationBoundary(): { $and?: Record<string, unknown>[] } {
+	const boundary = currentOrganizationBoundary();
+	if (!boundary) {
+		return {};
+	}
+	return { $and: [{ $or: [{ organizationId: boundary.organizationId }, { organizationId: null }] }] };
 }

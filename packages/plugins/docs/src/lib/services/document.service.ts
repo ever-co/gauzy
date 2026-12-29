@@ -1017,12 +1017,11 @@ export class DocumentService extends TenantAwareCrudService<Document> {
 			p(`CASE WHEN "document"."extractedText" IS NOT NULL THEN 1 ELSE 0 END`),
 			'document_hasExtractedText'
 		);
-		qb.addSelect(
-			p(
-				`(SELECT COUNT(*) FROM "document" "child" WHERE "child"."parentId" = "document"."id" AND "child"."deletedAt" IS NULL)`
-			),
-			'document_childrenCount'
-		);
+		qb.addSelect((children) => {
+			children.select('COUNT(*)').from(Document, 'child').where(p(`"child"."parentId" = "document"."id"`));
+			this.applyVisibilityScope(children, 'child');
+			return children;
+		}, 'document_childrenCount');
 
 		// Sorting
 		const order = this.resolveSortOrder(params.sortOrder);

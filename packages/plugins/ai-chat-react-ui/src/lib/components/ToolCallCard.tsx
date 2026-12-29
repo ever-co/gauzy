@@ -52,12 +52,15 @@ const TOOL_LABELS: Record<string, string> = {
  * to notice, and a row that looks like all the others would not be noticed.
  */
 export function ToolCallCard({ toolName, state, input, output, errorText, onApprove, onReject }: ToolCallCardProps) {
-	const [expanded, setExpanded] = useState(false);
-
 	const label = TOOL_LABELS[toolName] ?? toolName;
 	const isRunning = state === 'input-streaming' || state === 'input-available';
 	const isError = state === 'output-error';
 	const isApproval = state === 'approval-requested';
+
+	// Open while it waits for a decision: the user approves these values, not only the tool's name.
+	const [toggled, setToggled] = useState<boolean | null>(null);
+	const expanded = toggled ?? isApproval;
+	const toggle = () => setToggled(!expanded);
 
 	const cardStyle: CSSProperties = {
 		// Flush with the reply's text, which has no box or inset, with only a small gap around it.
@@ -146,11 +149,11 @@ export function ToolCallCard({ toolName, state, input, output, errorText, onAppr
 			<div
 				className="gz-ai-chat-tool-row"
 				style={headerStyle}
-				onClick={() => setExpanded((v) => !v)}
+				onClick={toggle}
 				onKeyDown={(e) => {
 					if (e.key === 'Enter' || e.key === ' ') {
 						e.preventDefault();
-						setExpanded((v) => !v);
+						toggle();
 					}
 				}}
 				role="button"
@@ -170,6 +173,14 @@ export function ToolCallCard({ toolName, state, input, output, errorText, onAppr
 				<span style={{ marginLeft: -3, opacity: 0.5, fontSize: '0.625rem' }}>{expanded ? '▾' : '▸'}</span>
 			</div>
 
+			{expanded && (
+				<div style={detailStyle} className="gz-ai-chat-scroll">
+					{input !== undefined && `Input:\n${safeStringify(input)}`}
+					{output !== undefined && `\n\nResult:\n${safeStringify(output)}`}
+					{errorText && `\n\nError:\n${errorText}`}
+				</div>
+			)}
+
 			{isApproval && (
 				<div style={approvalBarStyle}>
 					<button style={approveBtn} onClick={onApprove} aria-label={`Approve ${label}`}>
@@ -178,14 +189,6 @@ export function ToolCallCard({ toolName, state, input, output, errorText, onAppr
 					<button style={rejectBtn} onClick={onReject} aria-label={`Reject ${label}`}>
 						Reject
 					</button>
-				</div>
-			)}
-
-			{expanded && (
-				<div style={detailStyle} className="gz-ai-chat-scroll">
-					{input !== undefined && `Input:\n${safeStringify(input)}`}
-					{output !== undefined && `\n\nResult:\n${safeStringify(output)}`}
-					{errorText && `\n\nError:\n${errorText}`}
 				</div>
 			)}
 		</div>

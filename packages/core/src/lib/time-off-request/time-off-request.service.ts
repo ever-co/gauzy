@@ -48,7 +48,7 @@ import {
 	timeOffEmployees,
 	writableTimeOffMembers
 } from './time-off-request-input.helper';
-import { isWithinOrganizationBoundary, TenantAwareCrudService } from './../core/crud';
+import { currentOrganizationBoundary, isWithinOrganizationBoundary, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from './../core/crud/icrud.service';
 import { RequestContext } from './../core/context';
 import { redactDatabaseError, safeErrorMessage, toClientSafeError } from './../core/errors/database-error';
@@ -724,11 +724,20 @@ export class TimeOffRequestService extends TenantAwareCrudService<TimeOffRequest
 		// The query DTO JSON-parses `where` values, so the flag arrives as a boolean (or a string when called directly).
 		const hideArchived = [false, 'false'].includes(options?.where?.includeArchived);
 
+		// The query below is not the CRUD base's, so the organization scope is applied here: beside the organization
+		// the request names, and on its own when it names none (a `where` that carries `sentTo` may leave it out).
+		const boundary = currentOrganizationBoundary();
+
 		try {
 			switch (this.ormType) {
 				case MultiORMEnum.MikroORM: {
 					const tenantId = RequestContext.currentTenantId();
 					const where: any = { tenantId };
+					if (boundary) {
+						where.$and = [
+							{ $or: [{ organizationId: boundary.organizationId }, { organizationId: null }] }
+						];
+					}
 
 					if (isNotEmpty(options?.where)) {
 						const {
@@ -819,6 +828,14 @@ export class TimeOffRequestService extends TenantAwareCrudService<TimeOffRequest
 								web.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), {
 									tenantId: RequestContext.currentTenantId()
 								});
+								if (boundary) {
+									web.andWhere(
+										p(
+											`("${qb.alias}"."organizationId" = :boundaryOrganizationId OR "${qb.alias}"."organizationId" IS NULL)`
+										),
+										{ boundaryOrganizationId: boundary.organizationId }
+									);
+								}
 								if (isNotEmpty(options.where)) {
 									const { where } = options;
 									if (isNotEmpty(where.organizationId)) {

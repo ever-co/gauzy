@@ -126,6 +126,8 @@ describe('FavoriteService.getFavoriteDetails', () => {
 	});
 
 	it.each([
+		[BaseEntityEnum.Candidate, PermissionsEnum.ORG_CANDIDATES_VIEW],
+		[BaseEntityEnum.OrganizationContact, PermissionsEnum.ORG_CONTACT_VIEW],
 		[BaseEntityEnum.Expense, PermissionsEnum.ORG_EXPENSES_VIEW],
 		[BaseEntityEnum.Income, PermissionsEnum.ORG_INCOMES_VIEW],
 		[BaseEntityEnum.Payment, PermissionsEnum.ORG_PAYMENT_VIEW],

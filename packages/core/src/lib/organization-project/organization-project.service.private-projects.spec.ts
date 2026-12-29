@@ -250,7 +250,18 @@ describe('OrganizationProjectService with private projects', () => {
 		it('MikroORM synced projects leave it out beside the caller own `where[id]`, never over it', async () => {
 			ormType.mockReturnValue(MultiORMEnum.MikroORM);
 			const findAndCount = jest.fn().mockResolvedValue([[], 0]);
-			Object.assign(service, { mikroOrmMapsCustomField: () => true, mikroOrmRepository: { findAndCount } });
+			const repository = { columns: [{ propertyPath: 'id', databaseName: 'id' }] };
+			Object.assign(service, {
+				mikroOrmMapsCustomField: () => true,
+				mikroOrmRepository: { findAndCount },
+				typeOrmRepository: {
+					find: privateProjectsRead,
+					metadata: {
+						...repository,
+						findRelationWithPropertyPath: () => ({ inverseEntityMetadata: repository })
+					}
+				}
+			});
 
 			await service.findSyncedProjects({ where: { id: 'project-1' } } as never);
 

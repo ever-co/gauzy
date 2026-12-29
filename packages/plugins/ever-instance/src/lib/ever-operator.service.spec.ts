@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { awaitingOwnerToken } from '@gauzy/core';
 import { EverInstanceEvents } from './ever-instance.events';
 import { EverInstanceService } from './ever-instance.service';
 import { EverOperatorService } from './ever-operator.service';
@@ -182,6 +183,16 @@ describe.each(TEST_TARGETS)('EverOperatorService on $name', (target) => {
 		await instance.ensure();
 		expect(await operator.isOperator(first, 'SUPER_ADMIN')).toBe(false);
 		await set(first.id, 'emailVerifiedAt', `'2026-01-02 00:00:00'`);
+		expect(await operator.isOperator(first, 'SUPER_ADMIN')).toBe(true);
+	});
+
+	it('a listed address does not count while its owner has yet to confirm it', async () => {
+		const first = await user(await tenant(), 'SUPER_ADMIN', 'ops@acme.test', '2026-01-01 00:00:00');
+		const { instance, operator } = services({ EVER_OPERATOR_EMAILS: 'ops@acme.test' });
+		await instance.ensure();
+		await set(first.id, 'emailToken', `'${awaitingOwnerToken()}'`);
+		expect(await operator.isOperator(first, 'SUPER_ADMIN')).toBe(false);
+		await set(first.id, 'emailToken', 'NULL');
 		expect(await operator.isOperator(first, 'SUPER_ADMIN')).toBe(true);
 	});
 

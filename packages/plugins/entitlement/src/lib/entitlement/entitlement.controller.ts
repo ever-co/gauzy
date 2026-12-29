@@ -51,6 +51,7 @@ import {
 } from './dto/entitlement-action.dto';
 import { CheckEntitlementDTO } from './dto/entitlement-check.dto';
 import { CreateEntitlementKeyDTO } from '../entitlement-key/dto';
+import { LICENCE_KEY_ANSWER_FIELDS } from '../entitlement-key/licence-key';
 
 /**
  * Entitlements.
@@ -112,7 +113,12 @@ export class EntitlementController extends CrudController<Entitlement> {
 	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'The term or a condition is not usable.' })
 	@Permissions(EntitlementPermissions.ENTITLEMENTS_GRANT)
 	@HttpCode(HttpStatus.CREATED)
-	@Idempotent({ scope: 'entitlement.create', required: false, resourceType: 'entitlement' })
+	@Idempotent({
+		scope: 'entitlement.create',
+		required: false,
+		resourceType: 'entitlement',
+		secretFields: LICENCE_KEY_ANSWER_FIELDS
+	})
 	@Versioned({ resource: EntitlementService, required: false })
 	@Post()
 	@UseValidationPipe({ transform: true, whitelist: true })
@@ -406,7 +412,12 @@ export class EntitlementController extends CrudController<Entitlement> {
 	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'The right cannot carry a key.' })
 	@Permissions(EntitlementPermissions.ENTITLEMENTS_GRANT)
 	@HttpCode(HttpStatus.CREATED)
-	@Idempotent({ scope: 'entitlement_key.issue', required: false, resourceType: 'entitlement_key' })
+	@Idempotent({
+		scope: 'entitlement_key.issue',
+		required: false,
+		resourceType: 'entitlement_key',
+		secretFields: LICENCE_KEY_ANSWER_FIELDS
+	})
 	@Post(':id/keys')
 	@UseValidationPipe({ transform: true, whitelist: true })
 	async issueKey(

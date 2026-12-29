@@ -557,3 +557,30 @@ describe('DatabaseSearchProvider — a scope that does not resolve narrows the r
 		expect(Object.keys(criteria)).toEqual(['entity', 'entityId']);
 	});
 });
+
+describe('DatabaseSearchProvider: a facet asked for more than once is one facet', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1' as never);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(null);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const groupedReads = async (facets: string[]) => {
+		const fixture = providerFixture('better-sqlite3');
+
+		await fixture.provider.query({ q: 'widget', facets } as never, ['product']);
+
+		return fixture.sql().filter((sql) => sql.startsWith('GROUP BY')).length;
+	};
+
+	it('reads the index once for each facet, however often the request repeats its name', async () => {
+		const repeated = Array.from({ length: 50 }, () => ['tags', 'sku']).flat();
+
+		expect(await groupedReads(repeated)).toBe(2);
+	});
+
+	it('CONTROL: still reads every facet the request names', async () => {
+		expect(await groupedReads(['tags', 'sku', 'price'])).toBe(3);
+	});
+});

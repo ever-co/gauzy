@@ -711,8 +711,27 @@ describe('UserResolver — one concept, two protocols, the same operations', () 
 		// body — because the service reads the body's and treats the path's as authoritative.
 		expect(userService.updateProfile).toHaveBeenCalledWith(
 			FIRST,
-			expect.objectContaining({ id: FIRST, firstName: 'Grace', hash: 'a-long-enough-secret' })
+			expect.objectContaining({ id: FIRST, firstName: 'Grace', hash: 'a-long-enough-secret' }),
+			undefined
 		);
+	});
+
+	it('hands the current password to the check of the service, apart from the columns it writes', async () => {
+		const { resolver, userService } = surfaces();
+
+		await resolver.updateUser({ id: FIRST, hash: 'a-long-enough-secret', currentPassword: 'the-one-in-use' });
+
+		const [, columns, currentPassword] = userService.updateProfile.mock.calls[0];
+		expect(currentPassword).toBe('the-one-in-use');
+		expect(columns).not.toHaveProperty('currentPassword');
+	});
+
+	it.each(['', 'seven77'])('refuses the new password %j, shorter than the REST route accepts', async (hash) => {
+		const { resolver, userService } = surfaces();
+
+		await expect(resolver.updateUser({ id: FIRST, hash })).rejects.toMatchObject({ status: 400 });
+
+		expect(userService.updateProfile).not.toHaveBeenCalled();
 	});
 
 	it('writes the caller’s own preference for the language, and reads the row back', async () => {

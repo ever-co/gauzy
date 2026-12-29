@@ -357,6 +357,44 @@ describe('CouponService.createCoupon and createBatch (doc 08 §13.1)', () => {
 		await expect(service.createBatch({ code: 'BATCH', count: 1.5 })).rejects.toBeInstanceOf(BadRequestException);
 		await expect(service.createBatch({ code: 'BATCH', count: 100001 })).rejects.toBeInstanceOf(BadRequestException);
 	});
+
+	it.each([
+		['one character, so one code', { alphabet: 'A', significantLength: 8 }],
+		['a repeated character counted once', { alphabet: 'AAAAAAAAAA', significantLength: 4 }],
+		['fewer combinations than codes', { alphabet: '0123456789', significantLength: 1 }],
+		['an empty alphabet', { alphabet: '' }],
+		['an alphabet past the random range', { alphabet: 'A'.repeat(257) }],
+		['no significant character', { significantLength: 0 }],
+		['an unset length', { significantLength: null }],
+		['groups of nothing', { groupSize: 0 }],
+		['a code the column cannot hold', { significantLength: 1000000000 }]
+	])('refuses a format that cannot give the batch its codes before drawing any: %s', async (_name, format) => {
+		const { service, coupons } = serviceUnderTest([]);
+		// Drawing in such a format never ends, so the first draw fails the test instead of hanging it.
+		const draw = jest.spyOn(service, 'generateCode').mockImplementation(() => {
+			throw new Error('a code was drawn');
+		});
+
+		await expect(
+			service.createBatch({ code: 'BATCH', count: 25, couponCodeFormat: format as never })
+		).rejects.toMatchObject({ message: expect.stringContaining('COUPON_INVALID') });
+
+		expect(draw).not.toHaveBeenCalled();
+		expect(coupons).toHaveLength(0);
+	});
+
+	it('still mints every combination of a format that holds exactly the count', async () => {
+		const { service, coupons } = serviceUnderTest([]);
+
+		await service.createBatch({
+			code: 'BATCH',
+			count: 100,
+			couponCodeFormat: { alphabet: '0123456789', significantLength: 2, prefix: 'VIP' }
+		});
+
+		expect(new Set(coupons.map((row) => row.code)).size).toBe(100);
+		expect(coupons.every((row) => /^VIP\d{2}$/.test(row.code))).toBe(true);
+	});
 });
 
 describe('CouponService.redeem — one use, taken once (doc 08 §13.2)', () => {

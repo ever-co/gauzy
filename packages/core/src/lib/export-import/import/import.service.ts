@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { CommandBus } from '@nestjs/cqrs';
 import { IsNull, Raw, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as os from 'node:os';
@@ -467,6 +468,7 @@ export class ImportService {
 				const source = JSON.parse(JSON.stringify(entity));
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity);
+				await this.mapNamedRelations(item, mapped);
 				// A role's permission is written only as the role-permission API would write it, judged on the mapped
 				// row: its role is then the importing tenant's. The role and tenant relations are dropped first, so the
 				// columns judged are the only statement of them that reaches the save.
@@ -1172,6 +1174,55 @@ export class ImportService {
 				data[column] = record ? record.destinationId : IsNull().value;
 			}
 		}
+	}
+
+	/**
+	 * Holds the relations an archive row names by themselves to the importing tenant. TypeORM writes a bare id given for
+	 * a relation as its foreign key, over the column of that key, so a row whose `tenantId` was mapped was still written
+	 * into the tenant its `tenant` named, and a `project` linked it to a project of any tenant.
+	 *
+	 * A relation whose key has a column of its own is stated by that column, which {@link mapFields} maps, so its name is
+	 * dropped: an export writes the column. A relation without one (`equipment.image`) is exported under its name, so its
+	 * value is mapped as the key it is.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The row after {@link mapFields}.
+	 */
+	private async mapNamedRelations(item: IRepositoryModel, row: Record<string, unknown>): Promise<void> {
+		const { relations = [] } = item.repository.metadata;
+		for (const relation of relations) {
+			const name = relation.propertyName;
+			if (!(name in row)) {
+				continue;
+			}
+			const isItsOwnColumn = relation.joinColumns.some((column) => column.propertyName === name);
+			if (!isItsOwnColumn) {
+				delete row[name];
+			} else if (isNotEmpty(row[name])) {
+				row[name] = await this.relatedRowId(item, relation, row[name]);
+			}
+		}
+	}
+
+	/**
+	 * The row a relation's value stands for, within the importing tenant: the one an earlier row of the archive was
+	 * imported as, else the tenant's own row (or a row every tenant shares) of that id, else `null`.
+	 */
+	private async relatedRowId(item: IRepositoryModel, relation: RelationMetadata, value: unknown): Promise<ID | null> {
+		const target = relation.inverseEntityMetadata;
+		const importedId = await this.importedDestinationId(target.tableName, value);
+		if (importedId) {
+			return importedId;
+		}
+		if (typeof value !== 'string' || !UUID.test(value)) {
+			return null;
+		}
+		const where: Record<string, unknown> = { id: value };
+		if (target.findColumnWithPropertyName('tenantId')) {
+			where['tenantId'] = RequestContext.currentTenantId();
+		}
+		const own = await item.repository.manager.getRepository(target.target).findOne({ where });
+		return own?.['id'] ?? null;
 	}
 
 	/*

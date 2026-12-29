@@ -2,6 +2,9 @@ import { forwardRef, Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { Invite } from '../invite/invite.entity';
+import { MikroOrmInviteRepository } from '../invite/repository/mikro-orm-invite.repository';
+import { TypeOrmInviteRepository } from '../invite/repository/type-orm-invite.repository';
 import { EmailHistory } from './email-history.entity';
 import { EmailHistoryController } from './email-history.controller';
 import { EmailHistoryResolver } from './email-history.resolver';
@@ -23,8 +26,8 @@ import { MikroOrmEmailHistoryRepository } from './repository/mikro-orm-email-his
  */
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([EmailHistory]),
-		MikroOrmModule.forFeature([EmailHistory]),
+		TypeOrmModule.forFeature([EmailHistory, Invite]),
+		MikroOrmModule.forFeature([EmailHistory, Invite]),
 		forwardRef(() => RolePermissionModule),
 		forwardRef(() => EmailSendModule),
 		CqrsModule
@@ -37,6 +40,9 @@ import { MikroOrmEmailHistoryRepository } from './repository/mikro-orm-email-his
 		EmailHistoryResolver,
 		TypeOrmEmailHistoryRepository,
 		MikroOrmEmailHistoryRepository,
+		// Read to tell whose invitation a sent email carries.
+		TypeOrmInviteRepository,
+		MikroOrmInviteRepository,
 		...CommandHandlers
 	],
 	exports: [EmailHistoryService, TypeOrmEmailHistoryRepository, MikroOrmEmailHistoryRepository, CqrsModule]

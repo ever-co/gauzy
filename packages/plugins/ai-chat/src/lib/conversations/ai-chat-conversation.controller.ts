@@ -17,6 +17,7 @@ import {
 	UseGuards
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsString, IsUUID, Length } from 'class-validator';
 import type { Request, Response } from 'express';
 import { ID, PermissionsEnum } from '@gauzy/contracts';
@@ -25,6 +26,7 @@ import { AiChatConversationService } from './ai-chat-conversation.service';
 import { currentHistoryOwner } from './history-owner';
 import { consultationStream, parseQuestion } from './consultation-turn';
 import { AiChatToolRegistry } from '../tools/tool-registry';
+import { AI_CHAT_CONSULTATION_LIMIT } from '../ai-usage-limits';
 
 class ConsultationDto {
 	@ApiProperty({ maxLength: 4000 })
@@ -56,6 +58,7 @@ export class AiChatConversationController {
 	@ApiOperation({ summary: 'Consult an approved company source for this conversation' })
 	@ApiBody({ type: ConsultationDto })
 	@ApiResponse({ status: 200, description: 'One transient UI message part, followed by stream completion.' })
+	@Throttle(AI_CHAT_CONSULTATION_LIMIT)
 	@Post('/:id/consultations')
 	async consult(
 		@Param('id', UUIDValidationPipe) conversationId: string,

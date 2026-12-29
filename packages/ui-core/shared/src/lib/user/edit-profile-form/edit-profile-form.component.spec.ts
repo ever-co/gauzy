@@ -3,6 +3,7 @@ import { join } from 'path';
 import { UntypedFormBuilder } from '@angular/forms';
 import { of, Subject, throwError } from 'rxjs';
 import { RolesEnum } from '@gauzy/contracts';
+import { CurrentPasswordPrompt } from '../forms/fields';
 import { EditProfileFormComponent } from './edit-profile-form.component';
 
 /**
@@ -23,6 +24,7 @@ describe('EditProfileFormComponent', () => {
 		component.form.patchValue({ email: 'ann@ever.co', firstName: 'Ann', lastName: 'Brown' });
 		component.saving = false;
 		component['_photoUploads'] = 0; // a field initializer, which Object.create skips
+		component['currentPassword' as string] = new CurrentPasswordPrompt(); // likewise
 		component.avatarFailed = true;
 		component.allowRoleChange = false;
 		component.selectedUser = selectedUser as any;

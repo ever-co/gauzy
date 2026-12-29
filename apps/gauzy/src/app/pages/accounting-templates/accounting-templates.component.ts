@@ -16,7 +16,7 @@ import 'brace/mode/handlebars';
 import 'brace/theme/sqlserver';
 import 'brace/theme/tomorrow_night';
 import { AccountingTemplateTypeEnum, IOrganization, LanguagesEnum } from '@gauzy/contracts';
-import { distinctUntilChange } from '@gauzy/ui-core/common';
+import { distinctUntilChange, toInertHtml } from '@gauzy/ui-core/common';
 import { AccountingTemplateService, Store, ToastrService } from '@gauzy/ui-core/core';
 
 /**
@@ -186,7 +186,7 @@ export class AccountingTemplatesComponent implements OnInit, AfterViewInit, OnDe
 			data: result.mjml
 		});
 
-		this.previewTemplate = this.sanitizer.bypassSecurityTrustHtml(html.html);
+		this.previewTemplate = this.sanitizer.bypassSecurityTrustHtml(toInertHtml(html.html));
 	}
 
 	async onTemplateChange(code: string) {
@@ -200,7 +200,7 @@ export class AccountingTemplatesComponent implements OnInit, AfterViewInit, OnDe
 			organization: this.organization.name,
 			data: code
 		});
-		this.previewTemplate = this.sanitizer.bypassSecurityTrustHtml(html.html);
+		this.previewTemplate = this.sanitizer.bypassSecurityTrustHtml(toInertHtml(html.html));
 	}
 
 	async onSave() {

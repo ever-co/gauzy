@@ -86,7 +86,7 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 	@Post()
 	@UseValidationPipe({ transform: true, whitelist: true })
 	async create(@Body() entity: CreatePurchaseOrderLineDTO): Promise<PurchaseOrderLine> {
-		const purchaseOrder = await this.purchaseOrderService.assertEditable(entity.purchaseOrderId);
+		const purchaseOrder = await this.purchaseOrderService.openForAmendment(entity.purchaseOrderId);
 
 		const line = await this.purchaseOrderLineService.addLine(
 			purchaseOrder.id,
@@ -119,7 +119,8 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 	 * Updates a line of a draft purchase order.
 	 *
 	 * The received counters are not reachable from here: they are the order's record of what the stock
-	 * ledger already holds, and only a goods receipt moves them.
+	 * ledger already holds, and only a goods receipt moves them. Nor is the billed one, which the bill side
+	 * re-derives. A line moved to another order changes both, so both have to be drafts.
 	 *
 	 * @param id The line to update.
 	 * @param entity The fields to change.
@@ -137,13 +138,19 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 		@Body() entity: UpdatePurchaseOrderLineDTO
 	): Promise<PurchaseOrderLine> {
 		const line = await this.purchaseOrderLineService.findOneByIdString(id);
-		const purchaseOrder = await this.purchaseOrderService.assertEditable(line.purchaseOrderId);
+		const { receivedQuantity, damagedQuantity, billedQuantity, total, ...changes } = entity as any;
+		const purchaseOrders = [await this.purchaseOrderService.openForAmendment(line.purchaseOrderId)];
 
-		const { receivedQuantity, damagedQuantity, total, ...changes } = entity as any;
+		if (changes.purchaseOrderId && changes.purchaseOrderId !== line.purchaseOrderId) {
+			purchaseOrders.push(await this.purchaseOrderService.openForAmendment(changes.purchaseOrderId));
+		}
 
 		await this.purchaseOrderLineService.update(id, changes);
-		await this.purchaseOrderLineService.rewriteLineTotals(purchaseOrder.id, purchaseOrder.currency);
-		await this.purchaseOrderService.recomputeTotalsFor(purchaseOrder.id);
+
+		for (const purchaseOrder of purchaseOrders) {
+			await this.purchaseOrderLineService.rewriteLineTotals(purchaseOrder.id, purchaseOrder.currency);
+			await this.purchaseOrderService.recomputeTotalsFor(purchaseOrder.id);
+		}
 
 		return await this.purchaseOrderLineService.findOneByIdString(id);
 	}
@@ -161,7 +168,7 @@ export class PurchaseOrderLineController extends CrudController<PurchaseOrderLin
 	@Delete(':id')
 	async delete(@Param('id', UUIDValidationPipe) id: ID): Promise<any> {
 		const line = await this.purchaseOrderLineService.findOneByIdString(id);
-		const purchaseOrder = await this.purchaseOrderService.assertEditable(line.purchaseOrderId);
+		const purchaseOrder = await this.purchaseOrderService.openForAmendment(line.purchaseOrderId);
 
 		const result = await this.purchaseOrderLineService.delete(id);
 

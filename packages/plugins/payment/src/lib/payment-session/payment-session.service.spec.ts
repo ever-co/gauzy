@@ -68,6 +68,9 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		CrudService,
+		// Whose rows a write points at is decided against real rows, in `payment-references.dual-orm.spec.ts`.
+		assertGraphNotForeign: async () => undefined,
+		assertPlainReferencesNotForeign: async () => undefined,
 		TenantAwareCrudService: CrudService,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
@@ -125,8 +128,9 @@ jest.mock('@gauzy/config', () => ({
 	}
 }));
 
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { FindOperator } from 'typeorm';
+import { PermissionsEnum } from '@gauzy/contracts';
 import { Payment, RequestContext } from '@gauzy/core';
 import { PaymentCollectionStatus, PaymentSessionStatus } from '../payment.types';
 import { PaymentAuthorizedEvent, PaymentCanceledEvent, PaymentFailedEvent } from '../events';
@@ -460,6 +464,7 @@ describe('PaymentSessionService — opening an attempt (doc 10 §8.4, §8.5)', (
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+		jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(true);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
@@ -521,6 +526,54 @@ describe('PaymentSessionService — opening an attempt (doc 10 §8.4, §8.5)', (
 
 		expect(opened.paymentMethodTokenId).toBe('token-1');
 		expect(opened.clientSecret).toBeNull();
+	});
+
+	describe('for a caller who may not charge a saved instrument', () => {
+		let hasPermission: jest.SpyInstance;
+
+		beforeEach(() => {
+			hasPermission = jest
+				.spyOn(RequestContext, 'hasPermission')
+				.mockImplementation((permission) => permission !== PermissionsEnum.PAYMENT_METHOD_TOKENS_CHARGE);
+		});
+
+		it('refuses an attempt on a saved instrument and stores nothing', async () => {
+			const fixture = world();
+
+			await expect(
+				fixture.service.openSession(attempt({ paymentMethodTokenId: 'token-1', amount: '10' }) as never)
+			).rejects.toThrow(ForbiddenException);
+			expect(fixture.tables.payment_session).toEqual([]);
+		});
+
+		it('CONTROL: opens an attempt the buyer completes', async () => {
+			const opened = await world().service.openSession(attempt({ clientSecret: 'cs_1' }) as never);
+
+			expect(opened.status).toBe(PaymentSessionStatus.PENDING);
+		});
+
+		it('refuses to point an open attempt at a saved instrument', async () => {
+			const { service } = world();
+			const opened = await service.openSession(attempt({ amount: '10' }) as never);
+
+			await expect(service.updateSession(opened.id, { paymentMethodTokenId: 'token-1' })).rejects.toThrow(
+				ForbiddenException
+			);
+			expect((await service.findSessionOrFail(opened.id)).paymentMethodTokenId).toBeFalsy();
+		});
+
+		it('CONTROL: accepts the stored instrument sent back unchanged', async () => {
+			const { service } = world();
+			hasPermission.mockReturnValueOnce(true);
+			const opened = await service.openSession(attempt({ paymentMethodTokenId: 'token-1' }) as never);
+
+			const updated = await service.updateSession(opened.id, {
+				paymentMethodTokenId: 'token-1',
+				metadata: { note: 'kept' }
+			} as never);
+
+			expect(updated).toMatchObject({ paymentMethodTokenId: 'token-1', metadata: { note: 'kept' } });
+		});
 	});
 
 	it('refuses an off-session attempt that carries a client secret', async () => {
@@ -690,6 +743,7 @@ describe('PaymentSessionService — the provider answers (doc 10 §8.5, §8.7, �
 	beforeEach(() => {
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+		jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(true);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
@@ -949,6 +1003,34 @@ describe('PaymentSessionService — voiding an attempt (doc 10 §8.5, §13.3)', 
 		await expect(fixture.collectionService.recordCancellation(COLLECTION, '0.01')).rejects.toThrow(
 			/PAYMENT_CANCEL_EXCEEDS_AUTHORIZED/
 		);
+	});
+
+	it('refuses to void an authorisation whose payment was captured, even when the collection has room', async () => {
+		// A second attempt keeps the collection's uncaptured total above what the void would release, so the
+		// collection alone accepts it: the captured payment is what has to refuse.
+		const fixture = world();
+		const captured = await fixture.service.openSession(attempt({ amount: '40' }) as never);
+		const waiting = await fixture.service.openSession(
+			attempt({ amount: '60', providerId: OTHER_PROVIDER }) as never
+		);
+
+		await fixture.service.authorizeSession(captured.id);
+		await fixture.service.authorizeSession(waiting.id);
+		Object.assign(fixture.tables.payment[0], { capturedAmount: '40', status: 'CAPTURED' });
+		Object.assign(fixture.collection(), { capturedAmount: '40' });
+		fixture.published.length = 0;
+
+		await expect(fixture.service.voidSession(captured.id)).rejects.toThrow(/PAYMENT_ALREADY_CAPTURED/);
+
+		expect(fixture.tables.payment[0]).toMatchObject({ canceledAmount: '0', status: 'CAPTURED' });
+		expect(fixture.collection().canceledAmount).toBe('0');
+		expect(fixture.session(captured.id).status).toBe(PaymentSessionStatus.AUTHORIZED);
+		expect(fixture.published).toEqual([]);
+
+		// The attempt nothing was captured on is still voided.
+		await fixture.service.voidSession(waiting.id);
+
+		expect(fixture.tables.payment[1]).toMatchObject({ canceledAmount: '60', status: 'CANCELED' });
 	});
 
 	it('releases nothing when the attempt never reached the provider', async () => {

@@ -36,6 +36,8 @@ export interface TwoFactorChallengeClaims {
 	lastOrganizationId?: ID;
 	/** The team the sign-in asked for. */
 	lastTeamId?: ID;
+	/** Whether the first factor also proved the person holds the address (session-address-proof.ts). */
+	holdsAddress?: boolean;
 }
 
 /**
@@ -58,6 +60,9 @@ export function signTwoFactorChallenge(
 	}
 	if (isNonEmptyString(claims.lastTeamId)) {
 		payload['lastTeamId'] = claims.lastTeamId;
+	}
+	if (claims.holdsAddress === true) {
+		payload['holdsAddress'] = true;
 	}
 	const challenge = signPurposeToken(TokenPurposeEnum.TWO_FACTOR_CHALLENGE, payload, {
 		expiresIn: TWO_FACTOR_CHALLENGE_TTL_SECONDS
@@ -102,6 +107,9 @@ export function verifyTwoFactorChallenge(challenge: unknown): TwoFactorChallenge
 	}
 	if (isNonEmptyString(payload['lastTeamId'])) {
 		claims.lastTeamId = payload['lastTeamId'];
+	}
+	if (payload['holdsAddress'] === true) {
+		claims.holdsAddress = true;
 	}
 	return claims;
 }

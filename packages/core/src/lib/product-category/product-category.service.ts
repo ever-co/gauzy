@@ -425,6 +425,7 @@ export class ProductCategoryService extends TenantAwareCrudService<ProductCatego
 	 * @throws NotFoundException when the category is not readable in the caller's tenant.
 	 * @throws NotFoundException with `PRODUCT_CATEGORY_PARENT_NOT_FOUND` when a new parent is not readable.
 	 * @throws BadRequestException with `PRODUCT_CATEGORY_CYCLE` when the new parent would close a loop.
+	 * @throws ForbiddenException when the picture named is another tenant's.
 	 */
 	async updateProductCategory(id: ID, entity: ProductCategory): Promise<ProductCategory> {
 		try {
@@ -449,6 +450,9 @@ export class ProductCategoryService extends TenantAwareCrudService<ProductCatego
 			if (moving) {
 				columns['parentId'] = parentId;
 			}
+
+			// The columns are written by a statement of their own, past the check the base service's writes make
+			await this.assertNestedGraphNotForeign([columns as Partial<ProductCategory>], scope.tenantId);
 
 			const translations = Array.isArray(entity?.translations)
 				? (entity.translations as ITranslationInput[])

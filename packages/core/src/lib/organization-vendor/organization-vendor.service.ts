@@ -1,14 +1,24 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { In } from 'typeorm';
-import { BaseEntityEnum } from '@gauzy/contracts';
+import { FindOptionsWhere, In, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { BaseEntityEnum, ID } from '@gauzy/contracts';
 import { OrganizationVendor } from './organization-vendor.entity';
 import { Expense } from '../expense/expense.entity';
-import { TenantAwareCrudService } from './../core/crud';
+import { RequestContext } from './../core/context';
+import { assertPlainReferencesNotForeign, PlainReferenceColumns, TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
 import { MultiORMEnum } from './../core/utils';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { TypeOrmOrganizationVendorRepository } from './repository/type-orm-organization-vendor.repository';
 import { MikroOrmOrganizationVendorRepository } from './repository/mikro-orm-organization-vendor.repository';
 import { FavoriteService } from '../core/decorators';
+
+/** The ids a vendor holds of rows it has no relation to: its payment term, its tax regime and its party record. */
+const ORGANIZATION_VENDOR_REFERENCES: PlainReferenceColumns = {
+	paymentTermId: 'payment_term',
+	taxRegimeId: 'tax_regime',
+	contactId: 'organization_contact'
+};
 
 @FavoriteService(BaseEntityEnum.OrganizationVendor)
 @Injectable()
@@ -18,6 +28,34 @@ export class OrganizationVendorService extends TenantAwareCrudService<Organizati
 		mikroOrmOrganizationVendorRepository: MikroOrmOrganizationVendorRepository
 	) {
 		super(typeOrmOrganizationVendorRepository, mikroOrmOrganizationVendorRepository);
+	}
+
+	/** @throws ForbiddenException when its payment term, tax regime or party record belongs to another tenant. */
+	public async create(entity: IPartialEntity<OrganizationVendor>): Promise<OrganizationVendor> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.create(entity);
+	}
+
+	/** @throws ForbiddenException when its payment term, tax regime or party record belongs to another tenant. */
+	public async update(
+		id: ID | FindOptionsWhere<OrganizationVendor>,
+		partialEntity: QueryDeepPartialEntity<OrganizationVendor>
+	): Promise<OrganizationVendor | UpdateResult> {
+		await this.assertReferencesNotForeign(partialEntity);
+		return await super.update(id, partialEntity);
+	}
+
+	/**
+	 * Holds the plain id columns of a vendor to the caller's tenant: no relation declares them, so the check `create` and
+	 * `save` of the CRUD base make does not see them.
+	 */
+	private async assertReferencesNotForeign(written: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			written,
+			ORGANIZATION_VENDOR_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	async deleteVendor(vendorId) {

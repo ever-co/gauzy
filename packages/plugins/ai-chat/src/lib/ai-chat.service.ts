@@ -23,6 +23,7 @@ import { buildGauzyTools, GAUZY_TOOLS_REQUIRING_APPROVAL } from './tools/gauzy-t
 import { buildClientTools, CLIENT_TOOLS_REQUIRING_APPROVAL } from './tools/client-tools';
 import { createMcpTools } from './tools/mcp-tools';
 import { createDeferredDataPartWriter } from './tools/data-parts';
+import { fenceToolOutputs } from './tools/tool-output-as-data';
 import { AiChatToolRegistry } from './tools/tool-registry';
 import { AiProviderCredentialService } from './credentials/ai-provider-credential.service';
 import { AiChatConversationService } from './conversations/ai-chat-conversation.service';
@@ -191,6 +192,7 @@ export class AiChatService {
 			...mcpToolNames,
 			...registryApproval
 		];
+		const toolsForModel = fenceToolOutputs(tools);
 
 		let result: any;
 		try {
@@ -199,7 +201,7 @@ export class AiChatService {
 				instructions,
 				messages: await ai
 					.convertToModelMessages(args.messages, {
-						tools,
+						tools: toolsForModel,
 						ignoreIncompleteToolCalls: true
 					})
 					.catch((error: unknown) => {
@@ -208,7 +210,7 @@ export class AiChatService {
 							`Invalid chat messages payload: ${error instanceof Error ? error.message : error}`
 						);
 					}),
-				tools,
+				tools: toolsForModel,
 				stopWhen: ai.isStepCount(MAX_STEPS),
 				toolApproval: Object.fromEntries(approvalRequired.map((name) => [name, 'user-approval'])),
 				onEnd: async () => {

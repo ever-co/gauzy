@@ -8,6 +8,7 @@ import { BaseEntityEnum, IUser, PermissionsEnum, RolesEnum } from '@gauzy/contra
 import { RequestContext } from '../core/context';
 import { asTenantUser, createTenantFixture } from '../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { FavoriteService } from './favorite.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * `POST /favorite` (and `createFavorite`) take the employee of the favorite from the request body only for a caller
@@ -32,7 +33,10 @@ describe('FavoriteService.create — whose favorite it is', () => {
 		service = new FavoriteService(
 			{} as never,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'favorite', hasColumnWithPropertyPath: () => true } } as any,
+			{
+				metadata: { tableName: 'favorite', hasColumnWithPropertyPath: () => true },
+				manager: managerWithoutTables
+			} as any,
 			{} as never,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{ findOneByIdString: jest.fn(async (id: string) => ({ id })) } as any

@@ -101,6 +101,24 @@ describe('AgentFormBridgeService', () => {
 		});
 	});
 
+	describe('password fields', () => {
+		it.each([
+			['a password field', '<input type="password" name="pin" value="s3cret" />'],
+			['one whose text is shown', '<input type="text" autocomplete="new-password" value="s3cret" />'],
+			['one named so', '<input type="text" formcontrolname="confirmPassword" value="s3cret" />']
+		])('should not report the value of %s', (_name, field) => {
+			document.body.innerHTML = `<form>${field}</form>`;
+			const page = service.readPage();
+			expect(page.forms[0].fields[0].value).toBe('(hidden)');
+			expect(JSON.stringify(page)).not.toContain('s3cret');
+		});
+
+		it('should report that one is empty', () => {
+			document.body.innerHTML = '<form><input type="password" name="password" /></form>';
+			expect(service.readPage().forms[0].fields[0].value).toBe('');
+		});
+	});
+
 	describe('fillForm', () => {
 		it('should set a text input value and dispatch an input event', async () => {
 			renderContactForm();
@@ -154,6 +172,17 @@ describe('AgentFormBridgeService', () => {
 	});
 
 	describe('submitForm', () => {
+		it('should submit no other form when there is none at the index', () => {
+			document.body.innerHTML = '<form><input name="a" /><button type="submit">Delete</button></form>';
+			const clicked = jest.fn((event: Event) => event.preventDefault());
+			document.querySelector('button')?.addEventListener('click', clicked);
+			expect(service.submitForm(3)).toEqual({
+				success: false,
+				error: 'formIndex 3 not found (page has 1 forms).'
+			});
+			expect(clicked).not.toHaveBeenCalled();
+		});
+
 		it('should report an error when no submit button exists', () => {
 			document.body.innerHTML = `
 				<form>

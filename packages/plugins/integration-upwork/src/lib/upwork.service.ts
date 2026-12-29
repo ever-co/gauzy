@@ -47,6 +47,7 @@ import {
 } from '@gauzy/contracts';
 import {
 	RequestContext,
+	integratedUserPassword,
 	mergeOverlappingDateRanges,
 	parseFindOptionsRelations,
 	unixTimestampToDate
@@ -1319,7 +1320,7 @@ export class UpworkService {
 						tenantId,
 						preferredComponentLayout: ComponentLayoutStyleEnum.TABLE
 					},
-					password: environment.defaultIntegratedUserPass,
+					password: integratedUserPassword(),
 					organization,
 					tenantId,
 					startedWorkOn: new Date(moment().format('YYYY-MM-DD HH:mm:ss')),

@@ -119,6 +119,9 @@ export class IntegrationTenantController extends CrudController<IntegrationTenan
 	 * `IntegrationTenantUpdateOrCreateCommand`), so a client may only bring settings that are on
 	 * the user-editable allowlist.
 	 *
+	 * The same cascade reaches `entityMaps`, whose `gauzyId` names the task, tag or project a later sync writes to: only
+	 * a sync creates those rows, so the ones a client sends are left out.
+	 *
 	 * @param input - The integration tenant to create.
 	 * @returns The created integration tenant.
 	 */
@@ -138,7 +141,10 @@ export class IntegrationTenantController extends CrudController<IntegrationTenan
 		// The GraphQL `createIntegrationTenant` makes the same call (SEC-E-03).
 		assertClientMayWriteIntegrationSettings(input?.name, input?.settings);
 
-		return await this._integrationTenantService.create(input);
+		const { entityMaps: _entityMaps, ...integrationTenant } = input as IIntegrationTenantCreateInput &
+			Pick<IntegrationTenant, 'entityMaps'>;
+
+		return await this._integrationTenantService.create(integrationTenant);
 	}
 
 	/**

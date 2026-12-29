@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { EverConnectAuditService } from '../ever-connect-audit.service';
+import { EverConnectLinkService } from '../ever-connect-link.service';
 import { EverConnectStore } from '../ever-connect.store';
 import {
 	CORE_TABLES,
@@ -134,7 +135,7 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 		return id;
 	};
 
-	const addLink = (organizationId: string, linkId: string, status = 'linked') =>
+	const addLink = (organizationId: string, linkId: string, status = 'linked', linkedByUserId: string | null = null) =>
 		store.insertLink({
 			tenantId: seeded.tenantId,
 			organizationId,
@@ -147,7 +148,8 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 			entitlementSeq: null,
 			entitlementIat: null,
 			entitlementExp: null,
-			entitlementFetchedAt: null
+			entitlementFetchedAt: null,
+			linkedByUserId
 		});
 
 	const addOrganization = async (): Promise<string> => {
@@ -260,6 +262,84 @@ describe.each(TEST_TARGETS)('Ever Platform membership sync ($name)', (target) =>
 			'role_granted'
 		);
 		expect(await roleOf(seeded.employeeId)).toBe(roles.admin);
+	});
+
+	it('makes nobody ADMIN through a link that someone who is no admin of the tenant made', async () => {
+		await linkEverId(seeded.employeeId, 'sub-bob');
+		const second = await addOrganization();
+		await addLink(second, LINK_B, 'linked', seeded.employeeId);
+		const data = { role: 'owner', tenant_link_id: LINK_B };
+		const sync = handler();
+
+		expect(await sync.apply(envelope('01JD0000000000000000000001', 'created', data))).toBe('added');
+		expect(await roleOf(seeded.employeeId)).toBe(roles.employee);
+		expect(
+			await sync.apply(envelope('01JD0000000000000000000002', 'role_changed', data, '2026-11-03T10:00:00Z'))
+		).toBe('link_not_by_admin');
+		expect(await roleOf(seeded.employeeId)).toBe(roles.employee);
+	});
+
+	it.each(['superAdminId', 'an account of which nothing is known'])('makes an ADMIN through a link made by %s', async (maker) => {
+		await linkEverId(seeded.employeeId, 'sub-bob');
+		const second = await addOrganization();
+		const madeBy = maker === 'superAdminId' ? seeded.superAdminId : randomUUID();
+		await addLink(second, LINK_B, 'linked', madeBy);
+		const data = { role: 'admin', tenant_link_id: LINK_B };
+
+		await handler().apply(envelope('01JD0000000000000000000001', 'created', data));
+		expect(await roleOf(seeded.employeeId)).toBe(roles.admin);
+	});
+
+	describe('through a link whose maker has no account any more', () => {
+		/** Links an organization as the app does, for a user with this role; answers the user. */
+		const linkMadeBy = async (roleId: string): Promise<string> => {
+			const maker = randomUUID();
+			await insert(dataSource, d, 'user', {
+				id: maker,
+				tenantId: seeded.tenantId,
+				email: 'maker@example.test',
+				roleId,
+				isActive: true,
+				isArchived: false
+			});
+			const entitlements = {
+				fetchLinkDocument: async () => ({ seq: 1, claims: { exp: 1, ever: { handle: 'acme' } } }),
+				linkDocumentColumns: () => ({})
+			};
+			const states = { sync: async () => undefined };
+			const links = new EverConnectLinkService(
+				{} as never,
+				store,
+				audit,
+				entitlements as never,
+				states as never,
+				{} as never
+			);
+			const owner = { tenantId: seeded.tenantId, organizationId: await addOrganization(), userId: maker };
+			await links.storeFromRedeem(owner, '01JNB79NZW2S85GF4A96MMX6BT', LINK_B);
+			return maker;
+		};
+		const mark = d === 'postgres' ? '$1' : '?';
+		const deletions: Record<string, string> = {
+			'soft-deleted by an admin': `UPDATE ${q(d, 'user')} SET ${q(d, 'deletedAt')} = CURRENT_TIMESTAMP`,
+			'deleted by themselves': `DELETE FROM ${q(d, 'user')}`
+		};
+		const roleAfterEvent = async (makerRole: string, deletion: string): Promise<string | null> => {
+			await linkEverId(seeded.employeeId, 'sub-bob');
+			const maker = await linkMadeBy(makerRole);
+			await dataSource.query(`${deletions[deletion]} WHERE ${q(d, 'id')} = ${mark}`, [maker]);
+			const event = envelope('01JD0000000000000000000001', 'created', { tenant_link_id: LINK_B });
+			expect(await handler().apply(event)).toBe('added');
+			return roleOf(seeded.employeeId);
+		};
+
+		it.each(Object.keys(deletions))('makes nobody ADMIN when they were no admin (%s)', async (deletion) => {
+			expect(await roleAfterEvent(roles.manager, deletion)).toBe(roles.employee);
+		});
+
+		it.each(Object.keys(deletions))('goes on when they were an admin (%s)', async (deletion) => {
+			expect(await roleAfterEvent(roles.admin, deletion)).toBe(roles.admin);
+		});
 	});
 
 	it('the same event twice changes nothing more; an older event is skipped', async () => {

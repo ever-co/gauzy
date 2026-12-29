@@ -80,7 +80,7 @@ jest.mock('@gauzy/core', () => {
 			currentUser: () => null,
 			currentUserId: () => null,
 			currentTenantId: () => mockCaller.tenantId,
-			currentOrganizationId: () => null,
+			currentOrganizationId: () => mockCaller.organizationId ?? null,
 			currentEmployeeId: () => null,
 			hasPermission: () => false
 		}
@@ -88,7 +88,7 @@ jest.mock('@gauzy/core', () => {
 });
 
 /** The caller the request context answers with. */
-const mockCaller: { tenantId: string | null } = { tenantId: null };
+const mockCaller: { tenantId: string | null; organizationId?: string | null } = { tenantId: null };
 
 import 'reflect-metadata';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -152,7 +152,7 @@ const schemas = [
 			new EntitySchema<any>({
 				name: `Target_${table}`,
 				tableName: table,
-				columns: { ...(base() as any), name: optional('varchar') }
+				columns: { ...(base() as any), name: optional('varchar'), promotionId: optional('varchar') }
 			})
 	),
 	new EntitySchema<any>({
@@ -357,6 +357,39 @@ describe('cart child rows — a plain id column may not name another tenant’s 
 		).rejects.toBeInstanceOf(BadRequestException);
 
 		expect(await h.rows('commerce_cart_line')).toEqual([]);
+	});
+
+	describe('the coupon an applied promotion is recorded under', () => {
+		const ORGANIZATION = '00000000-0000-4000-8000-0000000000d1';
+		const promotionId = idOf('promotion', 'a');
+		const couponId = idOf('coupon', 'a');
+		const coupon = (changes: Row) => h.dataSource.getRepository('coupon').update({ id: couponId }, changes);
+		const refusal = { response: { code: 'CART_PROMOTION_COUPON_MISMATCH' } };
+
+		beforeEach(async () => {
+			mockCaller.organizationId = ORGANIZATION;
+			await coupon({ promotionId, organizationId: ORGANIZATION });
+		});
+
+		afterEach(() => {
+			mockCaller.organizationId = null;
+		});
+
+		it('is accepted when it is the organization’s coupon of that promotion, or not stated', async () => {
+			await expect(h.promotions.assertCouponOfPromotion(couponId, promotionId)).resolves.toBeUndefined();
+			await expect(h.promotions.assertCouponOfPromotion(undefined, promotionId)).resolves.toBeUndefined();
+		});
+
+		it.each([
+			['another promotion', { promotionId: idOf('promotion', 'global') }],
+			['no promotion', { promotionId: null }],
+			['another organization', { organizationId: '00000000-0000-4000-8000-0000000000d2' }],
+			['another tenant', { tenantId: TENANT_B }]
+		])('is refused when it is a coupon of %s', async (_label, changes) => {
+			await coupon(changes);
+
+			await expect(h.promotions.assertCouponOfPromotion(couponId, promotionId)).rejects.toMatchObject(refusal);
+		});
 	});
 
 	it('holds a caller with no tenant — a job, a seeder — to nothing, as the platform’s check does', async () => {

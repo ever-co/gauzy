@@ -25,6 +25,7 @@ import {
 	UsersService
 } from '@gauzy/ui-core/core';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 
 /** The person's picture after a change: the uploaded photo, or none and the placeholder that replaced it. */
 export interface IUpdatedAvatar {
@@ -39,7 +40,7 @@ export interface IUpdatedAvatar {
 	selector: 'ngx-edit-employee-profile',
 	templateUrl: './edit-employee-profile.component.html',
 	styleUrls: ['./edit-employee-profile.component.scss'],
-	providers: [EmployeeStore],
+	providers: [EmployeeStore, CurrentPasswordPrompt],
 	changeDetection: ChangeDetectionStrategy.Eager,
 	standalone: false
 })
@@ -68,7 +69,8 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 		private readonly _employeeStore: EmployeeStore,
 		private readonly _errorHandlingService: ErrorHandlingService,
 		private readonly _store: Store,
-		private readonly _pageTabRegistryService: PageTabRegistryService
+		private readonly _pageTabRegistryService: PageTabRegistryService,
+		private readonly _currentPassword: CurrentPasswordPrompt
 	) {
 		super(translateService);
 	}
@@ -90,6 +92,7 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 					if (this.employeeId && this.employeeId !== params.id) {
 						this._employeeStore.userForm = null;
 						this._employeeStore.employeeForm = null;
+						this._currentPassword.close();
 					}
 					// Update employeeId when route parameters change
 					this.employeeId = params.id;
@@ -333,14 +336,19 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 					await this._employeeService.updateProfile(this.selectedEmployee.id, value);
 				}
 
-				// Show success message on successful update
-				this._toastrService.success('TOASTR.MESSAGE.EMPLOYEE_PROFILE_UPDATE', { name: this.employeeName });
+				// Show success message on successful update, unless the account part of the same save waits for the password
+				await this._userSaves;
+				if (!this._currentPassword.isOpen) {
+					this._toastrService.success('TOASTR.MESSAGE.EMPLOYEE_PROFILE_UPDATE', { name: this.employeeName });
+				}
 			} catch (error) {
 				// Handle and log errors
 				console.log('Error while updating employee profile:', error);
 				this._errorHandlingService.handleError(error);
 			} finally {
-				// Notify subscribers that form submission is complete
+				// Notify subscribers that form submission is complete, once the form knows whether it must keep what was
+				// typed for the current password: the stored values read before that would replace it.
+				await this._userSaves;
 				this.subject$.next(true);
 			}
 		}
@@ -360,7 +368,14 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 					throw new Error('No employee was loaded when the change was submitted.');
 				}
 				// Update the user using userService
-				const updated: IUser = await this._userService.update(userId, user);
+				const updated: IUser = await this._userService.update(userId, {
+					...user,
+					...this._currentPassword.proof
+				});
+				// A photo saved meanwhile leaves the field open: the email still waits for the password.
+				if (user.email) {
+					this._currentPassword.close();
+				}
 
 				// A removed photo is `imageId: null` together with an emptied `imageUrl`: the server answers
 				// with the placeholder that replaces it.
@@ -382,6 +397,12 @@ export class EditEmployeeProfileComponent extends TranslationBaseComponent imple
 					this._toastrService.success('TOASTR.MESSAGE.EMPLOYEE_PROFILE_UPDATE', { name: this.employeeName });
 				}
 			} catch (error) {
+				// Asked only on the form the save came from: the page may show another employee by now.
+				if (employeeId === this.employeeId && this._currentPassword.asksFor(error)) {
+					// The store merges every change: a photo picked next would carry the refused email with it.
+					this._employeeStore.userForm = null;
+					return;
+				}
 				// Handle and log errors
 				console.log('Error while updating user profile:', error);
 				this._errorHandlingService.handleError(error);

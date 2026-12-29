@@ -12,7 +12,7 @@ import {
 } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { assertHasOwnEmployee } from '../core/crud/own-employee.helper';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { MultiORMEnum } from '../core/utils';
 import { EmployeeSetting } from './employee-setting.entity';
 import { applyEmployeeSettingDataOperations } from './employee-setting-data.utils';
@@ -59,6 +59,7 @@ export class EmployeeSettingService extends TenantAwareCrudService<EmployeeSetti
 		// it under whichever employee the body named, and the de-duplication read below (tenant-wide for them) made
 		// that an overwrite of the employee's own row.
 		assertHasOwnEmployee('Only an employee has employee settings.');
+		await assertEntityReferenceNotForeign(this.typeOrmRepository.manager, input, RequestContext.currentTenantId());
 		try {
 			const employeeId = RequestContext.currentEmployeeId() || input.employeeId;
 			const tenantId = RequestContext.currentTenantId() || input.tenantId;
@@ -113,9 +114,19 @@ export class EmployeeSettingService extends TenantAwareCrudService<EmployeeSetti
 			if (!employeeSetting) {
 				throw new BadRequestException('Employee Setting not found');
 			}
+			await assertEntityReferenceNotForeign(
+				this.typeOrmRepository.manager,
+				input,
+				RequestContext.currentTenantId(),
+				async () => employeeSetting
+			);
 
 			return await super.create({ ...input, id });
 		} catch (error) {
+			// A refused reference keeps its status
+			if (error instanceof ForbiddenException) {
+				throw error;
+			}
 			throw new BadRequestException('Employee Setting update failed', error);
 		}
 	}

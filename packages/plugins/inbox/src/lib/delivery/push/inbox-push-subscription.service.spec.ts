@@ -13,7 +13,7 @@ jest.mock('@gauzy/core', () => ({
 }));
 
 import { BadRequestException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { endpointHashOf, InboxPushSubscriptionService } from './inbox-push-subscription.service';
 
 const ENDPOINT = 'https://push.example.test/send/abc';
@@ -48,6 +48,20 @@ describe('InboxPushSubscriptionService.register', () => {
 			expect.objectContaining({ tenantId: 'ten', organizationId: 'org', userId: 'u1', employeeId: 'e1', endpoint: ENDPOINT, endpointHash: endpointHashOf(ENDPOINT), p256dh: 'p', auth: 'a', userAgent: 'Firefox', failures: 0 })
 		);
 		expect((row as { id?: string }).id).toBe('new');
+	});
+
+	it("keeps the person's newest devices, and drops the oldest beyond the limit", async () => {
+		const { service, repository } = fixture();
+		repository.find.mockResolvedValueOnce([{ id: 'oldest' }] as never);
+		await service.register({ endpoint: ENDPOINT, keys: KEYS });
+		expect(repository.find).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { tenantId: 'ten', userId: 'u1' }, order: { createdAt: 'DESC' }, skip: 50 })
+		);
+		expect(repository.delete).toHaveBeenCalledWith({ id: In(['oldest']) });
+
+		const few = fixture();
+		await few.service.register({ endpoint: ENDPOINT, keys: KEYS });
+		expect(few.repository.delete).not.toHaveBeenCalled();
 	});
 
 	it('refreshes the device the endpoint names: new keys, failures over', async () => {

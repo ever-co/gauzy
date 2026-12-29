@@ -1073,6 +1073,10 @@ export class OAuth2AuthorizationServer {
 				return res.status(500).json({ error: 'Session not available' });
 			}
 
+			// What the person came to authorize, kept over the renewal of the session.
+			const { oauthParams } = req.session as any;
+			await this.renewSession(req);
+
 			const session = req.session as any;
 			session.user = user;
 			session.isAuthenticated = true;
@@ -1080,9 +1084,8 @@ export class OAuth2AuthorizationServer {
 			this.securityLogger.info('User authenticated successfully', { userId: user.userId, email: user.email });
 
 			// Check if we have stored OAuth parameters from the original authorization request
-			if (session.oauthParams) {
+			if (oauthParams) {
 				// Restore the original OAuth authorization URL with all parameters
-				const oauthParams = session.oauthParams;
 				const authUrl = new URL(this.config.authorizationEndpoint, this.config.baseUrl);
 
 				// Add all OAuth parameters back to the authorization URL
@@ -1093,9 +1096,6 @@ export class OAuth2AuthorizationServer {
 				if (oauthParams.state) authUrl.searchParams.set('state', oauthParams.state);
 				if (oauthParams.code_challenge) authUrl.searchParams.set('code_challenge', oauthParams.code_challenge);
 				if (oauthParams.code_challenge_method) authUrl.searchParams.set('code_challenge_method', oauthParams.code_challenge_method);
-
-				// Clear the stored OAuth parameters
-				delete session.oauthParams;
 
 				this.securityLogger.debug(`Redirecting to authorization with restored OAuth params: ${authUrl.toString()}`);
 				return res.redirect(authUrl.toString());
@@ -1109,6 +1109,24 @@ export class OAuth2AuthorizationServer {
 			this.securityLogger.error('Login error:', error);
 			res.redirect(`${this.config.loginEndpoint}?error=server_error`);
 		}
+	}
+
+	/**
+	 * Gives the request a new, empty session under a new id. A sign-in never keeps the id the browser arrived with:
+	 * whoever knew that id would share the signed-in session.
+	 *
+	 * @param req The request of the sign-in.
+	 */
+	private async renewSession(req: Request): Promise<void> {
+		await new Promise<void>((resolve, reject) => {
+			req.session.regenerate((error: unknown) => {
+				if (error) {
+					reject(error);
+					return;
+				}
+				resolve();
+			});
+		});
 	}
 
 	/**
@@ -1573,6 +1591,23 @@ export class OAuth2AuthorizationServer {
 			return;
 		}
 
+		// A client registered for `authorization_code` alone is given a refresh token with its code (one of the
+		// pre-registered clients is), so it keeps using it. Only a client registered for neither has no use for one.
+		const signsPeopleIn =
+			Array.isArray(client.grantTypes) &&
+			client.grantTypes.some((grantType) => ['authorization_code', 'refresh_token'].includes(grantType));
+		if (!signsPeopleIn) {
+			this.errorHandler.handleOAuthError(
+				res,
+				BaseErrorHandler.createAuthError(
+					'unauthorized_client',
+					'The client is not authorized to use the refresh_token grant'
+				),
+				400
+			);
+			return;
+		}
+
 		// The account is re-resolved on every refresh so a deactivated or archived user cannot keep
 		// minting access tokens with a refresh token issued before (GHSA-3cgp-wmrg-4fqg). Fail closed
 		// when no provider is wired: account status could not be checked.
@@ -1887,6 +1922,13 @@ export class OAuth2AuthorizationServer {
 			if (!validation.valid) {
 				const resourceMetadataUrl = `${this.config.baseUrl}/.well-known/oauth-protected-resource`;
 				const authError = BaseErrorHandler.createAuthError('invalid_token', validation.error || 'Token validation failed');
+				return this.errorHandler.handleAuthError(res, authError, resourceMetadataUrl);
+			}
+
+			// A refresh token only renews a grant at the token endpoint: it is no bearer credential here either.
+			if (validation.payload?.token_type === 'refresh_token') {
+				const resourceMetadataUrl = `${this.config.baseUrl}/.well-known/oauth-protected-resource`;
+				const authError = BaseErrorHandler.createAuthError('invalid_token', 'An access token is required');
 				return this.errorHandler.handleAuthError(res, authError, resourceMetadataUrl);
 			}
 

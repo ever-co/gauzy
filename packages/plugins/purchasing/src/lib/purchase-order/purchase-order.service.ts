@@ -11,6 +11,7 @@ import {
 	SequenceService,
 	User,
 	Warehouse,
+	assertPlainReferencesNotForeign,
 	commitVersionedUpdate
 } from '@gauzy/core';
 import {
@@ -22,6 +23,7 @@ import {
 	PURCHASING_APPROVAL,
 	PurchaseOrderStatus
 } from '../purchasing.types';
+import { PURCHASE_ORDER_REFERENCES } from '../purchasing.references';
 import { isAtLeastQuantity, sumQuantity, toQuantityUnits } from '../purchasing.quantity';
 import { purchaseOrderConfirmedEvent } from '../events/purchasing.events';
 import { PurchaseOrderLine } from '../purchase-order-line/purchase-order-line.entity';
@@ -133,6 +135,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @param entity The order to raise, with its lines.
 	 * @returns The created order, with its lines and its totals.
 	 * @throws ConflictException when the supplier is archived or inactive.
+	 * @throws ForbiddenException when the order or one of its lines points at a row of another tenant.
 	 */
 	public async create(entity: Partial<PurchaseOrder> & IPurchaseOrderInput): Promise<PurchaseOrder> {
 		const tenantId = RequestContext.currentTenantId();
@@ -162,6 +165,8 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		if (entity.buyerUserId) {
 			await this.assertBuyerInTenant(entity.buyerUserId);
 		}
+
+		await this.assertReferencesNotForeign(entity);
 
 		const currency = entity.currency as CurrencyCode;
 		const totals = this.lineService.computeOrderTotals(lines as IPurchaseOrderLineInput[], currency, entity.shippingTotal);
@@ -225,6 +230,7 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 * @param entity The fields to change.
 	 * @returns The amended order, with its lines.
 	 * @throws ConflictException when the order has left `DRAFT`.
+	 * @throws ForbiddenException when the order or one of its lines points at a row of another tenant.
 	 */
 	public async update(id: ID, entity: Partial<PurchaseOrder> & Partial<IPurchaseOrderInput>): Promise<PurchaseOrder> {
 		const purchaseOrder = await this.findOneScoped(id);
@@ -235,6 +241,8 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 		if (entity.buyerUserId) {
 			await this.assertBuyerInTenant(entity.buyerUserId);
 		}
+
+		await this.assertReferencesNotForeign(entity);
 
 		const currency = (entity.currency ?? purchaseOrder.currency) as CurrencyCode;
 		const changes: Record<string, unknown> = {};
@@ -270,12 +278,27 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			organizationId: purchaseOrder.organizationId
 		};
 		const supplied = entity.lines;
+		const replacesLines = Array.isArray(supplied) && supplied.length > 0;
+		let expectedVersion = (entity as { version?: number }).version;
 		let lines = await this.lineService.findForOrder(id);
 
-		if (Array.isArray(supplied) && supplied.length) {
-			const written = await this.lineService.replaceLines(id, supplied as IPurchaseOrderLineInput[], context);
+		if (replacesLines) {
+			// The lines are committed before the header is. The approval goes first, so a request that stops between
+			// the two cannot leave new lines standing under the approval of the old ones.
+			if (purchaseOrder.approvedAt) {
+				purchaseOrder.version = await this.commitTransition(
+					purchaseOrder,
+					this.withdrawnApproval(purchaseOrder),
+					expectedVersion
+				);
+				expectedVersion = purchaseOrder.version;
+			}
 
-			lines = await this.lineService.writeLineTotals(written, currency);
+			lines = await this.restatedOnFailure(purchaseOrder, async () => {
+				const written = await this.lineService.replaceLines(id, supplied as IPurchaseOrderLineInput[], context);
+
+				return await this.lineService.writeLineTotals(written, currency);
+			});
 
 			if (entity.expectedAt === undefined) {
 				changes.expectedAt = this.earliestExpectedAt(lines);
@@ -288,13 +311,37 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 			entity.shippingTotal !== undefined ? entity.shippingTotal : purchaseOrder.shippingTotal
 		);
 
-		await this.commitTransition(
-			purchaseOrder,
-			{ ...changes, ...totals, ...this.withdrawnApproval(purchaseOrder) },
-			(entity as { version?: number }).version
-		);
+		const amendment = { ...changes, ...totals, ...this.withdrawnApproval(purchaseOrder) };
+		const commit = () => this.commitTransition(purchaseOrder, amendment, expectedVersion);
+
+		if (replacesLines) {
+			await this.restatedOnFailure(purchaseOrder, commit);
+		} else {
+			await commit();
+		}
 
 		return await this.findOneDetailed(id);
+	}
+
+	/**
+	 * Runs one write of an amendment that replaces the lines, and restates the order when it fails.
+	 *
+	 * The lines that were already replaced stay replaced, so the totals are rewritten from the lines that stand, and
+	 * an approval given meanwhile is withdrawn with them: a decision has to be asked for on what the order now says.
+	 *
+	 * @param purchaseOrder The draft being amended.
+	 * @param write The write.
+	 * @returns What the write answered.
+	 */
+	private async restatedOnFailure<T>(purchaseOrder: PurchaseOrder, write: () => Promise<T>): Promise<T> {
+		try {
+			return await write();
+		} catch (error) {
+			await this.lineService.rewriteLineTotals(purchaseOrder.id, purchaseOrder.currency);
+			await this.recomputeTotalsFor(purchaseOrder.id);
+
+			throw error;
+		}
 	}
 
 	/**
@@ -1042,6 +1089,26 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	}
 
 	/**
+	 * Opens a draft for a change of its lines, and withdraws the approval it was given as it stood.
+	 *
+	 * The approval goes before the lines change rather than with the totals after them, so a change that stops half
+	 * way leaves a draft to approve again.
+	 *
+	 * @param id The order.
+	 * @returns The order.
+	 * @throws ConflictException when the order has left `DRAFT`, or moved on meanwhile.
+	 */
+	public async openForAmendment(id: ID): Promise<PurchaseOrder> {
+		const purchaseOrder = await this.assertEditable(id);
+
+		if (purchaseOrder.approvedAt) {
+			await this.commitTransition(purchaseOrder, this.withdrawnApproval(purchaseOrder));
+		}
+
+		return purchaseOrder;
+	}
+
+	/**
 	 * Rewrites an order's header totals from the lines it currently holds.
 	 *
 	 * Called after a line was written on its own, because the header is a function of the whole line
@@ -1145,6 +1212,20 @@ export class PurchaseOrderService extends PurchasingCrudService<PurchaseOrder> {
 	 */
 	private withdrawnApproval(purchaseOrder: PurchaseOrder): Record<string, unknown> {
 		return purchaseOrder.approvedAt ? { approvedAt: null, approvedByUserId: null, approvalId: null } : {};
+	}
+
+	/**
+	 * Refuses an order, or lines of it, that point at a row of another tenant, before anything is written.
+	 *
+	 * @param entity The order as the caller states it, with its lines.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(entity: { lines?: IPurchaseOrderLineInput[] }): Promise<void> {
+		const { manager } = this.typeOrmPurchaseOrderRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, entity, PURCHASE_ORDER_REFERENCES, tenantId);
+		await this.lineService.assertReferencesNotForeign(entity.lines ?? []);
 	}
 
 	/**

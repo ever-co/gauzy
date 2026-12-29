@@ -73,6 +73,13 @@ const uniqueApps = (apps: ISocialAuthOAuthApp[]): ISocialAuthOAuthApp[] => {
 };
 
 /**
+ * `SOCIAL_AUTH_STATE_CHECK`: whether a browser sign-in with a provider (`/auth/google`, `/auth/github`...) only completes
+ * in the browser that started it. Off unless set to `true`.
+ */
+export const resolveSocialAuthStateCheck = (env: NodeJS.ProcessEnv = process.env): boolean =>
+	clean(env['SOCIAL_AUTH_STATE_CHECK']).toLowerCase() === 'true';
+
+/**
  * Builds the social sign-in allow-list.
  *
  * Defaults to Gauzy's own OAuth apps, i.e. the very clients the passport strategies already use

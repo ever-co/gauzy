@@ -15,6 +15,7 @@ import {
 } from '@gauzy/contracts';
 import { TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions, IPartialEntity } from './../core/crud/icrud.service';
+import { toMikroOrmRow } from './../core/crud/mikro-orm-insert.helper';
 import { Role } from './role.entity';
 import { RequestContext } from './../core/context';
 import { Tenant } from './../core/entities/internal';
@@ -55,9 +56,10 @@ export class RoleService extends TenantAwareCrudService<Role> {
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const em = this.mikroOrmRoleRepository.getEntityManager();
-				roles.forEach((r) => em.persist(r));
+				const rows = (roles as Role[]).map((role) => toMikroOrmRow<Role>(this.mikroOrmRoleRepository, role));
+				rows.forEach((row) => em.persist(row));
 				await em.flush();
-				return roles as IRole[] & Role[];
+				return rows.map((row) => this.serialize(row));
 			}
 			case MultiORMEnum.TypeORM:
 			default:

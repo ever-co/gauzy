@@ -395,6 +395,14 @@ export class FulfillmentService extends FulfillmentCrudService<Fulfillment> {
 		await this.assertReferences(entity);
 		await this.lineService.assertReferences(lines);
 
+		// Only an outbound shipment moves the counters of the order lines it names, and the state re-derived from them
+		// below is that of its own order.
+		if (direction !== FulfillmentDirection.RETURN) {
+			for (const line of lines) {
+				await this.assertLineOfOrder(line.orderLineId as ID, entity.orderId as ID);
+			}
+		}
+
 		// The GraphQL input declares no organization (tenancy is resolved from the caller) and the tenant-aware base
 		// stamps only the tenant, so a shipment created over GraphQL was written with `organizationId = NULL` — and the
 		// organization-scoped reads and the organization-scoped fulfilment subscriptions never found it again (review
@@ -511,15 +519,7 @@ export class FulfillmentService extends FulfillmentCrudService<Fulfillment> {
 
 		await this.assertQuantityAvailable(orderLineId, appended.quantity as Quantity, direction);
 
-		const orderLine: IOrderLine = await this.orderLineService.findOneByIdString(orderLineId);
-
-		if (!orderLine || orderLine.orderId !== fulfillment.orderId) {
-			throw new BadRequestException({
-				message: `FULFILLMENT_LINE_ORDER_MISMATCH: order line '${orderLineId}' is not a line of order '${fulfillment.orderId}', which fulfillment '${fulfillmentId}' ships.`,
-				code: 'FULFILLMENT_LINE_ORDER_MISMATCH',
-				details: { fulfillmentId, orderLineId, orderId: fulfillment.orderId }
-			});
-		}
+		await this.assertLineOfOrder(orderLineId, fulfillment.orderId as ID, fulfillmentId);
 
 		await this.lineService.assertReferences([appended]);
 
@@ -1454,6 +1454,30 @@ export class FulfillmentService extends FulfillmentCrudService<Fulfillment> {
 			line.returnDismissedQuantity,
 			line.fulfilledQuantity
 		);
+	}
+
+	/**
+	 * Refuses a line that ships a unit of another order than its shipment's.
+	 *
+	 * @param orderLineId The order line the shipment line names.
+	 * @param orderId The order the shipment is for.
+	 * @param fulfillmentId The shipment, when it exists already.
+	 * @throws BadRequestException with `FULFILLMENT_LINE_ORDER_MISMATCH`.
+	 */
+	private async assertLineOfOrder(orderLineId: ID, orderId: ID, fulfillmentId?: ID): Promise<void> {
+		const orderLine: IOrderLine = await this.orderLineService.findOneByIdString(orderLineId);
+
+		if (orderLine?.orderId === orderId) {
+			return;
+		}
+
+		const shipment = fulfillmentId ? `fulfillment '${fulfillmentId}'` : 'this fulfillment';
+
+		throw new BadRequestException({
+			message: `FULFILLMENT_LINE_ORDER_MISMATCH: order line '${orderLineId}' is not a line of order '${orderId}', which ${shipment} ships.`,
+			code: 'FULFILLMENT_LINE_ORDER_MISMATCH',
+			details: { fulfillmentId, orderLineId, orderId }
+		});
 	}
 
 	/**

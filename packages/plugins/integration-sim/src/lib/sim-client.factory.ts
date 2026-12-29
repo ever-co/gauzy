@@ -6,6 +6,7 @@ import { ConfigService } from '@gauzy/config';
 import { IntegrationTenantService } from '@gauzy/core';
 import { SimSettingName } from './interfaces/sim.types';
 import { SIM_DEFAULT_BASE_URL } from './sim.config';
+import { SimStudioClientClass, withEncodedIds } from './sim-client-ids';
 
 /**
  * Dynamically import the ESM-only simstudio-ts-sdk package.
@@ -18,9 +19,9 @@ import { SIM_DEFAULT_BASE_URL } from './sim.config';
  */
 const dynamicImport = new Function('return import("simstudio-ts-sdk")');
 
-async function loadSimStudioClient(): Promise<new (config: { apiKey: string; baseUrl?: string }) => SimStudioClientType> {
+async function loadSimStudioClient(): Promise<SimStudioClientClass> {
 	const mod = await dynamicImport();
-	return mod.SimStudioClient || mod.default;
+	return withEncodedIds(mod.SimStudioClient || mod.default);
 }
 
 @Injectable()

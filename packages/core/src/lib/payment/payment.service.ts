@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Between, In, Brackets, WhereExpressionBuilder, Raw, SelectQueryBuilder } from 'typeorm';
 import { chain } from 'underscore';
 import * as moment from 'moment';
@@ -20,7 +20,7 @@ import { RequestContext } from '../core/context';
 import { LIKE_OPERATOR } from '../core/util';
 import { getDateRangeFormat, getDaysBetweenDates, MultiORMEnum, resolveTimeZone } from '../core/utils';
 import { EmailService } from './../email-send/email.service';
-import { assertCurrentUserBelongsToOrganization } from './../user-organization/assert-organization-membership';
+import { assertCurrentUserBelongsToOrganization, isSent } from './../user-organization/assert-organization-membership';
 import { prepareSQLQuery as p } from './../database/database.helper';
 import { MikroOrmPaymentRepository } from './repository/mikro-orm-payment.repository';
 import { TypeOrmPaymentRepository } from './repository/type-orm-payment.repository';
@@ -296,10 +296,17 @@ export class PaymentService extends TenantAwareCrudService<Payment> {
 	}
 
 	/**
+	 * Emails the receipt of a payment to the client its invoice was made to.
 	 *
-	 * @param languageCode
-	 * @param params
-	 * @param origin
+	 * The two objects name the payment. What the receipt states and who receives it are read from the stored payment
+	 * and its invoice, because the message goes out in the organization's name.
+	 *
+	 * @param languageCode The language of the message.
+	 * @param invoice The invoice the payment settles, with the organization it is from.
+	 * @param payment The payment, by its id, or by its amount and currency beside the invoice's number.
+	 * @param origin The origin the message's link is built from.
+	 * @returns `true` once the message was handed to the mailer, `false` when it could not be sent.
+	 * @throws NotFoundException when the organization holds no such payment.
 	 */
 	async sendReceipt(
 		languageCode: LanguagesEnum,
@@ -315,18 +322,24 @@ export class PaymentService extends TenantAwareCrudService<Payment> {
 			this.typeOrmPaymentRepository.manager,
 			invoice.fromOrganization?.id
 		);
-		const fromOrganization = { ...invoice.fromOrganization, tenantId: RequestContext.currentTenantId() };
+		const stored = await this.findPaymentOfReceipt(invoice, payment);
+		if (!stored) {
+			throw new NotFoundException('The payment of this receipt was not found');
+		}
+
+		const { invoiceNumber, toContact } = stored.invoice;
+		const fromOrganization = { ...stored.invoice.fromOrganization, tenantId: RequestContext.currentTenantId() };
 
 		try {
-			const { primaryEmail: recipientEmail, name: recipientName } = invoice.toContact;
+			const { primaryEmail: recipientEmail, name: recipientName } = toContact;
 
 			await this.emailService.sendPaymentReceipt(
 				languageCode,
 				recipientEmail,
 				recipientName,
-				invoice.invoiceNumber,
-				payment.amount,
-				payment.currency,
+				invoiceNumber,
+				stored.amount,
+				stored.currency,
 				fromOrganization,
 				origin
 			);
@@ -335,6 +348,42 @@ export class PaymentService extends TenantAwareCrudService<Payment> {
 		} catch (error) {
 			return false;
 		}
+	}
+
+	/**
+	 * The stored payment a receipt is for, with its invoice, the client and the issuing organization.
+	 *
+	 * The web app sends the payment with its id. The GraphQL input carries none, so the payment is then found by what
+	 * the input states of it: an invoice's number is unique in its tenant.
+	 *
+	 * @param invoice The invoice as the request states it; its organization is already checked to be the caller's.
+	 * @param payment The payment as the request states it.
+	 * @returns The payment, or `null` when the organization holds no such payment.
+	 */
+	private async findPaymentOfReceipt(invoice: IInvoice, payment: IPayment): Promise<Payment | null> {
+		const tenantId = RequestContext.currentTenantId();
+		const { invoiceNumber, fromOrganization } = invoice;
+		const { id, amount, currency } = payment;
+		const issuedByOrganization = { tenantId, fromOrganizationId: fromOrganization.id };
+		const relations = { invoice: { toContact: true, fromOrganization: true } };
+
+		if (isSent(id)) {
+			return await this.typeOrmPaymentRepository.findOne({
+				where: { id, tenantId, invoice: issuedByOrganization },
+				relations
+			});
+		}
+
+		// A condition without a value is left out of the query, which would then answer another payment
+		const isDescribed = [invoiceNumber, amount, currency].every(isSent);
+		if (!isDescribed) {
+			return null;
+		}
+
+		return await this.typeOrmPaymentRepository.findOne({
+			where: { tenantId, amount, currency, invoice: { ...issuedByOrganization, invoiceNumber } },
+			relations
+		});
 	}
 
 	/**

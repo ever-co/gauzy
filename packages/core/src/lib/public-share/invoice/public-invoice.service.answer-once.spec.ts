@@ -183,3 +183,22 @@ describe('PublicInvoiceService.updateInvoice, an acceptance where the organizati
 		expect(await documentNow()).toEqual({ status: 'DRAFT', isEstimate: false });
 	});
 });
+
+describe('PublicInvoiceService.updateInvoice, an answer that arrives after the estimate became an invoice', () => {
+	it.each(['ACCEPTED', 'REJECTED', 'SENT'])('writes no %s over the invoice', async (status) => {
+		await acceptAndConvert();
+
+		await expect(answer(status)).resolves.toMatchObject({ affected: 0 });
+
+		expect(await documentNow()).toEqual({ status: 'DRAFT', isEstimate: false });
+	});
+
+	it('does not turn the invoice back into an estimate', async () => {
+		await acceptAndConvert();
+
+		const reopened = service.updateInvoice({ id: ESTIMATE, token } as never, { isEstimate: true } as never);
+		await expect(reopened).resolves.toMatchObject({ affected: 0 });
+
+		expect(await documentNow()).toEqual({ status: 'DRAFT', isEstimate: false });
+	});
+});

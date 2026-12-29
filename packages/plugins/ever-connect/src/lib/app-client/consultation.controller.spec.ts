@@ -130,6 +130,26 @@ describe('organization consultation access', () => {
 		expect(AiChatToolRegistry.resolveConsultation()).toBeUndefined();
 	});
 
+	it('keeps no request id of a caller who may not consult', async () => {
+		const { controller, store, send } = setup();
+		const tool = AiChatToolRegistry.resolveConsultation()!;
+		store.consultationMember.mockResolvedValue(null);
+		const turn = {
+			tenantId: row.tenantId,
+			organizationId: org,
+			userId: 'outsider',
+			conversationId: foreign,
+			requestId: '55555555-5555-4555-8555-555555555555',
+			question: 'Explicit question',
+			signal: AbortSignal.timeout(3000),
+			checkAccess: async () => {}
+		};
+		await expect(tool(turn)).rejects.toMatchObject({ status: 503 });
+		await expect(tool(turn)).rejects.toMatchObject({ status: 503 });
+		expect((controller as unknown as { used: Map<string, number> }).used.size).toBe(0);
+		expect(send).not.toHaveBeenCalled();
+	});
+
 	it('discards the protected answer when the source list narrows before delivery', async () => {
 		const { send } = setup();
 		const run = '44444444-4444-4444-8444-444444444444';

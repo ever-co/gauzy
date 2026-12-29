@@ -3,6 +3,7 @@ import { Column as TypeORMColumn } from 'typeorm';
 import { isObject } from '@gauzy/utils';
 import { ColumnDataType, ColumnOptions } from './column-options.types';
 import { parseMikroOrmColumnOptions, resolveDbType } from './column.helper';
+import { markHiddenColumn } from './hidden-column.metadata';
 import { MultiORMEnum, getORMType } from '../../utils';
 
 /**
@@ -61,8 +62,11 @@ export function MultiORMColumn<T>(
 		// TypeORM's column under every ORM (see above): its DataSource runs in both modes.
 		// `hidden` is MikroORM-only (it drops the property from `wrap(entity).toJSON()`); TypeORM has
 		// no such column option, so it is not forwarded there.
-		const { hidden: _hidden, ...typeOrmOptions } = options;
+		const { hidden, ...typeOrmOptions } = options;
 		TypeORMColumn({ type, ...typeOrmOptions })(target, propertyKey);
+		if (hidden) {
+			markHiddenColumn(target, propertyKey);
+		}
 
 		// Apply MikroORM decorator when using MikroORM
 		if (ormType === MultiORMEnum.MikroORM) {

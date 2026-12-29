@@ -12,9 +12,12 @@ const requestContext = {
 	organizationId: 'org-1' as string | null
 };
 
+const mockAssertEntityReference = jest.fn(async () => undefined);
+
 jest.mock(
 	'@gauzy/core',
 	() => ({
+		assertEntityReferenceNotForeign: (...args: unknown[]) => (mockAssertEntityReference as jest.Mock)(...args),
 		RequestContext: {
 			currentTenantId: () => requestContext.tenantId,
 			currentOrganizationId: () => requestContext.organizationId
@@ -38,7 +41,7 @@ jest.mock('./document.service', () => ({
 }));
 jest.mock('../dto', () => ({}));
 
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { BaseEntityEnum } from '@gauzy/contracts';
 import { DocumentLinkService } from './document-link.service';
 
@@ -185,6 +188,7 @@ describe('DocumentLinkService — a link is written only for a document the call
 	// checked only the link's organization; both now resolve the document through the read scope, as the lookups do.
 	const writableService = (options: { readable: boolean; link?: any }) => {
 		const repository: any = {
+			manager: { name: 'the store' },
 			findOne: jest.fn(async ({ where }: any) => (where.documentId ? null : (options.link ?? null)))
 		};
 		const documentService: any = {
@@ -223,6 +227,19 @@ describe('DocumentLinkService — a link is written only for a document the call
 
 		await expect(service.deleteLink('link-1')).rejects.toBeInstanceOf(NotFoundException);
 		expect(service.softDelete).not.toHaveBeenCalled();
+	});
+
+	it('refuses to attach a document to a record of another tenant, and writes nothing', async () => {
+		const { service, repository } = writableService({ readable: true });
+		mockAssertEntityReference.mockRejectedValueOnce(new ForbiddenException());
+
+		await expect(service.createLink(input as any)).rejects.toBeInstanceOf(ForbiddenException);
+		expect(mockAssertEntityReference).toHaveBeenCalledWith(
+			repository.manager,
+			{ entity: BaseEntityEnum.Task, entityId: 'task-1' },
+			'tenant-1'
+		);
+		expect(service.create).not.toHaveBeenCalled();
 	});
 
 	it('attaches and detaches a document the caller can read (control)', async () => {

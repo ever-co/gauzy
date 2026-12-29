@@ -5756,6 +5756,11 @@
 		"REPEAT_PASSWORD": "Répétez le mot de passe",
 		"ERROR": "Erreur",
 		"SAVE": "Enregistrer",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Mot de passe actuel",
+			"REQUIRED": "Saisissez votre mot de passe actuel pour enregistrer cette modification. Si vous l’avez oublié ou n’en avez jamais reçu, déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion.",
+			"INVALID": "Ce n’est pas votre mot de passe actuel : réessayez, ou déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "L'email est requis !",
 			"PASSWORDS_DO_NOT_MATCH": "Le mot de passe ne correspond pas!"

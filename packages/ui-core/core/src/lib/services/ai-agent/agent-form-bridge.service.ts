@@ -49,6 +49,21 @@ const FILLABLE_SELECTOR = [
 	'[contenteditable="true"]'
 ].join(',');
 
+/** What is reported in place of a password someone typed. */
+const HIDDEN_VALUE = '(hidden)';
+
+/** Whether a field takes a password, also while its text is shown (the field is a text one then). */
+function isPasswordField(input: HTMLInputElement): boolean {
+	const marks = [
+		input.type,
+		input.getAttribute('autocomplete'),
+		input.getAttribute('formcontrolname'),
+		input.getAttribute('name'),
+		input.id
+	];
+	return marks.some((mark) => /password/i.test(mark ?? ''));
+}
+
 /**
  * AgentFormBridgeService
  *
@@ -108,7 +123,7 @@ export class AgentFormBridgeService {
 				filled: [],
 				failed: instructions.map((instruction) => ({
 					field: instruction.field,
-					reason: `formIndex ${formIndex} not found (page has ${roots.length} forms).`
+					reason: this.formNotFound(formIndex, roots)
 				}))
 			};
 		}
@@ -144,7 +159,11 @@ export class AgentFormBridgeService {
 	 */
 	submitForm(formIndex?: number): { success: boolean; error?: string; buttonLabel?: string } {
 		const roots = this.findFormRoots();
-		const scope: Element[] = formIndex != null && roots[formIndex] ? [roots[formIndex]] : roots;
+		// As in fillForm: submitting another form than the one the user approved is worse than an error.
+		if (formIndex != null && !roots[formIndex]) {
+			return { success: false, error: this.formNotFound(formIndex, roots) };
+		}
+		const scope: Element[] = formIndex != null ? [roots[formIndex]] : roots;
 		for (const root of scope) {
 			const button = this.findSubmitButtons(root).find((b) => !(b as HTMLButtonElement).disabled);
 			if (button) {
@@ -154,6 +173,10 @@ export class AgentFormBridgeService {
 			}
 		}
 		return { success: false, error: 'No enabled submit button found on the current page.' };
+	}
+
+	private formNotFound(formIndex: number, roots: Element[]): string {
+		return `formIndex ${formIndex} not found (page has ${roots.length} forms).`;
 	}
 
 	// ── DOM discovery ────────────────────────────────────────────────
@@ -192,6 +215,9 @@ export class AgentFormBridgeService {
 		if (tag === 'input') {
 			type = input.type || 'text';
 			value = input.type === 'checkbox' || input.type === 'radio' ? String(input.checked) : input.value;
+			if (value && isPasswordField(input)) {
+				value = HIDDEN_VALUE;
+			}
 		} else if (tag === 'textarea') {
 			type = 'textarea';
 			value = (el as HTMLTextAreaElement).value;

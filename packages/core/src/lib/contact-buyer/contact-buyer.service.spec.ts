@@ -34,6 +34,9 @@ jest.mock('../core/crud/tenant-aware-crud.service', () => {
 		async softDelete(id: any): Promise<any> {
 			return this.typeOrmRepository.update(id, { deletedAt: new Date() });
 		}
+
+		/** Read from the entity metadata, which the double has none of: `contact-buyer.service.tenant.spec.ts` runs it. */
+		async assertNestedGraphNotForeign(): Promise<void> {}
 	}
 
 	return { TenantAwareCrudService };
@@ -86,10 +89,14 @@ const ENTITY_TABLES = new Map<unknown, string>([
  * lock the service takes is recorded rather than modelled: `pessimistic_write` is stated once and the
  * suite asserts it was stated, which is the platform's own reading of what a lock is worth testing.
  */
-function world(seed: { companies?: Row[]; buyers?: Row[] } = {}) {
+function world(seed: { companies?: Row[]; buyers?: Row[]; parties?: Row[] } = {}) {
 	const tables: Record<string, Row[]> = {
 		contact_buyer: [...(seed.buyers ?? [])],
-		organization_contact: [...(seed.companies ?? [])]
+		// The two people the suite invites are contacts of the caller's organization unless a case says otherwise.
+		organization_contact: [
+			...(seed.companies ?? []),
+			...(seed.parties ?? [personRow(BUYER), personRow(OTHER_BUYER)])
+		]
 	};
 	const locks: string[] = [];
 	let sequence = 0;
@@ -210,6 +217,10 @@ const companyRow = (id: string, overrides: Row = {}): Row => ({
 	...overrides
 });
 
+/** One `organization_contact` row that is a person. */
+const personRow = (id: string, overrides: Row = {}): Row =>
+	companyRow(id, { name: `Person ${id}`, partyKind: PartyKind.INDIVIDUAL, ...overrides });
+
 /** One `contact_buyer` row. */
 const membershipRow = (id: string, overrides: Row = {}): Row => ({
 	id,
@@ -297,6 +308,19 @@ describe('ContactBuyerService — the account a buyer joins', () => {
 		expect(
 			await refusalOf(() => service.addBuyer({ companyCustomerId: COMPANY, buyerCustomerId: BUYER }))
 		).toContain('CONTACT_NOT_FOUND');
+	});
+
+	it.each([
+		['is a contact of another organization', [personRow(BUYER, { organizationId: 'organization-2' })]],
+		['is a contact of another tenant', [personRow(BUYER, { tenantId: 'tenant-2' })]],
+		['is no contact at all', []]
+	])('refuses a buyer who %s', async (_name, parties) => {
+		const { service, tables } = world({ companies: [companyRow(COMPANY)], parties });
+
+		expect(
+			await refusalOf(() => service.addBuyer({ companyCustomerId: COMPANY, buyerCustomerId: BUYER }))
+		).toContain(`CONTACT_NOT_FOUND: contact '${BUYER}'`);
+		expect(tables.contact_buyer).toHaveLength(0);
 	});
 
 	it('refuses an account that names itself as its own buyer', async () => {

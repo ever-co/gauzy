@@ -8,6 +8,7 @@ import { EmployeeUpworkJobsSearchCriterion } from '../../employee-upwork-jobs-se
 import { SaveEmployeeCriterionCommand } from '../save-employee-criterion.command';
 import { TypeOrmEmployeeUpworkJobsSearchCriterionRepository } from '../../repository/type-orm-employee-upwork-jobs-search-criterion.repository';
 import { TypeOrmJobPresetRepository } from '../../repository/type-orm-job-preset.repository';
+import { assertCriterionReferences } from './criterion-references';
 import { criterionOrganization, syncSavedCriteria } from './sync-saved-criteria';
 
 @CommandHandler(SaveEmployeeCriterionCommand)
@@ -61,6 +62,11 @@ export class SaveEmployeeCriterionHandler implements ICommandHandler<SaveEmploye
 		// TypeORM can take a foreign key from a nested relation in preference to the scalar ID.
 		// Never pass request-supplied relations or ownership fields to the raw save.
 		const { id, jobPresetId, categoryId, occupationId, keyword, jobType } = input;
+		await assertCriterionReferences(
+			this.typeOrmEmployeeUpworkJobsSearchCriterionRepository,
+			[{ categoryId, occupationId }],
+			tenantId
+		);
 		const creation = new EmployeeUpworkJobsSearchCriterion({
 			id,
 			jobPresetId,

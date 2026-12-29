@@ -77,7 +77,8 @@ function surfaces() {
 	const emailHistoryService = {
 		findAll: jest.fn().mockResolvedValue({ items: ROWS, total: ROWS.length }),
 		update: jest.fn().mockResolvedValue(ROWS[0]),
-		findOneByIdString: jest.fn().mockResolvedValue(ROWS[0])
+		findOneByIdString: jest.fn().mockResolvedValue(ROWS[0]),
+		withinCallerView: jest.fn(async (emails: unknown[]) => emails)
 	};
 	const commandBus = { execute: jest.fn().mockResolvedValue(ROWS[0]) };
 

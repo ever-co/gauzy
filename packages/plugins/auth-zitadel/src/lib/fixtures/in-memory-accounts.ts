@@ -21,6 +21,7 @@ export interface TestUser {
 	isActive?: boolean;
 	isArchived?: boolean;
 	emailVerifiedAt?: Date | null;
+	emailToken?: string;
 	hash?: string | null;
 	social?: boolean;
 	preferredLanguage?: string;
@@ -35,6 +36,7 @@ function toUser(row: TestUser): User {
 		isActive: row.isActive !== false,
 		isArchived: row.isArchived === true,
 		emailVerifiedAt: row.emailVerifiedAt ?? null,
+		emailToken: row.emailToken,
 		preferredLanguage: row.preferredLanguage
 	});
 }

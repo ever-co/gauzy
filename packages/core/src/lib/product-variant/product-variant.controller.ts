@@ -14,7 +14,8 @@ import { Permissions } from '../shared/decorators';
 import { TenantOrganizationBaseDTO } from '../core/dto';
 
 @ApiTags('ProductVariant')
-@UseGuards(TenantPermissionGuard)
+@UseGuards(TenantPermissionGuard, PermissionGuard)
+@Permissions(PermissionsEnum.ORG_INVENTORY_VIEW, PermissionsEnum.ORG_INVENTORY_PRODUCT_EDIT)
 @Controller('/product-variants')
 export class ProductVariantController extends CrudController<ProductVariant> {
 	constructor(

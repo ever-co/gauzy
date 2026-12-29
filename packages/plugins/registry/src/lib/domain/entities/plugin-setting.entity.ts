@@ -1,6 +1,7 @@
 import { ID, IUser, PluginSettingDataType } from '@gauzy/contracts';
 import {
 	ColumnIndex,
+	ExportRedacted,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToOne,
@@ -29,6 +30,7 @@ export class PluginSetting extends TenantOrganizationBaseEntity implements IPlug
 
 	@ApiProperty({ type: String, description: 'Setting value string' })
 	@IsNotEmpty({ message: 'Setting value is required' })
+	@ExportRedacted<PluginSetting>({ when: (setting) => setting.isEncrypted, opaque: true })
 	@MultiORMColumn({ type: 'text' })
 	value: string;
 

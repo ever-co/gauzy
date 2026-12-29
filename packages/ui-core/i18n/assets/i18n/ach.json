@@ -5524,6 +5524,11 @@
 		"REPEAT_PASSWORD": "crwdns2243:0crwdne2243:0",
 		"ERROR": "crwdns2245:0crwdne2245:0",
 		"SAVE": "crwdns2247:0crwdne2247:0",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Current password",
+			"REQUIRED": "Enter your current password to save this change. If you forgot it or were never given one, sign out and choose \"{{ forgotPassword }}\" on the sign-in page.",
+			"INVALID": "That is not your current password: try again, or sign out and choose \"{{ forgotPassword }}\" on the sign-in page."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "crwdns10547:0crwdne10547:0",
 			"PASSWORDS_DO_NOT_MATCH": "crwdns10549:0crwdne10549:0"

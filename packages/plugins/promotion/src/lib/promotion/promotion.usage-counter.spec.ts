@@ -63,6 +63,9 @@ function serviceUnderTest(
 		update: async () => ({ affected: 1 })
 	};
 	const usageRepository = {
+		// No table is mapped here, so the check of what a row points at has nothing to compare: see
+		// `promotion-references.dual-orm.spec.ts`.
+		manager: { connection: { hasMetadata: () => false } },
 		find: async () => rows,
 		findOneBy: async (where?: Record<string, unknown>) =>
 			rows.find((row) =>

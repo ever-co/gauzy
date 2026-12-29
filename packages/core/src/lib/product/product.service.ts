@@ -13,7 +13,8 @@ import {
 	LanguagesEnum,
 	TranslatePropertyInput
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertPlainReferencesNotForeign, TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
 import { RequestContext } from './../core/context/request-context';
 import { ApiErrorCode } from './../core/errors/api-error-codes';
 import { ApiException } from './../core/errors/api-exception';
@@ -27,6 +28,7 @@ import { MikroOrmProductRepository } from './repository/mikro-orm-product.reposi
 import { TypeOrmProductTranslationRepository } from './repository/type-orm-product-translation.repository';
 import { FavoriteService } from '../core/decorators';
 import { assertTranslationsOfTenant } from '../product-option/translation-ownership.helper';
+import { PRODUCT_VARIANT_REFERENCES } from '../product-variant/product-variant.references';
 
 /** Largest page `findAllProducts` serves when paging is requested. */
 export const MAX_PRODUCTS_PAGE_SIZE = 100;
@@ -86,6 +88,37 @@ export class ProductService extends TenantAwareCrudService<Product> {
 		readonly typeOrmProductTranslationRepository: TypeOrmProductTranslationRepository
 	) {
 		super(typeOrmProductRepository, mikroOrmProductRepository);
+	}
+
+	/** @throws ForbiddenException when the tax class or a unit of one of its variants belongs to another tenant. */
+	public async create(entity: IPartialEntity<Product>): Promise<Product> {
+		await this.assertVariantReferencesNotForeign(entity);
+		return await super.create(entity);
+	}
+
+	/** @throws ForbiddenException when the tax class or a unit of one of its variants belongs to another tenant. */
+	public async save(entity: IPartialEntity<Product>): Promise<Product> {
+		await this.assertVariantReferencesNotForeign(entity);
+		return await super.save(entity);
+	}
+
+	/**
+	 * Holds the plain id columns of the variants a product is saved with to the caller's tenant: the product's write
+	 * cascades to them, past the variant's own service.
+	 */
+	private async assertVariantReferencesNotForeign(product: IPartialEntity<Product>): Promise<void> {
+		const { variants } = product as Partial<Product>;
+
+		if (!Array.isArray(variants)) {
+			return;
+		}
+
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			variants,
+			PRODUCT_VARIANT_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -306,6 +339,7 @@ export class ProductService extends TenantAwareCrudService<Product> {
 			...(translations ? { translations } : {})
 		};
 		const repository: Repository<Product> = manager ? manager.getRepository(Product) : this.typeOrmProductRepository;
+		const tenantId = RequestContext.currentTenantId();
 
 		if (op === 'delete') {
 			return await repository.softRemove(await this.findOneByIdString(item.id));
@@ -313,6 +347,8 @@ export class ProductService extends TenantAwareCrudService<Product> {
 
 		if (op === 'update' || (op === 'upsert' && item.id)) {
 			const product = await this.findOneByIdString(item.id);
+			// The repository is written directly, so the tags and translations are checked here as save() checks them.
+			await this.assertNestedGraphNotForeign([payload], tenantId);
 
 			return await repository.save(Object.assign(product, payload) as Product);
 		}
@@ -320,9 +356,10 @@ export class ProductService extends TenantAwareCrudService<Product> {
 		// A row without an identifier is a row being written, so the tenant is stamped from the
 		// credential; an identifier the item did state is refused when it names another tenant's row,
 		// which is the guard the delivered create path applies for the same reason.
-		const tenantId = RequestContext.currentTenantId();
 		const organizationId = this.bulkOrganizationId(item);
 		await this.assertNotForeignRow(payload, tenantId);
+		await this.assertNestedGraphNotForeign([payload], tenantId);
+		await this.assertInsideOrganizationBoundary([payload]);
 
 		return await repository.save(
 			Object.assign(new Product(), {

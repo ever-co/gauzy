@@ -8,6 +8,8 @@ import { RequestContext } from '../core/context/request-context';
 import { executionRequest, executionResponse, readRequestHeader, setResponseHeader } from '../core/context/execution-context.util';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
 import { ApiException, reasonPhrase } from '../core/errors/api-exception';
+import { serializeAnswer } from '../core/interceptors/transform.interceptor';
+import { openSecretFields, sealSecretFields } from './idempotency-secret-fields';
 import { IdempotencyService } from './idempotency.service';
 import {
 	IDEMPOTENT_METADATA_KEY,
@@ -38,6 +40,12 @@ export interface IIdempotentOptions {
 	ttlSeconds?: number;
 	/** What the operation creates, recorded on the row for operators. */
 	resourceType?: string;
+	/**
+	 * Members of the answer that hold a credential shown once, for example `plaintextKey`. They are recorded sealed, so
+	 * the record alone does not yield them, and a retry is still answered with them.
+	 */
+	secretFields?: readonly string[];
+
 	/**
 	 * Whether the answer is its caller's alone, as one that leaves out what they may not see. A key is stored per
 	 * tenant and organization, so without this another member who sends the same key and body is replayed the first
@@ -194,7 +202,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 					response.status(settled.status);
 				}
 
-				return settled.body ?? undefined;
+				return openSecretFields(settled.body, options.secretFields, claim.record.id) ?? undefined;
 			}
 
 			case 'IN_FLIGHT': {
@@ -276,7 +284,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 			throw error;
 		}
 
-		const { stored, dropped } = serializeResponseForStorage(result);
+		const { stored, dropped } = storedAnswer(context, result);
 
 		if (dropped) {
 			// Over the storage cap. The row keeps the status, so a retry still learns the outcome
@@ -289,7 +297,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 		await this.settleQuietly(() =>
 			this.idempotencyService.complete(recordId, {
 				responseStatus,
-				responseBody: stored,
+				responseBody: sealSecretFields(stored, options.secretFields, recordId),
 				resourceType: options.resourceType,
 				resourceId: extractResourceId(result)
 			})
@@ -340,6 +348,26 @@ function resolveResponseStatus(reflector: Reflector, context: ExecutionContext, 
 	}
 
 	return method === 'POST' ? HttpStatus.CREATED : HttpStatus.OK;
+}
+
+/**
+ * The answer to record, as the caller receives it.
+ *
+ * The handler answers entities, and what an entity leaves out of an answer (`@Exclude`) is left out by its class. The
+ * record is plain JSON without that class, so it has to be written without those columns: they would be stored, and
+ * the retry would be answered with them.
+ *
+ * @param context The execution context.
+ * @param result What the handler answered.
+ * @returns The answer to store, and whether it was dropped.
+ */
+function storedAnswer(context: ExecutionContext, result: unknown): { stored?: JsonData; dropped: boolean } {
+	try {
+		return serializeResponseForStorage(serializeAnswer(context, result));
+	} catch {
+		// As for a body that is no JSON: the work succeeded, so the status alone is recorded.
+		return { dropped: true };
+	}
 }
 
 /**

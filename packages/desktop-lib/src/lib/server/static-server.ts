@@ -20,7 +20,7 @@ export class StaticServer implements ILocalServer {
 	}
 
 	public start(): void {
-		this._server = this._app.listen(this._port, () => {
+		this._server = this._app.listen(this._port, this.host, () => {
 			console.log(`⚡️[server]: Server is running at https://localhost:${this._port} 🚀`);
 			this._isRunning = true;
 		});
@@ -39,6 +39,11 @@ export class StaticServer implements ILocalServer {
 
 	public get running(): boolean {
 		return this._isRunning;
+	}
+
+	/** The address to listen on; every interface when undefined. */
+	protected get host(): string | undefined {
+		return undefined;
 	}
 
 	protected get app(): Express {

@@ -69,14 +69,18 @@ const pdfAttachment = (fileName: string) => ({
  * purpose: the delivery path asks two questions ("whose address is this?" and "is this sender
  * allowed?") and nothing about how either is stored.
  */
-const buildService = (attachments: any[], scope = { tenantId: TENANT_ID, organizationId: ORGANIZATION_ID }) => {
+const buildService = (
+	attachments: any[],
+	scope = { tenantId: TENANT_ID, organizationId: ORGANIZATION_ID },
+	statedSize: number | null = attachments.reduce((sum, item) => sum + item.sizeBytes, 0)
+) => {
 	const message: ParsedInboundEmail = {
 		recipient: 'docs-0123456789abcdef@example.com',
 		sender: 'someone@example.com',
 		subject: 'Invoice 42',
 		messageId: '<abc@mail>',
 		receivedAt: new Date(),
-		sizeBytes: attachments.reduce((sum, item) => sum + item.sizeBytes, 0),
+		sizeBytes: statedSize,
 		spfPass: true,
 		dkimPass: true,
 		attachments
@@ -175,6 +179,45 @@ describe('InboundEmailService — attachment storage keys', () => {
 		expect(putFile.mock.calls[0][1]).toMatch(KEY_SHAPE);
 		expect(putFile.mock.calls[1][1]).toMatch(keyShape(otherTenant, otherOrganization));
 		expect(putFile.mock.calls[0][1]).not.toBe(putFile.mock.calls[1][1]);
+	});
+});
+
+/**
+ * The relay states the size of the message, and the attachments it delivers are what is stored.
+ */
+describe('InboundEmailService: the size of a message', () => {
+	const CAP = 26_214_400;
+
+	/** Five attachments under the limit of one file, together past the limit of a message. */
+	const largeAttachments = () => {
+		const content = Buffer.alloc(6_000_000, 0x20);
+		content.write('%PDF-1.7 ');
+		return Array.from({ length: 5 }, (_, index) => ({
+			...pdfAttachment(`scan-${index}.pdf`),
+			sizeBytes: content.length,
+			content
+		}));
+	};
+	const deliver = (attachments: any[], statedSize?: number) =>
+		buildService(attachments, undefined, statedSize).service.handleWebhook({ headers: {}, body: {} });
+
+	beforeEach(() => {
+		putFile.mockReset();
+		putFile.mockImplementation(async (_content: Buffer, key: string) => ({ key }));
+	});
+
+	it('is what was delivered when the relay states less', async () => {
+		await expect(deliver(largeAttachments(), 10)).rejects.toMatchObject({ status: 413 });
+		expect(putFile).not.toHaveBeenCalled();
+	});
+
+	it('CONTROL: is what the relay states when that is more', async () => {
+		await expect(deliver([pdfAttachment('invoice.pdf')], CAP + 1)).rejects.toMatchObject({ status: 413 });
+	});
+
+	it('CONTROL: takes a message within the limit, whether its stated size counts the whole mail or is absent', async () => {
+		await expect(deliver([pdfAttachment('invoice.pdf')], 91_234)).resolves.toMatchObject({ accepted: 1 });
+		await expect(deliver([pdfAttachment('invoice.pdf')], null)).resolves.toMatchObject({ accepted: 1 });
 	});
 });
 

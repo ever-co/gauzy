@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, Input, OnChanges, OnInit } 
 import type { SimpleChanges } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IPlugin, IPluginSubscription, PluginStatus, PluginSubscriptionType } from '@gauzy/contracts';
+import { toHttpUrl } from '@gauzy/ui-core/common';
 import { NbBadgeModule, NbButtonModule, NbContextMenuModule, NbIconModule, NbMenuItem, NbMenuService, NbToggleModule, NbTooltipModule } from '@nebular/theme';
 import { Actions } from '@ngneat/effects-ng';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -287,13 +288,19 @@ export class PluginMarketplaceDetailComponent implements OnInit, OnChanges {
 				break;
 			case 'homepage':
 			case 'repository':
-				if (item.data.url) {
-					window.open(item.data.url, '_blank');
-				}
+				this.openWebsite(item.data.url);
 				break;
 			case 'delete':
 				this.confirmDeletePlugin();
 				break;
+		}
+	}
+
+	/** Opens the homepage or the repository its publisher gave a plugin. It is free text, so only http(s) is followed. */
+	private openWebsite(link: string): void {
+		const url = toHttpUrl(link);
+		if (url) {
+			window.open(url.href, '_blank');
 		}
 	}
 

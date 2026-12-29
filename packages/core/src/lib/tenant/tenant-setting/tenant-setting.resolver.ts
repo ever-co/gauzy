@@ -24,7 +24,7 @@ import { RequestContext } from '../../core/context';
 import { Permissions } from '../../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../../shared/guards';
 import { FEATURE_GRAPHQL } from '../../feature/graphql-feature.code';
-import { MaskTenantSettingSecretsInterceptor } from './mask-tenant-setting-secrets.interceptor';
+import { MaskTenantSettingSecretsInterceptor, maskTenantSettingSecrets } from './mask-tenant-setting-secrets.interceptor';
 import { TenantSetting } from './tenant-setting.entity';
 import { TenantSettingService } from './tenant-setting.service';
 import {
@@ -220,7 +220,8 @@ export class TenantSettingResolver {
 		const { items }: IPagination<TenantSetting> = await this.tenantSettingService.findAll({ ...(withDeleted ? { withDeleted: true } : {}) });
 
 		return buildConnection<TenantSetting>({
-			rows: items ?? [],
+			// Masked before the filter runs: a filter on a secret would tell by its rows what the answer hides
+			rows: (items ?? []).map(maskTenantSettingSecrets),
 			filterable: TENANT_SETTING_FILTERABLE,
 			sortable: TENANT_SETTING_SORTABLE,
 			defaultSort: TENANT_SETTING_DEFAULT_SORT,

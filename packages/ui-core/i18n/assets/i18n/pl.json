@@ -5754,6 +5754,11 @@
 		"REPEAT_PASSWORD": "Powtórz hasło",
 		"ERROR": "Błąd",
 		"SAVE": "Zapisz",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Obecne hasło",
+			"REQUIRED": "Wpisz obecne hasło, aby zapisać tę zmianę. Jeśli go nie pamiętasz lub nigdy go nie otrzymano, wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania.",
+			"INVALID": "To nie jest obecne hasło: spróbuj ponownie albo wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Adres e-mail jest wymagany!",
 			"PASSWORDS_DO_NOT_MATCH": "Hasła się nie zgadzają!"

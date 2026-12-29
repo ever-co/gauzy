@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
-import { TenantAwareCrudService } from './../core/crud';
+import { FindOptionsWhere, In, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { RequestContext } from './../core/context';
+import { assertPlainReferencesNotForeign, PlainReferenceColumns, TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
 import { ProductOptionTranslation } from './../core/entities/internal';
-import { IProductOptionTranslatable, IProductOptionTranslation } from '@gauzy/contracts';
+import { ID, IProductOptionTranslatable, IProductOptionTranslation } from '@gauzy/contracts';
 import { ProductOption } from './product-option.entity';
 import { TypeOrmProductOptionRepository } from './repository/type-orm-product-option.repository';
 import { MikroOrmProductOptionRepository } from './repository/mikro-orm-product-option.repository';
 import { TypeOrmProductOptionTranslationRepository } from './repository/type-orm-product-option-translation.repository';
 import { assertTranslationsOfTenant } from './translation-ownership.helper';
+
+/** The catalogue's attribute value an option stands for, which the option has no relation to. */
+const PRODUCT_OPTION_REFERENCES: PlainReferenceColumns = { attributeValueId: 'item_attribute_value' };
 
 @Injectable()
 export class ProductOptionService extends TenantAwareCrudService<ProductOption> {
@@ -17,6 +23,40 @@ export class ProductOptionService extends TenantAwareCrudService<ProductOption> 
 		readonly typeOrmProductOptionTranslationRepository: TypeOrmProductOptionTranslationRepository
 	) {
 		super(typeOrmProductOptionRepository, mikroOrmProductOptionRepository);
+	}
+
+	/** @throws ForbiddenException when its attribute value belongs to another tenant. */
+	public async create(entity: IPartialEntity<ProductOption>): Promise<ProductOption> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.create(entity);
+	}
+
+	/** @throws ForbiddenException when its attribute value belongs to another tenant. */
+	public async save(entity: IPartialEntity<ProductOption>): Promise<ProductOption> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.save(entity);
+	}
+
+	/** @throws ForbiddenException when its attribute value belongs to another tenant. */
+	public async update(
+		id: ID | FindOptionsWhere<ProductOption>,
+		partialEntity: QueryDeepPartialEntity<ProductOption>
+	): Promise<ProductOption | UpdateResult> {
+		await this.assertReferencesNotForeign(partialEntity);
+		return await super.update(id, partialEntity);
+	}
+
+	/**
+	 * Holds the plain id columns of an option to the caller's tenant: no relation declares them, so the check `create` and
+	 * `save` of the CRUD base make does not see them.
+	 */
+	private async assertReferencesNotForeign(written: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			written,
+			PRODUCT_OPTION_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	async saveProductOptionTranslations(

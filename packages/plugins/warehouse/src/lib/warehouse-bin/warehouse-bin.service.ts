@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DeleteResult, In, Repository } from 'typeorm';
 import { DecimalString, ID } from '@gauzy/contracts';
 import {
+	assertPlainReferencesNotForeign,
 	commitVersionedUpdate,
 	MultiORMEnum,
 	prepareSQLQuery,
@@ -45,6 +46,7 @@ import { WarehouseBin } from './warehouse-bin.entity';
 import { MikroOrmWarehouseBinRepository } from './repository/mikro-orm-warehouse-bin.repository';
 import { TypeOrmWarehouseBinRepository } from './repository/type-orm-warehouse-bin.repository';
 import { WarehouseCrudService } from '../warehouse-crud.service';
+import { WAREHOUSE_BIN_REFERENCES } from '../warehouse.references';
 
 /** How deep the bin hierarchy may go, counting the root as level one. */
 const MAX_BIN_DEPTH = 5;
@@ -164,6 +166,7 @@ export class WarehouseBinService extends WarehouseCrudService<WarehouseBin> {
 	 *
 	 * @param entity The bin to create.
 	 * @returns The created bin.
+	 * @throws ForbiddenException when a unit belongs to another tenant.
 	 */
 	public async create(entity: Partial<WarehouseBin>): Promise<WarehouseBin> {
 		const tenantId = RequestContext.currentTenantId();
@@ -182,6 +185,7 @@ export class WarehouseBinService extends WarehouseCrudService<WarehouseBin> {
 		await this.assertZoneBelongsToLocation(warehouseId, entity.zoneId);
 		await this.assertParentIsUsable(warehouseId, entity.zoneId, entity.parentId, undefined);
 		this.assertCapacityCarriesItsUnit(entity.capacityUnits, entity.capacityUnitId, true);
+		await this.assertReferencesNotForeign(entity);
 
 		const bin = await super.create({
 			...entity,
@@ -273,6 +277,7 @@ export class WarehouseBinService extends WarehouseCrudService<WarehouseBin> {
 	 * @returns The updated bin.
 	 * @throws ApiException with `ENTITY_VERSION_CONFLICT` when the position moved past the version this
 	 * update was computed from.
+	 * @throws ForbiddenException when a unit belongs to another tenant.
 	 */
 	public async update(id: ID, entity: Partial<WarehouseBin>): Promise<WarehouseBin> {
 		const bin = await this.findOneScoped(id);
@@ -304,6 +309,8 @@ export class WarehouseBinService extends WarehouseCrudService<WarehouseBin> {
 			);
 		}
 
+		await this.assertReferencesNotForeign(entity);
+
 		// The version a caller put in the body is a precondition it states, never a column it writes:
 		// keeping it out of the patch is what stops a payload from moving the row past the version the
 		// statement below is predicated on.
@@ -319,6 +326,19 @@ export class WarehouseBinService extends WarehouseCrudService<WarehouseBin> {
 		});
 
 		return await this.findOneScoped(id);
+	}
+
+	/**
+	 * @param written The bin as the caller stated it.
+	 * @throws ForbiddenException when a limit is stated in a unit of another tenant.
+	 */
+	private async assertReferencesNotForeign(written: Partial<WarehouseBin>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmWarehouseBinRepository.manager,
+			written,
+			WAREHOUSE_BIN_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

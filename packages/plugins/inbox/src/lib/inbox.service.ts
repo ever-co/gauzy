@@ -738,6 +738,7 @@ export class InboxService implements IInboxItemWriter, IInboxRecipientActions {
 			.andWhere('membership.userId = :userId', { userId })
 			.andWhere('membership.organizationId = :organizationId', { organizationId: item.organizationId })
 			.andWhere('membership.isActive = :active', { active: true })
+			.andWhere('(membership.isArchived IS NULL OR membership.isArchived = :archived)', { archived: false })
 			.andWhere('membership.deletedAt IS NULL')
 			.getRawOne<{ id: ID }>();
 		return !!membership;

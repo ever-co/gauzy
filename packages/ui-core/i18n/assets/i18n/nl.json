@@ -5755,6 +5755,11 @@
 		"REPEAT_PASSWORD": "Herhaal wachtwoord",
 		"ERROR": "Fout",
 		"SAVE": "Opslaan",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Huidig wachtwoord",
+			"REQUIRED": "Vul je huidige wachtwoord in om deze wijziging op te slaan. Als je het bent vergeten of er nooit een hebt gekregen, meld je dan af en kies \"{{ forgotPassword }}\" op de inlogpagina.",
+			"INVALID": "Dit is niet je huidige wachtwoord: probeer het opnieuw, of meld je af en kies \"{{ forgotPassword }}\" op de inlogpagina."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "E-mail is verplicht!",
 			"PASSWORDS_DO_NOT_MATCH": "Wachtwoord komt niet overeen!"

@@ -5757,6 +5757,11 @@
 		"REPEAT_PASSWORD": "Repetir contraseña",
 		"ERROR": "Error",
 		"SAVE": "Guardar",
+		"CURRENT_PASSWORD": {
+			"LABEL": "Contraseña actual",
+			"REQUIRED": "Introduce tu contraseña actual para guardar este cambio. Si la olvidaste o nunca recibiste una, cierra sesión y elige «{{ forgotPassword }}» en la página de acceso.",
+			"INVALID": "Esa no es tu contraseña actual: inténtalo de nuevo, o cierra sesión y elige «{{ forgotPassword }}» en la página de acceso."
+		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "¡Se requiere correo electrónico!",
 			"PASSWORDS_DO_NOT_MATCH": "¡Las contraseñas no coinciden!"

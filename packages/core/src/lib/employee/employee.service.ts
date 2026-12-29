@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import {
 	Brackets,
+	DeleteResult,
 	EntityManager,
 	FindManyOptions,
 	FindOneOptions,
+	FindOptionsWhere,
 	In,
 	SelectQueryBuilder,
 	WhereExpressionBuilder
@@ -36,12 +38,18 @@ import {
 } from '@gauzy/contracts';
 import { isNotEmpty } from '@gauzy/utils';
 import { RequestContext } from '../core/context';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import {
+	andWithinOrganizationBoundary,
+	BaseQueryDTO,
+	mikroOrmOrganizationBoundary,
+	TenantAwareCrudService
+} from './../core/crud';
 import { IPartialEntity } from './../core/crud/icrud.service';
 import { sanitizeRichHtml } from './../core/html-sanitizer';
 import {
 	flatten,
 	getDateRangeFormat,
+	LegacyFindOneOptions,
 	mikroOrmContains,
 	MultiORMEnum,
 	parseFindOptionsRelations,
@@ -63,6 +71,7 @@ import { withoutAssignedComments } from '../comment/assigned-comments';
 import { assertCurrentUserBelongsToOrganization } from '../user-organization/assert-organization-membership';
 import { callerEmployeeId, changesPayRate, findStoredPayRates, mayReadPayRateOf } from './pay-rate';
 import { isSameId } from './own-rates';
+import { assertNotAnotherSuperAdmin, isCallerKeptFromSuperAdmins } from '../user/super-admin-access';
 import { keepsTimeLogRates, MemberRatesSent, repriceMemberTime } from '../time-tracking/time-log/time-log-repricing';
 import {
 	JoinTrackingSwitchWrite,
@@ -977,7 +986,8 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 					const { where: mWhere } = options;
 					const mFilter: any = {
 						tenantId,
-						...(isNotEmpty(mWhere?.organizationId) ? { organizationId: mWhere.organizationId } : {})
+						...(isNotEmpty(mWhere?.organizationId) ? { organizationId: mWhere.organizationId } : {}),
+						...mikroOrmOrganizationBoundary()
 					};
 
 					// Apply boolean field filters
@@ -1088,6 +1098,7 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 						qb.andWhere(
 							new Brackets((web: WhereExpressionBuilder) => {
 								web.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), { tenantId });
+								andWithinOrganizationBoundary(web, qb.alias);
 
 								if (isNotEmpty(where?.organizationId)) {
 									const organizationId = where.organizationId;
@@ -1179,6 +1190,45 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	}
 
 	/**
+	 * Refuses the employee record of a Super Admin to a caller who may not remove their account or membership either:
+	 * the record holds the person's time, rates and projects.
+	 */
+	private async assertMayRemoveEmployee(employeeId: ID): Promise<void> {
+		if (!isCallerKeptFromSuperAdmins()) {
+			return;
+		}
+		let employee: Employee;
+		try {
+			employee = await this.findOneByIdString(employeeId, {
+				relations: { user: { role: true } },
+				withDeleted: true
+			});
+		} catch (error) {
+			// An employee that is not stored is left to the write, which answers it as before
+			if (error instanceof NotFoundException) {
+				return;
+			}
+			throw error;
+		}
+		assertNotAnotherSuperAdmin(
+			employee.user,
+			'Only a Super Admin can remove or restore the employee record of a Super Admin.'
+		);
+	}
+
+	/** Deletes an employee record, see {@link assertMayRemoveEmployee}. */
+	public override async delete(
+		criteria: string | FindOptionsWhere<Employee>,
+		options?: LegacyFindOneOptions<Employee>
+	): Promise<DeleteResult> {
+		// Criteria come from code, never from a route
+		if (typeof criteria === 'string') {
+			await this.assertMayRemoveEmployee(criteria);
+		}
+		return await super.delete(criteria, options);
+	}
+
+	/**
 	 * Softly delete an employee by ID, with organization and tenant constraints.
 	 *
 	 * @param employeeId - ID of the employee to delete.
@@ -1186,6 +1236,7 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	 * @returns - UpdateResult or DeleteResult depending on the ORM type.
 	 */
 	async softRemovedById(employeeId: ID, params: IBasePerTenantAndOrganizationEntityModel): Promise<Employee> {
+		await this.assertMayRemoveEmployee(employeeId);
 		try {
 			// Obtain the organization ID from the provided parameters
 			const organizationId = params.organizationId;
@@ -1219,6 +1270,7 @@ export class EmployeeService extends TenantAwareCrudService<Employee> {
 	 * @throws BadRequestException if the employee cannot be restored or if an error occurs.
 	 */
 	async softRecoverById(employeeId: ID, params: IBasePerTenantAndOrganizationEntityModel): Promise<Employee> {
+		await this.assertMayRemoveEmployee(employeeId);
 		try {
 			// Obtain the organization ID from the provided parameters
 			const organizationId = params.organizationId;

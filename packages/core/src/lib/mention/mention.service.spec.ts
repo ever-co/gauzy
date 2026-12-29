@@ -14,6 +14,7 @@ import { CrudService } from '../core/crud/crud.service';
 import { asTenantUser, createTenantFixture } from '../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { CreateEntitySubscriptionEvent } from '../entity-subscription/events';
 import { MentionService } from './mention.service';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * A mention must reach the employee who was mentioned: the notification needs a receiver (the notification
@@ -36,7 +37,7 @@ describe('MentionService.create', () => {
 		notifications = { publishNotificationEvent: jest.fn() };
 		service = new MentionService(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'mention' } } as any,
+			{ metadata: { tableName: 'mention' }, manager: managerWithoutTables } as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,7 +108,7 @@ describe('MentionService.updateEntityMentions', () => {
 		eventBus = { publish: jest.fn() };
 		service = new MentionService(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'mention' } } as any,
+			{ metadata: { tableName: 'mention' }, manager: managerWithoutTables } as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -202,7 +203,10 @@ describe('MentionService.updateEntityMentions, on content another employee menti
 		eventBus = { publish: jest.fn() };
 		service = new MentionService(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			{ metadata: { tableName: 'mention', hasColumnWithPropertyPath: () => true } } as any,
+			{
+				metadata: { tableName: 'mention', hasColumnWithPropertyPath: () => true },
+				manager: managerWithoutTables
+			} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			{} as any,
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any

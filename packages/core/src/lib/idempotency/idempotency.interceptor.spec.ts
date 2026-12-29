@@ -10,6 +10,7 @@
  */
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Exclude } from 'class-transformer';
 import { from, lastValueFrom } from 'rxjs';
 import { RequestContext } from '../core/context/request-context';
 import { ApiException } from '../core/errors/api-exception';
@@ -87,7 +88,7 @@ function request(key?: string) {
  * a controller — what the decorator records is what the interceptor reads, and the policy suite already
  * pins the decorator itself.
  */
-function surface(handler: () => Promise<unknown>, options: { perCaller?: boolean } = {}) {
+function surface(handler: () => Promise<unknown>, options: object = {}) {
 	const store = keyStore();
 	const interceptor = new IdempotencyInterceptor(store as never, new Reflector());
 	const prototype = { bill: handler };
@@ -314,5 +315,91 @@ describe('a GraphQL retry of a mutation that was refused', () => {
 
 		expect(attempts).toBe(1);
 		expect(retry).toEqual({ thrown: false, value: { id: 'invoice-1', total: '10.00' } });
+	});
+});
+
+describe('an answer that leaves a column out', () => {
+	class LicenceRow {
+		id = 'row-1';
+		prefix = 'ABCD';
+		issuedAt = new Date('2026-01-02T03:04:05.000Z');
+
+		@Exclude({ toPlainOnly: true })
+		digest = 'digest-of-the-row';
+	}
+
+	it('is recorded and replayed without that column, wherever the row sits in it', async () => {
+		const { send, store } = surface(async () => ({ key: new LicenceRow(), others: [new LicenceRow()] }));
+
+		await send(request(KEY));
+		const replayed = await send(request(KEY));
+
+		const row = { id: 'row-1', prefix: 'ABCD', issuedAt: '2026-01-02T03:04:05.000Z' };
+		const recorded = [...store.rows.values()][0].responseBody;
+
+		expect(recorded).toEqual({ key: row, others: [row] });
+		expect(replayed.body).toEqual(recorded);
+	});
+
+	it('still records the row it created', async () => {
+		const { send, store } = surface(async () => new LicenceRow());
+
+		await send(request(KEY));
+
+		expect(store.complete).toHaveBeenCalledWith('key-1', expect.objectContaining({ resourceId: 'row-1' }));
+	});
+});
+
+describe('an answer that holds a credential shown once', () => {
+	const CREDENTIAL = 'ABCD-EFGH-IJKL-MNOP';
+	const environment = { ...process.env };
+	const issue = () => surface(async () => ({ id: 'key-row', plaintextKey: CREDENTIAL }), { secretFields: ['plaintextKey'] });
+
+	afterEach(() => {
+		process.env = { ...environment };
+	});
+
+	it('is recorded without it in clear, and replayed with it', async () => {
+		process.env.ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+		const { send, store } = issue();
+
+		const first = await send(request(KEY));
+		const recorded = [...store.rows.values()][0].responseBody;
+		const replayed = await send(request(KEY));
+
+		expect(first.body).toEqual({ id: 'key-row', plaintextKey: CREDENTIAL });
+		expect(recorded.id).toBe('key-row');
+		expect(JSON.stringify(recorded)).not.toContain(CREDENTIAL);
+		expect(replayed.body).toEqual(first.body);
+	});
+
+	it('is recorded and replayed without it when the installation has no key to seal it with', async () => {
+		delete process.env.ENCRYPTION_KEY;
+		delete process.env.JWT_SECRET;
+		const { send, store } = issue();
+
+		const first = await send(request(KEY));
+		const replayed = await send(request(KEY));
+
+		expect(first.body).toEqual({ id: 'key-row', plaintextKey: CREDENTIAL });
+		expect([...store.rows.values()][0].responseBody).toEqual({ id: 'key-row' });
+		expect(replayed.body).toEqual({ id: 'key-row' });
+	});
+
+	it('is replayed as it was recorded when that was before credentials were sealed', async () => {
+		const { send, store } = issue();
+		await send(request(KEY));
+		[...store.rows.values()][0].responseBody = { id: 'key-row', plaintextKey: CREDENTIAL };
+
+		expect((await send(request(KEY))).body).toEqual({ id: 'key-row', plaintextKey: CREDENTIAL });
+	});
+
+	it('leaves the credential out of the replay when the key that sealed it is gone', async () => {
+		process.env.ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+		const { send } = issue();
+		await send(request(KEY));
+		process.env.ENCRYPTION_KEY = Buffer.alloc(32, 8).toString('base64');
+
+		expect((await send(request(KEY))).body).toEqual({ id: 'key-row' });
 	});
 });

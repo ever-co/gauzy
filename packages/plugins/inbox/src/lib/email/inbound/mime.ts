@@ -108,12 +108,39 @@ export function toVerdict(value: unknown): InboundAuthVerdict | undefined {
 	return VERDICTS.includes(word) ? word : undefined;
 }
 
+/** The header without its quoted strings and comments: both can repeat an address the sender chose. */
+function withoutQuotedText(header: string): string {
+	let out = '';
+	let commentDepth = 0;
+	let isQuoted = false;
+	for (let index = 0; index < header.length; index++) {
+		const character = header[index];
+		if (character === '\\') {
+			index++;
+		} else if (character === '"') {
+			isQuoted = !isQuoted;
+		} else if (isQuoted) {
+			continue;
+		} else if (character === '(') {
+			commentDepth++;
+		} else if (character === ')') {
+			commentDepth = Math.max(0, commentDepth - 1);
+		} else if (commentDepth === 0) {
+			out += character;
+		}
+	}
+	return out;
+}
+
 /**
  * The SPF / DKIM / DMARC verdicts of an `Authentication-Results` header (RFC 8601), e.g.
  * `mx.example; spf=pass smtp.mailfrom=…; dkim=pass header.d=…; dmarc=pass header.from=…`.
  *
  * Only call it with a header the receiving side added (the topmost one, from a provider the account trusts): a sender
  * can put any `Authentication-Results` into the message it sends.
+ *
+ * A DMARC pass admits a sender (see `InboxInboundService`), so it counts only when no other DMARC verdict of the header
+ * says otherwise.
  */
 export function verdictsFromAuthenticationResults(header: unknown): {
 	spf?: InboundAuthVerdict;
@@ -122,9 +149,12 @@ export function verdictsFromAuthenticationResults(header: unknown): {
 } {
 	if (typeof header !== 'string') return {};
 	const out: { spf?: InboundAuthVerdict; dkim?: InboundAuthVerdict; dmarc?: InboundAuthVerdict } = {};
+	const results = withoutQuotedText(header);
 	for (const method of ['spf', 'dkim', 'dmarc'] as const) {
-		const match = new RegExp(`(?:^|[;\\s])${method}\\s*=\\s*([a-z]+)`, 'i').exec(header);
-		const verdict = toVerdict(match?.[1]);
+		const matches = results.matchAll(new RegExp(`(?:^|[;\\s])${method}\\s*=\\s*([a-z]+)`, 'gi'));
+		const stated = [...matches].map((match) => toVerdict(match[1]));
+		const isDisputed = method === 'dmarc' && stated.some((verdict) => verdict !== 'pass');
+		const verdict = isDisputed ? stated.find((entry) => entry !== 'pass') : stated[0];
 		if (verdict) out[method] = verdict;
 	}
 	return out;

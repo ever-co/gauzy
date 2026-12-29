@@ -34,6 +34,7 @@ import {
 import { PluginOwnerGuard } from '../../core';
 import { PluginSubscription } from '../../domain';
 import { PluginSubscriptionQueryDTO, PurchasePluginSubscriptionDTO, UpdatePluginSubscriptionDTO } from '../../shared';
+import { withPublicColleagues } from './colleague-rows';
 import { allowedRelations, SUBSCRIPTION_LIST_RELATIONS } from './public-read-options';
 
 @ApiTags('Plugin Subscriptions')
@@ -102,12 +103,12 @@ export class PluginSubscriptionController {
 			const activeSubscription = await this.queryBus.execute(
 				new GetActivePluginSubscriptionQuery(pluginId, tenantId, organizationId, query.subscriberId)
 			);
-			return activeSubscription ? [activeSubscription] : [];
+			return withPublicColleagues(activeSubscription ? [activeSubscription] : []);
 		}
 
 		// Handle subscriber filter
 		if (subscriberId) {
-			return await this.queryBus.execute(
+			const subscriptions: PluginSubscription[] = await this.queryBus.execute(
 				new GetPluginSubscriptionsBySubscriberIdQuery(subscriberId, [
 					'plugin',
 					'pluginTenant',
@@ -116,10 +117,11 @@ export class PluginSubscriptionController {
 					...extraRelations
 				])
 			);
+			return withPublicColleagues(subscriptions);
 		}
 
 		// Default: get subscriptions for this plugin
-		return await this.queryBus.execute(
+		const subscriptions: PluginSubscription[] = await this.queryBus.execute(
 			new GetPluginSubscriptionsByPluginIdQuery(pluginId, [
 				'plugin',
 				'pluginTenant',
@@ -128,6 +130,7 @@ export class PluginSubscriptionController {
 				...extraRelations
 			])
 		);
+		return withPublicColleagues(subscriptions);
 	}
 
 	@ApiOperation({ summary: "Get current user's active subscription for plugin" })
@@ -147,9 +150,10 @@ export class PluginSubscriptionController {
 		const organizationId = RequestContext.currentOrganizationId();
 		const subscriberId = RequestContext.currentUserId();
 
-		return this.queryBus.execute(
+		const subscription: PluginSubscription | null = await this.queryBus.execute(
 			new GetActivePluginSubscriptionQuery(pluginId, tenantId, organizationId, subscriberId)
 		);
+		return withPublicColleagues(subscription);
 	}
 
 	@ApiOperation({
@@ -183,9 +187,10 @@ export class PluginSubscriptionController {
 	@Permissions(PermissionsEnum.PLUGIN_VIEW)
 	@Get(':id')
 	async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<PluginSubscription> {
-		return await this.queryBus.execute(
+		const subscription: PluginSubscription = await this.queryBus.execute(
 			new GetPluginSubscriptionByIdQuery(id, ['plugin', 'pluginTenant', 'subscriber'])
 		);
+		return withPublicColleagues(subscription);
 	}
 
 	@ApiOperation({

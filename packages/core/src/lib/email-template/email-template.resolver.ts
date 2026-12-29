@@ -1,4 +1,4 @@
-import { NotFoundException, UseGuards } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UseGuards } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
@@ -19,7 +19,7 @@ import {
 	buildConnection
 } from '../api/graphql-connection';
 import { FeatureFlag } from '@gauzy/common';
-import { BaseQueryDTO } from '../core/crud';
+import { BaseQueryDTO, isWithinOrganizationBoundary } from '../core/crud';
 import { RequestContext } from '../core/context';
 import { Permissions } from '../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
@@ -102,6 +102,17 @@ const EMAIL_TEMPLATE_DEFAULT_SORT: readonly ConnectionSortKey[] = [
 	{ field: 'languageCode', direction: 'ASC' },
 	{ field: 'id', direction: 'ASC' }
 ];
+
+/**
+ * Refuses to write a template into an organization the caller may not reach, as the bodies of the delivered routes do.
+ *
+ * @param organizationId - The organization the input names; none means the whole tenant.
+ */
+function assertOrganizationReachable(organizationId?: Id | null): void {
+	if (!isWithinOrganizationBoundary(organizationId)) {
+		throw new ForbiddenException('You are not a member of this organization');
+	}
+}
 
 /**
  * The message templates over GraphQL.
@@ -262,6 +273,8 @@ export class EmailTemplateResolver {
 	@Mutation('createEmailTemplate')
 	@Permissions(PermissionsEnum.VIEW_ALL_EMAIL_TEMPLATES)
 	async createEmailTemplate(@Args('input') input: ICreateEmailTemplateInput): Promise<EmailTemplate> {
+		assertOrganizationReachable(input.organizationId);
+
 		return await this.emailTemplateService.create({
 			name: input.name,
 			languageCode: input.languageCode,
@@ -294,6 +307,7 @@ export class EmailTemplateResolver {
 	async updateEmailTemplate(@Args('input') input: IUpdateEmailTemplateInput): Promise<EmailTemplate> {
 		const { id, ...values } = input;
 		const tenantId = RequestContext.currentTenantId();
+		assertOrganizationReachable(values.organizationId);
 
 		await this.emailTemplateService.findOneByIdString(id, { where: { tenantId } });
 		await this.emailTemplateService.update({ id, tenantId }, values as QueryDeepPartialEntity<EmailTemplate>);
@@ -353,6 +367,8 @@ export class EmailTemplateResolver {
 	@Mutation('saveEmailTemplate')
 	@Permissions(PermissionsEnum.VIEW_ALL_EMAIL_TEMPLATES)
 	async saveEmailTemplate(@Args('input') input: ISaveEmailTemplateInput): Promise<EmailTemplate> {
+		assertOrganizationReachable(input.organizationId);
+
 		return await this.commandBus.execute(
 			new EmailTemplateSaveCommand({
 				name: input.name,

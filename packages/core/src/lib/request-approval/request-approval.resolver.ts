@@ -227,16 +227,15 @@ export class RequestApprovalResolver {
 	/**
 	 * One request of the caller's organization.
 	 *
-	 * The same service method the delivered `GET /:id` calls, and no permission — the route is
-	 * inherited from the CRUD base without one of its own, so it runs under the controller's class
-	 * chain and no permission, and the field states the same nothing. See the SDL for the full
-	 * statement of that parity.
+	 * The same service method the delivered `GET /:id` calls, under the same read grant: the one the
+	 * register states.
 	 *
 	 * A request that is not there answers `null` rather than a refusal: GraphQL has one answer for "no
 	 * such row" on a field that may have none, and the REST route's `404` is that same fact stated in
 	 * the other protocol's vocabulary.
 	 */
 	@Query('requestApproval')
+	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
 	async requestApproval(@Args('id', { type: () => ID }) id: Id): Promise<RequestApproval | null> {
 		try {
 			return await this.requestApprovalService.findOneByIdString(id);
@@ -255,10 +254,10 @@ export class RequestApprovalResolver {
 	 * The same call the count route makes when it is given no query string, and the same absence of
 	 * narrowing: that route binds its query string to the store's own `where` and hands it to
 	 * `countBy`, and the connection protocol has no argument of that shape, so the field passes none
-	 * and counts the caller's own rows. No permission is stated, because the inherited route states
-	 * none.
+	 * and counts the caller's own rows. It runs under the count route's own read grant.
 	 */
 	@Query('requestApprovalCount')
+	@Permissions(PermissionsEnum.REQUEST_APPROVAL_VIEW)
 	async requestApprovalCount(): Promise<number> {
 		return await this.requestApprovalService.countBy();
 	}

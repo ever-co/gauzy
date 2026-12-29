@@ -27,9 +27,7 @@ export class InviteAcceptCandidateHandler implements ICommandHandler<InviteAccep
 
 		const invite: IInvite = await this.inviteService.findOneByIdString(inviteId, {
 			relations: {
-				departments: {
-					candidates: true
-				},
+				departments: true,
 				organization: true
 			}
 		});

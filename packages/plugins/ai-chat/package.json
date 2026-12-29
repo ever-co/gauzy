@@ -32,6 +32,7 @@
 		"@gauzy/plugin": "^0.1.0",
 		"@gauzy/utils": "^0.1.0",
 		"@nestjs/swagger": "^12.0.2",
+		"@nestjs/throttler": "^6.7.1",
 		"ai": "^7.0.138",
 		"@ai-sdk/mcp": "^2.0.74",
 		"chalk": "^4.1.0",

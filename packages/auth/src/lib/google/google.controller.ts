@@ -1,12 +1,12 @@
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { Response, Request } from 'express';
 import { FeatureFlagEnabledGuard, FeatureFlag, Public } from '@gauzy/common';
+import { SocialAuthGuard } from './../social-auth.guard';
 import { SocialAuthService } from './../social-auth.service';
 import { IIncomingRequest, RequestCtx } from './../request-context.decorator';
 import { FeatureEnum } from '@gauzy/contracts';
 
-@UseGuards(FeatureFlagEnabledGuard, AuthGuard('google'))
+@UseGuards(FeatureFlagEnabledGuard, SocialAuthGuard('google'))
 @FeatureFlag(FeatureEnum.FEATURE_GOOGLE_LOGIN)
 @Public()
 @Controller('/auth')

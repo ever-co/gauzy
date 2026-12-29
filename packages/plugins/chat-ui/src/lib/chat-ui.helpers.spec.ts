@@ -162,6 +162,19 @@ describe('mention tokens', () => {
 		expect(html).toContain('done');
 	});
 
+	it('leaves a remote background out of a rendered table', () => {
+		const sanitizer = { sanitize: (_context: unknown, html: string) => html };
+		const html = renderBodyHtml(
+			'<table background="https://example.test/p.gif"><tr><td BACKGROUND="https://example.test/q.gif" align="left">cell</td></tr></table>',
+			people,
+			conversations,
+			null,
+			sanitizer
+		);
+		expect(html).not.toContain('example.test');
+		expect(html).toContain('<td align="left">cell</td>');
+	});
+
 	it('makes a version-4 UUID nonce with or without randomUUID', () => {
 		const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 		expect(newNonce()).toMatch(pattern);

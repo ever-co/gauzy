@@ -7,6 +7,7 @@ import { environment } from '@gauzy/config';
 import { isEmpty } from '@gauzy/utils';
 import { CustomSmtp } from '../core/entities/internal';
 import { SMTPUtils } from './utils';
+import { mailSocketFor } from './mail-server-policy';
 import { TypeOrmEmailTemplateRepository } from './../email-template/repository/type-orm-email-template.repository';
 import { TypeOrmCustomSmtpRepository } from './../custom-smtp/repository/type-orm-custom-smtp.repository';
 import { toTemplateSource } from './../email-template/compile-mjml';
@@ -98,7 +99,9 @@ export class EmailTemplateRenderService {
 				const smtpConfig: ISMTPConfig = smtpTransporter.getSmtpTransporter();
 				const transport: IVerifySMTPTransport = SMTPUtils.convertSmtpToTransporter(smtpConfig);
 
-				isValidSmtp = !!(await SMTPUtils.verifyTransporter(transport));
+				const getSocket = mailSocketFor(smtpTransporter);
+
+				isValidSmtp = !!(await SMTPUtils.verifyTransporter(transport, getSocket));
 			} catch (error) {
 				isValidSmtp = false;
 			}

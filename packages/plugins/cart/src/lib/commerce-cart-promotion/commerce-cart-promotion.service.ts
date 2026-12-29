@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DeepPartial, FindOptionsWhere, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
@@ -46,6 +46,46 @@ export class CommerceCartPromotionService extends CartCrudService<CommerceCartPr
 			CART_PROMOTION_REFERENCES,
 			RequestContext.currentTenantId()
 		);
+	}
+
+	/**
+	 * Refuses a coupon that is not the caller's organization's coupon of the promotion it is recorded under.
+	 *
+	 * The redemptions of a coupon are counted by this id, so a cart naming another promotion's coupon would spend that
+	 * coupon's uses. A cart that names none, and an installation that maps no coupons, are not checked.
+	 *
+	 * @param couponId The coupon the caller stated, if any.
+	 * @param promotionId The promotion the engine granted.
+	 * @throws BadRequestException `CART_PROMOTION_COUPON_MISMATCH` when the coupon is not one of that promotion.
+	 */
+	public async assertCouponOfPromotion(couponId: ID | null | undefined, promotionId: ID): Promise<void> {
+		if (!couponId) {
+			return;
+		}
+
+		const { manager } = this.typeOrmCommerceCartPromotionRepository;
+
+		if (!manager.connection.hasMetadata(CART_PROMOTION_REFERENCES.couponId)) {
+			return;
+		}
+
+		const { target } = manager.connection.getMetadata(CART_PROMOTION_REFERENCES.couponId);
+		const tenantId = RequestContext.currentTenantId();
+		const organizationId = RequestContext.currentOrganizationId();
+		const matching = await manager.countBy(target, {
+			id: couponId,
+			promotionId,
+			...(tenantId ? { tenantId } : {}),
+			...(organizationId ? { organizationId } : {})
+		});
+
+		if (matching === 0) {
+			throw new BadRequestException({
+				message: 'CART_PROMOTION_COUPON_MISMATCH: the coupon is not one of the promotion being applied.',
+				code: 'CART_PROMOTION_COUPON_MISMATCH',
+				details: { couponId, promotionId }
+			});
+		}
 	}
 
 	/**

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as mammoth from 'mammoth';
+import { DEFAULT_DOCS_MAX_EXTRACTED_CHARS } from '../../docs.constants';
 import { DocsPermanentError } from '../errors';
 import {
 	capMarkdown,
@@ -10,6 +11,7 @@ import {
 	normalizeMarkdown
 } from './extractor.interface';
 import { createTurndown } from './html.extractor';
+import { assertOfficeArchiveSize } from './office-archive.util';
 
 /** The ZIP local-file-header signature — a legacy binary `.doc` never starts with it. */
 const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
@@ -38,7 +40,8 @@ export class DocxExtractor implements IDocumentExtractor {
 		let html: string;
 		let warnings: string[] | undefined;
 		try {
-			const result = await mammoth.convertToHtml({ buffer });
+			await assertOfficeArchiveSize(buffer);
+			const result = await mammoth.convertToHtml({ buffer }, { convertImage: this.boundedPictures(buffer, ctx) });
 			html = result.value ?? '';
 			const messages = (result.messages ?? [])
 				.filter((message: any) => message?.type === 'warning')
@@ -46,6 +49,9 @@ export class DocxExtractor implements IDocumentExtractor {
 				.slice(0, 10);
 			warnings = messages.length > 0 ? messages : undefined;
 		} catch (error) {
+			if (error instanceof DocsPermanentError) {
+				throw error;
+			}
 			throw new DocsPermanentError('The document could not be read — it may be corrupt or password-protected.', error);
 		}
 
@@ -57,5 +63,31 @@ export class DocxExtractor implements IDocumentExtractor {
 			markdown,
 			metadata: { truncated, warnings, wordCount: countWords(markdown) }
 		};
+	}
+
+	/**
+	 * Embeds the pictures as `mammoth` does by default, until they outgrow the file and the text that is kept.
+	 *
+	 * A document can show one stored picture any number of times, and each showing embeds the whole picture again.
+	 * Pictures are converted one after the other in reading order, so the ones left empty come after more text than
+	 * `maxChars` keeps. Twice the size of the file is room for every stored picture once, encoded.
+	 *
+	 * @param buffer The uploaded file bytes.
+	 * @param ctx The extraction context.
+	 */
+	private boundedPictures(buffer: Buffer, ctx: IDocumentExtractionContext) {
+		const keptChars = ctx.maxChars || DEFAULT_DOCS_MAX_EXTRACTED_CHARS;
+		const limit = 2 * buffer.length + keptChars;
+		let embedded = 0;
+
+		return mammoth.images.imgElement(async (image) => {
+			if (embedded > limit) {
+				return { src: '' };
+			}
+
+			const encoded = await image.readAsBase64String();
+			embedded += encoded.length;
+			return { src: `data:${image.contentType};base64,${encoded}` };
+		});
 	}
 }

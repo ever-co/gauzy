@@ -14,8 +14,10 @@ import { Reflector } from '@nestjs/core';
 import { buildSchema, printSchema } from 'graphql';
 import { FEATURE_METADATA, PERMISSIONS_METADATA } from '@gauzy/constants';
 import { CursorCodec } from '../api/cursor';
-import { PermissionsEnum } from '@gauzy/contracts';
+import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
+import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
+import { EQUIPMENT_READ_PERMISSIONS } from './equipment-read-permissions';
 import { EquipmentController } from './equipment.controller';
 import { EquipmentModule } from './equipment.module';
 import { EquipmentResolver } from './equipment.resolver';
@@ -851,23 +853,32 @@ describe('EquipmentResolver — the guard stack and the permission are the contr
 		expect(Reflect.getMetadata(PERMISSIONS_METADATA, EquipmentResolver)).toBeUndefined();
 	});
 
-	it('states on every field the permission its own route runs under — none on the reads', () => {
+	it('states on every field the permission its own route runs under, the read grants on the reads', () => {
 		for (const { field, route } of PERMISSION_PARITY) {
 			expect(permissionOfField(field)).toEqual(permissionOfRoute(EquipmentController, route));
 
 			if (!WRITE_ROUTES.includes(route)) {
-				expect(permissionOfField(field)).toBeUndefined();
+				expect(permissionOfField(field)).toEqual(EQUIPMENT_READ_PERMISSIONS);
 			}
 		}
 	});
 
-	it('declares no handler-level guard the resolver does not run under', () => {
-		// A handler that guarded itself more narrowly than its class would be a route GraphQL could not
-		// mirror by class-level parity alone, so the set is compared route by route above and the raw
-		// handler metadata is asserted here: this controller adds none but its writes'.
-		for (const { route } of PERMISSION_PARITY.filter(({ route }) => !WRITE_ROUTES.includes(route))) {
-			expect(Reflect.getMetadata('__guards__', handlersOf(EquipmentController)[route])).toBeUndefined();
+	it('reads the grants of every read route, the paginated one included', () => {
+		for (const route of ['findAll', 'findById', 'getCount', 'pagination']) {
+			expect(permissionOfRoute(EquipmentController, route)).toEqual(EQUIPMENT_READ_PERMISSIONS);
+			expect(Reflect.getMetadata('__guards__', handlersOf(EquipmentController)[route])).toEqual([PermissionGuard]);
 		}
+	});
+
+	it('lets every default role that opens the equipment page or requests equipment read it', () => {
+		const readers = DEFAULT_ROLE_PERMISSIONS.filter(({ defaultEnabledPermissions }) =>
+			defaultEnabledPermissions.some((permission) => EQUIPMENT_READ_PERMISSIONS.includes(permission))
+		).map(({ role }) => role);
+
+		expect(readers).toEqual(
+			expect.arrayContaining([RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN, RolesEnum.MANAGER, RolesEnum.EMPLOYEE])
+		);
+		expect(readers).not.toContain(RolesEnum.CANDIDATE);
 	});
 
 	it('gates every write with ORG_EQUIPMENT_EDIT on both surfaces (GHSA-v79w-54p2-wmh5)', () => {

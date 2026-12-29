@@ -84,6 +84,24 @@ describe('chat webhook payloads', () => {
 		});
 	});
 
+	describe('text built to be slow to read', () => {
+		it.each([
+			['spaces', ' '.repeat(64_000) + 'x'],
+			['tabs before a line end', 'x' + '\t'.repeat(64_000) + 'y\n'],
+			['openings of a declaration', '<!'.repeat(32_000)],
+			['escaped openings', '&lt;!'.repeat(12_800)]
+		])('reads %s in no time', (_name, text) => {
+			const started = Date.now();
+			bodyText(text, false);
+			expect(Date.now() - started).toBeLessThan(1000);
+		});
+
+		it('still drops spaces before a line end, and a declaration around other brackets', () => {
+			expect(bodyText('a \t \nb', false)).toBe('a\nb');
+			expect(bodyText('a <!x <b> c <!y', false)).toBe('a  c <!y');
+		});
+	});
+
 	describe('blocks', () => {
 		const monitoring = {
 			text: 'CPU high on api-1',

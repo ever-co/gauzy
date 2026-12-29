@@ -4,6 +4,7 @@ import { SensitiveRelationConfig } from '../decorators/sensitive-relations.decor
 const sharedOrganizationRelations = {
 	payments: PermissionsEnum.ORG_PAYMENT_VIEW,
 	invoices: PermissionsEnum.ALL_ORG_VIEW,
+	deals: PermissionsEnum.VIEW_SALES_PIPELINES,
 	invoiceEstimateHistories: PermissionsEnum.ALL_ORG_VIEW,
 	accountingTemplates: PermissionsEnum.VIEW_ALL_ACCOUNTING_TEMPLATES,
 	employees: {

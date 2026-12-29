@@ -61,7 +61,16 @@ describe('ResourceLinkService — only the author or a tenant administrator chan
 	};
 	const operations = Object.keys(calls) as Array<keyof typeof calls>;
 
+	// Stand-in for the per-request store `withoutEmployeeFilter()` keeps its state in.
+	const originalClsService = RequestContext['clsService'];
+
 	beforeEach(() => {
+		const requestStore = new Map<string, unknown>();
+		RequestContext['clsService'] = {
+			get: (key: string) => requestStore.get(key),
+			set: (key: string, value: unknown) => requestStore.set(key, value)
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		} as any;
 		jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(MultiORMEnum.TypeORM);
 
 		const repository = new InMemoryTenantRepository<ResourceLink>(
@@ -105,7 +114,10 @@ describe('ResourceLinkService — only the author or a tenant administrator chan
 		};
 	});
 
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		RequestContext['clsService'] = originalClsService;
+		jest.restoreAllMocks();
+	});
 
 	it.each(operations)('lets the author %s their own link', async (operation) => {
 		signIn(AUTHOR, RolesEnum.EMPLOYEE);
@@ -176,5 +188,23 @@ describe('ResourceLinkService — only the author or a tenant administrator chan
 
 		expect(writes.update.mock.calls[0][0]).toMatchObject({ employeeId: undefined, tenantId: TENANT });
 		expect(employees.findOneByIdString).not.toHaveBeenCalled();
+	});
+
+	it('answers a caller with no employee record the links they recorded, and nobody else’s', async () => {
+		signIn(NO_EMPLOYEE, RolesEnum.VIEWER);
+
+		expect(await service.findAll()).toEqual({ items: [], total: 0 });
+		expect(await service.countBy()).toBe(0);
+		await expect(service.findOneByIdString(LINK)).rejects.toBeInstanceOf(NotFoundException);
+
+		signIn({ id: AUTHOR.id }, RolesEnum.VIEWER);
+
+		expect(await service.findAll()).toMatchObject({ items: [{ id: LINK }], total: 1 });
+	});
+
+	it('keeps answering an administrator with no employee record every link of the organization', async () => {
+		signIn(ADMIN, RolesEnum.ADMIN);
+
+		expect(await service.findAll()).toMatchObject({ items: [{ id: LINK }], total: 1 });
 	});
 });

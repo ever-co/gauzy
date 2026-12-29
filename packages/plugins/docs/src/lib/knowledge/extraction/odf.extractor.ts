@@ -11,6 +11,7 @@ import {
 import { joinBlocks, renderPipeTable } from './office-markdown.util';
 import { openOfficePackage } from './office-package.util';
 import { attribute, findAll, IXmlNode, parseXml, textContent } from './office-xml.util';
+import { TextBudget } from './text-budget.util';
 import { XLSX_MAX_ROWS_PER_SHEET } from './xlsx.extractor';
 
 /** Canonical MIME of an OpenDocument text document (`.odt`). */
@@ -30,6 +31,9 @@ export const ODS_MAX_COLUMNS_PER_ROW = 256;
 
 /** Deepest markdown heading level (`######`) an outline level can map to. */
 const MAX_HEADING_LEVEL = 6;
+
+/** What a table row spends between two cells (` | `). */
+const CELL_SEPARATOR_CHARS = 3;
 
 /** OpenDocument elements that stand for a literal rather than carrying text. */
 const TEXT_REPLACEMENTS: Record<string, string> = {
@@ -72,12 +76,13 @@ export class OdfExtractor implements IDocumentExtractor {
 			throw new DocsPermanentError('The document could not be read — it is not an OpenDocument package.');
 		}
 
-		const content = parseXml(xml);
+		const budget = new TextBudget(ctx.maxChars);
+		const content = parseXml(budget.open(xml));
 		const warnings: string[] = [];
 		const isSpreadsheet = ctx.mimeType === ODS_MIME_TYPE;
 		const { markdown: rendered, pageCount } = isSpreadsheet
-			? this.renderSpreadsheet(content, warnings)
-			: this.renderText(content);
+			? this.renderSpreadsheet(content, warnings, budget)
+			: this.renderText(content, budget);
 
 		const normalized = normalizeMarkdown(rendered || '_Empty document._');
 		const { markdown, truncated } = capMarkdown(normalized, ctx.maxChars);
@@ -86,7 +91,7 @@ export class OdfExtractor implements IDocumentExtractor {
 			markdown,
 			metadata: {
 				pageCount,
-				truncated: truncated || warnings.length > 0,
+				truncated: truncated || warnings.length > 0 || budget.isSpent,
 				warnings: warnings.length > 0 ? warnings : undefined,
 				wordCount: countWords(markdown)
 			}
@@ -108,12 +113,12 @@ export class OdfExtractor implements IDocumentExtractor {
 	 * @returns The markdown plus a `pageCount` of 1 (a text document has no page structure the
 	 *          extractor can see — pagination is a rendering-time property of ODF).
 	 */
-	private renderText(content: IXmlNode): { markdown: string; pageCount: number } {
+	private renderText(content: IXmlNode, budget: TextBudget): { markdown: string; pageCount: number } {
 		const body = this.findBody(content, 'text');
 		if (!body) {
 			return { markdown: '', pageCount: 0 };
 		}
-		return { markdown: joinBlocks(this.renderBlocks(body, 0)), pageCount: 1 };
+		return { markdown: joinBlocks(this.renderBlocks(body, 0, budget)), pageCount: 1 };
 	}
 
 	/**
@@ -123,21 +128,21 @@ export class OdfExtractor implements IDocumentExtractor {
 	 * @param listDepth Current bullet-list nesting depth (0 = not in a list).
 	 * @returns The markdown lines for this level.
 	 */
-	private renderBlocks(node: IXmlNode, listDepth: number): string[] {
+	private renderBlocks(node: IXmlNode, listDepth: number, budget: TextBudget): string[] {
 		const lines: string[] = [];
 
 		for (const child of node.children) {
 			switch (child.localName) {
 				case 'h': {
 					const level = Math.min(Math.max(Number(attribute(child, 'outline-level') ?? 1) || 1, 1), MAX_HEADING_LEVEL);
-					const text = this.inlineText(child);
+					const text = this.inlineText(child, budget);
 					if (text) {
 						lines.push('', `${'#'.repeat(level)} ${text}`, '');
 					}
 					break;
 				}
 				case 'p': {
-					const text = this.inlineText(child);
+					const text = this.inlineText(child, budget);
 					if (!text) break;
 					if (listDepth > 0) {
 						// No trailing blank line: a blank line between bullets makes markdown
@@ -150,21 +155,25 @@ export class OdfExtractor implements IDocumentExtractor {
 				}
 				case 'list':
 					// The list itself is one block, so the blank line goes around the whole thing.
-					lines.push('', ...this.renderBlocks(child, listDepth + 1), '');
+					lines.push('', ...this.renderBlocks(child, listDepth + 1, budget), '');
 					break;
 				case 'list-item':
 					// A list item's own children are paragraphs (and possibly nested lists), which
 					// the paragraph branch above renders with the current bullet depth.
-					lines.push(...this.renderBlocks(child, listDepth));
+					lines.push(...this.renderBlocks(child, listDepth, budget));
 					break;
 				case 'table':
-					lines.push('', renderPipeTable(this.tableRows(child, XLSX_MAX_ROWS_PER_SHEET).rows), '');
+					lines.push(
+						'',
+						this.renderTable(this.tableRows(child, XLSX_MAX_ROWS_PER_SHEET, budget).rows, budget),
+						''
+					);
 					break;
 				case 'section':
 				case 'frame':
 				case 'text-box':
 					// Structural wrappers: they carry no text of their own, only more blocks.
-					lines.push(...this.renderBlocks(child, listDepth));
+					lines.push(...this.renderBlocks(child, listDepth, budget));
 					break;
 				default:
 					break;
@@ -187,7 +196,11 @@ export class OdfExtractor implements IDocumentExtractor {
 	 * @param warnings Collector for truncation notes.
 	 * @returns The markdown plus the non-empty sheet count.
 	 */
-	private renderSpreadsheet(content: IXmlNode, warnings: string[]): { markdown: string; pageCount: number } {
+	private renderSpreadsheet(
+		content: IXmlNode,
+		warnings: string[],
+		budget: TextBudget
+	): { markdown: string; pageCount: number } {
 		const body = this.findBody(content, 'spreadsheet');
 		if (!body) {
 			return { markdown: '', pageCount: 0 };
@@ -198,13 +211,13 @@ export class OdfExtractor implements IDocumentExtractor {
 
 		for (const sheet of findAll(body, 'table')) {
 			const name = attribute(sheet, 'name') ?? `Sheet ${nonEmptySheets + 1}`;
-			const { rows, capped, totalRows } = this.tableRows(sheet, XLSX_MAX_ROWS_PER_SHEET);
-			if (!rows.length) {
+			const { rows, capped, totalRows } = this.tableRows(sheet, XLSX_MAX_ROWS_PER_SHEET, budget);
+			if (!totalRows) {
 				continue; // empty sheet — not counted, not rendered
 			}
 			nonEmptySheets++;
 
-			const lines = [`## Sheet: ${name}`, '', renderPipeTable(rows)];
+			const lines = [`## Sheet: ${name}`, '', this.renderTable(rows, budget)];
 			if (capped) {
 				lines.push('', `_Truncated: only the first ${XLSX_MAX_ROWS_PER_SHEET} of ${totalRows} rows are shown._`);
 				warnings.push(`Sheet "${name}" row cap applied (${XLSX_MAX_ROWS_PER_SHEET})`);
@@ -231,47 +244,85 @@ export class OdfExtractor implements IDocumentExtractor {
 	 *
 	 * @param table The `table:table` element.
 	 * @param maxRows Row cap for the grid.
+	 * @param budget What may still be read and rendered: the rows past it are counted and left out of the grid.
 	 * @returns The grid, whether the cap bit, and the pre-cap row count.
 	 */
 	private tableRows(
 		table: IXmlNode,
-		maxRows: number
+		maxRows: number,
+		budget: TextBudget
 	): { rows: string[][]; capped: boolean; totalRows: number } {
 		const rows: string[][] = [];
 		let totalRows = 0;
-		let capped = false;
+		let chars = 0;
 
 		for (const row of findAll(table, 'table-row')) {
-			const cells = this.rowCells(row);
-			const repeat = this.repeatCount(row, 'number-rows-repeated');
-			// A repeated EMPTY row is grid padding, never content.
-			const effectiveRepeat = cells.length === 0 ? 0 : Math.min(repeat, maxRows);
+			const repeat = Math.min(this.repeatCount(row, 'number-rows-repeated'), maxRows);
+			const isPastBudget = budget.isSpent || chars > budget.left;
 
-			for (let i = 0; i < effectiveRepeat; i++) {
-				totalRows++;
-				if (rows.length >= maxRows) {
-					capped = true;
-					continue;
+			if (isPastBudget || rows.length >= maxRows) {
+				if (this.hasCellText(row, budget)) {
+					totalRows += repeat;
 				}
+				continue;
+			}
+
+			const cells = this.rowCells(row, budget, budget.left - chars);
+			if (!cells.length) {
+				// A repeated EMPTY row is grid padding, never content.
+				continue;
+			}
+			totalRows += repeat;
+
+			const rowChars = cells.reduce((sum, cell) => sum + cell.length + CELL_SEPARATOR_CHARS, 0);
+			for (let i = 0; i < repeat && rows.length < maxRows && chars <= budget.left; i++) {
 				rows.push(cells);
+				chars += rowChars;
 			}
 		}
 
-		return { rows, capped, totalRows };
+		return { rows, capped: totalRows > maxRows, totalRows };
+	}
+
+	/** Renders a grid as far as the budget goes. */
+	private renderTable(rows: string[][], budget: TextBudget): string {
+		return budget.wrote(renderPipeTable(rows, budget.left));
+	}
+
+	/** Whether one of the cells of a row carries text. */
+	private hasCellText(row: IXmlNode, budget: TextBudget): boolean {
+		for (const cell of row.children) {
+			if (budget.isReadOut) {
+				return false;
+			}
+			if (this.isCell(cell) && this.inlineText(cell, budget)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private isCell(node: IXmlNode): boolean {
+		return node.localName === 'table-cell' || node.localName === 'covered-table-cell';
 	}
 
 	/** One spreadsheet row as plain cell strings, with trailing empty padding removed. */
-	private rowCells(row: IXmlNode): string[] {
+	private rowCells(row: IXmlNode, budget: TextBudget, maxChars: number): string[] {
 		const cells: string[] = [];
+		let chars = 0;
 
 		for (const cell of row.children) {
-			if (cell.localName !== 'table-cell' && cell.localName !== 'covered-table-cell') {
+			if (!this.isCell(cell)) {
 				continue;
 			}
-			const value = this.inlineText(cell);
+			if (chars > maxChars) {
+				break;
+			}
+			const value = this.inlineText(cell, budget);
 			const repeat = Math.min(this.repeatCount(cell, 'number-columns-repeated'), ODS_MAX_COLUMNS_PER_ROW);
-			for (let i = 0; i < repeat && cells.length < ODS_MAX_COLUMNS_PER_ROW; i++) {
+			for (let i = 0; i < repeat && cells.length < ODS_MAX_COLUMNS_PER_ROW && chars <= maxChars; i++) {
 				cells.push(value);
+				chars += value.length + CELL_SEPARATOR_CHARS;
 			}
 		}
 
@@ -291,8 +342,8 @@ export class OdfExtractor implements IDocumentExtractor {
 	 * The text of one element with the format's non-text glyphs resolved, collapsed to a single
 	 * line (a cell or paragraph is one line of markdown; embedded breaks would break a table).
 	 */
-	private inlineText(node: IXmlNode): string {
-		return textContent(node, TEXT_REPLACEMENTS).replace(/\s+/g, ' ').trim();
+	private inlineText(node: IXmlNode, budget: TextBudget): string {
+		return budget.took(textContent(node, TEXT_REPLACEMENTS)).replace(/\s+/g, ' ').trim();
 	}
 
 	/**

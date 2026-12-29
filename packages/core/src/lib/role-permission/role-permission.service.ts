@@ -1,5 +1,14 @@
-import { Injectable, BadRequestException, ForbiddenException, NotAcceptableException } from '@nestjs/common';
+import {
+	Injectable,
+	BadRequestException,
+	ForbiddenException,
+	Inject,
+	NotAcceptableException,
+	Optional
+} from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { CommandBus } from '@nestjs/cqrs';
+import { Cache } from 'cache-manager';
 import { UpdateResult, FindManyOptions, Not, In, DeepPartial, FindOptionsWhere, SaveOptions } from 'typeorm';
 import { pluck } from 'underscore';
 import {
@@ -21,9 +30,11 @@ import { RequestContext } from './../core/context';
 import { safeErrorMessage } from './../core/errors/database-error';
 import { DATABASE_UNAVAILABLE_MESSAGE, isDatabaseUnavailableError } from './../core/errors/database-unavailable';
 import { MultiORMEnum } from '../core/utils';
+import { createNewMikroOrmEntity } from '../core/crud/mikro-orm-insert.helper';
 import { ImportRecordUpdateOrCreateCommand } from './../export-import/import-record';
 import { RolePermission } from './role-permission.entity';
 import { Role } from '../role/role.entity';
+import { RoleAuthorizationService } from './../role/role-authorization.service';
 import { RoleService } from './../role/role.service';
 import { DEFAULT_ROLE_PERMISSIONS } from './default-role-permissions';
 import { getProvisionedGrants, isBuiltInPermission } from './provisioned-role-grants';
@@ -37,7 +48,8 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 		readonly typeOrmRolePermissionRepository: TypeOrmRolePermissionRepository,
 		readonly mikroOrmRolePermissionRepository: MikroOrmRolePermissionRepository,
 		private readonly _roleService: RoleService,
-		private readonly _commandBus: CommandBus
+		private readonly _commandBus: CommandBus,
+		@Optional() @Inject(CACHE_MANAGER) private readonly _cacheManager?: Cache
 	) {
 		super(typeOrmRolePermissionRepository, mikroOrmRolePermissionRepository);
 	}
@@ -189,7 +201,9 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					throw new NotAcceptableException('You can not change/add your permissions for SUPER_ADMIN');
 				}
 				this.assertMayGrant(role, partialEntity.permission, partialEntity.enabled);
-				return await this.create(partialEntity);
+				const created = await this.create(partialEntity);
+				await this.forgetRoleState(roleId);
+				return created;
 			} else if (role.name === RolesEnum.ADMIN) {
 				/**
 				 * Reject request, if ADMIN try to create permissions for SUPER ADMIN role.
@@ -212,7 +226,9 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					);
 				}
 				this.assertMayGrant(role, partialEntity.permission, partialEntity.enabled);
-				return await this.create(partialEntity);
+				const created = await this.create(partialEntity);
+				await this.forgetRoleState(roleId);
+				return created;
 			}
 			// Any other role (for example a custom role that was given CHANGE_ROLES_PERMISSIONS) used to fall through
 			// with no answer: a 201 with an empty body and nothing written. Refuse it, as `updatePermission`,
@@ -275,7 +291,9 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					partialEntity.permission ?? existing.permission,
 					partialEntity.enabled ?? existing.enabled
 				);
-				return await this.update(id, partialEntity);
+				const updated = await this.update(id, partialEntity);
+				await this.forgetRoleState(existing.roleId, roleId);
+				return updated;
 			} else if (role.name === RolesEnum.ADMIN) {
 				/**
 				 * Reject request, if ADMIN try to update permissions for SUPER ADMIN role.
@@ -302,7 +320,9 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 					partialEntity.permission ?? existing.permission,
 					partialEntity.enabled ?? existing.enabled
 				);
-				return await this.update(id, partialEntity);
+				const updated = await this.update(id, partialEntity);
+				await this.forgetRoleState(existing.roleId, roleId);
+				return updated;
 			}
 		} catch (err /*: WriteError*/) {
 			throw new BadRequestException(err.message);
@@ -326,7 +346,9 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 				relations: { role: true }
 			});
 			await this.assertMayChangePermissionsOf(permRecord?.role, 'delete');
-			return await this.delete(id);
+			const deleted = await this.delete(id);
+			await this.forgetRoleState(permRecord.roleId);
+			return deleted;
 		} catch (error /*: WriteError*/) {
 			// The message, not the error, is the response: a plain `Error` (such as that TypeError) serialised to
 			// `{}`. A database error is described by its driver code, never by its own text (table and column
@@ -348,8 +370,10 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 	 * owner out, or restore ADMIN rows a SUPER_ADMIN had withdrawn to revoke them.
 	 */
 	public async softRemove(id: ID, options?: IFindOneOptions<RolePermission>, saveOptions?: SaveOptions): Promise<RolePermission> {
-		await this.assertMayChangePermissionRow(id, 'withdraw', false);
-		return await super.softRemove(id, options, saveOptions);
+		const { row } = await this.assertMayChangePermissionRow(id, 'withdraw', false);
+		const removed = await super.softRemove(id, options, saveOptions);
+		await this.forgetRoleState(row.roleId);
+		return removed;
 	}
 
 	/**
@@ -359,7 +383,14 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 		const { row, callerRole } = await this.assertMayChangePermissionRow(id, 'restore', true);
 		// Restoring an enabled row grants its permission again.
 		this.assertMayGrant(callerRole, row.permission, row.enabled);
-		return await super.softRecover(id, options, saveOptions);
+		const recovered = await super.softRecover(id, options, saveOptions);
+		await this.forgetRoleState(row.roleId);
+		return recovered;
+	}
+
+	/** Lets an edit of these roles' permissions count from their next request. */
+	private async forgetRoleState(...roleIds: ID[]): Promise<void> {
+		await RoleAuthorizationService.forget(this._cacheManager, roleIds);
 	}
 
 	/**
@@ -512,7 +543,11 @@ export class RolePermissionService extends TenantAwareCrudService<RolePermission
 		switch (this.ormType) {
 			case MultiORMEnum.MikroORM: {
 				const em = this.mikroOrmRepository.getEntityManager();
-				rolesPermissions.forEach((rp) => em.persist(rp));
+				for (const { roleId, permission, enabled, tenant } of rolesPermissions) {
+					const row = { roleId, permission, enabled, tenantId: tenant.id };
+					const options = { partial: true, managed: true };
+					em.persist(createNewMikroOrmEntity<RolePermission>(this.mikroOrmRepository, row, options));
+				}
 				await em.flush();
 				break;
 			}

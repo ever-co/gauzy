@@ -482,6 +482,9 @@ const RETRY_SCOPES: Array<[handler: string, scope: string, resourceType: string]
 	['issueKey', 'entitlement_key.issue', 'entitlement_key']
 ];
 
+/** The routes that answer a new key in clear: the record a retry is answered from keeps it sealed. */
+const ISSUES_A_KEY = ['create', 'issueKey'];
+
 /** Every operation the two surfaces share: the resolver field, and the route it mirrors. */
 const MIRRORED: Array<[
 	resolver: { prototype: object },
@@ -499,7 +502,14 @@ const MIRRORED: Array<[
 
 describe('EntitlementController — the writes that are safe to retry (doc 06 §6.5)', () => {
 	it.each(RETRY_SCOPES)('declares the %s route under the scope %s', (handler, scope, resourceType) => {
-		expect(retryDeclarationOf(EntitlementController, handler)).toEqual({ scope, required: false, resourceType });
+		const issued = ISSUES_A_KEY.includes(handler) ? { secretFields: ['plaintext', 'plaintextKey'] } : {};
+
+		expect(retryDeclarationOf(EntitlementController, handler)).toEqual({
+			scope,
+			required: false,
+			resourceType,
+			...issued
+		});
 	});
 
 	it('declares the activation route under the scope the slot operation is named by', () => {
@@ -521,7 +531,8 @@ describe('EntitlementController — the writes that are safe to retry (doc 06 §
 		expect(retryDeclarationOf(EntitlementKeyController, 'create')).toEqual({
 			scope: 'entitlement_key.issue',
 			required: false,
-			resourceType: 'entitlement_key'
+			resourceType: 'entitlement_key',
+			secretFields: ['plaintext', 'plaintextKey']
 		});
 	});
 

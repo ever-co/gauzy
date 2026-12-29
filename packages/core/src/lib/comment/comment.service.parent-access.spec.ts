@@ -18,6 +18,7 @@ import { CommentResolver } from './comment.resolver';
 import { ReadableCommentsInterceptor } from './readable-comments.interceptor';
 import { CommentCreateHandler } from './commands/handlers/comment.create.handler';
 import { CommentParentAccessService, ICommentParent, ICommentParentAccessPolicy } from './parent-access';
+import { managerWithoutTables } from '../core/testing/manager-without-tables';
 
 /**
  * A contact's notes are the comments whose `entity` is `OrganizationContact` (ever-co/ever-gauzy#1114). They are
@@ -134,6 +135,7 @@ describe('CommentService — the comments of a governed record follow its policy
 
 	beforeEach(() => {
 		service = Object.create(CommentService.prototype);
+		(service as any).typeOrmCommentRepository = { manager: managerWithoutTables };
 		const parentAccess = new CommentParentAccessService();
 		policy = contactPolicy();
 		parentAccess.register(policy);

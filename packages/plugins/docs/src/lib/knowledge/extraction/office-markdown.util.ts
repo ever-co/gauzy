@@ -20,15 +20,17 @@ import { escapeTableCell } from './extractor.interface';
  * restructure the table.
  *
  * @param rows The grid, outermost array = rows.
+ * @param maxChars Stops after the row that passes this length: the padding alone multiplies one wide row by every
+ * other row.
  * @returns The markdown table, or an empty string when there is nothing to render.
  */
-export function renderPipeTable(rows: string[][]): string {
+export function renderPipeTable(rows: string[][], maxChars = Number.POSITIVE_INFINITY): string {
 	const populated = rows.filter((row) => row.length > 0);
 	if (!populated.length) {
 		return '';
 	}
 
-	const width = Math.max(...populated.map((row) => row.length), 1);
+	const width = populated.reduce((widest, row) => Math.max(widest, row.length), 1);
 	const pad = (row: string[]): string[] => {
 		const cells = row.map((cell) => escapeTableCell(cell));
 		while (cells.length < width) {
@@ -38,11 +40,18 @@ export function renderPipeTable(rows: string[][]): string {
 	};
 
 	const header = pad(populated[0]);
-	return [
-		`| ${header.join(' | ')} |`,
-		`| ${header.map(() => '---').join(' | ')} |`,
-		...populated.slice(1).map((row) => `| ${pad(row).join(' | ')} |`)
-	].join('\n');
+	const lines = [`| ${header.join(' | ')} |`, `| ${header.map(() => '---').join(' | ')} |`];
+	let chars = lines[0].length + lines[1].length;
+
+	for (const row of populated.slice(1)) {
+		if (chars > maxChars) {
+			break;
+		}
+		const line = `| ${pad(row).join(' | ')} |`;
+		chars += line.length;
+		lines.push(line);
+	}
+	return lines.join('\n');
 }
 
 /**

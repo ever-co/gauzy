@@ -1,5 +1,5 @@
 // Adapted from https://github.com/maximegris/angular-electron/blob/master/main.ts
-import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme } from 'electron';
 import { environment } from './environments/environment';
 import { logger as log, store, IConfig } from '@gauzy/desktop-core';
 
@@ -83,6 +83,7 @@ import {
 	ScreenCaptureNotification,
 	installNavigationGuard,
 	installProviderSignIn,
+	openInBrowser,
 	setLaunchPathAndLoad,
 	SplashScreen
 } from '@gauzy/desktop-window';
@@ -659,7 +660,7 @@ ipcMain.on('server_already_start', () => {
 
 ipcMain.on('open_browser', async (event, arg) => {
 	try {
-		await shell.openExternal(arg.url);
+		await openInBrowser(arg.url);
 	} catch (error) {
 		throw new AppError('MAINOPENEXT', error);
 	}

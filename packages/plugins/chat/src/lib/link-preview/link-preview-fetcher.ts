@@ -84,6 +84,31 @@ export const DEFAULT_LINK_PREVIEW_FETCH_OPTIONS: ILinkPreviewFetchOptions = {
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml']);
 
+/** Pieces after which the page read so far is searched each time; past them, only once this much more has come. */
+const EAGER_SEARCHES = 64;
+const SEARCH_STEP = 8 * 1024;
+
+/**
+ * Tells whether the page has reached the end of its head: a real one, not a `</head>` written in a script, a comment
+ * or the title. Each search reads the page from its start, and the site chooses how small its pieces are.
+ */
+export function stopAtHeadEnd(ended: (page: string) => boolean = headEnded): (piece: Buffer) => boolean {
+	let page = '';
+	let searches = 0;
+	let searchedLength = 0;
+	return (piece) => {
+		page += piece.toString('latin1');
+		const isEager = searches < EAGER_SEARCHES;
+		const hasGrown = page.length - searchedLength >= SEARCH_STEP;
+		if (!isEager && !hasGrown) {
+			return false;
+		}
+		searches += 1;
+		searchedLength = page.length;
+		return ended(page);
+	};
+}
+
 /**
  * Fetches the start of a page to preview, through the guard.
  *
@@ -92,12 +117,10 @@ const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml']);
  * @returns The page's start, or why there is none. Never throws.
  */
 export function fetchPreviewPage(link: string | URL, overrides: Partial<ILinkPreviewFetchOptions> = {}): Promise<LinkPreviewFetchOutcome> {
-	// The read stops at a real end of the head: not a `</head>` written in a script, a comment or the title.
-	let page = '';
 	return fetchGuardedBody(link, { ...DEFAULT_LINK_PREVIEW_FETCH_OPTIONS, ...overrides }, {
 		accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
 		allows: (mediaType) => !mediaType || HTML_TYPES.has(mediaType),
-		stop: (piece) => headEnded((page += piece.toString('latin1')))
+		stop: stopAtHeadEnd()
 	});
 }
 

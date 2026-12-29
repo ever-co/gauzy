@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { IEmployee } from '@gauzy/contracts';
 import { In, Like } from 'typeorm';
 import { OrganizationDepartment } from './organization-department.entity';
 import { TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
+import { asEmployeeLinks } from './../employee/former-employees';
 import { RequestContext } from './../core/context';
 import { MultiORMEnum } from './../core/utils';
 import { TypeOrmOrganizationDepartmentRepository } from './repository/type-orm-organization-department.repository';
@@ -14,6 +17,24 @@ export class OrganizationDepartmentService extends TenantAwareCrudService<Organi
 		mikroOrmOrganizationDepartmentRepository: MikroOrmOrganizationDepartmentRepository
 	) {
 		super(typeOrmOrganizationDepartmentRepository, mikroOrmOrganizationDepartmentRepository);
+	}
+
+	/**
+	 * Saves the record with links to its members. The employees themselves are edited on their own routes, which ask
+	 * for their own permissions.
+	 *
+	 * @param entity The record, with its members as ids or as whole employees.
+	 * @returns The stored record.
+	 */
+	public override async create(entity: IPartialEntity<OrganizationDepartment>): Promise<OrganizationDepartment> {
+		const { members } = entity as { members?: IEmployee[] };
+		if (!Array.isArray(members)) {
+			return await super.create(entity);
+		}
+		return await super.create({
+			...entity,
+			members: asEmployeeLinks(members)
+		} as IPartialEntity<OrganizationDepartment>);
 	}
 
 	/**

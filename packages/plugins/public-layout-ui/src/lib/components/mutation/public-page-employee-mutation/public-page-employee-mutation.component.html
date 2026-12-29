@@ -309,6 +309,12 @@
 
 	<!-- ── Footer: actions on the right ───────────────────────────────────── -->
 	<nb-card-footer class="dialog-footer">
+		@if (currentPassword.isOpen) {
+			<ngx-current-password-form-field
+				[prompt]="currentPassword"
+				(confirmed)="updateEmployee()"
+			></ngx-current-password-form-field>
+		}
 		<button type="button" nbButton status="basic" size="small" (click)="close()">
 			{{ 'BUTTONS.CANCEL' | translate }}
 		</button>

@@ -19,7 +19,7 @@ import {
 	RolesEnum
 } from '@gauzy/contracts';
 import { parseToBoolean } from '@gauzy/utils';
-import { BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
+import { assertEntityReferenceNotForeign, BaseQueryDTO, TenantAwareCrudService } from '../core/crud';
 import { RequestContext } from '../core/context';
 import { parseFindOptionsRelations } from '../core/utils';
 import { EmployeeService } from '../employee/employee.service';
@@ -53,8 +53,14 @@ export class BroadcastService extends TenantAwareCrudService<Broadcast> {
 	 * @returns A promise that resolves to the created broadcast.
 	 * @throws {NotFoundException} If the employee (publisher) is not found.
 	 * @throws {BadRequestException} If an error occurs during the creation.
+	 * @throws {ForbiddenException} If the record it is published on belongs to another tenant.
 	 */
 	async create(input: IBroadcastCreateInput): Promise<IBroadcast> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmBroadcastRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 		try {
 			// Retrieve context-specific IDs
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;

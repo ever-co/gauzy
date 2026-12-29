@@ -37,9 +37,10 @@ import {
 	RequestApprovalTeam,
 	TimeOffRequest
 } from './../core/entities/internal';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { redactDatabaseError, toClientSafeError } from './../core/errors/database-error';
 import { isWithinOrganizationBoundary } from './../core/crud/organization-boundary';
+import { assertCurrentUserBelongsToSentOrganization } from './../user-organization/assert-organization-membership';
 import { assertSensitiveRelationsAllowed } from './../core/util/sensitive-relations.helper';
 import { MultiORMEnum, flatten, parseFindOptionsRelations } from './../core/utils';
 import { RequestApproval } from './request-approval.entity';
@@ -330,6 +331,14 @@ export async function mikroOrmActiveTeamMemberIds(
 		.filter((id): id is ID => !!id);
 }
 
+/** The table of the document a request is about, by the kind of request. A business trip has none. */
+const APPROVED_DOCUMENT_TABLES: Partial<Record<ApprovalPolicyTypesStringEnum, string>> = {
+	[ApprovalPolicyTypesStringEnum.TIME_OFF]: 'time_off_request',
+	[ApprovalPolicyTypesStringEnum.EQUIPMENT_SHARING]: 'equipment_sharing',
+	[ApprovalPolicyTypesStringEnum.PURCHASE_ORDER]: 'purchase_order',
+	[ApprovalPolicyTypesStringEnum.SALES_ORDER]: 'order'
+};
+
 @Injectable()
 export class RequestApprovalService extends TenantAwareCrudService<RequestApproval> {
 	constructor(
@@ -349,6 +358,18 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		readonly requestApprovalRouter?: CoreRequestApprovalRouter
 	) {
 		super(typeOrmRequestApprovalRepository, mikroOrmRequestApprovalRepository);
+	}
+
+	/**
+	 * Refuses an organization named by a request whose input no DTO validates. The register builds its own query, so
+	 * the CRUD base's organization scope never reaches it.
+	 *
+	 * @param organizationId The organization the request names; absent, the register is the caller's own organization's.
+	 * @throws BadRequestException when it is not a UUID.
+	 * @throws ForbiddenException when the caller does not belong to it.
+	 */
+	async assertOrganizationMember(organizationId: unknown): Promise<void> {
+		await assertCurrentUserBelongsToSentOrganization(this.typeOrmRepository.manager, organizationId);
 	}
 
 	async findAllRequestApprovals(
@@ -674,6 +695,7 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 	 *
 	 * @param entity - The input data to create a RequestApproval.
 	 * @returns The saved RequestApproval entity.
+	 * @throws ForbiddenException when the document belongs to another tenant.
 	 */
 	async createRequestApproval(entity: IRequestApprovalCreateInput): Promise<RequestApproval> {
 		// Get the current tenant ID and current user ID from the request context.
@@ -691,6 +713,11 @@ export class RequestApprovalService extends TenantAwareCrudService<RequestApprov
 		requestApproval.requestId =
 			typeof entity.requestId === 'string' && isUUID(entity.requestId) ? entity.requestId : undefined;
 		requestApproval.requestType = entity.requestType;
+		await assertEntityReferenceNotForeign(
+			this.typeOrmRequestApprovalRepository.manager,
+			{ entity: APPROVED_DOCUMENT_TABLES[entity.requestType], entityId: requestApproval.requestId },
+			tenantId
+		);
 		requestApproval.amount = entity.amount;
 		requestApproval.currency = entity.currency;
 		requestApproval.note = entity.note;

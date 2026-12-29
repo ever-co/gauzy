@@ -36,7 +36,9 @@ describe('PaymentService.sendReceipt — the receipt stays in the caller’s ten
 		sendPaymentReceipt = jest.fn().mockResolvedValue(undefined);
 		// The membership lookup: a `user_organization` row exists for the caller's own organization only.
 		const manager = { count: jest.fn(async (_entity, { where }) => (where.organizationId === MINE ? 1 : 0)) };
-		service = new PaymentService({ manager } as any, {} as any, { sendPaymentReceipt } as any);
+		// The stored payment, whose invoice is from the caller's own organization.
+		const findOne = jest.fn(async () => ({ ...payment, invoice: invoice({ id: MINE, name: 'Mine' }) }));
+		service = new PaymentService({ manager, findOne } as any, {} as any, { sendPaymentReceipt } as any);
 		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 		jest.spyOn(RequestContext, 'currentUserId').mockReturnValue('user-1');
 		// The caller's token names their own organization: under the organization boundary

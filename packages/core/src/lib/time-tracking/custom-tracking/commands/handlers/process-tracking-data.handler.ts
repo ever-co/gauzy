@@ -6,7 +6,7 @@ import { getStartEndIntervals } from '../../../time-slot/utils';
 import { decode, Data } from 'clarity-decode';
 import { RequestContext } from '../../../../core/context';
 import { MultiORM, MultiORMEnum, getORMType } from '../../../../core/utils';
-import { ICustomActivity, ITrackingSession, ITrackingPayload, ITimeSlot } from '@gauzy/contracts';
+import { ICustomActivity, ITrackingSession, ITrackingPayload, ITimeSlot, PermissionsEnum } from '@gauzy/contracts';
 import { TimeSlot } from '../../../time-slot/time-slot.entity';
 import { TimeSlotService } from '../../../time-slot/time-slot.service';
 import { CreateTimeSlotCommand } from '../../../time-slot/commands';
@@ -55,7 +55,9 @@ export class ProcessTrackingDataHandler implements ICommandHandler<ProcessTracki
 				throw new BadRequestException('Tenant and Organization contexts are required');
 			}
 
-			let employeeId = input.employeeId;
+			// As for a time slot, only CHANGE_SELECTED_EMPLOYEE tracks for the employee the request names
+			const mayTrackForOthers = RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE);
+			let employeeId = mayTrackForOthers ? input.employeeId : undefined;
 			if (!employeeId) {
 				const currentUser = RequestContext.currentUser();
 				if (currentUser?.employee?.id) {

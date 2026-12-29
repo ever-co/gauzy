@@ -1,4 +1,5 @@
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import { assertPlainReferencesNotForeign, BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
 import { Invoice } from './invoice.entity';
 import { FilterQuery } from '@mikro-orm/core';
 import { InvoiceItem } from '../core/entities/internal';
@@ -44,6 +45,7 @@ import { OrganizationService } from './../organization';
 import { TypeOrmInvoiceRepository } from './repository/type-orm-invoice.repository';
 import { MikroOrmInvoiceRepository } from './repository/mikro-orm-invoice.repository';
 import { FavoriteService } from '../core/decorators';
+import { INVOICE_ITEM_REFERENCES, INVOICE_REFERENCES } from './invoice.references';
 import {
 	assertFinalStatusKept,
 	holdFinalStatus,
@@ -259,6 +261,23 @@ export class InvoiceService extends TenantAwareCrudService<Invoice> {
 		private readonly organizationService: OrganizationService
 	) {
 		super(typeOrmInvoiceRepository, mikroOrmInvoiceRepository);
+	}
+
+	/**
+	 * Saves an invoice with the lines it states, as the base class does, holding the ids no relation declares to the
+	 * caller's tenant (see `invoice.references.ts`).
+	 *
+	 * @throws ForbiddenException when one of them belongs to another tenant; nothing is saved.
+	 */
+	public async create(entity: IPartialEntity<Invoice>): Promise<Invoice> {
+		const { manager } = this.typeOrmRepository;
+		const { invoiceItems } = entity as Partial<Invoice>;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, entity, INVOICE_REFERENCES, tenantId);
+		await assertPlainReferencesNotForeign(manager, invoiceItems ?? [], INVOICE_ITEM_REFERENCES, tenantId);
+
+		return await super.create(entity);
 	}
 
 	/**

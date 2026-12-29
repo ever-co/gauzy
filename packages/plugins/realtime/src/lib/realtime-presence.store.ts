@@ -1,8 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, Equal, In, IsNull, LessThan, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, Equal, In, IsNull, LessThan, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { ID, RealtimePresenceStatus } from '@gauzy/contracts';
 import { Employee } from '@gauzy/core';
-import { REALTIME_PRESENCE_COALESCE_MS, REALTIME_PRESENCE_TTL_MS } from './realtime.constants';
+import {
+	REALTIME_PRESENCE_COALESCE_MS,
+	REALTIME_PRESENCE_MAX_CONNECTIONS,
+	REALTIME_PRESENCE_TTL_MS
+} from './realtime.constants';
 import { RealtimePresence, REALTIME_PUBLISHED_PRESENCE_KEY, REALTIME_SHARED_CONNECTION_KEY } from './realtime.entities';
 
 /** How present each status is: the merged presence of an employee is the most present of their connections. */
@@ -121,7 +125,7 @@ export class RealtimePresenceStore {
 				const existing = await connections.findOne({ select: { id: true }, where: own });
 				if (existing) {
 					await connections.update({ id: existing.id }, { status: report.status, expiresAt: expiresAt as never, userId: report.userId });
-				} else {
+				} else if (await this.hasRoom(connections, report)) {
 					await connections.save(
 						connections.create({
 							...own,
@@ -140,6 +144,18 @@ export class RealtimePresenceStore {
 			);
 			return outcome;
 		});
+	}
+
+	/** Whether the employee may have one more connection: a client names its own, and could name any number of them. */
+	private async hasRoom(connections: Repository<RealtimePresence>, report: IPresenceReport): Promise<boolean> {
+		const live = await connections.count({
+			where: {
+				tenantId: report.tenantId,
+				employeeId: report.employeeId,
+				connectionId: Not(REALTIME_PUBLISHED_PRESENCE_KEY)
+			}
+		});
+		return live < REALTIME_PRESENCE_MAX_CONNECTIONS;
 	}
 
 	/**

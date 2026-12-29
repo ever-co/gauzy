@@ -1,10 +1,11 @@
+import { wrap } from '@mikro-orm/core';
 import { IOrganization, IOrganizationContact, IPagination } from '@gauzy/contracts';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FindOptionsSelect, FindOptionsWhere } from 'typeorm';
+import { withoutUnloadedReferences } from '../../core/crud/mikro-orm-serialize.helper';
 import { MultiORM, MultiORMEnum, getORMType, parseFindOptionsRelations } from '../../core/utils';
 import { PUBLIC_ORGANIZATION_HTML_FIELDS, sanitizePublicRichTextFields } from '../public-html-sanitizer';
 import { Organization, OrganizationContact, OrganizationProject } from './../../core/entities/internal';
-import { ORGANIZATION_CONTACT_CRM_FIELDS } from '../../shared/crm-fields';
 
 /**
  * Display-safe field allowlist for the public organization profile.
@@ -42,6 +43,27 @@ const PUBLIC_ORGANIZATION_SELECT: FindOptionsSelect<Organization> = {
 
 /** Same allowlist as a flat field list for the MikroORM `fields` option. */
 const PUBLIC_ORGANIZATION_FIELDS: string[] = Object.keys(PUBLIC_ORGANIZATION_SELECT);
+
+/** What the public page shows of a client. The address, phone number and budget of a client are not public. */
+const PUBLIC_CLIENT_SELECT: FindOptionsSelect<OrganizationContact> = {
+	id: true,
+	name: true,
+	imageUrl: true
+};
+
+/** Same allowlist as a flat field list for the MikroORM `fields` option. */
+const PUBLIC_CLIENT_FIELDS: string[] = Object.keys(PUBLIC_CLIENT_SELECT);
+
+/**
+ * The plain values of a row MikroORM loaded. The row itself is bound to its entity manager, and the serializer of
+ * the public answers would follow that link in circles.
+ *
+ * @param row - The loaded row.
+ * @returns Its loaded columns and relations.
+ */
+function toPlainRow<T extends object>(row: T): T {
+	return withoutUnloadedReferences(row, wrap(row).toJSON()) as T;
+}
 
 /**
  * Applies the organization's `show_*` visibility flags server-side. `minimumProjectSize` is removed
@@ -107,8 +129,8 @@ export class PublicOrganizationService {
 		try {
 			let organization: IOrganization;
 			switch (ormType) {
-				case MultiORMEnum.MikroORM:
-					organization = await this.mikroOrmOrganizationRepository.findOneOrFail(where as any, {
+				case MultiORMEnum.MikroORM: {
+					const row = await this.mikroOrmOrganizationRepository.findOneOrFail(where as any, {
 						populate: relations as any,
 						// Restrict the response to display-safe fields only (GHSA-49ff-8859-537j).
 						// Requested relations are included so they still load in full.
@@ -117,7 +139,9 @@ export class PublicOrganizationService {
 							...(Array.isArray(relations) ? relations : [])
 						] as any
 					});
+					organization = toPlainRow(row);
 					break;
+				}
 				case MultiORMEnum.TypeORM:
 				default:
                     organization = await this.typeOrmOrganizationRepository.findOneOrFail({
@@ -151,21 +175,20 @@ export class PublicOrganizationService {
 		try {
 			switch (ormType) {
 				case MultiORMEnum.MikroORM: {
-					const [items = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
+					const [rows = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
 						options as any,
-						{ exclude: [...ORGANIZATION_CONTACT_CRM_FIELDS] as any }
+						{ fields: PUBLIC_CLIENT_FIELDS as any }
 					);
+					const items = rows.map((row) => toPlainRow(row));
 					return { items, total };
 				}
 				case MultiORMEnum.TypeORM:
 				default: {
 					const [items = [], total = 0] =
-						await this.typeOrmOrganizationContactRepository.findAndCountBy(options);
-					for (const item of items) {
-						for (const field of ORGANIZATION_CONTACT_CRM_FIELDS) {
-							delete item[field];
-						}
-					}
+						await this.typeOrmOrganizationContactRepository.findAndCount({
+							where: options,
+							select: PUBLIC_CLIENT_SELECT
+						});
 					return { items, total };
 				}
 			}

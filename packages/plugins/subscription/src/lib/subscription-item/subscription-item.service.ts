@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { Money, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, RequestContext } from '@gauzy/core';
 import {
 	ISubscriptionCatalogPort,
 	ISubscriptionItemInput,
@@ -11,6 +11,7 @@ import {
 } from '../subscription.types';
 import { normalizeDecimal, recurringAmount } from '../subscription.cycle';
 import { normalizeQuantity, toQuantityUnits } from '../subscription.quantity';
+import { SUBSCRIPTION_ITEM_REFERENCES } from '../subscription.references';
 import { currentScope } from '../subscription.scope';
 import { movedReadOnlyMembers, notWritable, writableOnly } from '../subscription.writable';
 import { SubscriptionItem } from './subscription-item.entity';
@@ -233,6 +234,7 @@ export class SubscriptionItemService extends SubscriptionCrudService<Subscriptio
 	 * @param defaultVariantId The variant to use when the caller named no lines at all.
 	 * @returns The resolved lines, in position order.
 	 * @throws BadRequestException when the set is empty, names no variant, or names one variant twice.
+	 * @throws ForbiddenException when a line delivers a variant of another tenant.
 	 */
 	public async prepareItems(
 		items: ISubscriptionItemInput[],
@@ -249,6 +251,14 @@ export class SubscriptionItemService extends SubscriptionCrudService<Subscriptio
 				'SUBSCRIPTION_ITEMS_REQUIRED: a subscription must name at least one recurring line, or a plan whose catalogue target resolves to a variant.'
 			);
 		}
+
+		// Read on the TypeORM manager, which maps the variants under either ORM.
+		await assertPlainReferencesNotForeign(
+			this.typeOrmSubscriptionItemRepository.manager,
+			requested,
+			SUBSCRIPTION_ITEM_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 
 		const prepared: Array<{
 			variantId: ID;

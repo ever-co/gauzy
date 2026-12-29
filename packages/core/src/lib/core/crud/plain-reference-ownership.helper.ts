@@ -112,3 +112,46 @@ export async function assertPlainReferencesNotForeign(
 		}
 	}
 }
+
+/** The record a row points at by its type and its id, as a comment, a favorite or a mention does. */
+export interface IEntityReference {
+	/** The record type, as the class name of its entity (`BaseEntityEnum`). */
+	entity?: unknown;
+	entityId?: unknown;
+}
+
+/**
+ * {@link assertPlainReferencesNotForeign} for an id whose table is named by a column of the same row. A record type
+ * that names no entity of the installation is not checked: there is no table to read.
+ *
+ * @param manager The TypeORM manager of the installation; the lookup only reads.
+ * @param stated The pair as the caller states it.
+ * @param tenantId The caller's tenant.
+ * @param readStored Reads the pair the row holds, for a change that states only one half of it.
+ * @throws BadRequestException when the id is not an id at all.
+ * @throws ForbiddenException when the record belongs to another tenant.
+ */
+export async function assertEntityReferenceNotForeign(
+	manager: EntityManager,
+	stated: IEntityReference | null | undefined,
+	tenantId: ID | null | undefined,
+	readStored?: () => Promise<IEntityReference | null | undefined>
+): Promise<void> {
+	const statesType = stated?.entity !== undefined;
+	const statesId = stated?.entityId !== undefined;
+
+	if (!tenantId || (!statesType && !statesId)) {
+		return;
+	}
+
+	const statesBoth = statesType && statesId;
+	const stored = statesBoth ? null : await readStored?.();
+	const entity = statesType ? stated.entity : stored?.entity;
+	const entityId = statesId ? stated.entityId : stored?.entityId;
+
+	if (typeof entity !== 'string') {
+		return;
+	}
+
+	await assertPlainReferencesNotForeign(manager, { entityId }, { entityId: entity }, tenantId);
+}
