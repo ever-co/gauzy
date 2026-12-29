@@ -90,7 +90,8 @@ describe('ResourceLinkService — only the author or a tenant administrator chan
 			repository as any,
 			{} as any,
 			employees as any,
-			{ logActivity: jest.fn() } as any
+			{ logActivity: jest.fn() } as any,
+			{} as any
 		);
 
 		// `update` writes through `create()` (save keeps the relations), so the spy for it is `create`.
