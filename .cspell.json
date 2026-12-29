@@ -148,6 +148,8 @@
 		"hideable",
 		"idempotency",
 		"maxmemory",
+		"xmark",
+		"unstocked",
 		"msgbox",
 		"nocookie",
 		"nocheck",
