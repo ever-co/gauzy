@@ -72,7 +72,9 @@
       T6 and T7 also run on PostgreSQL and MySQL when `GAUZY_MIGRATION_TEST_POSTGRES_URL` or
       `GAUZY_MIGRATION_TEST_MYSQL_URL` names an empty database. `parentKey`, `codeKey`, `path` and `depth` are written by
       the account service of T15; a tenant import gives the accounts new ids and leaves `parentId` empty in one it reads
-      before its parent, so T15 also writes the tree again after one. SQLite and MySQL can refuse to delete an
+      before its parent, so T15 also writes the tree again after one. The same import empties `mergedIntoId` and
+      `sourceAccountId` of an account, and `parentId` of a category, when the row they name comes later, so T15 fills
+      those in again too. SQLite and MySQL can refuse to delete an
       organization that still has accounts, so T15 removes its chart first. Before T15 writes accounts, the shared tenant
       archive (`packages/core/src/lib/export-import`) has to carry JSON columns, which it now writes as
       `[object Object]`, and a clean import has to delete the rows that name a row before that row, or an archive of the
