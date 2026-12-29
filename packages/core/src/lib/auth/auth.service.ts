@@ -3677,6 +3677,7 @@ export class AuthService extends SocialAuthService {
 			// Find all users with the same email across different tenants using Multi-ORM pattern.
 			// Another account that shares the address is reached only by a caller who has proved they hold
 			// it (see sharesProvenAddress): until then, the caller's own account is the only workspace.
+			const sharesAddress = this.sharesProvenAddress(currentUser);
 			let users: User[];
 
 			const options = {
@@ -3685,7 +3686,7 @@ export class AuthService extends SocialAuthService {
 					isActive: true,
 					isArchived: false,
 					tenantId: Not(IsNull()),
-					...(this.sharesProvenAddress(currentUser) ? {} : { id: currentUser.id })
+					...(sharesAddress ? {} : { id: currentUser.id })
 				},
 				relations: { tenant: true },
 				order: { createdAt: 'DESC' as const }
@@ -3717,8 +3718,14 @@ export class AuthService extends SocialAuthService {
 				code: '', // Empty code - not needed for authenticated workspace retrieval
 				email,
 				includeTeams,
-				holdsAddress: this.sharesProvenAddress(currentUser)
+				holdsAddress: sharesAddress
 			});
+
+			// The apps cannot tell it from the user: an invited account counts as verified in its own workspace
+			if (!sharesAddress) {
+				response.awaitsAddressConfirmation = true;
+				response.canSendConfirmationLink = await this.emailConfirmationService.isEmailVerificationEnabled();
+			}
 
 			return response;
 		} catch (error) {

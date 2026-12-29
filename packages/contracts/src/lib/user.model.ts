@@ -287,6 +287,10 @@ export interface IUserSigninWorkspaceResponse {
 	defaultOrganizationId?: ID;
 	lastTeamId?: ID;
 	lastOrganizationId?: ID;
+	/** `GET /auth/workspaces` only: the caller's own workspace is all it lists until they confirm their address. */
+	awaitsAddressConfirmation?: boolean;
+	/** Set with `awaitsAddressConfirmation`: whether `POST /auth/email/verify/resend-link` sends them the link. */
+	canSendConfirmationLink?: boolean;
 }
 
 export interface IAuthResponse {
