@@ -143,10 +143,12 @@ describe('PublicOrganizationService under MikroORM', () => {
 		expect(sent).not.toHaveProperty('minimumProjectSize');
 	});
 
-	it('answers clients the serializer of the public answers can walk', async () => {
-		const { items, total } = await buildService().findPublicClientsByOrganization({ organizationId: 'org1' } as any);
+	it('answers a client by id, name and picture, never by address, phone or budget', async () => {
+		const { items, total } = await buildService().findPublicClientsByOrganization({
+			organizationId: 'org1'
+		} as any);
 
 		expect(total).toBe(1);
-		expect(instanceToPlain(items)).toEqual([expect.objectContaining({ id: 'c1', name: 'Mila' })]);
+		expect(instanceToPlain(items)).toEqual([{ id: 'c1', name: 'Mila', imageUrl: 'https://example.com/m.png' }]);
 	});
 });

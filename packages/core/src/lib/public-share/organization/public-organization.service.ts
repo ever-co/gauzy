@@ -44,6 +44,16 @@ const PUBLIC_ORGANIZATION_SELECT: FindOptionsSelect<Organization> = {
 /** Same allowlist as a flat field list for the MikroORM `fields` option. */
 const PUBLIC_ORGANIZATION_FIELDS: string[] = Object.keys(PUBLIC_ORGANIZATION_SELECT);
 
+/** What the public page shows of a client. The address, phone number and budget of a client are not public. */
+const PUBLIC_CLIENT_SELECT: FindOptionsSelect<OrganizationContact> = {
+	id: true,
+	name: true,
+	imageUrl: true
+};
+
+/** Same allowlist as a flat field list for the MikroORM `fields` option. */
+const PUBLIC_CLIENT_FIELDS: string[] = Object.keys(PUBLIC_CLIENT_SELECT);
+
 /**
  * The plain values of a row MikroORM loaded. The row itself is bound to its entity manager, and the serializer of
  * the public answers would follow that link in circles.
@@ -163,7 +173,8 @@ export class PublicOrganizationService {
 			switch (ormType) {
 				case MultiORMEnum.MikroORM: {
 					const [rows = [], total = 0] = await this.mikroOrmOrganizationContactRepository.findAndCount(
-						options as any
+						options as any,
+						{ fields: PUBLIC_CLIENT_FIELDS as any }
 					);
 					const items = rows.map((row) => toPlainRow(row));
 					return { items, total };
@@ -171,7 +182,10 @@ export class PublicOrganizationService {
 				case MultiORMEnum.TypeORM:
 				default: {
 					const [items = [], total = 0] =
-						await this.typeOrmOrganizationContactRepository.findAndCountBy(options);
+						await this.typeOrmOrganizationContactRepository.findAndCount({
+							where: options,
+							select: PUBLIC_CLIENT_SELECT
+						});
 					return { items, total };
 				}
 			}
