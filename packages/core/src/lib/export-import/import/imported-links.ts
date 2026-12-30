@@ -24,7 +24,7 @@ interface IOpenLink {
 	rowId: ID;
 	column: ColumnMetadata;
 	sourceId: string;
-	/** What the column holds until then: nothing, or a placeholder where it takes no empty value. */
+	/** What the column holds until then: nothing, or where it takes no empty value a placeholder or its present link. */
 	placeholder: string | null;
 	/** Whether the import goes on when the database refuses the link, as it does for a row of a plugin. */
 	mayBeRefused: boolean;
@@ -53,6 +53,8 @@ export type TakeBackRow = (repository: Repository<ObjectLiteral>, where: { id: I
 export class ImportedLinks {
 	private readonly openLinks = new Map<string, IOpenLink[]>();
 	private readonly placeholders = new Set<unknown>();
+	/** The links of rows an earlier import wrote, which they keep until the new ones can be completed. */
+	private readonly presentLinks = new Set<unknown>();
 	private readonly importedTables = new Set<string>();
 
 	/**
@@ -93,13 +95,19 @@ export class ImportedLinks {
 	/**
 	 * Maps the ids a row holds in plain columns. One that belongs to a row further down is left empty until
 	 * {@link complete}, or gets a placeholder where the column takes no empty value: the id of the archive can belong to
-	 * a row of another tenant on this server. One the archive does not hold stays as it is.
+	 * a row of another tenant on this server. A row that was imported before keeps the link it has instead. An id the
+	 * archive does not hold stays as it is.
 	 *
 	 * @param item - The table being imported.
 	 * @param row - The mapped row, changed in place.
+	 * @param rowSourceId - The id the archive gives the row.
 	 * @returns Whether the row can be written: not when it needs a row of the archive that was left out.
 	 */
-	async mapPlainColumns(item: IRepositoryModel, row: Record<string, unknown>): Promise<boolean> {
+	async mapPlainColumns(
+		item: IRepositoryModel,
+		row: Record<string, unknown>,
+		rowSourceId?: string
+	): Promise<boolean> {
 		for (const column of this.plainColumns(item)) {
 			const sourceId = row[column.propertyName];
 			if (!this.isId(sourceId)) {
@@ -114,7 +122,8 @@ export class ImportedLinks {
 			} else if (table && this.importedTables.has(table)) {
 				return false;
 			} else if (table) {
-				row[column.propertyName] = this.placeholder();
+				const presentLink = await this.presentLink(item, rowSourceId, column);
+				row[column.propertyName] = presentLink ?? this.placeholder();
 			}
 		}
 		return true;
@@ -143,7 +152,7 @@ export class ImportedLinks {
 			}
 			const table = this.tableOfRow.get(sourceId);
 			const written = row[column.propertyName] ?? null;
-			const isOpen = written === null || this.placeholders.has(written);
+			const isOpen = written === null || this.placeholders.has(written) || this.presentLinks.has(written);
 			if (!table || !isOpen || exceptTables.includes(table)) {
 				continue;
 			}
@@ -181,7 +190,7 @@ export class ImportedLinks {
 			if (importedId) {
 				refused.push({ table: link.repository.metadata.tableName, rowId: link.rowId });
 			}
-			if (link.placeholder) {
+			if (this.placeholders.has(link.placeholder)) {
 				await this.takeBack(link.repository, this.gapOf(link));
 			}
 		}
@@ -225,6 +234,28 @@ export class ImportedLinks {
 			const isMappedElsewhere = !!column.relationMetadata || mappedElsewhere.has(column.propertyName);
 			return isNamedLikeALink && !column.isPrimary && !isMappedElsewhere;
 		});
+	}
+
+	/** The link a row holds that an earlier import wrote, or `undefined` for a new row. */
+	private async presentLink(
+		{ repository }: IRepositoryModel,
+		rowSourceId: string | undefined,
+		{ propertyName }: ColumnMetadata
+	): Promise<unknown> {
+		const rowId = rowSourceId && (await this.importedIdOf(rowSourceId, repository.metadata.tableName));
+		if (!rowId) {
+			return undefined;
+		}
+		const row = await repository.findOne({
+			where: { id: rowId },
+			select: { id: true, [propertyName]: true },
+			loadEagerRelations: false
+		});
+		const link = row?.[propertyName] ?? undefined;
+		if (link) {
+			this.presentLinks.add(link);
+		}
+		return link;
 	}
 
 	private placeholder(): string {

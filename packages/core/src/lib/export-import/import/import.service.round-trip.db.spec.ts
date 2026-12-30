@@ -382,6 +382,40 @@ describe('ImportService: an archive the export wrote', () => {
 		expect(await dataSource.getRepository(WebhookCallFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
 	});
 
+	describe('when a row that was imported before names another row now', () => {
+		const importCallOf = async (webhookId: string, tokenHash: string): Promise<void> => {
+			await writeFile(join(folder, 'webhook.csv'), `id,tenantId,tokenHash\n${webhookId},${TENANT},${tokenHash}`);
+			await writeFile(
+				join(folder, 'webhook_call.csv'),
+				`id,tenantId,webhookId\n${PICTURE},${TENANT},${webhookId}`
+			);
+			// The call comes before its webhook.
+			await importIntoNextTenant([...items()].reverse());
+		};
+
+		const calls = () => dataSource.getRepository(WebhookCallFixture).findBy({ tenantId: NEXT_TENANT });
+
+		beforeEach(async () => await importCallOf(FIRST, 'a-digest'));
+
+		it('keeps the row with its link when the other row is left out', async () => {
+			const before = await calls();
+
+			await importCallOf(SECOND, '');
+
+			expect(before).toHaveLength(1);
+			expect(before[0].webhookId).toBe(imported.get(FIRST).destinationId);
+			expect(await calls()).toEqual(before);
+		});
+
+		it('links it to the other row once that one is imported', async () => {
+			await importCallOf(SECOND, 'another-digest');
+
+			const [call, ...more] = await calls();
+			expect(more).toEqual([]);
+			expect(call.webhookId).toBe(imported.get(SECOND).destinationId);
+		});
+	});
+
 	describe('when the database refuses a row', () => {
 		beforeEach(async () => {
 			await message(FIRST, 'a message');

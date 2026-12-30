@@ -512,7 +512,7 @@ export class ImportService {
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity, holdsStructuredCells);
 				await this.mapNamedRelations(item, mapped);
-				const hasItsRows = (await links?.mapPlainColumns(item, mapped)) ?? true;
+				const hasItsRows = (await links?.mapPlainColumns(item, mapped, source.id)) ?? true;
 				if (!hasItsRows) {
 					this.logger.warn(`Skipped ${masterTable} ${source.id}: the row it belongs to was not imported.`);
 					return resolve(true);
