@@ -27,6 +27,9 @@ toggle.
   followed thread create a MESSAGE notification. Reading a conversation marks
   them read, except a reply that lives in a thread only: reading that thread
   marks it read.
+  A MESSAGE notification quotes the message. Only its receiver reads the quote:
+  a holder of `CHANGE_SELECTED_EMPLOYEE` reads that it was sent, by whom and
+  when.
 - **Real time**: every write appends content-free, addressed facts to the event
   outbox (`chat_message.created`, `chat_message.updated`,
   `chat_message.deleted`, `chat_conversation.changed`,
