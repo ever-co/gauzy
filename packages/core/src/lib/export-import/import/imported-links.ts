@@ -1,0 +1,192 @@
+import * as csv from 'csv-parser';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { FindOptionsWhere, IsNull, ObjectLiteral, Repository } from 'typeorm';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { v4 as uuidv4 } from 'uuid';
+import { ID } from '@gauzy/contracts';
+import { IRepositoryModel } from '../repositories/repositories.service';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The columns every table maps by itself: the importing tenant's, or the user who wrote the row. */
+const BASE_COLUMNS: readonly string[] = Object.freeze([
+	'tenantId',
+	'organizationId',
+	'createdByUserId',
+	'updatedByUserId',
+	'deletedByUserId'
+]);
+
+/** A link of a written row to a row the archive holds further down. */
+interface IOpenLink {
+	repository: Repository<ObjectLiteral>;
+	rowId: ID;
+	column: ColumnMetadata;
+	sourceId: string;
+	/** What the column holds until then: nothing, or a placeholder where it takes no empty value. */
+	placeholder: string | null;
+}
+
+/** The id a row of the archive got in the importing tenant, or `undefined` while it is not imported. */
+export type ImportedIdLookup = (sourceId: string, table?: string) => Promise<ID | undefined>;
+
+/**
+ * The links between the rows of one archive.
+ *
+ * An imported row gets an id of its own, so every id it holds has to follow. The relations an entity declares are
+ * mapped by the graph. Many entities of the plugins hold an id in a plain column instead (`inbox_item_recipient`
+ * names its inbox item that way), and any link can name a row that is imported later (a reply comes before its
+ * message). This class maps the first and completes the second.
+ */
+export class ImportedLinks {
+	private readonly openLinks = new Map<string, IOpenLink[]>();
+	private readonly placeholders = new Set<unknown>();
+	private readonly importedTables = new Set<string>();
+
+	/**
+	 * @param tableOfRow - The table of each row in the archive, by the row's id.
+	 * @param importedIdOf - Finds the new id of a row that is already imported.
+	 */
+	constructor(
+		private readonly tableOfRow: ReadonlyMap<string, string>,
+		private readonly importedIdOf: ImportedIdLookup
+	) {}
+
+	/**
+	 * Reads which table each row of an extracted archive belongs to.
+	 *
+	 * @param extractPath - The folder of the extracted archive.
+	 * @param tables - The tables the import knows.
+	 */
+	static async tablesOfRows(extractPath: string, tables: readonly string[]): Promise<Map<string, string>> {
+		const tableOfRow = new Map<string, string>();
+		for (const table of tables) {
+			const file = path.join(extractPath, `${table}.csv`);
+			if (!fs.existsSync(file)) {
+				continue;
+			}
+			for await (const row of fs.createReadStream(file, 'utf8').pipe(csv())) {
+				if (UUID.test(row.id)) {
+					tableOfRow.set(row.id, table);
+				}
+			}
+		}
+		return tableOfRow;
+	}
+
+	/**
+	 * Maps the ids a row holds in plain columns. One that belongs to a row further down is left empty until
+	 * {@link complete}, or gets a placeholder where the column takes no empty value: the id of the archive can belong to
+	 * a row of another tenant on this server. One the archive does not hold stays as it is.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The mapped row, changed in place.
+	 * @returns Whether the row can be written: not when it needs a row of the archive that was left out.
+	 */
+	async mapPlainColumns(item: IRepositoryModel, row: Record<string, unknown>): Promise<boolean> {
+		for (const column of this.plainColumns(item)) {
+			const sourceId = row[column.propertyName];
+			if (!this.isId(sourceId)) {
+				continue;
+			}
+			const importedId = await this.importedIdOf(sourceId);
+			const table = this.tableOfRow.get(sourceId);
+			if (importedId) {
+				row[column.propertyName] = importedId;
+			} else if (table && column.isNullable) {
+				row[column.propertyName] = null;
+			} else if (table && this.importedTables.has(table)) {
+				return false;
+			} else if (table) {
+				row[column.propertyName] = this.placeholder();
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Remembers the links of a written row whose other end is not imported yet.
+	 *
+	 * @param item - The table being imported.
+	 * @param rowId - The id the row got.
+	 * @param source - The row as the archive states it.
+	 * @param row - The row as it was written.
+	 * @param exceptTables - The tables a link is never completed to.
+	 */
+	remember(
+		item: IRepositoryModel,
+		rowId: ID,
+		source: Record<string, unknown>,
+		row: Record<string, unknown>,
+		exceptTables: readonly string[] = []
+	): void {
+		for (const column of this.linkColumns(item)) {
+			const sourceId = source[column.propertyName];
+			if (!this.isId(sourceId)) {
+				continue;
+			}
+			const table = this.tableOfRow.get(sourceId);
+			const written = row[column.propertyName] ?? null;
+			const isOpen = written === null || this.placeholders.has(written);
+			if (!table || !isOpen || exceptTables.includes(table)) {
+				continue;
+			}
+			const links = this.openLinks.get(table) ?? [];
+			links.push({ repository: item.repository, rowId, column, sourceId, placeholder: written as string | null });
+			this.openLinks.set(table, links);
+		}
+	}
+
+	/**
+	 * Completes the links that waited for a table. A link to a row that was not imported stays empty.
+	 *
+	 * @param table - The table whose rows are imported now.
+	 */
+	async complete(table: string): Promise<void> {
+		const links = this.openLinks.get(table) ?? [];
+		this.openLinks.delete(table);
+		this.importedTables.add(table);
+		for (const { repository, rowId, column, sourceId, placeholder } of links) {
+			const importedId = await this.importedIdOf(sourceId, table);
+			if (!importedId) {
+				continue;
+			}
+			const { propertyName } = column;
+			// Only the gap this import left: a row the tenant already had keeps the link it has.
+			const where = { id: rowId, [propertyName]: placeholder ?? IsNull() } as FindOptionsWhere<ObjectLiteral>;
+			await repository.update(where, { [propertyName]: importedId });
+		}
+	}
+
+	/** Every column that links a row to another one: those of a relation (`equipment.image` too) and the plain ones. */
+	private linkColumns(item: IRepositoryModel): ColumnMetadata[] {
+		const { repository, foreignKeys = [] } = item;
+		const graphColumns = new Set(foreignKeys.map(({ column }) => column));
+		const relationColumns = repository.metadata.columns.filter((column) => {
+			const isRelation = !!column.relationMetadata || graphColumns.has(column.propertyName);
+			return isRelation && !column.isPrimary && !BASE_COLUMNS.includes(column.propertyName);
+		});
+		return [...relationColumns, ...this.plainColumns(item)];
+	}
+
+	/** The columns that hold the id of another row without a relation that says so. */
+	private plainColumns({ repository, foreignKeys = [] }: IRepositoryModel): ColumnMetadata[] {
+		const mappedElsewhere = new Set([...BASE_COLUMNS, ...foreignKeys.map(({ column }) => column)]);
+		return repository.metadata.columns.filter((column) => {
+			const isNamedLikeALink = column.propertyName.endsWith('Id');
+			const isMappedElsewhere = !!column.relationMetadata || mappedElsewhere.has(column.propertyName);
+			return isNamedLikeALink && !column.isPrimary && !isMappedElsewhere;
+		});
+	}
+
+	private placeholder(): string {
+		const id = uuidv4();
+		this.placeholders.add(id);
+		return id;
+	}
+
+	private isId(value: unknown): value is string {
+		return typeof value === 'string' && UUID.test(value);
+	}
+}

@@ -10,7 +10,8 @@ jest.mock('../../core/context', () => ({
 	RequestContext: {
 		currentTenantId: () => mockTenant,
 		currentUserId: () => 'd0000000-0000-4000-8000-00000000000d',
-		hasRole: () => false
+		hasRole: () => true,
+		hasPermission: () => true
 	}
 }));
 jest.mock('../../core/utils', () => ({ convertToDatetime: (value: unknown) => value }));
@@ -40,6 +41,7 @@ const NEXT_TENANT = 'b0000000-0000-4000-8000-00000000000b';
 const FIRST = 'c0000000-0000-4000-8000-0000000000c1';
 const SECOND = 'c0000000-0000-4000-8000-0000000000c2';
 const PICTURE = 'c0000000-0000-4000-8000-0000000000c3';
+const ELSEWHERE = 'c0000000-0000-4000-8000-0000000000c4';
 
 @Entity('picture')
 class PictureFixture {
@@ -50,7 +52,7 @@ class PictureFixture {
 	tenantId: string;
 }
 
-/** A plugin table that holds structured values, binary content and a link without a column. */
+/** A plugin table that holds ids in plain columns, structured values, binary content and a link without a column. */
 @Entity('message')
 class MessageFixture {
 	@PrimaryGeneratedColumn('uuid')
@@ -61,6 +63,9 @@ class MessageFixture {
 
 	@Column()
 	body: string;
+
+	@Column({ nullable: true })
+	replyToId: string;
 
 	@Column({ type: 'simple-json' })
 	readers: string[];
@@ -76,7 +81,44 @@ class MessageFixture {
 	picture: PictureFixture;
 }
 
-const ENTITIES = [MessageFixture, PictureFixture];
+@Entity('recipient')
+class RecipientFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column({ unique: true })
+	messageId: string;
+}
+
+@Entity('role')
+class RoleFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column()
+	name: string;
+}
+
+@Entity('member')
+class MemberFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@ManyToOne(() => RoleFixture, { nullable: true })
+	@JoinColumn()
+	role: RoleFixture;
+}
+
+const ENTITIES = [RecipientFixture, MessageFixture, PictureFixture, MemberFixture];
 
 /** What one tenant exports, another one imports: the rows go through the real files and the real writes. */
 describe('ImportService: an archive the export wrote', () => {
@@ -89,7 +131,7 @@ describe('ImportService: an archive the export wrote', () => {
 		dataSource = new DataSource({
 			type: 'better-sqlite3',
 			database: ':memory:',
-			entities: ENTITIES,
+			entities: [...ENTITIES, RoleFixture],
 			synchronize: true,
 			logging: false
 		});
@@ -114,10 +156,12 @@ describe('ImportService: an archive the export wrote', () => {
 			excludeGlobalDefaults: true
 		}));
 
+	const roleItem = () => ({ ...items()[0], repository: dataSource.getRepository(RoleFixture) });
+
 	async function exportTenant(): Promise<void> {
 		mockTenant = TENANT;
 		const service = new ExportService({} as any);
-		for (const item of items()) {
+		for (const item of [...items(), roleItem()]) {
 			await service.getAsCsv({ csvDir: folder } as any, item, { tenantId: TENANT });
 		}
 	}
@@ -142,7 +186,7 @@ describe('ImportService: an archive the export wrote', () => {
 		};
 		const service = new ImportService(commandBus, {
 			baseEntityRelationFields: [],
-			buildRepositoriesRelationsGraph: async () => items()
+			buildRepositoriesRelationsGraph: async () => [...items(), roleItem()]
 		} as any);
 		await service.parse(folder);
 	}
@@ -165,6 +209,48 @@ describe('ImportService: an archive the export wrote', () => {
 		await exportTenant();
 
 		expect(await readFile(join(folder, 'message.csv'), 'utf8')).toContain(PICTURE);
+	});
+
+	it('links the imported rows to each other, whatever order they come in', async () => {
+		await dataSource.getRepository(PictureFixture).insert({ id: PICTURE, tenantId: TENANT });
+		await message(FIRST, 'an answer', { replyToId: SECOND, picture: { id: PICTURE } });
+		await message(SECOND, 'the question');
+		await dataSource.getRepository(RecipientFixture).insert({ tenantId: TENANT, messageId: SECOND });
+
+		await exportTenant();
+		await importIntoNextTenant();
+
+		const [answer, question] = await messagesOf(NEXT_TENANT);
+		const [picture] = await dataSource.getRepository(PictureFixture).findBy({ tenantId: NEXT_TENANT });
+		const [recipient] = await dataSource.getRepository(RecipientFixture).findBy({ tenantId: NEXT_TENANT });
+		expect(answer.replyToId).toBe(question.id);
+		expect(answer.picture.id).toBe(picture.id);
+		expect(recipient.messageId).toBe(question.id);
+		expect([SECOND, PICTURE]).not.toEqual(expect.arrayContaining([question.id]));
+	});
+
+	it('never adds a role to a row afterwards, because a role is judged with the row that holds it', async () => {
+		const role = await dataSource.getRepository(RoleFixture).save({ tenantId: TENANT, name: 'EDITOR' });
+		await dataSource.getRepository(MemberFixture).save({ tenantId: TENANT, role });
+
+		await exportTenant();
+		await importIntoNextTenant();
+
+		const members = await dataSource
+			.getRepository(MemberFixture)
+			.find({ where: { tenantId: NEXT_TENANT }, relations: { role: true } });
+		expect(await dataSource.getRepository(RoleFixture).countBy({ tenantId: NEXT_TENANT })).toBe(1);
+		expect(members).toEqual([expect.objectContaining({ role: null })]);
+	});
+
+	it('keeps an id the archive does not hold', async () => {
+		await message(FIRST, 'an answer', { replyToId: ELSEWHERE });
+
+		await exportTenant();
+		await importIntoNextTenant();
+
+		const [answer] = await messagesOf(NEXT_TENANT);
+		expect(answer.replyToId).toBe(ELSEWHERE);
 	});
 
 	it('brings structured values, empty lists and binary content back', async () => {

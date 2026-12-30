@@ -31,6 +31,7 @@ import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { usesSpreadsheetSafeCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
 import { extractImportArchive, IMPORT_ARCHIVE_LIMITS } from './import-archive-extract';
+import { ImportedLinks } from './imported-links';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
 import {
 	mikroOrmClosureRebuildRunner,
@@ -247,6 +248,11 @@ export class ImportService {
 		// legacy dump, a filled-in `/export/template` or an externally built CSV set would otherwise
 		// lose a legitimate leading apostrophe from a value such as `'=notes` (GHSA-7xp5-j564-4752).
 		const decodeCells = await usesSpreadsheetSafeCells(extractPath);
+		const tables = repositories.map(({ repository }) => repository.metadata.tableName);
+		const links = new ImportedLinks(
+			await ImportedLinks.tablesOfRows(extractPath, tables),
+			(sourceId, table) => this.importedDestinationId(table, sourceId)
+		);
 		const junctionOwners: IRepositoryModel[] = [];
 		for await (const item of repositories) {
 			const { repository, isStatic = false, relations = [] } = item;
@@ -297,7 +303,7 @@ export class ImportService {
 						try {
 							for await (const data of results) {
 								if (isNotEmpty(data) && (await this.mayImportRow(item, data))) {
-									await this.migrateImportEntityRecord(item, data);
+									await this.migrateImportEntityRecord(item, data, links);
 								}
 							}
 							console.log(chalk.green(`Success to inserts data for table: ${masterTable}`));
@@ -312,6 +318,8 @@ export class ImportService {
 					reject(error);
 				}
 			});
+
+			await links.complete(masterTable);
 
 			// The category tree's closure is derived from `parentId`, and the rows above were written
 			// without it — see `rebuildProductCategoryClosure`.
@@ -460,7 +468,7 @@ export class ImportService {
 	/*
 	 * Map static tables import record before insert data
 	 */
-	async migrateImportEntityRecord(item: IRepositoryModel, entity: any): Promise<any> {
+	async migrateImportEntityRecord(item: IRepositoryModel, entity: any, links?: ImportedLinks): Promise<any> {
 		const { repository } = item;
 		const masterTable = repository.metadata.tableName;
 
@@ -470,6 +478,11 @@ export class ImportService {
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity);
 				await this.mapNamedRelations(item, mapped);
+				const hasItsRows = (await links?.mapPlainColumns(item, mapped)) ?? true;
+				if (!hasItsRows) {
+					this.logger.warn(`Skipped ${masterTable} ${source.id}: the row it belongs to was not imported.`);
+					return resolve(true);
+				}
 				// A role's permission is written only as the role-permission API would write it, judged on the mapped
 				// row: its role is then the importing tenant's. The role and tenant relations are dropped first, so the
 				// columns judged are the only statement of them that reaches the save.
@@ -507,7 +520,8 @@ export class ImportService {
 					this.holdLocationRules(mapped);
 				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
-				const destination = this.isSharedTable(item)
+				const isShared = this.isSharedTable(item);
+				const destination = isShared
 					? await this.findSharedRow(item, mapped, source.id)
 					: await this.commandBus.execute(
 							new ImportEntityFieldMapOrCreateCommand(
@@ -519,6 +533,10 @@ export class ImportService {
 						);
 				if (destination) {
 					await this.mappedImportRecord(item, destination, source);
+				}
+				if (destination && !isShared) {
+					// A role is judged with the row that holds it, so it is never added to the row afterwards.
+					links?.remember(item, destination.id, source, mapped, [ROLE_TABLE]);
 				}
 				resolve(true);
 			} catch (error) {
@@ -619,10 +637,10 @@ export class ImportService {
 	 * The row of this tenant an earlier import mapped an archive id to, which is the row that archive row would be
 	 * saved over ({@link ImportEntityFieldMapOrCreateCommand}), or `undefined` when the id was never imported.
 	 *
-	 * @param entityType - The table.
+	 * @param entityType - The table, or `undefined` for a row of any table: an id names one row only.
 	 * @param sourceId - The row's id in the archive.
 	 */
-	private async importedDestinationId(entityType: string, sourceId: unknown): Promise<ID | undefined> {
+	private async importedDestinationId(entityType: string | undefined, sourceId: unknown): Promise<ID | undefined> {
 		if (!isNotEmpty(sourceId)) {
 			return undefined;
 		}
@@ -631,7 +649,7 @@ export class ImportService {
 				new ImportRecordFindOrFailCommand({
 					tenantId: RequestContext.currentTenantId(),
 					sourceId: sourceId as ID,
-					entityType
+					...(entityType && { entityType })
 				})
 			);
 			return (found?.success ? found.record?.destinationId : undefined) || undefined;
