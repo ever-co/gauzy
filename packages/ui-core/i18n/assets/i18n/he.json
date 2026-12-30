@@ -902,6 +902,7 @@
 			"MERGE": "Merge data",
 			"CLEAN_UP": "Clean up before import",
 			"EXPORT_MESSAGE": "Click \"EXPORT\" to download all tables from the database. ",
+			"EXPORT_PRIVATE_MESSAGES": "קובץ זה כולל גם הודעות פרטיות במלואן.",
 			"IMPORT_MESSAGE": "Click \"IMPORT\" to insert all tables in the database. The name of the file for upload should be: \"archive.zip\". Choose also between options \"Merge data\" and \"Clean up before import\".",
 			"IMPORT_HISTORY_MESSAGE": "You can track your recently imported files here",
 			"SELECT_FILE": "Select File",

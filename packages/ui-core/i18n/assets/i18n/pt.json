@@ -957,6 +957,7 @@
 			"MERGE": "Mesclar dados",
 			"CLEAN_UP": "Limpar antes da importação",
 			"EXPORT_MESSAGE": "Clique em \"EXPORTAR\" para baixar todas as tabelas do banco de dados. ",
+			"EXPORT_PRIVATE_MESSAGES": "Este arquivo também contém as mensagens privadas na íntegra.",
 			"IMPORT_MESSAGE": "Clique em \"IMPORTAR\" para inserir todas as tabelas no banco de dados. O nome do arquivo para upload deve ser: \"archive.zip\". Escolha também entre as opções \"Mesclar dados\" e \"Limpar antes da importação\".",
 			"IMPORT_HISTORY_MESSAGE": "Você pode acompanhar aqui os arquivos importados recentemente",
 			"SELECT_FILE": "Selecionar Arquivo",

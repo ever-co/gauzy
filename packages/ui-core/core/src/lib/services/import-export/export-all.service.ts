@@ -20,6 +20,16 @@ export class ExportAllService {
 		});
 	}
 
+	/** Every table the server exports, also the ones the Export page does not list. */
+	downloadAllTables() {
+		const data = JSON.stringify({});
+
+		return this.http.get(`${API_PREFIX}/export`, {
+			responseType: 'blob',
+			params: { data }
+		});
+	}
+
 	downloadSpecificTable(names: string[]) {
 		const data = JSON.stringify({ entities: { names } });
 

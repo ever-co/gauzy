@@ -900,6 +900,7 @@
 			"MERGE": "Combinar datos",
 			"CLEAN_UP": "Limpiar antes de importar",
 			"EXPORT_MESSAGE": "Haz clic en \"EXPORTAR\" para descargar todas las tablas de la base de datos.",
+			"EXPORT_PRIVATE_MESSAGES": "Este archivo también contiene los mensajes privados completos.",
 			"IMPORT_MESSAGE": "Haz clic en \"IMPORTAR\" para insertar todas las tablas en la base de datos. El nombre del archivo para cargar debe ser \"archivo.zip\". También elige entre las opciones \"Combinar datos\" y \"Limpiar antes de importar\".",
 			"IMPORT_HISTORY_MESSAGE": "Puedes rastrear tus archivos recientemente importados aquí.",
 			"SELECT_FILE": "Seleccionar archivo",

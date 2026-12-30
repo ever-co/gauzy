@@ -448,6 +448,12 @@ describe('export redaction of the real entity graph', () => {
 			expect(redactForExport(address, custom).address).toBe('docs@acme.com');
 		});
 
+		it('leaves out the address and the keys a browser gave for its push messages', () => {
+			const subscription = pluginEntities.find((entity) => entity.name === 'InboxPushSubscription');
+
+			expect(isExportSkipped(subscription)).toBe(true);
+		});
+
 		it('masks the Ever Works connection secrets without breaking the NOT NULL key column', () => {
 			const connection = pluginEntities.find((entity) => entity.name === 'EverWorksConnection');
 			expect(connection).toBeDefined();
