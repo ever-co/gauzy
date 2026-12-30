@@ -262,7 +262,8 @@ export class ImportService {
 		const links = new ImportedLinks(
 			await ImportedLinks.tablesOfRows(extractPath, tables),
 			(sourceId, table) => this.importedDestinationId(table, sourceId),
-			(repository, where) => this.takeBackRow(repository, where)
+			(repository, where) => this.takeBackRow(repository, where),
+			cleanup
 		);
 		const junctionOwners: IRepositoryModel[] = [];
 		for await (const item of repositories) {
@@ -342,7 +343,10 @@ export class ImportService {
 				}
 			});
 
-			await links.complete(masterTable);
+			for (const { table, rowId } of await links.complete(masterTable)) {
+				refusedRows++;
+				this.logger.error(`Left out the link of ${table} ${rowId} to ${masterTable}: the database refused it.`);
+			}
 
 			// The category tree's closure is derived from `parentId`, and the rows above were written
 			// without it — see `rebuildProductCategoryClosure`.
@@ -1242,7 +1246,7 @@ export class ImportService {
 	}
 
 	/**
-	 * Removes a row this import wrote before the row it needs turned out to be left out, with the record of its import.
+	 * Removes a row this import wrote that cannot have the link it needs, with the record of its import.
 	 *
 	 * @param repository - The repository of the row's table.
 	 * @param where - The row, by its id and the placeholder it still holds.
@@ -1260,7 +1264,7 @@ export class ImportService {
 			entityType,
 			destinationId: where.id
 		});
-		this.logger.warn(`Took back ${entityType} ${where.id}: the row it belongs to was not imported.`);
+		this.logger.warn(`Took back ${entityType} ${where.id}: it cannot be without the row it belongs to.`);
 	}
 
 	/**

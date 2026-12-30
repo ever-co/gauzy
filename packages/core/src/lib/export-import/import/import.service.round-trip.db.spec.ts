@@ -402,4 +402,32 @@ describe('ImportService: an archive the export wrote', () => {
 			expect(await messagesOf(NEXT_TENANT)).toHaveLength(0);
 		});
 	});
+
+	describe('when the database refuses a link that waited for its row', () => {
+		beforeEach(async () => {
+			await message(FIRST, 'a message');
+			await dataSource.getRepository(RecipientFixture).insert([
+				{ tenantId: TENANT, messageId: FIRST },
+				{ tenantId: TENANT, messageId: SECOND }
+			]);
+			await exportTenant();
+			// The file names one message twice, and the column takes each message once.
+			const file = join(folder, 'recipient.csv');
+			await writeFile(file, (await readFile(file, 'utf8')).replace(SECOND, FIRST));
+		});
+
+		it('takes the row of a plugin back, counts it and imports the rest', async () => {
+			expect(await importIntoNextTenant()).toBe(1);
+
+			const [{ id }] = await messagesOf(NEXT_TENANT);
+			const recipients = await dataSource.getRepository(RecipientFixture).findBy({ tenantId: NEXT_TENANT });
+			expect(recipients.map(({ messageId }) => messageId)).toEqual([id]);
+		});
+
+		it("stops at a row of the platform's own tables", async () => {
+			isPluginTable = false;
+
+			await expect(importIntoNextTenant()).rejects.toThrow();
+		});
+	});
 });

@@ -26,6 +26,14 @@ interface IOpenLink {
 	sourceId: string;
 	/** What the column holds until then: nothing, or a placeholder where it takes no empty value. */
 	placeholder: string | null;
+	/** Whether the import goes on when the database refuses the link, as it does for a row of a plugin. */
+	mayBeRefused: boolean;
+}
+
+/** A row whose link the database refused. */
+export interface IRefusedLink {
+	table: string;
+	rowId: ID;
 }
 
 /** The id a row of the archive got in the importing tenant, or `undefined` while it is not imported. */
@@ -51,11 +59,13 @@ export class ImportedLinks {
 	 * @param tableOfRow - The table of each row in the archive, by the row's id.
 	 * @param importedIdOf - Finds the new id of a row that is already imported.
 	 * @param takeBack - Removes a row that was written before the row it needs turned out to be left out.
+	 * @param isCleanup - Whether the tenant's rows were wiped first. No refusal is passed over then.
 	 */
 	constructor(
 		private readonly tableOfRow: ReadonlyMap<string, string>,
 		private readonly importedIdOf: ImportedIdLookup,
-		private readonly takeBack: TakeBackRow
+		private readonly takeBack: TakeBackRow,
+		private readonly isCleanup = false
 	) {}
 
 	/**
@@ -138,7 +148,14 @@ export class ImportedLinks {
 				continue;
 			}
 			const links = this.openLinks.get(table) ?? [];
-			links.push({ repository: item.repository, rowId, column, sourceId, placeholder: written as string | null });
+			links.push({
+				repository: item.repository,
+				rowId,
+				column,
+				sourceId,
+				placeholder: written as string | null,
+				mayBeRefused: !!item.isPluginTable && !this.isCleanup
+			});
 			this.openLinks.set(table, links);
 		}
 	}
@@ -148,22 +165,45 @@ export class ImportedLinks {
 	 * cannot be without it is taken back.
 	 *
 	 * @param table - The table whose rows are imported now.
+	 * @returns The rows of plugins whose link the database refused.
 	 */
-	async complete(table: string): Promise<void> {
+	async complete(table: string): Promise<IRefusedLink[]> {
 		const links = this.openLinks.get(table) ?? [];
 		this.openLinks.delete(table);
 		this.importedTables.add(table);
-		for (const { repository, rowId, column, sourceId, placeholder } of links) {
-			const importedId = await this.importedIdOf(sourceId, table);
-			const { propertyName } = column;
-			// Only the gap this import left: a row the tenant already had keeps the link it has.
-			const where = { id: rowId, [propertyName]: placeholder ?? IsNull() };
+		const refused: IRefusedLink[] = [];
+		for (const link of links) {
+			const importedId = await this.importedIdOf(link.sourceId, table);
+			const isCompleted = !!importedId && (await this.write(link, importedId));
+			if (isCompleted) {
+				continue;
+			}
 			if (importedId) {
-				await repository.update(where, { [propertyName]: importedId });
-			} else if (placeholder) {
-				await this.takeBack(repository, where);
+				refused.push({ table: link.repository.metadata.tableName, rowId: link.rowId });
+			}
+			if (link.placeholder) {
+				await this.takeBack(link.repository, this.gapOf(link));
 			}
 		}
+		return refused;
+	}
+
+	/** Writes the id a link waited for. Answers whether the database took it. */
+	private async write(link: IOpenLink, importedId: ID): Promise<boolean> {
+		try {
+			await link.repository.update(this.gapOf(link), { [link.column.propertyName]: importedId });
+			return true;
+		} catch (error) {
+			if (!link.mayBeRefused) {
+				throw error;
+			}
+			return false;
+		}
+	}
+
+	/** Only the gap this import left: a row the tenant already had keeps the link it has. */
+	private gapOf({ rowId, column, placeholder }: IOpenLink): { id: ID } {
+		return { id: rowId, [column.propertyName]: placeholder ?? IsNull() };
 	}
 
 	/** Every column that links a row to another one: those of a relation (`equipment.image` too) and the plain ones. */
