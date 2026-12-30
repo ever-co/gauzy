@@ -2118,7 +2118,8 @@
 		"éxample",
 		"nörthwind",
 		"newhire",
-		"côrp"
+		"côrp",
+		"nokey"
 	],
 	"useGitignore": true,
 	"ignorePaths": [
