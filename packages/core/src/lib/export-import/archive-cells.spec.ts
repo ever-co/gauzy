@@ -19,7 +19,7 @@ describe('the cells of an export archive', () => {
 	])('hold %s as JSON', (_name, value) => {
 		const cell = cellOf(value);
 
-		expect(cell).toBe(JSON.stringify(value));
+		expect(cell).toBe(`json:${JSON.stringify(value)}`);
 		expect(fromArchiveCell(column({}), cell)).toEqual(value);
 		expect(fromArchiveCell(column(JSON_TEXT), cell)).toEqual(value);
 	});
@@ -33,11 +33,11 @@ describe('the cells of an export archive', () => {
 	});
 
 	it('hold the id of a record that was loaded for a link', () => {
-		expect(cellOf({ id: 'price-1', amount: 5 }, { relationMetadata: {} })).toBe('price-1');
+		expect(cellOf({ id: 'price-1', amount: 5 }, { type: 'uuid', relationMetadata: {} })).toBe('price-1');
 	});
 
 	it.each([['text'], [12], [true], [null], [undefined], [new Date(0)]])('leave %s as it is', (value) => {
-		expect(cellOf(value)).toBe(value);
+		expect(cellOf(value, { type: 'varchar' })).toBe(value);
 	});
 
 	it('leave a plain list to its own column type', () => {
@@ -51,7 +51,7 @@ describe('the cells of an export archive', () => {
 			author: { id: 'user-1', email: 'marie@example.com', hash: 'digest', refreshToken: 'token' }
 		};
 
-		const masked = JSON.parse(String(cellOf(value)));
+		const masked: any = fromArchiveCell(column({}), cellOf(value));
 
 		expect(masked.region).toBe('eu');
 		expect(masked.connections).toEqual([{ api_key: '********', clientSecret: '********' }]);
@@ -61,14 +61,45 @@ describe('the cells of an export archive', () => {
 	});
 
 	it('mask it in the text SQLite keeps instead, and leave any other text alone', () => {
-		expect(cellOf('{ "apiKey": "live-key" }', { type: 'text' })).toBe('{"apiKey":"********"}');
-		expect(cellOf('{ "theme":  "dark" }', { type: 'text' })).toBe('{ "theme":  "dark" }');
+		const cell = cellOf('{ "apiKey": "live-key" }', { type: 'text' });
+
+		expect(cell).toBe('json:{"apiKey":"********"}');
+		expect(fromArchiveCell(column({ type: 'text' }), cell)).toBe('{"apiKey":"********"}');
+		expect(holdsMaskedCredential('{"apiKey":"********"}')).toBe(true);
+		expect(cellOf('{ "theme":  "dark" }', { type: 'text' })).toBe('json:{ "theme":  "dark" }');
 		expect(cellOf('[draft] apiKey', { type: 'text' })).toBe('[draft] apiKey');
+	});
+
+	it('leave what a person wrote alone, even where it looks like a structured value', () => {
+		class Message {
+			@Reflect.metadata('design:type', String)
+			body: string;
+		}
+		const body = { type: 'text', target: Message, propertyName: 'body' };
+		const text = '{"password":"an example"}';
+
+		expect(toArchiveCells([column(body)], { body: text })).toEqual({ body: text });
+		expect(fromArchiveCell(column(body), 'json:5')).toBeUndefined();
+	});
+
+	it.each([['{"ok":true}'], ['true'], ['json:1'], [''], [5], [false]])(
+		'tell %j in a structured column from the value it looks like',
+		(value) => {
+			expect(fromArchiveCell(column({}), cellOf(value))).toBe(value);
+		}
+	);
+
+	it('mask a credential in a text a structured column holds', () => {
+		expect(fromArchiveCell(column({}), cellOf('{"apiKey":"live-key"}'))).toBe('{"apiKey":"********"}');
+	});
+
+	it('of an older archive keep their text, which can look like a structured value', () => {
+		expect(fromArchiveCell(column({}), '{"ok":true}')).toBeUndefined();
 	});
 
 	it('are read as text where the column holds text', () => {
 		expect(fromArchiveCell(column({ type: 'text' }), '[1, 2]')).toBeUndefined();
-		expect(fromArchiveCell(column({}), '[not json')).toBeUndefined();
+		expect(fromArchiveCell(column({}), 'json:[not json')).toBeUndefined();
 		expect(fromArchiveCell(column({}), 'plain')).toBeUndefined();
 	});
 

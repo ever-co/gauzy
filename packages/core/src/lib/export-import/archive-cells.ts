@@ -12,6 +12,9 @@ import { scrubUserCredentials } from '../core/interceptors/user-credential-scrub
 /** What an older archive holds in place of a structured value. */
 const LOST_VALUE = '[object Object]';
 
+/** Starts a cell that holds a structured value, which tells it from a text that only looks like one. */
+const JSON_PREFIX = 'json:';
+
 /** Starts a cell that holds binary content. */
 const BINARY_PREFIX = 'base64:';
 
@@ -48,7 +51,7 @@ function namesCredential(key: string): boolean {
  * A structured value as JSON, without the credentials in it. The marks of `@ExportRedacted()` name columns, and what an
  * integration or a plugin keeps inside one of them is known to nobody else.
  */
-function toJsonCell(value: unknown): string {
+function toJson(value: unknown): string {
 	const masked = JSON.stringify(value, (key, nested) => {
 		const isCredential = typeof nested === 'string' && nested !== '' && namesCredential(key);
 		return isCredential ? MASKED_CREDENTIAL : nested;
@@ -56,10 +59,20 @@ function toJsonCell(value: unknown): string {
 	return JSON.stringify(scrubUserCredentials(JSON.parse(masked), { keepPayRate: true }));
 }
 
-/** SQLite keeps some structured values as text: that text is masked as the value would be, and is left alone otherwise. */
-function toTextCell(text: string): string {
+/**
+ * Whether the entity declares a column as text. SQLite keeps some structured values in a text column too, which are
+ * declared as what they hold. What a person wrote is never read as a structured value, even where it looks like one.
+ */
+function declaresText({ target, propertyName }: ColumnMetadata): boolean {
+	return (
+		typeof target === 'function' && Reflect.getMetadata('design:type', target.prototype, propertyName) === String
+	);
+}
+
+/** A text without the credentials of the structured value it holds. Any other text stays as it is. */
+function maskText(text: string): string {
 	const value = parseStructured(text);
-	const masked = value && toJsonCell(value);
+	const masked = value && toJson(value);
 	const isUnchanged = !masked || masked === JSON.stringify(value);
 	return isUnchanged ? text : masked;
 }
@@ -70,11 +83,36 @@ function parseStructured(text: string): object | undefined {
 	if (!isStructured) {
 		return undefined;
 	}
+	return parseJson(text) as object | undefined;
+}
+
+function parseJson(text: string): unknown {
 	try {
 		return JSON.parse(text);
 	} catch {
 		return undefined;
 	}
+}
+
+/** The cell of a value that is not empty. */
+function toCell(column: ColumnMetadata, value: unknown): unknown {
+	const isText = typeof value === 'string';
+	if (holdsJson(column)) {
+		return `${JSON_PREFIX}${toJson(isText ? maskText(value) : value)}`;
+	}
+	if (isText) {
+		const isStructured = !declaresText(column) && !!parseStructured(value);
+		return isStructured ? `${JSON_PREFIX}${maskText(value)}` : value;
+	}
+	const hasTextOfItsOwn = typeof value !== 'object' || value instanceof Date || column.type === 'simple-array';
+	if (hasTextOfItsOwn) {
+		return value;
+	}
+	if (value instanceof Uint8Array) {
+		return `${BINARY_PREFIX}${Buffer.from(value).toString('base64')}`;
+	}
+	// An eager relation is loaded as the record it links to.
+	return column.relationMetadata ? (value['id'] ?? null) : `${JSON_PREFIX}${toJson(value)}`;
 }
 
 /**
@@ -85,21 +123,11 @@ function parseStructured(text: string): object | undefined {
  */
 export function toArchiveCells(columns: ColumnMetadata[], row: Record<string, unknown>): Record<string, unknown> {
 	const cells = { ...row };
-	for (const { propertyName, relationMetadata, type } of columns) {
-		const value = cells[propertyName];
-		if (typeof value === 'string') {
-			cells[propertyName] = toTextCell(value);
-		}
-		if (value === null || typeof value !== 'object' || value instanceof Date) {
-			continue;
-		}
-		if (value instanceof Uint8Array) {
-			cells[propertyName] = `${BINARY_PREFIX}${Buffer.from(value).toString('base64')}`;
-		} else if (relationMetadata) {
-			// An eager relation is loaded as the record it links to.
-			cells[propertyName] = value['id'] ?? null;
-		} else if (type !== 'simple-array') {
-			cells[propertyName] = toJsonCell(value);
+	for (const column of columns) {
+		const value = cells[column.propertyName];
+		const isEmpty = value === null || value === undefined;
+		if (!isEmpty) {
+			cells[column.propertyName] = toCell(column, value);
 		}
 	}
 	return cells;
@@ -121,14 +149,21 @@ function holdsJson({ type, transformer }: ColumnMetadata): boolean {
  * @param cell - The cell.
  * @returns The value, or `undefined` for a cell that is plain text.
  */
-export function fromArchiveCell(column: ColumnMetadata, cell: unknown): object | undefined {
+export function fromArchiveCell(column: ColumnMetadata, cell: unknown): unknown {
 	if (typeof cell !== 'string') {
 		return undefined;
 	}
 	if (BINARY_TYPES.includes(String(column.type)) && cell.startsWith(BINARY_PREFIX)) {
 		return Buffer.from(cell.slice(BINARY_PREFIX.length), 'base64');
 	}
-	return holdsJson(column) ? parseStructured(cell) : undefined;
+	const takesValue = holdsJson(column) || column.isArray;
+	const isStructured = cell.startsWith(JSON_PREFIX) && (takesValue || !declaresText(column));
+	if (!isStructured) {
+		return undefined;
+	}
+	const json = cell.slice(JSON_PREFIX.length);
+	const value = parseJson(json);
+	return takesValue || value === undefined ? value : json;
 }
 
 /**
@@ -149,7 +184,10 @@ export function isLostCell(column: ColumnMetadata, cell: unknown): boolean {
  * @param value - The value.
  */
 export function holdsMaskedCredential(value: unknown): boolean {
-	if (value === null || typeof value !== 'object' || value instanceof Uint8Array) {
+	if (typeof value === 'string') {
+		return holdsMaskedCredential(parseStructured(value));
+	}
+	if (value === undefined || value === null || typeof value !== 'object' || value instanceof Uint8Array) {
 		return false;
 	}
 	return Object.entries(value).some(([key, nested]) => {

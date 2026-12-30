@@ -1209,7 +1209,7 @@ export class ImportService {
 			const { propertyName, type } = column;
 			if (`${propertyName}` in data) {
 				const structured = fromArchiveCell(column, data[propertyName]);
-				if (structured) {
+				if (structured !== undefined) {
 					data[propertyName] = structured;
 					continue;
 				}
