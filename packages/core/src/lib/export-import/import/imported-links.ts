@@ -1,7 +1,7 @@
 import * as csv from 'csv-parser';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { FindOptionsWhere, IsNull, ObjectLiteral, Repository } from 'typeorm';
+import { IsNull, ObjectLiteral, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { v4 as uuidv4 } from 'uuid';
 import { ID } from '@gauzy/contracts';
@@ -31,6 +31,9 @@ interface IOpenLink {
 /** The id a row of the archive got in the importing tenant, or `undefined` while it is not imported. */
 export type ImportedIdLookup = (sourceId: string, table?: string) => Promise<ID | undefined>;
 
+/** Takes back the row of a table that matches the conditions, when this import wrote it. */
+export type TakeBackRow = (repository: Repository<ObjectLiteral>, where: { id: ID }) => Promise<void>;
+
 /**
  * The links between the rows of one archive.
  *
@@ -47,10 +50,12 @@ export class ImportedLinks {
 	/**
 	 * @param tableOfRow - The table of each row in the archive, by the row's id.
 	 * @param importedIdOf - Finds the new id of a row that is already imported.
+	 * @param takeBack - Removes a row that was written before the row it needs turned out to be left out.
 	 */
 	constructor(
 		private readonly tableOfRow: ReadonlyMap<string, string>,
-		private readonly importedIdOf: ImportedIdLookup
+		private readonly importedIdOf: ImportedIdLookup,
+		private readonly takeBack: TakeBackRow
 	) {}
 
 	/**
@@ -139,7 +144,8 @@ export class ImportedLinks {
 	}
 
 	/**
-	 * Completes the links that waited for a table. A link to a row that was not imported stays empty.
+	 * Completes the links that waited for a table. A link to a row that was not imported stays empty, and a row that
+	 * cannot be without it is taken back.
 	 *
 	 * @param table - The table whose rows are imported now.
 	 */
@@ -149,13 +155,14 @@ export class ImportedLinks {
 		this.importedTables.add(table);
 		for (const { repository, rowId, column, sourceId, placeholder } of links) {
 			const importedId = await this.importedIdOf(sourceId, table);
-			if (!importedId) {
-				continue;
-			}
 			const { propertyName } = column;
 			// Only the gap this import left: a row the tenant already had keeps the link it has.
-			const where = { id: rowId, [propertyName]: placeholder ?? IsNull() } as FindOptionsWhere<ObjectLiteral>;
-			await repository.update(where, { [propertyName]: importedId });
+			const where = { id: rowId, [propertyName]: placeholder ?? IsNull() };
+			if (importedId) {
+				await repository.update(where, { [propertyName]: importedId });
+			} else if (placeholder) {
+				await this.takeBack(repository, where);
+			}
 		}
 	}
 

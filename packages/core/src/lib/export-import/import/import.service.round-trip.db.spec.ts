@@ -202,7 +202,7 @@ describe('ImportService: an archive the export wrote', () => {
 		}
 	}
 
-	async function importIntoNextTenant(): Promise<number> {
+	async function importIntoNextTenant(tables: any[] = [...items(), roleItem()]): Promise<number> {
 		mockTenant = NEXT_TENANT;
 		const commandBus: any = {
 			execute: async (command: any) => {
@@ -222,7 +222,13 @@ describe('ImportService: an archive the export wrote', () => {
 		};
 		const service = new ImportService(commandBus, {
 			baseEntityRelationFields: [],
-			buildRepositoriesRelationsGraph: async () => [...items(), roleItem()]
+			buildRepositoriesRelationsGraph: async () => tables,
+			typeOrmImportRecordRepository: {
+				delete: async ({ destinationId }: any) => {
+					const known = [...imported].find(([, record]) => record.destinationId === destinationId);
+					imported.delete(known?.[0]);
+				}
+			}
 		} as any);
 		return await service.parse(folder);
 	}
@@ -331,13 +337,17 @@ describe('ImportService: an archive the export wrote', () => {
 		expect(again.settings).toEqual({ apiKey: 'entered-again' });
 	});
 
-	it('leaves out a row that cannot exist without the secret the export left out, with the rows it holds', async () => {
+	it.each([
+		['before the rows it holds', (tables: any[]) => tables],
+		['after the rows it holds', (tables: any[]) => [...tables].reverse()]
+	])('leaves out a row whose secret the export left out, which comes %s, with those rows', async (_name, order) => {
 		await dataSource.getRepository(WebhookFixture).insert({ id: FIRST, tenantId: TENANT, tokenHash: 'a-digest' });
 		await dataSource.getRepository(WebhookCallFixture).insert({ tenantId: TENANT, webhookId: FIRST });
 
 		await exportTenant();
 
-		expect(await importIntoNextTenant()).toBe(0);
+		expect(await importIntoNextTenant(order(items()))).toBe(0);
+		expect(imported.size).toBe(0);
 		expect(await dataSource.getRepository(WebhookFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
 		expect(await dataSource.getRepository(WebhookCallFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
 	});

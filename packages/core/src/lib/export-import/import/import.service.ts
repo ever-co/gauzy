@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { IsNull, Raw, Repository } from 'typeorm';
+import { IsNull, ObjectLiteral, Raw, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import * as fs from 'node:fs';
@@ -260,7 +260,8 @@ export class ImportService {
 		const tables = repositories.map(({ repository }) => repository.metadata.tableName);
 		const links = new ImportedLinks(
 			await ImportedLinks.tablesOfRows(extractPath, tables),
-			(sourceId, table) => this.importedDestinationId(table, sourceId)
+			(sourceId, table) => this.importedDestinationId(table, sourceId),
+			(repository, where) => this.takeBackRow(repository, where)
 		);
 		const junctionOwners: IRepositoryModel[] = [];
 		for await (const item of repositories) {
@@ -1231,6 +1232,28 @@ export class ImportService {
 			}
 		}
 		return data;
+	}
+
+	/**
+	 * Removes a row this import wrote before the row it needs turned out to be left out, with the record of its import.
+	 *
+	 * @param repository - The repository of the row's table.
+	 * @param where - The row, by its id and the placeholder it still holds.
+	 */
+	private async takeBackRow(repository: Repository<ObjectLiteral>, where: { id: ID }): Promise<void> {
+		const isWrittenHere = await repository.existsBy(where);
+		if (!isWrittenHere) {
+			return;
+		}
+		const entityType = repository.metadata.tableName;
+		const tenantId = RequestContext.currentTenantId();
+		await repository.delete(where);
+		await this.repositoriesService.typeOrmImportRecordRepository.delete({
+			tenantId,
+			entityType,
+			destinationId: where.id
+		});
+		this.logger.warn(`Took back ${entityType} ${where.id}: the row it belongs to was not imported.`);
 	}
 
 	/**
