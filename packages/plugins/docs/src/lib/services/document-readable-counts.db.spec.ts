@@ -58,7 +58,7 @@ jest.mock('./document-settings.service', () => ({ DocumentSettingsService: class
 jest.mock('../dto', () => ({}));
 
 import { DataSource, EntitySchema } from 'typeorm';
-import { DocumentVisibilityEnum, PermissionsEnum } from '@gauzy/contracts';
+import { DocumentShareAccessEnum, DocumentVisibilityEnum, PermissionsEnum } from '@gauzy/contracts';
 import { DocumentCategory } from '../entities/document-category.entity';
 import { Document } from '../entities/document.entity';
 import { DocumentAccessService } from './document-access.service';
@@ -122,7 +122,7 @@ describe('The numbers beside a page and a category count what the caller may rea
 		}).initialize();
 		await database.query('CREATE TABLE document_category_document (documentId varchar, documentCategoryId varchar)');
 		await database.query(
-			'CREATE TABLE document_share (documentId varchar, tenantId varchar, employeeId varchar, teamId varchar, deletedAt datetime)'
+			'CREATE TABLE document_share (documentId varchar, tenantId varchar, employeeId varchar, teamId varchar, access varchar, deletedAt datetime)'
 		);
 		await database.query(
 			'CREATE TABLE organization_team_employee (organizationTeamId varchar, employeeId varchar, deletedAt datetime)'
@@ -149,10 +149,11 @@ describe('The numbers beside a page and a category count what the caller may rea
 		for (const id of childIds) {
 			await database.query('INSERT INTO document_category_document VALUES (?, ?)', [id, 'contracts']);
 		}
-		await database.query('INSERT INTO document_share VALUES (?, ?, ?, NULL, NULL)', [
+		await database.query('INSERT INTO document_share VALUES (?, ?, ?, NULL, ?, NULL)', [
 			'shared-draft',
 			'tenant-1',
-			'employee-1'
+			'employee-1',
+			DocumentShareAccessEnum.VIEW
 		]);
 		await database.query('INSERT INTO organization_team_employee VALUES (?, ?, NULL)', ['team-1', 'employee-1']);
 
