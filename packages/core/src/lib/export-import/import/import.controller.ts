@@ -89,11 +89,14 @@ export class ImportController {
 			await this._importService.addCurrentUserToImportedOrganizations(extractPath);
 
 			// The rest of the archive is in, but whoever imports it has to know that it is not all of it.
-			const isComplete = !refusedRows;
+			let status = ImportStatusEnum.SUCCESS;
+			if (refusedRows) {
+				status = ImportStatusEnum.FAILED;
+			}
 			return await this._commandBus.execute(
 				new ImportHistoryCreateCommand({
 					...history,
-					status: isComplete ? ImportStatusEnum.SUCCESS : ImportStatusEnum.FAILED
+					status
 				})
 			);
 		} catch (error) {

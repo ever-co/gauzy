@@ -237,22 +237,28 @@ export class ImportedLinks {
 		let rows = this.waitingRows.get(table) ?? [];
 		this.waitingRows.delete(table);
 		while (rows.length > 0) {
-			const free: IWaitingRow[] = [];
-			const blocked: IWaitingRow[] = [];
+			let free: IWaitingRow[] = [];
+			let blocked: IWaitingRow[] = [];
 			for (const waiting of rows) {
 				const needed = this.requiredIds(waiting.item, waiting.row);
 				const isBlocked = needed.some((sourceId) => this.awaitedTables.get(sourceId) === table);
-				const group = isBlocked ? blocked : free;
-				group.push(waiting);
+				if (isBlocked) {
+					blocked.push(waiting);
+				} else {
+					free.push(waiting);
+				}
 			}
-			// None of the rows that need each other can come first: they are tried as they are, and left out.
 			const isCircle = free.length === 0;
-			const next = isCircle ? blocked : free;
-			next.forEach(({ row }) => this.awaitedTables.delete(row.id));
-			for (const { item, row } of next) {
+			if (isCircle) {
+				// None of the rows that need each other can come first: they are tried as they are, and left out.
+				free = blocked;
+				blocked = [];
+			}
+			free.forEach(({ row }) => this.awaitedTables.delete(row.id));
+			for (const { item, row } of free) {
 				await write(item, row);
 			}
-			rows = isCircle ? [] : blocked;
+			rows = blocked;
 		}
 	}
 
@@ -293,8 +299,11 @@ export class ImportedLinks {
 	/** The table of a row the archive holds, unless that table is imported already. */
 	private laterTableOf(sourceId: string): string | undefined {
 		const table = this.tableOfRow.get(sourceId);
-		const isLater = !!table && !this.importedTables.has(table);
-		return isLater ? table : undefined;
+		const isImported = !!table && this.importedTables.has(table);
+		if (isImported) {
+			return undefined;
+		}
+		return table;
 	}
 
 	/** Every column that links a row to another one: those of a relation (`equipment.image` too) and the plain ones. */

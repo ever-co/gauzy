@@ -63,7 +63,10 @@ function mayBeCredential(value: unknown): boolean {
 function toJson(value: unknown): string {
 	const masked = JSON.stringify(value, (key, nested) => {
 		const isCredential = namesCredential(key) && mayBeCredential(nested);
-		return isCredential ? MASKED_CREDENTIAL : nested;
+		if (isCredential) {
+			return MASKED_CREDENTIAL;
+		}
+		return nested;
 	});
 	return JSON.stringify(scrubUserCredentials(JSON.parse(masked), { keepPayRate: true }));
 }
@@ -86,9 +89,15 @@ export function holdsOrdinaryText(column: ColumnMetadata): boolean {
 /** A text without the credentials of the structured value it holds. Any other text stays as it is. */
 function maskText(text: string): string {
 	const value = parseStructured(text);
-	const masked = value && toJson(value);
-	const isUnchanged = !masked || masked === JSON.stringify(value);
-	return isUnchanged ? text : masked;
+	if (!value) {
+		return text;
+	}
+	const masked = toJson(value);
+	const isUnchanged = masked === JSON.stringify(value);
+	if (isUnchanged) {
+		return text;
+	}
+	return masked;
 }
 
 /** The object or list a text holds, or `undefined` for any other text. */
@@ -118,15 +127,25 @@ function isPlainList({ type }: ColumnMetadata): boolean {
 	return type === 'simple-array';
 }
 
+/** The cell of a text, which a structured column can hold as well. */
+function toTextCell(column: ColumnMetadata, text: string): string {
+	if (holdsJson(column)) {
+		return `${JSON_PREFIX}${toJson(maskText(text))}`;
+	}
+	const isMarked = !declaresText(column) && needsMark(text);
+	if (isMarked) {
+		return `${JSON_PREFIX}${maskText(text)}`;
+	}
+	return text;
+}
+
 /** The cell of a value that is not empty. */
 function toCell(column: ColumnMetadata, value: unknown): unknown {
-	const isText = typeof value === 'string';
-	if (holdsJson(column)) {
-		return `${JSON_PREFIX}${toJson(isText ? maskText(value) : value)}`;
+	if (typeof value === 'string') {
+		return toTextCell(column, value);
 	}
-	if (isText) {
-		const isMarked = !declaresText(column) && needsMark(value);
-		return isMarked ? `${JSON_PREFIX}${maskText(value)}` : value;
+	if (holdsJson(column)) {
+		return `${JSON_PREFIX}${toJson(value)}`;
 	}
 	const hasTextOfItsOwn = typeof value !== 'object' || value instanceof Date || isPlainList(column);
 	if (hasTextOfItsOwn) {
@@ -135,8 +154,11 @@ function toCell(column: ColumnMetadata, value: unknown): unknown {
 	if (value instanceof Uint8Array) {
 		return `${BINARY_PREFIX}${Buffer.from(value).toString('base64')}`;
 	}
-	// An eager relation is loaded as the record it links to.
-	return column.relationMetadata ? (value['id'] ?? null) : `${JSON_PREFIX}${toJson(value)}`;
+	if (column.relationMetadata) {
+		// An eager relation is loaded as the record it links to.
+		return value['id'] ?? null;
+	}
+	return `${JSON_PREFIX}${toJson(value)}`;
 }
 
 /**
@@ -189,7 +211,10 @@ export function fromArchiveCell(column: ColumnMetadata, cell: unknown): unknown 
 	if (takesValue) {
 		return parseJson(content);
 	}
-	return needsMark(content) ? content : undefined;
+	if (needsMark(content)) {
+		return content;
+	}
+	return undefined;
 }
 
 /**
