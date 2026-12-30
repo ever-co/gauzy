@@ -60,6 +60,26 @@ describe('the cells of an export archive', () => {
 		expect(holdsMaskedCredential(masked)).toBe(true);
 	});
 
+	it('mask a credential that is no text as well, and keep what tells nothing', () => {
+		const value = {
+			apiKey: { current: 'live-key', previous: null },
+			password: 1234,
+			refreshToken: ['first', 'second'],
+			secretKey: true,
+			privateKey: null,
+			clientSecret: {}
+		};
+
+		expect(fromArchiveCell(column({}), cellOf(value))).toEqual({
+			apiKey: '********',
+			password: '********',
+			refreshToken: '********',
+			secretKey: true,
+			privateKey: null,
+			clientSecret: {}
+		});
+	});
+
 	it('mask it in the text SQLite keeps instead, and leave any other text alone', () => {
 		const cell = cellOf('{ "apiKey": "live-key" }', { type: 'text' });
 

@@ -47,13 +47,22 @@ function namesCredential(key: string): boolean {
 	return CREDENTIAL_KEYS.has(comparable(key));
 }
 
+/** Whether a value kept under the name of a credential can be one. An empty value or a yes or no tells nothing. */
+function mayBeCredential(value: unknown): boolean {
+	if (value === null || value === undefined || value === '' || typeof value === 'boolean') {
+		return false;
+	}
+	const isEmptyObject = typeof value === 'object' && Object.keys(value).length === 0;
+	return !isEmptyObject;
+}
+
 /**
  * A structured value as JSON, without the credentials in it. The marks of `@ExportRedacted()` name columns, and what an
  * integration or a plugin keeps inside one of them is known to nobody else.
  */
 function toJson(value: unknown): string {
 	const masked = JSON.stringify(value, (key, nested) => {
-		const isCredential = typeof nested === 'string' && nested !== '' && namesCredential(key);
+		const isCredential = namesCredential(key) && mayBeCredential(nested);
 		return isCredential ? MASKED_CREDENTIAL : nested;
 	});
 	return JSON.stringify(scrubUserCredentials(JSON.parse(masked), { keepPayRate: true }));
