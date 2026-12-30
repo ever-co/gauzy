@@ -65,7 +65,11 @@ export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<Impo
 					// This row was imported before, so this is an UPDATE of a live row. An export
 					// archive carries placeholders where credentials were (GHSA-j5h5-r956-rxc3); writing
 					// them back would replace working tokens and password digests with masks and nulls.
-					let row = omitExportRedactionPlaceholders(repository.metadata.target as ExportEntityClass, entity);
+					let row = omitExportRedactionPlaceholders(
+						repository.metadata.target as ExportEntityClass,
+						entity,
+						repository.metadata.columns
+					);
 					if (repository.metadata.tableName === USER_TABLE) {
 						row = await this._withServerOwnedEmailConfirmation(repository, destinationId, row);
 					}

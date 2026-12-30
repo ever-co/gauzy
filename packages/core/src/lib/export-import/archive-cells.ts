@@ -78,6 +78,11 @@ function declaresText({ target, propertyName }: ColumnMetadata): boolean {
 	);
 }
 
+/** Whether a column holds nothing but text, which the export writes as it is. */
+export function holdsOrdinaryText(column: ColumnMetadata): boolean {
+	return declaresText(column) && !holdsJson(column);
+}
+
 /** A text without the credentials of the structured value it holds. Any other text stays as it is. */
 function maskText(text: string): string {
 	const value = parseStructured(text);

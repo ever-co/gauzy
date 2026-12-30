@@ -353,6 +353,20 @@ describe('ImportService: an archive the export wrote', () => {
 		expect(again.settings).toEqual({ apiKey: 'entered-again' });
 	});
 
+	it('brings back a text that only looks like a masked credential', async () => {
+		const text = '{"password":"********"}';
+		await message(FIRST, text);
+		await exportTenant();
+		await importIntoNextTenant();
+		const [copy] = await messagesOf(NEXT_TENANT);
+		await dataSource.getRepository(MessageFixture).update(copy.id, { body: 'changed since' });
+
+		await importIntoNextTenant();
+
+		const [again] = await messagesOf(NEXT_TENANT);
+		expect(again.body).toBe(text);
+	});
+
 	it.each([
 		['before the rows it holds', (tables: any[]) => tables],
 		['after the rows it holds', (tables: any[]) => [...tables].reverse()]

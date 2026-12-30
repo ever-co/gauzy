@@ -1,6 +1,7 @@
 import { isFunction } from '@gauzy/utils';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { maskSecret } from '../core/decorators/is-secret';
-import { holdsMaskedCredential } from './archive-cells';
+import { holdsMaskedCredential, holdsOrdinaryText } from './archive-cells';
 
 /**
  * Reflect metadata key carrying the per-class list of "mask this column in an export archive" marks.
@@ -282,9 +283,15 @@ const EMBEDDED_MASK_PATTERN = /\*{4,}/;
  * @param entity - The entity class the row belongs to. When it is not a class nothing can be known
  *                 about its marks, and the row is returned unchanged.
  * @param row - The mapped import row.
+ * @param columns - The columns of the entity. What a person wrote in one that holds text alone is kept as it is, also
+ *                  where it looks like a masked credential.
  * @returns A shallow copy of `row` without the redaction placeholders.
  */
-export function omitExportRedactionPlaceholders<T extends object>(entity: ExportEntityClass, row: T): Partial<T> {
+export function omitExportRedactionPlaceholders<T extends object>(
+	entity: ExportEntityClass,
+	row: T,
+	columns: readonly ColumnMetadata[] = []
+): Partial<T> {
 	const copy = { ...row } as Record<string, unknown>;
 	if (!isFunction(entity)) {
 		return copy as Partial<T>;
@@ -304,8 +311,9 @@ export function omitExportRedactionPlaceholders<T extends object>(entity: Export
 			delete copy[property];
 		}
 	}
+	const ordinaryTexts = new Set(columns.filter(holdsOrdinaryText).map(({ propertyName }) => propertyName));
 	for (const property of Object.keys(copy)) {
-		if (holdsMaskedCredential(copy[property])) {
+		if (!ordinaryTexts.has(property) && holdsMaskedCredential(copy[property])) {
 			delete copy[property];
 		}
 	}
