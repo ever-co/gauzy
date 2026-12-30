@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ID, IInboxPushSubscription } from '@gauzy/contracts';
 import {
-	ExportRedacted,
 	MikroOrmBaseEntityRepository,
 	MultiORMColumn,
 	MultiORMEntity,
+	SkipExport,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
 
@@ -17,7 +17,10 @@ export class MikroOrmInboxPushSubscriptionRepository extends MikroOrmBaseEntityR
  * browser's `PushSubscription` gives it — the push service's endpoint and the device's keys — and how it fared. The
  * person's own: registered, listed and removed by them; pushed to by the delivery sweep; removed by the sweep when the
  * push service says the device is gone, or after `INBOX_PUSH_MAX_FAILURES` failures in a row.
+ *
+ * Never exported: whoever holds the endpoint and the keys can address the device, and without them a row is of no use.
  */
+@SkipExport()
 @MultiORMEntity('inbox_push_subscription', { mikroOrmRepository: () => MikroOrmInboxPushSubscriptionRepository })
 export class InboxPushSubscription extends TenantOrganizationBaseEntity implements IInboxPushSubscription {
 	@MultiORMColumn()
@@ -26,7 +29,6 @@ export class InboxPushSubscription extends TenantOrganizationBaseEntity implemen
 	@MultiORMColumn({ nullable: true })
 	employeeId?: ID;
 
-	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	endpoint!: string;
 
@@ -34,11 +36,9 @@ export class InboxPushSubscription extends TenantOrganizationBaseEntity implemen
 	@MultiORMColumn({ type: 'varchar', length: 64 })
 	endpointHash!: string;
 
-	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	p256dh!: string;
 
-	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	auth!: string;
 

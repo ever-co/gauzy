@@ -30,7 +30,6 @@ jest.mock('@gauzy/core', () => {
 		constructor(public readonly change: unknown) {}
 	}
 	return {
-		ExportRedacted: decorator,
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
 		SkipExport: decorator,
