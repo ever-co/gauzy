@@ -4,6 +4,7 @@ import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, Length, MaxLength } f
 import {
 	ColumnIndex,
 	ColumnNumericTransformerPipe,
+	ExportRedacted,
 	JsonColumn,
 	MultiORMColumn,
 	MultiORMEntity,
@@ -97,6 +98,7 @@ export class GiftCard extends TenantOrganizationBaseEntity implements IGiftCard 
 	@IsString()
 	@MaxLength(255)
 	@Exclude({ toPlainOnly: true })
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true, select: false, hidden: true })
 	pin?: string;
 

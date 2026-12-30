@@ -8,6 +8,7 @@ import { ConfigService } from '@gauzy/config';
 import { getEntitiesFromPlugins } from '@gauzy/plugin';
 import { isFunction } from '@gauzy/utils';
 import { ConnectionEntityManager } from '../../database/connection-entity-manager';
+import { sharesRowsWithEveryTenant } from '../shared-rows';
 import { isExportSkipped } from '../skip-export.decorator';
 import {
 	AccountingTemplate,
@@ -1418,7 +1419,11 @@ export class RepositoriesService implements OnModuleInit {
 
 			const repositoryRelationsGraph = await this.getRepositoryRelationsGraph(repository);
 
-			this.dynamicEntitiesClassMap.push({ ...repositoryRelationsGraph, isPluginTable: true });
+			this.dynamicEntitiesClassMap.push({
+				...repositoryRelationsGraph,
+				isPluginTable: true,
+				excludeGlobalDefaults: !sharesRowsWithEveryTenant(entity)
+			});
 		}
 	}
 
