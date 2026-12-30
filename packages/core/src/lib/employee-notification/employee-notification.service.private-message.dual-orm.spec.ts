@@ -140,6 +140,7 @@ interface IAnswers {
 	relabelledWhileRemoved: boolean;
 	ownInListOfReceivers: string[] | 'refused';
 	otherRecords: Record<string, string[] | 'refused'>;
+	recordsAsMikroOrmReadsThem: Record<string, string[] | 'refused'>;
 	pageWhileOneArrives: string[];
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
@@ -238,6 +239,14 @@ async function readAs(
 				listed: { entity: In([BaseEntityEnum.Task, BaseEntityEnum.ChatMessage]), title: NOTICES.task.title },
 				excluded: { entity: Not(BaseEntityEnum.Comment), title: NOTICES.task.title },
 				guessed: { entity: In([BaseEntityEnum.Task, BaseEntityEnum.ChatMessage]), title: DIRECT }
+			},
+			(where) => listed({ where })
+		),
+		recordsAsMikroOrmReadsThem: await answersOf(
+			{
+				listed: { entity: { $in: [BaseEntityEnum.Task] }, title: NOTICES.task.title },
+				own: { receiverEmployeeId: { $in: [reader.employeeId] }, title: own.title },
+				guessed: { entity: { $in: [BaseEntityEnum.ChatMessage] }, title: DIRECT }
 			},
 			(where) => listed({ where })
 		),
@@ -516,6 +525,15 @@ describe('EmployeeNotificationService shows the text of a private message to its
 					excluded: ['task'],
 					guessed: []
 				});
+			}
+		});
+
+		it('applies the same rule to the operators that MikroORM alone reads', () => {
+			const { listed, own, guessed } = of('admin').recordsAsMikroOrmReadsThem;
+			const isMikroOrm = ormType === 'mikro-orm';
+			expect(guessed).not.toContain('direct');
+			if (isMikroOrm) {
+				expect({ listed, own, guessed }).toEqual({ listed: ['task'], own: ['toAdmin'], guessed: [] });
 			}
 		});
 

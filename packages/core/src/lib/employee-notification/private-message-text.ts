@@ -84,11 +84,16 @@ function asOperator(condition: unknown): FindOperator<unknown> {
 	return Equal(condition);
 }
 
-/** The clause with one more condition on a column, next to the one it may already have there. */
+/**
+ * The clause with one more condition on a column, next to the one it may already have there.
+ *
+ * @param native The condition as MikroORM reads it in a group, where no TypeORM operator is translated.
+ */
 function narrowed(
 	clause: NotificationWhere,
 	column: keyof EmployeeNotification,
-	condition: unknown
+	condition: unknown,
+	native: unknown = condition
 ): NotificationWhere {
 	const stated: unknown = clause[column];
 	if (stated === undefined) {
@@ -98,7 +103,7 @@ function narrowed(
 	const isOnlyKnownToMikroOrm = isObject(stated) && !(stated instanceof FindOperator);
 	if (isOnlyKnownToMikroOrm) {
 		const group = [clause['$and'] ?? []].flat();
-		return { ...clause, $and: [...group, { [column]: condition }] } as NotificationWhere;
+		return { ...clause, $and: [...group, { [column]: native }] } as NotificationWhere;
 	}
 	return { ...clause, [column]: And(asOperator(stated), asOperator(condition)) };
 }
@@ -109,7 +114,7 @@ function readablePartsOf(clause: NotificationWhere, readerEmployeeId?: ID): Noti
 		return [clause];
 	}
 
-	const halves = [narrowed(clause, 'entity', Not(QUOTING_ENTITY))];
+	const halves = [narrowed(clause, 'entity', Not(QUOTING_ENTITY), { $ne: QUOTING_ENTITY })];
 	if (readerEmployeeId) {
 		halves.push(narrowed(clause, 'receiverEmployeeId', readerEmployeeId));
 	}
