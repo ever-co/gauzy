@@ -26,10 +26,11 @@ jest.mock('../import-record', () => ({
 	}
 }));
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AfterLoad, Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { EXPORT_MANIFEST_FILE, writeExportManifest } from '../export-manifest';
 import { ExportRedacted } from '../export-redact.decorator';
 import { ExportService } from '../export/export.service';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
@@ -200,6 +201,7 @@ describe('ImportService: an archive the export wrote', () => {
 		for (const item of [...items(), roleItem()]) {
 			await service.getAsCsv({ csvDir: folder } as any, item, { tenantId: TENANT });
 		}
+		await writeExportManifest(folder);
 	}
 
 	async function importIntoNextTenant(tables: any[] = [...items(), roleItem()]): Promise<number> {
@@ -319,6 +321,20 @@ describe('ImportService: an archive the export wrote', () => {
 		expect(copy.settings).toEqual(settings);
 		expect(copy.readers).toEqual([]);
 		expect(Buffer.from(copy.content)).toEqual(content);
+	});
+
+	it('keeps a text of an archive that does not mark its structured values', async () => {
+		await message(FIRST, 'a text that looks like one', { settings: 'json:1' });
+		await exportTenant();
+		const older = { format: 'gauzy-export', version: 1, spreadsheetSafeCells: true };
+		await writeFile(join(folder, EXPORT_MANIFEST_FILE), JSON.stringify(older));
+		const file = join(folder, 'message.csv');
+		await writeFile(file, (await readFile(file, 'utf8')).replace('json:""json:1""', 'json:1'));
+
+		await importIntoNextTenant();
+
+		const [{ settings }] = await messagesOf(NEXT_TENANT);
+		expect(settings).toBe('json:1');
 	});
 
 	it('leaves the settings a row has when the archive only holds a masked credential of them', async () => {

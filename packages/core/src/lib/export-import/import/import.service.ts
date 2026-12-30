@@ -29,7 +29,7 @@ import {
 import { ExportEntityClass, getExportRedactedProperties } from '../export-redact.decorator';
 import { fromArchiveCell, isLostCell } from '../archive-cells';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
-import { usesSpreadsheetSafeCells } from '../export-manifest';
+import { usesSpreadsheetSafeCells, usesStructuredCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
 import { extractImportArchive, IMPORT_ARCHIVE_LIMITS } from './import-archive-extract';
 import { ImportedLinks } from './imported-links';
@@ -257,6 +257,7 @@ export class ImportService {
 		// legacy dump, a filled-in `/export/template` or an externally built CSV set would otherwise
 		// lose a legitimate leading apostrophe from a value such as `'=notes` (GHSA-7xp5-j564-4752).
 		const decodeCells = await usesSpreadsheetSafeCells(extractPath);
+		const holdsStructuredCells = await usesStructuredCells(extractPath);
 		const tables = repositories.map(({ repository }) => repository.metadata.tableName);
 		const links = new ImportedLinks(
 			await ImportedLinks.tablesOfRows(extractPath, tables),
@@ -317,7 +318,7 @@ export class ImportService {
 								}
 								const sourceId = data['id'];
 								try {
-									await this.migrateImportEntityRecord(item, data, links);
+									await this.migrateImportEntityRecord(item, data, links, holdsStructuredCells);
 								} catch (error) {
 									// The rows of the platform's own tables carry the others, so the first refusal stops
 									// the import. So it does after a clean-up: what is still there must not be wiped.
@@ -492,7 +493,12 @@ export class ImportService {
 	/*
 	 * Map static tables import record before insert data
 	 */
-	async migrateImportEntityRecord(item: IRepositoryModel, entity: any, links?: ImportedLinks): Promise<any> {
+	async migrateImportEntityRecord(
+		item: IRepositoryModel,
+		entity: any,
+		links?: ImportedLinks,
+		holdsStructuredCells = false
+	): Promise<any> {
 		const { repository } = item;
 		const masterTable = repository.metadata.tableName;
 
@@ -500,7 +506,7 @@ export class ImportService {
 			try {
 				const source = JSON.parse(JSON.stringify(entity));
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
-				const mapped = await this.mapFields(item, entity);
+				const mapped = await this.mapFields(item, entity, holdsStructuredCells);
 				await this.mapNamedRelations(item, mapped);
 				const hasItsRows = (await links?.mapPlainColumns(item, mapped)) ?? true;
 				if (!hasItsRows) {
@@ -1170,7 +1176,7 @@ export class ImportService {
 	 * Map tenant & organization base fields here
 	 * Notice: Please add timestamp field here if missing
 	 */
-	async mapFields(item: IRepositoryModel, data: any) {
+	async mapFields(item: IRepositoryModel, data: any, holdsStructuredCells = false) {
 		if ('id' in data && isNotEmpty(data['id'])) {
 			delete data['id'];
 		}
@@ -1198,19 +1204,20 @@ export class ImportService {
 				data['organizationId'] = record ? record.destinationId : IsNull().value;
 			}
 		}
-		return await this.mapTimeStampsFields(item, await this.mapRelationFields(item, data));
+		return await this.mapTimeStampsFields(item, await this.mapRelationFields(item, data), holdsStructuredCells);
 	}
 
 	/*
 	 * Map timestamps fields here
 	 */
-	async mapTimeStampsFields(item: IRepositoryModel, data: any) {
+	async mapTimeStampsFields(item: IRepositoryModel, data: any, holdsStructuredCells = false) {
 		const { repository } = item;
 		for await (const column of repository.metadata.columns as ColumnMetadata[]) {
 			const { propertyName, type } = column;
 			if (`${propertyName}` in data) {
-				const structured = fromArchiveCell(column, data[propertyName]);
-				if (structured !== undefined) {
+				const structured = holdsStructuredCells && fromArchiveCell(column, data[propertyName]);
+				const isStructured = holdsStructuredCells && structured !== undefined;
+				if (isStructured) {
 					data[propertyName] = structured;
 					continue;
 				}
