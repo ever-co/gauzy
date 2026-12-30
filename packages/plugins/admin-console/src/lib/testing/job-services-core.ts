@@ -35,6 +35,7 @@ export function jobServicesCore(): Record<string, unknown> {
 		JsonColumn: decorator,
 		MultiORMColumn: decorator,
 		MultiORMEntity: decorator,
+		SkipExport: decorator,
 		VersionedColumn: decorator
 	};
 }

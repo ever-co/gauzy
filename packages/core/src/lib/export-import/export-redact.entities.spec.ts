@@ -398,6 +398,13 @@ describe('export redaction of the real entity graph', () => {
 			expect(unmarked).toEqual([]);
 		});
 
+		it('leaves out the error log of the installation, whose groups count the errors of every tenant', () => {
+			const errorLog = pluginEntities.filter((entity) => /^AdminError(Group|Occurrence)$/.test(entity.name));
+
+			expect(errorLog).toHaveLength(2);
+			expect(errorLog.every((entity) => isExportSkipped(entity))).toBe(true);
+		});
+
 		it('actually walks the plugin entities, including the ones this advisory marked', () => {
 			// Without this, a broken glob or a plugin that fails to load would leave the guard above
 			// passing over an empty plugin list — green, and checking nothing.
