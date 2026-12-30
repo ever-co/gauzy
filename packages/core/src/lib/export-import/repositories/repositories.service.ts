@@ -443,6 +443,8 @@ export interface IForeignKey<T = any> {
 	column: string;
 	inverseColumn?: string;
 	repository: Repository<T>;
+	/** Whether a row cannot be written without this link. */
+	isRequired?: boolean;
 }
 
 export interface IColumnRelationMetadata<T = any> {
@@ -1253,9 +1255,11 @@ export class RepositoriesService implements OnModuleInit {
 						].includes(relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`)
 				)
 				.map((relation) => {
+					const column = relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`;
 					return {
-						column: relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`,
-						repository: this._connectionEntityManager.getRepository(relation.type)
+						column,
+						repository: this._connectionEntityManager.getRepository(relation.type),
+						isRequired: entityMetadata.findColumnWithDatabaseName(column)?.isNullable === false
 					};
 				}) || [];
 
@@ -1318,7 +1322,36 @@ export class RepositoriesService implements OnModuleInit {
 			});
 		}
 
-		return result;
+		return this.requiredTablesFirst(result);
+	}
+
+	/**
+	 * Keeps the order of the tables, except that a table comes after those its rows cannot be written without. An
+	 * import writes the tables in this order, and the database refuses an option group whose product is not there yet.
+	 *
+	 * @param items - The tables of the graph.
+	 */
+	private requiredTablesFirst(items: IRepositoryModel[]): IRepositoryModel[] {
+		const byTable = new Map(items.map((item) => [item.repository.metadata.tableName, item]));
+		const ordered = new Set<IRepositoryModel>();
+		const visited = new Set<IRepositoryModel>();
+
+		const place = (item: IRepositoryModel) => {
+			if (visited.has(item)) {
+				return;
+			}
+			visited.add(item);
+			for (const { repository, isRequired } of item.foreignKeys ?? []) {
+				const required = isRequired && byTable.get(repository.metadata.tableName);
+				if (required) {
+					place(required);
+				}
+			}
+			ordered.add(item);
+		};
+		items.forEach(place);
+
+		return [...ordered];
 	}
 
 	/**
