@@ -83,12 +83,22 @@ function isOtherKnownEntity(entity: unknown): boolean {
 	return entity !== QUOTING_ENTITY && known.includes(entity);
 }
 
+/** The receivers a condition lists, as TypeORM's `In` or as MikroORM's `$in`. */
+function listedReceivers(receiver: unknown): unknown {
+	const isListOperator = receiver instanceof FindOperator && receiver.type === 'in';
+	if (isListOperator) {
+		return receiver.value;
+	}
+	return receiver?.['$in'];
+}
+
 /** Whether a condition on the receiver leaves room for the reader. */
 function mayBeReceivedBy(readerEmployeeId: ID, receiver: unknown): boolean {
-	if (receiver instanceof FindOperator) {
-		return receiver.type === 'in' && receiver.value.includes(readerEmployeeId);
+	if (receiver === undefined || receiver === readerEmployeeId) {
+		return true;
 	}
-	return receiver === undefined || receiver === readerEmployeeId;
+	const listed = listedReceivers(receiver);
+	return Array.isArray(listed) && listed.includes(readerEmployeeId);
 }
 
 /** The two halves of a condition on the text: the reader's own notifications, and those that quote nobody. */

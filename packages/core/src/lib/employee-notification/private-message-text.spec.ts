@@ -1,4 +1,4 @@
-import { Not } from 'typeorm';
+import { In, Not } from 'typeorm';
 import { BaseEntityEnum } from '@gauzy/contracts';
 import { EmployeeNotification } from './employee-notification.entity';
 import { findWithReadableText, whereWithReadableText, withoutQuoteOfOthers } from './private-message-text';
@@ -52,6 +52,23 @@ describe('the text of a private message in a notice', () => {
 			{ ...condition, receiverEmployeeId: ADMIN },
 			{ ...condition, entity: Not(BaseEntityEnum.ChatMessage) }
 		]);
+	});
+
+	it.each<[string, unknown]>([
+		['In', In([BEN, ADMIN])],
+		['$in', { $in: [BEN, ADMIN] }]
+	])('keeps the own notices of a list of receivers given as %s', (_form, receiverEmployeeId) => {
+		const condition = { title: GUESS, entity: BaseEntityEnum.ChatMessage };
+		const where = whereWithReadableText({ ...condition, receiverEmployeeId } as object, ADMIN);
+		expect(where).toEqual([{ ...condition, receiverEmployeeId: ADMIN }]);
+	});
+
+	it.each<[string, unknown]>([
+		['others only', In([BEN])],
+		['everybody else', Not(ADMIN)]
+	])('finds no private message by its text among %s', (_form, receiverEmployeeId) => {
+		const condition = { title: GUESS, entity: BaseEntityEnum.ChatMessage, receiverEmployeeId };
+		expect(whereWithReadableText(condition as object, ADMIN)).toEqual({ id: In([]) });
 	});
 
 	it('takes a row for a private message when it was read without its record', () => {
