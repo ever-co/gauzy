@@ -25,10 +25,10 @@ jest.mock('../import-record', () => ({
 	}
 }));
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Column, DataSource, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ExportService } from '../export/export.service';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
@@ -38,8 +38,19 @@ import { ImportService } from './import.service';
 const TENANT = 'a0000000-0000-4000-8000-00000000000a';
 const NEXT_TENANT = 'b0000000-0000-4000-8000-00000000000b';
 const FIRST = 'c0000000-0000-4000-8000-0000000000c1';
+const SECOND = 'c0000000-0000-4000-8000-0000000000c2';
+const PICTURE = 'c0000000-0000-4000-8000-0000000000c3';
 
-/** A plugin table that holds structured values and binary content. */
+@Entity('picture')
+class PictureFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+}
+
+/** A plugin table that holds structured values, binary content and a link without a column. */
 @Entity('message')
 class MessageFixture {
 	@PrimaryGeneratedColumn('uuid')
@@ -59,9 +70,13 @@ class MessageFixture {
 
 	@Column({ type: 'blob', nullable: true })
 	content: Buffer;
+
+	@ManyToOne(() => PictureFixture, { nullable: true })
+	@JoinColumn()
+	picture: PictureFixture;
 }
 
-const ENTITIES = [MessageFixture];
+const ENTITIES = [MessageFixture, PictureFixture];
 
 /** What one tenant exports, another one imports: the rows go through the real files and the real writes. */
 describe('ImportService: an archive the export wrote', () => {
@@ -135,11 +150,22 @@ describe('ImportService: an archive the export wrote', () => {
 	const messagesOf = async (tenantId: string) =>
 		await dataSource.getRepository(MessageFixture).find({
 			where: { tenantId },
+			relations: { picture: true },
 			order: { body: 'ASC' }
 		});
 
 	const message = (id: string, body: string, values: object = {}) =>
 		dataSource.getRepository(MessageFixture).save({ id, tenantId: TENANT, body, readers: [], ...values });
+
+	it('writes a link whose foreign key is no property of the entity', async () => {
+		await dataSource.getRepository(PictureFixture).insert({ id: PICTURE, tenantId: TENANT });
+		await message(FIRST, 'without a picture');
+		await message(SECOND, 'with a picture', { picture: { id: PICTURE } });
+
+		await exportTenant();
+
+		expect(await readFile(join(folder, 'message.csv'), 'utf8')).toContain(PICTURE);
+	});
 
 	it('brings structured values, empty lists and binary content back', async () => {
 		const settings = { theme: 'dark', rows: [1, 2], nested: { note: 'a "quoted", text' } };

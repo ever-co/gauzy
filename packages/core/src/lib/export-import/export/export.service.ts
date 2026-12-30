@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FindManyOptions, IsNull, Repository } from 'typeorm';
+import { FindManyOptions, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { v4 as uuidv4 } from 'uuid';
 // archiver 8 is ES modules with one class per format (the `archiver('zip')` factory is gone).
@@ -207,16 +207,14 @@ export class ExportService {
 		const hasTenantId = columnNames.includes('tenantId');
 		const hasOrganizationId = columnNames.includes('organizationId');
 
+		const exportedRows = [conditions['where'] ?? []].flat();
 		let defaultItems: unknown[] = [];
 		let defaultItemsCount = 0;
 
 		if (item.isTenantBased !== false && item.excludeGlobalDefaults !== true && hasTenantId && hasOrganizationId) {
-			[defaultItems, defaultItemsCount] = await repository.findAndCount({
-				where: {
-					tenantId: IsNull(),
-					organizationId: IsNull()
-				}
-			});
+			const sharedRows = { tenantId: IsNull(), organizationId: IsNull() };
+			[defaultItems, defaultItemsCount] = await repository.findAndCount({ where: sharedRows });
+			exportedRows.push(sharedRows);
 		}
 
 		const count = itemsCount + defaultItemsCount;
@@ -229,7 +227,8 @@ export class ExportService {
 		}
 
 		if (count > 0) {
-			const rows = this.redactRows(repository, [...items, ...defaultItems]);
+			const links = await this.linksWithoutColumn(repository, exportedRows);
+			const rows = this.redactRows(repository, [...items, ...defaultItems], links);
 			await this.csvWriter(job, nameFile, rows);
 			return true;
 		}
@@ -253,9 +252,14 @@ export class ExportService {
 	 *
 	 * @param repository - The repository the rows were loaded from.
 	 * @param rows - Hydrated entities.
+	 * @param links - What {@link linksWithoutColumn} read for them.
 	 * @returns Plain objects safe to hand to `csv-writer`.
 	 */
-	private redactRows(repository: Repository<any>, rows: unknown[]): Record<string, unknown>[] {
+	private redactRows(
+		repository: Repository<any>,
+		rows: unknown[],
+		links: ReadonlyMap<unknown, Record<string, unknown>>
+	): Record<string, unknown>[] {
 		const entity = repository.metadata.target;
 		const columns = repository.metadata.columns.map((column: ColumnMetadata) => column.propertyName);
 
@@ -269,8 +273,42 @@ export class ExportService {
 
 		return rows.map((row) => {
 			const redacted = redactForExport(entity as ExportEntityClass, row as object, columns);
-			return toArchiveCells(repository.metadata.columns, redacted);
+			return toArchiveCells(repository.metadata.columns, { ...redacted, ...links.get(row['id']) });
 		});
+	}
+
+	/**
+	 * Reads the links whose foreign key is no property of the entity (`equipment.image`). Nothing loads them with the
+	 * row, so the archive lost them. They are read apart from the rows, because the entities take no bare id there under
+	 * MikroORM.
+	 *
+	 * @param repository - The repository of the exported table.
+	 * @param where - The conditions of the exported rows, any of which is enough; none for every row.
+	 * @returns The linked ids of each row, by the row's id.
+	 */
+	private async linksWithoutColumn(
+		repository: Repository<any>,
+		where: FindOptionsWhere<any>[]
+	): Promise<Map<unknown, Record<string, unknown>>> {
+		const { relations = [] } = repository.metadata;
+		const names = relations
+			.filter(({ joinColumns, propertyName }) =>
+				joinColumns.some((column) => column.propertyName === propertyName)
+			)
+			.map(({ propertyName }) => propertyName);
+		if (names.length === 0) {
+			return new Map();
+		}
+
+		const query = repository.createQueryBuilder('record').select('record.id', 'id');
+		for (const name of names) {
+			query.addSelect(`record.${name}`, name);
+		}
+		if (where.length > 0) {
+			query.where(where);
+		}
+		const records = await query.getRawMany();
+		return new Map(records.map(({ id, ...links }) => [id, links]));
 	}
 
 	/**
