@@ -12,6 +12,7 @@ import * as path from 'node:path';
 import { isFunction, isNotEmpty } from '@gauzy/utils';
 import { RequestContext } from './../../core/context';
 import { ExportEntityClass, redactForExport } from '../export-redact.decorator';
+import { toArchiveCells } from '../archive-cells';
 import { toSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { writeExportManifest } from '../export-manifest';
 
@@ -266,7 +267,10 @@ export class ExportService {
 			);
 		}
 
-		return rows.map((row) => redactForExport(entity as ExportEntityClass, row as object, columns));
+		return rows.map((row) => {
+			const redacted = redactForExport(entity as ExportEntityClass, row as object, columns);
+			return toArchiveCells(repository.metadata.columns, redacted);
+		});
 	}
 
 	/**

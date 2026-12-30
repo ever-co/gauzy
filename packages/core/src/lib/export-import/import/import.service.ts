@@ -26,6 +26,7 @@ import {
 	hasSingleLocationOwner,
 	SINGLE_LOCATION_OWNER_MESSAGE
 } from '../../warehouse/single-location-owner.constraint';
+import { fromArchiveCell, isLostCell } from '../archive-cells';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { usesSpreadsheetSafeCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
@@ -1138,6 +1139,15 @@ export class ImportService {
 		for await (const column of repository.metadata.columns as ColumnMetadata[]) {
 			const { propertyName, type } = column;
 			if (`${propertyName}` in data) {
+				const structured = fromArchiveCell(column, data[propertyName]);
+				if (structured) {
+					data[propertyName] = structured;
+					continue;
+				}
+				if (isLostCell(column, data[propertyName])) {
+					delete data[propertyName];
+					continue;
+				}
 				if (isNotEmpty(data[`${propertyName}`])) {
 					if (type.valueOf() === Date || type === 'datetime' || type === 'timestamp') {
 						data[`${propertyName}`] = convertToDatetime(data[`${propertyName}`]);

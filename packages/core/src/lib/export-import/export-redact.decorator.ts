@@ -1,5 +1,6 @@
 import { isFunction } from '@gauzy/utils';
 import { maskSecret } from '../core/decorators/is-secret';
+import { holdsMaskedCredential } from './archive-cells';
 
 /**
  * Reflect metadata key carrying the per-class list of "mask this column in an export archive" marks.
@@ -300,6 +301,11 @@ export function omitExportRedactionPlaceholders<T extends object>(entity: Export
 			? typeof value === 'string' && EMBEDDED_MASK_PATTERN.test(value)
 			: typeof value === 'string' && MASKED_VALUE_PATTERN.test(value);
 		if (isPlaceholder) {
+			delete copy[property];
+		}
+	}
+	for (const property of Object.keys(copy)) {
+		if (holdsMaskedCredential(copy[property])) {
 			delete copy[property];
 		}
 	}
