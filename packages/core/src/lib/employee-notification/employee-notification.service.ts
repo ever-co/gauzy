@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
 import {
+	BaseEntityEnum,
 	ID,
 	IEmployeeNotification,
 	IEmployeeNotificationCreateInput,
@@ -631,6 +632,10 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		return count > 0;
 	}
 
+	private async isPrivateMessageNotice(id: ID): Promise<boolean> {
+		return (await super.countBy({ id, entity: BaseEntityEnum.ChatMessage })) > 0;
+	}
+
 	/**
 	 * Edits a notification without re-addressing it.
 	 *
@@ -640,6 +645,9 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 	 * notification could re-point it at a colleague and name any sender, which is a forged notification
 	 * by a second route. Both columns and both relations are dropped from every patch. The rest of the
 	 * edit (read state, hold, archive) behaves as before.
+	 *
+	 * The notice of a private message also stays about that message: filed under another record, its quote would be
+	 * open to everybody who reads the notifications of others.
 	 */
 	public async update(
 		id: string | FindOptionsWhere<EmployeeNotification>,
@@ -662,6 +670,11 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		void _receiverEmployee;
 
 		if (typeof id === 'string') {
+			const namesRecord = patch.entity !== undefined;
+			if (namesRecord && (await this.isPrivateMessageNotice(id))) {
+				delete patch.entity;
+				delete patch.entityId;
+			}
 			const { manager } = this.typeOrmEmployeeNotificationRepository;
 			const tenantId = RequestContext.currentTenantId();
 			await assertEntityReferenceNotForeign(manager, patch, tenantId, () => this.findOneByIdString(id));

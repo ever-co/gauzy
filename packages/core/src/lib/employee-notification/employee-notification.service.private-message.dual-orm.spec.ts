@@ -121,6 +121,8 @@ interface IAnswers {
 	byTitleOfBen: string[];
 	removed: string;
 	recovered: string;
+	relabelled: string;
+	relabelledWhileRemoved: boolean;
 	ownInListOfReceivers: string[] | 'refused';
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
@@ -173,6 +175,10 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 			(page: any) => namesOf(page.items),
 			() => 'refused'
 		);
+	const relabel = async (): Promise<string> => {
+		await service.update(NOTICES.direct.id, { entity: BaseEntityEnum.Task, entityId: idOf(99), isRead: true });
+		return (await service.findOneByIdString(NOTICES.direct.id, { withDeleted: true })).title;
+	};
 	const directOnly = { id: NOTICES.direct.id, receiverEmployeeId: BEN };
 	return {
 		list: titlesOf(list.items),
@@ -201,7 +207,9 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 				receiverEmployeeId: In([reader.employeeId ?? BEN])
 			}
 		}),
+		relabelled: await relabel(),
 		removed: (await service.softRemove(NOTICES.direct.id)).title,
+		relabelledWhileRemoved: await isAllowed(relabel()),
 		recovered: (await service.softRecover(NOTICES.direct.id)).title,
 		removesNoticeOfAdmin: await isAllowed(service.softRemove(NOTICES.toAdmin.id)),
 		restoresNoticeOfAdmin: await isAllowed(service.softRecover(NOTICES.toAdmin.id)),
@@ -424,6 +432,13 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			for (const reader of ['admin', 'adminWithoutEmployee', 'ben'] as const) {
 				expect(of(reader).storedAfterwards).toEqual(STORED);
 			}
+		});
+
+		it('keeps the notice of a private message about that message', () => {
+			expect(of('admin').relabelled).toBe('Anna Reed sent you a message');
+			expect(of('admin').relabelledWhileRemoved).toBe(false);
+			expect(of('admin').recovered).toBe('Anna Reed sent you a message');
+			expect(of('ben').relabelled).toBe(DIRECT);
 		});
 
 		it('finds an own notice by its title in a list of receivers', () => {
