@@ -898,6 +898,7 @@
 			"MERGE": "Daten zusammenführen",
 			"CLEAN_UP": "Säubern Sie vor dem Import.",
 			"EXPORT_MESSAGE": "Klicken Sie auf \"EXPORTIEREN\", um alle Tabellen aus der Datenbank herunterzuladen.",
+			"EXPORT_PRIVATE_MESSAGES": "Diese Datei enthält auch private Nachrichten im vollen Wortlaut.",
 			"IMPORT_MESSAGE": "Klicken Sie auf \"IMPORTIEREN\", um alle Tabellen in der Datenbank einzufügen. Der Name der hochzuladenden Datei sollte \"archive.zip\" sein. Wählen Sie außerdem zwischen den Optionen \"Daten zusammenführen\" und \"Bereinigen vor dem Import\".",
 			"IMPORT_HISTORY_MESSAGE": "Sie können hier Ihre kürzlich importierten Dateien verfolgen.",
 			"SELECT_FILE": "Datei auswählen",

@@ -897,6 +897,7 @@
 			"MERGE": "Scal dane",
 			"CLEAN_UP": "Posprzątaj przed zaimportowaniem",
 			"EXPORT_MESSAGE": "Kliknij \"EXPORT\" to pobrać wszystkie tabele z bazy danych",
+			"EXPORT_PRIVATE_MESSAGES": "Ten plik zawiera także pełną treść prywatnych wiadomości.",
 			"IMPORT_MESSAGE": "Kliknij \"IMPORTUJ\", aby wstawić wszystkie tabele do bazy danych. Nazwa pliku do przesłania powinna być: \"archive.zip\". Wybierz również spośród opcji \"Scal dane\" i \"Wyczyść przed importem\"",
 			"IMPORT_HISTORY_MESSAGE": "Możesz śledzić tutaj swoje niedawno zaimportowane pliki",
 			"SELECT_FILE": "Wybierz plik",
