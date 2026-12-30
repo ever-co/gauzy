@@ -21,6 +21,7 @@ import {
 	IWorkSpace
 } from '@gauzy/contracts';
 import { ComponentEnum, GuiDrag, SYSTEM_DEFAULT_LAYOUT } from '@gauzy/ui-core/common';
+import { IAddressConfirmation } from '../workspace/asks-to-confirm-address';
 
 export interface AppState {
 	user: IUser;
@@ -34,6 +35,8 @@ export interface AppState {
 	selectedWorkspace: IWorkSpace;
 	workspacesLoading: boolean;
 	workspacesError: string | null;
+	/** Whether the listed workspaces are incomplete until the user confirms their address, and if a link can be sent. */
+	workspacesConfirmation: IAddressConfirmation;
 	systemLanguages: ILanguage[];
 	featureToggles: IFeatureToggle[];
 	featureOrganizations: IFeatureOrganization[];
@@ -66,6 +69,7 @@ export function createInitialAppState(): AppState {
 		workspaces: [],
 		workspacesLoading: false,
 		workspacesError: null,
+		workspacesConfirmation: {},
 		featureToggles: [],
 		featureOrganizations: [],
 		featureTenant: [],
@@ -158,6 +162,7 @@ export class Store {
 	selectedWorkspace$ = this.appQuery.select((state) => state.selectedWorkspace);
 	workspacesLoading$ = this.appQuery.select((state) => state.workspacesLoading);
 	workspacesError$ = this.appQuery.select((state) => state.workspacesError);
+	workspacesConfirmation$ = this.appQuery.select((state) => state.workspacesConfirmation);
 	userRolePermissions$ = this.appQuery.select((state) => state.userRolePermissions);
 	featureToggles$ = this.appQuery.select((state) => state.featureToggles);
 	featureOrganizations$ = this.appQuery.select((state) => state.featureOrganizations);
@@ -606,12 +611,25 @@ export class Store {
 		this.appStore.update({ workspacesError: error });
 	}
 
+	/** Whether the listed workspaces are incomplete until the user confirms their address, and if a link can be sent. */
+	get workspacesConfirmation(): IAddressConfirmation {
+		return this.appQuery.getValue().workspacesConfirmation;
+	}
+
 	/**
 	 * Load workspaces and update the store
 	 * @param workspaces - Array of workspaces to set
 	 * @param selectedWorkspaceId - ID of the workspace to mark as selected
+	 * @param confirmation - What the API says about the user's address; left out, what it said last still holds
 	 */
-	setWorkspaces(workspaces: IWorkSpace[], selectedWorkspaceId?: string): void {
+	setWorkspaces(
+		workspaces: IWorkSpace[],
+		selectedWorkspaceId?: string,
+		confirmation: IAddressConfirmation = this.workspacesConfirmation
+	): void {
+		// The answer of the API also fits this type, with its tokens: only these two fields are kept
+		const { awaitsAddressConfirmation, canSendConfirmationLink } = confirmation;
+
 		// Mark the selected workspace
 		const updatedWorkspaces = workspaces.map((workspace) => ({
 			...workspace,
@@ -626,7 +644,8 @@ export class Store {
 			workspaces: updatedWorkspaces,
 			selectedWorkspace,
 			workspacesLoading: false,
-			workspacesError: null
+			workspacesError: null,
+			workspacesConfirmation: { awaitsAddressConfirmation, canSendConfirmationLink }
 		});
 	}
 

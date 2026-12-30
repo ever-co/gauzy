@@ -20,6 +20,7 @@ describe('EmailVerificationNoticeComponent', () => {
 		user: IUser | null;
 		status?: () => Observable<{ isEmailVerified: boolean; verificationEmailSent?: boolean }>;
 		resend?: () => Observable<Object>;
+		awaitsOwner?: boolean;
 	}) {
 		const user$ = new BehaviorSubject<IUser | null>(options.user);
 		const store = {
@@ -49,6 +50,7 @@ describe('EmailVerificationNoticeComponent', () => {
 		});
 
 		const fixture = TestBed.createComponent(EmailVerificationNoticeComponent);
+		fixture.componentInstance.awaitsOwner = options.awaitsOwner ?? false;
 		fixture.detectChanges();
 		return { fixture, component: fixture.componentInstance, authService, user$ };
 	}
@@ -65,6 +67,17 @@ describe('EmailVerificationNoticeComponent', () => {
 		const { component, authService } = setup({ user: VERIFIED });
 		expect(authService.getEmailVerificationStatus).not.toHaveBeenCalled();
 		expect(component.visible()).toBe(false);
+	});
+
+	it('shows for a verified user whose address its owner has yet to confirm, and sends them the link', () => {
+		const { component, authService } = setup({ user: VERIFIED, awaitsOwner: true });
+		expect(authService.getEmailVerificationStatus).not.toHaveBeenCalled();
+		expect(component.visible()).toBe(true);
+		expect(component.email()).toBe('jane@corp.co');
+
+		component.resend();
+		expect(authService.resendEmailVerificationLink).toHaveBeenCalledTimes(1);
+		expect(component.state()).toBe('sent');
 	});
 
 	it('stays hidden where verification is switched off (status answers 404)', () => {

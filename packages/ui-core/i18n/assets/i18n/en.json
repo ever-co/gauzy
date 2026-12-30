@@ -9580,6 +9580,7 @@
 		"DOWNLOAD_BROWSER_EXTENSION": "Download the browser extension"
 	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Other workspaces you belong to show here once you confirm your email address.",
 		"EMAIL_SUGGESTION": "Did you mean {{ email }}?",
 		"CODE_CHARACTER": "Character {{ index }} of {{ total }}",
 		"OPEN_INBOX": "Open your inbox",

@@ -8876,7 +8876,15 @@
 		"DOWNLOAD_MOBILE": "Mobiele app downloaden",
 		"DOWNLOAD_BROWSER_EXTENSION": "Browserextensie downloaden"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Verificatie-e-mail verzenden",
+		"SENDING": "Verzenden…",
+		"SENT": "Er is een verificatielink onderweg naar {{ email }}.",
+		"RESEND_FAILED": "We konden de e-mail nu niet verzenden. Probeer het over enkele minuten opnieuw.",
+		"TOO_MANY_REQUESTS": "Te veel verzoeken. Wacht een minuut en probeer het opnieuw."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Andere werkruimten waar u bij hoort, verschijnen hier zodra u uw e-mailadres hebt bevestigd.",
 		"EMAIL_SUGGESTION": "Bedoelde je {{ email }}?",
 		"CODE_CHARACTER": "Teken {{ index }} van {{ total }}",
 		"OPEN_INBOX": "Open je inbox",
