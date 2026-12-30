@@ -1,0 +1,100 @@
+@use '../../styles/catalog' as *;
+
+.back,
+.inventory {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 1rem;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.code {
+  margin: 0;
+  line-height: 1rem;
+}
+
+.section.first {
+  margin-top: 0;
+}
+
+.variants {
+  margin: 0;
+  padding: 0;
+  border-radius: $radius;
+  box-shadow: $panel;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  list-style: none;
+
+  > li + li {
+    border-top: $hairline;
+  }
+}
+
+.variant {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: $radius;
+  background: transparent;
+  color: var(--text-basic-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  .name {
+    flex: 1 1 auto;
+  }
+
+  nb-icon {
+    flex: none;
+    font-size: 1rem;
+    color: $muted;
+    transition: transform 120ms ease-out;
+  }
+
+  &[aria-expanded='true'] nb-icon {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    background: $hover;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-default);
+    outline-offset: -2px;
+  }
+}
+
+.panels {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0.75rem;
+}
+
+.panel-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .variant nb-icon {
+    transition: none;
+  }
+}

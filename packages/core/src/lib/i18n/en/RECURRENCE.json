@@ -1,0 +1,104 @@
+{
+	"EVERY_DAY": "Every day",
+	"EVERY_N_DAYS": "Every {count} days",
+	"EVERY_WEEK": "Every week on {weekdays}",
+	"EVERY_N_WEEKS": "Every {count} weeks on {weekdays}",
+	"EVERY_MONTH": "Every month on {on}",
+	"EVERY_N_MONTHS": "Every {count} months on {on}",
+	"EVERY_YEAR": "Every year on {on}",
+	"EVERY_N_YEARS": "Every {count} years on {on}",
+	"DAY_OF_MONTH": "day {day}",
+	"LAST_DAY_OF_MONTH": "the last day",
+	"DAY_OF_YEAR": "{month} {day}",
+	"LAST_DAY_OF_YEAR_MONTH": "the last day of {month}",
+	"WEEKDAY_OF_YEAR": "{weekday} of {month}",
+	"MONTH_WITHOUT_DAY_SKIPPED": "A month without this day is skipped",
+	"MONTH_WITHOUT_DAY_ENDS_ON_LAST": "In a month without this day, its last day is used",
+	"YEAR_WITHOUT_DAY_SKIPPED": "A year without this day is skipped",
+	"YEAR_WITHOUT_DAY_ENDS_ON_LAST": "In a year without this day, the last day of the month is used",
+	"UNTIL": "Until {day}",
+	"TIMES": {
+		"one": "{count} time",
+		"other": "{count} times"
+	},
+	"EXCEPT": "Except on {days}",
+	"WEEKDAY": {
+		"MONDAY": "Monday",
+		"TUESDAY": "Tuesday",
+		"WEDNESDAY": "Wednesday",
+		"THURSDAY": "Thursday",
+		"FRIDAY": "Friday",
+		"SATURDAY": "Saturday",
+		"SUNDAY": "Sunday"
+	},
+	"WEEKDAY_OF_MONTH": {
+		"FIRST": {
+			"MONDAY": "the first Monday",
+			"TUESDAY": "the first Tuesday",
+			"WEDNESDAY": "the first Wednesday",
+			"THURSDAY": "the first Thursday",
+			"FRIDAY": "the first Friday",
+			"SATURDAY": "the first Saturday",
+			"SUNDAY": "the first Sunday"
+		},
+		"SECOND": {
+			"MONDAY": "the second Monday",
+			"TUESDAY": "the second Tuesday",
+			"WEDNESDAY": "the second Wednesday",
+			"THURSDAY": "the second Thursday",
+			"FRIDAY": "the second Friday",
+			"SATURDAY": "the second Saturday",
+			"SUNDAY": "the second Sunday"
+		},
+		"THIRD": {
+			"MONDAY": "the third Monday",
+			"TUESDAY": "the third Tuesday",
+			"WEDNESDAY": "the third Wednesday",
+			"THURSDAY": "the third Thursday",
+			"FRIDAY": "the third Friday",
+			"SATURDAY": "the third Saturday",
+			"SUNDAY": "the third Sunday"
+		},
+		"FOURTH": {
+			"MONDAY": "the fourth Monday",
+			"TUESDAY": "the fourth Tuesday",
+			"WEDNESDAY": "the fourth Wednesday",
+			"THURSDAY": "the fourth Thursday",
+			"FRIDAY": "the fourth Friday",
+			"SATURDAY": "the fourth Saturday",
+			"SUNDAY": "the fourth Sunday"
+		},
+		"FIFTH": {
+			"MONDAY": "the fifth Monday",
+			"TUESDAY": "the fifth Tuesday",
+			"WEDNESDAY": "the fifth Wednesday",
+			"THURSDAY": "the fifth Thursday",
+			"FRIDAY": "the fifth Friday",
+			"SATURDAY": "the fifth Saturday",
+			"SUNDAY": "the fifth Sunday"
+		},
+		"LAST": {
+			"MONDAY": "the last Monday",
+			"TUESDAY": "the last Tuesday",
+			"WEDNESDAY": "the last Wednesday",
+			"THURSDAY": "the last Thursday",
+			"FRIDAY": "the last Friday",
+			"SATURDAY": "the last Saturday",
+			"SUNDAY": "the last Sunday"
+		}
+	},
+	"MONTH": {
+		"JANUARY": "January",
+		"FEBRUARY": "February",
+		"MARCH": "March",
+		"APRIL": "April",
+		"MAY": "May",
+		"JUNE": "June",
+		"JULY": "July",
+		"AUGUST": "August",
+		"SEPTEMBER": "September",
+		"OCTOBER": "October",
+		"NOVEMBER": "November",
+		"DECEMBER": "December"
+	}
+}

@@ -14,6 +14,8 @@ export class UserOrganizationCacheService extends AbstractCacheService<IUserOrga
 	) {
 		super(_storageService, _store);
 		this.prefix = UserOrganizationCacheService.name.toString();
-		this.duration = 24 * 3600 * 1000; // 24 Hours
+		// The user, with the organization's tracking settings: a change made in the web is read within 5 minutes;
+		// offline, the last read stays
+		this.duration = 5 * 60 * 1000;
 	}
 }

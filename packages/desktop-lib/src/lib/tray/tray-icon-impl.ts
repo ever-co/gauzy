@@ -1,5 +1,6 @@
 import { AuthenticationHandler } from './auth/authentication-handler';
 import { AuthIPCHandler } from './handlers/auth-ipc-handler';
+import { AuthTokenSync } from './handlers/auth-token-sync';
 import { IConfigStore, ITranslationService, ITrayIconConfig, IUserRepository, IWindowService } from './interfaces';
 import { TrayIcon } from './tray-icon';
 
@@ -15,6 +16,8 @@ export class TrayIconImpl {
 			windowService: IWindowService;
 			configStore: IConfigStore;
 			translationService: ITranslationService;
+			/** The app's token sync, set up before the windows load (see `AuthTokenSync.setupForApp`). */
+			tokenSync?: AuthTokenSync;
 		}
 	) {
 		this.authHandler = new AuthenticationHandler(
@@ -27,7 +30,8 @@ export class TrayIconImpl {
 		this.authIPCHandler = new AuthIPCHandler(
 			dependencies.windowService,
 			dependencies.configStore,
-			this.authHandler
+			this.authHandler,
+			dependencies.tokenSync
 		);
 	}
 

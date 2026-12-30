@@ -9,10 +9,13 @@
 jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
 
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { EnableCatalogForActiveTenants1791000022140 } from './migrations/1791000022140-EnableCatalogForActiveTenants';
 import { SeedItemMasterFeature1791000022150 } from './migrations/1791000022150-SeedItemMasterFeature';
 
-const LOCK = 'gauzy-catalog:migrations';
+/** The catalog lock of `gauzy_acme`, the database the runner answers. */
+const LOCK = databaseScopedMysqlLockName('gauzy-catalog:migrations', 'gauzy_acme');
+const DATABASE_READ = 'SELECT DATABASE() AS `database`';
 
 interface IRecordedRunner {
 	readonly queryRunner: QueryRunner;
@@ -29,6 +32,9 @@ function mysqlRunner(options: { acquired?: number; failOn?: RegExp } = {}): IRec
 		statements.push(sql);
 		if (options.failOn?.test(sql)) {
 			throw new Error('write refused');
+		}
+		if (sql === DATABASE_READ) {
+			return [{ database: 'gauzy_acme' }];
 		}
 		if (sql.includes('GET_LOCK')) {
 			return [{ acquired: options.acquired ?? 1 }];
@@ -69,7 +75,8 @@ describe('the catalog data migrations on MySQL', () => {
 
 		await migration().up(queryRunner);
 
-		expect(statements[0]).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
+		expect(statements[0]).toBe(DATABASE_READ);
+		expect(statements[1]).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
 		expect(statements[statements.length - 1]).toBe('SELECT RELEASE_LOCK(?)');
 		expect(statements.some((sql) => sql.startsWith('INSERT INTO'))).toBe(true);
 		expect(statements.filter((sql) => sql.includes('_LOCK('))).toHaveLength(2);
@@ -80,7 +87,7 @@ describe('the catalog data migrations on MySQL', () => {
 
 		await expect(migration().up(queryRunner)).rejects.toThrow('write refused');
 
-		expect(statements[0]).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
+		expect(statements[1]).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
 		expect(statements[statements.length - 1]).toBe('SELECT RELEASE_LOCK(?)');
 	});
 
@@ -89,6 +96,6 @@ describe('the catalog data migrations on MySQL', () => {
 
 		await expect(migration().up(queryRunner)).rejects.toThrow(LOCK);
 
-		expect(statements).toEqual(['SELECT GET_LOCK(?, 120) AS `acquired`']);
+		expect(statements).toEqual([DATABASE_READ, 'SELECT GET_LOCK(?, 120) AS `acquired`']);
 	});
 });

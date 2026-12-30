@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { FindOptionsWhere } from 'typeorm';
 import { DEFAULT_CHANGELOG_PLATFORM, IChangelog, IPagination } from '@gauzy/contracts';
-import { CrudService } from '@gauzy/core';
+import { CrudService, LegacyFindManyOptions } from '@gauzy/core';
 import { Changelog } from './changelog.entity';
 import { TypeOrmChangelogRepository } from './repository/type-orm-changelog.repository';
 import { MikroOrmChangelogRepository } from './repository/mikro-orm-changelog.repository';
@@ -47,5 +47,64 @@ export class ChangelogService extends CrudService<Changelog> {
 			order: { date: 'DESC', createdAt: 'DESC' },
 			take: ChangelogService.MAX_PUBLIC_ITEMS
 		});
+	}
+
+	/**
+	 * A page of entries, read by the entries' own columns only: an entry is every tenant's to read, the user, the
+	 * tenant and the organization it is linked to are not.
+	 *
+	 * @param options The page, as the caller asked for it.
+	 * @returns The entries, without any linked row.
+	 */
+	public async paginate(options?: LegacyFindManyOptions<Changelog>): Promise<IPagination<Changelog>> {
+		return await super.paginate({
+			where: this.ownColumnsOf(options?.where),
+			order: this.ownColumnsOf(options?.order),
+			skip: options?.skip,
+			take: options?.take,
+			withDeleted: options?.withDeleted
+		});
+	}
+
+	/**
+	 * Counts entries by their own columns only, as {@link paginate} reads them.
+	 *
+	 * @param where The filter, as the caller stated it.
+	 * @returns The number of entries.
+	 */
+	public async countBy(where?: Parameters<CrudService<Changelog>['countBy']>[0]): Promise<number> {
+		return await super.countBy(this.ownColumnsOf(where));
+	}
+
+	/**
+	 * The part of a filter or an ordering that names columns of the entry itself.
+	 *
+	 * @param criteria The filter (one, or alternatives) or the ordering.
+	 * @returns The same criteria without the members that reach a linked row.
+	 */
+	private ownColumnsOf<C>(criteria: C): C {
+		if (Array.isArray(criteria)) {
+			return criteria.map((alternative) => this.ownColumnsOf(alternative)) as unknown as C;
+		}
+
+		if (!criteria || typeof criteria !== 'object') {
+			return criteria;
+		}
+
+		const own = Object.entries(criteria).filter(([name]) => this.isOwnColumn(name));
+
+		return Object.fromEntries(own) as C;
+	}
+
+	/**
+	 * @param name A property name.
+	 * @returns True when it is a column of the entry, false for a relation or anything else.
+	 */
+	private isOwnColumn(name: string): boolean {
+		const { columns, relations } = this.typeOrmRepository.metadata;
+		const isColumn = columns.some((column) => column.propertyName === name);
+		const isRelation = relations.some((relation) => relation.propertyName === name);
+
+		return isColumn && !isRelation;
 	}
 }

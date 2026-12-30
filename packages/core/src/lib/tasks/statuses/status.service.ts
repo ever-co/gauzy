@@ -14,6 +14,7 @@ import {
 	ITenant
 } from '@gauzy/contracts';
 import { isPostgres } from '@gauzy/config';
+import { isJSON } from '@gauzy/utils';
 import { RequestContext } from '../../core/context';
 import { MultiORMEnum } from '../../core/utils';
 import { IPartialEntity } from '../../core/crud/icrud.service';
@@ -23,6 +24,18 @@ import { DEFAULT_GLOBAL_STATUSES } from './default-global-statuses';
 import { TASK_STATUSES_TEMPLATES } from './standard-statuses-template';
 import { TypeOrmTaskStatusRepository } from './repository/type-orm-task-status.repository';
 import { MikroOrmTaskStatusRepository } from './repository/mikro-orm-task-status.repository';
+
+/**
+ * A status listed with raw Knex, with its customer labels as the ORMs answer them: raw Knex reads the text column as
+ * the JSON string it stores.
+ */
+function withParsedCustomerLabels(status: TaskStatus): TaskStatus {
+	const labels: unknown = status.customerLabels;
+	if (typeof labels === 'string') {
+		status.customerLabels = isJSON(labels) ? JSON.parse(labels) : null;
+	}
+	return status;
+}
 
 @Injectable()
 export class TaskStatusService extends TaskMetadataService<TaskStatus> {
@@ -68,7 +81,8 @@ export class TaskStatusService extends TaskMetadataService<TaskStatus> {
 	async fetchAll(params: ITaskStatusFindInput): Promise<IPagination<TaskStatus>> {
 		try {
 			if (this.ormType == MultiORMEnum.TypeORM && isPostgres()) {
-				return await super.fetchAllByKnex(params);
+				const { items, total } = await super.fetchAllByKnex(params);
+				return { items: items.map(withParsedCustomerLabels), total };
 			} else {
 				return await super.fetchAll(params);
 			}
@@ -155,7 +169,10 @@ export class TaskStatusService extends TaskMetadataService<TaskStatus> {
 						isCollapsed: item.isCollapsed,
 						isTodo: item.isTodo,
 						isInProgress: item.isInProgress,
-						isDone: item.isDone
+						isDone: item.isDone,
+						isWaiting: item.isWaiting,
+						isClosed: item.isClosed,
+						customerLabels: item.customerLabels
 					})
 			);
 
@@ -191,7 +208,10 @@ export class TaskStatusService extends TaskMetadataService<TaskStatus> {
 				isCollapsed: item.isCollapsed,
 				isTodo: item.isTodo,
 				isInProgress: item.isInProgress,
-				isDone: item.isDone
+				isDone: item.isDone,
+				isWaiting: item.isWaiting,
+				isClosed: item.isClosed,
+				customerLabels: item.customerLabels
 			}));
 
 			return await this.createMany(entities);

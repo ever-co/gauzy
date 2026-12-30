@@ -2,8 +2,26 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { ISequence, SequenceResetPolicy, ID } from '@gauzy/contracts';
 import { TenantOrganizationBaseEntity } from '../core/entities/internal';
-import { ColumnIndex, MultiORMColumn, MultiORMEntity } from '../core/decorators/entity';
+import {
+	ColumnIndex,
+	DELETED_KEY,
+	MigrationFoldedUniqueIndex,
+	MigrationKeyColumn,
+	MigrationKeyColumns,
+	MultiORMColumn,
+	MultiORMEntity,
+	ORGANIZATION_KEY
+} from '../core/decorators/entity';
 import { MikroOrmSequenceRepository } from './repository/mikro-orm-sequence.repository';
+
+/** `'0'` while the series has no channel and its own id otherwise: only the series without a channel collide on it. */
+const NO_CHANNEL_KEY: MigrationKeyColumn = {
+	name: 'noChannelKey',
+	type: 'varchar',
+	length: 36,
+	expression: "IF(`channelId` IS NULL, '0', `id`)",
+	storage: 'VIRTUAL'
+};
 
 /**
  * A numbering series for human-facing document numbers.
@@ -13,6 +31,19 @@ import { MikroOrmSequenceRepository } from './repository/mikro-orm-sequence.repo
  * handed the same value. A series is scoped to an organization and, optionally, to a channel, which is
  * what lets one organization number its documents per sales surface without the series colliding.
  */
+@MigrationFoldedUniqueIndex(
+	'UQ_sequence_org_key_no_channel',
+	['organizationId', 'key'],
+	'"channelId" IS NULL AND "deletedAt" IS NULL',
+	['organizationKey', 'key', 'noChannelKey', 'deletedKey']
+)
+@MigrationFoldedUniqueIndex(
+	'UQ_sequence_org_channel_key',
+	['organizationId', 'channelId', 'key'],
+	'"channelId" IS NOT NULL AND "deletedAt" IS NULL',
+	['organizationKey', 'channelId', 'key', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY, ORGANIZATION_KEY, NO_CHANNEL_KEY)
 @MultiORMEntity('sequence', { mikroOrmRepository: () => MikroOrmSequenceRepository })
 export class Sequence extends TenantOrganizationBaseEntity implements ISequence {
 	/**

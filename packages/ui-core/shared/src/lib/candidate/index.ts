@@ -11,6 +11,7 @@ export * from './candidate-interview-feedback/candidate-interview-feedback.compo
 export * from './candidate-interview-feedback/candidate-interview-feedback.module';
 export * from './candidate-interview-info/candidate-interview-info.component';
 export * from './candidate-interview-info/candidate-interview-info.module';
+export * from './candidate-interview-relations';
 export * from './candidate-interview-mutation/candidate-criterions-form/candidate-criterions-form.component';
 export * from './candidate-interview-mutation/candidate-interview-form/candidate-interview-form.component';
 export * from './candidate-interview-mutation/candidate-interview-mutation.component';

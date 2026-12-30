@@ -43,6 +43,14 @@ error, not a silent DOM fallback.
 | `GAUZY_DOCS_IMPORT_MAX_UNCOMPRESSED_BYTES` | `1073741824` | The most an import zip may unpack to (1 GiB) |
 | `GAUZY_DOCS_PDF_EXPORT_ENABLED` | `false` | PDF export of a page or a subtree; off ⇒ the PDF routes answer 404 `DOCS_PDF_EXPORT_DISABLED` |
 | `GAUZY_DOCS_PDF_MAX_PAGES` | `200` | The most pages one subtree PDF export takes (413 `DOCS_PDF_TOO_MANY_PAGES` past it); at most `499`, a larger value is read as `499` |
+| `GAUZY_DRIVE_PUBLIC_LINKS_ENABLED` | `false` | Public links of the drive, for people without an account; on only when it is exactly `true` |
+| `GAUZY_DRIVE_WEBDAV_ENABLED` | `false` | The network drive (WebDAV) endpoint; on only when it is exactly `true` |
+| `GAUZY_DRIVE_MAX_FILE_SIZE` | `5368709120` | The largest file a resumable upload takes, in bytes (5 GiB) |
+| `GAUZY_DRIVE_UPLOAD_PART_BYTES` | `8388608` | The size of each part of a resumable upload but the last (8 MiB) |
+
+The drive itself is the tenant feature `FEATURE_DRIVE`, off by default. Its parts arrive one by one: until the part
+that reads a variable, a `drive.*` setting or a `DRIVE_*` permission is in, that variable, setting or permission has no
+effect.
 
 ## Pipeline dispatch: queued vs inline
 

@@ -55,13 +55,16 @@ import { applyRowOffset, statesEmptyWindow } from './find-window.helper';
 import { assertCriteriaHasPredicate } from './criteria.helper';
 import {
 	createNewMikroOrmEntity,
+	isManagedByMikroOrm,
 	isStated,
+	statedValues,
 	withCollectionsAsItems,
 	withPrimaryKeyForUpsert
 } from './mikro-orm-insert.helper';
 import { collapseRelationMirrors, stateRelationsFromMirrors } from './mikro-orm-scope-column.helper';
 import { withoutUnloadedReferences } from './mikro-orm-serialize.helper';
 import { assertSensitiveRelationsAllowed } from '../util/sensitive-relations.helper';
+import { assertConditionsStayInTenant } from '../util/unowned-row-relations.helper';
 import { assertCallerColumnsAllowed, CallerColumnCheckOptions } from '../util/caller-restricted-columns.helper';
 import { redactDatabaseError, safeErrorMessage, toClientSafeError } from '../errors/database-error';
 import {
@@ -167,13 +170,18 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 *
 	 * @param options - The find-options about to be issued; ignored when it carries neither `relations`
 	 *                  nor `loadRelationIds`.
-	 * @throws ForbiddenException when a requested relation requires a permission the caller lacks.
+	 * The conditions of the read are checked with them: a filter, a sort or a select that reaches the rows of other
+	 * tenants through a row no tenant owns is refused like the relation itself (see `assertConditionsStayInTenant`).
+	 *
+	 * @throws ForbiddenException when a requested relation requires a permission the caller lacks, or when a relation
+	 * or a condition leaves the caller's tenant.
 	 */
 	protected assertRelationsPermitted(options?: unknown): void {
 		if (!options || typeof options !== 'object') {
 			return;
 		}
 		const metadata = this.typeOrmRepository?.metadata;
+		assertConditionsStayInTenant(metadata, options);
 
 		// `relations` is carried by both the TypeORM and the MikroORM option shapes; the union itself
 		// does not declare it, hence the read through a widened type.
@@ -200,13 +208,15 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 
 	/**
 	 * Refuses a read whose caller-supplied `where`, `order` or `select` names a credential column, or a rate
-	 * column without the right that sets rates (see `assertCallerColumnsAllowed`). Lookups a service builds
-	 * itself are not affected.
+	 * column without the right that sets rates, or a relation without the permission to load it (see
+	 * `assertCallerColumnsAllowed`). Lookups a service builds itself are not affected.
 	 *
 	 * @param read - The find options about to be issued.
 	 * @param options - Set `queryIsWhere` when the read takes a bare `where`.
 	 */
 	protected assertCallerColumnsPermitted(read?: unknown, options?: CallerColumnCheckOptions): void {
+		// Also here, for the counts and the reads by a bare `where`, which take no relations
+		assertConditionsStayInTenant(this.typeOrmRepository?.metadata, read);
 		assertCallerColumnsAllowed(this.typeOrmRepository?.metadata, read, options);
 	}
 
@@ -707,16 +717,15 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 						const entity = await this.mikroOrmRepository.findOne(partialEntity['id']);
 						if (entity) {
 							// If the entity has an ID, perform an upsert operation
-							// An embedded object's relation-id mirror (a plugin's `customFields: { repositoryId }`) is written only
-							// through its relation on an assign (see `stateRelationsFromMirrors`).
+							// A relation-id mirror (`roleId`, a plugin's `customFields: { repositoryId }`) is written only through its
+							// relation on an assign (see `stateRelationsFromMirrors`).
 							this.mikroOrmRepository.assign(
 								entity,
 								stateRelationsFromMirrors(
 									this.mikroOrmMetadata(),
 									this.withoutUncascadedNewRows(
 										withCollectionsAsItems(partialEntity as Record<string, unknown>)
-									),
-									{ embeddedOnly: true }
+									)
 								) as any,
 								assignOptions
 							);
@@ -1226,9 +1235,10 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 	 * Each payload is therefore saved as TypeORM saves it. The row its primary key names is loaded — a
 	 * soft-deleted one included, as TypeORM's loader includes it — and the payload assigned onto it, keys that
 	 * are no property ignored; a payload without a key, or naming no row, is built as `create()` builds one. One
-	 * flush writes them all, in a transaction, as TypeORM's `save()` of an array does. An entity instance is
-	 * upserted as before, since MikroORM writes its change set correctly, and so is every payload handed to a
-	 * stand-in that is not a MikroORM repository, or to an entity whose key is composite.
+	 * flush writes them all, in a transaction, as TypeORM's `save()` of an array does. An entity
+	 * MikroORM manages is upserted as before, since MikroORM writes its change set correctly, and so is every payload
+	 * handed to a stand-in that is not a MikroORM repository, or to an entity whose key is composite. An instance a
+	 * caller built (`new TaskStatus({ tenant })`) is saved like a plain payload.
 	 *
 	 * @param payloads The payloads to save.
 	 * @returns The saved entities, in order.
@@ -1253,13 +1263,17 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 		const saved: T[] = [];
 
 		for (const payload of payloads) {
-			if (Utils.isEntity(payload)) {
+			if (isManagedByMikroOrm(payload)) {
 				saved.push(await repository.upsert(payload as T));
 				continue;
 			}
 
+			let values = payload as object;
+			if (Utils.isEntity(payload)) {
+				values = statedValues(payload);
+			}
 			const data = this.withoutUncascadedNewRows(
-				withCollectionsAsItems(this.withOneKeyPerColumn(payload as object) as Record<string, unknown>)
+				withCollectionsAsItems(this.withOneKeyPerColumn(values) as Record<string, unknown>)
 			);
 			const key = data[primaryKey.name];
 			const existing = isStated(key)
@@ -1267,8 +1281,8 @@ export abstract class CrudService<T extends BaseEntity> implements ICrudService<
 				: null;
 
 			if (existing) {
-				// An embedded object's relation-id mirror is written only through its relation on an assign.
-				repository.assign(existing, stateRelationsFromMirrors(meta, data, { embeddedOnly: true }) as any, {
+				// A relation-id mirror is written only through its relation on an assign.
+				repository.assign(existing, stateRelationsFromMirrors(meta, data) as any, {
 					updateNestedEntities: false,
 					onlyOwnProperties: true,
 					onlyProperties: true

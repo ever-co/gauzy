@@ -25,7 +25,8 @@
 - [ ] **T1**. Contracts `packages/contracts/src/lib/hr-lifecycle.model.ts` (interfaces, enums, DTO and preview
       shapes, event payloads, port interfaces of plan §3) and the optional fields on `IEmployee`,
       `IOrganizationDepartment`, `IOrganizationPosition`, `IEmployeeLevel`; export from `packages/contracts/src/index.ts`.
-      Test: type spec compiles against sample payloads.
+      Test: type spec compiles against sample payloads. Built so far: `hr-lifecycle.model.ts` with its spec; the
+      optional fields on the core interfaces come with T2.
 - [ ] **T2**. Core: properties on `core/employee/employee.entity.ts`,
       `core/organization-department/organization-department.entity.ts`,
       `core/organization-position/organization-position.entity.ts`, `core/employee-level/employee-level.entity.ts` and
@@ -41,19 +42,20 @@
       `core/employee/rate-change-request/rate-change-request.service.ts`. Test:
       migration spec on SQLite (up twice is a no-op); core DTO whitelist spec proves core routes ignore the fields;
       existing address, managed-employee and rate-change suites green with the ports unbound. Migration timestamps: `1791000095100` to `1791000095199` (`packages/plugins/hr-lifecycle`); `1791000095900` to `1791000095999` (`packages/core`).
-- [ ] **T3**. Plugin scaffold `packages/plugins/hr-lifecycle` (package, project, tsconfig, jest, eslint, path
+- [x] **T3**. Plugin scaffold `packages/plugins/hr-lifecycle` (package, project, tsconfig, jest, eslint, path
       mapping), `hr/hr-lifecycle.plugin.ts`, `hr/hr-lifecycle.module.ts`, `hr/hr-lifecycle.features.ts`
       (`FEATURE_HR_LIFECYCLE`, default off), `hr/hr-lifecycle.permissions.ts` (eighteen keys),
       `hr/hr-lifecycle.settings.ts`; registered in `apps/api/src/plugins.ts`.
       Test: plugin list spec; routes answer `404` with the feature off.
-- [ ] **T4**. Migration `hr/database/migrations/1791000095100-CreateHrRecordTables.ts` on the shared core migration
+- [x] **T4**. Migration `hr/database/migrations/1791000095100-CreateHrRecordTables.ts` on the shared core migration
       helpers of `procurement` T4 (`@gauzy/core`) + entities and MikroORM repositories in `hr/entities/`
       (`organization-branch.entity.ts` without address columns, `employee-hr-profile.entity.ts`,
       `employee-personal-detail.entity.ts` without names of `user`, phones or addresses,
       `employee-emergency-contact.entity.ts`, `employee-education.entity.ts`, `employee-previous-employment.entity.ts`,
       `employee-external-id.entity.ts`, `employee-group.entity.ts`, `employee-group-member.entity.ts`,
       `hr-approver.entity.ts`, `hr-position-skill.entity.ts`, `employee-skill-rating.entity.ts`). Test: migration spec
-      on SQLite; repository smoke specs for both ORMs.
+      on SQLite; repository smoke specs for both ORMs. The sensitive columns carry `@VisibleWith` of their group key and
+      are left blank in export archives from the start; the routes that return them come with T9.
 - [ ] **T5** (parallel). Migrations `hr/database/migrations/1791000095110-CreateHrEventTables.ts`,
       `hr/database/migrations/1791000095120-CreateHrLifecycleTables.ts` (activity details on core
       `task_template_task` of `project-costing-and-billing` T60, processes, questionnaire versions, exit interviews) +
@@ -67,9 +69,11 @@
       `final-settlement-line.entity.ts`, `hr-document-type.entity.ts`, `employee-document.entity.ts`,
       `signature-request.entity.ts`, `signature-signer.entity.ts`, `employment-contract.entity.ts`,
       `reorg-scenario.entity.ts`, `hr-headcount-snapshot.entity.ts`. Test: migration specs.
-- [ ] **T7**. Permission, feature and setting contributions with `defaultFor` (plan §9 grants); no seed migration.
-      Files: `hr/hr-lifecycle.permissions.ts`, `hr/hr-lifecycle.features.ts`, `hr/hr-lifecycle.settings.ts`. Test:
-      grants present for super admin, admin, manager and employee from the contributions.
+- [x] **T7**. Permission, feature and setting contributions with `defaultFor` (plan §9 grants). Existing installations
+      get the catalogue row and a disabled toggle per tenant from `1791000095190-SeedHrLifecycleFeature`, and the
+      default grants from `1791000095195-SeedHrLifecycleRolePermissions`. Files: `hr/hr-lifecycle.permissions.ts`,
+      `hr/hr-lifecycle.features.ts`, `hr/hr-lifecycle.settings.ts` and the two migrations. Test: grants present for
+      super admin, admin, manager and employee from the contributions, on a new and on an existing tenant.
 - [ ] **T8**. Ports in `hr/ports/` (`hr-provided-ports.ts`, `hr-consumed-ports.ts`): provided (`HR_REPORTING_LINE`,
       `HR_APPROVER_RESOLVER`, `HR_ACTIVE_EMPLOYEE_CHECK`, `HR_DIRECTORY`, `HR_EMPLOYEE_RULE_CONTEXT`, `HR_SIGNATURES`, the
       core `MANAGED_EMPLOYEE_SOURCES` and `EMPLOYEE_RATE_CHANGE_HANDLER` bindings) and consumed (`HR_WORKING_CALENDAR`,

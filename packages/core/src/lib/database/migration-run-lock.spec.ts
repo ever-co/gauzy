@@ -1,6 +1,7 @@
 import { DataSource, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlQueryRunner } from 'typeorm/driver/mysql/MysqlQueryRunner';
 import type { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { takeKeyColumnGenerations } from './generated-column-synchronization';
 import {
 	MIGRATION_RUN_LOCK_KEYS,
 	MYSQL_MIGRATION_RUN_LOCK,
@@ -440,9 +441,20 @@ describe('migration run lock', () => {
 		});
 
 		describe('on Postgres', () => {
-			/** Resolves once `condition` holds, yielding to timers in between. */
-			const until = async (condition: () => boolean) => {
+			/**
+			 * Resolves once `condition` holds, yielding to timers in between; fails after `deadlineMs`.
+			 *
+			 * Without the deadline a condition that never holds was left to Jest's timeout, which only reports
+			 * the case as failed while this loop goes on looking. The waits below take a few timer ticks against
+			 * the fake database, so the default is far above them and well below the 5 s a case has here (Jest's
+			 * default): the case fails with what it waited for, not with a timeout.
+			 */
+			const until = async (what: string, condition: () => boolean, deadlineMs = 2_000): Promise<void> => {
+				const startedAt = Date.now();
 				while (!condition()) {
+					if (Date.now() - startedAt > deadlineMs) {
+						throw new Error(`Not within ${deadlineMs} ms: ${what}`);
+					}
 					await new Promise((resolve) => setTimeout(resolve, 1));
 				}
 			};
@@ -469,16 +481,19 @@ describe('migration run lock', () => {
 				const waiting = lock.acquire(database.session(waiterLog)).then(() => {
 					acquired = true;
 				});
-				await until(() => waiterLog.length >= 3);
+				try {
+					await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
 
-				// Refused three times and still not holding it; and nothing of the waiter is inside the database:
-				// a statement that waited there would hold a snapshot, which is what the holder's
-				// CREATE INDEX CONCURRENTLY deadlocked against.
-				expect(acquired).toBe(false);
-				expect(database.blockedStatements).toBe(0);
-
-				await lock.release(holder);
-				await waiting;
+					// Refused three times and still not holding it; and nothing of the waiter is inside the database:
+					// a statement that waited there would hold a snapshot, which is what the holder's
+					// CREATE INDEX CONCURRENTLY deadlocked against.
+					expect(acquired).toBe(false);
+					expect(database.blockedStatements).toBe(0);
+				} finally {
+					// Also when the wait above ran out: left alone, the waiter asks every millisecond for good.
+					await lock.release(holder);
+					await waiting;
+				}
 
 				expect(acquired).toBe(true);
 				expect(new Set(waiterLog)).toEqual(new Set([PG_LOCK_SQL]));
@@ -490,10 +505,15 @@ describe('migration run lock', () => {
 				await MYSQL_MIGRATION_RUN_LOCK.acquire(holder);
 
 				const waiting = MYSQL_MIGRATION_RUN_LOCK.acquire(database.session());
-				await until(() => database.blockedStatements === 1);
-
-				await MYSQL_MIGRATION_RUN_LOCK.release(holder);
-				await waiting;
+				try {
+					await until(
+						'one lock statement blocked inside the database',
+						() => database.blockedStatements === 1
+					);
+				} finally {
+					await MYSQL_MIGRATION_RUN_LOCK.release(holder);
+					await waiting;
+				}
 				expect(database.blockedStatements).toBe(0);
 			});
 
@@ -506,9 +526,13 @@ describe('migration run lock', () => {
 				await lock.acquire(holder);
 
 				const waiting = lock.acquire(database.session(waiterLog));
-				await until(() => waiterLog.length >= 3);
-				await lock.release(holder);
-				await waiting;
+				try {
+					await until('3 asks for the lock by the waiter', () => waiterLog.length >= 3);
+				} finally {
+					// Also when the wait above ran out: the waiter would go on asking, and reporting, for good.
+					await lock.release(holder);
+					await waiting;
+				}
 
 				expect(messages[0]).toBe(
 					'Another process is running the database migrations: waiting for it to finish.'
@@ -870,6 +894,113 @@ describe('migration run lock', () => {
 			).rejects.toThrow('not connected');
 			expect(createQueryRunner).not.toHaveBeenCalled();
 			expect(plain).toHaveBeenCalled();
+		});
+	});
+
+	describe('MigrationLockingDataSource.synchronize', () => {
+		/** A stand-in Postgres data source whose database holds `UQ_channel_default` on an expression, and its log. */
+		const postgresStandIn = (isInitialized: boolean) => {
+			const log: string[] = [];
+			const index = { name: 'UQ_channel_default', synchronize: true };
+			const dataSource = {
+				options: { type: 'postgres' },
+				isInitialized,
+				entityMetadatas: [{ tableName: 'channel', indices: [index] }],
+				query: async () => {
+					log.push('read the indexes held on an expression');
+					return [{ table: 'channel', name: 'UQ_channel_default' }];
+				}
+			};
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(`synchronize, drop first: ${drop}, UQ_channel_default synchronized: ${index.synchronize}`);
+			});
+			return { dataSource: dataSource as unknown as MigrationLockingDataSource, log };
+		};
+
+		/** The override, called once on a new stand-in. */
+		const synchronize = async (isInitialized: boolean, dropBeforeSync?: boolean) => {
+			const { dataSource, log } = postgresStandIn(isInitialized);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, dropBeforeSync);
+			return log;
+		};
+
+		it('leaves the indexes held on an expression to the migrations before TypeORM synchronizes', async () => {
+			expect(await synchronize(true)).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false'
+			]);
+		});
+
+		it('synchronizes those indexes again when a later synchronization drops the schema first', async () => {
+			const { dataSource, log } = postgresStandIn(true);
+
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource);
+			await MigrationLockingDataSource.prototype.synchronize.call(dataSource, true);
+
+			expect(log).toEqual([
+				'read the indexes held on an expression',
+				'synchronize, drop first: false, UQ_channel_default synchronized: false',
+				'synchronize, drop first: true, UQ_channel_default synchronized: true'
+			]);
+		});
+
+		it('reads nothing when the schema is dropped first, or when the data source is not connected', async () => {
+			expect([await synchronize(true, true), await synchronize(false)]).toEqual([
+				['synchronize, drop first: true, UQ_channel_default synchronized: true'],
+				['synchronize, drop first: false, UQ_channel_default synchronized: true']
+			]);
+		});
+
+		it('records on MySQL the expression of a generated column a migration created before TypeORM synchronizes', async () => {
+			const log: string[] = [];
+			const keyColumn = {
+				databaseName: 'deletedKey',
+				generatedType: 'STORED',
+				asExpression: 'IF(1, 1, 0)',
+				isSelect: false,
+				isInsert: false,
+				isUpdate: false
+			};
+			const dataSource = {
+				options: { type: 'mysql' },
+				isInitialized: true,
+				metadataTableName: 'typeorm_metadata',
+				entityMetadatas: [{ tableName: 'channel', indices: [], columns: [keyColumn] }],
+				query: async (sql: string, parameters: unknown[] = []) => {
+					const inserts = sql.startsWith('INSERT');
+					if (inserts) {
+						log.push(`record the expression of channel.deletedKey: ${parameters[4]}`);
+					}
+					const readsColumns = sql.includes('COLUMNS');
+					if (readsColumns) {
+						return [{ schema: 'gauzy_sync_example', table: 'channel', name: 'deletedKey' }];
+					}
+					const readsTables = sql.includes('TABLES');
+					if (readsTables) {
+						return [{ present: 1 }];
+					}
+					return [];
+				}
+			};
+			// As `buildMetadatas` leaves it: the key column without its generation.
+			takeKeyColumnGenerations(dataSource as unknown as DataSource);
+			jest.spyOn(DataSource.prototype, 'synchronize').mockImplementation(async (drop?: boolean) => {
+				log.push(
+					`synchronize, drop first: ${drop}, channel.deletedKey generated as: ${keyColumn.asExpression}`
+				);
+			});
+
+			await MigrationLockingDataSource.prototype.synchronize.call(
+				dataSource as unknown as MigrationLockingDataSource
+			);
+
+			expect({ log, generatedAfterwardsAs: keyColumn.asExpression }).toEqual({
+				log: [
+					'record the expression of channel.deletedKey: IF(1, 1, 0)',
+					'synchronize, drop first: false, channel.deletedKey generated as: IF(1, 1, 0)'
+				],
+				generatedAfterwardsAs: undefined
+			});
 		});
 	});
 });

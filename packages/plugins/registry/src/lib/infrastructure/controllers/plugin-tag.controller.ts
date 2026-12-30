@@ -1,23 +1,18 @@
 import { Public } from '@gauzy/common';
 import { ID, IPagination, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
 import {
-	Body,
-	Controller,
-	Delete,
-	Get,
-	HttpStatus,
-	Param,
-	Post,
-	Put,
-	Query,
-	UseGuards,
-	ValidationPipe
-} from '@nestjs/common';
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
+import { Body, Controller, Delete, Get, HttpStatus, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DeleteResult, UpdateResult } from 'typeorm';
 import { PluginTag } from '../../domain/entities/plugin-tag.entity';
 import { PluginTagService } from '../../domain/services/plugin-tag.service';
+import { PluginService } from '../../domain/services/plugin.service';
 import {
 	BulkCreatePluginTagDTO,
 	BulkDeletePluginTagDTO,
@@ -26,6 +21,23 @@ import {
 	UpdatePluginTagDTO
 } from '../../shared/dto/plugin-tag.dto';
 import { IPluginTag, IPluginTagBulkCreateResponse } from '../../shared/models/plugin-tag.model';
+import {
+	allowedOrder,
+	allowedRelations,
+	publicPage,
+	publicPluginTagFilter,
+	PUBLIC_PLUGIN_TAG_RELATIONS
+} from './public-read-options';
+
+/**
+ * A tag as the request describes it, on the plugin it names by id: the store would write a `plugin` object of the body
+ * over that id.
+ */
+function withoutPluginRelation<T extends object>(described: T): T {
+	const row: T & { plugin?: unknown } = { ...described };
+	delete row.plugin;
+	return row;
+}
 
 /**
  * PluginTag Relationship Controller
@@ -54,7 +66,10 @@ import { IPluginTag, IPluginTagBulkCreateResponse } from '../../shared/models/pl
 @UseGuards(TenantPermissionGuard, PermissionGuard)
 @Controller('plugin-tags')
 export class PluginTagController {
-	constructor(private readonly pluginTagService: PluginTagService) {}
+	constructor(
+		private readonly pluginTagService: PluginTagService,
+		private readonly pluginService: PluginService
+	) {}
 
 	/**
 	 * Get all plugin-tag relationships with optional filtering
@@ -88,13 +103,17 @@ export class PluginTagController {
 	@Public()
 	async findAll(
 		@Query() options: any,
-		@Query(new ValidationPipe({ transform: true })) filter: FindPluginTagDTO,
+		@Query(new ReservedKeyValidationPipe({ transform: true })) filter: FindPluginTagDTO,
 		@Query('aggregate') aggregate?: string
 	): Promise<IPagination<PluginTag>> {
+		// A public read: filters on the DTO's ids only, the plugin and the tag of each row and nothing under them, a
+		// sort order on those, and a page; never `select` or `withDeleted` (see public-read-options.ts)
+		const where = publicPluginTagFilter(filter);
+
 		// For count aggregation, users should use GET /plugin-tags?aggregate=count which internally calls the count method
 		if (aggregate === 'count') {
 			// Return count data in IPagination format for consistency
-			const count = await this.pluginTagService.count({ where: filter });
+			const count = await this.pluginTagService.count({ where });
 			return {
 				items: [],
 				total: count
@@ -102,8 +121,10 @@ export class PluginTagController {
 		}
 
 		return this.pluginTagService.findAll({
-			...options,
-			where: filter
+			...publicPage(options),
+			relations: allowedRelations(options?.relations, PUBLIC_PLUGIN_TAG_RELATIONS),
+			order: allowedOrder(options?.order, PUBLIC_PLUGIN_TAG_RELATIONS),
+			where
 		});
 	}
 
@@ -158,8 +179,11 @@ export class PluginTagController {
 		status: HttpStatus.BAD_REQUEST,
 		description: 'Invalid input data or relationship already exists'
 	})
-	async create(@Body(new ValidationPipe({ transform: true })) createDto: CreatePluginTagDTO): Promise<IPluginTag> {
-		return this.pluginTagService.create(createDto);
+	async create(
+		@Body(new ReservedKeyValidationPipe({ transform: true })) createDto: CreatePluginTagDTO
+	): Promise<IPluginTag> {
+		await this.pluginService.assertPublishedInCallerTenant(createDto.pluginId);
+		return this.pluginTagService.create(withoutPluginRelation(createDto));
 	}
 
 	/**
@@ -188,9 +212,11 @@ export class PluginTagController {
 	})
 	async update(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true })) updateDto: UpdatePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) updateDto: UpdatePluginTagDTO
 	): Promise<IPluginTag | UpdateResult> {
-		return this.pluginTagService.update(id, updateDto);
+		const stored = await this.pluginTagService.findOneByIdString(id);
+		await this.pluginService.assertPublishedInCallerTenant(updateDto.pluginId ?? stored.pluginId);
+		return this.pluginTagService.update(id, withoutPluginRelation(updateDto));
 	}
 
 	/**
@@ -218,7 +244,7 @@ export class PluginTagController {
 		}
 	})
 	async batchDelete(
-		@Body(new ValidationPipe({ transform: true })) bulkDeleteDto: BulkDeletePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) bulkDeleteDto: BulkDeletePluginTagDTO
 	): Promise<{ deleted: number }> {
 		const deleted = await this.pluginTagService.bulkDelete(bulkDeleteDto);
 		return { deleted };
@@ -272,8 +298,9 @@ export class PluginTagController {
 		}
 	})
 	async batchCreate(
-		@Body(new ValidationPipe({ transform: true })) bulkCreateDto: BulkCreatePluginTagDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true })) bulkCreateDto: BulkCreatePluginTagDTO
 	): Promise<IPluginTagBulkCreateResponse> {
+		await this.pluginService.assertPublishedInCallerTenant(bulkCreateDto.pluginId);
 		return this.pluginTagService.bulkCreate(bulkCreateDto);
 	}
 

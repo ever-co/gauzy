@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { lockMigrations, MigrationDialect, migrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import {
+	lockMigrations,
+	MigrationDialect,
+	migrationDialect,
+	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName
+} from '@gauzy/core';
 import { ADMIN_CONSOLE_FEATURE_ROW } from '../../admin-console.features';
 import { ADMIN_CONSOLE_MIGRATION_LOCK } from './1791000029100-CreateAdminJobsAndErrorsTables';
 
@@ -147,7 +153,8 @@ export class SeedAdminConsoleFeature1791000029170 implements MigrationInterface 
 		await lockMigrations(queryRunner, ADMIN_CONSOLE_MIGRATION_LOCK);
 		const seed = () => seedFeature(queryRunner, dialect);
 		if (dialect === 'mysql') {
-			await withMysqlNamedLock(queryRunner, ADMIN_CONSOLE_MIGRATION_LOCK, seed);
+			const lockName = await readDatabaseScopedMysqlLockName(queryRunner, ADMIN_CONSOLE_MIGRATION_LOCK);
+			await withMysqlNamedLock(queryRunner, lockName, seed);
 			return;
 		}
 		await seed();

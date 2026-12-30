@@ -3,6 +3,7 @@ import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 import { IUserUpdateInput } from '@gauzy/contracts';
 import { User } from '../user.entity';
 import { CreateUserDTO } from './create-user.dto';
+import { CurrentPasswordDTO } from './current-password.dto';
 
 /**
  * Base class for updating user-related fields.
@@ -39,7 +40,7 @@ class UpdateUserBaseDTO extends PickType(User, [
  * is what keeps identity/verification columns (`id`, `emailVerifiedAt`, `emailToken`, `refreshToken`, …)
  * out of a body that is otherwise spread straight onto the entity.
  */
-class UpdateUserCredentialsDTO {
+class UpdateUserCredentialsDTO extends CurrentPasswordDTO {
 	@ApiPropertyOptional({ type: () => String })
 	@IsOptional()
 	@IsString()

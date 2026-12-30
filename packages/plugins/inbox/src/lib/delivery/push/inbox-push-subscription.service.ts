@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { ID, IInboxPushSubscription, IInboxPushSubscriptionInput } from '@gauzy/contracts';
 import { refusalForEndpointHost, RequestContext } from '@gauzy/core';
 import { InboxPushSubscription } from './inbox-push-subscription.entity';
-import { INBOX_PUSH_MAX_FAILURES, readInboxWebPushConfig } from './inbox-push.constants';
+import { INBOX_PUSH_MAX_DEVICES, INBOX_PUSH_MAX_FAILURES, readInboxWebPushConfig } from './inbox-push.constants';
 
 /** The key a device is known by: the SHA-256 of its endpoint, hex. */
 export function endpointHashOf(endpoint: string): string {
@@ -68,7 +68,7 @@ export class InboxPushSubscriptionService {
 			return this.refresh(existing.id as ID, values);
 		}
 		try {
-			return await this.repository.save(
+			const device = await this.repository.save(
 				this.repository.create({
 					tenantId,
 					organizationId: organizationId ?? undefined,
@@ -81,11 +81,27 @@ export class InboxPushSubscriptionService {
 					failures: 0
 				})
 			);
+			await this.dropOldestBeyondLimit(tenantId, userId);
+			return device;
 		} catch (error) {
 			// The unique key refused: another request registered the same device meanwhile. Its row is this one's.
 			const written = await this.repository.findOne({ where: { tenantId, userId, endpointHash } });
 			if (!written) throw error;
 			return this.refresh(written.id as ID, values);
+		}
+	}
+
+	/** Keeps the person's newest devices: each one is a request the delivery sweep makes for every push. */
+	private async dropOldestBeyondLimit(tenantId: ID, userId: ID): Promise<void> {
+		const beyond = await this.repository.find({
+			select: { id: true },
+			where: { tenantId, userId },
+			order: { createdAt: 'DESC' },
+			skip: INBOX_PUSH_MAX_DEVICES,
+			take: INBOX_PUSH_MAX_DEVICES
+		});
+		if (beyond.length) {
+			await this.repository.delete({ id: In(beyond.map((device) => device.id as ID)) });
 		}
 	}
 

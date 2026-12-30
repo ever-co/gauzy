@@ -45,7 +45,8 @@ import {
 	ITimesheet,
 	IEmployee,
 	IEmployeeFindInput,
-	ID
+	ID,
+	IOrganization
 } from '@gauzy/contracts';
 import { environment as env } from '@gauzy/config';
 import { isNotEmpty } from '@gauzy/utils';
@@ -73,6 +74,7 @@ import { withoutTrackedDataRelations } from '../../core/util/tracked-data-sensit
 import { prepareSQLQuery as p } from '../../database/database.helper';
 import { EmployeeService } from '../../employee/employee.service';
 import { ManagedEmployeeService } from '../../employee/managed-employee.service';
+import { FeatureService, IFeatureToggleScope } from '../../feature/feature.service';
 import { ITrackingTurnedOffScope } from './events/tracking-turned-off.event';
 import {
 	DeleteTimeSpanCommand,
@@ -84,9 +86,13 @@ import {
 	UpdateEmployeeTotalWorkedHoursCommand
 } from '../time-log/commands';
 import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../timesheet/commands';
+import { ActivityMeasurement } from '../time-slot/activity-measurement';
 import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
+	assertWebTimerAllowed,
+	projectIdFollowingTask,
+	requirementsUnderControls,
 	projectIdForEntry,
 	teamIdForEntry
 } from '../time-log/organization-tracking-requirements';
@@ -287,8 +293,26 @@ export class TimerService {
 		private readonly _commandBus: CommandBus,
 		private readonly _managedEmployeeService: ManagedEmployeeService,
 		// Asked before a run starts, when a feature binds it; unbound, nothing is asked.
-		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard
+		@Optional() @Inject(TIME_LOG_WRITE_GUARD) private readonly writeGuard?: ITimeLogWriteGuard,
+		// Tells whether the time tracking controls are on; a service built without it applies none of them.
+		@Optional() private readonly _features?: FeatureService,
+		// Marks the slots a moved start makes as not measured where activity is not; built without it, none is marked.
+		@Optional() private readonly _activityMeasurement?: ActivityMeasurement
 	) {}
+
+	/**
+	 * The organization's switches as a start meets them: "time follows the task's project" counts only while the time
+	 * tracking controls are on, whatever its stored value. The feature is read only when the switch is set.
+	 *
+	 * @param organization The employee's organization, with its switches.
+	 * @param scope That organization and its tenant.
+	 */
+	private async trackingRequirementsOf(
+		organization: IOrganization | undefined,
+		scope: IFeatureToggleScope
+	): Promise<IOrganization | undefined> {
+		return await requirementsUnderControls(organization, this._features, scope);
+	}
 
 	/**
 	 * Refuses a run about to start when the bound guard refuses it (422 with its code).
@@ -556,9 +580,12 @@ export class TimerService {
 
 		// Get the employee ID
 		const { id: employeeId, organizationId } = employee;
-		const requirements = employee.organization;
+		const requirements = await this.trackingRequirementsOf(employee.organization, { tenantId, organizationId });
 		const trackedEmployee = { employeeId, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
+
+		// A start from the web app is refused while its timer is turned off, before any running timer is closed
+		assertWebTimerAllowed(requirements, source);
 
 		// A break is refused unless the organization allows breaks; it is not work, so the rules on what work must name
 		// (plan, project, team, task) do not apply to it, and it is never billable.
@@ -582,8 +609,16 @@ export class TimerService {
 			planDay: request.planDay
 		});
 
+		// Where the organization files time under the task's project, a start sent with another project is filed under
+		// its task's: the run's history keeps the project it was sent with, and the answer names it
+		const filing = await projectIdFollowingTask(
+			manager,
+			trackedEmployee,
+			{ taskId, projectId: request.projectId },
+			requirements
+		);
 		const takesTaskProject = PROJECT_FROM_TASK_SOURCES.includes(source);
-		const startContext = { taskId, organizationTeamId: teamIdToLog, projectId: request.projectId };
+		const startContext = { taskId, organizationTeamId: teamIdToLog, projectId: filing.projectId };
 		const projectIdToLog = await projectIdForEntry(
 			manager,
 			trackedEmployee,
@@ -653,8 +688,9 @@ export class TimerService {
 			// Create a new time log entry using the command bus. It is written in one transaction with the check that the
 			// close above left no other run going (`isOnlyRun`): when one still runs, nothing is written and the start is
 			// refused (ever-co/ever-gauzy#11826)
-			const timeLog = await this._commandBus.execute(
-				new TimeLogCreateCommand(run, undefined, { isOnlyRun: true })
+			const { refiledFromProjectId } = filing;
+			const timeLog: ITimeLog = await this._commandBus.execute(
+				new TimeLogCreateCommand(run, undefined, { isOnlyRun: true, refiledFromProjectId })
 			);
 
 			// The next start or stop went on while this run was being written, and may have read the runs going before
@@ -673,8 +709,9 @@ export class TimerService {
 
 			this.debug(() => `last created time log: ${JSON.stringify(timeLog)}`);
 
-			// Return the newly created time log entry
-			return timeLog;
+			// The newly created time log entry, with the project the start was sent with when it was filed elsewhere:
+			// the timer tells the person where its time went
+			return refiledFromProjectId ? Object.assign(timeLog, { refiledFromProjectId }) : timeLog;
 		});
 	}
 
@@ -1311,6 +1348,12 @@ export class TimerService {
 			return false;
 		}
 
+		// What the slots made here hold: no activity, and the mark that says so where the organization measures none
+		const noActivity: Partial<ITimeSlot> = { keyboard: 0, mouse: 0, overall: 0 };
+		if (missing.length > 0) {
+			await this._activityMeasurement?.discardUnmeasured([noActivity], run);
+		}
+
 		let changesSlots = missing.length > 0;
 		await this.typeOrmTimeLogRepository.manager.transaction(async (manager: EntityManager) => {
 			for (const { window, slot, holdsTheStart } of recount) {
@@ -1332,7 +1375,7 @@ export class TimerService {
 				}
 			}
 			for (const window of missing) {
-				const slotId = await this.slotOfWindow(manager, run, window);
+				const slotId = await this.slotOfWindow(manager, run, window, noActivity);
 				await manager.createQueryBuilder().relation(TimeLog, 'timeSlots').of(timeLogId).add(slotId);
 			}
 		});
@@ -1369,9 +1412,15 @@ export class TimerService {
 	 * @param manager - The transaction's entity manager.
 	 * @param run - The run the window belongs to.
 	 * @param window - The window, from its start to its end, with the seconds the run covers in it.
+	 * @param noActivity - The activity values of a slot created here.
 	 * @returns The slot's id.
 	 */
-	private async slotOfWindow(manager: EntityManager, run: ITimeLog, window: RunWindow): Promise<ID> {
+	private async slotOfWindow(
+		manager: EntityManager,
+		run: ITimeLog,
+		window: RunWindow,
+		noActivity: Partial<ITimeSlot>
+	): Promise<ID> {
 		const { employeeId, organizationId, tenantId } = run;
 		const windowStart = moment.utc(window.startedAt).startOf('minute');
 		const { start: startedAt } = getDateRangeFormat(windowStart, windowStart);
@@ -1392,9 +1441,7 @@ export class TimerService {
 			employeeId,
 			startedAt: startedAt as Date,
 			duration: window.duration,
-			keyboard: 0,
-			mouse: 0,
-			overall: 0
+			...noActivity
 		});
 		const created = await manager.save(slot);
 		return created.id;

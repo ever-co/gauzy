@@ -31,9 +31,10 @@ import { ChatFollowedThread, ChatMessagePatch, ChatUiService } from '../../servi
 import { BrowseChannelsDialogComponent, NewChannelContext, NewChannelDialogComponent, NewDirectDialogComponent } from '../../dialogs/chat-dialogs.component';
 import { CategoriesDialogComponent } from '../../dialogs/chat-settings-dialogs.component';
 import { ChatListView, ConversationListComponent } from '../conversation-list/conversation-list.component';
-import { ConversationViewComponent } from '../conversation-view/conversation-view.component';
+import { ChatMessageAnchor, ConversationViewComponent } from '../conversation-view/conversation-view.component';
 import { PersonAvatarComponent } from '../person-avatar/person-avatar.component';
 import { PersonCardComponent, PersonCardMembership } from '../person-card/person-card.component';
+import { SearchPageComponent } from '../search-page/search-page.component';
 import { ThreadPaneComponent } from '../thread-pane/thread-pane.component';
 
 /** What the page shows. */
@@ -134,7 +135,8 @@ function viewportSize(): { width: number; height: number } {
 		ConversationViewComponent,
 		ThreadPaneComponent,
 		PersonAvatarComponent,
-		PersonCardComponent
+		PersonCardComponent,
+		SearchPageComponent
 	],
 	template: `
 		<nb-card class="chat" data-test="chat-page">
@@ -173,6 +175,7 @@ function viewportSize(): { width: number; height: number } {
 									(newChannel)="openNewChannel()"
 									(newDirect)="openNewDirect()"
 									(browse)="openBrowse()"
+									(stateChanged)="onStateChanged($event.conversationId, $event.state)"
 								></ngx-chat-conversation-list>
 							</div>
 
@@ -348,6 +351,15 @@ function viewportSize(): { width: number; height: number } {
 											</div>
 										</section>
 									}
+									@case ('search') {
+										<ngx-chat-search-page
+											[conversations]="conversations()"
+											[people]="people()"
+											[conversationNames]="conversationNames()"
+											[meEmployeeId]="meEmployeeId()"
+											[untitled]="'CHAT.UNNAMED' | translate"
+										></ngx-chat-search-page>
+									}
 									@case ('conversation') {
 										@if (selected(); as conversation) {
 											<ngx-chat-conversation-view
@@ -365,6 +377,8 @@ function viewportSize(): { width: number; height: number } {
 												[untitled]="'CHAT.UNNAMED' | translate"
 												[highlightId]="highlightId()"
 												[patch]="rootPatch()"
+												(anchored)="onAnchored($event)"
+												(linkGone)="onLinkGone(conversation.id)"
 												(openThread)="openThread($event)"
 												(stateChanged)="onStateChanged(conversation.id, $event)"
 												(conversationChanged)="upsert($event)"
@@ -562,6 +576,7 @@ function viewportSize(): { width: number; height: number } {
 											[canCreateTask]="canCreateTask()"
 											[organizationId]="organizationId()"
 											[tenantId]="tenantId()"
+											[highlightId]="threadHighlightId()"
 											(closed)="closeThread()"
 											(rootChanged)="onRootChanged($event)"
 										></ngx-chat-thread-pane>
@@ -1767,22 +1782,43 @@ export class ChatPageComponent implements OnInit {
 		map(() => this.route.snapshot.firstChild ?? this.route.snapshot)
 	);
 
-	/** `:conversationId`, `?thread=`, `?message=` and the view's name, as signals. */
+	/** `:conversationId`, `?thread=` and the view's name, as signals. */
 	protected readonly conversationId = toSignal(this.activeView$.pipe(map((view) => view.paramMap.get('conversationId')), distinctUntilChanged()), {
 		initialValue: null
 	});
 	protected readonly threadId = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('thread')), distinctUntilChanged()), { initialValue: null });
-	protected readonly highlightId = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('message')), distinctUntilChanged()), { initialValue: null });
+	/**
+	 * The message the conversation opens at: the permalink's (`:conversationId/m/:messageId`), or `?message=`. Both are read
+	 * with the conversation's id, so the two always belong together.
+	 */
+	protected readonly highlightId = toSignal(
+		this.activeView$.pipe(
+			map((view) => view.paramMap.get('messageId') ?? view.queryParamMap.get('message')),
+			distinctUntilChanged()
+		),
+		{ initialValue: null }
+	);
+	/** Where that message is, once the conversation found it. */
+	private readonly anchor = signal<ChatMessageAnchor | null>(null);
+	/** That message again, for the open thread it is a reply in. */
+	protected readonly threadHighlightId = computed(() => {
+		const anchor = this.anchor();
+		return anchor && anchor.messageId === this.highlightId() && anchor.threadRootId === this.threadId() ? anchor.messageId : null;
+	});
 	private readonly routeView = toSignal(this.activeView$.pipe(map((view) => (view.data['view'] as string | undefined) ?? null), distinctUntilChanged()), {
 		initialValue: null
 	});
 
-	protected readonly view = computed<'home' | 'conversation' | 'unreads' | 'threads'>(() => {
+	protected readonly view = computed<'home' | 'conversation' | 'unreads' | 'threads' | 'search'>(() => {
 		if (this.routeView() === 'unreads') return 'unreads';
 		if (this.routeView() === 'threads') return 'threads';
+		if (this.routeView() === 'search') return 'search';
 		return this.conversationId() ? 'conversation' : 'home';
 	});
-	protected readonly listView = computed<ChatListView>(() => (this.view() === 'unreads' || this.view() === 'threads' ? this.view() : 'conversation') as ChatListView);
+	protected readonly listView = computed<ChatListView>(() => {
+		const view = this.view();
+		return view === 'home' ? 'conversation' : view;
+	});
 
 	private readonly user = toSignal(this.store.user$ as Observable<IUser | null>, { initialValue: null });
 	protected readonly meEmployeeId = computed(() => {
@@ -2093,6 +2129,21 @@ export class ChatPageComponent implements OnInit {
 
 	protected openThread(message: IChatMessageWithRelations): void {
 		void this.router.navigate([], { relativeTo: this.viewRoute(), queryParams: { thread: message.id }, queryParamsHandling: 'merge' });
+	}
+
+	/** The linked message was found; a reply that is only in its thread opens there, in place of the bare permalink. */
+	protected onAnchored(anchor: ChatMessageAnchor): void {
+		this.anchor.set(anchor);
+		if (!anchor.threadOnly || this.threadId()) return;
+		void this.router.navigate([], { relativeTo: this.viewRoute(), queryParams: { thread: anchor.threadRootId }, queryParamsHandling: 'merge', replaceUrl: true });
+	}
+
+	/**
+	 * The linked message is gone: the plain conversation takes the link's place, without the thread a search hit opened
+	 * beside it (on a phone the thread would cover the newest page the conversation shows now).
+	 */
+	protected onLinkGone(conversationId: string): void {
+		void this.router.navigate([CHAT_LINK, conversationId], { replaceUrl: true });
 	}
 
 	protected closeThread(): void {

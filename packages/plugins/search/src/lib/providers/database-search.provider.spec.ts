@@ -464,6 +464,58 @@ describe('DatabaseSearchProvider — a degraded capability is scoped in time and
 	});
 });
 
+describe('DatabaseSearchProvider — the alternatives of one filter', () => {
+	const sku = { attribute: 'sku', operator: SearchFilterOperator.EQ, value: 'A-1' };
+	const enabled = { attribute: 'enabled', operator: SearchFilterOperator.EQ, value: true };
+	const tagged = { attribute: 'tags', operator: SearchFilterOperator.EQ, value: 'urgent' };
+
+	/** The filter predicates of the count, which is the first statement a query makes. */
+	const filtersOf = (fixture: ReturnType<typeof providerFixture>) =>
+		fixture.statements[0].map((fragment) => fragment.sql).filter((sql) => sql.includes('filterEntity'));
+
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1' as never);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(null);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it.each([['postgres'], ['mysql'], ['better-sqlite3']])(
+		'joins them to their own filter with OR and leaves the other filters ANDed on %s',
+		async (dialect) => {
+			const plain = providerFixture(dialect);
+			await plain.provider.query({ filters: [sku, enabled, tagged] } as never, ['product']);
+			const [first, second, third] = filtersOf(plain);
+
+			const fixture = providerFixture(dialect);
+			await fixture.provider.query({ filters: [sku, { ...enabled, or: [tagged] }] } as never, ['product']);
+
+			// Two predicates, each its own `andWhere`: the second is the two alternatives inside one pair of parentheses.
+			expect(filtersOf(fixture)).toEqual([first, `(${second.slice(1, -1)} OR ${third.slice(1, -1)})`]);
+			expect(fixture.values()).toEqual(expect.arrayContaining(['%"sku:a-1"%', '1', 'urgent']));
+		}
+	);
+
+	it('writes the same statement for a filter with no alternatives as for one that names none', async () => {
+		const without = providerFixture('postgres');
+		const empty = providerFixture('postgres');
+
+		await without.provider.query({ filters: [sku] } as never, ['product']);
+		await empty.provider.query({ filters: [{ ...sku, or: [] }] } as never, ['product']);
+
+		expect(empty.sql()).toEqual(without.sql());
+	});
+
+	it('refuses an alternative on a field no declaration has, as it refuses such a filter', async () => {
+		const fixture = providerFixture('postgres');
+		const unknown = { attribute: 'colour', operator: SearchFilterOperator.EQ, value: 'red' };
+
+		await expect(
+			fixture.provider.query({ filters: [{ ...sku, or: [unknown] }] } as never, ['product'])
+		).rejects.toThrow('No index definition declares the field "colour"');
+	});
+});
+
 describe('DatabaseSearchProvider — a scope that does not resolve narrows the read', () => {
 	afterEach(() => jest.restoreAllMocks());
 
@@ -503,5 +555,32 @@ describe('DatabaseSearchProvider — a scope that does not resolve narrows the r
 		const criteria = fixture.statements.flat().find((fragment) => fragment.sql === 'SOFT DELETE')?.params ?? {};
 
 		expect(Object.keys(criteria)).toEqual(['entity', 'entityId']);
+	});
+});
+
+describe('DatabaseSearchProvider: a facet asked for more than once is one facet', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue('tenant-1' as never);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(null);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const groupedReads = async (facets: string[]) => {
+		const fixture = providerFixture('better-sqlite3');
+
+		await fixture.provider.query({ q: 'widget', facets } as never, ['product']);
+
+		return fixture.sql().filter((sql) => sql.startsWith('GROUP BY')).length;
+	};
+
+	it('reads the index once for each facet, however often the request repeats its name', async () => {
+		const repeated = Array.from({ length: 50 }, () => ['tags', 'sku']).flat();
+
+		expect(await groupedReads(repeated)).toBe(2);
+	});
+
+	it('CONTROL: still reads every facet the request names', async () => {
+		expect(await groupedReads(['tags', 'sku', 'price'])).toBe(3);
 	});
 });

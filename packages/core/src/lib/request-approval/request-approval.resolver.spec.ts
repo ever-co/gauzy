@@ -37,8 +37,7 @@ import { RequestApprovalStatusCommand } from './commands';
  * - every field reaches the same service method, or dispatches the same command, that the REST route
  *   reaches, so a client does not choose a better surface by choosing a protocol;
  * - **the guard chain is the controller's class chain and every field states the permission its own
- *   route runs under** — including the five fields whose routes are inherited from the CRUD base
- *   without a permission of their own, and which therefore state none;
+ *   route runs under**;
  * - **the by-employee read is a field of its own**, because the read it mirrors walks the employee's
  *   own approval collection through a pivot the register's read does not join;
  * - `amount` is the kernel's decimal scalar and never a float, so a money value read here and the same
@@ -247,9 +246,6 @@ const ROUTES: ReadonlyArray<[string, string]> = [
 	['softDeleteRequestApproval', 'softRemove'],
 	['recoverRequestApproval', 'softRecover']
 ];
-
-/** The fields whose routes are inherited from the CRUD base without a permission of their own. */
-const UNPERMISSIONED: ReadonlyArray<string> = ['requestApproval', 'requestApprovalCount'];
 
 describe('RequestApprovalResolver — the SDL declares the capabilities the REST routes serve', () => {
 	it('declares the two registers, the one-row query and the count', () => {
@@ -692,20 +688,17 @@ describe('RequestApprovalResolver — the guard stack and the permissions are th
 		}
 	});
 
-	it('states nothing on the routes that declare no permission of their own', () => {
-		// `GET /:id` and `GET /count` are inherited from the CRUD base without a permission, so each runs under
-		// the controller's class chain and no permission. Stating one here would give GraphQL a scope REST does
-		// not have.
-		for (const field of UNPERMISSIONED) {
-			expect(permissionOfField(field)).toBeUndefined();
+	it('reads one request, a count and a page under the view permission the register states', () => {
+		// `GET /:id`, `GET /count` and `GET /pagination` were inherited from the CRUD base with no permission, and
+		// `PermissionGuard` answers `true` to empty metadata, so they served the requests the register refuses.
+		for (const route of ['findById', 'getCount', 'pagination']) {
+			expect(Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(RequestApprovalController)[route])).toEqual([
+				PermissionsEnum.REQUEST_APPROVAL_VIEW
+			]);
 		}
-
-		expect(
-			Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(RequestApprovalController)['findById'])
-		).toBeUndefined();
-		expect(
-			Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(RequestApprovalController)['getCount'])
-		).toBeUndefined();
+		for (const field of ['requestApproval', 'requestApprovalCount']) {
+			expect(permissionOfField(field)).toEqual([PermissionsEnum.REQUEST_APPROVAL_VIEW]);
+		}
 	});
 
 	it('states the view permission on the two registers and the edit permission on the six writes', () => {

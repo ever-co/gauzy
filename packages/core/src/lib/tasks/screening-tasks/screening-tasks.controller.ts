@@ -28,7 +28,7 @@ import { TenantOrganizationBaseDTO } from '../../core/dto';
 
 @ApiTags('Screening Tasks')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
-@Permissions()
+@Permissions(PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW)
 @Controller('/screening-tasks')
 export class ScreeningTasksController extends CrudController<ScreeningTask> {
 	constructor(

@@ -43,6 +43,8 @@ exactly as the delivered route reads it from the `language` header.
 input RequestEmailResetInput {
 	"The address the account is to be changed to. The code is mailed to this address."
 	email: String!
+	"The caller's current password, checked when it is sent."
+	currentPassword: String
 }
 
 """

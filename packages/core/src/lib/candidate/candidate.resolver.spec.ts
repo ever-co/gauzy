@@ -633,6 +633,21 @@ describe('CandidateResolver — one concept, two protocols, the same operations'
 		);
 	});
 
+	it.each(['', 'seven77'])('refuses the password %j, shorter than the create routes accept', async (password) => {
+		const { resolver, commandBus } = surfaces();
+		const accepted = {
+			organizationId: ORGANIZATION,
+			user: { email: 'ada@example.com' },
+			password: 'a-long-enough-password'
+		};
+		const refused = { ...accepted, password };
+
+		await expect(resolver.createCandidate(refused)).rejects.toMatchObject({ status: 400 });
+		await expect(resolver.createCandidatesBulk([accepted, refused])).rejects.toMatchObject({ status: 400 });
+
+		expect(commandBus.execute).not.toHaveBeenCalled();
+	});
+
 	it('files several candidacies through the bulk command, one payload per row', async () => {
 		const { resolver, commandBus } = surfaces();
 		const payload = {

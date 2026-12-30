@@ -106,11 +106,7 @@ extend type Query {
 	"""
 	One request, or null when there is none.
 
-	**No permission is stated, and that is the parity rather than an omission.** The delivered
-	`GET /:id` is inherited from the CRUD base without a permission of its own, so it runs under the
-	controller's class chain and no permission; a permission here would be a scope the REST route does
-	not have, and the asymmetry between reading one request and listing them is the controller's to
-	resolve rather than this surface's to resolve on one protocol only.
+	It runs under the read grant of the register, as the delivered `GET /:id` does.
 
 	A request that is not there answers `null` rather than a refusal: GraphQL has one answer for "no
 	such row" on a field that may have none, and the REST route's `404` is that same fact stated in the

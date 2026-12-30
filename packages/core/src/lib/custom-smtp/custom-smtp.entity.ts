@@ -53,6 +53,14 @@ export class CustomSmtp extends TenantOrganizationBaseEntity implements ICustomS
 	isValidate?: boolean;
 
 	/**
+	 * Whether the server must have a public address: every configuration saved since that rule exists (see
+	 * `mail-server-policy.ts`). Empty on an older one. The server sets it, never a request or an import.
+	 */
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ nullable: true })
+	isPublicHostOnly?: boolean;
+
+	/**
 	 * Additional fields to expose secret fields
 	 */
 	@Expose({ toPlainOnly: true, name: 'username' })

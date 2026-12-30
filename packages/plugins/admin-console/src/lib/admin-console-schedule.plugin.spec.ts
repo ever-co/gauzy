@@ -17,17 +17,19 @@ import { AdminConsoleSchedulePlugin } from './admin-console-schedule.plugin';
 import { AdminConsoleScheduleModule } from './schedule/admin-console-schedule.module';
 
 describe('AdminConsoleSchedulePlugin', () => {
-	it('hands the ORM the jobs tables and the heartbeat table, and no migration', () => {
+	it('hands the ORM the jobs tables, the heartbeat table and the error log tables, and no migration', () => {
 		expect(getEntitiesFromPlugins([AdminConsoleSchedulePlugin]).map((entity) => entity.name)).toEqual([
 			'AdminJobSummary',
 			'AdminJobControl',
 			'AdminJobRunRequest',
-			'AdminWorkerHeartbeat'
+			'AdminWorkerHeartbeat',
+			'AdminErrorGroup',
+			'AdminErrorOccurrence'
 		]);
 		expect(getMigrationsFromPlugins([AdminConsoleSchedulePlugin])).toEqual([]);
 	});
 
-	it('hosts the gate, the run request taker, the heartbeat and the summaries in its module', () => {
+	it('hosts the gate, the run request taker, the heartbeat, the summaries and the failure import in its module', () => {
 		const providers: Array<{ name?: string; provide?: string }> =
 			Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AdminConsoleScheduleModule) ?? [];
 		const names = providers.map((provider) => provider.name ?? provider.provide);
@@ -42,7 +44,10 @@ describe('AdminConsoleSchedulePlugin', () => {
 			'AdminRunRequestTaker',
 			'AdminWorkerHeartbeatWriter',
 			'AdminJobSummaryRefresher',
-			'AdminConsoleScheduleBootstrap'
+			'AdminConsoleScheduleBootstrap',
+			'AdminDeadLetterStoreService',
+			'AdminFailureImporter',
+			'AdminFailureImportPass'
 		]);
 	});
 });

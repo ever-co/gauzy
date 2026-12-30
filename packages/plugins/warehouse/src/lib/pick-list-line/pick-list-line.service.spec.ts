@@ -25,6 +25,9 @@ jest.mock('@gauzy/core', () => {
 			protected readonly mikroOrmRepository?: any
 		) {}
 
+		/** Whose rows the ids name is decided against real rows, in `warehouse-references.db.spec.ts`. */
+		protected async assertNestedGraphNotForeign(): Promise<void> {}
+
 		get ormType(): string {
 			return 'typeorm';
 		}
@@ -71,6 +74,8 @@ jest.mock('@gauzy/core', () => {
 		// both ORMs are driven against real SQLite in `warehouse-delete.dual-orm.spec.ts`.
 		MultiORMEnum: { TypeORM: 'typeorm', MikroORM: 'mikro-orm' },
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in warehouse-plain-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -145,6 +150,7 @@ const SUBSTITUTE = '00000000-0000-4000-8000-000000000031';
 interface ITables {
 	line: any[];
 	list: any[];
+	bin: any[];
 }
 
 /**
@@ -317,6 +323,15 @@ const listRow = (id: string, overrides: Record<string, unknown> = {}) => ({
 	...overrides
 });
 
+/** One `warehouse_bin` row: the line service reads whose it is, and where. */
+const binRow = (id: string, overrides: Record<string, unknown> = {}) => ({
+	id,
+	tenantId: TENANT,
+	organizationId: ORG,
+	warehouseId: WAREHOUSE,
+	...overrides
+});
+
 /**
  * Builds the line service over in-memory doubles of its two repositories.
  *
@@ -331,7 +346,8 @@ function lineFixture(
 ) {
 	const tables: ITables = {
 		line: [...(options.lines ?? [])],
-		list: [...(options.lists ?? [listRow('list-1')])]
+		list: [...(options.lists ?? [listRow('list-1')])],
+		bin: [binRow('bin-9'), binRow('bin-elsewhere', { warehouseId: 'warehouse-2' }), binRow('bin-theirs', { tenantId: 'tenant-2' })]
 	};
 	const capability = ledger();
 	const lineRepository = repository(tables, 'line');
@@ -340,6 +356,7 @@ function lineFixture(
 	// `pick_list.started` through it; the in-memory transaction hands the body the repositories themselves.
 	const appended: any[] = [];
 	(listRepository as any).manager = {
+		getRepository: () => repository(tables, 'bin'),
 		transaction: async (work: (manager: unknown) => Promise<unknown>) =>
 			await work({
 				dataSource: { options: { type: options.driver ?? 'postgres' } },
@@ -408,6 +425,44 @@ describe('PickListLineService — adding a line to a list (doc 09 §14.5)', () =
 			tenantId: TENANT,
 			organizationId: ORG
 		});
+	});
+
+	it('starts a line with no outcome, whatever outcome the caller states', async () => {
+		const fixture = lineFixture({ lists: [listRow('list-1')] });
+
+		const created = await fixture.service.create({
+			pickListId: 'list-1',
+			variantId: VARIANT,
+			quantityRequested: '5',
+			quantityPicked: '5',
+			quantityShort: '1',
+			status: PickListLineStatus.PICKED,
+			substituteVariantId: VARIANT,
+			substituteQuantity: '1',
+			substitutionReason: 'same size',
+			pickedAt: new Date(),
+			pickedByUserId: 'somebody',
+			packSlipId: 'slip-1',
+			note: 'top shelf'
+		} as never);
+
+		expect(created).toMatchObject({
+			quantityRequested: '5.000000',
+			quantityPicked: '0.000000',
+			quantityShort: '0.000000',
+			status: PickListLineStatus.PENDING,
+			note: 'top shelf'
+		});
+		for (const member of [
+			'substituteVariantId',
+			'substituteQuantity',
+			'substitutionReason',
+			'pickedAt',
+			'pickedByUserId',
+			'packSlipId'
+		]) {
+			expect(created).not.toHaveProperty(member);
+		}
 	});
 
 	it('recomputes the counters of the list it was added to', async () => {
@@ -561,6 +616,16 @@ describe('PickListLineService — recording a pick (doc 09 §14.5, INV-21)', () 
 			quantityPicked: '0.000000',
 			status: PickListLineStatus.PENDING
 		});
+		expect(fixture.capability.movements).toEqual([]);
+	});
+
+	it('refuses a negative pick, which would write off more than the line asks for', async () => {
+		const fixture = lineFixture({ lines: [lineRow('line-1', { quantityRequested: '5.000000' })] });
+
+		await expect(fixture.service.recordPick('line-1', { pickedQuantity: '-100' })).rejects.toThrow(
+			/cannot record a negative quantity/
+		);
+		expect(fixture.store('line-1')).toMatchObject({ status: PickListLineStatus.PENDING });
 		expect(fixture.capability.movements).toEqual([]);
 	});
 
@@ -744,6 +809,18 @@ describe('PickListLineService — recording a pick (doc 09 §14.5, INV-21)', () 
 			note: 'Taken from the overflow position.'
 		});
 	});
+
+	it.each(['bin-elsewhere', 'bin-theirs', 'bin-unknown'])(
+		'refuses a pick from %s, which is no position of the location the list is picked at',
+		async (binId) => {
+			const fixture = lineFixture({ lines: [lineRow('line-1')] });
+
+			await expect(fixture.service.recordPick('line-1', { pickedQuantity: '5', binId })).rejects.toThrow(
+				/BIN_LOCATION_MISMATCH/
+			);
+			expect(fixture.store('line-1')).toMatchObject({ binId: 'bin-1', status: PickListLineStatus.PENDING });
+		}
+	);
 
 	it('recomputes the list counters after the pick', async () => {
 		const fixture = lineFixture({

@@ -5,7 +5,15 @@ import { z } from 'zod';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
 import { CommentableTypeEnum } from '../input-schemas';
-import { buildListQuery, containsText, pageOf, readAllPages, toApiEntity, validateOrganizationContext } from './utils';
+import {
+	buildListQuery,
+	containsText,
+	loginContextError,
+	pageOf,
+	readAllPages,
+	toApiEntity,
+	validateOrganizationContext
+} from './utils';
 import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 
 import { registerTool, registerNoArgsTool } from './tool-helper';
@@ -400,7 +408,7 @@ export const registerCommentTools = (server: McpServer) => {
 
 				const createdByUserId = authManager.getUserId();
 				if (!createdByUserId) {
-					throw new Error('User ID not available. Please ensure you are logged in.');
+					throw loginContextError('User ID not available. Please ensure you are logged in.');
 				}
 				const params = buildListQuery(
 					defaultParams,

@@ -4,8 +4,9 @@
  */
 import '../core/entities/internal';
 import { ForbiddenException } from '@nestjs/common';
-import { PermissionsEnum } from '@gauzy/contracts';
+import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
+import { DEFAULT_ROLE_PERMISSIONS } from '../role-permission/default-role-permissions';
 import { EmployeeStatisticsController } from './employee-statistics.controller';
 import { assertOwnEmployeeUnlessSelecting } from './employee-statistics-scope';
 import { AggregateOrganizationQueryHandler } from './queries/handlers/aggregate-employee-statistic.handler';
@@ -150,5 +151,49 @@ describe('the organization aggregate (/aggregate, employeeAggregatedStatistics)'
 
 		expect(answer.employees).toEqual([]);
 		expect(loadChartData.mock.calls[0][0]).toEqual([]);
+	});
+});
+
+describe('whose figures a new tenant’s roles read', () => {
+	/** A caller holding exactly the role's default grants, as a new tenant is provisioned with them. */
+	function callerWithDefaultsOf(role: RolesEnum) {
+		const granted = DEFAULT_ROLE_PERMISSIONS.find((entry) => entry.role === role)?.defaultEnabledPermissions ?? [];
+		caller({ selecting: false });
+		jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) =>
+			granted.includes(permission as PermissionsEnum)
+		);
+	}
+
+	async function aggregateEmployees(): Promise<string[]> {
+		const working = [
+			{ id: MY_EMPLOYEE, user: { id: 'user-1' } },
+			{ id: COWORKER, user: { id: 'user-2' } }
+		];
+		const employeeService = { findWorkingEmployees: jest.fn(async () => ({ items: working })) };
+		const instance: any = new AggregateOrganizationQueryHandler(employeeService as any, {} as any);
+		jest.spyOn(instance, '_loadAllData').mockResolvedValue(undefined);
+		jest.spyOn(instance, '_loadChartData').mockResolvedValue([]);
+		const answer = await instance.execute({
+			input: { organizationId: MINE, startDate: new Date(), endDate: new Date() }
+		});
+		return answer.employees.map(({ employee }) => employee.id);
+	}
+
+	it.each([RolesEnum.EMPLOYEE, RolesEnum.MANAGER])(
+		'answers %s its own figures only: the aggregate, and 403 for a coworker’s',
+		async (role) => {
+			callerWithDefaultsOf(role);
+
+			await expect(aggregateEmployees()).resolves.toEqual([MY_EMPLOYEE]);
+			expect(() => assertOwnEmployeeUnlessSelecting(COWORKER)).toThrow(ForbiddenException);
+			expect(() => assertOwnEmployeeUnlessSelecting(MY_EMPLOYEE)).not.toThrow();
+		}
+	);
+
+	it.each([RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN])('answers %s every employee’s figures', async (role) => {
+		callerWithDefaultsOf(role);
+
+		await expect(aggregateEmployees()).resolves.toEqual([MY_EMPLOYEE, COWORKER]);
+		expect(() => assertOwnEmployeeUnlessSelecting(COWORKER)).not.toThrow();
 	});
 });

@@ -209,4 +209,38 @@ describe('AdminDeadLetterStoreService on two nodes sharing one database', () => 
 		expect(window.total).toBe(2);
 		expect(untilEnd.items.map((row) => row.id)).toEqual([inside, atStart]);
 	});
+
+	it('reads the letters that failed since an instant, oldest first, whatever was done with them since', async () => {
+		const before = await newLetter(ACME, '2026-03-01T08:59:59.999Z');
+		const discarded = await newLetter(GLOBEX, '2026-03-01T09:00:00.000Z');
+		const later = await newLetter(ACME, '2026-03-01T09:05:00.000Z');
+		await nodeA.getRepository(DEAD_LETTERS).update({ id: discarded }, { status: DeadLetterStatus.DISCARDED });
+
+		const read = await storeOn(nodeB).listFailedSince(new Date('2026-03-01T09:00:00.000Z'), 10);
+
+		expect(read.map((letter) => letter.id)).toEqual([discarded, later]);
+		expect(read.map((letter) => letter.id)).not.toContain(before);
+	});
+
+	it('leaves out the letters already read, so the letters of one instant are read past a full page', async () => {
+		const first = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
+		const second = await newLetter(GLOBEX, '2026-03-01T09:00:00.000Z');
+		const third = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
+		const instant = new Date('2026-03-01T09:00:00.000Z');
+
+		const page = await storeOn(nodeA).listFailedSince(instant, 2);
+		const next = await storeOn(nodeA).listFailedSince(instant, 2, [first, second]);
+
+		expect(page.map((letter) => letter.id)).toEqual([first, second]);
+		expect(next.map((letter) => letter.id)).toEqual([third]);
+	});
+
+	it('reads at most the number of letters asked for, the oldest ones', async () => {
+		const first = await newLetter(ACME, '2026-03-01T09:00:00.000Z');
+		await newLetter(ACME, '2026-03-01T09:01:00.000Z');
+
+		const read = await storeOn(nodeA).listFailedSince(new Date('2026-03-01T00:00:00.000Z'), 1);
+
+		expect(read.map((letter) => letter.id)).toEqual([first]);
+	});
 });

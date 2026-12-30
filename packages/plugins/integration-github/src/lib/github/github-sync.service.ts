@@ -622,13 +622,13 @@ export class GithubSyncService {
 	 */
 	public async installationDeleted(payload: IGithubInstallationDeletedPayload) {
 		try {
-			// Extract the integration ID from the provided integration object
-			const integrationId = payload.integration.id;
+			// Extract the integration ID and its owner from the provided integration object
+			const { id: integrationId, tenantId } = payload.integration;
 			// ToDo delete sync repository with specific project
 			// const repositories = payload.repositories;
 
 			// Delete the integration associated with the installation
-			await this._integrationTenantService.delete(integrationId);
+			await this._integrationTenantService.deleteEndedByProvider(integrationId, tenantId);
 		} catch (error) {
 			// Handle errors
 			this.logger.error(

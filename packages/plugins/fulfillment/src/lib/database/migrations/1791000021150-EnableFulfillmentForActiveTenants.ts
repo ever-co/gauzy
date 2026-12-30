@@ -1,7 +1,13 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import * as chalk from 'chalk';
-import { lockMigrations, MigrationDialect, migrationDialect, quoteIdentifierFor } from '@gauzy/core';
+import {
+	lockMigrations,
+	MigrationDialect,
+	migrationDialect,
+	quoteIdentifierFor,
+	readDatabaseScopedMysqlLockName
+} from '@gauzy/core';
 
 /** The code the fulfilment routes start reading, as text: a data step keeps the value it shipped with. */
 const FULFILLMENT_FEATURE_CODE = 'FEATURE_FULFILLMENT';
@@ -103,9 +109,8 @@ export class EnableFulfillmentForActiveTenants1791000021150 implements Migration
 	 * @param queryRunner
 	 */
 	public async mysqlUpQueryRunner(queryRunner: QueryRunner): Promise<void> {
-		await withMysqlNamedLock(queryRunner, FULFILLMENT_MIGRATIONS_LOCK, () =>
-			enableFulfillmentFeature(queryRunner, 'mysql')
-		);
+		const lockName = await readDatabaseScopedMysqlLockName(queryRunner, FULFILLMENT_MIGRATIONS_LOCK);
+		await withMysqlNamedLock(queryRunner, lockName, () => enableFulfillmentFeature(queryRunner, 'mysql'));
 	}
 }
 

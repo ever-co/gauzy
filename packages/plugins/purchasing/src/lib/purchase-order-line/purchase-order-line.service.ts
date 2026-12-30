@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, IsNull, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DatabaseTypeEnum } from '@gauzy/config';
 import { CurrencyCode, DecimalString, ID } from '@gauzy/contracts';
-import { Money, readAffectedRows, RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, Money, readAffectedRows, RequestContext } from '@gauzy/core';
 import {
 	IPurchaseOrderLine,
 	IPurchaseOrderLineInput,
@@ -11,6 +12,7 @@ import {
 	PurchaseBillingPolicy,
 	PurchasingCodes
 } from '../purchasing.types';
+import { PURCHASE_ORDER_LINE_REFERENCES } from '../purchasing.references';
 import {
 	addQuantity,
 	isGreaterThanQuantity,
@@ -181,9 +183,13 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * lead time the same resolution carried is snapshotted beside the price, so the order can be dated
 	 * from the instant it is actually sent without ever re-reading the term.
 	 *
+	 * Every line is checked and priced before the first row changes, so a set that is refused leaves the
+	 * order with the lines it had.
+	 *
 	 * @param purchaseOrderId The order to write the lines of.
 	 * @param inputs The ordered lines.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @param prices What {@link priceLines} answered for the same inputs, when the caller asked first.
 	 * @returns The written lines.
 	 * @throws BadRequestException when no line was given, a line's quantity is not positive, the same
 	 * variant is ordered twice for one expected date, or nothing prices a line that states no cost.
@@ -191,42 +197,17 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	public async replaceLines(
 		purchaseOrderId: ID,
 		inputs: IPurchaseOrderLineInput[],
-		context: IPurchaseOrderLineContext = {}
+		context: IPurchaseOrderLineContext = {},
+		prices?: IVendorTermLinePricing[]
 	): Promise<PurchaseOrderLine[]> {
-		if (!Array.isArray(inputs) || inputs.length === 0) {
-			throw new BadRequestException('A purchase order needs at least one line.');
-		}
-
-		const seen = new Set<string>();
-
-		for (const input of inputs) {
-			if (!input?.variantId) {
-				throw new BadRequestException('Every purchase-order line must name the variant being bought.');
-			}
-
-			// One line per variant **and expected date**: a split commitment is two lines, and the same
-			// variant on the same date twice is a double entry.
-			const identity = `${input.variantId}@${input.expectedAt ? new Date(input.expectedAt).toISOString() : ''}`;
-
-			if (seen.has(identity)) {
-				throw new BadRequestException(
-					`Variant ${input.variantId} is ordered twice on one purchase order for the same expected date; a line is one variant per date.`
-				);
-			}
-
-			seen.add(identity);
-
-			if (!isPositiveQuantity(input.quantity)) {
-				throw new BadRequestException(`Variant ${input.variantId} is ordered in a non-positive quantity.`);
-			}
-		}
+		const resolved = prices ?? (await this.priceLines(inputs, context));
 
 		await this.typeOrmPurchaseOrderLineRepository.softDelete({ purchaseOrderId });
 
 		const lines: PurchaseOrderLine[] = [];
 
-		for (const input of inputs) {
-			const pricing = await this.priceLine(input, context);
+		for (const [index, input] of inputs.entries()) {
+			const pricing = resolved[index];
 
 			lines.push(
 				await super.create({
@@ -264,6 +245,111 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	}
 
 	/**
+	 * Updates one line, held to the figures a line set is held to.
+	 *
+	 * @param id The line to update.
+	 * @param changes The fields to change.
+	 * @returns The updated line.
+	 * @throws BadRequestException when the quantity is not positive, or a figure is not an exact decimal.
+	 * @throws ForbiddenException when the change points at a row of another tenant.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<PurchaseOrderLine>,
+		changes: QueryDeepPartialEntity<PurchaseOrderLine>
+	): Promise<PurchaseOrderLine | UpdateResult> {
+		await this.assertChangeable(changes);
+
+		return await super.update(id, changes);
+	}
+
+	/**
+	 * Refuses a change to one line that a line set would refuse as well, and writes nothing.
+	 *
+	 * @param changes The fields to change.
+	 * @throws BadRequestException when the quantity is not positive, or a figure is not an exact decimal.
+	 * @throws ForbiddenException when the change points at a row of another tenant.
+	 */
+	public async assertChangeable(changes: QueryDeepPartialEntity<PurchaseOrderLine>): Promise<void> {
+		const stated = changes as Partial<IPurchaseOrderLineInput>;
+
+		if (stated.quantity !== undefined && !isPositiveQuantity(stated.quantity)) {
+			throw new BadRequestException('A purchase-order line is ordered in a positive quantity.');
+		}
+
+		for (const figure of [stated.conversionFactor, stated.unitCost, stated.taxRate, stated.discountTotal]) {
+			normalizeQuantity(figure);
+		}
+
+		await this.assertReferencesNotForeign(changes);
+	}
+
+	/**
+	 * Refuses lines that name a variant, a unit or a supplier term of another tenant.
+	 *
+	 * @param lines The lines, or the change to one, as the caller states them.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	public async assertReferencesNotForeign(lines: object | object[]): Promise<void> {
+		const { manager } = this.typeOrmPurchaseOrderLineRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertPlainReferencesNotForeign(manager, lines, PURCHASE_ORDER_LINE_REFERENCES, tenantId);
+	}
+
+	/**
+	 * Checks a line set and resolves the price of each of its lines, and writes nothing.
+	 *
+	 * An order that is being raised asks this before its header is written: a line nothing prices then
+	 * refuses the order while there is still no number taken and no row left behind.
+	 *
+	 * @param inputs The ordered lines.
+	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @returns The pricing of each line, in the order of the inputs.
+	 * @throws BadRequestException when no line was given, a line's quantity is not positive, the same
+	 * variant is ordered twice for one expected date, or nothing prices a line that states no cost.
+	 */
+	public async priceLines(
+		inputs: IPurchaseOrderLineInput[],
+		context: IPurchaseOrderLineContext = {}
+	): Promise<IVendorTermLinePricing[]> {
+		if (!Array.isArray(inputs) || inputs.length === 0) {
+			throw new BadRequestException('A purchase order needs at least one line.');
+		}
+
+		const seen = new Set<string>();
+
+		for (const input of inputs) {
+			if (!input?.variantId) {
+				throw new BadRequestException('Every purchase-order line must name the variant being bought.');
+			}
+
+			// One line per variant **and expected date**: a split commitment is two lines, and the same
+			// variant on the same date twice is a double entry.
+			const identity = `${input.variantId}@${input.expectedAt ? new Date(input.expectedAt).toISOString() : ''}`;
+
+			if (seen.has(identity)) {
+				throw new BadRequestException(
+					`Variant ${input.variantId} is ordered twice on one purchase order for the same expected date; a line is one variant per date.`
+				);
+			}
+
+			seen.add(identity);
+
+			if (!isPositiveQuantity(input.quantity)) {
+				throw new BadRequestException(`Variant ${input.variantId} is ordered in a non-positive quantity.`);
+			}
+		}
+
+		const prices: IVendorTermLinePricing[] = [];
+
+		for (const input of inputs) {
+			prices.push(await this.priceLine(input, context));
+		}
+
+		return prices;
+	}
+
+	/**
 	 * Adds one line to a purchase order that is still a draft.
 	 *
 	 * Written as a replacement of the whole set, because that is the path that already validates it: a
@@ -275,13 +361,18 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 * @param purchaseOrderId The order to add the line to.
 	 * @param input The line to add.
 	 * @param context The supplier and currency the prices are resolved against, when the caller knows them.
+	 * @param beforeWrite Runs once the line is accepted, right before anything is written.
 	 * @returns The line that was written.
+	 * @throws ForbiddenException when the line points at a row of another tenant.
 	 */
 	public async addLine(
 		purchaseOrderId: ID,
 		input: IPurchaseOrderLineInput,
-		context: IPurchaseOrderLineContext = {}
+		context: IPurchaseOrderLineContext = {},
+		beforeWrite?: () => Promise<unknown>
 	): Promise<PurchaseOrderLine> {
+		await this.assertReferencesNotForeign(input);
+
 		const existing = await this.findForOrder(purchaseOrderId);
 		const inputs: IPurchaseOrderLineInput[] = existing.map((line) => ({
 			variantId: line.variantId,
@@ -299,7 +390,11 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 
 		inputs.push(input);
 
-		const written = await this.replaceLines(purchaseOrderId, inputs, context);
+		const prices = await this.priceLines(inputs, context);
+
+		await beforeWrite?.();
+
+		const written = await this.replaceLines(purchaseOrderId, inputs, context, prices);
 
 		return written[written.length - 1];
 	}
@@ -658,7 +753,9 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 	 *
 	 * The resolution's provenance and the lead time it produced are snapshotted beside the caller's own
 	 * extras, which is what lets the send transition date the line without re-reading the term, and what
-	 * makes a missing term visible on the line it affected rather than only in a log.
+	 * makes a missing term visible on the line it affected rather than only in a log. Whether the caller
+	 * stated the discount is kept as well: `source` tells only where the unit cost came from, and a screen
+	 * that writes the line again has to send a stated discount and leave out a negotiated one.
 	 *
 	 * @param input The line as the caller supplied it.
 	 * @param pricing The pricing that was resolved for it.
@@ -672,6 +769,7 @@ export class PurchaseOrderLineService extends PurchasingCrudService<PurchaseOrde
 			...(input.metadata ?? {}),
 			pricing: {
 				source: pricing.source,
+				discountStated: String(input.discountTotal ?? '').trim() !== '',
 				leadTimeDays: pricing.leadTimeDays,
 				warnings: pricing.warnings
 			}

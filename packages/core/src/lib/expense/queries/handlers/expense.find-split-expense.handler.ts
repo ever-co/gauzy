@@ -2,13 +2,15 @@ import { EmployeeKindEnum, IPagination, ISplitExpenseOutput } from '@gauzy/contr
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { EmployeeService } from '../../../employee/employee.service';
 import { ExpenseService } from '../../expense.service';
+import { Expense } from '../../expense.entity';
 import { FindSplitExpenseQuery } from '../expense.find-split-expense.query';
 import { parseFindOptionsRelations } from '../../../core/utils';
 
 /**
  * Finds the split expense for a given organization.
  *
- * 1. Find all expenses for organization which have splitExpense = true & all for the employee
+ * 1. Find all expenses for organization which have splitExpense = true & all for the employee. A line of an expense
+ *    claim is among them once it is approved, as in every read of the expense service.
  * 2. Find all employees of the organization (TODO: No. of employees CURRENTLY in the organization?)
  * 3. Divide the value of the expense found in 1 to the no. of employees found in 2 to 'split' the expense equally for all employees.
  */
@@ -79,7 +81,7 @@ export class FindSplitExpenseHandler
 		const splitItems = items.map((e) =>
 			e.splitExpense
 				? {
-						...e,
+						...withoutClaimColumns(e),
 						amount: +(
 							e.amount /
 							(orgEmployees.total !== 0 ? orgEmployees.total : 1)
@@ -92,4 +94,16 @@ export class FindSplitExpenseHandler
 
 		return { items: splitItems, total };
 	}
+}
+
+/**
+ * A copy of an expense without the columns an expense claim writes. The entity leaves them out of every answer, which a
+ * plain copy of its members would not.
+ */
+function withoutClaimColumns(expense: Expense): Omit<Expense, 'approvalState' | 'source' | 'expenseClaimId'> {
+	const answered = { ...expense };
+	delete answered.approvalState;
+	delete answered.source;
+	delete answered.expenseClaimId;
+	return answered;
 }

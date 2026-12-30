@@ -259,4 +259,69 @@ describe('assertSensitiveRelationsAllowed', () => {
 			expect(() => assertSensitiveRelationsAllowed(BILLED_TIME_LOG(), ['invoiceItem.invoice'])).not.toThrow();
 		});
 	});
+
+	/**
+	 * The panel's verdicts on a candidate are read with ORG_CANDIDATES_VIEW. The interview routes are open to the roles
+	 * that run interviews (ORG_CANDIDATES_INTERVIEW_EDIT), so every relation that loads the verdicts from an interview
+	 * needs that permission too: directly, through the candidate, or through a criterion's rating.
+	 */
+	describe('the panel’s verdicts reached from an interview', () => {
+		const FEEDBACK = () => entity('CandidateFeedback', { interviewer: () => entity('CandidateInterviewers') });
+		const RATING = () => entity('CandidateCriterionsRating', { feedback: FEEDBACK });
+		const INTERVIEW = (): EntityMetadata =>
+			entity('CandidateInterview', {
+				feedbacks: FEEDBACK,
+				candidate: () => entity('Candidate', { feedbacks: FEEDBACK, user: USER }),
+				interviewers: () => entity('CandidateInterviewers'),
+				technologies: () => entity('CandidateTechnologies', { criterionsRatings: RATING }),
+				personalQualities: () => entity('CandidatePersonalQualities', { criterionsRatings: RATING })
+			});
+
+		it.each([
+			['feedbacks'],
+			['feedbacks.interviewer'],
+			['candidate.feedbacks'],
+			['technologies.criterionsRatings.feedback'],
+			['personalQualities.criterionsRatings.feedback']
+		])('refuses %s to a caller who may not read verdicts', (path) => {
+			granted = [PermissionsEnum.ORG_CANDIDATES_INTERVIEW_EDIT];
+
+			expect(() => assertSensitiveRelationsAllowed(INTERVIEW(), [path])).toThrow(
+				new RegExp(PermissionsEnum.ORG_CANDIDATES_VIEW)
+			);
+		});
+
+		it('refuses the object form of the same relation', () => {
+			expect(() => assertSensitiveRelationsAllowed(INTERVIEW(), { candidate: { feedbacks: true } })).toThrow(
+				ForbiddenException
+			);
+		});
+
+		it('allows them under the candidate read grant', () => {
+			granted = [PermissionsEnum.ORG_CANDIDATES_VIEW];
+
+			expect(() =>
+				assertSensitiveRelationsAllowed(INTERVIEW(), [
+					'feedbacks',
+					'candidate.feedbacks',
+					'technologies.criterionsRatings.feedback'
+				])
+			).not.toThrow();
+		});
+
+		it('leaves the relations the interview screens load without verdicts alone', () => {
+			granted = [PermissionsEnum.ORG_CANDIDATES_INTERVIEW_EDIT];
+
+			expect(() =>
+				assertSensitiveRelationsAllowed(INTERVIEW(), [
+					'interviewers',
+					'technologies',
+					'personalQualities',
+					'candidate',
+					'candidate.user',
+					'technologies.criterionsRatings'
+				])
+			).not.toThrow();
+		});
+	});
 });

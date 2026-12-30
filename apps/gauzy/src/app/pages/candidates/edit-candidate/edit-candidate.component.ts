@@ -9,7 +9,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { takeUntil } from 'rxjs/operators';
 import { CandidateInterviewService, CandidatesService } from '@gauzy/ui-core/core';
 import { NbDialogService } from '@nebular/theme';
-import { CandidateInterviewInfoComponent } from '@gauzy/ui-core/shared';
+import { CandidateInterviewInfoComponent, candidateInterviewRelations } from '@gauzy/ui-core/shared';
 
 @Component({
 	selector: 'ga-edit-candidate',
@@ -55,9 +55,13 @@ export class EditCandidateComponent extends TranslationBaseComponent implements 
 
 	private async loadInterview() {
 		const interviews = await firstValueFrom(
-			this.candidateInterviewService.getAll(['interviewers', 'technologies', 'personalQualities', 'feedbacks'], {
-				candidateId: this.selectedCandidate.id
-			})
+			this.candidateInterviewService.getAll(
+				candidateInterviewRelations(
+					['interviewers', 'technologies', 'personalQualities', 'feedbacks'],
+					this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+				),
+				{ candidateId: this.selectedCandidate.id }
+			)
 		);
 
 		if (interviews) {

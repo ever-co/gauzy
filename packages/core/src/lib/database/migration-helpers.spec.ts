@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -6,6 +7,7 @@ import {
 	addColumnIfMissing,
 	addForeignKeyIfMissing,
 	createIndexIfMissing,
+	databaseScopedMysqlLockName,
 	dropTableIfExists,
 	hasColumn,
 	hasConstraint,
@@ -13,11 +15,13 @@ import {
 	lockMigrations,
 	migrationDialect,
 	quoteIdentifierFor,
+	rebuildSqliteTable,
 	sqliteForeignKeys,
 	sqliteTenantOrganizationForeignKeys,
 	tenantOrganizationBaseColumns,
 	tenantOrganizationBaseIndexes,
 	tenantOrganizationForeignKeys,
+	withDatabaseScopedMysqlLock,
 	withMysqlNamedLock,
 	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS
 } from './migration-helpers';
@@ -165,6 +169,108 @@ describe('migration helpers', () => {
 			const { queryRunner, statements } = recordingRunner(type);
 
 			expect(await withMysqlNamedLock(queryRunner, 'gauzy-acme:migrations', async () => 'written')).toBe(
+				'written'
+			);
+			expect(statements).toEqual([]);
+		});
+	});
+
+	describe('databaseScopedMysqlLockName', () => {
+		const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+		it('names the lock after the key and a digest of the database', () => {
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme')).toBe(
+				`gauzy-acme:migrations:${sha256('gauzy_acme').slice(0, 40)}`
+			);
+		});
+
+		it('gives each database its own lock, and one database always the same', () => {
+			const acme = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_globex')).not.toBe(acme);
+			expect(databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme')).toBe(acme);
+		});
+
+		it('cuts the digest so a long key still names a lock under 64 characters', () => {
+			const name = databaseScopedMysqlLockName('gauzy-organization-structure:migrations', 'gauzy_'.repeat(20));
+
+			expect(name).toBe(`gauzy-organization-structure:migrations:${sha256('gauzy_'.repeat(20)).slice(0, 23)}`);
+			expect(name.length).toBeLessThan(64);
+		});
+
+		it('refuses a key that leaves too little room for the digest', () => {
+			expect(() => databaseScopedMysqlLockName(`gauzy-${'a'.repeat(50)}:migrations`, 'gauzy_acme')).toThrow(
+				/too long/
+			);
+		});
+	});
+
+	describe('withDatabaseScopedMysqlLock', () => {
+		/** A MySQL runner on `database` that grants GET_LOCK and records every statement with its parameters. */
+		function mysqlRunner(database: string): { queryRunner: QueryRunner; statements: unknown[][] } {
+			const statements: unknown[][] = [];
+			const queryRunner = {
+				connection: { options: { type: 'mysql' } },
+				query: async (sql: string, parameters?: unknown[]) => {
+					statements.push([sql, parameters]);
+					if (sql.startsWith('SELECT DATABASE()')) {
+						return [{ database }];
+					}
+					if (sql.startsWith('SELECT GET_LOCK')) {
+						return [{ acquired: 1 }];
+					}
+					return [];
+				}
+			} as unknown as QueryRunner;
+			return { queryRunner, statements };
+		}
+
+		it("runs the work under the lock of the session's database, and answers what it answers", async () => {
+			const { queryRunner, statements } = mysqlRunner('gauzy_acme');
+			const name = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+
+			const answer = await withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => {
+				await queryRunner.query('INSERT INTO `acme` (`id`) VALUES (?)', ['a']);
+				return 'written';
+			});
+
+			expect(answer).toBe('written');
+			expect(statements).toEqual([
+				['SELECT DATABASE() AS `database`', undefined],
+				['SELECT GET_LOCK(?, ?) AS `acquired`', [name, MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS]],
+				['INSERT INTO `acme` (`id`) VALUES (?)', ['a']],
+				['SELECT RELEASE_LOCK(?)', [name]]
+			]);
+		});
+
+		it('takes another lock on another database of the same server', async () => {
+			const acme = mysqlRunner('gauzy_acme');
+			const globex = mysqlRunner('gauzy_globex');
+			const lockOf = (statements: unknown[][]) => statements[1][1];
+
+			await withDatabaseScopedMysqlLock(acme.queryRunner, 'gauzy-acme:migrations', async () => 'written');
+			await withDatabaseScopedMysqlLock(globex.queryRunner, 'gauzy-acme:migrations', async () => 'written');
+
+			expect(lockOf(globex.statements)).not.toEqual(lockOf(acme.statements));
+		});
+
+		it('releases the lock when the work fails, and keeps the work error', async () => {
+			const { queryRunner, statements } = mysqlRunner('gauzy_acme');
+			const name = databaseScopedMysqlLockName('gauzy-acme:migrations', 'gauzy_acme');
+			const failure = new Error('duplicate entry');
+
+			await expect(
+				withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => {
+					throw failure;
+				})
+			).rejects.toBe(failure);
+			expect(statements[statements.length - 1]).toEqual(['SELECT RELEASE_LOCK(?)', [name]]);
+		});
+
+		it.each(['postgres', 'better-sqlite3'])('runs the work at once on %s, with no statement', async (type) => {
+			const { queryRunner, statements } = recordingRunner(type);
+
+			expect(await withDatabaseScopedMysqlLock(queryRunner, 'gauzy-acme:migrations', async () => 'written')).toBe(
 				'written'
 			);
 			expect(statements).toEqual([]);
@@ -517,6 +623,55 @@ describe('migration helpers', () => {
 			const ruleOf = (table: string) => rules.find((rule) => rule.table === table);
 			expect(ruleOf('tenant')).toMatchObject({ on_update: 'NO ACTION', on_delete: 'CASCADE' });
 			expect(ruleOf('organization')).toMatchObject({ on_update: 'CASCADE', on_delete: 'CASCADE' });
+		});
+
+		it('rebuilds a table with a changed definition, and keeps its rows, indexes, triggers and references', async () => {
+			await dataSource.query('PRAGMA foreign_keys = OFF');
+			await dataSource.query(
+				'CREATE TABLE "vendor" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "slug" varchar AS (lower("name")) STORED)'
+			);
+			await dataSource.query('CREATE UNIQUE INDEX "UQ_vendor_name" ON "vendor" ("name")');
+			await dataSource.query('CREATE TABLE "vendor_bill" ("vendorId" varchar REFERENCES "vendor" ("id"))');
+			await dataSource.query('CREATE TABLE "vendor_log" ("vendorId" varchar)');
+			await dataSource.query(
+				'CREATE TRIGGER "TR_vendor_log" AFTER INSERT ON "vendor" BEGIN INSERT INTO "vendor_log" VALUES (NEW."id"); END'
+			);
+			await dataSource.query(`INSERT INTO "vendor" ("id", "name") VALUES ('v1', 'Acme')`);
+
+			await rebuildSqliteTable(queryRunner, 'vendor', (definition) =>
+				definition.replace('"name" varchar NOT NULL', '"name" varchar')
+			);
+
+			await dataSource.query(`INSERT INTO "vendor" ("id") VALUES ('v2')`);
+			expect(await dataSource.query('SELECT * FROM "vendor" ORDER BY "id"')).toEqual([
+				{ id: 'v1', name: 'Acme', slug: 'acme' },
+				{ id: 'v2', name: null, slug: null }
+			]);
+			expect(await hasIndex(queryRunner, 'vendor', 'UQ_vendor_name')).toBe(true);
+			const [reference] = await dataSource.query('PRAGMA foreign_key_list("vendor_bill")');
+			expect(reference).toMatchObject({ table: 'vendor' });
+			// The trigger is there again, and copying the rows did not fire it.
+			expect(await dataSource.query('SELECT "vendorId" FROM "vendor_log"')).toEqual([
+				{ vendorId: 'v1' },
+				{ vendorId: 'v2' }
+			]);
+			expect(await tableNames()).toEqual([
+				'organization',
+				'tenant',
+				'vendor',
+				'vendor_bill',
+				'vendor_log',
+				'vendor_note'
+			]);
+		});
+
+		it('refuses to rebuild a missing table, or one whose definition stays the same', async () => {
+			await expect(
+				rebuildSqliteTable(queryRunner, 'vendor', (definition) => `${definition} STRICT`)
+			).rejects.toThrow('Cannot rebuild vendor: the table was not found.');
+			await expect(rebuildSqliteTable(queryRunner, 'vendor_note', (definition) => definition)).rejects.toThrow(
+				/Cannot rebuild vendor_note: its definition holds nothing to change/
+			);
 		});
 
 		it('adds no foreign key and reports none, since SQLite declares them in CREATE TABLE only', async () => {

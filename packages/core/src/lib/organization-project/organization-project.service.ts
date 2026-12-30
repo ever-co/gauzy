@@ -11,6 +11,7 @@ import {
 import {
 	Brackets,
 	DeleteResult,
+	EntityMetadata,
 	FindOptionsSelect,
 	FindOptionsWhere,
 	ILike,
@@ -58,6 +59,7 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import { EmployeeService } from '../employee/employee.service';
 import { EmployeeRecentVisitService } from '../employee-recent-visit/employee-recent-visit.service';
 import { OrganizationProject } from './organization-project.entity';
+import { syncedProjectsConditionsOf } from './synced-projects-where';
 import { OrganizationProjectChangedEvent } from './events/organization-project-changed.event';
 import {
 	IProjectChange,
@@ -116,6 +118,11 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 	 * @returns A Promise resolving to the created organization project.
 	 */
 	async create(input: IOrganizationProjectCreateInput): Promise<IOrganizationProject> {
+		await this.assertMayChangeNamedRow(input as { id?: ID }, [
+			PermissionsEnum.ALL_ORG_EDIT,
+			PermissionsEnum.ORG_PROJECT_EDIT
+		]);
+
 		// Sanitize the rich-text description HTML through the shared server-side allowlist.
 		if (typeof input.description === 'string') {
 			input.description = sanitizeRichHtml(input.description);
@@ -819,6 +826,12 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		return hiddenProjectIdsOf(read.privateProjects, read.employeeId);
 	}
 
+	/** Whether a name is a column or a relation of a project. */
+	isProjectProperty(name: string): boolean {
+		const { metadata } = this.typeOrmRepository;
+		return metadata.hasRelationWithPropertyPath(name) || !!metadata.findColumnWithPropertyPathStrict(name);
+	}
+
 	/**
 	 * The projects the caller may not see (see {@link hiddenProjectIds}), each with its name: the records that name
 	 * one of them answer it as its id and `projectHidden`, and the history of a time entry, which quotes the name of
@@ -1080,24 +1093,31 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 		options?: { where?: Record<string, any> }
 	): SelectQueryBuilder<T> {
 		const tenantId = RequestContext.currentTenantId();
+		const repositoryJoin = query.expressionMap.joinAttributes.find((join) => join.alias.name === 'repository');
+
+		// The caller's conditions apply to the project, and to its repository when it is joined
+		const aliases = [query.alias];
+		const entities: (EntityMetadata | undefined)[] = [this.typeOrmRepository.metadata];
+		if (repositoryJoin) {
+			aliases.push('repository');
+			entities.push(repositoryJoin.metadata);
+		}
+		const conditions = syncedProjectsConditionsOf(options?.where, entities);
 
 		// Define where conditions for the query
 		query.where((qb: SelectQueryBuilder<OrganizationProject>) => {
 			qb.andWhere(p(`"${qb.alias}"."tenantId" = :tenantId`), { tenantId });
 
 			// Conditionally add repository tenantId condition only if repository is joined
-			if (query.expressionMap.joinAttributes.some((ja) => ja.alias.name === 'repository')) {
+			if (repositoryJoin) {
 				qb.andWhere(p(`"repository"."tenantId" = :tenantId`), { tenantId });
 			}
 
-			if (options?.where) {
-				for (const key of Object.keys(options.where)) {
-					qb.andWhere(p(`"${qb.alias}"."${key}" = :${key}`), { [key]: options.where[key] });
-
-					// Conditionally add where conditions for repository if it's joined
-					if (query.expressionMap.joinAttributes.some((ja) => ja.alias.name === 'repository')) {
-						qb.andWhere(p(`"repository"."${key}" = :${key}`), { [key]: options.where[key] });
-					}
+			for (const [index, { value, columns }] of conditions.entries()) {
+				// A name of its own: a key such as `tenantId` would replace the credential's tenant bound above
+				const parameter = `callerCondition${index}`;
+				for (const [position, column] of columns.entries()) {
+					qb.andWhere(p(`"${aliases[position]}"."${column}" = :${parameter}`), { [parameter]: value });
 				}
 			}
 
@@ -1133,18 +1153,22 @@ export class OrganizationProjectService extends TenantAwareCrudService<Organizat
 				}
 
 				// The caller's keys first and the credential's tenant last, so a stated `tenantId` cannot widen
-				// the read. Each key is compared for equality, as TypeORM binds it: a MikroORM criterion would
-				// read an object value as operators (`{ $ne: … }`), which TypeORM never does.
+				// the read. Each key is a column (never `$or`, `$not` or a relation), compared for equality as
+				// TypeORM binds it: a MikroORM criterion would read an object value as operators (`{ $ne: … }`),
+				// which TypeORM never does.
+				const joinsRepository = this.mikroOrmMapsCustomField('repository');
+				const { metadata } = this.typeOrmRepository;
+				const entities: (EntityMetadata | undefined)[] = [metadata];
+				if (joinsRepository) {
+					const repository = metadata.findRelationWithPropertyPath('customFields.repository');
+					entities.push(repository?.inverseEntityMetadata);
+				}
 				const criteria: Record<string, unknown> = {};
-				for (const [key, value] of Object.entries(options?.where ?? {})) {
-					if (value !== null && typeof value === 'object') {
-						throw new BadRequestException(`Invalid value for where.${key}`);
-					}
-					criteria[key] = value;
+				for (const { property, value } of syncedProjectsConditionsOf(options?.where, entities)) {
+					criteria[property] = value;
 				}
 				criteria['tenantId'] = tenantId;
 
-				const joinsRepository = this.mikroOrmMapsCustomField('repository');
 				let where: Record<string, unknown>;
 				if (joinsRepository) {
 					where = { ...criteria, customFields: { repository: { ...criteria } } };

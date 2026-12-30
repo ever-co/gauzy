@@ -41,15 +41,18 @@ import {
 	IChangeSubscriptionPlanInput,
 	ICreateSubscriptionInput,
 	ISubscriptionInstrumentPort,
+	ISubscriptionItem,
 	ISubscriptionItemInput,
 	ISubscriptionOrderGatewayPort,
 	ISubscriptionOrderResult,
 	ISubscriptionPlanChangeOutcome,
 	ISubscriptionBillingOutcome,
+	ISubscriptionBillingRunLine,
 	ISubscriptionBillingRunOutcome,
 	ISubscriptionUpcomingBilling,
 	SUBSCRIPTION_INSTRUMENTS,
 	SUBSCRIPTION_ORDER_GATEWAY,
+	SubscriptionBillingRunDecision,
 	SubscriptionBillingStatus,
 	SubscriptionStatus
 } from '../subscription.types';
@@ -84,8 +87,19 @@ import { SubscriptionBilling } from '../subscription-billing/subscription-billin
 import {
 	CHARGE_CLAIM_LOST,
 	ICycleBookkeeping,
+	IFrozenAttempt,
 	SubscriptionBillingService
 } from '../subscription-billing/subscription-billing.service';
+import {
+	INVOICE_OPEN_HOLD,
+	ISubscriptionBillingRunFilters,
+	billingRunLimitOf,
+	billingRunRefusalOf,
+	billingRunTallyOf,
+	cycleBillingDate,
+	failedBillingOutcomeOf,
+	subscriptionDueAt
+} from '../billing-run/subscription-billing-run.rules';
 import { Subscription } from './subscription.entity';
 import { MikroOrmSubscriptionRepository } from './repository/mikro-orm-subscription.repository';
 import { TypeOrmSubscriptionRepository } from './repository/type-orm-subscription.repository';
@@ -141,6 +155,12 @@ function spendableExpectation(expectation: IVersionExpectation): () => IVersionE
 
 		return current;
 	};
+}
+
+/** The subscriptions a due scan leaves out because their calendar waits on an open invoice, kept up to `capacity`. */
+interface IHeldByInvoice {
+	rows: Subscription[];
+	capacity: number;
 }
 
 /** The key a billing cycle's idempotency claim is scoped under. */
@@ -357,6 +377,9 @@ type IPricedLine = {
 	position: number;
 	metadata?: Record<string, unknown>;
 };
+
+/** The part of a subscription's calendar a cycle derives the period it bills from (`nextCyclePeriod`). */
+type ICycleCalendar = { nextBillingAt?: Date | null; currentPeriodEnd?: Date | null };
 
 /** A change recorded under {@link SCHEDULED_PLAN_CHANGE}, as `applyChange` writes it. */
 interface IScheduledPlanChange {
@@ -592,6 +615,16 @@ const UNUSABLE_INSTRUMENT_CODES: ReadonlyArray<string> = [
 	'PAYMENT_METHOD_TOKEN_EXPIRED',
 	'PAYMENT_METHOD_TOKEN_NOT_FOUND'
 ];
+
+/**
+ * What a cycle fails with where the order capability is not registered: the run records it as the cycle's failed
+ * attempt, and the run's preview states it for the same cycle.
+ */
+const ORDER_GATEWAY_UNAVAILABLE: Readonly<{ code: string; message: string }> = {
+	code: 'SUBSCRIPTION_ORDER_GATEWAY_UNAVAILABLE',
+	message:
+		'The order capability is not registered, so a cycle cannot raise the order it bills; the cycle is recorded as failed rather than marked paid.'
+};
 
 /**
  * The subscription lifecycle and the recurring billing run.
@@ -1712,6 +1745,37 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	|--------------------------------------------------------------------------
 	*/
 
+	/** Read the same start the preview and bill paths use, including a due pause's resume. */
+	public async billingRunPeriodStart(subscription: Subscription, asOf: Date): Promise<Date> {
+		let calendar: ICycleCalendar = subscription;
+		if (subscription.status === SubscriptionStatus.PAUSED) {
+			const plan = await this.planService.findOneScoped(subscription.planId);
+			calendar = await this.resumedCalendarAt(subscription, asOf, this.planService.cadenceOf(plan));
+		}
+		return new Date(calendar.nextBillingAt ?? calendar.currentPeriodEnd ?? asOf);
+	}
+
+	/** A crash can separate a committed charge from the step's checkpoint. Never claim the successor cycle. */
+	private async previousRunCycle(
+		subscription: Subscription,
+		run: { operationId: ID; periodStart: Date }
+	): Promise<ISubscriptionBillingOutcome> {
+		const original = await this.billingService.findByPeriod(subscription.id, run.periodStart);
+		if (original) {
+			return {
+				...this.raisedCycleOutcome(subscription, original),
+				replayed: original.operationId !== run.operationId,
+				nextRetryAt: original.nextRetryAt ?? undefined
+			};
+		}
+		return this.outcome(subscription, {
+			status: SubscriptionBillingStatus.PENDING,
+			replayed: true,
+			periodStart: run.periodStart,
+			message: 'The selected period is no longer current. This run cannot bill another period.'
+		});
+	}
+
 	/**
 	 * Bills one cycle for one subscription.
 	 *
@@ -1722,7 +1786,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 *
 	 * @param id The subscription to bill.
 	 * @param options The instant to bill against, and whether an operator asked for it — a manual
-	 * attempt ignores the dunning schedule, which is what makes "retry this now" possible.
+	 * attempt ignores the dunning schedule, which is what makes "retry this now" possible. A billing run also states
+	 * `dueOnly`: only a cycle due by that instant is billed (FR-59).
 	 * @param expectation The version the caller read the subscription at. The cycle spends it on the
 	 * first write it makes to the subscription — a resume, a cancellation, an expiry or the cycle's own
 	 * record — because the subscription's version moves with that write and the version the caller
@@ -1731,11 +1796,15 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 */
 	public async billCycle(
 		id: ID,
-		options: { asOf?: Date; manual?: boolean } = {},
+		options: { asOf?: Date; manual?: boolean; dueOnly?: boolean; run?: { operationId: ID; periodStart: Date } } = {},
 		expectation: IVersionExpectation = ANY_VERSION
 	): Promise<ISubscriptionBillingOutcome> {
 		const now = options.asOf ?? new Date();
 		let subscription = await this.findOneScoped(id);
+		const run = options.run;
+		if (run && (await this.billingRunPeriodStart(subscription, now)).getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
 
 		// Every subscription write this cycle makes is predicated through this reader, so exactly one of
 		// them — whichever runs first — carries the version the caller stated.
@@ -1825,6 +1894,28 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		}
 
 		const period = nextCyclePeriod(subscription, cadence, now);
+		// Resume and cancellation races above can replace the original subscription snapshot.
+		if (run && period.start.getTime() !== run.periodStart.getTime()) {
+			return this.previousRunCycle(subscription, run);
+		}
+
+		if (options.dueOnly) {
+			// The run chose the subscription by the cycle due at its instant. Another pass may have billed that cycle since,
+			// or a resume moved the calendar onto a period already paid for: the period read now is then still ahead, and
+			// the run leaves it for its date.
+			const notDue = billingRunRefusalOf({ billingDate: cycleBillingDate(period.start) }, now);
+
+			if (notDue) {
+				return this.outcome(subscription, {
+					status: SubscriptionBillingStatus.PENDING,
+					replayed: false,
+					periodStart: period.start,
+					periodEnd: period.end,
+					message: notDue.message
+				});
+			}
+		}
+
 		const key = `${subscription.id}:${period.start.toISOString()}`;
 
 		const claim = await this.idempotencyService.claim({
@@ -1843,14 +1934,14 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			if (charged && this.leftUnfinished(charged)) {
 				return await this.finishCycle(subscription.id, charged.id, await this.owedBookkeepingOf(charged), {
 					expectation: spend(),
-					replayed: true
+					replayed: !run || charged.operationId !== run.operationId
 				});
 			}
 
 			return {
 				...(claim.response?.body as unknown as ISubscriptionBillingOutcome),
 				subscriptionId: subscription.id,
-				replayed: true
+				replayed: !run || charged?.operationId !== run.operationId
 			};
 		}
 
@@ -1870,7 +1961,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			});
 		}
 
-		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend());
+		const outcome = await this.executeCycle(subscription, plan, period, now, options.manual === true, spend(), run?.operationId);
 
 		if (RAISED_CYCLE_STATUSES.includes(outcome.status)) {
 			// Only a settled cycle completes its key. A failed cycle leaves the claim in progress so the
@@ -1933,30 +2024,10 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		// The run bills it when its billing instant (or the end of its pause) comes, or at once when that has passed.
 		const due = new Date((paused ? subscription.pausedUntil : subscription.nextBillingAt) as Date);
 		let runsAt = due.getTime() > now.getTime() ? due : now;
-		let calendar: { nextBillingAt?: Date | null; currentPeriodEnd?: Date | null } = subscription;
+		let calendar: ICycleCalendar = subscription;
 
 		if (paused) {
-			// The cycle resumes it first, and bills the calendar the resume writes.
-			if (this.owesOpeningPeriod(subscription)) {
-				const charging = await this.chargeInFlight(subscription);
-				const opening = await this.billingService.findByPeriod(
-					subscription.id,
-					new Date(subscription.currentPeriodStart)
-				);
-				const resumed = this.resumedCalendar(subscription, runsAt, cadence, opening, charging);
-
-				calendar = {
-					nextBillingAt: resumed.nextBillingAt,
-					currentPeriodEnd: resumed.restart?.end ?? subscription.currentPeriodEnd
-				};
-			} else {
-				calendar = {
-					nextBillingAt: (await this.calendarHeldByCycle(subscription))
-						? new Date(subscription.nextBillingAt as Date)
-						: resumedNextBillingAt(subscription.currentPeriodEnd, runsAt),
-					currentPeriodEnd: subscription.currentPeriodEnd
-				};
-			}
+			calendar = await this.resumedCalendarAt(subscription, runsAt, cadence);
 		}
 
 		const period = nextCyclePeriod(calendar, cadence, runsAt);
@@ -2001,17 +2072,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			return null;
 		}
 
-		// The cycle applies the change scheduled for this period before pricing it (`applyScheduledChange`), so the
-		// preview prices what that change makes of the subscription, writing none of it.
-		const scheduled = await this.scheduledChangeAt(subscription, period.start);
-		const opensOn =
-			scheduled?.items && !scheduled.refused
-				? { items: scheduled.items, plan: scheduled.plan ?? plan, metadata: scheduled.metadata }
-				: { items, plan, metadata: subscription.metadata };
-		const periodEnd =
-			scheduled?.plan && !scheduled.refused
-				? periodFrom(period.start, this.planService.cadenceOf(scheduled.plan)).end
-				: period.end;
+		const { opensOn, periodEnd } = await this.openingOf(subscription, plan, items, period);
 
 		// A retry prices the lines as they stand when it runs, exactly as a first attempt does, rather than
 		// charging what the failed attempt recorded — so the preview prices them now, with the same function.
@@ -2025,6 +2086,399 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			periodEnd,
 			nextBillingAt: retryAt ?? period.start
 		};
+	}
+
+	/**
+	 * The calendar a paused subscription bills on once the cycle running at `runsAt` resumes it: the rule `resume`
+	 * writes, read without writing it.
+	 *
+	 * @param subscription The paused subscription, as read.
+	 * @param runsAt The instant the cycle runs at.
+	 * @param cadence Its plan's period and interval.
+	 * @returns The next billing instant and the end of the period already paid for, as the resume leaves them.
+	 */
+	private async resumedCalendarAt(
+		subscription: Subscription,
+		runsAt: Date,
+		cadence: ISubscriptionCadence
+	): Promise<ICycleCalendar> {
+		// The cycle resumes it first, and bills the calendar the resume writes.
+		if (this.owesOpeningPeriod(subscription)) {
+			const charging = await this.chargeInFlight(subscription);
+			const opening = await this.billingService.findByPeriod(subscription.id, new Date(subscription.currentPeriodStart));
+			const resumed = this.resumedCalendar(subscription, runsAt, cadence, opening, charging);
+
+			return {
+				nextBillingAt: resumed.nextBillingAt,
+				currentPeriodEnd: resumed.restart?.end ?? subscription.currentPeriodEnd
+			};
+		}
+
+		return {
+			nextBillingAt: (await this.calendarHeldByCycle(subscription))
+				? new Date(subscription.nextBillingAt as Date)
+				: resumedNextBillingAt(subscription.currentPeriodEnd, runsAt),
+			currentPeriodEnd: subscription.currentPeriodEnd
+		};
+	}
+
+	/**
+	 * What the cycle opening a period prices, read without writing anything: the cycle applies the change scheduled
+	 * for the period before pricing it (`applyScheduledChange`), so this is what that change makes of the subscription.
+	 *
+	 * @param subscription The subscription, as read.
+	 * @param plan The plan it is on.
+	 * @param items Its recurring lines.
+	 * @param period The period the cycle opens.
+	 * @returns The lines, plan and metadata the period is priced on, the period's end on that plan, and the change
+	 * scheduled for the period, when there is one.
+	 */
+	private async openingOf(
+		subscription: Subscription,
+		plan: SubscriptionPlan,
+		items: ReadonlyArray<Pick<ISubscriptionItem, 'quantity' | 'unitPrice'>>,
+		period: ISubscriptionPeriod
+	): Promise<{
+		opensOn: {
+			items: ReadonlyArray<Pick<ISubscriptionItem, 'quantity' | 'unitPrice'>>;
+			plan: SubscriptionPlan;
+			metadata?: Record<string, unknown>;
+		};
+		periodEnd: Date;
+		scheduled: Awaited<ReturnType<SubscriptionService['scheduledChangeAt']>>;
+	}> {
+		const scheduled = await this.scheduledChangeAt(subscription, period.start);
+		const opensOn =
+			scheduled?.items && !scheduled.refused
+				? { items: scheduled.items, plan: scheduled.plan ?? plan, metadata: scheduled.metadata }
+				: { items, plan, metadata: subscription.metadata };
+		const periodEnd =
+			scheduled?.plan && !scheduled.refused
+				? periodFrom(period.start, this.planService.cadenceOf(scheduled.plan)).end
+				: period.end;
+
+		return { opensOn, periodEnd, scheduled };
+	}
+
+	/**
+	 * What a billing run as of `asOf` does with one subscription, read without writing anything: the decision
+	 * `billCycle` takes at that instant and, for a cycle it bills, the period, the plan and the amount.
+	 *
+	 * The gates are `billCycle`'s, in its order, read rather than acted on: an ended subscription and an indefinite pause
+	 * are skipped, a pause that runs out later holds it, a pause that has run out resumes it first on the calendar
+	 * `resume` writes, a cancellation at the end of a period that has ended cancels it, and the plan's cycle ceiling
+	 * expires it. The period is the one the cycle opens: a settled one is skipped, or held while its invoice is open and
+	 * holds the calendar; a subscription without recurring lines fails as `executeCycle` refuses it; a charge that failed
+	 * is held until the dunning schedule's next attempt; an attempt whose outcome was never recorded bills what it froze.
+	 * Anything else is priced by `priceCycle` on the plan and lines the period opens on once the change scheduled for it
+	 * is settled, as the upcoming-billing preview prices it, and billed. A cycle the run could not charge fails instead,
+	 * with the code the run records for it (`chargeRefusalOf`): no order capability, or, for an attempt the run makes
+	 * anew, no payer that may be charged, asked after the pricing as the run asks it. A line to bill says the run reaches
+	 * the order path, not that the provider accepts the charge.
+	 *
+	 * @param subscription The subscription, as read.
+	 * @param asOf The instant the run bills at.
+	 * @returns The run's line for it.
+	 */
+	public async explainCycleAt(subscription: Subscription, asOf: Date): Promise<ISubscriptionBillingRunLine> {
+		const line: ISubscriptionBillingRunLine = {
+			subscriptionId: subscription.id,
+			customerId: subscription.customerId,
+			decision: SubscriptionBillingRunDecision.BILL
+		};
+		const ended = [SubscriptionStatus.CANCELED, SubscriptionStatus.EXPIRED].includes(subscription.status);
+
+		if (ended) {
+			return {
+				...line,
+				decision: SubscriptionBillingRunDecision.SKIP,
+				reason: 'SUBSCRIPTION_ENDED',
+				message: `A subscription in status "${subscription.status}" is not billed.`
+			};
+		}
+
+		const paused = subscription.status === SubscriptionStatus.PAUSED;
+
+		if (paused) {
+			const stillPaused = this.stillPausedAt(subscription, asOf);
+
+			if (stillPaused) {
+				return { ...line, ...stillPaused };
+			}
+
+			line.resumes = true;
+		}
+
+		const plan = await this.planService.findOneScoped(subscription.planId);
+		const cadence = this.planService.cadenceOf(plan);
+		let calendar: ICycleCalendar = subscription;
+
+		if (paused) {
+			calendar = await this.resumedCalendarAt(subscription, asOf, cadence);
+		}
+
+		if (subscription.metadata?.[CANCEL_AT_PERIOD_END] === true) {
+			const periodEnd = calendar.currentPeriodEnd ? new Date(calendar.currentPeriodEnd) : asOf;
+
+			if (periodEnd.getTime() <= asOf.getTime()) {
+				return {
+					...line,
+					decision: SubscriptionBillingRunDecision.CANCEL,
+					reason: 'SUBSCRIPTION_CANCELED_AT_PERIOD_END',
+					message: 'The subscription is cancelled at the end of the period it already paid for.'
+				};
+			}
+		}
+
+		if (this.cycleCeilingReached(subscription, plan)) {
+			return {
+				...line,
+				decision: SubscriptionBillingRunDecision.EXPIRE,
+				reason: 'MAX_BILLING_CYCLES_REACHED',
+				message: `The plan bills at most ${plan.maxBillingCycles} cycles, which the subscription has used.`
+			};
+		}
+
+		const period = nextCyclePeriod(calendar, cadence, asOf);
+		const cycle = {
+			...line,
+			periodStart: period.start,
+			periodEnd: period.end,
+			billingDate: cycleBillingDate(period.start)
+		};
+		const notDue = billingRunRefusalOf({ billingDate: cycle.billingDate }, asOf);
+
+		if (notDue) {
+			// A pause that ran out resumes onto the end of the period already paid for, which may still be ahead: the run
+			// resumes the subscription and leaves that cycle for its date (`billCycle`'s `dueOnly`).
+			return {
+				...cycle,
+				decision: SubscriptionBillingRunDecision.SKIP,
+				reason: notDue.reason,
+				message: notDue.message
+			};
+		}
+
+		const existing = await this.billingService.findByPeriod(subscription.id, period.start);
+
+		if (existing && RAISED_CYCLE_STATUSES.includes(existing.status)) {
+			return { ...cycle, ...this.settledPeriodOf(existing) };
+		}
+
+		const items = await this.itemService.findForSubscription(subscription.id);
+
+		if (!items.length) {
+			return {
+				...cycle,
+				decision: SubscriptionBillingRunDecision.FAIL,
+				reason: 'SUBSCRIPTION_ITEMS_REQUIRED',
+				message: 'SUBSCRIPTION_ITEMS_REQUIRED: this subscription has no recurring lines, so its cycle cannot be priced.'
+			};
+		}
+
+		const retryAt = this.pendingRetryOf(existing, asOf);
+
+		if (retryAt) {
+			return {
+				...cycle,
+				decision: SubscriptionBillingRunDecision.HOLD,
+				reason: 'SUBSCRIPTION_RETRY_PENDING',
+				message: `The charge of this period failed; the dunning schedule tries it again on ${retryAt.toISOString()}.`,
+				billingDate: retryAt
+			};
+		}
+
+		const resent = this.unrecordedAttemptOf(existing);
+
+		if (resent) {
+			// The pass resends that attempt's request as it was frozen (`executeCycle`), whatever the lines say now.
+			const frozen = {
+				...cycle,
+				planId: subscription.planId,
+				periodStart: resent.request.periodStart,
+				periodEnd: resent.request.periodEnd
+			};
+			const unraised = await this.chargeRefusalOf(subscription, true);
+
+			if (unraised) {
+				return this.unchargedLineOf(frozen, unraised);
+			}
+
+			return { ...frozen, amount: resent.request.amount, currency: resent.request.currency };
+		}
+
+		const { opensOn, periodEnd, scheduled } = await this.openingOf(subscription, plan, items, period);
+		const { net } = priceCycle({ ...opensOn, currency: subscription.currency });
+		const opened: ISubscriptionBillingRunLine = { ...cycle, planId: opensOn.plan.id, periodEnd };
+
+		if (scheduled) {
+			opened.planChange = {
+				planId: scheduled.change.planId,
+				applies: !scheduled.refused,
+				refusal: scheduled.refused
+			};
+		}
+
+		// The run settles the change scheduled for the period and prices the cycle before it asks who pays
+		// (`executeCycle`). So a cycle that cannot be priced fails as that, and a cycle that cannot be charged still says
+		// which plan its period opens on and which change the run settles on the way.
+		const uncharged = await this.chargeRefusalOf(subscription, false);
+
+		if (uncharged) {
+			return this.unchargedLineOf(opened, uncharged);
+		}
+
+		return { ...opened, amount: net.toStorageString(), currency: subscription.currency };
+	}
+
+	/**
+	 * Why a run could not charge a cycle it would otherwise bill, read without charging or writing anything: the
+	 * refusals `raiseCycleOrder` records as the cycle's failed attempt before it calls the order path, in its order.
+	 * Without the order capability no cycle raises its order. An attempt whose outcome was never recorded is resent as
+	 * it was frozen, payer included, so the payer is asked about only for an attempt the run makes anew: a subscription
+	 * that remembers no payment method, or whose remembered payer may not be charged, fails with the code the run
+	 * records (`resolvePayer`, which reads and never writes) and enters dunning. A charge the provider declines is not
+	 * foreseen here: only the run makes it.
+	 *
+	 * @param subscription The subscription, as read.
+	 * @param resends True when the run resends an attempt it froze instead of making one.
+	 * @returns The refusal's code and message, or null when the run reaches the order path.
+	 */
+	private async chargeRefusalOf(
+		subscription: Subscription,
+		resends: boolean
+	): Promise<{ code: string; message: string } | null> {
+		if (!this.orderGateway) {
+			return { ...ORDER_GATEWAY_UNAVAILABLE };
+		}
+
+		if (resends) {
+			return null;
+		}
+
+		const payer = await this.resolvePayer(subscription);
+
+		return payer.refusal ?? null;
+	}
+
+	/**
+	 * @param cycle The cycle's line, with the period the run opens, the plan it opens on and the change scheduled for it.
+	 * @param refusal Why the run could not charge it (`chargeRefusalOf`).
+	 * @returns The line of a cycle the run fails: the run settles the change scheduled for the period, writes the cycle,
+	 * records the refusal as its failed attempt and moves the dunning on; the preview only says so, with no amount,
+	 * since none is billed.
+	 */
+	private unchargedLineOf(
+		cycle: ISubscriptionBillingRunLine,
+		refusal: { code: string; message: string }
+	): ISubscriptionBillingRunLine {
+		return {
+			...cycle,
+			decision: SubscriptionBillingRunDecision.FAIL,
+			reason: refusal.code,
+			message: refusal.message
+		};
+	}
+
+	/**
+	 * @param subscription A paused subscription.
+	 * @param asOf The instant the run bills at.
+	 * @returns What the run does while the pause lasts, or null when it has run out and the run resumes it.
+	 */
+	private stillPausedAt(
+		subscription: Subscription,
+		asOf: Date
+	): Pick<ISubscriptionBillingRunLine, 'decision' | 'reason' | 'message' | 'billingDate'> | null {
+		if (!subscription.pausedUntil) {
+			return {
+				decision: SubscriptionBillingRunDecision.SKIP,
+				reason: 'SUBSCRIPTION_PAUSED',
+				message: 'The subscription is paused until someone resumes it, so nothing is billed.'
+			};
+		}
+
+		const until = new Date(subscription.pausedUntil);
+
+		if (until.getTime() > asOf.getTime()) {
+			return {
+				decision: SubscriptionBillingRunDecision.HOLD,
+				reason: 'SUBSCRIPTION_PAUSED',
+				message: `The subscription is paused until ${until.toISOString()}; a run from then bills it.`,
+				billingDate: until
+			};
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param subscription The subscription.
+	 * @param plan The plan it is on.
+	 * @returns True when the plan bills at most so many cycles and the subscription has used them.
+	 */
+	private cycleCeilingReached(subscription: Subscription, plan: SubscriptionPlan): boolean {
+		const ceiling = plan.maxBillingCycles;
+
+		if (ceiling === undefined || ceiling === null) {
+			return false;
+		}
+
+		return subscription.billingCycleCount >= ceiling;
+	}
+
+	/**
+	 * @param existing The cycle that settled the period.
+	 * @returns Held while its invoice is open and holds the calendar, which the payment moves on (Q7-W4); skipped
+	 * otherwise, because the cycle answers a settled period with the row it has.
+	 */
+	private settledPeriodOf(
+		existing: SubscriptionBilling
+	): Pick<ISubscriptionBillingRunLine, 'decision' | 'reason' | 'message'> {
+		const invoiceOpen =
+			existing.status === SubscriptionBillingStatus.INVOICED && this.billingService.holdsDeferredCalendar(existing);
+
+		if (invoiceOpen) {
+			return { ...INVOICE_OPEN_HOLD };
+		}
+
+		return {
+			decision: SubscriptionBillingRunDecision.SKIP,
+			reason: 'SUBSCRIPTION_PERIOD_SETTLED',
+			message: 'The period is already settled, so nothing is billed again.'
+		};
+	}
+
+	/**
+	 * @param existing The cycle an earlier attempt wrote for the period, when there is one.
+	 * @param asOf The instant the run bills at.
+	 * @returns The dunning schedule's next attempt when it is still ahead, as `executeCycle` waits for it; else null.
+	 */
+	private pendingRetryOf(existing: SubscriptionBilling | null, asOf: Date): Date | null {
+		if (!existing?.nextRetryAt) {
+			return null;
+		}
+
+		const retryAt = new Date(existing.nextRetryAt);
+
+		if (retryAt.getTime() <= asOf.getTime()) {
+			return null;
+		}
+
+		return retryAt;
+	}
+
+	/**
+	 * @param existing The cycle an earlier attempt wrote for the period, when there is one.
+	 * @returns The attempt it froze and never recorded the outcome of, which the next pass resends; else null.
+	 */
+	private unrecordedAttemptOf(existing: SubscriptionBilling | null): IFrozenAttempt | null {
+		if (!existing) {
+			return null;
+		}
+
+		const attempt = (existing.attemptCount ?? 0) + 1;
+
+		return this.billingService.frozenAttemptOf(existing, attempt);
 	}
 
 	/**
@@ -2043,7 +2497,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		options: { asOf?: Date; limit?: number; subscriptionId?: ID } = {}
 	): Promise<ISubscriptionBillingRunOutcome> {
 		const now = options.asOf ?? new Date();
-		const limit = Math.max(1, Math.trunc(options.limit ?? 200));
+		const limit = billingRunLimitOf(options.limit);
 
 		if (!options.subscriptionId) {
 			await this.recoverAbandonedChanges(limit);
@@ -2067,24 +2521,16 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				// One subscription that cannot be billed must not abandon the pass: the rest of the
 				// tenants' due cycles are owed their attempt, and the failure is reported as this
 				// subscription's outcome rather than as the run's.
-				const refusal = error as Error;
-
-				outcome = {
-					subscriptionId: subscription.id,
-					status: SubscriptionBillingStatus.FAILED,
-					replayed: false,
-					errorCode: /^([A-Z][A-Z0-9_]{3,}):/.exec(refusal.message)?.[1] ?? 'SUBSCRIPTION_BILL_FAILED',
-					message: refusal.message
-				};
+				outcome = failedBillingOutcomeOf(subscription.id, error);
 			}
 
 			results.push(outcome);
 
-			if (outcome.replayed || !outcome.billingId) {
-				skipped++;
-			} else if (outcome.status === SubscriptionBillingStatus.PAID || outcome.status === SubscriptionBillingStatus.INVOICED) {
+			const tally = billingRunTallyOf(outcome);
+
+			if (tally === 'billed') {
 				billed++;
-			} else if (outcome.status === SubscriptionBillingStatus.FAILED) {
+			} else if (tally === 'failed') {
 				failed++;
 			} else {
 				skipped++;
@@ -2118,7 +2564,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 *
 	 * @param limit How many reserving subscriptions one page reads.
 	 */
-	private async recoverAbandonedChanges(limit: number): Promise<void> {
+	public async recoverAbandonedChanges(limit: number): Promise<void> {
 		if (!RequestContext.currentTenantId() || !RequestContext.currentOrganizationId()) {
 			return;
 		}
@@ -2245,9 +2691,48 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @returns The subscriptions, oldest billing instant first.
 	 */
 	public async findDue(now: Date, limit: number = 200): Promise<Subscription[]> {
-		const scope = currentScope();
+		const nothingKept: IHeldByInvoice = { rows: [], capacity: 0 };
 
-		const active = await this.dueOf(SubscriptionStatus.ACTIVE, now, limit);
+		return await this.scanDue(now, limit, {}, nothingKept);
+	}
+
+	/**
+	 * Reads the subscriptions a billing run takes, as `findDue` reads them, narrowed to one plan or one customer when the
+	 * run names one, with the ones left out because their calendar waits on an open invoice (Q7-W4): a run reports those
+	 * as held.
+	 *
+	 * @param now The instant to compare against.
+	 * @param limit How many subscriptions one run may take, and how many held ones it reports.
+	 * @param filters The plan or the customer the run is narrowed to.
+	 * @returns The due subscriptions, oldest billing instant first, and the held ones.
+	 */
+	public async findDueForRun(
+		now: Date,
+		limit: number = 200,
+		filters: ISubscriptionBillingRunFilters = {}
+	): Promise<{ due: Subscription[]; held: Subscription[] }> {
+		const held: IHeldByInvoice = { rows: [], capacity: limit };
+		const due = await this.scanDue(now, limit, filters, held);
+
+		return { due, held: held.rows };
+	}
+
+	/**
+	 * @param now The instant to compare against.
+	 * @param limit How many subscriptions one pass may take.
+	 * @param filters The plan or the customer a run is narrowed to.
+	 * @param held Where the subscriptions left out for an open invoice are kept, as many as a run reports.
+	 * @returns The due subscriptions, oldest billing instant first.
+	 */
+	private async scanDue(
+		now: Date,
+		limit: number,
+		filters: ISubscriptionBillingRunFilters,
+		held: IHeldByInvoice
+	): Promise<Subscription[]> {
+		const scope = { ...currentScope(), ...this.runFilterOf(filters) };
+
+		const active = await this.dueOf(SubscriptionStatus.ACTIVE, now, limit, scope, held);
 
 		const paused = await this.typeOrmSubscriptionRepository.find({
 			where: { ...scope, status: SubscriptionStatus.PAUSED },
@@ -2262,17 +2747,16 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			SubscriptionStatus.PENDING,
 			now,
 			limit,
+			scope,
+			held,
 			(subscription) => !!this.trialEndOf(subscription)
 		);
 
 		return [...active, ...paused, ...pending]
 			.filter((subscription) => {
-				const due =
-					subscription.status === SubscriptionStatus.PAUSED
-						? subscription.pausedUntil
-						: subscription.nextBillingAt;
+				const dueAt = subscriptionDueAt(subscription);
 
-				return due ? new Date(due).getTime() <= now.getTime() : false;
+				return !!dueAt && dueAt.getTime() <= now.getTime();
 			})
 			.sort(
 				(left, right) =>
@@ -2280,6 +2764,24 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					new Date(right.nextBillingAt ?? right.pausedUntil).getTime()
 			)
 			.slice(0, limit);
+	}
+
+	/**
+	 * @param filters The plan or the customer a run is narrowed to.
+	 * @returns The conditions they add to the run's reads, carrying only the members stated.
+	 */
+	private runFilterOf(filters: ISubscriptionBillingRunFilters): { planId?: ID; customerId?: ID } {
+		const where: { planId?: ID; customerId?: ID } = {};
+
+		if (filters.planId) {
+			where.planId = filters.planId;
+		}
+
+		if (filters.customerId) {
+			where.customerId = filters.customerId;
+		}
+
+		return where;
 	}
 
 	/**
@@ -2296,6 +2798,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @param status The status to read.
 	 * @param now The instant to compare against.
 	 * @param limit How many subscriptions one pass may take, which is also the size of each page read.
+	 * @param scope The tenant, organization and filters the pass reads within.
+	 * @param heldByInvoice Keeps the subscriptions left out because their calendar waits on an open invoice.
 	 * @param accept Which of the rows read the pass bills at all (a pending subscription only inside its trial).
 	 * @returns Up to `limit` subscriptions.
 	 */
@@ -2303,13 +2807,15 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		status: SubscriptionStatus,
 		now: Date,
 		limit: number,
+		scope: { tenantId?: ID; organizationId?: ID; planId?: ID; customerId?: ID },
+		heldByInvoice: IHeldByInvoice,
 		accept: (subscription: Subscription) => boolean = () => true
 	): Promise<Subscription[]> {
 		const due: Subscription[] = [];
 
 		for (let skip = 0; due.length < limit; skip += limit) {
 			const page = await this.typeOrmSubscriptionRepository.find({
-				where: { ...currentScope(), status, nextBillingAt: LessThanOrEqual(now) },
+				where: { ...scope, status, nextBillingAt: LessThanOrEqual(now) },
 				order: { nextBillingAt: 'ASC', id: 'ASC' },
 				skip,
 				take: limit
@@ -2317,6 +2823,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			const accepted = page.filter(accept);
 			const held = await this.heldByOpenInvoice(accepted);
 
+			this.keepHeld(heldByInvoice, accepted, held);
 			due.push(...accepted.filter((subscription) => !held.has(String(subscription.id))));
 
 			if (page.length < limit) {
@@ -2328,6 +2835,26 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	}
 
 	/**
+	 * Keeps a page's held subscriptions while there is room, so a scan holds no more of them than a run reports, and
+	 * the scheduled pass's own scan (`findDue`), which reports none, keeps none.
+	 *
+	 * @param heldByInvoice What the scan keeps.
+	 * @param accepted The rows of one page the pass bills at all.
+	 * @param held The ids of those whose calendar waits on an open invoice.
+	 */
+	private keepHeld(heldByInvoice: IHeldByInvoice, accepted: Subscription[], held: Set<string>): void {
+		const room = heldByInvoice.capacity - heldByInvoice.rows.length;
+
+		if (room <= 0) {
+			return;
+		}
+
+		const left = accepted.filter((subscription) => held.has(String(subscription.id)));
+
+		heldByInvoice.rows.push(...left.slice(0, room));
+	}
+
+	/**
 	 * The subscriptions, of those given, that a billing pass would only replay an open invoice for (Q7-W4): the cycle
 	 * at the subscription's billing instant is invoiced and holds the calendar, and no cancellation at the end of the
 	 * period is waiting to be carried out.
@@ -2335,7 +2862,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 	 * @param subscriptions The subscriptions, as read.
 	 * @returns Their ids.
 	 */
-	private async heldByOpenInvoice(subscriptions: Subscription[]): Promise<Set<string>> {
+	public async heldByOpenInvoice(subscriptions: Subscription[]): Promise<Set<string>> {
 		const candidates = subscriptions.filter(
 			(subscription) => !!subscription.nextBillingAt && subscription.metadata?.[CANCEL_AT_PERIOD_END] !== true
 		);
@@ -2449,7 +2976,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		period: ISubscriptionPeriod,
 		now: Date,
 		manual: boolean,
-		expectation: IVersionExpectation = ANY_VERSION
+		expectation: IVersionExpectation = ANY_VERSION,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		let items = await this.itemService.findForSubscription(subscription.id);
 
@@ -2471,11 +2999,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				// done from the row, charging nothing.
 				return await this.finishCycle(subscription.id, existing.id, await this.owedBookkeepingOf(existing), {
 					expectation,
-					replayed: true
+					replayed: !operationId || existing.operationId !== operationId
 				});
 			}
 
-			return this.raisedCycleOutcome(subscription, existing);
+			return { ...this.raisedCycleOutcome(subscription, existing), replayed: !operationId || existing.operationId !== operationId };
 		}
 
 		if (existing?.nextRetryAt && !manual && new Date(existing.nextRetryAt).getTime() > now.getTime()) {
@@ -2613,7 +3141,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 				credit,
 				discount,
 				bookkeeping,
-				claim.token
+				claim.token,
+				operationId
 			);
 			const failure = raised.failure;
 
@@ -2659,7 +3188,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			}
 
 			if (failure) {
-				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token);
+				return await this.recordFailure(subscription, billing, failure, now, spend(), claim.token, operationId);
 			}
 
 			// The bookkeeping the order was raised with is handed over as well as recorded on the row: a cycle an operator
@@ -2773,17 +3302,11 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		credit: Money | null,
 		discount: Money,
 		bookkeeping: ICycleBookkeeping,
-		chargeClaim: string
+		chargeClaim: string,
+		operationId?: ID
 	): Promise<{ failure?: { code: string; message: string }; bookkeeping: ICycleBookkeeping }> {
 		if (!this.orderGateway) {
-			return {
-				failure: {
-					code: 'SUBSCRIPTION_ORDER_GATEWAY_UNAVAILABLE',
-					message:
-						'The order capability is not registered, so a cycle cannot raise the order it bills; the cycle is recorded as failed rather than marked paid.'
-				},
-				bookkeeping
-			};
+			return { failure: { ...ORDER_GATEWAY_UNAVAILABLE }, bookkeeping };
 		}
 
 		// One key per attempt, not per period. The per-period key is what the cycle's idempotency claim
@@ -2888,6 +3411,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					orderId: result.orderId,
 					attemptCount: billing.attemptCount ?? 0,
 					chargeClaim,
+					operationId,
 					bookkeeping: frozen.bookkeeping
 				});
 			} else {
@@ -2900,7 +3424,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 					frozen.request.amount,
 					{ activation: this.convertsTrial(subscription, plan), calendar: true },
 					chargeClaim,
-					frozen.bookkeeping
+					frozen.bookkeeping,
+					operationId
 				);
 			}
 		} catch (error) {
@@ -2955,7 +3480,8 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 		failure: { code: string; message: string },
 		now: Date,
 		expectation: IVersionExpectation = ANY_VERSION,
-		chargeClaim?: string
+		chargeClaim?: string,
+		operationId?: ID
 	): Promise<ISubscriptionBillingOutcome> {
 		const attempts = (billing.attemptCount ?? 0) + 1;
 		const exhausted = isDunningExhausted(attempts);
@@ -2966,6 +3492,7 @@ export class SubscriptionService extends SubscriptionCrudService<Subscription> {
 			attemptCount: attempts,
 			error,
 			nextRetryAt: retryAt,
+			operationId,
 			chargeClaim
 		});
 

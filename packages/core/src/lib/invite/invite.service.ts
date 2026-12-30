@@ -13,7 +13,8 @@ import {
 	LessThan,
 	MoreThanOrEqual,
 	Raw,
-	SelectQueryBuilder
+	SelectQueryBuilder,
+	UpdateResult
 } from 'typeorm';
 import { addDays } from 'date-fns';
 import { pick } from 'underscore';
@@ -35,6 +36,9 @@ import {
 	IInvite,
 	InvitationTypeEnum,
 	IOrganizationTeam,
+	IOrganizationProject,
+	IOrganizationDepartment,
+	IOrganizationContact,
 	IInviteResendInput,
 	InviteActionEnum,
 	IUserRegistrationInput,
@@ -263,6 +267,19 @@ function mikroOrmTeamsWhere(teams: Record<string, unknown>): FindOptionsWhere<In
 	return { teams } as unknown as FindOptionsWhere<Invite>;
 }
 
+/** What a bulk invitation grants, read and checked before any invitation is written. */
+interface IInvitationGrant {
+	projects: IOrganizationProject[];
+	departments: IOrganizationDepartment[];
+	organizationContacts: IOrganizationContact[];
+	organizationTeams: IOrganizationTeam[];
+	invitedByUserId: ID;
+	invitedByUser: IUser;
+	role: IRole;
+	isTeamManager: boolean;
+	organization: IOrganization;
+}
+
 @Injectable()
 export class InviteService extends TenantAwareCrudService<Invite> {
 	private readonly logger = new Logger(InviteService.name);
@@ -364,9 +381,6 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 
 		const {
 			emailIds = [],
-			projectIds = [],
-			organizationContactIds = [],
-			departmentIds = [],
 			teamIds = [],
 			organizationId,
 			startedWorkOn,
@@ -380,68 +394,17 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 		// deployment does not serve is dropped and the default accept link is used instead.
 		const callbackUrl = this.allowedCallbackUrl(input.callbackUrl);
 
-		/**
-		 * Fetch organization-related data in parallel.
-		 */
-		const { projects, departments, organizationContacts, organizationTeams } = await this.fetchInvitesRelations(
-			projectIds,
-			departmentIds,
-			organizationContactIds,
-			teamIds,
-			organizationId,
-			tenantId
-		);
-
-		/**
-		 * Retrieve the invited user and organization.
-		 */
-		const invitedByUserId = RequestContext.currentUserId();
-		const invitedByUser: IUser = await this.userService.findOneByIdString(invitedByUserId, {
-			relations: { role: true }
-		});
-
-		// The role the body asks for, read in every form it can carry it (`roleId`, `role` as an id
-		// string or `{ id }`). Validated BEFORE the inviter's own role is looked at, so a malformed or
-		// self-contradicting payload is refused for every caller.
-		// `extractRoleIds` itself throws on a role key that is present but references nothing.
-		const requestedRoleIds = extractRoleIds(input);
-		if (requestedRoleIds.length > 1) {
-			throw new BadRequestException('The role and roleId fields must reference the same role.');
-		}
-
-		// The inviter's role as stored, not as the token last saw it.
-		const inviterRole: IRole | undefined = invitedByUser?.role;
-
-		// Invited Role
-		let role: IRole;
-
-		if (requestedRoleIds.length === 1) {
-			role = await this.roleService.findOneByIdString(requestedRoleIds[0]);
-		} else if (inviterRole?.name === RolesEnum.EMPLOYEE) {
-			// An employee who names no role invites an employee, as before (Ever Teams sends no role for them).
-			role = inviterRole;
-		} else {
-			// An invitation cannot be issued for no role at all (GHSA-x4mv-fhwj-g3rp).
-			throw new BadRequestException('Exactly one valid role must be specified for the invitation.');
-		}
-
-		// An inviter grants only their own level or lower: only an ADMIN or SUPER_ADMIN invites an ADMIN,
-		// and only a SUPER_ADMIN invites a SUPER_ADMIN.
-		if (!canInviteWithRole(inviterRole?.name, role?.name)) {
-			throw new ForbiddenException('You cannot invite a user with a role above your own.');
-		}
-
-		// Accepting adds the invitee to every team of the invitation, which only the managers of those teams decide.
-		await this.assertManagesEveryTeam(organizationTeams, INVITE_INTO_UNMANAGED_TEAM);
-
-		// An invitation of no team has no team to manage: it is sent as a plain one.
-		const isTeamManager = input.isTeamManager === true && isNotEmpty(organizationTeams);
-		if (isTeamManager) {
-			await this.assertMayInviteTeamManagers(organizationTeams);
-		}
-
-		// Invited Organization
-		const organization: IOrganization = await this.organizationService.findOneByIdString(organizationId);
+		const {
+			projects,
+			departments,
+			organizationContacts,
+			organizationTeams,
+			invitedByUserId,
+			invitedByUser,
+			role,
+			isTeamManager,
+			organization
+		} = await this.readInvitationGrant(input, tenantId);
 
 		// Build the "where" clause based on provided conditions.
 		const expireDate =
@@ -523,6 +486,7 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 					tenantId,
 					invitedByUserId,
 					status: InviteStatusEnum.INVITED,
+					inviteType: input.inviteType,
 					expireDate,
 					actionDate: startedWorkOn ?? appliedDate,
 					code,
@@ -614,6 +578,110 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 		});
 
 		return { items, total: items.length, ignored: ignoreInvites };
+	}
+
+	/**
+	 * Refuses a bulk invitation the caller may not send, with the checks `createBulk` runs, and sends nothing.
+	 *
+	 * @param input The bulk invitation.
+	 */
+	async assertMayInvite(input: ICreateEmailInvitesInput): Promise<void> {
+		assertFirstPartyRequest('Sending invitations');
+
+		const tenantId = RequestContext.currentTenantId() ?? input.tenantId;
+		await this.readInvitationGrant(input, tenantId);
+	}
+
+	/**
+	 * Reads what a bulk invitation grants (its role, teams, projects, departments and contacts) and refuses it when
+	 * the inviter may not grant it.
+	 *
+	 * @param input The bulk invitation.
+	 * @param tenantId The tenant the invitations are sent in.
+	 */
+	private async readInvitationGrant(input: ICreateEmailInvitesInput, tenantId: ID): Promise<IInvitationGrant> {
+		const {
+			projectIds = [],
+			organizationContactIds = [],
+			departmentIds = [],
+			teamIds = [],
+			organizationId
+		} = input;
+
+		/**
+		 * Fetch organization-related data in parallel.
+		 */
+		const { projects, departments, organizationContacts, organizationTeams } = await this.fetchInvitesRelations(
+			projectIds,
+			departmentIds,
+			organizationContactIds,
+			teamIds,
+			organizationId,
+			tenantId
+		);
+
+		/**
+		 * Retrieve the invited user and organization.
+		 */
+		const invitedByUserId = RequestContext.currentUserId();
+		const invitedByUser: IUser = await this.userService.findOneByIdString(invitedByUserId, {
+			relations: { role: true }
+		});
+
+		// The role the body asks for, read in every form it can carry it (`roleId`, `role` as an id
+		// string or `{ id }`). Validated BEFORE the inviter's own role is looked at, so a malformed or
+		// self-contradicting payload is refused for every caller.
+		// `extractRoleIds` itself throws on a role key that is present but references nothing.
+		const requestedRoleIds = extractRoleIds(input);
+		if (requestedRoleIds.length > 1) {
+			throw new BadRequestException('The role and roleId fields must reference the same role.');
+		}
+
+		// The inviter's role as stored, not as the token last saw it.
+		const inviterRole: IRole | undefined = invitedByUser?.role;
+
+		// Invited Role
+		let role: IRole;
+
+		if (requestedRoleIds.length === 1) {
+			role = await this.roleService.findOneByIdString(requestedRoleIds[0]);
+		} else if (inviterRole?.name === RolesEnum.EMPLOYEE) {
+			// An employee who names no role invites an employee, as before (Ever Teams sends no role for them).
+			role = inviterRole;
+		} else {
+			// An invitation cannot be issued for no role at all (GHSA-x4mv-fhwj-g3rp).
+			throw new BadRequestException('Exactly one valid role must be specified for the invitation.');
+		}
+
+		// An inviter grants only their own level or lower: only an ADMIN or SUPER_ADMIN invites an ADMIN,
+		// and only a SUPER_ADMIN invites a SUPER_ADMIN.
+		if (!canInviteWithRole(inviterRole?.name, role?.name)) {
+			throw new ForbiddenException('You cannot invite a user with a role above your own.');
+		}
+
+		// Accepting adds the invitee to every team of the invitation, which only the managers of those teams decide.
+		await this.assertManagesEveryTeam(organizationTeams, INVITE_INTO_UNMANAGED_TEAM);
+
+		// An invitation of no team has no team to manage: it is sent as a plain one.
+		const isTeamManager = input.isTeamManager === true && isNotEmpty(organizationTeams);
+		if (isTeamManager) {
+			await this.assertMayInviteTeamManagers(organizationTeams);
+		}
+
+		// Invited Organization
+		const organization: IOrganization = await this.organizationService.findOneByIdString(organizationId);
+
+		return {
+			projects,
+			departments,
+			organizationContacts,
+			organizationTeams,
+			invitedByUserId,
+			invitedByUser,
+			role,
+			isTeamManager,
+			organization
+		};
 	}
 
 	/**
@@ -736,6 +804,13 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 			await this.assertMayInviteTeamManagers(teamsOfInvitation);
 		}
 
+		// A resend opens the invitation again: one that was accepted has given its access already. Past its date it is
+		// read as expired, accepted or not (see `InviteSubscriber`), and no acceptance takes it even when resent.
+		const alreadyAccepted = new BadRequestException('This invitation has already been accepted.');
+		if (invite.status === InviteStatusEnum.ACCEPTED) {
+			throw alreadyAccepted;
+		}
+
 		// Invited organization
 		const organization: IOrganization = invite.organization;
 
@@ -745,6 +820,12 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 
 		try {
 			const { code, token } = this.generateInviteCodeAndToken(email);
+
+			// Before the mail: the code it carries opens nothing when the invitation was accepted in the meantime
+			const reopened = await this.reopenInvite(invite, { invitedByUserId, token, code });
+			if (!reopened) {
+				throw alreadyAccepted;
+			}
 
 			const registerUrl = `${originUrl}/#/auth/accept-invite?email=${encodeURIComponent(email)}&token=${token}`;
 			if (inviteType === InvitationTypeEnum.USER) {
@@ -785,9 +866,48 @@ export class InviteService extends TenantAwareCrudService<Invite> {
 				});
 			}
 
-			return await super.update(inviteId, { status: InviteStatusEnum.INVITED, invitedByUserId, token, code });
+			return reopened;
 		} catch (error) {
+			if (error === alreadyAccepted) {
+				throw error;
+			}
 			return error;
+		}
+	}
+
+	/**
+	 * Opens an invitation again, for a new code and token, while the stored one still has the status it was read with:
+	 * an acceptance that lands in between stays.
+	 *
+	 * An invitation past its date is read as expired whatever is stored (see `InviteSubscriber`). No acceptance takes
+	 * it, so its status is not compared.
+	 *
+	 * @param invite - The invitation, as read.
+	 * @param opening - Who sends it again, and the code and token it is accepted with from now on.
+	 * @returns The result of the write, or null when nothing was written.
+	 */
+	private async reopenInvite(
+		invite: IInvite,
+		opening: Pick<Invite, 'invitedByUserId' | 'token' | 'code'>
+	): Promise<Invite | UpdateResult | null> {
+		const reopened = { ...opening, status: InviteStatusEnum.INVITED };
+		const isReadAsStored = [InviteStatusEnum.INVITED, InviteStatusEnum.REJECTED].includes(invite.status);
+		if (!isReadAsStored) {
+			return await super.update(invite.id, reopened);
+		}
+
+		try {
+			const result = await super.update({ id: invite.id, status: invite.status }, reopened);
+			const isWritten = (result as UpdateResult).affected !== 0;
+			if (isWritten) {
+				return result;
+			}
+			return null;
+		} catch (error) {
+			if (error instanceof NotFoundException) {
+				return null;
+			}
+			throw error;
 		}
 	}
 

@@ -11,7 +11,7 @@
 const mockCurrentTenantId = jest.fn();
 
 jest.mock('@gauzy/core', () => {
-	const { SetMetadata } = jest.requireActual('@nestjs/common');
+	const { SetMetadata, ValidationPipe } = jest.requireActual('@nestjs/common');
 	const { PERMISSIONS_METADATA } = jest.requireActual('@gauzy/constants');
 	return {
 		RequestContext: { currentTenantId: () => mockCurrentTenantId() },
@@ -22,7 +22,8 @@ jest.mock('@gauzy/core', () => {
 		TenantPermissionGuard: class {},
 		PermissionGuard: class {},
 		Permissions: (...permissions: string[]) => SetMetadata(PERMISSIONS_METADATA, permissions),
-		UUIDValidationPipe: class {}
+		UUIDValidationPipe: class {},
+		ReservedKeyValidationPipe: ValidationPipe
 	};
 });
 jest.mock('@gauzy/config', () => ({ ConfigService: class {} }));

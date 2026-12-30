@@ -204,4 +204,13 @@ describe('filterSharedEntity', () => {
 		expect(result).toEqual({ name: 'Acme' });
 		expect(result).not.toHaveProperty('hash');
 	});
+
+	it('leaves a relation that has rules of its own to those rules, also when a field names it', () => {
+		const rules = { ...RULES, fields: ['name', 'employees'] } as IShareRule;
+		const result = filterSharedEntity(entity(), rules, SCOPE, ORGANIZATION());
+		expect(result.employees).toEqual([{ billRateValue: 10 }]);
+
+		const single = { ...entity(), employees: { id: 'e2', tenantId: 'tenant-B' } };
+		expect(filterSharedEntity(single, rules, SCOPE, ORGANIZATION())).toEqual({ name: 'Acme' });
+	});
 });

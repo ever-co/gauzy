@@ -6,6 +6,7 @@ import {
 	NbIconModule,
 	NbSelectModule,
 	NbSpinnerModule,
+	NbToggleModule,
 	NbTooltipModule
 } from '@nebular/theme';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -34,6 +35,7 @@ import { TimeLimitDetailsComponent } from './time-limit-details/time-limit-detai
 		NbCardModule,
 		NbDialogModule.forChild(),
 		NbSelectModule,
+		NbToggleModule,
 		NbTooltipModule,
 		LineChartModule,
 		ProgressStatusModule,

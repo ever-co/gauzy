@@ -589,6 +589,13 @@ export interface IToleranceLevel {
 	underQuantity?: DecimalString;
 }
 
+/**
+ * Starts the `entity` of the activity rows that hold a document's history: `document.<type>`, as its events are named.
+ * The history is read under the view permission of the document's type, so the general activity log, which checks no
+ * permission, leaves these rows out.
+ */
+export const DOCUMENT_HISTORY_ENTITY_PREFIX = 'document.';
+
 export interface IDocumentHistoryEntry {
 	at: string;
 	actor: IDocumentActor;

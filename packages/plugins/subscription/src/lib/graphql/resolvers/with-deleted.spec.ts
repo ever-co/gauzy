@@ -50,6 +50,9 @@ jest.mock('../../subscription-item/subscription-item.service', () => ({
 jest.mock('../../subscription-billing/subscription-billing.service', () => ({
 	SubscriptionBillingService: class SubscriptionBillingService {}
 }));
+jest.mock('../../billing-run/subscription-billing-run.service', () => ({
+	SubscriptionBillingRunService: class SubscriptionBillingRunService {}
+}));
 
 import { ObjectTypeDefinitionNode, ObjectTypeExtensionNode } from 'graphql';
 import { schemaExtensions } from '../schema-extensions';
@@ -137,6 +140,7 @@ describe('the subscription resolvers — the flag reaches the read rather than b
 		const { service, calls } = recordingService();
 		const resolver = new SubscriptionResolver(
 			service as never,
+			unusedService() as never,
 			unusedService() as never,
 			unusedService() as never
 		);

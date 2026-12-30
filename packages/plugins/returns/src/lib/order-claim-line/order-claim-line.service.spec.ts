@@ -480,3 +480,67 @@ describe('OrderClaimLineService — a claim is about something that shipped (doc
 		expect((await fixture.service.findForClaim('claim-1')).map((line) => line.id)).toEqual(['line-1', 'line-2']);
 	});
 });
+
+/**
+ * `POST /order-claim-lines` and `PUT /order-claim-lines/:id` write one line, under the rules the whole set is
+ * written with.
+ */
+describe('OrderClaimLineService: writing one line', () => {
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	const approvedClaim = () => claimRow('claim-1', { status: OrderClaimStatus.APPROVED });
+	const storedLine = () => ({
+		id: 'line-1',
+		tenantId: TENANT,
+		organizationId: ORG,
+		claimId: 'claim-1',
+		orderLineId: ORDER_LINE,
+		quantity: '1.000000',
+		isAdditionalItem: false
+	});
+
+	it('adds a framed line to an open claim, with the tenancy of the claim', async () => {
+		const fixture = claimLineFixture();
+
+		const created = await fixture.service.create({
+			claimId: 'claim-1',
+			variantId: VARIANT,
+			quantity: '1',
+			isAdditionalItem: false,
+			organizationId: OTHER_ORG
+		});
+
+		expect(created).toMatchObject({ quantity: '1.000000', isAdditionalItem: true, organizationId: ORG });
+	});
+
+	it('adds no line to a claim that was decided, and none the set would refuse', async () => {
+		const line = { claimId: 'claim-1', orderLineId: ORDER_LINE, quantity: '1' };
+		const decided = claimLineFixture({ claims: [approvedClaim()] });
+		const open = claimLineFixture();
+
+		await expect(decided.service.create(line)).rejects.toThrow(/cannot be changed/);
+		await expect(open.service.create({ ...line, claimId: undefined })).rejects.toThrow(/must name the claim/);
+		await expect(open.service.create({ ...line, quantity: '-1' })).rejects.toThrow(/positive quantity/);
+		await expect(open.service.create({ ...line, orderLineId: 'never-shipped' })).rejects.toThrow(/not fulfilled/);
+
+		expect([...decided.live(), ...open.live()]).toEqual([]);
+	});
+
+	it('changes what a line claims only while its claim is undecided, and its note at any time', async () => {
+		const decided = claimLineFixture({ claims: [approvedClaim()], lines: [storedLine()] });
+		const open = claimLineFixture({ lines: [storedLine()] });
+
+		await expect(decided.service.update('line-1', { quantity: '2' })).rejects.toThrow(/cannot be changed/);
+		await decided.service.update('line-1', { quantity: '1', note: 'scratched' });
+		await open.service.update('line-1', { quantity: '2' });
+		await expect(open.service.update('line-1', { quantity: '0' })).rejects.toThrow(/positive quantity/);
+
+		expect(decided.line('line-1')).toMatchObject({ quantity: '1', note: 'scratched' });
+		expect(open.line('line-1')).toMatchObject({ quantity: '2' });
+	});
+});

@@ -1,7 +1,11 @@
 import { EventSubscriber } from 'typeorm';
 import { WrapSecrets } from './../core/decorators';
 import { BaseEntityEventSubscriber } from '../core/entities/subscribers/base-entity-event.subscriber';
+import { MultiOrmEntityManager } from '../core/entities/subscribers/entity-event-subscriber.types';
 import { CustomSmtp } from './custom-smtp.entity';
+
+/** A write of one of these holds the configuration to a public mail server. */
+const HOLDING_PROPERTIES = ['host', 'port', 'isPublicHostOnly'];
 
 @EventSubscriber()
 export class CustomSmtpSubscriber extends BaseEntityEventSubscriber<CustomSmtp> {
@@ -10,6 +14,22 @@ export class CustomSmtpSubscriber extends BaseEntityEventSubscriber<CustomSmtp> 
 	 */
 	listenTo() {
 		return CustomSmtp;
+	}
+
+	/** Any new configuration is held to a public mail server, an imported one too. */
+	async beforeEntityCreate(entity: CustomSmtp): Promise<void> {
+		entity.isPublicHostOnly = true;
+	}
+
+	/** One whose server changes is held to it as well, and none is ever released from it. */
+	async beforeEntityUpdate(
+		entity: CustomSmtp,
+		_em?: MultiOrmEntityManager,
+		changedProperties: string[] = Object.keys(entity)
+	): Promise<void> {
+		if (changedProperties.some((property) => HOLDING_PROPERTIES.includes(property))) {
+			entity.isPublicHostOnly = true;
+		}
 	}
 
 	/**

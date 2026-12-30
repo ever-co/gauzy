@@ -1,0 +1,428 @@
+<nb-card class="details" role="dialog" aria-labelledby="time-activity-details-title">
+	<!-- ── Header: whose day it is, the day, and the way out ─────────────── -->
+	<nb-card-header class="details-header">
+		<div class="header-main">
+			<h5 class="details-title" id="time-activity-details-title">
+				{{ 'REPORT_PAGE.TIME_ACTIVITY.DETAILS.TITLE' | translate }}
+			</h5>
+			<div class="header-meta">
+				<span class="stepper">
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasPreviousEmployee"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_EMPLOYEE' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_EMPLOYEE' | translate"
+						(click)="stepEmployee(-1)"
+					>
+						<nb-icon icon="chevron-left-outline"></nb-icon>
+					</button>
+					@if (employee) {
+						<ngx-avatar
+							class="report-table header-avatar"
+							[src]="employee.user?.imageUrl"
+							[name]="employeeName"
+							[id]="employee.id"
+							[employee]="employee"
+							linkTo="view"
+						></ngx-avatar>
+					} @else {
+						<span>{{ 'REPORT_PAGE.NO_EMPLOYEE' | translate }}</span>
+					}
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasNextEmployee"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_EMPLOYEE' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_EMPLOYEE' | translate"
+						(click)="stepEmployee(1)"
+					>
+						<nb-icon icon="chevron-right-outline"></nb-icon>
+					</button>
+				</span>
+				<span class="meta-separator" aria-hidden="true"></span>
+				<span class="stepper">
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasPreviousDay"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_DAY' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.PREVIOUS_DAY' | translate"
+						(click)="stepDay(-1)"
+					>
+						<nb-icon icon="chevron-left-outline"></nb-icon>
+					</button>
+					<span class="header-date">{{ date | dateFormat }}</span>
+					<button
+						type="button"
+						class="step-button"
+						[disabled]="!hasNextDay"
+						[nbTooltip]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_DAY' | translate"
+						[attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.NEXT_DAY' | translate"
+						(click)="stepDay(1)"
+					>
+						<nb-icon icon="chevron-right-outline"></nb-icon>
+					</button>
+				</span>
+			</div>
+		</div>
+		<button type="button" class="icon-button" [attr.aria-label]="'BUTTONS.CLOSE' | translate" (click)="close()">
+			<nb-icon icon="close-outline"></nb-icon>
+		</button>
+	</nb-card-header>
+
+	<nb-card-body class="details-body" [nbSpinner]="loading" nbSpinnerSize="small" nbSpinnerStatus="basic">
+		@if (failed) {
+			<p class="note">
+				<nb-icon icon="alert-circle-outline" aria-hidden="true"></nb-icon>
+				{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.UNAVAILABLE' | translate }}
+			</p>
+		} @else {
+			<!-- ── The day at a glance: four figures, then its timeline ──────── -->
+			<section class="overview">
+				<dl class="figures">
+					<div class="figure">
+						<dt>{{ 'REPORT_PAGE.TIME' | translate }}</dt>
+						<dd class="figure-value">{{ total | durationFormat }}</dd>
+						@if (previousDelta !== null) {
+							<dd class="figure-sub">
+								@if (previousDelta === 0) {
+									{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.SAME_AS_PREVIOUS_DAY' | translate }}
+								} @else {
+									{{
+										'REPORT_PAGE.TIME_LIMIT.DETAILS.VS_PREVIOUS_DAY'
+											| translate : { delta: previousDeltaSign + (previousDeltaSize | durationFormat) }
+									}}
+								}
+							</dd>
+						}
+					</div>
+					<div class="figure">
+						<dt>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.AVG_ACTIVITY' | translate }}</dt>
+						<dd class="figure-value">{{ activity !== null ? activity + '%' : '—' }}</dd>
+						@if (activity !== null) {
+							<dd class="figure-meter" aria-hidden="true">
+								<span class="meter" [class.meter--low]="activity < lowActivity">
+									<span class="meter-fill" [style.width.%]="activity"></span>
+								</span>
+							</dd>
+						}
+					</div>
+					<div class="figure">
+						<dt>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BILLABLE' | translate }}</dt>
+						<dd class="figure-value">{{ billable | durationFormat }}</dd>
+						<dd class="figure-sub">{{ billableShare }}%</dd>
+					</div>
+					<div class="figure">
+						<dt>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.WORKED_BETWEEN' | translate }}</dt>
+						<dd class="figure-value">
+							@if (firstStart) {
+								{{ firstStart | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+								&ndash;
+								{{ lastStop | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+							} @else {
+								—
+							}
+						</dd>
+					</div>
+				</dl>
+
+				<div class="day-strip">
+					<header class="section-head timeline-head">
+						<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TIMELINE' | translate }}</h6>
+						@if (timelineKey.length) {
+							<ul class="timeline-key" aria-hidden="true">
+								@for (item of timelineKey; track item.type) {
+									<li class="timeline-key-item">
+										<span class="key-mark key-mark--{{ item.type }}"></span>
+										{{ item.label | translate }}
+									</li>
+								}
+							</ul>
+						}
+					</header>
+					<div class="day-chart">
+						<div class="day-track" role="img" [attr.aria-label]="'REPORT_PAGE.TIME_LIMIT.DETAILS.TIMELINE' | translate">
+							@for (tick of ticks; track tick) {
+								@if (tick > 0 && tick < 24) {
+									<span class="day-grid" [class.day-grid--major]="tick % 6 === 0" [style.left.%]="tickPosition(tick)"></span>
+								}
+							}
+							@for (segment of segments; track segment.id) {
+								<span
+									class="day-segment day-segment--{{ segment.type }}"
+									[class.day-segment--current]="segment.current"
+									[style.left.%]="segment.left"
+									[style.width.%]="segment.width"
+									[nbTooltip]="segment.tooltip"
+									nbTooltipPlacement="top"
+									nbTooltipStatus="basic"
+								></span>
+							}
+						</div>
+						<div class="day-axis" aria-hidden="true">
+							@for (tick of ticks; track tick) {
+								<span class="day-tick" [class.day-tick--major]="tick % 6 === 0" [style.left.%]="tickPosition(tick)">
+									{{ tickLabel(tick) }}
+								</span>
+							}
+						</div>
+					</div>
+				</div>
+			</section>
+
+			@if (!loading && !entries.length) {
+				<div class="empty-day">
+					<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
+					<p>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.NO_TIME' | translate }}</p>
+				</div>
+			} @else {
+				<div class="columns">
+					<!-- ── Left: the day's entries, as an agenda ──────────────────── -->
+					<section class="column column--entries">
+						<header class="section-head">
+							<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRIES' | translate }}</h6>
+							<span class="section-count">{{ entries.length }}</span>
+						</header>
+						@if (entries.length) {
+							<div class="agenda-head" aria-hidden="true">
+								<span>{{ 'REPORT_PAGE.TIME' | translate }}</span>
+								<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TASK' | translate }}</span>
+								<span class="agenda-head-end">{{ 'REPORT_PAGE.DURATION' | translate }}</span>
+								<span class="agenda-head-end">{{ 'REPORT_PAGE.ACTIVITY' | translate }}</span>
+							</div>
+							<ol class="agenda">
+								@for (log of entries; track log.id) {
+									<!-- A click anywhere on the row opens the entry; the keyboard and screen readers reach it by its
+									     own button, the entry's time, whose click comes up to the row. -->
+									<li
+										class="agenda-row"
+										[class.agenda-row--current]="log.id === currentId"
+										[attr.aria-current]="log.id === currentId ? 'true' : null"
+										(click)="openEntry(log)"
+									>
+										<button type="button" class="agenda-time" [attr.aria-label]="entryLabel(log)">
+											<span class="agenda-start">
+												{{ log.startedAt | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+											</span>
+											<span class="agenda-end">
+												@if (log.isRunning) {
+													{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.RUNNING' | translate }}
+												} @else {
+													{{ log.stoppedAt | utcToTimezone : timeZone | timeFormat : timeFormat : false }}
+												}
+											</span>
+										</button>
+										<span class="agenda-main">
+											@if (log.task?.id) {
+												<a
+													class="agenda-title entity-link"
+													[routerLink]="taskLink(log.task.id)"
+													(click)="$event.stopPropagation(); close()"
+												>
+													{{ log.task.title }}
+												</a>
+											} @else {
+												<span class="agenda-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+											}
+											<span class="agenda-sub">
+												<span class="swatch swatch--{{ (log.logType || 'TRACKED') | lowercase }}" aria-hidden="true"></span>
+												{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.' + (log.logType || 'TRACKED') | translate }}
+												&middot;
+												@if (log.project?.id) {
+													<a
+														class="entity-link"
+														[routerLink]="projectLink(log.project.id)"
+														(click)="$event.stopPropagation(); close()"
+														>{{ log.project.name }}</a
+													>
+												} @else {
+													{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+												}
+											</span>
+											@if (log.description) {
+												<span class="agenda-note" [title]="log.description">
+													<span class="agenda-note-label">{{ 'REPORT_PAGE.NOTE' | translate }}</span>
+													<span class="agenda-note-text">{{ log.description }}</span>
+												</span>
+											}
+										</span>
+										<span class="agenda-duration">{{ log.duration | durationFormat }}</span>
+										<span
+											class="agenda-activity"
+											[class.agenda-activity--low]="activityOf(log) !== null && activityOf(log) < lowActivity"
+											[attr.title]="
+												activityOf(log) !== null && activityOf(log) < lowActivity
+													? ('REPORT_PAGE.TIME_LIMIT.DETAILS.LOW_ACTIVITY' | translate)
+													: ('REPORT_PAGE.ACTIVITY' | translate)
+											"
+										>
+											@if (activityOf(log) !== null) {
+												<span class="meter" aria-hidden="true">
+													<span class="meter-fill" [style.width.%]="activityOf(log)"></span>
+												</span>
+												{{ activityOf(log) }}%
+											} @else {
+												—
+											}
+										</span>
+									</li>
+								}
+							</ol>
+						}
+					</section>
+
+					<!-- ── Right: where the time went ─────────────────────────────── -->
+					<aside class="column column--breakdown">
+						@if (types.length) {
+							<section class="block">
+								<header class="section-head">
+									<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TIME_SPLIT' | translate }}</h6>
+								</header>
+								<span class="split" aria-hidden="true">
+									@for (item of types; track item.type) {
+										<span class="split-part swatch--{{ item.type | lowercase }}" [style.width.%]="item.share"></span>
+									}
+								</span>
+								<ul class="legend">
+									@for (item of types; track item.type) {
+										<li class="legend-row">
+											<span class="swatch swatch--{{ item.type | lowercase }}" aria-hidden="true"></span>
+											<span class="legend-label">{{ item.label | translate }}</span>
+											<span class="legend-value">{{ item.duration | durationFormat }}</span>
+											<span class="legend-share">{{ item.share }}%</span>
+										</li>
+									}
+								</ul>
+								@if (breaks > 0) {
+									<p class="block-note">
+										{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BREAKS_NOTE' | translate : { duration: (breaks | durationFormat) } }}
+									</p>
+								}
+							</section>
+						}
+
+						<section class="block">
+							<header class="section-head">
+								<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_PROJECT' | translate }}</h6>
+							</header>
+							@if (projects.length) {
+								<ul class="shares">
+									@for (item of projects; track item.id) {
+										<li class="share-row">
+											<span class="share-head">
+												<span class="share-name">
+													@if (item.project) {
+														<a
+															class="entity-link"
+															[routerLink]="projectLink(item.project.id)"
+															[attr.aria-label]="item.project.name"
+															(click)="close()"
+														>
+															<ga-project-column-view [project]="item.project"></ga-project-column-view>
+														</a>
+													} @else {
+														<span class="muted">{{ 'REPORT_PAGE.NO_PROJECT' | translate }}</span>
+													}
+												</span>
+												<span class="share-value">{{ item.duration | durationFormat }}</span>
+											</span>
+											<span class="share-line" aria-hidden="true">
+												<span class="share-fill" [style.width.%]="item.share"></span>
+											</span>
+										</li>
+									}
+								</ul>
+							}
+						</section>
+
+						@if (clients.length) {
+							<section class="block">
+								<header class="section-head">
+									<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.BY_CLIENT' | translate }}</h6>
+								</header>
+								<ul class="shares">
+									@for (item of clients; track item.id) {
+										<li class="share-row">
+											<span class="share-head">
+												<span class="share-name" [class.muted]="!item.name">
+													{{ item.name || ('REPORT_PAGE.NO_CLIENT' | translate) }}
+												</span>
+												<span class="share-value">{{ item.duration | durationFormat }}</span>
+											</span>
+											<span class="share-line" aria-hidden="true">
+												<span class="share-fill" [style.width.%]="item.share"></span>
+											</span>
+										</li>
+									}
+								</ul>
+							</section>
+						}
+
+						@if (tasks.length) {
+							<section class="block">
+								<header class="section-head">
+									<h6 class="section-title">{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.TOP_TASKS' | translate }}</h6>
+								</header>
+								<ol class="tasks">
+									@for (task of tasks; track task.id) {
+										<li class="task-row">
+											<span class="task-main">
+												@if (task.taskId) {
+													<a class="task-title entity-link" [routerLink]="taskLink(task.taskId)" (click)="close()">
+														{{ task.title }}
+													</a>
+												} @else {
+													<span class="task-title muted">{{ 'REPORT_PAGE.NO_TASK' | translate }}</span>
+												}
+												<span class="task-sub">
+													@if (task.projectId) {
+														<a class="entity-link" [routerLink]="projectLink(task.projectId)" (click)="close()">{{
+															task.projectName
+														}}</a>
+													} @else {
+														{{ 'REPORT_PAGE.NO_PROJECT' | translate }}
+													}
+													&middot;
+													{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.ENTRY_COUNT' | translate : { count: task.entries } }}
+												</span>
+											</span>
+											<span class="task-value">{{ task.duration | durationFormat }}</span>
+										</li>
+									}
+								</ol>
+							</section>
+						}
+					</aside>
+				</div>
+			}
+		}
+	</nb-card-body>
+
+	<nb-card-footer class="details-footer">
+		<div class="footer-links">
+			@if (employee?.id) {
+				<a class="footer-link" [routerLink]="timesheetLink" [queryParams]="dayParams" (click)="close()">
+					<nb-icon icon="clock-outline" aria-hidden="true"></nb-icon>
+					<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.OPEN_TIMESHEET' | translate }}</span>
+				</a>
+				<a class="footer-link" [routerLink]="screenshotsLink" [queryParams]="dayParams" (click)="close()">
+					<nb-icon icon="image-outline" aria-hidden="true"></nb-icon>
+					<span>{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.VIEW_SCREENSHOTS' | translate }}</span>
+				</a>
+			}
+		</div>
+		<button
+			nbButton
+			status="basic"
+			ghost
+			size="tiny"
+			class="pdf-button"
+			[disabled]="!exportReady"
+			(click)="downloadPdf()"
+		>
+			<nb-icon icon="download-outline"></nb-icon>
+			{{ 'REPORT_PAGE.TIME_LIMIT.DETAILS.DOWNLOAD_PDF' | translate }}
+		</button>
+	</nb-card-footer>
+</nb-card>

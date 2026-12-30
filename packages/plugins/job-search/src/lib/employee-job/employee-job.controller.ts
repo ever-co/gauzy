@@ -95,10 +95,10 @@ export class EmployeeJobPostController {
 	 * @param entity The updated job search status information.
 	 * @returns A promise resolving to the updated employee record or an update result.
 	 */
-	@ApiOperation({ summary: 'Update Job Search Status' })
+	@ApiOperation({ summary: 'Update local job search availability without provisioning or activating remote workers' })
 	@ApiResponse({
-		status: HttpStatus.CREATED,
-		description: 'Job search status has been successfully updated.'
+		status: HttpStatus.OK,
+		description: 'Local job search status updated. Remote workers were neither started nor stopped.'
 	})
 	@ApiResponse({
 		status: HttpStatus.BAD_REQUEST,
@@ -110,8 +110,9 @@ export class EmployeeJobPostController {
 	async updateJobSearchStatus(
 		@Param('id', UUIDValidationPipe) employeeId: ID,
 		@Body() input: EmployeeJobStatisticDTO
-	): Promise<IEmployee | UpdateResult> {
-		return await this._commandBus.execute(new UpdateEmployeeJobSearchStatusCommand(employeeId, input));
+	): Promise<(IEmployee | UpdateResult) & { gauzyAISync: 'skipped' }> {
+		const result = await this._commandBus.execute(new UpdateEmployeeJobSearchStatusCommand(employeeId, input));
+		return { ...result, gauzyAISync: 'skipped' };
 	}
 
 	/**

@@ -14,6 +14,7 @@ import {
 	buildListQuery,
 	getCurrentEmployeeId,
 	ListQueryOptions,
+	loginContextError,
 	notOfferedByApi,
 	pageOfKept,
 	toApiValue
@@ -153,7 +154,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -200,7 +201,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -245,7 +246,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -294,7 +295,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -342,7 +343,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -390,7 +391,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -432,7 +433,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -470,7 +471,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -509,7 +510,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -550,7 +551,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -592,7 +593,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -633,7 +634,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -675,7 +676,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 				const { organizationId, tenantId } = authManager.getDefaultParams();
 
 				if (!organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -740,7 +741,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -787,7 +788,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -827,7 +828,7 @@ export const registerDailyPlanTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}

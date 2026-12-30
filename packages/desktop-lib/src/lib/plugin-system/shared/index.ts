@@ -7,5 +7,6 @@ export * from './interfaces/plugin-manager.interface';
 export * from './interfaces/plugin-metadata.interface';
 export * from './interfaces/plugin.interface';
 export * from './lazy-loader';
+export * from './utils/integrity.util';
 export * from './utils/npm.util';
 export * from './utils/tarball.util';

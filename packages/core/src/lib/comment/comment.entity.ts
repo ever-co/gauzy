@@ -55,6 +55,18 @@ export class Comment extends BasePerEntityType implements IComment {
 	@MultiORMColumn({ nullable: true })
 	editedAt?: Date;
 
+	/**
+	 * Kept on top of a helpdesk ticket's comments. The helpdesk sets it, with the time: the comment routes answer both
+	 * and take neither from a body (see `CreateCommentDTO`).
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false, readOnly: true })
+	@MultiORMColumn({ default: false })
+	isPinned?: boolean;
+
+	@ApiPropertyOptional({ type: () => Date, nullable: true, readOnly: true })
+	@MultiORMColumn({ nullable: true })
+	pinnedAt?: Date | null;
+
 	/*
 	|--------------------------------------------------------------------------
 	| @ManyToOne

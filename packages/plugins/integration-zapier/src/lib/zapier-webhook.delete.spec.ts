@@ -37,7 +37,11 @@ describe('Zapier webhook deletion keeps its client errors', () => {
 			delete: jest.fn().mockResolvedValue({ affected: 1 })
 		};
 		const service = new ZapierWebhookService(repository as any, {} as any);
-		const zapierService = { resolveIntegrationFromBearerToken: jest.fn(resolveIntegration) };
+		const zapierService = {
+			resolveIntegrationFromBearerToken: jest.fn(resolveIntegration),
+			// The caller is a member of the integration's organization
+			findIntegrationForCurrentUser: jest.fn(resolveIntegration)
+		};
 		const controller = new ZapierWebhookController(service, zapierService as any);
 		jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
 		jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);

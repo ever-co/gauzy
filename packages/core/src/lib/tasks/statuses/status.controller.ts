@@ -10,6 +10,7 @@ import {
 	Put,
 	Query,
 	UseGuards,
+	UseInterceptors,
 	Delete,
 	UsePipes,
 	Post
@@ -39,6 +40,9 @@ import { CreateStatusDTO, StatusQueryDTO, UpdatesStatusDTO } from './dto';
 import { ReorderRequestDTO } from './dto/reorder.dto';
 import { Permissions } from '../../shared/decorators';
 import { TenantOrganizationBaseDTO } from '../../core/dto';
+import { SensitiveRelations } from '../../core/decorators/sensitive-relations.decorator';
+import { SensitiveRelationsInterceptor } from '../../core/interceptors/sensitive-relations.interceptor';
+import { TASK_ROW_SENSITIVE_RELATIONS } from '../task-row-sensitive-relations.config';
 
 /**
  * Every write states `ORG_TASK_SETTING` behind `TaskSettingPermissionGuard`: the grant's holders write every row, as
@@ -47,6 +51,8 @@ import { TenantOrganizationBaseDTO } from '../../core/dto';
  * guard how each write names its rows.
  */
 @UseGuards(TenantPermissionGuard)
+@UseInterceptors(SensitiveRelationsInterceptor)
+@SensitiveRelations(TASK_ROW_SENSITIVE_RELATIONS)
 @ApiTags('Task Status')
 @Controller('/task-statuses')
 export class TaskStatusController extends CrudFactory<

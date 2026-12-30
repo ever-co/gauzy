@@ -18,6 +18,8 @@ jest.mock('@gauzy/core', () => ({
 }));
 jest.mock('../dto', () => ({ CreateDocumentCategoryDTO: class {}, UpdateDocumentCategoryDTO: class {} }));
 jest.mock('../entities/document-category.entity', () => ({ DocumentCategory: class {} }));
+jest.mock('../entities/document.entity', () => ({ Document: class {} }));
+jest.mock('./document.service', () => ({ DocumentService: class {} }));
 jest.mock('../repositories/mikro-orm-document-category.repository', () => ({
 	MikroOrmDocumentCategoryRepository: class {}
 }));

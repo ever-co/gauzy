@@ -1,7 +1,7 @@
 import { ID, PluginScope, PluginSubscriptionStatus, IPagination } from '@gauzy/contracts';
 import { parseFindOptionsRelations } from '@gauzy/core';
 import { Injectable, Logger } from '@nestjs/common';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 import { IPluginSubscription } from '../../shared';
 import { PluginSubscription } from '../entities';
 import { MikroOrmPluginSubscriptionRepository, TypeOrmPluginSubscriptionRepository } from '../repositories';
@@ -31,6 +31,25 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			order: { createdAt: 'DESC' }
 		});
 		return { items, total };
+	}
+
+	/**
+	 * The users, among those given, who already hold a child subscription of the parent that was not cancelled.
+	 *
+	 * @param parentSubscriptionId - The ID of the parent subscription
+	 * @param userIds - The users to look for
+	 * @param tenantId - The tenant ID
+	 */
+	async findAssignedUserIds(parentSubscriptionId: ID, userIds: ID[], tenantId: ID): Promise<ID[]> {
+		const children = await this.find({
+			where: {
+				parentId: parentSubscriptionId,
+				subscriberId: In(userIds),
+				status: Not(PluginSubscriptionStatus.CANCELLED),
+				tenantId
+			}
+		});
+		return children.map(({ subscriberId }) => subscriberId);
 	}
 
 	/**
@@ -70,16 +89,19 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 				parentId: parentSubscriptionId,
 				subscriberId: In(userIds),
 				tenantId
-			},
-			select: ['subscriberId']
+			}
 		});
 
 		const existingUserIds = new Set(existingChildren.map((child) => child.subscriberId));
 		const newUserIds = userIds.filter((userId) => !existingUserIds.has(userId));
 
-		if (newUserIds.length === 0) {
-			return [];
-		}
+		// A revoked user keeps a cancelled child, and a user holds one subscription per plugin (unique index): assigning
+		// them again takes that child back into use
+		const restoredChildren = await Promise.all(
+			existingChildren
+				.filter((child) => child.status === PluginSubscriptionStatus.CANCELLED)
+				.map((child) => this.restoreChildSubscription(child, parent))
+		);
 
 		// Create child subscriptions in parallel (create() already persists)
 		const createdChildren = await Promise.all(
@@ -96,6 +118,7 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 					scope: PluginScope.USER,
 					startDate: new Date(),
 					endDate: parent.endDate,
+					trialEndDate: parent.trialEndDate,
 					autoRenew: false,
 					metadata: {
 						createdFrom: 'assignment',
@@ -106,9 +129,37 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			)
 		);
 
-		this.logger.log(`Created ${createdChildren.length} child subscriptions for parent ${parentSubscriptionId}`);
+		this.logger.log(
+			`Created ${createdChildren.length} and restored ${restoredChildren.length} child subscriptions for parent ${parentSubscriptionId}`
+		);
 
-		return createdChildren;
+		return [...createdChildren, ...restoredChildren];
+	}
+
+	/**
+	 * Takes a cancelled child subscription back into use, on the terms its parent has now.
+	 *
+	 * @param child - The cancelled child
+	 * @param parent - Its parent
+	 * @returns The restored child
+	 */
+	private async restoreChildSubscription(
+		child: PluginSubscription,
+		parent: PluginSubscription
+	): Promise<PluginSubscription> {
+		const { revokedAt, revokedBy, ...metadata } = child.metadata ?? {};
+		const terms = {
+			status: parent.status,
+			planId: parent.planId ?? null,
+			startDate: new Date(),
+			endDate: parent.endDate ?? null,
+			trialEndDate: parent.trialEndDate ?? null,
+			cancelledAt: null,
+			cancellationReason: null,
+			metadata: { ...metadata, assignedAt: new Date().toISOString() } as any
+		};
+		await this.update(child.id, terms);
+		return Object.assign(child, terms);
 	}
 
 	/**
@@ -125,7 +176,8 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 			const {record: childSubscription, success} = await this.findOneOrFailByWhereOptions({
 				parentId: parentSubscriptionId,
 				subscriberId: userId,
-				status: In([PluginSubscriptionStatus.ACTIVE, PluginSubscriptionStatus.PENDING])
+				// Any status: a child on trial kept its access, as only active and pending ones were looked for
+				status: Not(PluginSubscriptionStatus.CANCELLED)
 			});
 
 			if (success) {

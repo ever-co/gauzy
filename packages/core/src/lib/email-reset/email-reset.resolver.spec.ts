@@ -230,6 +230,15 @@ describe('EmailResetResolver — one concept, two protocols, the same operations
 		expect(language).toBe(LanguagesEnum.ENGLISH);
 	});
 
+	it('hands the current password to the check of the service', async () => {
+		const { resolver, emailResetService } = surfaces();
+
+		await resolver.requestEmailReset({ email: ADDRESS, currentPassword: 'the-one-in-use' });
+
+		const [request] = emailResetService.requestChangeEmail.mock.calls[0];
+		expect(request).toEqual({ email: ADDRESS, currentPassword: 'the-one-in-use' });
+	});
+
 	it('verifies a change through the same service method the REST route calls', async () => {
 		const { resolver, emailResetService } = surfaces();
 

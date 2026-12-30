@@ -12,6 +12,7 @@ import { ErrorHandlerService } from '../services/error-handler.service';
 import { Store } from '../services';
 import { ElectronService } from '../electron/services';
 import { SKIP_ERROR_NOTIFICATION } from './skip-error-notification.token';
+import { isApiForbidden, SKIP_FORBIDDEN_NOTIFICATION } from './skip-forbidden-notification.token';
 import { isApiNotFound, SKIP_NOT_FOUND_NOTIFICATION } from './skip-not-found-notification.token';
 
 @Injectable()
@@ -37,7 +38,13 @@ export class ServerErrorInterceptor implements HttpInterceptor {
 						}
 						const isExpectedNotFound =
 							request.context.get(SKIP_NOT_FOUND_NOTIFICATION) && isApiNotFound(error);
-						if (!request.context.get(SKIP_ERROR_NOTIFICATION) && !isExpectedNotFound) {
+						const isExpectedForbidden =
+							request.context.get(SKIP_FORBIDDEN_NOTIFICATION) && isApiForbidden(error);
+						if (
+							!request.context.get(SKIP_ERROR_NOTIFICATION) &&
+							!isExpectedNotFound &&
+							!isExpectedForbidden
+						) {
 							this._errorHandlerService.handleError(error);
 						}
 					}

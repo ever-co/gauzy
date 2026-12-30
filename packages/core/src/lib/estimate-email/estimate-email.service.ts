@@ -1,5 +1,5 @@
 import { FindOptionsWhere, MoreThan } from 'typeorm';
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import * as moment from 'moment';
 import { ID, IEstimateEmail, IInvoice } from '@gauzy/contracts';
 import { isNonEmptyString, signPurposeToken, TokenPurposeEnum, verifyPurposeToken } from '../auth/purpose-token';
@@ -43,10 +43,14 @@ export class EstimateEmailService extends TenantAwareCrudService<EstimateEmail> 
 	): Promise<IEstimateEmail> {
 		try {
 			const tenantId = RequestContext.currentTenantId();
+			// A missing tenant is left out of the condition below, which would then read any tenant's invoice.
+			if (!tenantId) {
+				throw new ForbiddenException();
+			}
 
 			// Fetch invoice and organization details
 			const invoice: IInvoice = await this.typeOrmInvoiceRepository.findOneOrFail({
-				where: { id },
+				where: { id, tenantId },
 				relations: { organization: true }
 			});
 

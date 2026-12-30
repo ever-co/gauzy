@@ -2,7 +2,12 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { SelectQueryBuilder } from 'typeorm';
 import { isBetterSqlite3, isSqlite } from '@gauzy/config';
 import { BaseEntityEnum, ID, IPagination } from '@gauzy/contracts';
-import { RequestContext, TenantAwareCrudService, prepareSQLQuery as p } from '@gauzy/core';
+import {
+	assertEntityReferenceNotForeign,
+	RequestContext,
+	TenantAwareCrudService,
+	prepareSQLQuery as p
+} from '@gauzy/core';
 import { CreateDocumentLinkDTO } from '../dto';
 import { DocumentLink } from '../entities/document-link.entity';
 import { MikroOrmDocumentLinkRepository } from '../repositories/mikro-orm-document-link.repository';
@@ -33,12 +38,18 @@ export class DocumentLinkService extends TenantAwareCrudService<DocumentLink> {
 	 * @param input The link payload.
 	 * @returns The created (or pre-existing) link.
 	 * @throws NotFoundException when the document is not one the caller may read.
+	 * @throws ForbiddenException when the record belongs to another tenant.
 	 */
 	async createLink(input: CreateDocumentLinkDTO): Promise<DocumentLink> {
 		const tenantId = RequestContext.currentTenantId();
 		const { organizationId, documentId, entity, entityId } = input;
 
 		await this.documentService.findOneScoped(documentId, [], organizationId);
+		await assertEntityReferenceNotForeign(
+			this.typeOrmDocumentLinkRepository.manager,
+			{ entity, entityId },
+			tenantId
+		);
 
 		const existing = await this.typeOrmDocumentLinkRepository.findOne({
 			where: { tenantId, organizationId, documentId, entity, entityId }

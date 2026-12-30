@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DeepPartial, FindOptionsWhere } from 'typeorm';
 import { ID, IPagination, ShippingPriceType } from '@gauzy/contracts';
-import { RequestContext, commitVersionedUpdate } from '@gauzy/core';
+import { RequestContext, assertPlainReferencesNotForeign, commitVersionedUpdate } from '@gauzy/core';
 import { ShippingOption } from './shipping-option.entity';
 import { TypeOrmShippingOptionRepository } from './repository/type-orm-shipping-option.repository';
 import { MikroOrmShippingOptionRepository } from './repository/mikro-orm-shipping-option.repository';
 import { ANY_FULFILLMENT_VERSION } from '../fulfillment.types';
 import { FulfillmentCrudService } from '../fulfillment-crud.service';
+import { SHIPPING_OPTION_REFERENCES } from '../fulfillment.references';
 
 /**
  * What a caller asks for when it wants to know which deliveries are available.
@@ -58,9 +59,11 @@ export class ShippingOptionService extends FulfillmentCrudService<ShippingOption
 	 *
 	 * @param entity The option to create.
 	 * @returns The created option.
+	 * @throws ForbiddenException when its channel, region or tax class belongs to another tenant.
 	 */
 	public async create(entity: DeepPartial<ShippingOption>): Promise<ShippingOption> {
 		this.assertPriceShape(entity);
+		await this.assertReferencesNotForeign(entity);
 		await this.assertCodeIsFree(entity.code);
 
 		// The GraphQL input declares no organization (tenancy is resolved from the caller) and the tenant-aware base
@@ -95,6 +98,7 @@ export class ShippingOptionService extends FulfillmentCrudService<ShippingOption
 	 * @param id The option, or the criteria object the conditional write states.
 	 * @param entity The fields to change.
 	 * @returns The update result or the option.
+	 * @throws ForbiddenException when its channel, region or tax class belongs to another tenant.
 	 */
 	public async update(id: any, entity: any): Promise<any> {
 		if (id !== null && typeof id === 'object') {
@@ -108,6 +112,7 @@ export class ShippingOptionService extends FulfillmentCrudService<ShippingOption
 		}
 
 		this.assertPriceShape({ ...existing, ...entity } as DeepPartial<ShippingOption>);
+		await this.assertReferencesNotForeign(entity ?? {});
 
 		if (entity?.code) {
 			await this.assertCodeIsFree(entity.code, id as ID);
@@ -290,6 +295,19 @@ export class ShippingOptionService extends FulfillmentCrudService<ShippingOption
 				details: { estimatedMinDays: entity.estimatedMinDays, estimatedMaxDays: entity.estimatedMaxDays }
 			});
 		}
+	}
+
+	/**
+	 * @param stated The option, or the change to one, as the caller stated it.
+	 * @throws ForbiddenException when its channel, region or tax class belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(stated: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmShippingOptionRepository.manager,
+			stated,
+			SHIPPING_OPTION_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

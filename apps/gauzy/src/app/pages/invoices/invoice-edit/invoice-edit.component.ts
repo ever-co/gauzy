@@ -497,6 +497,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async updateInvoice(status: string, sendTo?: string) {
+		await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -547,7 +548,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.invoice.amountDue
+				amountDue: this.leftToPay()
 			});
 
 			const invoiceItems: IInvoiceItemCreateInput[] = [];
@@ -659,6 +660,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 	}
 
 	async sendViaEmail() {
+		await this.refreshAlreadyPaid();
 		const tableData = await this.smartTableSource.getAll();
 		if (tableData.length) {
 			const invoiceData = this.form.value;
@@ -708,7 +710,7 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 				tags: invoiceData.tags,
 				isEstimate: this.isEstimate,
 				alreadyPaid: this.invoice.alreadyPaid,
-				amountDue: this.invoice.amountDue,
+				amountDue: this.leftToPay(),
 				hasRemainingAmountInvoiced:
 					this.isRemainingAmount || this.invoice.hasRemainingAmountInvoiced ? true : false,
 				invoiceItems: []
@@ -819,12 +821,33 @@ export class InvoiceEditComponent extends PaginationFilterBaseComponent implemen
 		this.total = calculateInvoiceFormTotals(this.form.value, tableData, this.subtotal, this.discountAfterTax).total;
 
 		this.alreadyPaid = +this.invoice.alreadyPaid;
-		this.amountDue = +this.total - +this.alreadyPaid;
+		this.amountDue = this.leftToPay();
 		this.setPagination({
 			...this.getPagination(),
 			totalItems: this.smartTableSource.count()
 		});
 		this.refreshPagination();
+	}
+
+	/** Reads what is paid by now, so saving does not undo a payment recorded or deleted since the page was opened. */
+	private async refreshAlreadyPaid(): Promise<void> {
+		const { id: organizationId } = this.organization;
+		const { tenantId } = this.store.user;
+		try {
+			const { alreadyPaid } = await this.invoicesService.getById(this.invoice.id, [], { organizationId, tenantId });
+			this.invoice.alreadyPaid = alreadyPaid;
+			this.alreadyPaid = +alreadyPaid;
+			this.amountDue = this.leftToPay();
+		} catch (error) {
+			this.toastrService.danger(error);
+			// Rethrown so the caller stops: nothing is saved with an old amount or logged as sent.
+			throw error;
+		}
+	}
+
+	/** What is left to pay of the total being saved, never below zero, as the invoice's payments page stores it. */
+	private leftToPay(): number {
+		return +Math.max(0, +this.total.toFixed(2) - (+this.invoice.alreadyPaid || 0)).toFixed(2);
 	}
 
 	async onCurrencyChange($event) {

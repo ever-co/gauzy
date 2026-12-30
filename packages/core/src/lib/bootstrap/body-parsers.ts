@@ -22,7 +22,10 @@ export const DEFAULT_MAX_BODY = '50mb';
  */
 export const SMALL_BODY_ROUTES: ReadonlyArray<{ path: string; limit: number }> = [
 	{ path: '/api/chat/hooks', limit: 128 * 1024 },
-	{ path: '/api/integration/jira/webhook', limit: 2 * 1024 * 1024 }
+	{ path: '/api/integration/jira/webhook', limit: 2 * 1024 * 1024 },
+	// Job ID only on read. A return can include 3,000 JSON-escaped UTF-16 code units.
+	{ path: '/api/integration/ai/analysis/read', limit: 1024 },
+	{ path: '/api/integration/ai/analysis/return', limit: 24 * 1024 }
 ];
 
 /**
@@ -63,7 +66,9 @@ export function resolveGraphqlBodyLimit(env: Record<string, string | undefined>,
 	const parsed = Number(raw.trim());
 
 	if (!Number.isInteger(parsed) || parsed < 1) {
-		warnings.push(`${GRAPHQL_MAX_BODY_BYTES_ENV} is not a positive whole number of bytes; ${GRAPHQL_MAX_BODY_BYTES_DEFAULT} is used instead.`);
+		warnings.push(
+			`${GRAPHQL_MAX_BODY_BYTES_ENV} is not a positive whole number of bytes; ${GRAPHQL_MAX_BODY_BYTES_DEFAULT} is used instead.`
+		);
 
 		return GRAPHQL_MAX_BODY_BYTES_DEFAULT;
 	}

@@ -11,6 +11,7 @@ import {
 import { joinBlocks, renderPipeTable } from './office-markdown.util';
 import { IOfficePackage, openOfficePackage } from './office-package.util';
 import { attribute, findAll, findFirst, IXmlNode, parseXml, textContent } from './office-xml.util';
+import { TextBudget } from './text-budget.util';
 
 /** The canonical MIME of a PowerPoint presentation. */
 export const PPTX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -65,17 +66,21 @@ export class PptxExtractor implements IDocumentExtractor {
 			warnings.push(`Only the first ${PPTX_MAX_SLIDES} of ${slideNames.length} slides were extracted.`);
 		}
 
+		const budget = new TextBudget(ctx.maxChars);
 		const sections: string[] = [];
-		rendered.forEach((slideName, index) => {
+		for (const [index, slideName] of rendered.entries()) {
+			if (budget.isSpent) {
+				break;
+			}
 			const lines: string[] = [`## Page ${index + 1}`, ''];
-			lines.push(...this.renderSlide(pkg, slideName));
+			lines.push(...this.renderSlide(pkg, slideName, budget));
 
-			const notes = this.renderNotes(pkg, slideName);
+			const notes = this.renderNotes(pkg, slideName, budget);
 			if (notes.length) {
 				lines.push('', ...notes);
 			}
 			sections.push(joinBlocks(lines));
-		});
+		}
 
 		const normalized = normalizeMarkdown(sections.join('\n\n'));
 		const { markdown, truncated } = capMarkdown(normalized, ctx.maxChars);
@@ -84,7 +89,7 @@ export class PptxExtractor implements IDocumentExtractor {
 			markdown,
 			metadata: {
 				pageCount: rendered.length,
-				truncated: truncated || warnings.length > 0,
+				truncated: truncated || warnings.length > 0 || budget.isSpent,
 				warnings: warnings.length > 0 ? warnings : undefined,
 				wordCount: countWords(markdown)
 			}
@@ -124,14 +129,16 @@ export class PptxExtractor implements IDocumentExtractor {
 
 		try {
 			const targetsById = this.readRelationships(rels, 'ppt/');
-			const ordered = findAll(parseXml(presentation), 'sldId')
+			const parts = new Set(available);
+			const targets = findAll(parseXml(presentation), 'sldId')
 				.map((slideId) => targetsById.get(this.relationshipId(slideId) ?? ''))
-				.filter((target): target is string => Boolean(target) && available.includes(target));
+				.filter((target): target is string => Boolean(target) && parts.has(target));
+			const ordered = new Set(targets);
 
 			// Any slide the list did not mention is appended, so a deck with a damaged
 			// `<p:sldIdLst>` still yields all of its content.
-			const missing = available.filter((name) => !ordered.includes(name));
-			return ordered.length ? [...ordered, ...missing] : available;
+			const missing = available.filter((name) => !ordered.has(name));
+			return ordered.size ? [...ordered, ...missing] : available;
 		} catch {
 			return available;
 		}
@@ -211,7 +218,7 @@ export class PptxExtractor implements IDocumentExtractor {
 	 * @param slideName The slide part name.
 	 * @returns The slide's markdown lines (possibly empty for a picture-only slide).
 	 */
-	private renderSlide(pkg: IOfficePackage, slideName: string): string[] {
+	private renderSlide(pkg: IOfficePackage, slideName: string, budget: TextBudget): string[] {
 		const xml = pkg.readText(slideName);
 		if (!xml) {
 			return [];
@@ -219,7 +226,7 @@ export class PptxExtractor implements IDocumentExtractor {
 
 		let slide: IXmlNode;
 		try {
-			slide = parseXml(xml);
+			slide = parseXml(budget.open(xml));
 		} catch {
 			// One unreadable slide must not lose the whole deck.
 			return [];
@@ -227,14 +234,16 @@ export class PptxExtractor implements IDocumentExtractor {
 
 		const lines: string[] = [];
 		for (const shape of findAll(slide, 'sp')) {
+			if (budget.isSpent) break;
 			if (this.isFurniture(shape)) continue;
-			const shapeLines = this.paragraphLines(shape);
+			const shapeLines = this.paragraphLines(shape, budget);
 			if (shapeLines.length) {
 				lines.push(...shapeLines, '');
 			}
 		}
 		for (const table of findAll(slide, 'tbl')) {
-			const rendered = renderPipeTable(this.tableRows(table));
+			if (budget.isSpent) break;
+			const rendered = budget.wrote(renderPipeTable(this.tableRows(table, budget), budget.left));
 			if (rendered) {
 				lines.push(rendered, '');
 			}
@@ -253,7 +262,7 @@ export class PptxExtractor implements IDocumentExtractor {
 	 * @param slideName The slide part name.
 	 * @returns The blockquote lines, or an empty array when the slide has no notes.
 	 */
-	private renderNotes(pkg: IOfficePackage, slideName: string): string[] {
+	private renderNotes(pkg: IOfficePackage, slideName: string, budget: TextBudget): string[] {
 		const slideFolder = `${slideName.slice(0, slideName.lastIndexOf('/'))}/`;
 		const relsName = `${slideFolder}_rels/${slideName.slice(slideName.lastIndexOf('/') + 1)}.rels`;
 		const rels = pkg.readText(relsName);
@@ -280,7 +289,7 @@ export class PptxExtractor implements IDocumentExtractor {
 
 		let notes: IXmlNode;
 		try {
-			notes = parseXml(xml);
+			notes = parseXml(budget.open(xml));
 		} catch {
 			return [];
 		}
@@ -290,7 +299,7 @@ export class PptxExtractor implements IDocumentExtractor {
 			// A notes page also carries the slide-image placeholder and the page number; only the
 			// body placeholder holds what the presenter actually wrote.
 			if (this.placeholderType(shape) !== 'body') continue;
-			lines.push(...this.paragraphLines(shape));
+			lines.push(...this.paragraphLines(shape, budget));
 		}
 
 		const written = lines.filter((line) => line.trim().length > 0);
@@ -303,17 +312,42 @@ export class PptxExtractor implements IDocumentExtractor {
 	/**
 	 * The text of one shape, one line per `<a:p>` paragraph, empty paragraphs dropped.
 	 */
-	private paragraphLines(shape: IXmlNode): string[] {
-		return findAll(shape, 'p')
-			.map((paragraph) => textContent(paragraph, TEXT_REPLACEMENTS).replace(/\s+/g, ' ').trim())
-			.filter((line) => line.length > 0);
+	private paragraphLines(shape: IXmlNode, budget: TextBudget): string[] {
+		const lines: string[] = [];
+		for (const paragraph of findAll(shape, 'p')) {
+			if (budget.isSpent) {
+				break;
+			}
+			const line = this.inlineText(paragraph, budget);
+			if (line) {
+				lines.push(budget.wrote(line));
+			}
+		}
+		return lines;
 	}
 
 	/** One PresentationML table as a grid of plain cell strings. */
-	private tableRows(table: IXmlNode): string[][] {
-		return findAll(table, 'tr').map((row) =>
-			findAll(row, 'tc').map((cell) => textContent(cell, TEXT_REPLACEMENTS).replace(/\s+/g, ' ').trim())
-		);
+	private tableRows(table: IXmlNode, budget: TextBudget): string[][] {
+		const rows: string[][] = [];
+		let chars = 0;
+		for (const row of findAll(table, 'tr')) {
+			const cells: string[] = [];
+			for (const cell of findAll(row, 'tc')) {
+				if (budget.isSpent || chars > budget.left) {
+					break;
+				}
+				const text = this.inlineText(cell, budget);
+				chars += text.length;
+				cells.push(text);
+			}
+			rows.push(cells);
+		}
+		return rows;
+	}
+
+	/** The text of an element on one line. */
+	private inlineText(node: IXmlNode, budget: TextBudget): string {
+		return budget.took(textContent(node, TEXT_REPLACEMENTS)).replace(/\s+/g, ' ').trim();
 	}
 
 	/** The shape's placeholder type (`title`, `body`, `sldNum`, …), when it is a placeholder. */

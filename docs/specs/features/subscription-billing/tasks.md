@@ -159,21 +159,28 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T23**. Angular plugin scaffold `packages/plugins/subscription-ui` (`subui/subscription-ui.plugin.ts`,
+- [x] **T23**. Angular plugin scaffold `packages/plugins/subscription-ui` (`subui/subscription-ui.plugin.ts`,
       `subui/subscription.routes.ts`, `subui/services/subscriptions-api.service.ts`), registered in
       `apps/gauzy/src/plugin-ui.config.ts`; routes under `pages/sales/subscriptions`; gating by feature and
       permissions; i18n keys `SUBSCRIPTIONS.*` in every locale of `packages/ui-core/i18n/assets/i18n/`. Test: plugin
       spec; menu hidden with the feature off.
+      Note (2026-12-28): built. The feature catalogue already linked to this address.
 - [ ] **T24**. Plans pages (list, editor with price basis, timing, collection, components, provider prices).
       Files: `subui/pages/plans/subscription-plans-page.component.ts`, `subui/pages/plans/subscription-plan-editor.component.ts`.
       Test: rendering specs.
+      Note (2026-12-28): the list and the editor are built with every field the plan routes take. Open: the price
+      basis, collection, components and provider prices, which have no routes yet.
 - [ ] **T25**. Subscriptions list (saved view) and detail (overview, lines, timeline, billing history with heat
       map, cycle actions pay, waive, refund, release). Files: `subui/pages/subscriptions/subscriptions-page.component.ts`,
       `subui/pages/subscription-detail/subscription-detail.component.ts`,
       `subui/components/billing-heat-map/billing-heat-map.component.ts`. Test: rendering specs; keyboard navigation.
+      Note (2026-12-28): built, with filters by state, plan and customer in the list, and with every action the routes
+      have on the detail page. Open: saved views, the timeline and the release of a held period, which have no routes
+      yet.
 - [ ] **T26** (parallel). Runs page (preview, start, history and failures from core operations) and settings page.
       Files: `subui/pages/runs/subscription-runs-page.component.ts`, `subui/pages/settings/subscription-settings-page.component.ts`.
       Test: rendering specs.
+      Note (2026-12-28): the runs page is built. Open: the settings page, whose routes do not exist yet.
 - [ ] **T27** (parallel). Supplier subscriptions pages; "Supplier subscription" action and link on the existing
       recurring expenses page. Files: `subui/pages/suppliers/supplier-subscriptions-page.component.ts`,
       `apps/gauzy/src/app/pages/expense-recurring/expense-recurring.component.ts`. Test: rendering specs.
@@ -189,10 +196,13 @@
       `packages/mcp-server/src/lib/tools/subscriptions.ts`. Test: input-schema spec; preview writes nothing.
   Reads and subscriptions_create done in PR #12301 over the routes that exist
   (plans, search, get with next billing, billings list). subscriptions_billing_run
-  is not built: the run route has no dry run and takes no selection, so a
-  preview built from reads cannot match what the run charges; it comes with
-  T15. Left for later with their routes: preview and apply change, explain
-  invoice, usage, metrics, churn risks; plan and customer filters need T15.
+  is built on the route's own preview (T15's `preview: true`) and computes
+  nothing itself: its preview is one POST with `preview: true`; a real run names
+  its subscriptions (the preview's lines) and sends an `Idempotency-Key`, so the
+  route records it as an operation, and takes the run's plan and customer
+  filters and as-of. The box stays unticked: still open, each with its route,
+  are subscription_plans_create, preview and apply change, explain invoice,
+  usage (record and summary), metrics and churn risks.
   subscription_billings_list is listed in Plan §7.
 - [ ] **T30** (parallel). Import of subscriptions (`POST /subscriptions/import`, import template). Files:
       `sub/import/subscription-import.service.ts`, `sub/import/subscription.import-template.ts`,

@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { createRoleTables } from '@gauzy/core/src/lib/database/testing/role-grant-step';
 import { getMigrationsFromPlugins } from '@gauzy/plugin';
 import { OrganizationStructurePlugin } from '../organization-structure.plugin';
 import {
@@ -20,6 +21,12 @@ import {
 import { ORGANIZATION_STRUCTURE_MIGRATIONS } from './organization-structure-migrations';
 
 jest.setTimeout(60_000);
+
+/** The set in run order: the feature row seed, then the grant step of the default permissions. */
+const SET_NAMES = [
+	'SeedOrganizationStructureFeature1791000071190',
+	'SeedOrganizationStructureRolePermissions1791000071195'
+];
 
 /** A runner for a dialect without a server here: it records each statement with its parameters. */
 function recordingRunner(type: string): { queryRunner: QueryRunner; statements: unknown[][] } {
@@ -57,7 +64,7 @@ describe('organization structure migration set', () => {
 			logging: false
 		});
 		await dataSource.initialize();
-		// The platform tables the feature row seed writes to, as the core migrations leave them.
+		// The platform tables the feature row seed and the grant step write to, as the core migrations leave them.
 		await dataSource.query(`CREATE TABLE "tenant" ("id" varchar PRIMARY KEY NOT NULL, "deletedAt" datetime)`);
 		await dataSource.query(`CREATE TABLE "organization" ("id" varchar PRIMARY KEY NOT NULL, "tenantId" varchar)`);
 		await dataSource.query(
@@ -66,24 +73,23 @@ describe('organization structure migration set', () => {
 		await dataSource.query(
 			`CREATE TABLE "feature_organization" ("id" varchar PRIMARY KEY NOT NULL, "deletedAt" datetime, "tenantId" varchar, "organizationId" varchar, "featureId" varchar NOT NULL, "isEnabled" boolean NOT NULL DEFAULT (1))`
 		);
+		await createRoleTables(dataSource);
 	});
 
 	afterEach(async () => {
 		await dataSource.destroy();
 	});
 
-	it('hands its migrations to the platform with the plugin: the feature row seed, before the first table lands', () => {
+	it('hands its migrations to the platform with the plugin: the feature row seed and the grant step, before the first table lands', () => {
 		expect(getMigrationsFromPlugins([OrganizationStructurePlugin])).toEqual(ORGANIZATION_STRUCTURE_MIGRATIONS);
-		expect(ORGANIZATION_STRUCTURE_MIGRATIONS.map((migration) => migration.name)).toEqual([
-			'SeedOrganizationStructureFeature1791000071190'
-		]);
+		expect(ORGANIZATION_STRUCTURE_MIGRATIONS.map((migration) => migration.name)).toEqual(SET_NAMES);
 	});
 
 	it('runs on SQLite, twice, and leaves every table as it was', async () => {
 		const before = await tableNames();
 
 		const firstRun = await dataSource.runMigrations({ transaction: 'each' });
-		expect(firstRun.map((migration) => migration.name)).toEqual(['SeedOrganizationStructureFeature1791000071190']);
+		expect(firstRun.map((migration) => migration.name)).toEqual(SET_NAMES);
 		expect(await dataSource.runMigrations({ transaction: 'each' })).toEqual([]);
 		expect(await dataSource.showMigrations()).toBe(false);
 

@@ -146,6 +146,17 @@ export class SubscriptionBilling extends TenantOrganizationBaseEntity implements
 	@MultiORMColumn({ nullable: true })
 	chargeClaimedAt?: Date;
 
+	/**
+	 * The billing run, recorded as a `SUBSCRIPTION_BILLING_RUN` operation, that last billed or failed this cycle: a
+	 * run's outcome per subscription is read from the cycles that carry its id. Empty for a cycle billed by hand.
+	 */
+	@ApiPropertyOptional({ type: () => String, readOnly: true })
+	@IsOptional()
+	@IsUUID()
+	@ColumnIndex()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	operationId?: ID;
+
 	/** Open-ended extras: the payer the attempt used, the adjustments granted on the cycle. */
 	@ApiPropertyOptional({ type: () => Object })
 	@IsOptional()

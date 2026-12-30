@@ -9,6 +9,7 @@ import {
 	combineLatest,
 	debounceTime,
 	distinctUntilChanged,
+	filter,
 	map,
 	startWith,
 	tap
@@ -17,7 +18,7 @@ import { PluginCategoryActions, PluginCategoryQuery } from '../+state';
 import { PluginMarketplaceUtilsService } from '../plugin-marketplace-utils.service';
 import { IPluginFilter } from '../+state/stores/plugin-market.store';
 import { FilterStrategyService } from '../services/filter-strategy.service';
-import { ReactiveFilterStateService, ToggleCategoryCommand } from '../services/reactive-filter-state.service';
+import { ReactiveFilterStateService } from '../services/reactive-filter-state.service';
 import { NbIconModule, NbBadgeModule, NbButtonModule, NbTooltipModule, NbFormFieldModule, NbInputModule, NbOptionModule, NbSelectModule, NbButtonGroupModule, NbSpinnerModule, NbCheckboxModule, NbTagModule, NbDatepickerModule } from '@nebular/theme';
 import { AsyncPipe, TitleCasePipe } from '@angular/common';
 
@@ -25,6 +26,9 @@ interface IPriceRange {
 	min: number;
 	max: number;
 }
+
+/** The price range the form starts with, which filters nothing. */
+const DEFAULT_PRICE_RANGE: IPriceRange = { min: 0, max: 1000 };
 
 interface IDateRange {
 	from?: Date;
@@ -51,7 +55,6 @@ enum PluginSortOption {
 	DOWNLOADS = 'downloadCount',
 	UPLOAD_DATE = 'uploadedAt',
 	LAST_UPDATED = 'updatedAt',
-	RATING = 'rating',
 	AUTHOR = 'author',
 	STATUS = 'status'
 }
@@ -88,6 +91,8 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	public isCollapsed$ = new BehaviorSubject<boolean>(false);
 	public activeFiltersCount$ = new BehaviorSubject<number>(0);
 	public filterSections: IFilterSection[] = [];
+	/** The last filter this form gave the filter state. */
+	private ownFilter?: IPluginFilter;
 
 	// Filter options
 	public categoryOptions: ICategoryOption[] = [];
@@ -170,8 +175,8 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 			types: [[]],
 			tags: [[]],
 			priceRange: this.formBuilder.group({
-				min: [0],
-				max: [1000]
+				min: [DEFAULT_PRICE_RANGE.min],
+				max: [DEFAULT_PRICE_RANGE.max]
 			}),
 			sortBy: [PluginSortOption.DOWNLOADS],
 			sortDirection: ['desc'],
@@ -253,15 +258,23 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 		this.filterForm.valueChanges
 			.pipe(
 				debounceTime(300),
-				distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
+				map((formValue) => this.mapFormValueToFilter(formValue)),
+				// Compared with the filter in use, not with the form's last one: `clearAllFilters` changes it in between
+				filter(
+					(filters) =>
+						JSON.stringify(filters) !== JSON.stringify(this.reactiveFilterService.getCurrentFilter())
+				),
 				untilDestroyed(this)
 			)
-			.subscribe((formValue) => {
-				const filters = this.mapFormValueToFilter(formValue);
-				this.updateActiveFiltersCount(filters);
-				this.reactiveFilterService.setFilter(filters);
-				this.filterChange.emit(filters);
-			});
+			.subscribe((filters) => this.applyFilter(filters));
+	}
+
+	/** Gives the filter state and the marketplace a filter the form shows. */
+	private applyFilter(filters: IPluginFilter): void {
+		this.updateActiveFiltersCount(filters);
+		this.ownFilter = filters;
+		this.reactiveFilterService.setFilter(filters);
+		this.filterChange.emit(filters);
 	}
 
 	/**
@@ -269,26 +282,14 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	 * Observer Pattern: Subscribe to filter changes
 	 */
 	private setupReactiveStreams(): void {
-		// Subscribe to reactive filter service (with debounce)
-		this.reactiveFilterService.filter$.pipe(untilDestroyed(this)).subscribe((filter) => {
+		// At once, without a delay: a filter shown late would undo what was chosen in the meantime
+		this.reactiveFilterService.filterImmediate$.pipe(untilDestroyed(this)).subscribe((filter) => {
+			// The form's own filter: written back, it would undo what a filter leaves out, such as a space being typed
+			if (filter === this.ownFilter) {
+				return;
+			}
 			// Update form without triggering valueChanges
-			this.filterForm.patchValue(
-				{
-					search: filter.search || '',
-					categories: filter.categories || [],
-					status: filter.status || [],
-					types: filter.types || [],
-					tags: filter.tags || [],
-					sortBy: filter.sortBy,
-					sortDirection: filter.sortDirection,
-					author: filter.author || '',
-					license: filter.license || [],
-					minDownloads: filter.minDownloads || 0,
-					featured: filter.featured || false,
-					verified: filter.verified || false
-				},
-				{ emitEvent: false }
-			);
+			this.filterForm.patchValue(this.mapFilterToFormValue(filter), { emitEvent: false });
 		});
 
 		// Subscribe to active filter count
@@ -316,12 +317,37 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 		};
 	}
 
-	private loadFilterOptions(): void {
-		// Extract unique licenses
-		this.licenseOptions = [...new Set(this.plugins.map((p) => p.license).filter(Boolean))].sort();
+	/** The form's value for a filter: a part the filter leaves out gets the form's default. */
+	private mapFilterToFormValue(filters: IPluginFilter) {
+		return {
+			search: filters.search || '',
+			categories: filters.categories || [],
+			status: filters.status || [],
+			types: filters.types || [],
+			tags: filters.tags || [],
+			priceRange: filters.priceRange || { ...DEFAULT_PRICE_RANGE },
+			sortBy: filters.sortBy || PluginSortOption.DOWNLOADS,
+			sortDirection: filters.sortDirection || 'desc',
+			author: filters.author || '',
+			license: filters.license || [],
+			minDownloads: filters.minDownloads || 0,
+			dateRange: filters.dateRange || { from: null, to: null },
+			featured: filters.featured || false,
+			verified: filters.verified || false
+		};
+	}
 
-		// Extract unique authors
-		this.authorOptions = [...new Set(this.plugins.map((p) => p.author).filter(Boolean))].sort();
+	private loadFilterOptions(): void {
+		// The plugins are those the filters left: the options seen before stay, so that another one can still be chosen
+		const options = (known: string[], values: string[]) => [...new Set([...known, ...values.filter(Boolean)])].sort();
+		this.licenseOptions = options(
+			this.licenseOptions,
+			this.plugins.map((p) => p.license)
+		);
+		this.authorOptions = options(
+			this.authorOptions,
+			this.plugins.map((p) => p.author)
+		);
 	}
 
 	/**
@@ -419,7 +445,9 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 			typeof priceRange.min === 'number' &&
 			typeof priceRange.max === 'number' &&
 			priceRange.min >= 0 &&
-			priceRange.max > priceRange.min
+			priceRange.max >= priceRange.min &&
+			// The whole range is the form's default: no filter
+			!(priceRange.min === DEFAULT_PRICE_RANGE.min && priceRange.max === DEFAULT_PRICE_RANGE.max)
 		);
 	}
 
@@ -488,32 +516,29 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	 * Clear all filters using Command Pattern
 	 */
 	public clearAllFilters(): void {
-		this.reactiveFilterService.resetFilter();
-		this.filterForm.reset({
-			search: '',
-			categories: [],
-			status: [],
-			types: [],
-			tags: [],
-			priceRange: { min: 0, max: 1000 },
-			sortBy: PluginSortOption.DOWNLOADS,
-			sortDirection: 'desc',
-			author: '',
-			license: [],
-			minDownloads: 0,
-			dateRange: { from: null, to: null },
-			featured: false,
-			verified: false
-		});
+		this.filterForm.reset(this.mapFilterToFormValue({}));
+		// The marketplace drops its filters first, so that the cleared form's filter is a change it loads
 		this.clearFilters.emit();
+		// At once, not after the form's delay: what is typed right after Clear must not be mixed with it
+		this.applyFilter(this.mapFormValueToFilter(this.filterForm.value));
 	}
 
 	/**
-	 * Select/deselect category using Command Pattern
+	 * Select/deselect a value of a multiple-choice filter, through the form so that the change is emitted. The form
+	 * gets a new array: the previous value is compared with the next one, and changing it in place hides the change.
+	 */
+	private toggleValue<T>(field: 'categories' | 'status' | 'types', value: T): void {
+		const values: T[] = this.filterForm.get(field)?.value || [];
+		this.filterForm.patchValue({
+			[field]: values.includes(value) ? values.filter((item) => item !== value) : [...values, value]
+		});
+	}
+
+	/**
+	 * Select/deselect category
 	 */
 	public selectCategory(category: string): void {
-		const command = new ToggleCategoryCommand(category);
-		this.reactiveFilterService.executeCommand(command);
+		this.toggleValue('categories', category);
 	}
 
 	public isCategorySelected(category: string): boolean {
@@ -522,16 +547,7 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	}
 
 	public selectStatus(status: PluginStatus): void {
-		const statuses = this.filterForm.get('status')?.value || [];
-		const index = statuses.indexOf(status);
-
-		if (index > -1) {
-			statuses.splice(index, 1);
-		} else {
-			statuses.push(status);
-		}
-
-		this.filterForm.patchValue({ status: statuses });
+		this.toggleValue('status', status);
 	}
 
 	public isStatusSelected(status: PluginStatus): boolean {
@@ -540,16 +556,7 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	}
 
 	public selectType(type: PluginType): void {
-		const types = this.filterForm.get('types')?.value || [];
-		const index = types.indexOf(type);
-
-		if (index > -1) {
-			types.splice(index, 1);
-		} else {
-			types.push(type);
-		}
-
-		this.filterForm.patchValue({ types });
+		this.toggleValue('types', type);
 	}
 
 	public isTypeSelected(type: PluginType): boolean {
@@ -580,8 +587,6 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 				return 'Upload Date';
 			case PluginSortOption.LAST_UPDATED:
 				return 'Last Updated';
-			case PluginSortOption.RATING:
-				return 'Rating';
 			case PluginSortOption.AUTHOR:
 				return 'Author';
 			case PluginSortOption.STATUS:
@@ -596,27 +601,12 @@ export class PluginMarketplaceFilterComponent implements OnInit, OnChanges, OnDe
 	}
 
 	public importFilters(filters: IPluginFilter): void {
-		this.filterForm.patchValue({
-			search: filters.search || '',
-			categories: filters.categories || [],
-			status: filters.status || [],
-			types: filters.types || [],
-			tags: filters.tags || [],
-			priceRange: filters.priceRange || { min: 0, max: 1000 },
-			sortBy: filters.sortBy || PluginSortOption.DOWNLOADS,
-			sortDirection: filters.sortDirection || 'desc',
-			author: filters.author || '',
-			license: filters.license || [],
-			minDownloads: filters.minDownloads || 0,
-			dateRange: filters.dateRange || { from: null, to: null },
-			featured: filters.featured || false,
-			verified: filters.verified || false
-		});
+		this.filterForm.patchValue(this.mapFilterToFormValue(filters));
 	}
 
 	public selectPriceCategory(category: PluginPriceCategory): void {
 		// Update price range based on selected category
-		let priceRange = { min: 0, max: 1000 };
+		let priceRange = { ...DEFAULT_PRICE_RANGE };
 
 		switch (category) {
 			case PluginPriceCategory.FREE:

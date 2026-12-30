@@ -10,10 +10,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { KeepOwnerDeactivationOffForExistingTenants1791000034190 } from './1791000034190-KeepOwnerDeactivationOffForExistingTenants';
 
 const KEY = 'integration-hub.stopOnOwnerDeactivation';
 const LOCK = 'gauzy-integration-hub:migrations';
+/** The MySQL lock of `gauzy_acme`, the database the recording runner answers. */
+const MYSQL_LOCK = databaseScopedMysqlLockName(LOCK, 'gauzy_acme');
 
 interface IRecorded {
 	sql: string;
@@ -31,6 +34,9 @@ function recordingRunner(type: 'postgres' | 'mysql', tenantIds: string[], insert
 	const statements: IRecorded[] = [];
 	const query = async (sql: string, parameters: unknown[] = []) => {
 		statements.push({ sql, parameters });
+		if (sql.startsWith('SELECT DATABASE()')) {
+			return [{ database: 'gauzy_acme' }];
+		}
 		if (sql.startsWith('SELECT GET_LOCK')) {
 			return [{ acquired: 1 }];
 		}
@@ -174,8 +180,12 @@ describe('KeepOwnerDeactivationOffForExistingTenants1791000034190', () => {
 
 			await migration().up(queryRunner);
 
-			expect(statements[0]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [LOCK] });
-			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
+			expect(statements[0]).toEqual({ sql: 'SELECT DATABASE() AS `database`', parameters: [] });
+			expect(statements[1]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [MYSQL_LOCK] });
+			expect(statements[statements.length - 1]).toEqual({
+				sql: 'SELECT RELEASE_LOCK(?)',
+				parameters: [MYSQL_LOCK]
+			});
 			expect(inserts(statements).map((statement) => statement.sql)).toEqual([
 				'INSERT INTO `tenant_setting` (`id`, `tenantId`, `name`, `value`, `scope`) VALUES (?, ?, ?, ?, ?)',
 				'INSERT INTO `tenant_setting` (`id`, `tenantId`, `name`, `value`, `scope`) VALUES (?, ?, ?, ?, ?)'
@@ -187,7 +197,10 @@ describe('KeepOwnerDeactivationOffForExistingTenants1791000034190', () => {
 
 			await expect(migration().up(queryRunner)).rejects.toThrow('disk full');
 
-			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
+			expect(statements[statements.length - 1]).toEqual({
+				sql: 'SELECT RELEASE_LOCK(?)',
+				parameters: [MYSQL_LOCK]
+			});
 		});
 	});
 });

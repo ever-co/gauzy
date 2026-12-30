@@ -1,4 +1,5 @@
 import { QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core/src/lib/database/migration-helpers';
 import { isFeatureEnabledByDefault } from '@gauzy/core/src/lib/feature/feature-default-state';
 import { EnableInventoryForActiveTenants1791000085100 } from './migrations/1791000085100-EnableInventoryForActiveTenants';
 import {
@@ -156,6 +157,7 @@ describe('EnableInventoryForActiveTenants1791000085100 on PostgreSQL', () => {
 });
 
 describe('EnableInventoryForActiveTenants1791000085100 on MySQL', () => {
+	const DATABASE_READ = 'SELECT DATABASE() AS `database`';
 	const LOCK = `SELECT GET_LOCK(?, 120) AS \`acquired\``;
 	const RELEASE = 'SELECT RELEASE_LOCK(?)';
 
@@ -166,6 +168,9 @@ describe('EnableInventoryForActiveTenants1791000085100 on MySQL', () => {
 	const mysqlRecording = (acquired: number, failing?: string) => {
 		const statements: string[] = [];
 		const answerTo = (statement: string): unknown[] => {
+			if (statement === DATABASE_READ) {
+				return [{ database: 'gauzy_acme' }];
+			}
 			if (statement === LOCK) {
 				return [{ acquired }];
 			}
@@ -198,8 +203,9 @@ describe('EnableInventoryForActiveTenants1791000085100 on MySQL', () => {
 
 		const selection = statements.findIndex((statement) => statement.startsWith('SELECT `tenant`.`id`'));
 		const insert = statements.findIndex((statement) => statement.startsWith('INSERT INTO `feature_organization`'));
-		expect(statements[0]).toBe(LOCK);
-		expect(selection).toBeGreaterThan(0);
+		expect(statements[0]).toBe(DATABASE_READ);
+		expect(statements[1]).toBe(LOCK);
+		expect(selection).toBeGreaterThan(1);
 		expect(insert).toBeGreaterThan(selection);
 		expect(statements[statements.length - 1]).toBe(RELEASE);
 		expect(statements.filter((statement) => statement === RELEASE)).toHaveLength(1);
@@ -210,7 +216,7 @@ describe('EnableInventoryForActiveTenants1791000085100 on MySQL', () => {
 
 		await expect(new EnableInventoryForActiveTenants1791000085100().up(queryRunner)).rejects.toThrow('Deadlock');
 
-		expect(statements[0]).toBe(LOCK);
+		expect(statements[1]).toBe(LOCK);
 		expect(statements[statements.length - 1]).toBe(RELEASE);
 	});
 
@@ -218,9 +224,9 @@ describe('EnableInventoryForActiveTenants1791000085100 on MySQL', () => {
 		const { statements, queryRunner } = mysqlRecording(0);
 
 		await expect(new EnableInventoryForActiveTenants1791000085100().up(queryRunner)).rejects.toThrow(
-			'Could not acquire the MySQL migration lock gauzy-inventory:migrations.'
+			`Could not acquire the MySQL migration lock ${databaseScopedMysqlLockName('gauzy-inventory:migrations', 'gauzy_acme')}.`
 		);
 
-		expect(statements).toEqual([LOCK]);
+		expect(statements).toEqual([DATABASE_READ, LOCK]);
 	});
 });

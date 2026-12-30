@@ -23,7 +23,27 @@ export class NgxLoginComponent extends NbLoginComponent implements OnInit {
 	isDemo: boolean = environment.DEMO;
 	demoEmployeePassword: string = environment.DEMO_EMPLOYEE_PASSWORD ?? '12345678';
 	showPassword = false;
+	capsLockOn = false;
 	passwordNoSpaceEdges = patterns.passwordNoSpaceEdges;
+
+	/**
+	 * Demo accounts shown in the credentials panel. Read from the same environment
+	 * values the "login as" buttons use, so what is displayed is what is submitted.
+	 */
+	readonly demoCredentials = {
+		superAdmin: {
+			email: environment.DEMO_SUPER_ADMIN_EMAIL,
+			password: environment.DEMO_SUPER_ADMIN_PASSWORD
+		},
+		admin: {
+			email: environment.DEMO_ADMIN_EMAIL,
+			password: environment.DEMO_ADMIN_PASSWORD
+		},
+		employee: {
+			email: environment.DEMO_EMPLOYEE_EMAIL,
+			password: this.demoEmployeePassword
+		}
+	};
 
 	constructor(
 		private readonly cookieService: CookieService,
@@ -52,7 +72,17 @@ export class NgxLoginComponent extends NbLoginComponent implements OnInit {
 		if (this.cookieService.check('rememberMe')) {
 			const { email, rememberMe } = this.cookieService.getAll();
 			this.user.email = email;
-			this.user.rememberMe = rememberMe;
+			this.user.rememberMe = rememberMe === 'true';
+		}
+	}
+
+	/**
+	 * Track Caps Lock while the password field has focus, so the user is warned
+	 * before submitting a password typed in the wrong case.
+	 */
+	onPasswordKeyEvent(event: KeyboardEvent) {
+		if (typeof event?.getModifierState === 'function') {
+			this.capsLockOn = event.getModifierState('CapsLock');
 		}
 	}
 
@@ -88,8 +118,8 @@ export class NgxLoginComponent extends NbLoginComponent implements OnInit {
 					this.user.password = environment.DEMO_ADMIN_PASSWORD;
 					break;
 				case RolesEnum.EMPLOYEE:
-					this.user.email = environment.DEMO_EMPLOYEE_EMAIL;
-					this.user.password = environment.DEMO_EMPLOYEE_PASSWORD;
+					this.user.email = this.demoCredentials.employee.email;
+					this.user.password = this.demoCredentials.employee.password;
 					break;
 				default:
 					break;

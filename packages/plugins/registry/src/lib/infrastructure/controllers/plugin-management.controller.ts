@@ -42,7 +42,7 @@ import {
 } from '../../application';
 import { LazyAnyFileInterceptor, PluginOwnerGuard } from '../../core';
 import { Plugin } from '../../domain';
-import { CreatePluginDTO, FileDTO, IPlugin, IPluginSource, UpdatePluginDTO } from '../../shared';
+import { CreatePluginDTO, FileDTO, IPlugin, IPluginSource, PatchPluginDTO, UpdatePluginDTO } from '../../shared';
 import { GauzyStorageProvider, UploadedPluginStorage } from '../storage';
 
 @ApiTags('Plugin Management')
@@ -297,7 +297,7 @@ export class PluginManagementController {
 		required: true
 	})
 	@ApiBody({
-		type: UpdatePluginDTO,
+		type: PatchPluginDTO,
 		description: 'Partial plugin metadata to update'
 	})
 	@ApiResponse({
@@ -317,17 +317,17 @@ export class PluginManagementController {
 		status: HttpStatus.UNAUTHORIZED,
 		description: 'Unauthorized access.'
 	})
+	// Fields it does not know are left out rather than refused: a client may send back the plugin it read.
 	@UseValidationPipe({
 		whitelist: true,
-		transform: true,
-		forbidNonWhitelisted: true
+		transform: true
 	})
 	@Permissions(PermissionsEnum.PLUGIN_UPDATE)
 	@UseGuards(PluginOwnerGuard)
 	@Patch(':id')
 	public async partialUpdate(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body() input: Partial<UpdatePluginDTO>
+		@Body() input: PatchPluginDTO
 	): Promise<IPlugin> {
 		return this.commandBus.execute(new UpdatePluginCommand(id, input as UpdatePluginDTO));
 	}

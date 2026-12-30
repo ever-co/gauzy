@@ -1,7 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DeepPartial, DeleteResult, FindManyOptions, FindOptionsWhere, In } from 'typeorm';
 import { ID, IPagination } from '@gauzy/contracts';
-import { LegacyFindOneOptions, RequestContext, TenantAwareCrudService } from '@gauzy/core';
+import {
+	assertPlainReferencesNotForeign,
+	LegacyFindOneOptions,
+	RequestContext,
+	TenantAwareCrudService
+} from '@gauzy/core';
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertPostalCodePattern, matchesPostalCode } from '../postal-code.matcher';
 import { TypeOrmTaxRateRepository } from '../tax-rate/repository/type-orm-tax-rate.repository';
@@ -13,6 +18,7 @@ import {
 } from '../tax.types';
 import { TaxRegimeRate } from '../tax-regime-rate/tax-regime-rate.entity';
 import { TaxRegimeRateService } from '../tax-regime-rate/tax-regime-rate.service';
+import { TAX_ZONE_REFERENCES } from '../tax.references';
 import {
 	assertCountryCode,
 	assertOrganizationUnchanged,
@@ -94,12 +100,14 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 	 * @param entity The regime to create.
 	 * @returns The persisted regime.
 	 * @throws BadRequestException when the window is inverted or the postal pattern does not compile.
+	 * @throws ForbiddenException when the region belongs to another tenant.
 	 */
 	public async create(entity: TaxWriteInput<TaxRegime>): Promise<TaxRegime> {
 		this.assertWindow(entity.startsAt, entity.endsAt);
 		this.assertPostalCodePattern(entity.postalCodePattern);
 		assertPriority(entity.priority, 'a tax regime');
 		assertCountryCode(entity.countryCode, 'a tax regime');
+		await this.assertReferencesNotForeign(entity);
 
 		return await super.create({
 			...entity,
@@ -115,6 +123,7 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 	 * @returns The updated regime.
 	 * @throws NotFoundException when the regime does not exist in the caller's tenant.
 	 * @throws BadRequestException when a changed member is not usable.
+	 * @throws ForbiddenException when the region belongs to another tenant.
 	 */
 	public async update(id: ID, entity: TaxWriteInput<TaxRegime>): Promise<TaxRegime> {
 		const regime = await this.findOneByIdString(id);
@@ -130,9 +139,14 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 		);
 		assertPriority(entity.priority, 'a tax regime');
 		assertCountryCode(entity.countryCode, 'a tax regime');
+		await this.assertReferencesNotForeign(entity);
 
+		// A bound the caller clears with `null` is validated as cleared; only an absent one keeps the stored value.
 		if (entity.startsAt !== undefined || entity.endsAt !== undefined) {
-			this.assertWindow(entity.startsAt ?? regime.startsAt, entity.endsAt ?? regime.endsAt);
+			this.assertWindow(
+				entity.startsAt !== undefined ? entity.startsAt : regime.startsAt,
+				entity.endsAt !== undefined ? entity.endsAt : regime.endsAt
+			);
 		}
 		if (entity.postalCodePattern !== undefined) {
 			this.assertPostalCodePattern(entity.postalCodePattern);
@@ -141,6 +155,19 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 		await super.update(id, entity as DeepPartial<TaxRegime>);
 
 		return await this.findOneByIdString(id);
+	}
+
+	/**
+	 * @param written The regime as the caller stated it.
+	 * @throws ForbiddenException when its region belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(written: TaxWriteInput<TaxRegime>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmTaxRegimeRepository.manager,
+			written,
+			TAX_ZONE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**
@@ -170,9 +197,9 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 	 * @returns The membership rows of the regime.
 	 */
 	public async listRates(taxRegimeId: ID): Promise<TaxRegimeRate[]> {
-		await this.assertRegimeExists(taxRegimeId);
+		const { organizationId } = await this.assertRegimeExists(taxRegimeId);
 
-		return await this.taxRegimeRateService.listByRegime(taxRegimeId);
+		return await this.taxRegimeRateService.listByRegime(taxRegimeId, organizationId ?? undefined);
 	}
 
 	/**
@@ -190,10 +217,16 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 	 * the organization's.
 	 */
 	public async setRates(taxRegimeId: ID, taxRateIds: ID[]): Promise<TaxRegimeRate[]> {
-		await this.assertRegimeExists(taxRegimeId);
-		await this.assertRatesExist(taxRateIds ?? []);
+		// A tenant admin may write the regime of another organization than the one in the request; it selects rates of its
+		// own organization all the same.
+		const { organizationId } = await this.assertRegimeExists(taxRegimeId);
+		await this.assertRatesExist(taxRateIds ?? [], organizationId ?? undefined);
 
-		return await this.taxRegimeRateService.replaceForRegime(taxRegimeId, taxRateIds ?? []);
+		return await this.taxRegimeRateService.replaceForRegime(
+			taxRegimeId,
+			taxRateIds ?? [],
+			organizationId ?? undefined
+		);
 	}
 
 	/**
@@ -455,28 +488,35 @@ export class TaxRegimeService extends TenantAwareCrudService<TaxRegime> {
 
 	/**
 	 * @param taxRegimeId The regime a write names.
+	 * @returns The regime.
 	 * @throws NotFoundException when it is not one of the caller's tenant.
 	 */
-	private async assertRegimeExists(taxRegimeId: ID): Promise<void> {
+	private async assertRegimeExists(taxRegimeId: ID): Promise<TaxRegime> {
 		const regime = await this.findOneByIdString(taxRegimeId);
 		if (!regime) {
 			throw new NotFoundException(`The tax regime ${taxRegimeId} was not found.`);
 		}
+
+		return regime;
 	}
 
 	/**
 	 * @param taxRateIds The rates a membership write names.
-	 * @throws BadRequestException when one of them is not a rate of the caller's organization. A regime
+	 * @param organizationId The organization of the regime; the caller's when it is not stated.
+	 * @throws BadRequestException when one of them is not a rate of that organization. A regime
 	 * that selected a rate of another organization would keep that rate out of its own resolution and
 	 * silently attach it to a set it was never negotiated for.
 	 */
-	private async assertRatesExist(taxRateIds: ID[]): Promise<void> {
+	private async assertRatesExist(
+		taxRateIds: ID[],
+		organizationId: ID = RequestContext.currentOrganizationId()
+	): Promise<void> {
 		if (!taxRateIds.length) {
 			return;
 		}
 
 		const found = await this.typeOrmTaxRateRepository.find({
-			where: { id: In(taxRateIds), organizationId: RequestContext.currentOrganizationId() },
+			where: { id: In(taxRateIds), organizationId },
 			select: { id: true }
 		});
 		const known = new Set(found.map((rate) => rate.id));

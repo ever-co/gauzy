@@ -9,8 +9,7 @@ import {
 	Put,
 	Query,
 	UseGuards,
-	Post,
-	ValidationPipe
+	Post
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -21,8 +20,14 @@ import { CrudController, FindOptionsQueryDTO, BaseQueryDTO } from './../core/cru
 import { CandidateService } from './candidate.service';
 import { Candidate } from './candidate.entity';
 import { LanguageDecorator, Permissions } from './../shared/decorators';
+import { withoutNestedContactCrmFields } from './../shared/crm-fields';
 import { PermissionGuard, TenantPermissionGuard } from './../shared/guards';
-import { BulkBodyLoadTransformPipe, UUIDValidationPipe, UseValidationPipe } from './../shared/pipes';
+import {
+	BulkBodyLoadTransformPipe,
+	UUIDValidationPipe,
+	UseValidationPipe,
+	ReservedKeyValidationPipe
+} from './../shared/pipes';
 import {
 	CandidateCreateCommand,
 	CandidateBulkCreateCommand,
@@ -59,14 +64,18 @@ export class CandidateController extends CrudController<Candidate> {
 	})
 	@Post('/bulk')
 	async createBulk(
-		@Body(BulkBodyLoadTransformPipe, new ValidationPipe({ transform: true }))
+		@Body(BulkBodyLoadTransformPipe, new ReservedKeyValidationPipe({ transform: true }))
 		entity: CandidateBulkInputDTO,
 		@LanguageDecorator() themeLanguage: LanguagesEnum,
 		@I18nLang() languageCode: LanguagesEnum,
 		@Headers('origin') originUrl: string
 	): Promise<ICandidate[]> {
 		return await this.commandBus.execute(
-			new CandidateBulkCreateCommand(entity.list, themeLanguage || languageCode, originUrl)
+			new CandidateBulkCreateCommand(
+				withoutNestedContactCrmFields(entity.list),
+				themeLanguage || languageCode,
+				originUrl
+			)
 		);
 	}
 
@@ -181,7 +190,9 @@ export class CandidateController extends CrudController<Candidate> {
 		@I18nLang() languageCode: LanguagesEnum,
 		@Headers('origin') originUrl: string
 	): Promise<ICandidate> {
-		return await this.commandBus.execute(new CandidateCreateCommand(entity, languageCode, originUrl));
+		return await this.commandBus.execute(
+			new CandidateCreateCommand(withoutNestedContactCrmFields(entity), languageCode, originUrl)
+		);
 	}
 
 	/**

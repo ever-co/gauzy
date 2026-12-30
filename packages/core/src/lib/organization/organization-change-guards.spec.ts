@@ -30,6 +30,7 @@ import { Organization } from './organization.entity';
 import { OrganizationService } from './organization.service';
 import { MikroOrmOrganizationRepository } from './repository/mikro-orm-organization.repository';
 import { TypeOrmOrganizationRepository } from './repository/type-orm-organization.repository';
+import { TrackingSettingsChangeRecorder } from './tracking-settings-change';
 
 jest.mock('./organization-deletion', () => ({
 	...jest.requireActual('./organization-deletion'),
@@ -294,6 +295,7 @@ describe('OrganizationUpdateHandler — updates under the guards', () => {
 				findOneOrFailByIdString: jest.fn().mockResolvedValue({ success: true, record: contact })
 			},
 			moduleRef: { get: jest.fn() },
+			trackingSettingsRecorder: { record: jest.fn() },
 			logger: { error: jest.fn() },
 			changeGuards: bound
 		};
@@ -379,7 +381,8 @@ describe('ORGANIZATION_CHANGE_GUARDS through the injector', () => {
 			OrganizationUpdateHandler,
 			{ provide: OrganizationService, useValue: organizationService },
 			{ provide: ActivityLogService, useValue: { create: jest.fn() } },
-			{ provide: ContactService, useValue: { findOneOrFailByIdString: jest.fn() } }
+			{ provide: ContactService, useValue: { findOneOrFailByIdString: jest.fn() } },
+			{ provide: TrackingSettingsChangeRecorder, useValue: { record: jest.fn() } }
 		];
 		if (bound) {
 			providers.push({ provide: ORGANIZATION_CHANGE_GUARDS, useValue: bound });

@@ -6,6 +6,8 @@ import { isMySQL } from '@gauzy/config';
 import { IEmailHistory, IEmailTemplate, IUser, EmailStatusEnum, ID } from '@gauzy/contracts';
 import { EmailTemplate, TenantOrganizationBaseEntity, User } from '../core/entities/internal';
 import { ColumnIndex, MultiORMColumn, MultiORMEntity, MultiORMManyToOne } from './../core/decorators/entity';
+import { ExportRedacted } from '../export-import/export-redact.decorator';
+import { maskLinkCredentials } from './credential-link';
 import { MikroOrmEmailHistoryRepository } from './repository/mikro-orm-email-history.repository';
 
 @MultiORMEntity('email_sent', { mikroOrmRepository: () => MikroOrmEmailHistoryRepository })
@@ -25,6 +27,7 @@ export class EmailHistory extends TenantOrganizationBaseEntity implements IEmail
 	@ApiPropertyOptional({ type: () => String })
 	@IsOptional()
 	@IsString()
+	@ExportRedacted({ mask: (content) => maskLinkCredentials(String(content)) })
 	@MultiORMColumn({ nullable: true, ...(isMySQL() ? { type: 'text' } : {}) })
 	content: string;
 

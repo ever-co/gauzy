@@ -1,7 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { In, FindOptionsWhere } from 'typeorm';
-import { IPagination, IProductVariant } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { In, FindOptionsWhere, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { ID, IPagination, IProductVariant } from '@gauzy/contracts';
+import { RequestContext } from './../core/context';
+import { assertPlainReferencesNotForeign, TenantAwareCrudService } from './../core/crud';
+import { IPartialEntity } from './../core/crud/icrud.service';
+import { PRODUCT_VARIANT_REFERENCES } from './product-variant.references';
 import { ProductVariant } from './product-variant.entity';
 import { MikroOrmProductVariantRepository } from './repository/mikro-orm-product-variant.repository';
 import { TypeOrmProductVariantRepository } from './repository/type-orm-product-variant.repository';
@@ -13,6 +17,46 @@ export class ProductVariantService extends TenantAwareCrudService<ProductVariant
 		mikroOrmProductVariantRepository: MikroOrmProductVariantRepository
 	) {
 		super(typeOrmProductVariantRepository, mikroOrmProductVariantRepository);
+	}
+
+	/** @throws ForbiddenException when its tax class or a unit belongs to another tenant. */
+	public async create(entity: IPartialEntity<ProductVariant>): Promise<ProductVariant> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.create(entity);
+	}
+
+	/** @throws ForbiddenException when its tax class or a unit belongs to another tenant. */
+	public async save(entity: IPartialEntity<ProductVariant>): Promise<ProductVariant> {
+		await this.assertReferencesNotForeign(entity);
+		return await super.save(entity);
+	}
+
+	/** @throws ForbiddenException when its tax class or a unit belongs to another tenant. */
+	public async saveMany(entities: IPartialEntity<ProductVariant>[]): Promise<ProductVariant[]> {
+		await this.assertReferencesNotForeign(entities);
+		return await super.saveMany(entities);
+	}
+
+	/** @throws ForbiddenException when its tax class or a unit belongs to another tenant. */
+	public async update(
+		id: ID | FindOptionsWhere<ProductVariant>,
+		partialEntity: QueryDeepPartialEntity<ProductVariant>
+	): Promise<ProductVariant | UpdateResult> {
+		await this.assertReferencesNotForeign(partialEntity);
+		return await super.update(id, partialEntity);
+	}
+
+	/**
+	 * Holds the plain id columns of a variant to the caller's tenant: no relation declares them, so the check `create` and
+	 * `save` of the CRUD base make does not see them.
+	 */
+	private async assertReferencesNotForeign(written: object | object[]): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmRepository.manager,
+			written,
+			PRODUCT_VARIANT_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	/**

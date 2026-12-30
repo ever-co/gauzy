@@ -181,6 +181,7 @@ async function measure(): Promise<Measurement> {
 			} as any);
 			jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
 			jest.spyOn(RequestContext, 'hasPermission').mockReturnValue(true);
+			jest.spyOn(RequestContext, 'hasAnyPermission').mockReturnValue(true);
 
 			// The daily report groups through the command bus: the real group-by-date handler answers it
 			const groupByDate = new GetTimeLogGroupByDateHandler();

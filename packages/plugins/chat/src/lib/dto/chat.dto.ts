@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
 	ArrayMinSize,
@@ -7,6 +7,7 @@ import {
 	IsBoolean,
 	IsEnum,
 	IsInt,
+	IsISO8601,
 	IsOptional,
 	IsString,
 	IsUUID,
@@ -23,6 +24,7 @@ import {
 	CHAT_MESSAGE_MAX_LENGTH,
 	CHAT_REORDER_MAX_CATEGORIES,
 	CHAT_REORDER_MAX_CHANNELS,
+	ChatConversationKindEnum,
 	ChatNotifyLevelEnum,
 	ChatVisibilityEnum,
 	IChatCategoryChannelOrder,
@@ -46,6 +48,9 @@ import {
 	ID
 } from '@gauzy/contracts';
 import { CHAT_MAX_PAGE_SIZE } from '../chat.constants';
+
+/** A flag of a query string: `true` or `false`; anything else is left as it came, for `IsBoolean` to refuse. */
+const queryFlag = ({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value);
 
 export class ChatCategoryDTO implements IChatCategoryInput {
 	@ApiProperty({ type: () => String })
@@ -289,6 +294,56 @@ export class ChatSearchQueryDTO implements IChatSearchQuery {
 	@IsOptional()
 	@IsUUID()
 	conversationId?: ID;
+
+	@ApiPropertyOptional({ type: () => String, description: 'Only messages this employee wrote.' })
+	@IsOptional()
+	@IsUUID()
+	authorEmployeeId?: ID;
+
+	@ApiPropertyOptional({ enum: ChatConversationKindEnum, description: 'Only messages of my conversations of this kind.' })
+	@IsOptional()
+	@IsEnum(ChatConversationKindEnum)
+	conversationKind?: ChatConversationKindEnum;
+
+	@ApiPropertyOptional({ type: () => Boolean, description: 'true: only replies in a thread.' })
+	@IsOptional()
+	@Transform(queryFlag)
+	@IsBoolean()
+	inThread?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, description: 'true: only messages that carry a file.' })
+	@IsOptional()
+	@Transform(queryFlag)
+	@IsBoolean()
+	hasFile?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, description: 'true: only pinned messages.' })
+	@IsOptional()
+	@Transform(queryFlag)
+	@IsBoolean()
+	pinned?: boolean;
+
+	@ApiPropertyOptional({ type: () => Boolean, description: 'true: only messages that mention me, by name or through @channel or @here.' })
+	@IsOptional()
+	@Transform(queryFlag)
+	@IsBoolean()
+	mentionsMe?: boolean;
+
+	@ApiPropertyOptional({
+		type: () => String,
+		description: 'Only messages sent at or after this moment (ISO 8601; UTC unless an offset is given; a date alone counts from its first moment).'
+	})
+	@IsOptional()
+	@IsISO8601({ strict: true, strictSeparator: true })
+	from?: string;
+
+	@ApiPropertyOptional({
+		type: () => String,
+		description: 'Only messages sent at or before this moment (ISO 8601; UTC unless an offset is given; a date alone counts to its last moment).'
+	})
+	@IsOptional()
+	@IsISO8601({ strict: true, strictSeparator: true })
+	to?: string;
 
 	@ApiPropertyOptional({ type: () => Number, minimum: 1, maximum: CHAT_MAX_PAGE_SIZE })
 	@IsOptional()

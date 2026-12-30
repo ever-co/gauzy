@@ -10,9 +10,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { sessionManager } from '../session/session-manager';
 import { registerAdminConsoleTools } from './admin-console';
+import { registerHubstaffSyncTools } from './hubstaff-sync';
 import { registerPricingTools } from './pricing';
 import { registerPromotionTools } from './promotions';
 import { registerPurchasingTools } from './purchasing';
+import { registerStockTools } from './stock';
 import { registerSubscriptionTools } from './subscriptions';
 import { registerTaxTools } from './tax';
 import { EXISTING_TOOL_GROUPS, OPT_IN_TOOL_GROUPS, toolGroupAccess } from './tool-groups';
@@ -30,6 +32,7 @@ const PURCHASING = optInGroup('purchasing');
 const TAX = optInGroup('tax');
 const PRICING = optInGroup('pricing');
 const PROMOTIONS = optInGroup('promotions');
+const STOCK = optInGroup('stock');
 const NOTHING = { read: false, write: false };
 const READS = { read: true, write: false };
 const EVERYTHING = { read: true, write: true };
@@ -274,6 +277,65 @@ describe('the grant of the pricing and promotions groups', () => {
 	});
 });
 
+describe('the grant of the stock group', () => {
+	const saved = { ...process.env };
+
+	beforeAll(() => {
+		// Declares the metadata of the stock tools, which says their group and that each only reads.
+		registerStockTools(new McpServer({ name: 'grants-spec', version: '0.0.0' }, { capabilities: { tools: {} } }));
+	});
+
+	beforeEach(() => {
+		delete process.env['GAUZY_MCP_TOOLS_SCOPES'];
+	});
+
+	afterEach(() => {
+		process.env = { ...saved };
+	});
+
+	it('gives a bearer token the stock scope it names, and nothing to one that names only other groups', () => {
+		expect(tokenToolGroupGrant(['stock:read'])(STOCK)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.read', 'stock:read'])(STOCK)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.write', 'purchasing:write'])(STOCK)).toEqual(NOTHING);
+		expect(tokenToolGroupGrant(['stock:read'])(PURCHASING)).toEqual(NOTHING);
+		expect(tokenToolGroupGrant([])(STOCK)).toEqual(NOTHING);
+	});
+
+	it.each([
+		[undefined, EVERYTHING],
+		['stock:read', READS],
+		['chat:read', NOTHING],
+		['tasks:write', NOTHING]
+	])('gives a caller without a token under the list %s only the stock scopes it names', (scopes, access) => {
+		if (scopes !== undefined) {
+			process.env['GAUZY_MCP_TOOLS_SCOPES'] = scopes;
+		}
+
+		expect(sessionToolGroupGrant()(STOCK)).toEqual(access);
+	});
+
+	it('lists and calls the stock tools under their scope only, refusing them as not found otherwise', () => {
+		const stockOnly = tokenToolGroupGrant(['stock:read']);
+		const purchasingOnly = tokenToolGroupGrant(['purchasing:read']);
+		const tools = [
+			{ name: 'find_item_locations' },
+			{ name: 'list_stock_transfers' },
+			{ name: 'purchasing_order_status' },
+			{ name: 'create_task' }
+		];
+
+		expect(filterGrantedTools(tools, stockOnly).map((tool) => tool.name)).toEqual([
+			'find_item_locations',
+			'list_stock_transfers',
+			'create_task'
+		]);
+		expect(() => refuseToolNotGranted('find_item_locations', purchasingOnly)).toThrow(
+			"Tool 'find_item_locations' not found"
+		);
+		expect(() => refuseToolNotGranted('find_item_locations', stockOnly)).not.toThrow();
+	});
+});
+
 describe('the grant of the subscriptions group', () => {
 	const SUBSCRIPTIONS = optInGroup('subscriptions');
 	const saved = { ...process.env };
@@ -318,6 +380,7 @@ describe('the grant of the subscriptions group', () => {
 			{ name: 'subscriptions_get' },
 			{ name: 'subscription_plans_list' },
 			{ name: 'subscriptions_create' },
+			{ name: 'subscriptions_billing_run' },
 			{ name: 'create_task' }
 		];
 
@@ -329,6 +392,9 @@ describe('the grant of the subscriptions group', () => {
 		expect(() => refuseToolNotGranted('subscriptions_create', reads)).toThrow(
 			"Tool 'subscriptions_create' not found"
 		);
+		expect(() => refuseToolNotGranted('subscriptions_billing_run', reads)).toThrow(
+			"Tool 'subscriptions_billing_run' not found"
+		);
 		expect(() => refuseToolNotGranted('subscriptions_get', reads)).not.toThrow();
 	});
 
@@ -336,6 +402,7 @@ describe('the grant of the subscriptions group', () => {
 		const writes = tokenToolGroupGrant(['subscriptions:write']);
 
 		expect(grantsTool('subscriptions_create', writes)).toBe(true);
+		expect(grantsTool('subscriptions_billing_run', writes)).toBe(true);
 	});
 
 	it('gives a bearer token that names no group scope the subscription reads, never its writes', () => {
@@ -345,12 +412,16 @@ describe('the grant of the subscriptions group', () => {
 		expect(grantsTool('subscriptions_get', tokenToolGroupGrant(['mcp.write']))).toBe(true);
 		expect(grantsTool('subscriptions_create', tokenToolGroupGrant(['mcp.write']))).toBe(false);
 		expect(grantsTool('subscriptions_create', tokenToolGroupGrant(['mcp.admin']))).toBe(false);
+		expect(grantsTool('subscriptions_billing_run', tokenToolGroupGrant(['mcp.write']))).toBe(false);
 		expect(() => refuseToolNotGranted('subscriptions_create', tokenToolGroupGrant(['mcp.admin']))).toThrow(
 			"Tool 'subscriptions_create' not found"
 		);
+		expect(() => refuseToolNotGranted('subscriptions_billing_run', tokenToolGroupGrant(['mcp.admin']))).toThrow(
+			"Tool 'subscriptions_billing_run' not found"
+		);
 	});
 
-	it.each(['tax', 'purchasing', 'timesheets', 'pricing', 'promotions'])(
+	it.each(['tax', 'purchasing', 'timesheets', 'payroll', 'pricing', 'promotions', 'stock'])(
 		'leaves the general scopes of the %s group as they were',
 		(key) => {
 			const group = optInGroup(key);
@@ -451,5 +522,34 @@ describe('the grant of the admin console group', () => {
 
 		expect(tokenToolGroupGrant(['mcp.admin'])(subscriptions)).toEqual(READS);
 		expect(tokenToolGroupGrant(['admin-console:write'])(subscriptions)).toEqual(NOTHING);
+	});
+});
+
+describe('the grant of the Hubstaff sync group', () => {
+	const HUBSTAFF_SYNC = optInGroup('hubstaff-sync');
+
+	beforeAll(() => {
+		// Declares the metadata of the Hubstaff sync tools, which says their group and whether each writes.
+		registerHubstaffSyncTools(
+			new McpServer({ name: 'grants-spec', version: '0.0.0' }, { capabilities: { tools: {} } })
+		);
+	});
+
+	it('gives a bearer token that names no group scope the run reads, never the start of a run', () => {
+		expect(tokenToolGroupGrant(['mcp.read'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.write'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['mcp.read', 'mcp.write', 'mcp.admin'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(grantsTool('hubstaff_sync_list_runs', tokenToolGroupGrant(['mcp.write']))).toBe(true);
+		expect(grantsTool('hubstaff_sync_start', tokenToolGroupGrant(['mcp.write']))).toBe(false);
+		expect(() => refuseToolNotGranted('hubstaff_sync_start', tokenToolGroupGrant(['mcp.admin']))).toThrow(
+			"Tool 'hubstaff_sync_start' not found"
+		);
+	});
+
+	it('gives a bearer token the Hubstaff sync scopes it names, and none to one that names only other groups', () => {
+		expect(tokenToolGroupGrant(['hubstaff-sync:read'])(HUBSTAFF_SYNC)).toEqual(READS);
+		expect(tokenToolGroupGrant(['hubstaff-sync:write'])(HUBSTAFF_SYNC)).toEqual(EVERYTHING);
+		expect(grantsTool('hubstaff_sync_start', tokenToolGroupGrant(['hubstaff-sync:write']))).toBe(true);
+		expect(tokenToolGroupGrant(['mcp.admin', 'admin-console:write'])(HUBSTAFF_SYNC)).toEqual(NOTHING);
 	});
 });

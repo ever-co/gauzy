@@ -6,9 +6,11 @@ import { RequestContext } from '../context';
 import { normalizeRelationsToPaths } from '../utils';
 import { ORGANIZATION_SENSITIVE_RELATIONS } from './organization-sensitive-relations.config';
 import {
+	REACHED_ROW_SENSITIVE_RELATIONS,
 	TRACKED_DATA_SENSITIVE_RELATION_NAMES,
 	TRACKED_DATA_SENSITIVE_RELATIONS
 } from './tracked-data-sensitive-relations.config';
+import { assertRelationsStayInTenant } from './unowned-row-relations.helper';
 
 /**
  * Key a {@link SensitiveRelationConfig} node uses to declare the permission required to load the
@@ -180,6 +182,27 @@ function configForEntity(
 }
 
 /**
+ * The table that applies on an entity the walk ARRIVED at through a relation, as opposed to the one the read starts
+ * from. It adds {@link REACHED_ROW_SENSITIVE_RELATIONS} to what {@link configForEntity} answers, and a permission that
+ * one already asks for stays in force.
+ *
+ * @param metadata - Entity metadata of the hop the walk has reached.
+ * @param inherited - The config the parent node declared for this hop, if any.
+ * @returns The config to apply for the next segment, if any.
+ */
+function configForReachedEntity(
+	metadata: EntityMetadata | undefined,
+	inherited?: SensitiveRelationConfig
+): SensitiveRelationConfig | undefined {
+	const declared = configForEntity(metadata, inherited);
+	const reached = metadata ? REACHED_ROW_SENSITIVE_RELATIONS[metadata.name] : undefined;
+	if (!reached) {
+		return declared;
+	}
+	return { ...reached, ...declared };
+}
+
+/**
  * Enforces {@link ORGANIZATION_SENSITIVE_RELATIONS} at the data-access boundary, for EVERY entity.
  *
  * `SensitiveRelationsInterceptor` is the declarative, per-controller layer of this protection, but it
@@ -210,7 +233,8 @@ function configForEntity(
  *
  * @param metadata - Entity metadata of the repository the read is issued against.
  * @param relations - The requested `relations` option, in ANY representation.
- * @throws ForbiddenException when a requested relation requires a permission the caller lacks.
+ * @throws ForbiddenException when a requested relation requires a permission the caller lacks, or leads from a row
+ * no tenant owns to the rows of other tenants (see `assertRelationsStayInTenant`).
  */
 export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undefined, relations: unknown): void {
 	// No metadata means we cannot tell which entity a relation is loaded from; there is nothing to
@@ -223,6 +247,9 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 	if (!RequestContext.currentRequestContext()) {
 		return;
 	}
+
+	// Not a matter of permission, so it comes before the pre-filter and the table below
+	assertRelationsStayInTenant(metadata, relations);
 
 	const paths = normalizeRelationsToPaths(relations);
 	if (paths.length === 0) {
@@ -258,6 +285,7 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 	for (const path of paths) {
 		let entityMetadata: EntityMetadata | undefined = metadata;
 		let config: SensitiveRelationConfig | undefined = configForEntity(entityMetadata);
+		let embeddedPrefix = '';
 
 		for (const segment of path.split('.')) {
 			if (config) {
@@ -274,13 +302,23 @@ export function assertSensitiveRelationsAllowed(metadata: EntityMetadata | undef
 				break;
 			}
 
+			// A relation of an embedded object is known by its whole property path (`customFields.repository`), so the
+			// walk stays on the entity until it has read the relation's own name.
+			const propertyPath: string = embeddedPrefix + segment;
+			const isEmbedded = !!entityMetadata.findEmbeddedWithPropertyPath?.(propertyPath);
+			if (isEmbedded) {
+				embeddedPrefix = `${propertyPath}.`;
+				continue;
+			}
+			embeddedPrefix = '';
+
 			// Advance one hop over the entity graph.
-			const relation = entityMetadata.findRelationWithPropertyPath(segment);
+			const relation = entityMetadata.findRelationWithPropertyPath(propertyPath);
 			entityMetadata = relation ? relation.inverseEntityMetadata : undefined;
 
 			// Landing on an entity that owns tracked data arms that table for the hops below, so
 			// `members.employee.timeSlots` is gated exactly like `employee.timeSlots`.
-			config = configForEntity(entityMetadata, config);
+			config = configForReachedEntity(entityMetadata, config);
 		}
 	}
 }

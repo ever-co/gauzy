@@ -1,6 +1,7 @@
 import { ConfigService, environment } from '@gauzy/config';
 import { LanguagesEnum } from '@gauzy/contracts';
 import { isSchedulerQueueRootEnabled, SchedulerModule } from '@gauzy/scheduler';
+import { buildRedisUrl, resolveRedisCredentials } from '@gauzy/utils';
 import { createKeyvNonBlocking } from '@keyv/redis';
 import { CacheModule as NestCacheModule } from '@nestjs/cache-manager';
 import { Module, OnModuleInit } from '@nestjs/common';
@@ -162,6 +163,7 @@ import { IdempotencyMaintenanceModule } from '../idempotency/idempotency-mainten
 import { IdempotencyInterceptor } from '../idempotency/idempotency.interceptor';
 import { GraphqlOrganizationMembershipInterceptor } from '../graphql/graphql-organization-membership.interceptor';
 import { ReadableCommentsInterceptor } from '../comment/readable-comments.interceptor';
+import { EmployeeMoneyInterceptor } from '../employee/employee-money.interceptor';
 import { EventOutboxModule } from '../event-outbox/event-outbox.module';
 import { EventOutboxMaintenanceModule } from '../event-outbox/event-outbox-maintenance.module';
 import {
@@ -312,11 +314,10 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 						isGlobal: true,
 						useFactory: async () => {
 							// Build Redis URL from environment variables
-							const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_USER, REDIS_PASSWORD, REDIS_TLS } =
-								process.env;
+							const url = buildRedisUrl(process.env);
 
 							// Validate Redis configuration
-							if (!REDIS_URL && (!REDIS_HOST || !REDIS_PORT)) {
+							if (!url) {
 								console.warn(
 									'Redis is enabled but neither REDIS_URL nor REDIS_HOST/REDIS_PORT are configured. Falling back to in-memory cache.'
 								);
@@ -324,21 +325,13 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 								return {};
 							}
 
-							// Construct Redis URL
-							const url =
-								REDIS_URL ||
-								(() => {
-									const redisProtocol = REDIS_TLS === 'true' ? 'rediss' : 'redis';
-									const auth = REDIS_USER && REDIS_PASSWORD ? `${REDIS_USER}:${REDIS_PASSWORD}@` : '';
-									return `${redisProtocol}://${auth}${REDIS_HOST}:${REDIS_PORT}`;
-								})();
-
 							try {
+								const { REDIS_HOST, REDIS_PORT } = process.env;
+
 								// Parse Redis URL
 								const parsedUrl = new URL(url);
 								const isTls = parsedUrl.protocol === 'rediss:';
-								const username = parsedUrl.username || REDIS_USER;
-								const password = parsedUrl.password || REDIS_PASSWORD || undefined;
+								const { username, password } = resolveRedisCredentials(parsedUrl, process.env);
 								const host = parsedUrl.hostname || REDIS_HOST;
 								const port = parseInt(parsedUrl.port || REDIS_PORT || '6379', 10);
 
@@ -802,10 +795,17 @@ if (environment.EVER_TEAMS_CLIENT_IP_SECRET?.trim() && !clientIpSecretOf(environ
 		},
 		// The comments an employee or a team is assigned (`assignedComments`) are answered by the rules of the comment
 		// API's own reads, through whichever route loads them. Inert on every request that does not name them.
-		// Registered last, so it filters the answer before the interceptors above record or serialize it.
+		// Registered after them, so it filters the answer before the interceptors above record or serialize it.
 		{
 			provide: APP_INTERCEPTOR,
 			useClass: ReadableCommentsInterceptor
+		},
+		// The money fields of every employee but the caller's own (billing rates, income, expense and bonus averages)
+		// are left out of any route's answer for a caller who does not see every employee's money, whatever record
+		// they are reached through. Registered last, so it reads the answer while each entity still has its class.
+		{
+			provide: APP_INTERCEPTOR,
+			useClass: EmployeeMoneyInterceptor
 		}
 	]
 })

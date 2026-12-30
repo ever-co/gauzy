@@ -53,13 +53,13 @@ jobs:
           build-args: |
             NODE_ENV=production
             VERDACCIO_REGISTRY=${{ vars.VERDACCIO_REGISTRY }}
-            NX_CLOUD_ACCESS_TOKEN=${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
             NX_BRANCH=${{ github.ref_name }}
-          # VERDACCIO_TOKEN is a BuildKit build SECRET, never a build-arg: build-args are recorded
-          # in the image config blob and these ghcr packages are public, so a build-arg is readable
-          # via `docker history`. See the header on .deploy/mcp*/Dockerfile.
+          # VERDACCIO_TOKEN / NX_CLOUD_ACCESS_TOKEN are BuildKit build SECRETS, never build-args:
+          # build-args are recorded in the image config blob and these ghcr packages are public, so a
+          # build-arg is readable via `docker history`. See the header on .deploy/mcp*/Dockerfile.
           secrets: |
             VERDACCIO_TOKEN=${{ secrets.VERDACCIO_TOKEN }}
+            NX_CLOUD_ACCESS_TOKEN=${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
 
       - name: Docker images list
         run: |

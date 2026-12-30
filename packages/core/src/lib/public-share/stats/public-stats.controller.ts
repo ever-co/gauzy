@@ -16,8 +16,8 @@ import { PublicStats } from './public-stats.types';
  * publish its figures answers 404), rate-limited by the global throttler like every public route plus a
  * per-address budget of its own, and answered from a one-hour cache (see `PublicStatsService`). Unlike
  * `/stats/global` it carries no amounts and no figure of who was active when: counts of rows, and hours,
- * only. `activities` and `timeSlots` are such counts (how many activity records and time slots exist), never
- * what any of them holds.
+ * only. `activities`, `timeSlots`, `timeLogs`, `timesheets` and `tasks` are such counts (how many of each
+ * exist), never what any of them holds.
  */
 @Public()
 @UseGuards(StatsGuard)
@@ -39,7 +39,7 @@ export class PublicStatsController {
 	 */
 	@ApiOperation({
 		summary:
-			'Aggregate counts of this installation: tenants, users, employees, teams, projects, screenshots, activity records, time slots and tracked hours. No per-tenant data.'
+			'Aggregate counts of this installation: tenants, organizations, users, employees, teams, projects, tasks, screenshots, activity records, time slots, time logs, timesheets and tracked hours. No per-tenant data.'
 	})
 	@ApiResponse({ status: HttpStatus.OK, description: 'The counts.' })
 	@ApiResponse({

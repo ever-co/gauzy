@@ -218,20 +218,22 @@ describe('OrganizationEmploymentTypeController', () => {
 });
 
 describe('OrganizationVendorController', () => {
-	// `create` is deliberately left without a permission gate: the shared `ga-vendor-select` creates
-	// a vendor inline from the Expenses dialog (`[addTag]="true"`), which EMPLOYEE
-	// (EMPLOYEE_EXPENSES_EDIT) and DATA_ENTRY (ORG_EXPENSES_EDIT) users reach without holding
-	// ALL_ORG_EDIT. Gating it would break that flow; renaming and deleting an existing vendor stays
-	// behind ALL_ORG_EDIT, which is what the vendors page itself gates on.
 	it('gates every mutating route except the inline-create route the Expenses dialog uses', () => {
 		expectFullyGated(OrganizationVendorController, [PermissionsEnum.ALL_ORG_EDIT], ['create']);
 	});
 
-	it('documents that create stays reachable for expense editors', () => {
+	// The shared `ga-vendor-select` creates a vendor inline from the Expenses dialog (`[addTag]="true"`), which EMPLOYEE
+	// (EMPLOYEE_EXPENSES_EDIT) and DATA_ENTRY (ORG_EXPENSES_EDIT) users reach without holding ALL_ORG_EDIT. The route
+	// asks for any one of the three, so it stays open to them and closes for read-only members.
+	it('keeps create reachable for expense editors, and for them only besides organization editors', () => {
 		const route = mutatingRoutes(OrganizationVendorController).find((candidate) => candidate.name === 'create');
 
-		expect(route?.declaredOn).toBe(CrudController);
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, route?.handler)).toBeUndefined();
+		expect(guardsOf(route)).toContain(PermissionGuard);
+		expect(permissionsOf(OrganizationVendorController, route)).toEqual([
+			PermissionsEnum.ALL_ORG_EDIT,
+			PermissionsEnum.ORG_EXPENSES_EDIT,
+			PermissionsEnum.EMPLOYEE_EXPENSES_EDIT
+		]);
 	});
 });
 
@@ -255,10 +257,13 @@ describe('OrganizationPermissionGuard placement', () => {
 		// the single route's guard and grant, and asks the same guard about every item again.
 		// `splitTimeLog` is `POST /timesheet/time-log/:id/split`: an edit of the log, under the update's grant (CORE-26).
 		// `updateTimeLogTags` is `PUT /timesheet/time-log/:id/tags`: an edit of the log, under the update's grant.
+		// `refileToTaskProject` is `POST /timesheet/time-log/refile-to-task-project`: edits of many logs' project, under
+		// the update's grant; its body names the organization the policy is read in.
 		expect(organizationGuardedRoutes(TimeLogController)).toEqual({
 			addManualTime: [PermissionsEnum.ALLOW_MANUAL_TIME],
 			bulk: [PermissionsEnum.ALLOW_MANUAL_TIME],
 			updateManualTime: [PermissionsEnum.ALLOW_MODIFY_TIME],
+			refileToTaskProject: [PermissionsEnum.ALLOW_MODIFY_TIME],
 			splitTimeLog: [PermissionsEnum.ALLOW_MODIFY_TIME],
 			updateTimeLogTags: [PermissionsEnum.ALLOW_MODIFY_TIME],
 			deleteTimeLog: [PermissionsEnum.ALLOW_DELETE_TIME]
@@ -466,9 +471,6 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// (organization-project-rate.service.ts assertMayManageRates, updateMemberRate)
 	'OrganizationProjectController.updateMemberRate',
 	'OrganizationProjectController.updateRate',
-	// OrganizationVendorController: the shared ga-vendor-select creates a vendor inline from the Expenses dialog, which expense editors
-	// reach without ALL_ORG_EDIT; renaming and deleting a vendor stay behind ALL_ORG_EDIT
-	'OrganizationVendorController.create',
 	// PluginActivationController (registry plugin): own installation: activating and deactivating find the installation
 	// by its id, its plugin and installedById = the employee of the caller, and refuse any other
 	// (activate-plugin-command.handler.ts, deactivate-plugin-command.handler.ts)
@@ -511,6 +513,13 @@ const DELIBERATELY_OPEN: ReadonlyArray<string> = Object.freeze([
 	// TenantController: onboarding: a user without a tenant creates their own and becomes its SUPER_ADMIN
 	// (tenant.service.ts onboardTenant)
 	'TenantController.create',
+	// TermsAcceptanceController: own acceptance: the Terms bind everyone with an account, so every role must be able to
+	// accept them, and to have the day recorded on which they first saw the notice (PROFILE_EDIT is not VIEWER's,
+	// CANDIDATE's or INTERVIEWER's). The bodies name
+	// documents, never a person: the user and the tenant are the credential's, and a third-party application's token is
+	// refused, as PROFILE_EDIT refused it (terms-acceptance.service.ts personInSession)
+	'TermsAcceptanceController.accept',
+	'TermsAcceptanceController.markSeen',
 	// TwoFactorController: the caller's own two-factor authentication: each route reads RequestContext.currentUser() /
 	// currentUserId(), nothing in the body names a user, and a first-party session is required (assertFirstPartyRequest);
 	// turning it off and new recovery codes also need a current code (two-factor.controller.ts). Resetting another

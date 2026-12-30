@@ -121,16 +121,20 @@ export function resolveQuickActionShortcuts(
  * that action falls back to its default whenever the default is free. Pure: returns a new object.
  *
  * @param overrides The user's own choices (action id → shortcut, `''` = removed on purpose).
+ * @param definitions The built-in actions the page offers. A choice made for any other action is kept even when it
+ * clashes: that action takes no key now, and its choice counts again once the page offers it.
  */
 export function withQuickActionShortcut(
 	overrides: Readonly<Record<string, string>>,
 	id: string,
-	shortcut: string
+	shortcut: string,
+	definitions: ReadonlyArray<IQuickActionDefinition> = QUICK_ACTION_DEFINITIONS
 ): Record<string, string> {
 	const chosen = normalizeShortcut(shortcut);
+	const offered = new Set(definitions.map((definition) => definition.id));
 	const next: Record<string, string> = {};
 	for (const [other, value] of Object.entries(overrides)) {
-		if (other !== id && !(chosen && shortcutsConflict(chosen, value))) {
+		if (other !== id && !(chosen && offered.has(other) && shortcutsConflict(chosen, value))) {
 			next[other] = value;
 		}
 	}
@@ -147,6 +151,7 @@ const MENU_INDEPENDENT_QUICK_ACTIONS: ReadonlyArray<string> = [START_TIMER_QUICK
  * without a menu entry.
  *
  * @param items The quick-actions menu as the header built it (`NbMenuItem`s, `data.action` = id).
+ * @param definitions The built-in actions the page offers; without the timer actions, their shortcuts do nothing.
  */
 export function getAvailableQuickActionIds(
 	items: ReadonlyArray<{ data?: { action?: unknown } } | null | undefined> | null | undefined,

@@ -33,6 +33,9 @@ jest.mock('../core/crud/tenant-aware-crud.service', () => {
 		async softDelete(id: any): Promise<any> {
 			return this.typeOrmRepository.update(id, { deletedAt: new Date() });
 		}
+
+		/** Read from the entity metadata, which the double has none of: `channel-region.service.tenant.spec.ts` runs it. */
+		async assertNestedGraphNotForeign(): Promise<void> {}
 	}
 
 	return { TenantAwareCrudService };

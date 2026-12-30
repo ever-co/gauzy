@@ -13,6 +13,7 @@ import {
 	UseInterceptors
 } from '@nestjs/common';
 import { ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { randomUUID } from 'crypto';
 import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -36,6 +37,7 @@ import {
 	toSafeStorageExtension
 } from '@gauzy/core';
 import { AiChatService, MAX_AUDIO_BYTES } from './ai-chat.service';
+import { AI_CHAT_ATTACHMENT_LIMIT, AI_CHAT_TRANSCRIBE_LIMIT, AI_CHAT_TURN_LIMIT } from './ai-usage-limits';
 import {
 	AiChatAttachmentService,
 	IAiChatAttachmentResult,
@@ -110,6 +112,7 @@ export class AiChatController {
 	@ApiResponse({ status: 200, description: 'UI message stream (text/event-stream).' })
 	@ApiResponse({ status: 400, description: 'Invalid messages payload.' })
 	@ApiResponse({ status: 503, description: 'AI chat is not configured (no provider credentials).' })
+	@Throttle(AI_CHAT_TURN_LIMIT)
 	@Post('/')
 	async chat(
 		@Body() body: IAiChatRequestBody,
@@ -168,6 +171,7 @@ export class AiChatController {
 			'No provider available to transcribe, or every attempt failed. Body: `{ message, code, settingsPath }` where `code` is an `AiSpeechErrorCode`.'
 	})
 	@Permissions(PermissionsEnum.AI_CHAT_ACCESS)
+	@Throttle(AI_CHAT_TRANSCRIBE_LIMIT)
 	@Post('/transcribe')
 	@UseInterceptors(
 		LazyFileInterceptor('file', {
@@ -222,6 +226,7 @@ export class AiChatController {
 	// multer's LIMIT_FILE_SIZE surfaces as PayloadTooLargeException via transformException.
 	@ApiResponse({ status: 413, description: 'Attachment exceeds the 25 MB limit.' })
 	@Permissions(PermissionsEnum.AI_CHAT_ACCESS)
+	@Throttle(AI_CHAT_ATTACHMENT_LIMIT)
 	@Post('/attachments')
 	@UseInterceptors(
 		LazyFileInterceptor('file', {

@@ -93,8 +93,8 @@ const ACCOUNTANTS: string[] = [...ADMINISTRATORS, RolesEnum.DATA_ENTRY];
 /**
  * The permission catalogue the tax plugin contributes.
  *
- * `defaultFor` reaches only a tenant the seed creates: an existing tenant gets these values with the grant step of
- * the first route that reads them. Overriding a computed tax, filing a period, adjusting a recorded withholding and
+ * `defaultFor` reaches only a tenant the seed creates: a tenant that exists when this package's migrations run gets
+ * these values from their grant step. Overriding a computed tax, filing a period, adjusting a recorded withholding and
  * remitting are keys of their own, so they can be given to a second person, and they sit with the settings and the
  * account map under `ADMINISTRATION`.
  */

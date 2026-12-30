@@ -1,4 +1,4 @@
-import { EntityManager, FindOptionsWhere, In } from 'typeorm';
+import { EntityManager, FindOperator, FindOptionsWhere, In } from 'typeorm';
 import { CurrenciesEnum, ID, IEmployeeUpdateInput, PermissionsEnum } from '@gauzy/contracts';
 import { RequestContext } from '../core/context';
 import { EMPLOYEE_PAY_RATE_KEYS } from '../core/interceptors/employee-pay-rate-scrub';
@@ -122,22 +122,96 @@ interface EmployeeQueryOptions {
 	order?: unknown;
 }
 
-/** The criteria without any pay rate key at their own level, each branch of an either-or included. */
-export function withoutPayRateKeys(criteria: unknown): unknown {
-	const isObject = typeof criteria === 'object' && criteria !== null;
+/** Whether a criteria value is a condition or a group of them to walk, rather than a value to compare with. */
+function isCriteriaNode(value: unknown): value is object {
+	const isObject = typeof value === 'object' && value !== null;
 	if (!isObject) {
-		return criteria;
+		return false;
 	}
-	if (Array.isArray(criteria)) {
-		// A `select` may be a list of property names (`?select[]=payRateValue`)
-		const isPayRateKey = (item: unknown) => typeof item === 'string' && EMPLOYEE_PAY_RATE_KEYS.includes(item);
-		return criteria.filter((item) => !isPayRateKey(item)).map((item) => withoutPayRateKeys(item));
+	const isValue = value instanceof Date || value instanceof FindOperator || Buffer.isBuffer(value);
+	return !isValue;
+}
+
+/** Whether a criteria key names one of the keys, by itself or as the last step of a path (`employee.billRateValue`). */
+function isListedKey(key: unknown, keys: ReadonlyArray<string>): boolean {
+	if (typeof key !== 'string') {
+		return false;
 	}
-	const kept = { ...(criteria as Record<string, unknown>) };
-	for (const key of EMPLOYEE_PAY_RATE_KEYS) {
-		delete kept[key];
+	return keys.some((listed) => key === listed || key.endsWith(`.${listed}`));
+}
+
+/** Whether a condition, or a group of them, had content before the keys were taken out and has none after. */
+function isEmptied(before: unknown, after: unknown): boolean {
+	if (!isCriteriaNode(before) || !isCriteriaNode(after)) {
+		return false;
+	}
+	return Object.keys(before).length > 0 && Object.keys(after).length === 0;
+}
+
+/**
+ * One criteria node without the given keys, its groups walked. `walked` holds the answer for each node already
+ * reached, so a node reached twice is answered the same, and a cycle ends.
+ */
+function walkCriteria(node: unknown, keys: ReadonlyArray<string>, walked: Map<object, unknown>): unknown {
+	if (!isCriteriaNode(node)) {
+		return node;
+	}
+	if (walked.has(node)) {
+		return walked.get(node);
+	}
+	if (Array.isArray(node)) {
+		// Each branch of an either-or (`where[0]…`, `$or`, `$and`)
+		const branches: unknown[] = [];
+		walked.set(node, branches);
+		for (const item of node) {
+			const branch = walkCriteria(item, keys, walked);
+			// A branch left with no condition matches every row: an `or` would return them all, a `not` or a `$nor` none
+			if (!isEmptied(item, branch)) {
+				branches.push(branch);
+			}
+		}
+		return branches;
+	}
+	const kept: Record<string, unknown> = { ...(node as Record<string, unknown>) };
+	walked.set(node, kept);
+	for (const key of Object.keys(kept)) {
+		if (isListedKey(key, keys)) {
+			delete kept[key];
+			continue;
+		}
+		const value = kept[key];
+		const answer = walkCriteria(value, keys, walked);
+		// A group left with no condition (`$not`, `$or`, a relation) is dropped rather than kept empty
+		if (isEmptied(value, answer)) {
+			delete kept[key];
+		} else {
+			kept[key] = answer;
+		}
 	}
 	return kept;
+}
+
+/**
+ * The criteria without any of the given keys, at any depth: in each branch of an either-or (a list of conditions,
+ * `$or`, `$and`), under a negation (`$not`), under a relation, and as the last step of a property path. A `select`
+ * may be a list of property names (`?select[]=payRateValue`), whose listed names are left out too.
+ */
+export function withoutCriteriaKeys(criteria: unknown, keys: ReadonlyArray<string>): unknown {
+	if (!Array.isArray(criteria)) {
+		return walkCriteria(criteria, keys, new Map());
+	}
+	const alternatives = criteria.filter((item) => !isListedKey(item, keys));
+	const answer = walkCriteria(alternatives, keys, new Map());
+	if (isEmptied(alternatives, answer)) {
+		// The read adds the caller's tenant to each alternative, so the list never goes out with none
+		return alternatives.map(() => ({}));
+	}
+	return answer;
+}
+
+/** The criteria without any pay rate key, at any depth (see {@link withoutCriteriaKeys}). */
+export function withoutPayRateKeys(criteria: unknown): unknown {
+	return withoutCriteriaKeys(criteria, EMPLOYEE_PAY_RATE_KEYS);
 }
 
 /**

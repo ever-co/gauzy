@@ -22,6 +22,7 @@ import {
 	ITenantFixture
 } from '../core/testing/tenant-isolation/tenant-isolation.fixtures';
 import { ManagedEmployeeService } from '../employee/managed-employee.service';
+import { EntitySubscriptionService } from '../entity-subscription/entity-subscription.service';
 import { BaseEntityEventTypeEnum } from '../event-bus/base-entity-event';
 import { TaskEvent } from '../event-bus/events/task.event';
 import { TaskService } from './task.service';
@@ -56,7 +57,7 @@ describe('TaskService.addMember / removeMember — one member of one task, nothi
 	let employees: InMemoryTenantRepository<Row>;
 	let linkWrites: ILinkWrite[];
 	let onLinkWrite: () => void;
-	let entitySubscriptionService: { delete: jest.Mock };
+	let entitySubscriptionService: { deleteForEmployee: jest.Mock };
 	let eventBus: { publish: jest.Mock };
 	let activityLogService: { logActivity: jest.Mock };
 	let domainEventBus: { publish: jest.Mock };
@@ -168,7 +169,7 @@ describe('TaskService.addMember / removeMember — one member of one task, nothi
 		seedMembership(caller, team, { isManager: false, role: null });
 		seedMembership(teammate, team, { isManager: false, role: null });
 
-		entitySubscriptionService = { delete: jest.fn().mockResolvedValue(undefined) };
+		entitySubscriptionService = { deleteForEmployee: jest.fn().mockResolvedValue(undefined) };
 		eventBus = { publish: jest.fn() };
 		activityLogService = { logActivity: jest.fn() };
 		domainEventBus = { publish: jest.fn().mockResolvedValue(undefined) };
@@ -211,7 +212,7 @@ describe('TaskService.addMember / removeMember — one member of one task, nothi
 
 			await expect(change(direction, teammate)).rejects.toBeInstanceOf(ForbiddenException);
 			expect(linkWrites).toEqual([]);
-			expect(entitySubscriptionService.delete).not.toHaveBeenCalled();
+			expect(entitySubscriptionService.deleteForEmployee).not.toHaveBeenCalled();
 			expect(eventBus.publish).not.toHaveBeenCalled();
 		});
 
@@ -400,13 +401,58 @@ describe('TaskService.addMember / removeMember — one member of one task, nothi
 
 			await service.removeMember(stored.id, caller, fixture.organizationId);
 
-			expect(entitySubscriptionService.delete).toHaveBeenCalledWith({
+			expect(entitySubscriptionService.deleteForEmployee).toHaveBeenCalledWith({
 				entity: BaseEntityEnum.Task,
 				entityId: stored.id,
 				employeeId: caller,
 				type: EntitySubscriptionTypeEnum.ASSIGNMENT,
 				organizationId: fixture.organizationId,
 				tenantId: fixture.tenantId
+			});
+		});
+
+		describe('called by a manager who may not act for every employee', () => {
+			const originalClsService = RequestContext['clsService'];
+
+			beforeEach(() => {
+				// The per-request store `withoutEmployeeFilter()` keeps its state in
+				const store = new Map<string, unknown>();
+				RequestContext['clsService'] = {
+					get: (key: string) => store.get(key),
+					set: (key: string, value: unknown) => store.set(key, value)
+				} as never;
+			});
+
+			afterEach(() => {
+				RequestContext['clsService'] = originalClsService;
+			});
+
+			it('ends the subscription of the employee taken off, and keeps every other one', async () => {
+				const subscriptions = new InMemoryTenantRepository<Row>(
+					new Set(['id', 'tenantId', 'organizationId', 'employeeId'])
+				);
+				const other = randomUUID();
+				for (const employeeId of [caller, teammate, other]) {
+					subscriptions.seed({
+						id: randomUUID(),
+						entity: BaseEntityEnum.Task,
+						entityId: stored.id,
+						employeeId,
+						type: EntitySubscriptionTypeEnum.ASSIGNMENT,
+						organizationId: fixture.organizationId,
+						tenantId: fixture.tenantId
+					});
+				}
+				const subscriptionService = new EntitySubscriptionService(subscriptions as never, {} as never);
+				Object.assign(service, { _entitySubscriptionService: subscriptionService });
+				storeMembersFor('removeMember', teammate);
+				setCallerMembership({ isManager: true });
+				actAs(fixture);
+
+				await service.removeMember(stored.id, teammate, fixture.organizationId);
+
+				const subscribed = subscriptions.all().map((row) => row.employeeId);
+				expect(subscribed).toEqual([caller, other]);
 			});
 		});
 

@@ -7,9 +7,10 @@ import { z } from 'zod';
 import { authManager } from '../common/auth-manager';
 import { sanitizeErrorMessage } from '../common/error-utils';
 import { assistedByOf } from './collaboration/chat';
+import { RegisteredToolEntry, registeredToolsOf } from './tool-groups';
 import { registerTool, SchemaShape, ToolArgs, ToolResult } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
-import { declareToolMetadata, McpToolDeclaration, McpToolMetadata } from './tool-metadata';
+import { declareToolMetadata, McpToolDeclaration, McpToolMetadata, toolMetadataOf } from './tool-metadata';
 
 const logger = new Logger('ToolConventions');
 
@@ -293,6 +294,12 @@ export interface WriteToolDefinition<A extends ToolArgs> {
 	preview: (args: A) => Promise<WritePreview>;
 	/** Makes the call through the declared route. */
 	commit: (args: A, context: WriteCommitContext) => Promise<unknown>;
+	/**
+	 * What a commit refused for its previewToken advises, after saying that this call wrote nothing: "Preview again."
+	 * unless the tool states more, as one must whose route answers a key's earlier write, which the preview read again
+	 * already shows done.
+	 */
+	staleTokenAdvice?: string;
 }
 
 export interface ReadToolDefinition<A extends ToolArgs> {
@@ -319,11 +326,16 @@ export function registerReadTool<A extends ToolArgs>(server: McpServer, definiti
 	registerTool(server, definition.name, definition.description, definition.schema, read, TOOL_HINTS.readOnly);
 }
 
-function refuseUnfitWriteTool<A extends ToolArgs>(definition: WriteToolDefinition<A>): void {
-	const clashing = Object.keys(definition.schema).filter((name) => CONVENTION_ARGS.has(name));
+/** Refuses a tool with an input of its own under a name of the conventions, which its route would never receive. */
+function refuseConventionInputs(tool: string, inputs: readonly string[]): void {
+	const clashing = inputs.filter((name) => CONVENTION_ARGS.has(name));
 	if (clashing.length > 0) {
-		throw new Error(`MCP tool '${definition.name}': ${clashing.join(', ')} belong to the write conventions`);
+		throw new Error(`MCP tool '${tool}': ${clashing.join(', ')} belong to the write conventions`);
 	}
+}
+
+function refuseUnfitWriteTool<A extends ToolArgs>(definition: WriteToolDefinition<A>): void {
+	refuseConventionInputs(definition.name, Object.keys(definition.schema));
 	if (definition.annotations.readOnlyHint === true) {
 		throw new Error(`MCP tool '${definition.name}' writes: its hints cannot say it only reads`);
 	}
@@ -345,7 +357,8 @@ async function refuseStalePreview<A extends ToolArgs & WriteConventionArgs>(
 	const preview = await definition.preview(args);
 	const refusal = previewTokenRefusal(args.previewToken, definition.name, args, preview.effects);
 	if (refusal) {
-		throw new Error(`${definition.name}: ${PREVIEW_TOKEN_REFUSALS[refusal]}, nothing was written. Preview again.`);
+		const advice = definition.staleTokenAdvice ?? 'Preview again.';
+		throw new Error(`${definition.name}: ${PREVIEW_TOKEN_REFUSALS[refusal]}, nothing was written. ${advice}`);
 	}
 }
 
@@ -433,6 +446,18 @@ export function previewsLegacyCall(args: WriteConventionArgs, settings: McpToolS
 	return previewsByDefault && previewOmitted;
 }
 
+/**
+ * A name whose value is a secret, such as the password of `login` or the one in the data of `create_employee`: a
+ * preview is shown and kept, so it hides it.
+ */
+const SECRET_NAME = /password|secret|token|credential|authorization|api[-_]?key|private[-_]?key|^(auth|hash)$/i;
+
+/** The request as a preview shows it: the secrets hidden at any depth, everything else as it would be sent. */
+function shownRequestOf(request: ToolArgs): ToolArgs {
+	const hideSecret = (name: string, value: unknown) => (SECRET_NAME.test(name) ? '[REDACTED]' : value);
+	return JSON.parse(JSON.stringify(request, hideSecret));
+}
+
 function answerGenericPreview(name: string, metadata: McpToolMetadata, args: ToolArgs): ToolResult {
 	const request = requestOf(args);
 	const warnings = [GENERIC_PREVIEW_WARNING];
@@ -440,7 +465,14 @@ function answerGenericPreview(name: string, metadata: McpToolMetadata, args: Too
 		warnings.push(DERIVED_EFFECTS_WARNING);
 	}
 	const previewToken = previewTokenOf(name, args, request);
-	return answerOf({ preview: true, generic: true, route: metadata.route ?? null, request, warnings, previewToken });
+	return answerOf({
+		preview: true,
+		generic: true,
+		route: metadata.route ?? null,
+		request: shownRequestOf(request),
+		warnings,
+		previewToken
+	});
 }
 
 /**
@@ -464,4 +496,55 @@ export function withLegacyWriteConventions<A extends ToolArgs>(
 		}
 		return assistedMark.run(assistedByOf(server), commit);
 	};
+}
+
+/** The input the conventions add to a writing tool that predates them; left out, the call commits as it always did. */
+const LEGACY_PREVIEW_INPUT: SchemaShape = {
+	preview: z
+		.boolean()
+		.optional()
+		.describe(
+			'true: show the request and write nothing; false: write; omitted: write, unless the tenant previews by default'
+		)
+};
+
+/** A registered tool as the SDK keeps it: its input schema, and the function it calls with the parsed arguments. */
+interface RegisteredWritingTool extends RegisteredToolEntry {
+	inputSchema?: z.core.$ZodObject;
+	handler: (...args: unknown[]) => Promise<ToolResult>;
+}
+
+function addLegacyPreview(
+	server: McpServer,
+	name: string,
+	tool: RegisteredWritingTool,
+	metadata: McpToolMetadata
+): void {
+	const { inputSchema, handler } = tool;
+	const ownInputs = inputSchema ?? z.object({});
+	refuseConventionInputs(name, Object.keys(ownInputs._zod.def.shape));
+	// Some tools are registered with a schema the SDK built, which has no `extend` of its own
+	tool.inputSchema = z.core.util.extend(ownInputs, LEGACY_PREVIEW_INPUT);
+	tool.handler = (args, extra) => {
+		// The SDK calls a tool without inputs with what it knows of the call alone
+		const commit = (request: ToolArgs) => (inputSchema ? handler(request, extra) : handler(extra));
+		return withLegacyWriteConventions(server, name, metadata, commit)(args as ToolArgs);
+	};
+}
+
+/**
+ * Makes the writing tools of a group that predate the conventions accept `preview`, once the group is registered. Their
+ * names, descriptions and hints stay as they are, as do the tools that only read and the ones that declared their
+ * metadata, whose previews are their own.
+ */
+export function acceptLegacyPreviews(server: McpServer, group: string, names: readonly string[]): void {
+	const registered = registeredToolsOf(server);
+	for (const name of names) {
+		const tool = registered[name] as RegisteredWritingTool;
+		const metadata = toolMetadataOf(name, tool.annotations, group);
+		const predatesConventions = metadata.writes && metadata.legacy;
+		if (predatesConventions) {
+			addLegacyPreview(server, name, tool, metadata);
+		}
+	}
 }

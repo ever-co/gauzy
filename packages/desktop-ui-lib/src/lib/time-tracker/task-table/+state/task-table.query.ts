@@ -8,6 +8,7 @@ import { ITaskTableState, TaskTableStore } from './task-table.store';
 export class TaskTableQuery extends Query<ITaskTableState> {
 	public readonly data$: Observable<ITask[]> = this.select((state) => state.data);
 	public readonly total$: Observable<number> = this.select((state) => state.total);
+	public readonly selected$: Observable<ITask | null> = this.select((state) => state.selected);
 	constructor(protected store: TaskTableStore) {
 		super(store);
 	}
@@ -22,5 +23,9 @@ export class TaskTableQuery extends Query<ITaskTableState> {
 
 	public get page(): number {
 		return this.getValue().page;
+	}
+
+	public get selected(): ITask | null {
+		return this.getValue().selected;
 	}
 }

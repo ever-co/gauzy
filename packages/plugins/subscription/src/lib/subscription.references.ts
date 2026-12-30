@@ -8,7 +8,7 @@
  * order a billing run raises, and from there onto its invoice, which loads the contact.
  *
  * `SubscriptionService` holds these columns to the caller's tenant with `assertPlainReferencesNotForeign`
- * (`@gauzy/core`).
+ * (`@gauzy/core`), and `SubscriptionItemService` does the same for the variant of a line.
  */
 import { PlainReferenceColumns } from '@gauzy/core';
 
@@ -18,4 +18,9 @@ export const SUBSCRIPTION_REFERENCES: PlainReferenceColumns = {
 	originOrderId: 'order',
 	paymentAccountHolderId: 'payment_account_holder',
 	paymentMethodTokenId: 'payment_method_token'
+};
+
+/** The plain id column of a recurring line. */
+export const SUBSCRIPTION_ITEM_REFERENCES: PlainReferenceColumns = {
+	variantId: 'product_variant'
 };

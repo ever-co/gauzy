@@ -61,9 +61,55 @@ describe('OAuth2AuthorizationServer consent — the scopes it asks the user to a
 
 		expect(listed).toEqual(['mcp.read', 'admin-console:read']);
 		expect(page).toContain(
-			'Read the jobs, dead letters, workers, queues and settings of the installation you operate'
+			'Read the jobs, dead letters, workers, queues, plugins, deployment switches and settings of the installation ' +
+				'you operate, and the settings hub'
 		);
 		expect(page).not.toContain('Run, pause and reschedule jobs');
+	});
+
+	it('says what the Hubstaff sync scopes allow, the start of runs that import time among them', () => {
+		const hubstaffClient = { ...client, scopes: ['mcp.read', 'hubstaff-sync:read', 'hubstaff-sync:write'] };
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'hubstaff-sync:read hubstaff-sync:write' },
+			hubstaffClient,
+			undefined,
+			'csrf-token'
+		);
+
+		const listed = [...page.matchAll(/<div class="scope-name">([^<]*)<\/div>/g)].map((match) => match[1]);
+
+		expect(listed).toEqual(['hubstaff-sync:read', 'hubstaff-sync:write']);
+		expect(page).toContain('Read the sync runs of your Hubstaff connections');
+		expect(page).toContain('Start Hubstaff sync runs, which import time into your organization, in your name');
+	});
+
+	it('says that the payroll scope reads what each employee is paid', () => {
+		const payrollClient = { ...client, scopes: ['mcp.read', 'payroll:read'] };
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'payroll:read' },
+			payrollClient,
+			undefined,
+			'csrf-token'
+		);
+
+		expect(page).toContain('<div class="scope-name">payroll:read</div>');
+		expect(page).toContain('Read the pay runs of your organization, with what each employee is paid');
+	});
+
+	it('says what the stock scope allows', () => {
+		const page: string = build().generateConsentForm(
+			{ ...params, scope: 'stock:read' },
+			{ ...client, scopes: ['mcp.read', 'stock:read'] },
+			undefined,
+			'csrf-token'
+		);
+
+		const listed = [...page.matchAll(/<div class="scope-name">([^<]*)<\/div>/g)].map((match) => match[1]);
+
+		expect(listed).toEqual(['stock:read']);
+		expect(page).toContain(
+			'Read stock levels, movements, transfers, adjustments, reservations, alert rules and counts'
+		);
 	});
 
 	it('refuses with invalid_scope, before any page, a request naming no scope the client is registered for', () => {

@@ -8,7 +8,7 @@
  * `ORG_INVENTORY_PRODUCT_EDIT` — which are reused rather than replaced, so the screen that
  * already exists is not re-authorised by installing this package.
  */
-import { PermissionsEnum } from '@gauzy/contracts';
+import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import { PluginPermissionContribution } from '@gauzy/plugin';
 
 /** The permission values this plugin guards its controllers with. */
@@ -44,7 +44,7 @@ export const INVENTORY_PERMISSIONS: PluginPermissionContribution[] = [
 		group: 'GENERAL',
 		description:
 			'Read stock locations, levels, movements, reservations, availability and alert rules.',
-		defaultFor: ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'EMPLOYEE']
+		defaultFor: ['ADMIN', 'MANAGER', RolesEnum.DATA_ENTRY, 'EMPLOYEE']
 	},
 	{
 		value: InventoryPermission.STOCK_EDIT,
@@ -66,7 +66,7 @@ export const INVENTORY_PERMISSIONS: PluginPermissionContribution[] = [
 		label: 'View stock transfers',
 		group: 'GENERAL',
 		description: 'Read stock transfers and their lines.',
-		defaultFor: ['ADMIN', 'MANAGER', 'ACCOUNTANT']
+		defaultFor: ['ADMIN', 'MANAGER', RolesEnum.DATA_ENTRY]
 	},
 	{
 		value: InventoryPermission.STOCK_TRANSFER_CREATE,

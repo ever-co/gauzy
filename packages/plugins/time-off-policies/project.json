@@ -1,0 +1,44 @@
+{
+	"name": "plugin-time-off-policies",
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"sourceRoot": "packages/plugins/time-off-policies/src",
+	"projectType": "library",
+	"release": {
+		"version": {
+			"currentVersionResolver": "git-tag",
+			"preserveLocalDependencyProtocols": false,
+			"manifestRootsToUpdate": ["dist/{projectRoot}"]
+		}
+	},
+	"tags": [],
+	"implicitDependencies": ["contracts", "core", "plugin"],
+	"targets": {
+		"build": {
+			"executor": "@nx/js:tsc",
+			"outputs": ["{options.outputPath}"],
+			"options": {
+				"outputPath": "dist/packages/plugins/time-off-policies",
+				"tsConfig": "packages/plugins/time-off-policies/tsconfig.lib.json",
+				"packageJson": "packages/plugins/time-off-policies/package.json",
+				"main": "packages/plugins/time-off-policies/src/index.ts",
+				"assets": ["packages/plugins/time-off-policies/*.md"]
+			},
+			"dependsOn": ["^build"]
+		},
+		"nx-release-publish": {
+			"options": {
+				"packageRoot": "dist/{projectRoot}"
+			}
+		},
+		"lint": {
+			"executor": "@nx/eslint:lint"
+		},
+		"test": {
+			"executor": "@nx/jest:jest",
+			"outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+			"options": {
+				"jestConfig": "packages/plugins/time-off-policies/jest.config.ts"
+			}
+		}
+	}
+}

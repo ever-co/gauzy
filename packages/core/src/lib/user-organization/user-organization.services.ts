@@ -14,9 +14,15 @@ import {
 import { Employee, User } from '../core/entities/internal';
 import { EmployeeService } from '../employee/employee.service';
 import { TypeOrmOrganizationRepository } from '../organization/repository/type-orm-organization.repository';
+import { assertNotAnotherSuperAdmin, isCallerKeptFromSuperAdmins } from '../user/super-admin-access';
+import { narrowMemberOfOthers, readsWholeMembers } from './member-directory-view';
 import { UserOrganization } from './user-organization.entity';
 import { TypeOrmUserOrganizationRepository } from './repository/type-orm-user-organization.repository';
 import { MikroOrmUserOrganizationRepository } from './repository/mikro-orm-user-organization.repository';
+
+/** What a caller is told who may not touch a Super Admin's membership. */
+const SUPER_ADMIN_MEMBERSHIP_REFUSAL =
+	'Only a Super Admin can suspend, remove or restore the membership of a Super Admin.';
 
 @Injectable()
 export class UserOrganizationService extends TenantAwareCrudService<UserOrganization> {
@@ -101,12 +107,14 @@ export class UserOrganizationService extends TenantAwareCrudService<UserOrganiza
 	): Promise<UserOrganization | UpdateResult> {
 		const boundary = currentOrganizationBoundary();
 		if (!boundary) {
+			await this.assertMayChangeAccess(id, partialEntity);
 			return await super.update(id, partialEntity);
 		}
 
 		let criteria = id;
 		if (typeof id === 'string') {
 			await this.assertMembershipWithinBoundary(id, false, boundary);
+			await this.assertMayChangeAccess(id, partialEntity);
 		} else if (id && typeof id === 'object') {
 			// Criteria, from code rather than a route: kept to the caller's organization, and to none without one.
 			// An organization the criteria name is narrowed by the boundary, never replaced by it: one other than the
@@ -141,6 +149,7 @@ export class UserOrganizationService extends TenantAwareCrudService<UserOrganiza
 		saveOptions?: SaveOptions
 	): Promise<UserOrganization> {
 		await this.assertMembershipWithinBoundary(id, false);
+		await this.assertMayRemoveMembership(id);
 		return await super.softRemove(id, options, saveOptions);
 	}
 
@@ -154,7 +163,53 @@ export class UserOrganizationService extends TenantAwareCrudService<UserOrganiza
 		saveOptions?: SaveOptions
 	): Promise<UserOrganization> {
 		await this.assertMembershipWithinBoundary(id, true);
+		await this.assertMayRemoveMembership(id);
 		return await super.softRecover(id, options, saveOptions);
+	}
+
+	/**
+	 * Refuses to switch the membership of a Super Admin off or on where the caller may not delete it either: without an
+	 * active membership a person no longer reaches the organization. Every other edit is left as it is.
+	 */
+	private async assertMayChangeAccess(
+		id: string | FindOptionsWhere<UserOrganization>,
+		changes: QueryDeepPartialEntity<UserOrganization>
+	): Promise<void> {
+		// Criteria come from code, never from a route
+		if (typeof id !== 'string' || !isCallerKeptFromSuperAdmins()) {
+			return;
+		}
+		const { isActive, isArchived } = (changes ?? {}) as Partial<UserOrganization>;
+		if (isActive === undefined && isArchived === undefined) {
+			return;
+		}
+		const membership = await this.findWithRole(id);
+		const switchesActive = isActive !== undefined && isActive !== membership?.isActive;
+		const switchesArchived = isArchived !== undefined && isArchived !== membership?.isArchived;
+		if (switchesActive || switchesArchived) {
+			assertNotAnotherSuperAdmin(membership?.user, SUPER_ADMIN_MEMBERSHIP_REFUSAL);
+		}
+	}
+
+	/** Refuses to withdraw or restore the membership of a Super Admin, see {@link assertMayChangeAccess}. */
+	private async assertMayRemoveMembership(id: ID): Promise<void> {
+		if (!isCallerKeptFromSuperAdmins()) {
+			return;
+		}
+		const membership = await this.findWithRole(id);
+		assertNotAnotherSuperAdmin(membership?.user, SUPER_ADMIN_MEMBERSHIP_REFUSAL);
+	}
+
+	/** The stored membership, withdrawn or not, with the role of its user. One that is not stored is left to the write. */
+	private async findWithRole(id: ID): Promise<UserOrganization | null> {
+		try {
+			return await this.findOneByIdString(id, { relations: { user: { role: true } }, withDeleted: true });
+		} catch (error) {
+			if (error instanceof NotFoundException) {
+				return null;
+			}
+			throw error;
+		}
 	}
 
 	/**
@@ -265,7 +320,33 @@ export class UserOrganizationService extends TenantAwareCrudService<UserOrganiza
 		}
 
 		// Redaction runs on EVERY path, including the employee-lookup failure above
-		return { items: items.map((organization) => this.restoreUserPrototype(organization, employeeMap)), total };
+		const memberships = items.map((organization) => this.restoreUserPrototype(organization, employeeMap));
+		return { items: this.withinCallerView(memberships), total };
+	}
+
+	/**
+	 * A page of memberships, with the members the caller may read whole (see {@link withinCallerView}).
+	 *
+	 * @param filter The page and its filter.
+	 * @returns The page.
+	 */
+	public override async paginate(filter?: BaseQueryDTO<UserOrganization>): Promise<IPagination<UserOrganization>> {
+		const page = await super.paginate(filter);
+		return { ...page, items: this.withinCallerView(page.items) };
+	}
+
+	/**
+	 * Memberships are read by every member of the tenant (the organization switcher, the people pickers), so the
+	 * accounts they carry are kept to what a colleague sees unless the caller manages users.
+	 *
+	 * @param memberships The memberships as read.
+	 * @returns The same memberships.
+	 */
+	private withinCallerView(memberships: UserOrganization[]): UserOrganization[] {
+		if (readsWholeMembers()) {
+			return memberships;
+		}
+		return memberships.map((membership) => narrowMemberOfOthers(membership));
 	}
 
 	/**

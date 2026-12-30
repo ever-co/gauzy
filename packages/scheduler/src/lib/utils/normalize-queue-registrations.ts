@@ -1,4 +1,5 @@
 import { RegisterQueueOptions } from '@nestjs/bullmq';
+import { DEFAULT_QUEUE_JOB_OPTIONS } from '../constants/queue-job-retention';
 import { SchedulerQueueRegistration } from '../interfaces/scheduler-feature-options.interface';
 
 const DEFAULT_QUEUE_NAME = 'default';
@@ -12,6 +13,11 @@ export function normalizeQueueRegistrations(queueRegistrations: SchedulerQueueRe
 		const queueName = normalizeQueueName(option.name);
 		queueMap.set(queueName, {
 			...option,
+			// Nest replaces the root's default job options with the queue's own instead of merging them, so a queue that
+			// only sets `attempts` would lose the retention and keep every finished job again.
+			...(option.defaultJobOptions && {
+				defaultJobOptions: { ...DEFAULT_QUEUE_JOB_OPTIONS, ...option.defaultJobOptions }
+			}),
 			name: queueName
 		});
 	}

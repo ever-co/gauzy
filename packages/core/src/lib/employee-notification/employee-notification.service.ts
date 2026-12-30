@@ -14,6 +14,10 @@ import {
 } from '@gauzy/contracts';
 import { Between, DataSource, DeleteResult, FindOptionsWhere, In, QueryRunner, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import {
+	assertEntityReferenceNotForeign,
+	assertPlainReferencesNotForeign
+} from '../core/crud/plain-reference-ownership.helper';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { runOutsideOrganizationBoundary } from '../core/crud/organization-boundary';
 import { Employee } from '../core/entities/internal';
@@ -227,6 +231,12 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 				throw new ForbiddenException('The receiver is not an employee of this organization.');
 			}
 		}
+
+		await assertEntityReferenceNotForeign(
+			this.typeOrmEmployeeNotificationRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 
 		return await this.create({
 			title: input?.title,
@@ -563,6 +573,13 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		void _sentByEmployee;
 		void _receiverEmployeeId;
 		void _receiverEmployee;
+
+		if (typeof id === 'string') {
+			const { manager } = this.typeOrmEmployeeNotificationRepository;
+			const tenantId = RequestContext.currentTenantId();
+			await assertEntityReferenceNotForeign(manager, patch, tenantId, () => this.findOneByIdString(id));
+			await assertPlainReferencesNotForeign(manager, patch, { commentId: 'comment' }, tenantId);
+		}
 
 		const result = await super.update(id, patch as QueryDeepPartialEntity<EmployeeNotification>);
 		await this.publishStateChange(id, patch);

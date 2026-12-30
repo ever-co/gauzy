@@ -148,6 +148,15 @@ export class EmailService {
 	}
 
 	/**
+	 * Whether an address is of a domain this platform never emails: every email to it is dropped without an error.
+	 *
+	 * @param email - The recipient.
+	 */
+	isOfBlockedDomain(email: string): boolean {
+		return isEmailOfBlockedDomain(email, DISALLOW_EMAIL_SERVER_DOMAIN);
+	}
+
+	/**
 	 *
 	 * @param languageCode
 	 * @param email
@@ -1109,8 +1118,7 @@ export class EmailService {
 			const instance = await this.emailSendService.getInstance();
 			const send = await instance.send(sendOptions);
 
-			// Record the original message
-			body.message = send.originalMessage;
+			body.message = this.withoutCredentials(send.originalMessage);
 		} catch (error) {
 			this.logger.error(`Password reset email could not be sent: ${describeEmailSendError(error)}`);
 		} finally {
@@ -1177,8 +1185,7 @@ export class EmailService {
 			const instance = await this.emailSendService.getInstance();
 			const send = await instance.send(sendOptions);
 
-			// Record the original message
-			body.message = send.originalMessage;
+			body.message = this.withoutCredentials(send.originalMessage);
 		} catch (error) {
 			this.logger.error(`Multi-tenant password reset email could not be sent: ${describeEmailSendError(error)}`);
 		} finally {
@@ -1398,8 +1405,7 @@ export class EmailService {
 				});
 				// Send the email
 				const send = await instance.send(sendOptions);
-				// Update the body with the original message
-				body['message'] = send.originalMessage;
+				body['message'] = this.withoutCredentials(send.originalMessage);
 			} catch (error) {
 				this.logger.error(`Magic login code email could not be sent: ${describeEmailSendError(error)}`);
 			} finally {
@@ -1449,7 +1455,7 @@ export class EmailService {
 				const instance = await this.emailSendService.getEmailInstance({ organizationId, tenantId });
 				const send = await instance.send(sendOptions);
 
-				body['message'] = send.originalMessage;
+				body['message'] = this.withoutCredentials(send.originalMessage);
 			} catch (error) {
 				this.logger.error(`Email reset code could not be sent: ${describeEmailSendError(error)}`);
 			} finally {
@@ -1682,6 +1688,16 @@ export class EmailService {
 			// Propagate the error wrapped in a BadRequestException.
 			throw new BadRequestException(`Error while re-sending mail: ${error?.message}`);
 		}
+	}
+
+	/**
+	 * What the history keeps of an email whose body carries a live link or code: its subject, as for the verification
+	 * email. `email_sent` content is readable, and re-sendable, from the tenant's email history.
+	 *
+	 * @param message The message the provider accepted.
+	 */
+	private withoutCredentials(message: any): any {
+		return { subject: message?.subject };
 	}
 
 	/**

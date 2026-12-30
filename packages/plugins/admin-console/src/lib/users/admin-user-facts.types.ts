@@ -27,6 +27,6 @@ export interface IAdminUserFactsReader {
 	usersByIds(ids: ID[]): Promise<IAdminFactsUser[]>;
 	/** The users among the ids whose employee is an agent. */
 	agentUserIds(userIds: ID[]): Promise<ID[]>;
-	/** The accepted invitations of the users, oldest first. */
+	/** The accepted invitations of the users, each user's oldest first. */
 	acceptedInvites(userIds: ID[]): Promise<IAdminAcceptedInvite[]>;
 }

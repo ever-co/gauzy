@@ -24,6 +24,7 @@ import {
 } from '../../entitlement.types';
 import { buildConnection, IPageSelection, resolvePageWindow } from '../pagination';
 import { toUserError } from '../wire';
+import { LICENCE_KEY_ANSWER_FIELDS } from '../../entitlement-key/licence-key';
 
 /** The filter the keys connection accepts. */
 interface IEntitlementKeyFilter {
@@ -131,7 +132,12 @@ export class EntitlementKeyResolver {
 	 * @returns The payload, carrying the plaintext once.
 	 */
 	@Permissions(EntitlementPermissions.ENTITLEMENTS_GRANT)
-	@Idempotent({ scope: 'entitlement_key.issue', required: false, resourceType: 'entitlement_key' })
+	@Idempotent({
+		scope: 'entitlement_key.issue',
+		required: false,
+		resourceType: 'entitlement_key',
+		secretFields: LICENCE_KEY_ANSWER_FIELDS
+	})
 	@Mutation('issueEntitlementKey')
 	async issueEntitlementKey(@Args('input') input: IEntitlementKeyIssueInput) {
 		try {

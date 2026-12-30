@@ -1,8 +1,10 @@
 import { CqrsModule } from "@nestjs/cqrs";
 import { Module } from "@nestjs/common";
+import { DiscoveryModule } from "@nestjs/core";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { MikroOrmModule } from "@mikro-orm/nestjs";
 import { CommandHandlers } from "./commands/handlers";
+import { RecordReadRoutes } from "./record-read-routes";
 import { SharedEntity } from "./shared-entity.entity";
 import { SharedEntityService } from "./shared-entity.service";
 import { SharedEntityController } from "./shared-entity.controller";
@@ -25,6 +27,7 @@ import { MikroOrmSharedEntityRepository } from './repository/mikro-orm-shared-en
         TypeOrmModule.forFeature([SharedEntity]),
         MikroOrmModule.forFeature([SharedEntity]),
         CqrsModule,
+        DiscoveryModule,
         RolePermissionModule,
         // ManagedEmployeeService, which the share checks use for managers.
         EmployeeModule
@@ -32,6 +35,7 @@ import { MikroOrmSharedEntityRepository } from './repository/mikro-orm-shared-en
     controllers: [SharedEntityController],
     providers: [
         SharedEntityService,
+        RecordReadRoutes,
         // The GraphQL view of the same resource.
         SharedEntityResolver,
         TypeOrmSharedEntityRepository,

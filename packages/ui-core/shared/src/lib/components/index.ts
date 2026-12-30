@@ -15,3 +15,4 @@ export * from './search-input/search-input.component';
 export * from './dynamic-tabs/dynamic-tabs.component';
 export * from './dynamic-tabs/dynamic-tabs.module';
 export * from './email-verification-notice/email-verification-notice.component';
+export * from './terms-update-notice/terms-update-notice.component';

@@ -217,6 +217,12 @@ jobs:
         if: always()
         run: node tools/scripts/docker-plugin-copy-check.mjs --self-test && node tools/scripts/docker-plugin-copy-check.mjs
 
+      # Docker keeps build arguments in clear text with the metadata of a build, so a secret passed that way can be read
+      # back later. It goes in the action's `secrets:` input instead, and the Dockerfile mounts it for the RUN that needs it.
+      - name: No image build passes a secret as a build argument
+        if: always()
+        run: node --test tools/scripts/docker-build-args-secrets.test.mjs
+
       - name: Permission and feature contributions
         if: always()
         run: node tools/scripts/permission-contribution-check.mjs
@@ -247,6 +253,12 @@ jobs:
       - name: The webapp entrypoints substitute EVER_APP_LINKS as it was set
         if: always()
         run: node --test tools/scripts/webapp-ever-app-links.test.mjs
+
+      # Every setting the webapp image takes from its container is a placeholder with a line in replacements.sed: without
+      # the line the browser reads the literal `DOCKER_...` text, without the placeholder the variable is ignored.
+      - name: The webapp image applies the settings of its container
+        if: always()
+        run: node --test tools/scripts/webapp-image-settings.test.mjs
 
       # The feature gate's second reading: a `@FeatureFlag` with no `FeatureFlagGuard` in the operation's chain gates
       # nothing and fails the gate.

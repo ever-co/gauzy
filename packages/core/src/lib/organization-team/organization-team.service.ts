@@ -665,34 +665,21 @@ export class OrganizationTeamService extends TenantAwareCrudService<Organization
 				const fetchDistinctOrgTeamIdsForEmployee = async (employeeId: string): Promise<string[]> => {
 					const knex = this.mikroOrmOrganizationTeamEmployeeRepository.getKnex();
 
-					// Construct your SQL query using knex
-					let sqlQuery = knex('organization_team_employee').select(
-						knex.raw(`
-							DISTINCT ON ("organization_team_employee"."organizationTeamId")
-							"organization_team_employee"."organizationTeamId"
-						`)
-					);
-
-					// Builds an SQL query with specific where clauses.
-					sqlQuery.andWhere({ tenantId });
-					sqlQuery.andWhere({ employeeId });
-					sqlQuery.andWhere({ isActive: true });
-					sqlQuery.andWhere({ isArchived: false });
+					const query = knex('organization_team_employee')
+						.withSchema(knex.userParams.schema)
+						.distinct('organizationTeamId')
+						.where({ tenantId, employeeId, isActive: true, isArchived: false })
+						// Raw knex skips the soft-delete filter the ORM applies: someone taken out of a team is no member
+						.whereNull('deletedAt');
 
 					// Apply the organization filter if available
 					if (options?.where?.organizationId) {
 						const { organizationId } = options.where;
-						sqlQuery.andWhere({ organizationId });
+						query.andWhere({ organizationId });
 					}
 
-					// Execute the raw SQL query and get the results
-					const rawResults: OrganizationTeamEmployee[] = (await knex.raw(sqlQuery.toString())).rows || [];
-					const organizationTeamIds = rawResults.map(
-						(entry: OrganizationTeamEmployee) => entry.organizationTeamId
-					);
-
-					// Convert to string for the sub-query
-					return organizationTeamIds || [];
+					const members: OrganizationTeamEmployee[] = await query;
+					return members.map(({ organizationTeamId }) => organizationTeamId);
 				};
 
 				// If admin has login and doesn't have permission to change employee

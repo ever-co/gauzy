@@ -18,7 +18,7 @@ jest.mock(
 	{ virtual: true }
 );
 
-import { guardNavigation, installNavigationGuard, isOwnFilePage, mayNavigate } from './navigation-guard';
+import { guardNavigation, installNavigationGuard, isOwnFilePage, mayNavigate, openInBrowser } from './navigation-guard';
 
 const APP_PAGE = 'file:///opt/Gauzy/resources/app.asar/dist/index.html#/time-tracker';
 const API = 'https://api.example.com';
@@ -143,5 +143,32 @@ describe('the pages a privileged window may open or reach', () => {
 		expect(mayNavigate('http://localhost:4200/', 'file:///app/dist/index.html')).toBe(false);
 		expect(mayNavigate(APP_PAGE, 'not a url')).toBe(false);
 		expect(mayNavigate(APP_PAGE, 'https://api.example.com.evil.example/', [API])).toBe(false);
+	});
+});
+
+describe('openInBrowser', () => {
+	beforeEach(() => openExternal.mockClear());
+
+	it.each([
+		['https://gauzy.co/docs?a=1#b', 'https://gauzy.co/docs?a=1#b'],
+		['http://localhost:4200/', 'http://localhost:4200/'],
+		['mailto:help@example.com', 'mailto:help@example.com']
+	])('opens %s', async (url, opened) => {
+		await openInBrowser(url);
+
+		expect(openExternal).toHaveBeenCalledWith(opened);
+	});
+
+	it.each([
+		['file:///C:/Windows/System32/calc.exe'],
+		['smb://files.test/share/setup.exe'],
+		['ms-settings:'],
+		['javascript:run()'],
+		['not a url'],
+		[undefined as unknown as string]
+	])('refuses %p', async (url) => {
+		await expect(openInBrowser(url)).rejects.toThrow(/Only web and mail links/);
+
+		expect(openExternal).not.toHaveBeenCalled();
 	});
 });

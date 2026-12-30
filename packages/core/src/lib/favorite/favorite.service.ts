@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DeleteResult, FindOptionsWhere, In, IsNull } from 'typeorm';
+import { DeleteResult, FindOptionsWhere, In, IsNull, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
 	BaseEntityEnum,
 	ID,
@@ -9,7 +10,7 @@ import {
 	PermissionsEnum,
 	RolesEnum
 } from '@gauzy/contracts';
-import { BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, BaseQueryDTO, TenantAwareCrudService } from './../core/crud';
 import { RequestContext } from '../core/context';
 import { Favorite } from './favorite.entity';
 import { TypeOrmFavoriteRepository } from './repository/type-orm-favorite.repository';
@@ -37,7 +38,14 @@ export interface IFavoriteDetailOptions {
 
 export const FAVORITE_DETAILS: Partial<Record<BaseEntityEnum, IFavoriteDetailOptions>> = {
 	[BaseEntityEnum.Employee]: { relations: ['user'], relationsPermission: PermissionsEnum.ORG_EMPLOYEES_VIEW },
-	[BaseEntityEnum.Candidate]: { relations: ['user'], relationsPermission: PermissionsEnum.ORG_CANDIDATES_VIEW },
+	[BaseEntityEnum.Candidate]: {
+		relations: ['user'],
+		relationsPermission: PermissionsEnum.ORG_CANDIDATES_VIEW,
+		access: () => [PermissionsEnum.ORG_CANDIDATES_VIEW, PermissionsEnum.ORG_CANDIDATES_EDIT]
+	},
+	[BaseEntityEnum.OrganizationContact]: {
+		access: () => [PermissionsEnum.ORG_CONTACT_VIEW, PermissionsEnum.ORG_CONTACT_EDIT, PermissionsEnum.ALL_ORG_EDIT]
+	},
 	[BaseEntityEnum.Invoice]: {
 		relations: ['toContact'],
 		access: (record) => [record?.['isEstimate'] ? PermissionsEnum.ESTIMATES_VIEW : PermissionsEnum.INVOICES_VIEW]
@@ -109,18 +117,60 @@ export class FavoriteService extends TenantAwareCrudService<Favorite> {
 	}
 
 	/**
+	 * Changes a favorite (`PUT /favorite/:id`, `updateFavorite`).
+	 *
+	 * @throws ForbiddenException when the change points it at a record of another tenant.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<Favorite>,
+		input: QueryDeepPartialEntity<Favorite>
+	): Promise<Favorite | UpdateResult> {
+		if (typeof id === 'string') {
+			await assertEntityReferenceNotForeign(
+				this.typeOrmFavoriteRepository.manager,
+				input,
+				RequestContext.currentTenantId(),
+				() => this.findOneByIdString(id)
+			);
+		}
+
+		return await super.update(id, input);
+	}
+
+	/**
 	 * @description Mark entity element as favorite
 	 * @param {IFavoriteCreateInput} entity - Data to create favorite element
 	 * @returns A promise that resolves to the created or found favorite element
 	 * @memberof FavoriteService
 	 */
 	async create(entity: IFavoriteCreateInput): Promise<IFavorite> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmFavoriteRepository.manager,
+			entity,
+			RequestContext.currentTenantId()
+		);
 		try {
 			const tenantId = RequestContext.currentTenantId();
 			const { entity: entityName, entityId, organizationId } = entity;
 
 			// Always prioritize employeeId from RequestContext, fallback to the value from the body if not present in context
-			const employeeId = RequestContext.currentEmployeeId() || entity.employeeId;
+			const contextEmployeeId = RequestContext.currentEmployeeId();
+			const employeeId = contextEmployeeId || entity.employeeId;
+
+			// The body names the employee only for a caller who may act for other employees (no employee in context
+			// is also what a CHANGE_SELECTED_EMPLOYEE holder has). A caller with no employee record and neither right
+			// (a viewer, a candidate) may file a favorite on no one's list but their own.
+			if (
+				!contextEmployeeId &&
+				employeeId &&
+				employeeId !== RequestContext.currentUser()?.employeeId &&
+				!this.hasAdminRole() &&
+				!RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)
+			) {
+				throw new ForbiddenException(
+					'Only an admin, or a user who may act for other employees, can add a favorite for another employee.'
+				);
+			}
 
 			// Validation: If no employeeId, only admin or super admin can proceed
 			if (!employeeId && !this.hasAdminRole()) {

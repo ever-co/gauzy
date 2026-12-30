@@ -1,0 +1,33 @@
+@if (isShown()) {
+	<section aria-labelledby="what-is-measured">
+		<h6 id="what-is-measured">{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.TITLE' | translate }}</h6>
+		<p>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.DESCRIPTION' | translate }}</p>
+		<nb-card>
+			<nb-card-body>
+				<dl>
+					<div class="screenshots">
+						<dt>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.SCREENSHOTS' | translate }}</dt>
+						<dd>{{ screenshots() | translate: { minutes: updatePeriod() } }}</dd>
+					</div>
+					<div class="activity-level">
+						<dt>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.ACTIVITY_LEVEL' | translate }}</dt>
+						<dd>{{ activityLevel() | translate }}</dd>
+					</div>
+					<div class="inactivity">
+						<dt>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.INACTIVITY' | translate }}</dt>
+						@if (settings()?.allowTrackInactivity) {
+							<dd>
+								{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.INACTIVITY_ON' | translate: inactivityLimits() }}
+							</dd>
+							@if (settings()?.isRemoveIdleTime) {
+								<dd>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.INACTIVITY_REMOVED' | translate }}</dd>
+							}
+						} @else {
+							<dd>{{ 'TIMER_TRACKER.WHAT_IS_MEASURED.INACTIVITY_OFF' | translate }}</dd>
+						}
+					</div>
+				</dl>
+			</nb-card-body>
+		</nb-card>
+	</section>
+}

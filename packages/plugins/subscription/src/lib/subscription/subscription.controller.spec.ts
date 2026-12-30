@@ -126,13 +126,16 @@ jest.mock('@gauzy/core', () => {
 		versionExpectationOf: jest.requireActual('@gauzy/core/src/lib/concurrency/versioned-write').versionExpectationOf,
 		VERSIONED_METADATA_KEY: concurrency.VERSIONED_METADATA_KEY,
 		VERSION_EXPECTATION_PROPERTY: concurrency.VERSION_EXPECTATION_PROPERTY,
+		// A started billing run answers with the platform's own handle.
+		locateOperation: jest.requireActual('@gauzy/core/src/lib/api/async-operation').locateOperation,
+		operationRefOf: jest.requireActual('@gauzy/core/src/lib/api/async-operation').operationRefOf,
 		// The refusals a case asserts on are the platform's own classes for the same reason.
 		ApiException: jest.requireActual('@gauzy/core/src/lib/core/errors/api-exception').ApiException,
 		ApiErrorCode: jest.requireActual('@gauzy/core/src/lib/core/errors/api-error-codes').ApiErrorCode
 	};
 });
 
-import { CallHandler, ExecutionContext } from '@nestjs/common';
+import { BadRequestException, CallHandler, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { from, lastValueFrom, of } from 'rxjs';
 import { SubscriptionResolver } from '../graphql/resolvers/subscription.resolver';
@@ -296,7 +299,7 @@ describe('SubscriptionController — billing a cycle under a retry key', () => {
 		const request = billRequest();
 		const response = responseDouble();
 		const service = { billCycle: async () => billedCycle };
-		const controller = new SubscriptionController(service as never);
+		const controller = new SubscriptionController(service as never, {} as never);
 		const bill = jest.spyOn(controller, 'bill');
 		const next: CallHandler = { handle: () => from(controller.bill(SUBSCRIPTION, {} as never, request as never)) };
 
@@ -318,7 +321,7 @@ describe('SubscriptionController — billing a cycle under a retry key', () => {
 		const request = billRequest({ 'idempotency-key': KEY });
 		const response = responseDouble();
 		const service = { billCycle: async () => billedCycle };
-		const controller = new SubscriptionController(service as never);
+		const controller = new SubscriptionController(service as never, {} as never);
 		const bill = jest.spyOn(controller, 'bill');
 		const next: CallHandler = { handle: () => from(controller.bill(SUBSCRIPTION, {} as never, request as never)) };
 		const store = idempotencyStore();
@@ -336,6 +339,199 @@ describe('SubscriptionController — billing a cycle under a retry key', () => {
 		// One record, under the operation's own scope and the caller's key, carrying that answer.
 		expect(store.records.size).toBe(1);
 		expect(store.records.get(`subscription.bill:${KEY}`)?.response?.body).toEqual(first);
+	});
+});
+
+/**
+ * A billing run.
+ *
+ * The body the route has always taken reaches the pass it has always run and nothing else, so a caller that sends
+ * nothing new is answered as it was. Every new member records the run instead: `preview` answers what it would do,
+ * `async` answers with the run's handle, a list of subscriptions runs it to its end.
+ */
+describe('SubscriptionController — a billing run', () => {
+	const RUN = '00000000-0000-4000-8000-000000000301';
+	const OTHER = '00000000-0000-4000-8000-000000000011';
+	const RUN_KEY = 'acme-november-run';
+	const passed = { examined: 1, billed: 1, failed: 0, skipped: 0, results: [] };
+
+	/** The two services the route reaches, each answering with what a case asserts on. */
+	function routeOf() {
+		const service = { runBilling: jest.fn(async () => passed) };
+		const runs = {
+			preview: jest.fn(async () => ({ preview: true, examined: 0, totals: [], lines: [] })),
+			start: jest.fn(async () => ({ id: RUN, type: 'SUBSCRIPTION_BILLING_RUN', status: 'PENDING' })),
+			run: jest.fn(async () => ({ ...passed, operationId: RUN, held: 0, refused: 0, refusals: [] }))
+		};
+		const controller = new SubscriptionController(service as never, runs as never);
+
+		return { service, runs, controller, response: responseDouble() };
+	}
+
+	it('answers a call without async synchronously with today’s body, through today’s pass', async () => {
+		const { service, runs, controller, response } = routeOf();
+		const asOf = new Date('2026-11-26T00:00:00.000Z');
+
+		const answer = await controller.billingRun(
+			{ asOf, limit: 25, subscriptionId: SUBSCRIPTION },
+			RUN_KEY,
+			response as never
+		);
+
+		expect(answer).toBe(passed);
+		expect(service.runBilling).toHaveBeenCalledWith({ asOf, limit: 25, subscriptionId: SUBSCRIPTION });
+		expect(runs.preview).not.toHaveBeenCalled();
+		expect(runs.start).not.toHaveBeenCalled();
+		expect(runs.run).not.toHaveBeenCalled();
+		expect(response.status).not.toHaveBeenCalled();
+	});
+
+	it('runs today’s pass for an empty list, which the body dropped before it declared one', async () => {
+		const { service, runs, controller, response } = routeOf();
+
+		const answer = await controller.billingRun({ limit: 25, subscriptionIds: [] }, RUN_KEY, response as never);
+
+		expect(answer).toBe(passed);
+		expect(service.runBilling).toHaveBeenCalledWith({ asOf: undefined, limit: 25, subscriptionId: undefined });
+		expect(runs.run).not.toHaveBeenCalled();
+		expect(runs.start).not.toHaveBeenCalled();
+	});
+
+	it('answers async: true with 202 and the run’s handle, under the caller’s key', async () => {
+		const { service, runs, controller, response } = routeOf();
+		const body = { async: true, planId: OTHER };
+
+		const answer = await controller.billingRun(body, RUN_KEY, response as never);
+
+		expect(runs.start).toHaveBeenCalledWith(body, { idempotencyKey: RUN_KEY });
+		expect(response.status).toHaveBeenCalledWith(202);
+		expect(response.setHeader).toHaveBeenCalledWith('Location', `/api/operations/${RUN}`);
+		expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '1');
+		expect(answer).toEqual({
+			operationId: RUN,
+			type: 'SUBSCRIPTION_BILLING_RUN',
+			status: 'PENDING',
+			location: `/api/operations/${RUN}`
+		});
+		expect(service.runBilling).not.toHaveBeenCalled();
+	});
+
+	it('answers a preview with 200, running nothing', async () => {
+		const { service, runs, controller, response } = routeOf();
+		const body = { preview: true, subscriptionIds: [SUBSCRIPTION, OTHER] };
+
+		const answer = await controller.billingRun(body, undefined, response as never);
+
+		expect(answer).toEqual({ preview: true, examined: 0, totals: [], lines: [] });
+		expect(runs.preview).toHaveBeenCalledWith(body);
+		expect(response.status).toHaveBeenCalledWith(200);
+		expect(runs.start).not.toHaveBeenCalled();
+		expect(runs.run).not.toHaveBeenCalled();
+		expect(service.runBilling).not.toHaveBeenCalled();
+	});
+
+	it('refuses a preview asked with async, running nothing', async () => {
+		const { service, runs, controller, response } = routeOf();
+
+		await expect(controller.billingRun({ preview: true, async: true }, RUN_KEY, response as never)).rejects.toThrow(
+			BadRequestException
+		);
+		expect(runs.preview).not.toHaveBeenCalled();
+		expect(runs.start).not.toHaveBeenCalled();
+		expect(service.runBilling).not.toHaveBeenCalled();
+	});
+
+	it('runs a narrowed run to its end under the caller’s key, answering with its operation', async () => {
+		const { service, runs, controller, response } = routeOf();
+		const body = { subscriptionIds: [SUBSCRIPTION, OTHER] };
+
+		const answer = await controller.billingRun(body, RUN_KEY, response as never);
+
+		expect(runs.run).toHaveBeenCalledWith(body, { idempotencyKey: RUN_KEY });
+		expect(answer).toMatchObject({ billed: 1, operationId: RUN });
+		expect(response.status).not.toHaveBeenCalled();
+		expect(service.runBilling).not.toHaveBeenCalled();
+	});
+
+	/**
+	 * `POST /subscriptions/billing-run/preview`: the route a caller asks when it cannot know whether the API that
+	 * answers has the run route's `preview` member. Every body the run route runs, starts or passes is previewed or
+	 * refused here, and nothing that bills is reached.
+	 */
+	describe('through the route that only previews', () => {
+		/** Each body the run route answers with a pass, a recorded run or a preview. */
+		const selections: Array<[string, Record<string, unknown>]> = [
+			['nothing, which the run route answers with its pass over every due subscription', {}],
+			['today’s body, which the run route passes', { limit: 25, subscriptionId: SUBSCRIPTION }],
+			['an empty list, which the run route passes', { subscriptionIds: [] }],
+			['a list, which the run route runs to its end', { subscriptionIds: [SUBSCRIPTION, OTHER] }],
+			['a plan, which the run route runs to its end', { planId: OTHER }],
+			['a customer and an instant', { customerId: OTHER, asOf: new Date('2026-11-26T00:00:00.000Z') }],
+			['preview: true, as the run route’s preview is asked', { preview: true, subscriptionIds: [SUBSCRIPTION] }],
+			['async: false and preview left out', { async: false, planId: OTHER }]
+		];
+
+		it.each(selections)('previews %s, and reaches nothing that bills', async (_case, body) => {
+			const { service, runs, controller } = routeOf();
+
+			const answer = await controller.billingRunPreview(body as never);
+
+			expect(answer).toEqual({ preview: true, examined: 0, totals: [], lines: [] });
+			expect(runs.preview).toHaveBeenCalledTimes(1);
+			expect(runs.preview).toHaveBeenCalledWith(body);
+			expect(runs.run).not.toHaveBeenCalled();
+			expect(runs.start).not.toHaveBeenCalled();
+			expect(service.runBilling).not.toHaveBeenCalled();
+		});
+
+		it('answers the preview the run route answers for the same selection', async () => {
+			const { runs, controller, response } = routeOf();
+			const selection = { subscriptionIds: [SUBSCRIPTION, OTHER], planId: OTHER };
+
+			const overRun = await controller.billingRun({ ...selection, preview: true }, undefined, response as never);
+			const overPreview = await controller.billingRunPreview(selection);
+
+			expect(overPreview).toEqual(overRun);
+			expect(runs.preview.mock.calls).toEqual([[{ ...selection, preview: true }], [selection]]);
+		});
+
+		it.each([
+			['preview: false', { preview: false }, /^SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY:/],
+			[
+				'preview: false with a list, the body of a recorded run',
+				{ preview: false, subscriptionIds: [SUBSCRIPTION] },
+				/^SUBSCRIPTION_BILLING_RUN_PREVIEW_ONLY:/
+			],
+			['async: true', { async: true, planId: OTHER }, /^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/],
+			['async: true with preview: true', { async: true, preview: true }, /^SUBSCRIPTION_BILLING_RUN_PREVIEW_ASYNC:/]
+		])('refuses %s, previewing and billing nothing', async (_case, body, code) => {
+			const { service, runs, controller } = routeOf();
+
+			const refusal = await controller.billingRunPreview(body as never).catch((error) => error);
+
+			expect(refusal).toBeInstanceOf(BadRequestException);
+			expect(refusal.message).toMatch(code);
+			expect(runs.preview).not.toHaveBeenCalled();
+			expect(runs.run).not.toHaveBeenCalled();
+			expect(runs.start).not.toHaveBeenCalled();
+			expect(service.runBilling).not.toHaveBeenCalled();
+		});
+
+		it('takes no key and no response, so it has no run to record and no status but its own to set', () => {
+			// The run route reads the `Idempotency-Key` and sets `202` for a started run; this one declares neither.
+			expect(SubscriptionController.prototype.billingRunPreview).toHaveLength(1);
+			expect(SubscriptionController.prototype.billingRun.length).toBeGreaterThan(1);
+		});
+
+		it('lets the preview’s own refusal through', async () => {
+			const { runs, controller } = routeOf();
+			const refusal = new BadRequestException('SUBSCRIPTION_BILLING_RUN_FUTURE_DATE: a run bills as of a moment that has come.');
+
+			runs.preview.mockRejectedValueOnce(refusal);
+
+			await expect(controller.billingRunPreview({ asOf: new Date('2099-01-01T00:00:00.000Z') })).rejects.toBe(refusal);
+			expect(runs.run).not.toHaveBeenCalled();
+		});
 	});
 });
 

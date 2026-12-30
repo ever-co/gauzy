@@ -2,10 +2,11 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { DeleteResult, EntityManager, FindOptionsWhere, In, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { DecimalString, ID } from '@gauzy/contracts';
-import { RequestContext } from '@gauzy/core';
+import { assertPlainReferencesNotForeign, RequestContext } from '@gauzy/core';
 import { GoodsReceipt } from '../goods-receipt/goods-receipt.entity';
 import { GoodsReceiptStatus } from '../purchasing.types';
 import { immutableMembers, movedMembers } from '../purchasing.immutable';
+import { GOODS_RECEIPT_LINE_REFERENCES } from '../purchasing.references';
 import { GoodsReceiptLine } from './goods-receipt-line.entity';
 import { PurchasingCrudService } from '../purchasing-crud.service';
 
@@ -236,6 +237,7 @@ export class GoodsReceiptLineService extends PurchasingCrudService<GoodsReceiptL
 	 * @param tenancy The receipt's tenant and organization; the caller's when omitted.
 	 * @param manager The caller's open transaction, when the lines belong to it.
 	 * @returns The written lines, in the order they were supplied.
+	 * @throws ForbiddenException when a line is put away in a bin of another tenant.
 	 */
 	public async writeLines(
 		receiptId: ID,
@@ -244,6 +246,12 @@ export class GoodsReceiptLineService extends PurchasingCrudService<GoodsReceiptL
 		manager?: EntityManager
 	): Promise<GoodsReceiptLine[]> {
 		const lines: GoodsReceiptLine[] = [];
+		await assertPlainReferencesNotForeign(
+			manager ?? this.typeOrmGoodsReceiptLineRepository.manager,
+			inputs,
+			GOODS_RECEIPT_LINE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 
 		if (manager) {
 			const rows = inputs.map((input) => ({

@@ -19,6 +19,7 @@ export * from './lib/search.controller';
 export * from './lib/search-index.consumer';
 
 export * from './lib/database/migrations/1791000000400-SeedSearchIndexDefinitions';
+export * from './lib/database/migrations/1791000000401-SeedSearchRolePermissions';
 
 export * from './lib/dto';
 

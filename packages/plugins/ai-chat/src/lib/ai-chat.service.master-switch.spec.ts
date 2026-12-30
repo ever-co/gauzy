@@ -93,6 +93,16 @@ describe('AiChatService master switch (GAUZY_AI_CHAT_ENABLED)', () => {
 		expect(loadAiSdk).not.toHaveBeenCalled();
 	});
 
+	it('refuses a replayed consultation part before loading a model or starting an analysis turn', async () => {
+		process.env.GAUZY_AI_CHAT_ENABLED = 'true';
+		const args = chatArgs();
+		args.messages = [
+			{ role: 'assistant', parts: [{ type: 'data-consultation', data: { answer: 'private' } }] }
+		] as never;
+		await expect(service().streamChat(args)).rejects.toMatchObject({ status: 400 });
+		expect(loadAiSdk).not.toHaveBeenCalled();
+	});
+
 	it('refuses a dictation with a 503 without calling the speech provider', async () => {
 		process.env.GAUZY_AI_CHAT_ENABLED = 'false';
 

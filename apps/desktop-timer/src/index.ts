@@ -1,5 +1,5 @@
 // Adapted from https://github.com/maximegris/angular-electron/blob/master/main.ts
-import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, MenuItemConstructorOptions, nativeTheme } from 'electron';
 import { environment } from './environments/environment';
 import { logger as log, store, IConfig } from '@gauzy/desktop-core';
 
@@ -68,6 +68,7 @@ import {
 	removeMainListener,
 	removeTimerListener,
 	setupAkitaStorageHandler,
+	setupDesktopAuthTokenSync,
 	TranslateLoader,
 	TranslateService,
 	TrayIconFactory,
@@ -82,6 +83,7 @@ import {
 	ScreenCaptureNotification,
 	installNavigationGuard,
 	installProviderSignIn,
+	openInBrowser,
 	setLaunchPathAndLoad,
 	SplashScreen
 } from '@gauzy/desktop-window';
@@ -548,6 +550,9 @@ app.on('ready', async () => {
 	await setupDatabase();
 	setAppVersion(configs);
 	initialAppMenu();
+	// Before any window loads: a window starting with a stored sign-in refreshes an expired access token at once,
+	// and only the token sync keeps two windows from refreshing the same refresh token (the API refuses the second)
+	setupDesktopAuthTokenSync();
 	try {
 		await checkOfflineMode(configs);
 		timeTrackerWindow = await createTimeTrackerWindow(
@@ -655,7 +660,7 @@ ipcMain.on('server_already_start', () => {
 
 ipcMain.on('open_browser', async (event, arg) => {
 	try {
-		await shell.openExternal(arg.url);
+		await openInBrowser(arg.url);
 	} catch (error) {
 		throw new AppError('MAINOPENEXT', error);
 	}

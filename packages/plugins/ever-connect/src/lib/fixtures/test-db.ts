@@ -137,7 +137,7 @@ export async function createCoreTables(dataSource: DataSource, d: TestDialect): 
 		organization: `${t('id')} ${id} PRIMARY KEY, ${t('tenantId')} ${id} NULL, ${t('name')} ${text}, ${t('taxId')} ${text} NULL, ${t('contactId')} ${id} NULL, ${flags}`,
 		contact: `${t('id')} ${id} PRIMARY KEY, ${t('tenantId')} ${id} NULL, ${t('organizationId')} ${id} NULL, ${t('country')} ${text} NULL, ${flags}`,
 		role: `${t('id')} ${id} PRIMARY KEY, ${t('name')} ${text}, ${t('tenantId')} ${id} NULL`,
-		user: `${t('id')} ${id} PRIMARY KEY, ${t('tenantId')} ${id} NULL, ${t('email')} ${text}, ${t('roleId')} ${id} NULL, ${t('emailVerifiedAt')} ${ts} NULL, ${flags}`,
+		user: `${t('id')} ${id} PRIMARY KEY, ${t('tenantId')} ${id} NULL, ${t('email')} ${text}, ${t('roleId')} ${id} NULL, ${t('emailVerifiedAt')} ${ts} NULL, ${t('emailToken')} ${text} NULL, ${flags}`,
 		user_organization: `${t('id')} ${id} PRIMARY KEY, ${t('tenantId')} ${id} NULL, ${t('organizationId')} ${id} NULL, ${t('userId')} ${id} NULL, ${flags}`,
 		integration: `${t('id')} ${id} PRIMARY KEY, ${t('name')} ${text} NOT NULL UNIQUE, ${t('provider')} ${text}, ${t('imgSrc')} ${text}, ${t('redirectUrl')} ${text}, ${t('isComingSoon')} ${bool} NULL, ${t('isPaid')} ${bool} NULL, ${t('order')} integer NULL, ${flags}`,
 		integration_type: `${t('id')} ${id} PRIMARY KEY, ${t('name')} ${text} NOT NULL UNIQUE`,

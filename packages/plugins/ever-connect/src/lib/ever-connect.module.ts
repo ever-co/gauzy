@@ -54,6 +54,8 @@ import { LauncherReads } from './launcher/launcher-reads';
 import { LauncherTokenVault } from './launcher/launcher-token-vault';
 import { membershipSyncProviders } from './membership/membership-sync.handler';
 import { usageReportingProviders } from './usage/usage-reporting.handler';
+import { consultationSettings } from './app-client/consultation';
+import { CONSULTATION_SETTINGS, ConsultationController } from './app-client/consultation.controller';
 
 /**
  * Lists "Ever Platform" among the integrations, pins the operator of a single-tenant installation,
@@ -126,6 +128,7 @@ export class EverConnectModule {
 		const membershipProviders = membershipSyncProviders(env, (message) => logger.warn(message));
 		// The usage report's handler, only with EVER_CONNECT_USAGE_REPORTING_ENABLED=true.
 		const usageProviders = usageReportingProviders(env, (message) => logger.warn(message));
+		const consultation = consultationSettings(env);
 		const launcherProviders = launcher.enabled
 			? [
 					{ provide: EVER_CONNECT_LAUNCHER_SETTINGS, useValue: launcher },
@@ -146,6 +149,7 @@ export class EverConnectModule {
 			// the event bus carries the Ever ID sign-in plugin's link events.
 			imports: [EverInstanceModule, RolePermissionModule, EventBusModule],
 			controllers: [
+				...(consultation ? [ConsultationController] : []),
 				EverConnectController,
 				EverConnectInstanceController,
 				// Answers 404 unless EVER_CONNECT_PROVISION_ENABLED=true (see its guard).
@@ -155,6 +159,7 @@ export class EverConnectModule {
 				...(launcher.enabled ? [EverConnectLauncherController] : [])
 			],
 			providers: [
+				...(consultation ? [{ provide: CONSULTATION_SETTINGS, useValue: consultation }] : []),
 				{ provide: EVER_CONNECT_SETTINGS, useValue: config },
 				{ provide: EVER_CONNECT_ENV, useValue: env },
 				EverConnectSignals,

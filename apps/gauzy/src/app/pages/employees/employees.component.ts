@@ -716,9 +716,9 @@ export class EmployeesComponent extends PaginationFilterBaseComponent implements
 			isActive,
 			endWork,
 			tags,
-			averageIncome = 0,
-			averageExpenses = 0,
-			averageBonus = 0,
+			averageIncome,
+			averageExpenses,
+			averageBonus,
 			startedWorkOn,
 			isTrackingEnabled,
 			isDeleted
@@ -742,9 +742,9 @@ export class EmployeesComponent extends PaginationFilterBaseComponent implements
 			imageUrl: imageUrl || '',
 			tags: tags || [],
 			bonus: this.bonusForSelectedMonth, // TODO: load real bonus and bonusDate
-			averageIncome: Math.floor(averageIncome),
-			averageExpenses: Math.floor(averageExpenses),
-			averageBonus: Math.floor(averageBonus),
+			averageIncome: this.averageFigure(averageIncome),
+			averageExpenses: this.averageFigure(averageExpenses),
+			averageBonus: this.averageFigure(averageBonus),
 			bonusDate: Date.now(), // Placeholder for actual bonus date
 			employeeId: id,
 			employee,
@@ -752,6 +752,14 @@ export class EmployeesComponent extends PaginationFilterBaseComponent implements
 			isTrackingEnabled,
 			isDeleted
 		};
+	}
+
+	/**
+	 * An employee's average figure as the table shows it: whole units, 0 when it has none yet, and null when the API
+	 * did not answer it (the caller may not see other employees' money), which the cell shows as a dash.
+	 */
+	private averageFigure(value: number | null | undefined): number | null {
+		return value === undefined ? null : Math.floor(value ?? 0);
 	}
 
 	/**

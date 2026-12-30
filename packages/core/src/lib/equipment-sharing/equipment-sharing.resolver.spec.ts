@@ -978,8 +978,10 @@ describe('EquipmentSharingResolver — the guard stack and the permission are th
 		expect(stated).toEqual(expected);
 	});
 
-	it('carries the view permission on the three list reads, which is what their routes state', () => {
+	it('carries the view permission on every read, which is what their routes state', () => {
 		for (const field of [
+			'equipmentSharing',
+			'equipmentSharingCount',
 			'equipmentSharings',
 			'equipmentSharingsByOrganization',
 			'equipmentSharingsByEmployee'
@@ -987,9 +989,11 @@ describe('EquipmentSharingResolver — the guard stack and the permission are th
 			expect(permissionOfField(field)).toEqual([PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW]);
 		}
 
-		expect(permissionOfRoute(EquipmentSharingController, 'findAll')).toEqual([
-			PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW
-		]);
+		for (const route of ['findById', 'getCount', 'pagination', 'findAll']) {
+			expect(permissionOfRoute(EquipmentSharingController, route)).toEqual([
+				PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW
+			]);
+		}
 		expect(permissionOfRoute(EquipmentSharingController, 'findEquipmentSharingsByOrganizationId')).toEqual([
 			PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW
 		]);
@@ -1022,19 +1026,6 @@ describe('EquipmentSharingResolver — the guard stack and the permission are th
 				PermissionsEnum.EQUIPMENT_APPROVE_REQUEST,
 				PermissionsEnum.ORG_EQUIPMENT_SHARING_EDIT
 			]);
-		}
-	});
-
-	it('states no permission on the fields whose routes state none, because that absence is the parity', () => {
-		// The node read and the count are inherited from the CRUD base without a permission. Widening
-		// either of them here — or restating the same absence as an empty `@Permissions()` — would be a
-		// second statement of a scope the controller already decided.
-		for (const handler of ['findById', 'getCount']) {
-			expect(Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(EquipmentSharingController)[handler])).toBeUndefined();
-		}
-
-		for (const field of ['equipmentSharing', 'equipmentSharingCount']) {
-			expect(permissionOfField(field)).toBeUndefined();
 		}
 	});
 

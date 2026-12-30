@@ -104,6 +104,20 @@ export const QUICK_ACTION_DEFINITIONS: ReadonlyArray<IQuickActionDefinition> = [
 	define('uploadDocuments', DOCUMENTS, 'DOCUMENTS.UPLOAD')
 ];
 
+/**
+ * The built-in actions a page offers: all of them, or all but the two that drive the timer while the organization
+ * turned the web app's timer off (see `TimeTrackerService.webTimerAllowed`).
+ *
+ * @param webTimerAllowed Whether the organization lets people use the web app's timer.
+ */
+export function getQuickActionDefinitions(webTimerAllowed: boolean): ReadonlyArray<IQuickActionDefinition> {
+	return webTimerAllowed
+		? QUICK_ACTION_DEFINITIONS
+		: QUICK_ACTION_DEFINITIONS.filter(
+				({ id }) => id !== START_TIMER_QUICK_ACTION && id !== STOP_TIMER_QUICK_ACTION
+			);
+}
+
 /** The quick-action id a menu item carries (`NbMenuItem.data.action`). */
 export function getQuickActionId(item: { data?: { action?: unknown } } | null | undefined): string | undefined {
 	const action = item?.data?.action;

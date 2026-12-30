@@ -28,13 +28,16 @@
       shapes, formula variables, event payloads, ports of plan §3); `RuleOwnerType.REVIEW_CYCLE`;
       `ApprovalPolicyTypesStringEnum.BONUS_PROPOSAL`; export from `index.ts`. Files also:
       `packages/contracts/src/lib/rule.model.ts`, `packages/contracts/src/lib/approval-policy.model.ts`. Test: type spec
-      compiles against sample payloads.
-- [ ] **T2**. Plugin scaffold `packages/plugins/performance-reviews` (package, project, tsconfig, jest, eslint, path
+      compiles against sample payloads. Built so far: `performance.model.ts` with its spec; the two enum values come
+      with the tasks that read them, T23 (`REVIEW_CYCLE`) and T44 (`BONUS_PROPOSAL`).
+- [x] **T2**. Plugin scaffold `packages/plugins/performance-reviews` (package, project, tsconfig, jest, eslint, path
       mapping), `performance-reviews.plugin.ts`, `performance-reviews.features.ts` (`FEATURE_PERFORMANCE_REVIEWS`,
       default off), `performance-reviews.permissions.ts` (seven keys with `defaultFor` of plan §9); registered in
-      `apps/api/src/plugins.ts`. Test: plugin list spec; routes answer `404` with the feature off; a newly provisioned
-      tenant's roles hold the defaults.
-- [ ] **T3**. Migrations on the shared core migration helpers of `procurement` T4 (`@gauzy/core`):
+      `apps/api/src/plugins.ts`. Existing installations get the catalogue row and a disabled toggle per tenant from
+      `1791000027190-SeedPerformanceReviewsFeature`, and the default grants from
+      `1791000027195-SeedPerformanceReviewsRolePermissions`. Test: plugin list spec; routes answer `404` with the
+      feature off; a newly provisioned tenant's roles hold the defaults.
+- [x] **T3**. Migrations on the shared core migration helpers of `procurement` T4 (`@gauzy/core`):
       `database/migrations/1791000027100-CreatePerformanceSetupTables.ts` and
       `database/migrations/1791000027110-CreateGoalPerformanceTables.ts` + entities and MikroORM repositories
       `setup/focus-area.entity.ts`, `setup/rating-criterion.entity.ts`, `setup/rating-scale.entity.ts`,
@@ -67,9 +70,12 @@
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T8**. Focus areas, criteria and scales with bands; deactivation instead of delete when used; first-enable
+- [x] **T8**. Focus areas, criteria and scales with bands; deactivation instead of delete when used; first-enable
       seeding of spec FR-68. Files: `setup/focus-area.service.ts`, `setup/rating-criterion.service.ts`,
       `setup/rating-scale.service.ts`, `setup/performance-setup.controller.ts`, `setup/performance-first-enable.service.ts`.
+      The first request to the setup of an organization with the feature on adds it, since switching a feature on tells
+      no service; an organization with any setup record, a deleted one included, gets nothing added. The email templates
+      of FR-68 come with the tasks that send them, its menu group with the pages.
       Test: unit; second enable adds nothing; existing goals untouched; a used scale is deactivated, not deleted.
 - [ ] **T9**. Goal side table service and `/performance/goals/:goalId`: focus area, cycle, start date defaulted from the
       goal's time frame (end date read from `goal.deadline`), state derivation, progress cap for roll-ups, alignment

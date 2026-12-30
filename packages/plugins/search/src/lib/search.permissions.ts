@@ -47,7 +47,8 @@ export const SearchPermissions = SEARCH_PERMISSIONS;
  * The permission catalogue entries this plugin contributes to the platform role model.
  *
  * A declared `defaultFor` role receives the permission when a tenant is provisioned from scratch;
- * existing tenants receive it through the permission reload, which only ever inserts missing rows.
+ * a tenant that exists when this package's migrations run receives it from their grant step, which leaves a grant
+ * a tenant administrator decided as it is.
  */
 export const SEARCH_PERMISSION_CONTRIBUTIONS: PluginPermissionContribution[] = [
 	{

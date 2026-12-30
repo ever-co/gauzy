@@ -150,7 +150,8 @@ describe('console routes with FEATURE_ADMIN_CONSOLE off', () => {
 			'AdminPluginsController',
 			'SettingsHubController',
 			'DeploymentSwitchesController',
-			'InstallationSettingsController'
+			'InstallationSettingsController',
+			'AdminMembersController'
 		]);
 	});
 

@@ -170,7 +170,8 @@ export class PluginInstallationEffects {
 					contextType: 'cdn',
 					marketplaceId: pluginId,
 					versionId: version.id,
-					url: source.url
+					url: source.url,
+					integrity: source.integrity
 				});
 
 			case PluginSourceType.NPM:

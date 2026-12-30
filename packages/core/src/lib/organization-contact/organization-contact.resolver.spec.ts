@@ -34,9 +34,9 @@ import { OrganizationContactService } from './organization-contact.service';
  * - every field calls the same service method or dispatches the same command the REST route calls,
  *   with the payload the delivered handler reads, so a client does not choose a better surface by
  *   choosing a protocol;
- * - **the guard chain and the permission are the controller's, field by field** — including the
- *   fields whose routes carry no permission at all, so a resolver that demanded one would refuse a
- *   caller the REST route serves;
+ * - **the guard chain and the permission are the controller's, field by field** — the reads take
+ *   ORG_CONTACT_VIEW on both surfaces, so neither hands the contact book to a caller the other
+ *   refuses;
  * - **the relations the delivered reads do not join are identifiers and not fields**: the type
  *   carries `contactId` and `imageId`, which always travel with the row, and the collections are
  *   neither fields nor filters because the list read joins none of them;
@@ -678,21 +678,25 @@ describe('OrganizationContactResolver — the guard stack is the controller’s,
 		]);
 	});
 
-	it('permits the node read and the employee look-up exactly as far as their routes do, and no further', () => {
+	it('holds the list, the node read and the employee look-up to ORG_CONTACT_VIEW, as their routes', () => {
 		const proto = fieldsOf(OrganizationContactResolver);
 
-		// The node read and the employee look-up are delivered without a permission — the controller
-		// states none on the class and none on either route — so the fields mirroring them state none
-		// either and add no guard of their own. A resolver that demanded one here would refuse a caller
-		// the REST route serves. The route side is read rather than assumed, so an upstream change that
-		// gates one of these reads fails here instead of leaving the field quietly more permissive.
-		for (const field of ['organizationContact', 'organizationContactsByEmployee']) {
+		// This test used to assert the opposite — that these reads state no permission — because their routes
+		// stated none. The routes now take
+		// ORG_CONTACT_VIEW, as the page and the count always did, and the fields mirroring them state the same
+		// pair. The route side is read first so the comparison cannot pass on the two surfaces being empty
+		// together.
+		for (const field of ['organizationContacts', 'organizationContact', 'organizationContactsByEmployee']) {
 			const entry = ROUTE_PARITY.find((candidate) => candidate.field === field) as { route: string };
 
-			expect(Reflect.getMetadata(PERMISSIONS_METADATA, proto[field])).toBeUndefined();
-			expect(Reflect.getMetadata('__guards__', proto[field])).toBeUndefined();
-			expect(permissionOfRoute(OrganizationContactController, entry.route)).toBeUndefined();
-			expect(guardsOfRoute(OrganizationContactController, entry.route)).toEqual([TenantPermissionGuard]);
+			expect(permissionOfRoute(OrganizationContactController, entry.route)).toEqual([
+				PermissionsEnum.ORG_CONTACT_VIEW
+			]);
+			expect(guardsOfRoute(OrganizationContactController, entry.route).sort()).toEqual(
+				[TenantPermissionGuard, PermissionGuard].sort()
+			);
+			expect(Reflect.getMetadata(PERMISSIONS_METADATA, proto[field])).toEqual([PermissionsEnum.ORG_CONTACT_VIEW]);
+			expect(Reflect.getMetadata('__guards__', proto[field])).toEqual([PermissionGuard]);
 		}
 	});
 
@@ -726,19 +730,17 @@ describe('OrganizationContactResolver — the guard stack is the controller’s,
 		}
 	});
 
-	it('answers the connection under the list route’s chain while recording the paginated route’s own permission', () => {
-		// Two delivered routes fold into the one connection: the list route carries no permission and
-		// the paginated route carries the read permission. The field states the list route's chain,
-		// because a connection carrying the paginated route's permission would refuse a caller the list
-		// route serves — the one disagreement the doctrine names as a defect. The paginated route's own
-		// permission is asserted here so the asymmetry is recorded rather than hidden.
+	it('answers the connection under the permission both list routes it folds share', () => {
+		// Two delivered routes fold into the one connection, the list and the page. Both take the read
+		// permission now, so the connection takes it too and no caller is served by one surface and
+		// refused by the other.
 		expect(permissionOfField('organizationContacts')).toEqual(
 			permissionOfRoute(OrganizationContactController, 'findAll')
 		);
-		expect(permissionOfField('organizationContacts')).toBeUndefined();
 		expect(
 			Reflect.getMetadata(PERMISSIONS_METADATA, handlersOf(OrganizationContactController)['pagination'])
-		).toEqual([PermissionsEnum.ORG_CONTACT_VIEW]);
+		).toEqual(permissionOfRoute(OrganizationContactController, 'findAll'));
+		expect(permissionOfField('organizationContacts')).toEqual([PermissionsEnum.ORG_CONTACT_VIEW]);
 		expect(typeof handlersOf(OrganizationContactController)['pagination']).toBe('function');
 	});
 });

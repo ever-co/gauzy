@@ -7,7 +7,7 @@ Object.assign(console, log.functions);
 
 import * as remoteMain from '@electron/remote/main';
 import { setupTitlebar } from 'custom-electron-titlebar/main';
-import { BrowserWindow, Menu, MenuItemConstructorOptions, app, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { BrowserWindow, Menu, MenuItemConstructorOptions, app, dialog, ipcMain, nativeTheme } from 'electron';
 import Store from 'electron-store';
 import * as path from 'node:path';
 
@@ -53,6 +53,7 @@ import {
 	removeMainListener,
 	removeTimerListener,
 	setupAkitaStorageHandler,
+	setupDesktopAuthTokenSync,
 	handleDesktopStartup,
     DesktopOfflineModeHandler
 } from '@gauzy/desktop-lib';
@@ -64,6 +65,7 @@ import {
 	createSettingsWindow,
 	createTimeTrackerWindow,
 	installNavigationGuard,
+	openInBrowser,
 	setLaunchPathAndLoad
 } from '@gauzy/desktop-window';
 
@@ -675,6 +677,9 @@ app.on('ready', async () => {
 	}
 	await initialDatabase();
 	initialApplicationMenu();
+	// Before any window loads: a window starting with a stored sign-in refreshes an expired access token at once,
+	// and only the token sync keeps two windows from refreshing the same refresh token (the API refuses the second)
+	setupDesktopAuthTokenSync();
 	try {
 		timeTrackerWindow = await createTimeTrackerWindow(
 			timeTrackerWindow,
@@ -848,7 +853,7 @@ ipcMain.on('server_already_start', async () => {
 ipcMain.on('open_browser', async (event, arg) => {
 	console.log('Open browser event received');
 	try {
-		await shell.openExternal(arg.url);
+		await openInBrowser(arg.url);
 	} catch (error) {
 		console.error('ERROR: Occurred while open browser:' + error);
 		throw new AppError('MAINOPENEXT', error);

@@ -13,7 +13,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
 import { COMMERCE_CATALOGUE } from '@gauzy/core/src/lib/feature/commerce-feature-catalogue';
-import { MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS } from '@gauzy/core/src/lib/database/migration-helpers';
+import {
+	MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS,
+	databaseScopedMysqlLockName
+} from '@gauzy/core/src/lib/database/migration-helpers';
 import { BUSINESS_DOCUMENTS_FEATURES } from '../business-documents.features';
 import { BUSINESS_DOCUMENTS_MIGRATION_LOCK } from './business-documents-migration-start';
 import { BUSINESS_DOCUMENTS_MIGRATIONS } from './business-documents-migrations';
@@ -52,6 +55,9 @@ function recordingRunner(type: string): { queryRunner: QueryRunner; statements: 
 		connection: { options: { type } },
 		query: async (sql: string, parameters?: unknown[]) => {
 			statements.push([sql, parameters]);
+			if (sql.startsWith('SELECT DATABASE()')) {
+				return [{ database: 'gauzy_acme' }];
+			}
 			if (sql.startsWith('SELECT GET_LOCK')) {
 				return [{ acquired: 1 }];
 			}
@@ -300,8 +306,8 @@ describe('SeedBusinessDocumentsFeature1791000070190', () => {
 		expect(postgres.statements[2][0]).toBe(
 			'INSERT INTO "feature" ("id", "name", "code", "description", "image", "link", "status", "icon") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)'
 		);
-		expect(mysql.statements[1]).toEqual(['SELECT `id` FROM `feature` WHERE `code` = ?', [CODE]]);
-		expect(mysql.statements[2][0]).toBe(
+		expect(mysql.statements[2]).toEqual(['SELECT `id` FROM `feature` WHERE `code` = ?', [CODE]]);
+		expect(mysql.statements[3][0]).toBe(
 			'INSERT INTO `feature` (`id`, `name`, `code`, `description`, `image`, `link`, `status`, `icon`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
 		);
 	});
@@ -312,17 +318,16 @@ describe('SeedBusinessDocumentsFeature1791000070190', () => {
 		await new SeedBusinessDocumentsFeature1791000070190().up(mysql.queryRunner);
 
 		const statements = mysql.statements.map(([sql]) => String(sql));
-		expect(mysql.statements[0]).toEqual([
+		const lock = databaseScopedMysqlLockName(BUSINESS_DOCUMENTS_MIGRATION_LOCK, 'gauzy_acme');
+		expect(mysql.statements[0]).toEqual(['SELECT DATABASE() AS `database`', undefined]);
+		expect(mysql.statements[1]).toEqual([
 			'SELECT GET_LOCK(?, ?) AS `acquired`',
-			[BUSINESS_DOCUMENTS_MIGRATION_LOCK, MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS]
+			[lock, MYSQL_MIGRATION_LOCK_TIMEOUT_SECONDS]
 		]);
-		expect(mysql.statements[mysql.statements.length - 1]).toEqual([
-			'SELECT RELEASE_LOCK(?)',
-			[BUSINESS_DOCUMENTS_MIGRATION_LOCK]
-		]);
+		expect(mysql.statements[mysql.statements.length - 1]).toEqual(['SELECT RELEASE_LOCK(?)', [lock]]);
 		const probe = statements.findIndex((sql) => sql.startsWith('SELECT `id` FROM `feature`'));
 		const insert = statements.findIndex((sql) => sql.startsWith('INSERT INTO `feature`'));
-		expect(probe).toBeGreaterThan(0);
+		expect(probe).toBeGreaterThan(1);
 		expect(insert).toBeGreaterThan(probe);
 		expect(insert).toBeLessThan(statements.length - 1);
 	});

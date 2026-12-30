@@ -87,10 +87,13 @@ describe('the switch of a tool group', () => {
 			'tax',
 			'purchasing',
 			'timesheets',
+			'payroll',
 			'pricing',
 			'promotions',
+			'stock',
 			'subscriptions',
-			'admin-console'
+			'admin-console',
+			'hubstaff-sync'
 		]);
 		expect(OPT_IN_TOOL_GROUPS.some((group) => isToolGroupEnabled(group, {}))).toBe(false);
 		expect(toolGroupSwitch('purchasing')).toBe('GAUZY_MCP_TOOLS_PURCHASING');
@@ -220,6 +223,21 @@ const isPricingToolName = (name: string) => PRICING_TOOLS.includes(name);
 const isPromotionToolName = (name: string) => PROMOTION_TOOLS.includes(name);
 const isCommerceToolName = (name: string) => isPricingToolName(name) || isPromotionToolName(name);
 
+/** The tools of the stock group, sorted as `toolNames` answers them: all of them read. */
+const STOCK_TOOLS = [
+	'find_item_locations',
+	'get_stock_availability',
+	'get_stock_count',
+	'get_stock_transfer',
+	'list_stock_adjustments',
+	'list_stock_alerts',
+	'list_stock_counts',
+	'list_stock_movements',
+	'list_stock_reservations',
+	'list_stock_transfers'
+];
+const isStockToolName = (name: string) => STOCK_TOOLS.includes(name);
+
 /** The tools of the subscriptions group, sorted as `toolNames` answers them. */
 const SUBSCRIPTION_READS = [
 	'subscription_billings_list',
@@ -227,8 +245,12 @@ const SUBSCRIPTION_READS = [
 	'subscriptions_get',
 	'subscriptions_search'
 ];
-const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_create'].sort();
+const SUBSCRIPTION_TOOLS = [...SUBSCRIPTION_READS, 'subscriptions_billing_run', 'subscriptions_create'].sort();
 const isSubscriptionToolName = (name: string) => SUBSCRIPTION_TOOLS.includes(name);
+
+/** The tools of the payroll group, sorted as `toolNames` answers them: all of them only read. */
+const PAYROLL_TOOLS = ['payroll_register_run_get', 'payroll_register_runs_list', 'payroll_register_summary'];
+const isPayrollToolName = (name: string) => PAYROLL_TOOLS.includes(name);
 
 /** The tools of the administration console group, sorted as `toolNames` answers them. */
 const CONSOLE_READS = [
@@ -253,6 +275,11 @@ const CONSOLE_WRITES = [
 ];
 const CONSOLE_TOOLS = [...CONSOLE_READS, ...CONSOLE_WRITES].sort();
 const isConsoleToolName = (name: string) => CONSOLE_TOOLS.includes(name);
+
+/** The tools of the Hubstaff sync group, sorted as `toolNames` answers them: two reads and the start of a run. */
+const HUBSTAFF_SYNC_READS = ['hubstaff_sync_get_run', 'hubstaff_sync_list_runs'];
+const HUBSTAFF_SYNC_TOOLS = [...HUBSTAFF_SYNC_READS, 'hubstaff_sync_start'].sort();
+const isHubstaffSyncToolName = (name: string) => HUBSTAFF_SYNC_TOOLS.includes(name);
 
 describe('the groups every server registers', () => {
 	const saved = { ...process.env };
@@ -392,6 +419,29 @@ describe('the groups every server registers', () => {
 		expect(unlisted).toContain('tax_determine');
 	});
 
+	it('registers the payroll tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'true' });
+
+		expect(toolGroupSwitch('payroll')).toBe('GAUZY_MCP_TOOLS_PAYROLL');
+		expect(registeredUnder({}).filter(isPayrollToolName)).toEqual([]);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'TRUE' })).toEqual(domainToolsOfToday);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: '1' })).toEqual(domainToolsOfToday);
+		expect(switchedOn).toEqual([...domainToolsOfToday, ...PAYROLL_TOOLS].sort());
+		expect(PAYROLL_TOOLS.every((name) => toolGroupOf(name) === 'payroll')).toBe(true);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_PAYROLL: 'true' }, 'session-marie')).toEqual(switchedOn);
+	});
+
+	it('grants the payroll tools under payroll:read, never to a session whose scopes name only other groups', () => {
+		const env = { GAUZY_MCP_TOOLS_PAYROLL: 'true' };
+		const tasksOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'tasks:write' }, 'session-omar');
+		const timesheetsOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'timesheets:read' }, 'session-omar');
+		const payrollOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'payroll:read' }, 'session-omar');
+
+		expect(tasksOnly.filter(isPayrollToolName)).toEqual([]);
+		expect(timesheetsOnly.filter(isPayrollToolName)).toEqual([]);
+		expect(payrollOnly.filter(isPayrollToolName)).toEqual(PAYROLL_TOOLS);
+	});
+
 	it('registers the pricing and promotions tools only once each is switched on, every tool of today kept', () => {
 		const pricingOn = registeredUnder({ GAUZY_MCP_TOOLS_PRICING: 'true' });
 		const promotionsOn = registeredUnder({ GAUZY_MCP_TOOLS_PROMOTIONS: 'true' });
@@ -432,6 +482,29 @@ describe('the groups every server registers', () => {
 
 		expect(determineAt).toBeGreaterThanOrEqual(0);
 		expect(determineAt).toBeLessThan(firstPurchasingAt);
+	});
+
+	it('registers the stock tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'true' });
+
+		expect(toolGroupSwitch('stock')).toBe('GAUZY_MCP_TOOLS_STOCK');
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'TRUE' })).toEqual(domainToolsOfToday);
+		expect(switchedOn.filter(isStockToolName)).toEqual(STOCK_TOOLS);
+		expect(switchedOn.filter((name) => !isStockToolName(name))).toEqual(domainToolsOfToday);
+		expect(STOCK_TOOLS.every((name) => toolGroupOf(name) === 'stock')).toBe(true);
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_STOCK: 'true' }, 'session-marie')).toEqual(switchedOn);
+	});
+
+	it('grants the stock tools under stock:read, never to a session whose scopes name only other groups', () => {
+		const env = { GAUZY_MCP_TOOLS_STOCK: 'true' };
+		const tasksOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'tasks:write' }, 'session-omar');
+		const purchasingOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'purchasing:write' }, 'session-omar');
+		const stockOnly = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'stock:read' }, 'session-omar');
+
+		expect(tasksOnly.filter(isStockToolName)).toEqual([]);
+		expect(purchasingOnly.filter(isStockToolName)).toEqual([]);
+		expect(stockOnly.filter(isStockToolName)).toEqual(STOCK_TOOLS);
+		expect(stockOnly.filter((name) => !isStockToolName(name))).toEqual(domainToolsOfToday);
 	});
 
 	it('registers the subscription tools only once switched on exactly true, every tool of today kept', () => {
@@ -482,5 +555,26 @@ describe('the groups every server registers', () => {
 		expect(reads.filter(isConsoleToolName)).toEqual(CONSOLE_READS);
 		expect(writes.filter(isConsoleToolName)).toEqual(CONSOLE_TOOLS);
 		expect(reads.filter((name) => !isConsoleToolName(name))).toEqual(domainToolsOfToday);
+	});
+
+	it('registers the Hubstaff sync tools only once switched on exactly true, every tool of today kept', () => {
+		const switchedOn = registeredUnder({ GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: 'true' });
+
+		expect(toolGroupSwitch('hubstaff-sync')).toBe('GAUZY_MCP_TOOLS_HUBSTAFF_SYNC');
+		expect(registeredUnder({ GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: '1' })).toEqual(domainToolsOfToday);
+		expect(switchedOn.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_TOOLS);
+		expect(switchedOn.filter((name) => !isHubstaffSyncToolName(name))).toEqual(domainToolsOfToday);
+		expect(HUBSTAFF_SYNC_TOOLS.every((name) => toolGroupOf(name) === 'hubstaff-sync')).toBe(true);
+	});
+
+	it('grants the Hubstaff sync reads under hubstaff-sync:read, and starts runs under its write scope only', () => {
+		const env = { GAUZY_MCP_TOOLS_HUBSTAFF_SYNC: 'true' };
+		const otherGroup = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'subscriptions:write' }, 'session-omar');
+		const reads = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:read' }, 'session-omar');
+		const writes = registeredUnder({ ...env, GAUZY_MCP_TOOLS_SCOPES: 'hubstaff-sync:write' }, 'session-omar');
+
+		expect(otherGroup.filter(isHubstaffSyncToolName)).toEqual([]);
+		expect(reads.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_READS);
+		expect(writes.filter(isHubstaffSyncToolName)).toEqual(HUBSTAFF_SYNC_TOOLS);
 	});
 });

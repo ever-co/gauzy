@@ -3,6 +3,7 @@ import { DeepPartial, FindOptionsWhere, In, IsNull, Not, UpdateResult } from 'ty
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { CurrencyCode, DecimalString, ID, RoundingMode } from '@gauzy/contracts';
 import {
+	assertPlainReferencesNotForeign,
 	LegacyFindOneOptions,
 	Money,
 	MultiORMEnum,
@@ -28,6 +29,7 @@ import { PricePreferenceService } from '../price-preference/price-preference.ser
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertOrganizationUnchanged, inCallerOrganization, statedOrganizations } from '../organization-scope';
 import { IPricingAuthoring, PricingAuthoringGate } from '../pricing-authoring-gate';
+import { PRODUCT_PRICE_REFERENCES } from '../pricing.references';
 import { PriceList } from '../price-list/price-list.entity';
 import { ProductPrice } from './product-price.entity';
 import { TypeOrmProductPriceRepository } from './repository/type-orm-product-price.repository';
@@ -158,6 +160,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 	 * @returns The stored price.
 	 * @throws BadRequestException when the row is not a valid price, when its quantity band overlaps
 	 * a band that already exists for the same tuple, or when it sits below its own margin floor.
+	 * @throws ForbiddenException when its unit belongs to another tenant.
 	 */
 	public async createOne(
 		entity: DeepPartial<ProductPrice>,
@@ -165,6 +168,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 	): Promise<ProductPrice> {
 		const prepared = this.prepare(entity);
 		await this.assertAuthoringAllowed(entity, prepared.organizationId as ID);
+		await this.assertReferencesNotForeign(entity);
 		await this.assertListsAreLive(prepared);
 		await this.assertTierIsFree(prepared, options.ignoreTierOf);
 		this.assertMarginFloor(prepared);
@@ -191,6 +195,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 	 * @returns The update result.
 	 * @throws BadRequestException when the row is not a valid price, when the change would overlap a
 	 * neighbouring band, or when it would fall below the margin floor.
+	 * @throws ForbiddenException when its unit belongs to another tenant.
 	 */
 	public async updateOne(
 		id: ID,
@@ -204,6 +209,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 		const prepared = this.prepare(this.mergeWithStored(existing, entity));
 		const stated = options.stated ?? entity;
 		await this.assertAuthoringAllowed(stated, existing.organizationId ?? this.scope.organizationId);
+		await this.assertReferencesNotForeign(stated);
 
 		// Only a list the caller names is checked: a row of a list deleted since stays editable — it no
 		// longer resolves anyway — and can be moved to a live list.
@@ -293,6 +299,20 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 		prepared: DeepPartial<ProductPrice>
 	): DeepPartial<ProductPrice> {
 		return Object.fromEntries(Object.keys(entity).map((field: keyof ProductPrice) => [field, prepared[field]]));
+	}
+
+	/**
+	 * @param written The price as the caller stated it. A batch row restates the stored unit it left out, so the
+	 * batch passes what it was sent.
+	 * @throws ForbiddenException when it is counted in a unit of another tenant.
+	 */
+	private async assertReferencesNotForeign(written: unknown): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmProductPriceRepository.manager,
+			written,
+			PRODUCT_PRICE_REFERENCES,
+			this.scope.tenantId
+		);
 	}
 
 	/**
@@ -426,6 +446,7 @@ export class ProductPriceService extends TenantAwareCrudService<ProductPrice> {
 				prepared.push(this.prepare(existing ? this.mergeWithStored(existing, payload) : payload));
 				// The item rather than the payload, which restates the stored bounds the item left out.
 				await this.assertAuthoringAllowed(item, existing?.organizationId ?? this.scope.organizationId);
+				await this.assertReferencesNotForeign(item);
 			} catch (error) {
 				throw new BadRequestException(
 					`PRICE_BULK_INVALID: row ${index} of the batch cannot be written — ${this.messageOf(error)}`

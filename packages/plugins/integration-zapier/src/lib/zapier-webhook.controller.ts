@@ -92,15 +92,9 @@ export class ZapierWebhookController {
 			throw new UnauthorizedException('Authorization header must start with Bearer');
 		}
 
-		const token = authorization.split(' ')[1];
-
 		try {
-			// Resolve integration from opaque token or JWT (multi-app OAuth)
-			const integration = await this.zapierService.resolveIntegrationFromBearerToken(token);
-
-			if (!integration) {
-				throw new ForbiddenException('Invalid token');
-			}
+			// Resolve integration from opaque token or JWT (multi-app OAuth), for a member of its organization
+			const integration = await this.resolveBearerIntegration(authorization);
 
 			const { target_url, event } = body;
 
@@ -184,15 +178,10 @@ export class ZapierWebhookController {
 		@Headers('Authorization') authorization: string
 	): Promise<ZapierWebhookSubscription[]> {
 		try {
-			const integrationIdNamed = this.integrationIdOf(integrationId);
-			const named = await this.resolveIntegration(integrationIdNamed, authorization);
-			if (!named.id) {
+			const integration = await this.resolveIntegration(this.integrationIdOf(integrationId), authorization);
+			if (!integration.id) {
 				throw new NotFoundException('Zapier integration not found');
 			}
-			// The bearer path resolves without a membership check: list only for a member of the organization
-			const integration = integrationIdNamed
-				? named
-				: await this.zapierService.findIntegrationForCurrentUser(named.id);
 
 			return await this.zapierWebhookService.findSubscriptions({
 				integrationId: integration.id,
@@ -245,7 +234,9 @@ export class ZapierWebhookController {
 	}
 
 	/**
-	 * The integration the Bearer token resolves to (opaque token or multi-app OAuth JWT).
+	 * The integration the Bearer token resolves to (opaque token or multi-app OAuth JWT), for a member of its
+	 * organization: a token that names no organization resolves to the tenant's only Zapier integration, whichever
+	 * organization that one belongs to.
 	 */
 	private async resolveBearerIntegration(authorization: string): Promise<IIntegrationTenant> {
 		if (!authorization) {
@@ -262,7 +253,7 @@ export class ZapierWebhookController {
 			throw new ForbiddenException('Invalid token');
 		}
 
-		return integration;
+		return await this.zapierService.findIntegrationForCurrentUser(integration.id);
 	}
 
 	/**

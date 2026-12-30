@@ -1,4 +1,4 @@
-import { RequestContext } from '@gauzy/core';
+import { awaitingOwnerToken, RequestContext } from '@gauzy/core';
 import { TEST_CLIENT_BASE_URL, TestBrowser, ZitadelTestApp, createZitadelTestApp, hashParam } from '../fixtures/zitadel-test-app';
 import { TestUser } from '../fixtures/in-memory-accounts';
 
@@ -109,6 +109,16 @@ describe('Explicit linking from Settings (HTTP, against a mock OpenID Provider)'
 		expect(t.gauzyAuth.sentCodes).toEqual([]);
 	});
 
+	it('offers no same-address account while the owner of the address has yet to confirm it', async () => {
+		// An invitation accepted by whoever sent it leaves the account verified, for its own workspace only.
+		me.emailToken = awaitingOwnerToken();
+		t.accounts.addUser({ email: 'me@example.test', tenantName: 'Other' });
+		const key = hashParam(await link(), 'linked');
+
+		const preview = await (await browser.post(`${t.baseUrl}/api/auth/zitadel/link/preview`, { key })).json();
+		expect(preview.siblings).toEqual([]);
+	});
+
 	it('ignores a row id that is not an eligible same-address account', async () => {
 		const stranger = t.accounts.addUser({ email: 'stranger@example.test' });
 		const key = hashParam(await link(), 'linked');
@@ -143,6 +153,25 @@ describe('Explicit linking from Settings (HTTP, against a mock OpenID Provider)'
 		const removed = await browser.delete(`${t.baseUrl}/api/auth/zitadel/link/${identity.id}`);
 		expect(removed.status).toBe(204);
 		expect(t.accounts.links).toHaveLength(0);
+	});
+
+	it('neither links nor disconnects with the token of a third-party app', async () => {
+		const key = hashParam(await link(), 'linked');
+		const confirm = () => browser.post(`${t.baseUrl}/api/auth/zitadel/link/confirm`, { key });
+		const scopes = jest.spyOn(RequestContext, 'currentOAuthAppScopes');
+
+		scopes.mockReturnValue([]);
+		expect((await confirm()).status).toBe(403);
+		expect(t.accounts.links).toHaveLength(0);
+
+		// The person's own session still confirms the same link.
+		scopes.mockReturnValue(null);
+		expect((await confirm()).status).toBe(200);
+		const [identity] = await (await browser.get(`${t.baseUrl}/api/auth/zitadel/identities`)).json();
+
+		scopes.mockReturnValue([]);
+		expect((await browser.delete(`${t.baseUrl}/api/auth/zitadel/link/${identity.id}`)).status).toBe(403);
+		expect(t.accounts.links).toHaveLength(1);
 	});
 
 	it('refuses a second Ever ID of the same issuer on one account', async () => {

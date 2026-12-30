@@ -40,9 +40,10 @@ import {
  * - every one of the capabilities both controllers serve is a root field of the one composed schema, and
  *   each list is a connection with the platform's own cursor codec behind it;
  * - **the guard chain is the controllers' and no field states a permission**, because neither controller
- *   has a permission on its class or on any handler: the tenant guard is on the class, the role guard and
- *   the same three roles are on the handlers the controllers declare, and the inherited CRUD routes carry
- *   neither — which is why the role guard is restated per field rather than put on the class;
+ *   has a permission on its class or on any handler: the tenant guard is on the class, and the role guard
+ *   and the same three roles are on every read and write route, the count and the node the controllers
+ *   override only to state them included — and the role guard is restated per field, where the
+ *   controllers state it;
  * - **every field reads its own resource's controller** for the guards and the roles, so the grouping
  *   cannot drift from either;
  * - the two bulk removals are fields of their own while the interview-scoped read folds into the list.
@@ -354,8 +355,8 @@ describe('CandidateInterviewVocabularyResolver — the SDL declares the capabili
 			'interviewId',
 			'personalQualities'
 		]);
-		// The delivered bulk update dispatches without awaiting and answers nothing, so the field answers
-		// the fact that the write was accepted rather than a page it would have to read first.
+		// The delivered bulk update answers nothing once its writes are made, so the field answers the
+		// fact that they were made rather than a page it would have to read again.
 		expect(schema.getType('Mutation')).toBeTruthy();
 		expect(
 			(schema.getType('Mutation') as { getFields(): Record<string, { type: { toString(): string } }> }).getFields()[
@@ -675,13 +676,14 @@ describe('CandidateInterviewVocabularyResolver — the guard stack is the contro
 		expect(rolesOfField(field)).toEqual(rolesOfRoute(controller, route));
 	});
 
-	it('restates the role guard and the same three roles on the routes that state them, and nowhere else', () => {
-		// The role guard is on the handlers the two controllers declare — the two lifecycle routes and the
-		// edit included, which they now override only to state the roles — and the inherited CRUD routes
-		// still left (the count and the node) carry neither it nor the roles. That asymmetry is the
-		// controllers' own, and it is why the guard is per field rather than on the class.
+	it('restates the role guard and the same three roles on every field, as every route states them', () => {
+		// The role guard is on every handler of the two controllers — the two lifecycle routes, the edit,
+		// the count and the node included, which they override only to state the roles — so every field
+		// states it. The inherited count and node stated no role before.
 		for (const field of [
 			'candidateTechnologies',
+			'candidateTechnology',
+			'candidateTechnologyCount',
 			'createCandidateTechnology',
 			'updateCandidateTechnology',
 			'deleteCandidateTechnology',
@@ -691,6 +693,8 @@ describe('CandidateInterviewVocabularyResolver — the guard stack is the contro
 			'updateCandidateTechnologiesBulk',
 			'deleteCandidateTechnologiesBulk',
 			'candidatePersonalQualities',
+			'candidatePersonalQuality',
+			'candidatePersonalQualityCount',
 			'createCandidatePersonalQuality',
 			'updateCandidatePersonalQuality',
 			'deleteCandidatePersonalQuality',
@@ -703,14 +707,15 @@ describe('CandidateInterviewVocabularyResolver — the guard stack is the contro
 			expect(rolesOfField(field)).toEqual([RolesEnum.CANDIDATE, RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN]);
 		}
 
-		for (const field of [
-			'candidateTechnology',
-			'candidateTechnologyCount',
-			'candidatePersonalQuality',
-			'candidatePersonalQualityCount'
-		]) {
-			expect(guardsOfField(field)).not.toContain(RoleGuard);
-			expect(rolesOfField(field)).toBeUndefined();
+		for (const controller of [CandidateTechnologiesController, CandidatePersonalQualitiesController]) {
+			for (const route of ['getCount', 'pagination', 'findById']) {
+				expect(guardsOfRoute(controller, route)).toContain(RoleGuard);
+				expect(rolesOfRoute(controller, route)).toEqual([
+					RolesEnum.CANDIDATE,
+					RolesEnum.SUPER_ADMIN,
+					RolesEnum.ADMIN
+				]);
+			}
 		}
 	});
 

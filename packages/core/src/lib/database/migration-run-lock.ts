@@ -1,8 +1,13 @@
-import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DataSource, Migration, MigrationExecutor, QueryRunner } from 'typeorm';
 import { DatabaseTypeEnum, migrationsStatementTimeoutMs } from '@gauzy/config';
-import { MYSQL_DRIVERS } from './migration-helpers';
+import { withExpressionIndexesLeftToMigrations } from './expression-index-synchronization';
+import {
+	recordMigratedGeneratedColumns,
+	takeKeyColumnGenerations,
+	withKeyColumnGenerations
+} from './generated-column-synchronization';
+import { databaseScopedMysqlLockName, MYSQL_DRIVERS, readDatabaseScopedMysqlLockName } from './migration-helpers';
 
 /**
  * The Postgres advisory lock held around a whole migration run (two fixed 32-bit keys). The two-key
@@ -17,16 +22,16 @@ export const POSTGRES_MIGRATION_RUN_LOCK_POLL_MS = 1000;
 /** How often a Postgres process still waiting for the run lock says so. */
 export const POSTGRES_MIGRATION_RUN_LOCK_REPORT_MS = 60_000;
 
+/** The key the MySQL named lock held around a whole migration run is built from. */
+const MYSQL_MIGRATION_RUN_LOCK_KEY = 'gauzy:migration-run';
+
 /**
  * The start of the MySQL named lock held around a whole migration run. Named locks are server-wide, so the
  * name goes on with a digest of the database's full name (MySQL refuses lock names over 64 characters): two
  * databases on one server never wait for each other, as on Postgres, where advisory locks belong to one
  * database. Individual migrations lock `gauzy:migration:<timestamp or name>`, which this name never equals.
  */
-export const MYSQL_MIGRATION_RUN_LOCK_PREFIX = 'gauzy:migration-run:';
-
-/** Hex characters of the SHA-256 kept after the prefix: 60 characters in all. */
-const MYSQL_MIGRATION_RUN_LOCK_DIGEST_LENGTH = 40;
+export const MYSQL_MIGRATION_RUN_LOCK_PREFIX = `${MYSQL_MIGRATION_RUN_LOCK_KEY}:`;
 
 /**
  * How long a MySQL run waits for the lock. Finite because MariaDB refuses the negative timeout MySQL reads as
@@ -36,9 +41,7 @@ export const MYSQL_MIGRATION_RUN_LOCK_TIMEOUT_SECONDS = 3600;
 
 /** The MySQL run lock's name for one database, from its full name. */
 export function mysqlMigrationRunLockName(database: string): string {
-	const digest = createHash('sha256').update(database).digest('hex');
-	const shortDigest = digest.slice(0, MYSQL_MIGRATION_RUN_LOCK_DIGEST_LENGTH);
-	return `${MYSQL_MIGRATION_RUN_LOCK_PREFIX}${shortDigest}`;
+	return databaseScopedMysqlLockName(MYSQL_MIGRATION_RUN_LOCK_KEY, database);
 }
 
 type RunMigrationsOptions = Parameters<DataSource['runMigrations']>[0];
@@ -297,9 +300,7 @@ async function acquireMySqlRunLock(queryRunner: QueryRunner): Promise<void> {
 
 /** The run lock's name for the database this session uses. */
 async function readMySqlRunLockName(queryRunner: QueryRunner): Promise<string> {
-	const [row] = await queryRunner.query('SELECT DATABASE() AS `database`');
-	const database = String(row?.database ?? '');
-	return mysqlMigrationRunLockName(database);
+	return readDatabaseScopedMysqlLockName(queryRunner, MYSQL_MIGRATION_RUN_LOCK_KEY);
 }
 
 /**
@@ -354,8 +355,33 @@ async function discardMySqlSession(queryRunner: QueryRunner): Promise<void> {
  *
  * Used for every Gauzy data source that runs migrations: the application's (`DatabaseModule`), the
  * migration CLI and the seeder. SQLite runs exactly as before.
+ *
+ * Its schema synchronization (`DB_SYNCHRONIZE`, development only) leaves to the migrations the indexes
+ * PostgreSQL holds on an expression, which TypeORM cannot read (see expression-index-synchronization.ts), and records
+ * on MySQL the expression of the generated columns the migrations created (see generated-column-synchronization.ts).
+ * The MySQL key columns of the unique rules keep their generation only while the schema is built, so no query of the
+ * application reads them back.
  */
 export class MigrationLockingDataSource extends DataSource {
+	protected override async buildMetadatas(): Promise<void> {
+		await super.buildMetadatas();
+		takeKeyColumnGenerations(this);
+	}
+
+	override async synchronize(dropBeforeSync = false): Promise<void> {
+		return withKeyColumnGenerations(this, async () => {
+			// Not connected, TypeORM's own method throws the right error; dropped first, the schema holds nothing to keep.
+			const keepsTheSchema = this.isInitialized && !dropBeforeSync;
+			if (!keepsTheSchema) {
+				return super.synchronize(dropBeforeSync);
+			}
+			return withExpressionIndexesLeftToMigrations(this, async () => {
+				await recordMigratedGeneratedColumns(this);
+				return super.synchronize(dropBeforeSync);
+			});
+		});
+	}
+
 	override async runMigrations(options?: RunMigrationsOptions): Promise<Migration[]> {
 		const runLock = migrationRunLockFor(this.options);
 		if (!runLock || !this.isInitialized) {

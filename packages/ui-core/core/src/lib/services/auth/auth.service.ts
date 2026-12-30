@@ -9,7 +9,11 @@ import {
 	IUserRegistrationInput,
 	IUserSigninWorkspaceResponse,
 	IUserTokenInput,
+	ITermsAcceptanceClaim,
 	ITermsAcceptanceDocument,
+	ITermsNoticeDates,
+	ITermsNoticeSeenInput,
+	ITermsPendingDocument,
 	PermissionsEnum,
 	RolesEnum
 } from '@gauzy/contracts';
@@ -138,6 +142,29 @@ export class AuthService {
 		return this.http.get<ITermsAcceptanceDocument[]>(`${API_PREFIX}/terms/required`, {
 			params: toParams(locale ? { locale } : {})
 		});
+	}
+
+	/**
+	 * The required legal documents the signed-in user has not accepted in their current version. Empty on
+	 * an installation that does not show the notice about updated Terms, which is the default.
+	 */
+	getPendingTermsDocuments(locale?: string): Observable<ITermsPendingDocument[]> {
+		return this.http.get<ITermsPendingDocument[]>(`${API_PREFIX}/terms/pending`, {
+			params: toParams(locale ? { locale } : {})
+		});
+	}
+
+	/**
+	 * Record that the notice about this document was shown to the signed-in user. The API keeps the first time,
+	 * and answers it with the day from which the document applies to them.
+	 */
+	markTermsNoticeSeen(notice: ITermsNoticeSeenInput): Observable<ITermsNoticeDates> {
+		return this.http.post<ITermsNoticeDates>(`${API_PREFIX}/terms/seen`, notice);
+	}
+
+	/** Record that the signed-in user accepts these documents, named exactly as the server published them. */
+	acceptTerms(terms: ITermsAcceptanceClaim[]): Observable<unknown> {
+		return this.http.post(`${API_PREFIX}/terms/accept`, { terms });
 	}
 
 	requestPassword(requestPasswordInput): Observable<{ id?: string; token?: string }> {

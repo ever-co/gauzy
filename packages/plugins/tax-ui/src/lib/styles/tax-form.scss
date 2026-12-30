@@ -1,0 +1,58 @@
+// The grid every tax form is laid out on. Fields keep one width, so columns line up between the sections.
+:host {
+  display: block;
+}
+
+.section {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  float: none;
+  width: auto;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--text-basic-color);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.note {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--text-hint-color);
+}
+
+.note.warning {
+  color: var(--color-warning-default);
+}
+
+.error {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--color-danger-default);
+}
+
+// The browser draws the date button and its calendar, dark on dark unless the theme says so.
+@each $theme in (dark, cosmic, gauzy-dark, material-dark) {
+  :host-context(.nb-theme-#{$theme}) input[type='date'] {
+    color-scheme: dark;
+  }
+}

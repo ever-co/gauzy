@@ -7,11 +7,13 @@ import {
 	PATH_METADATA,
 	PIPES_METADATA
 } from '@nestjs/common/constants';
+import { instanceToPlain } from 'class-transformer';
 import { PERMISSIONS_METADATA } from '@gauzy/constants';
 import { DEFAULT_COUPON_FORMAT } from '../coupon/coupon.service';
 import { PromotionPermission } from '../promotion.permissions';
 import { GiftCardBalanceDTO } from './dto';
 import { GiftCardController } from './gift-card.controller';
+import { GiftCard } from './gift-card.entity';
 
 /**
  * R2-G30: `POST /gift-cards` without a `code` failed on the column's NOT NULL, while `issueGiftCard` minted one. The
@@ -52,6 +54,15 @@ describe('GiftCardController.create — a card issued without a code is given on
 
 		expect(couponService.generateCode).not.toHaveBeenCalled();
 		expect(issued[0]).toMatchObject({ code: 'GC-OWN' });
+	});
+
+	it('answers the issued card without the stored form of its PIN', () => {
+		const card = Object.assign(new GiftCard(), { id: 'gc-1', code: 'GC-OWN', pin: 'stored-pin-digest' });
+
+		const answer = instanceToPlain(card);
+
+		expect(answer).toMatchObject({ id: 'gc-1', code: 'GC-OWN' });
+		expect(answer).not.toHaveProperty('pin');
 	});
 });
 

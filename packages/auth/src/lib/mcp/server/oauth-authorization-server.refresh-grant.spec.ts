@@ -29,8 +29,13 @@ describe('OAuth2AuthorizationServer refresh_token grant', () => {
 		return { grant, tokenManager, errorHandler, responseBuilder };
 	}
 
+	/** What the client registry answers for the client of the request. */
+	function registeredFor(...grantTypes: string[]) {
+		jest.spyOn(oAuth2ClientManager, 'validateClient').mockResolvedValue({ clientId: 'client-1', grantTypes } as any);
+	}
+
 	beforeEach(() => {
-		jest.spyOn(oAuth2ClientManager, 'validateClient').mockResolvedValue({ clientId: 'client-1' } as any);
+		registeredFor('authorization_code', 'refresh_token');
 	});
 
 	afterEach(() => jest.restoreAllMocks());
@@ -53,6 +58,30 @@ describe('OAuth2AuthorizationServer refresh_token grant', () => {
 		expect(responseBuilder.sendTokenResponse).toHaveBeenCalled();
 		// The client is in use: a flood of registrations does not make the registry forget it
 		expect(markClientUsed).toHaveBeenCalledWith('client-1');
+	});
+
+	it('refreshes for a client registered for the code grant alone: it was given the refresh token with its code', async () => {
+		registeredFor('authorization_code');
+		const { grant, tokenManager, responseBuilder } = build(async (userId) => ({ sub: userId }));
+		tokenManager.refreshAccessToken.mockResolvedValue({ accessToken: 'new', tokenType: 'Bearer', expiresIn: 900 });
+
+		await grant();
+
+		expect(responseBuilder.sendTokenResponse).toHaveBeenCalled();
+	});
+
+	it('refuses a client registered for neither grant, before the token is read', async () => {
+		registeredFor('client_credentials');
+		const { grant, tokenManager, errorHandler } = build(async (userId) => ({ sub: userId }));
+
+		await grant();
+
+		expect(tokenManager.refreshAccessToken).not.toHaveBeenCalled();
+		expect(errorHandler.handleOAuthError).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ error: 'unauthorized_client' }),
+			400
+		);
 	});
 
 	it('answers invalid_grant when the manager refuses (deactivated user)', async () => {

@@ -74,6 +74,8 @@ jest.mock('../repositories/type-orm-document-category.repository', () => ({
 jest.mock('../repositories/mikro-orm-document-category.repository', () => ({
 	MikroOrmDocumentCategoryRepository: class {}
 }));
+jest.mock('../entities/document.entity', () => ({ Document: class {} }));
+jest.mock('./document.service', () => ({ DocumentService: class {} }));
 jest.mock('../dto', () => ({}));
 
 import { BadRequestException } from '@nestjs/common';
@@ -143,7 +145,7 @@ describe('DocumentCategoryService — the category service keeps every caller in
 		}
 	);
 	const repository = { manager: { createQueryBuilder: () => builder }, createQueryBuilder: () => builder };
-	const service = new CategoryService(repository as never, {} as never);
+	const service = new CategoryService(repository as never, {} as never, {} as never);
 
 	beforeEach(() => {
 		confinement.boundary = null;

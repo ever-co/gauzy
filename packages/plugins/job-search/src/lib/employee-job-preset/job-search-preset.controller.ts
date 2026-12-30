@@ -1,9 +1,7 @@
 import { Controller, HttpStatus, Get, Query, Post, Body, Param, Delete, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ID, IGetJobPresetCriterionInput, PermissionsEnum } from '@gauzy/contracts';
-import { GauzyAIService } from '@gauzy/plugin-integration-ai';
 import {
-	EmployeeService,
 	PermissionGuard,
 	Permissions,
 	TenantPermissionGuard,
@@ -21,19 +19,18 @@ import { CreateJobPresetDTO, JobPresetQueryDTO, SaveJobPresetCriterionDTO } from
  * The routes are the job-matching page's, which the web app opens to `ORG_JOB_MATCHING_VIEW` alone, so the
  * class states that grant for every route, the writes included (no edit grant of its own exists). They used
  * to state no guard and no permission, so any member of the tenant (VIEWER, EMPLOYEE, CANDIDATE) could list
- * the presets (which also re-syncs every active employee to Gauzy AI), create one, or add and delete its
- * criteria.
+ * the presets, create one, or add and delete its criteria.
  */
 @ApiTags('JobSearchPreset')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
 @Permissions(PermissionsEnum.ORG_JOB_MATCHING_VIEW)
 @Controller('/job-preset')
 export class JobSearchPresetController {
-	constructor(
-		private readonly jobPresetService: JobPresetService,
-		private readonly employeeService: EmployeeService,
-		private readonly gauzyAIService: GauzyAIService
-	) {}
+	private readonly jobPresetService: JobPresetService;
+
+	constructor(jobPresetService: JobPresetService) {
+		this.jobPresetService = jobPresetService;
+	}
 
 	/**
 	 * Retrieves all employee job presets.
@@ -53,15 +50,9 @@ export class JobSearchPresetController {
 	})
 	@Get('/')
 	@UseValidationPipe({ whitelist: true })
-	async getAll(@Query() input: JobPresetQueryDTO) {
-		console.log('GetAll Presets called. We will sync all employees now');
-
-		// Synchronize all active employees
-		const employees = await this.employeeService.findAllActive();
-		await this.gauzyAIService.syncEmployees(employees);
-
-		// Retrieve all job presets based on the provided query parameters
-		return await this.jobPresetService.getAll(input);
+	getAll(@Query() input: JobPresetQueryDTO) {
+		// Listing presets is a read. Never provision employees or load their credentials here.
+		return this.jobPresetService.getAll(input);
 	}
 
 	/**

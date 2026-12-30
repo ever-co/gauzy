@@ -13,7 +13,8 @@ jest.mock('@gauzy/core', () => ({
 	RequestContext: {
 		currentTenantId: () => 'tenant-1',
 		currentOrganizationId: () => 'organization-1',
-		currentUserId: () => 'user-1'
+		currentUserId: () => 'user-1',
+		hasAnyPermission: () => false
 	},
 	UseValidationPipe: () => () => undefined,
 	UUIDValidationPipe: class UUIDValidationPipe {},

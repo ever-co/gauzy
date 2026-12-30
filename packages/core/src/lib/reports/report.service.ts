@@ -6,6 +6,7 @@ import { RequestContext } from './../core/context';
 import { Report } from './report.entity';
 import { assertReportCatalogueAuthoringEnabled, REPORT_CATALOGUE_TEXT_MAX, ReportCategoryService } from './report-category.service';
 import { REPORT_SLUG_PATTERN } from './dto/report-authoring.dto';
+import { relationsInsideCatalogue, REPORT_CATALOGUE_RELATIONS } from './report-catalogue-scope';
 import { listReportsThrough, ReportFeatureFilter } from './report-feature-filter';
 import { MikroOrmReportRepository } from './repository/mikro-orm-report.repository';
 import { TypeOrmReportRepository } from './repository/type-orm-report.repository';
@@ -96,9 +97,11 @@ export class ReportService extends CrudService<Report> {
 	 * @returns A promise that resolves to an object containing paginated report items and total count.
 	 */
 	public async findAllReports(filter?: any): Promise<IPagination<Report>> {
-		// Builds its own query, so the check in the CRUD read methods never runs: assert the
-		// sensitive-relation table on the client-supplied relations before anything is loaded.
-		this.assertRelationsPermitted(filter);
+		const relations = relationsInsideCatalogue(filter?.relations, REPORT_CATALOGUE_RELATIONS);
+
+		// Builds its own query, so the check in the CRUD read methods never runs. It is made on the relations that
+		// are loaded: one the catalogue does not serve is dropped, and a client that names it still gets its reports.
+		this.assertRelationsPermitted({ ...filter, relations });
 
 		console.time(`ReportService.findAll took seconds`);
 		// Extract organizationId and tenantId from filter
@@ -110,7 +113,7 @@ export class ReportService extends CrudService<Report> {
 				const [items, total] = await this.mikroOrmRepository.findAndCount(
 					{},
 					{
-						populate: [...(filter.relations ? filter.relations : []), 'reportOrganizations'] as any[]
+						populate: [...relations, 'reportOrganizations'] as any[]
 					}
 				);
 
@@ -126,6 +129,10 @@ export class ReportService extends CrudService<Report> {
 					);
 					s.showInMenu = !!orgs.length;
 					delete s.reportOrganizations;
+					// The category's reports are the same instances, read with the switches of every organization.
+					for (const sibling of s.category?.reports ?? []) {
+						delete sibling.reportOrganizations;
+					}
 					return s;
 				});
 
@@ -138,7 +145,7 @@ export class ReportService extends CrudService<Report> {
 				// Fetch all reports and their associated organizations in a single query
 				const qb = this.typeOrmRepository.createQueryBuilder('report');
 				qb.setFindOptions({
-					...(filter.relations ? { relations: parseFindOptionsRelations(filter.relations) } : {})
+					...(relations.length > 0 ? { relations: parseFindOptionsRelations(relations) } : {})
 				});
 				qb.leftJoinAndSelect(
 					'report.reportOrganizations',

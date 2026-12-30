@@ -12,6 +12,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { ADMIN_CONSOLE_FEATURE_ROW } from '../../admin-console.features';
+import { adminConsoleMysqlLockName } from '../admin-console-migration-lock';
 import { SeedAdminConsoleFeature1791000029170 } from './1791000029170-SeedAdminConsoleFeature';
 
 type Catalogue = typeof import('@gauzy/core/src/lib/feature/commerce-feature-catalogue');
@@ -264,7 +265,8 @@ describe('SeedAdminConsoleFeature1791000029170', () => {
 	});
 
 	describe('on MySQL', () => {
-		const LOCK = 'gauzy-admin-console:migrations';
+		const LOCK = adminConsoleMysqlLockName('gauzy_acme');
+		const DATABASE_READ = { sql: 'SELECT DATABASE() AS `database`', parameters: [] };
 
 		/**
 		 * A MySQL runner that records each statement: the named lock answers `acquired`, the probes of the catalogue
@@ -281,6 +283,9 @@ describe('SeedAdminConsoleFeature1791000029170', () => {
 			const answers = [...options.found];
 			const query = async (sql: string, parameters: unknown[] = []) => {
 				statements.push({ sql, parameters });
+				if (sql === DATABASE_READ.sql) {
+					return [{ database: 'gauzy_acme' }];
+				}
 				if (sql.startsWith('SELECT GET_LOCK')) {
 					return [{ acquired: options.acquired }];
 				}
@@ -309,7 +314,8 @@ describe('SeedAdminConsoleFeature1791000029170', () => {
 
 			await new SeedAdminConsoleFeature1791000029170().up(queryRunner);
 
-			expect(statements[0]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [LOCK] });
+			expect(statements[0]).toEqual(DATABASE_READ);
+			expect(statements[1]).toEqual({ sql: 'SELECT GET_LOCK(?, 120) AS `acquired`', parameters: [LOCK] });
 			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
 			const inserts = statements.filter((statement) => statement.sql.startsWith('INSERT'));
 			expect(inserts.map((statement) => statement.sql)).toEqual([
@@ -329,7 +335,7 @@ describe('SeedAdminConsoleFeature1791000029170', () => {
 
 			await expect(new SeedAdminConsoleFeature1791000029170().up(queryRunner)).rejects.toThrow('disk full');
 
-			expect(statements[0].sql).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
+			expect(statements[1].sql).toBe('SELECT GET_LOCK(?, 120) AS `acquired`');
 			expect(statements[statements.length - 1]).toEqual({ sql: 'SELECT RELEASE_LOCK(?)', parameters: [LOCK] });
 		});
 
@@ -337,10 +343,13 @@ describe('SeedAdminConsoleFeature1791000029170', () => {
 			const { queryRunner, statements } = mysqlRunner({ acquired: 0, found: [false], tenantIds: ['acme'] });
 
 			await expect(new SeedAdminConsoleFeature1791000029170().up(queryRunner)).rejects.toThrow(
-				'Could not acquire the MySQL migration lock gauzy-admin-console:migrations.'
+				`Could not acquire the MySQL migration lock ${LOCK}.`
 			);
 
-			expect(statements.map((statement) => statement.sql)).toEqual(['SELECT GET_LOCK(?, 120) AS `acquired`']);
+			expect(statements.map((statement) => statement.sql)).toEqual([
+				DATABASE_READ.sql,
+				'SELECT GET_LOCK(?, 120) AS `acquired`'
+			]);
 		});
 	});
 });

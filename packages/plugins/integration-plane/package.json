@@ -38,7 +38,7 @@
 		"@nestjs/axios": "github:ever-co/nestjs-axios#master",
 		"@nestjs/cqrs": "^12.1.0",
 		"@nestjs/swagger": "^12.0.2",
-		"axios": "^1.20.0",
+		"axios": "^1.23.0",
 		"class-transformer": "^0.5.1",
 		"class-validator": "^0.15.1",
 		"rxjs": "^7.8.2",

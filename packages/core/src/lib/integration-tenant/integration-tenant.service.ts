@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { FindManyOptions, IsNull, Not } from 'typeorm';
+import { DeleteResult, FindManyOptions, IsNull, Not } from 'typeorm';
 import {
 	ID,
 	IIntegrationEntitySetting,
@@ -53,6 +53,18 @@ export class IntegrationTenantService extends TenantAwareCrudService<Integration
 	 */
 	async findManagers(scope: { tenantId: ID; organizationId: ID }): Promise<IntegrationManagers> {
 		return findIntegrationManagers(this.typeOrmRepository.manager, scope);
+	}
+
+	/**
+	 * Deletes a connection the provider has ended on its own side, with its settings. A verified webhook reports it, so
+	 * there is no user in context, and `delete` fails without one: the statement is bounded by the tenant of the
+	 * connection instead.
+	 *
+	 * @param id - The connection.
+	 * @param tenantId - The tenant that owns it, as stored.
+	 */
+	async deleteEndedByProvider(id: ID, tenantId: ID): Promise<DeleteResult> {
+		return await this.typeOrmRepository.delete({ id, tenantId });
 	}
 
 	/**

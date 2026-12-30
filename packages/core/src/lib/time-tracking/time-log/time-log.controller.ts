@@ -9,15 +9,18 @@ import {
 	Query,
 	UseGuards,
 	Delete,
-	UseInterceptors,
-	ValidationPipe
+	UseInterceptors
 } from '@nestjs/common';
 import { HiddenProjectRows, HiddenProjectsInterceptor } from '../../organization-project/hidden-projects.interceptor';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { DeleteResult, FindOneOptions, UpdateResult } from 'typeorm';
+import { FeatureFlag } from '@gauzy/common';
 import {
+	FeatureEnum,
 	IActivityLog,
 	ITimeLog,
+	ITimeLogProjectMismatchPage,
+	ITimeLogRefileResult,
 	ITimeLogSplitResult,
 	PermissionsEnum,
 	ID,
@@ -40,15 +43,17 @@ import { TimeLog } from './time-log.entity';
 import { TimeLogService } from './time-log.service';
 import { OrganizationPolicyTarget, Permissions } from './../../shared/decorators';
 import {
+	FeatureFlagGuard,
 	OrganizationPermissionGuard,
 	PermissionGuard,
 	TenantBaseGuard,
 	EmployeeTrackedDataGuard
 } from './../../shared/guards';
-import { UUIDValidationPipe, UseValidationPipe } from './../../shared/pipes';
+import { UUIDValidationPipe, UseValidationPipe, ReservedKeyValidationPipe } from './../../shared/pipes';
 import {
 	CreateManualTimeLogDTO,
 	DeleteTimeLogDTO,
+	RefileTimeLogsDTO,
 	SplitTimeLogDTO,
 	UpdateManualTimeLogDTO,
 	UpdateTimeLogTagsDTO
@@ -61,11 +66,13 @@ import {
 	TimeLogHistoryQueryDTO,
 	TimeLogDailyReportQueryDTO,
 	TimeLogListQueryDTO,
+	TimeLogProjectMismatchQueryDTO,
 	TimeLogQueryDTO
 } from './dto/query';
 import { TimeLogBodyTransformPipe } from './pipes';
 import { TimeLogConflictAccessGuard } from './guards/time-log-conflict-access.guard';
 import { TimeLogHistoryService } from './time-log-history.service';
+import { TimeLogProjectMismatchService } from './time-log-project-mismatch.service';
 
 @ApiTags('TimeLog')
 @UseGuards(TenantBaseGuard, PermissionGuard)
@@ -77,7 +84,8 @@ export class TimeLogController {
 		private readonly _timeLogService: TimeLogService,
 		private readonly bulkExecutor: BulkExecutor,
 		private readonly organizationPermissionGuard: OrganizationPermissionGuard,
-		private readonly _timeLogHistoryService?: TimeLogHistoryService
+		private readonly _timeLogHistoryService?: TimeLogHistoryService,
+		private readonly _timeLogProjectMismatchService?: TimeLogProjectMismatchService
 	) {}
 
 	/**
@@ -212,6 +220,27 @@ export class TimeLogController {
 	@UseValidationPipe({ whitelist: true, transform: true })
 	async getWeeklyReport(@Query() options: TimeLogQueryDTO): Promise<any | null> {
 		return await this._timeLogService.getWeeklyReport(options);
+	}
+
+	/**
+	 * The entries of a period filed under another project than their task's, oldest first, 50 a page. The caller sees
+	 * the entries the timesheet pages list to them. Answers 404 while the time tracking controls are off.
+	 *
+	 * @param query The period, and optionally some members, some projects and the page.
+	 */
+	@ApiOperation({ summary: "The time entries filed under another project than their task's" })
+	@ApiResponse({
+		status: HttpStatus.OK,
+		description: 'A page of entries, each with its project and its task (with the project the task belongs to)'
+	})
+	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid input, or QUERY_CURSOR_INVALID' })
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'The time tracking controls are off' })
+	@UseGuards(FeatureFlagGuard, EmployeeTrackedDataGuard)
+	@FeatureFlag(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS)
+	@Get('report/project-mismatch')
+	@UseValidationPipe({ whitelist: true, transform: true })
+	async getProjectMismatch(@Query() query: TimeLogProjectMismatchQueryDTO): Promise<ITimeLogProjectMismatchPage> {
+		return await this._timeLogProjectMismatchService.findMismatches(query);
 	}
 
 	/**
@@ -376,7 +405,7 @@ export class TimeLogController {
 	@UseGuards(OrganizationPermissionGuard)
 	@Permissions(PermissionsEnum.ALLOW_MANUAL_TIME)
 	async addManualTime(
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		@Body(TimeLogBodyTransformPipe, new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
 		entity: CreateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.addManualTime(entity);
@@ -461,6 +490,40 @@ export class TimeLogController {
 	}
 
 	/**
+	 * Files time entries under their task's project, or, in a preview (`preview` left out or true), answers what would
+	 * change and writes nothing. Each entry is written on its own, with a row in its history that names the caller: one
+	 * that may not be refiled is skipped with the reason, the others go on. Under the update's permission and
+	 * organization policy. Answers 404 while the time tracking controls are off.
+	 *
+	 * @param entity The organization and its entries (at most 1,000), and `preview: false` to write.
+	 * @returns One item per entry: refiled, or skipped with the reason.
+	 */
+	@ApiOperation({ summary: "File time entries under their task's project, or preview it" })
+	@ApiResponse({
+		status: HttpStatus.CREATED,
+		description:
+			'One item per entry: REFILED, or SKIPPED with NOT_FOUND, NOT_ALLOWED, NO_TASK_PROJECT, NOTHING_TO_CHANGE, ' +
+			'RUNNING, TIMESHEET_APPROVED, TIMESHEET_LOCKED, INVOICED, CHANGED or FAILED'
+	})
+	@ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid input, such as more than 1,000 entries' })
+	@ApiResponse({
+		status: HttpStatus.FORBIDDEN,
+		description: 'The caller may not change time, or the organization does not allow it'
+	})
+	@ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'The time tracking controls are off' })
+	@Post('refile-to-task-project')
+	@UseGuards(FeatureFlagGuard, OrganizationPermissionGuard)
+	@FeatureFlag(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS)
+	@Permissions(PermissionsEnum.ALLOW_MODIFY_TIME)
+	// The answer names only the entries and projects its caller may see, so it is replayed to nobody else
+	@Idempotent({ scope: 'time_log.refile', required: false, resourceType: 'time_log', perCaller: true })
+	async refileToTaskProject(
+		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: RefileTimeLogsDTO
+	): Promise<ITimeLogRefileResult> {
+		return await this._timeLogProjectMismatchService.refileToTaskProject(entity);
+	}
+
+	/**
 	 * Update time log
 	 * @param id The ID of the time log entry to be updated.
 	 * @param entity The updated data for the manual time log.
@@ -490,7 +553,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async updateManualTime(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(TimeLogBodyTransformPipe, new ValidationPipe({ transform: true, whitelist: true }))
+		@Body(TimeLogBodyTransformPipe, new ReservedKeyValidationPipe({ transform: true, whitelist: true }))
 		entity: UpdateManualTimeLogDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.updateManualTime(id, entity);
@@ -524,7 +587,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async splitTimeLog(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: SplitTimeLogDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: SplitTimeLogDTO
 	): Promise<ITimeLogSplitResult> {
 		return await this._timeLogService.splitTimeLog(id, entity);
 	}
@@ -549,7 +612,7 @@ export class TimeLogController {
 	@OrganizationPolicyTarget(TimeLog)
 	async updateTimeLogTags(
 		@Param('id', UUIDValidationPipe) id: ID,
-		@Body(new ValidationPipe({ transform: true, whitelist: true })) entity: UpdateTimeLogTagsDTO
+		@Body(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) entity: UpdateTimeLogTagsDTO
 	): Promise<ITimeLog> {
 		return await this._timeLogService.updateTimeLogTags(id, entity);
 	}

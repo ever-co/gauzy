@@ -37,6 +37,7 @@ import { PlanCardComponent } from './components/plan-card/plan-card.component';
 
 import { SubscriptionPreviewComponent } from './components/subscription-preview/subscription-preview.component';
 import { AsyncPipe, TitleCasePipe } from '@angular/common';
+import { LegalLinkDirective } from '../../../../../directives/legal-link.directive';
 import { SpinnerButtonDirective } from '../../../../../directives/spinner-button.directive';
 
 export interface IPluginSubscriptionPlanSelectionContext {
@@ -65,7 +66,7 @@ export interface IPluginSubscriptionPlanSelectionResult {
     templateUrl: './plugin-subscription-plan-selection.component.html',
     styleUrls: ['./plugin-subscription-plan-selection.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NbCardModule, NbIconModule, NbButtonModule, NbTooltipModule, NbAlertModule, SubscriptionStatusBadgeComponent, FormsModule, ReactiveFormsModule, PlanCardComponent, NbButtonGroupModule, NbFormFieldModule, NbInputModule, SpinnerButtonDirective, NbCheckboxModule, SubscriptionPreviewComponent, AsyncPipe, TitleCasePipe]
+    imports: [NbCardModule, NbIconModule, NbButtonModule, NbTooltipModule, NbAlertModule, SubscriptionStatusBadgeComponent, FormsModule, ReactiveFormsModule, PlanCardComponent, NbButtonGroupModule, NbFormFieldModule, NbInputModule, SpinnerButtonDirective, NbCheckboxModule, SubscriptionPreviewComponent, AsyncPipe, TitleCasePipe, LegalLinkDirective]
 })
 export class PluginSubscriptionPlanSelectionComponent implements OnInit, OnDestroy {
 	@Input() plugin: IPlugin;

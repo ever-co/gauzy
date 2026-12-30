@@ -10,7 +10,8 @@ import {
 	ICandidateTechnologies,
 	ICandidatePersonalQualities,
 	ICandidateInterview,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import {
 	CandidateCriterionsRatingService,
@@ -97,13 +98,28 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 		return res;
 	}
 
+	/**
+	 * Reads the verdicts already filed for this candidate, to disable the interviewers who have filed one.
+	 *
+	 * The verdicts are read with ORG_CANDIDATES_VIEW. Without it, or when the read is refused, the dialog opens with
+	 * no interviewer disabled instead of failing.
+	 */
 	private async loadFeedbacks() {
+		if (!this.organization || !this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)) {
+			return;
+		}
 		const { id: organizationId, tenantId } = this.organization;
-		const result = await this.candidateFeedbacksService.getAll(['interviewer'], {
-			candidateId: this.candidateId,
-			organizationId,
-			tenantId
-		});
+		let result: { items: ICandidateFeedback[] };
+		try {
+			result = await this.candidateFeedbacksService.getAll(['interviewer'], {
+				candidateId: this.candidateId,
+				organizationId,
+				tenantId
+			});
+		} catch (error) {
+			console.log('Error while loading candidate feedbacks', error);
+			return;
+		}
 		if (result) {
 			for (const feedback of result.items) {
 				if (feedback.interviewId === this.interviewId && feedback.interviewer) {
@@ -138,8 +154,12 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 			this.form.get('technologies').value.every((el: number) => el) &&
 			this.form.get('personalQualities').value.every((el: number) => el)
 		) {
+			// The verdict is filed in steps: an empty row, its ratings, then its content and interviewer. A later step can
+			// be refused (the interviewer's seat was taken, which a user without ORG_CANDIDATES_VIEW cannot see), and the
+			// empty row must not stay behind then.
+			let feedback: ICandidateFeedback = null;
 			try {
-				const feedback = await this.candidateFeedbacksService.create({
+				feedback = await this.candidateFeedbacksService.create({
 					...this.emptyFeedback,
 					candidateId: this.candidateId,
 					interviewId: this.interviewId,
@@ -170,6 +190,14 @@ export class CandidateInterviewFeedbackComponent extends TranslationBaseComponen
 				this.dialogRef.close(updated);
 				this.form.reset();
 			} catch (error) {
+				if (feedback?.id) {
+					// Its ratings go with it.
+					await this.candidateFeedbacksService
+						.delete(feedback.id, this.interviewId)
+						.catch((cleanupError) =>
+							console.log('Error while removing an unfinished feedback', cleanupError)
+						);
+				}
 				this.toastrService.danger('NOTES.CANDIDATE.EXPERIENCE.ERROR', 'TOASTR.TITLE.ERROR', {
 					error: error.error ? error.error.message : error.message
 				});

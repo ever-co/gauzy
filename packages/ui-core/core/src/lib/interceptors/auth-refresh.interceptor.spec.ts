@@ -2,7 +2,9 @@ import { HttpClient, HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromD
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { DesktopAuthTokenChannel } from '@gauzy/contracts';
 import { AuthService } from '../services/auth/auth.service';
+import { ElectronService } from '../services/auth/electron.service';
 import { Store } from '../services/store/store.service';
 import { AuthRefreshInterceptor } from './auth-refresh.interceptor';
 
@@ -101,5 +103,133 @@ describe('AuthRefreshInterceptor — the redirect when a session cannot be refre
 		await failWithStaleSession();
 
 		expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], {});
+	});
+});
+
+/**
+ * The Gauzy window of the desktop app holds the same refresh token as the timer window, and the API replaces a refresh
+ * token each time it is used: it refreshes in its turn through the main process, takes over the pair the timer got
+ * instead of presenting the refresh token that pair replaced, and asks for it before giving up on a refused refresh.
+ */
+describe('AuthRefreshInterceptor — the Gauzy window of the desktop app', () => {
+	const newer = { token: 'access-2', refreshToken: 'refresh-2' };
+
+	let http: HttpClient;
+	let backend: HttpTestingController;
+	let store: { token: string | null; refresh_token: string | null };
+	let authService: { refreshToken: jest.Mock };
+	let router: { url: string; navigate: jest.Mock; getCurrentNavigation: jest.Mock; serializeUrl: (tree: any) => string };
+	let ipcRenderer: { on: jest.Mock; invoke: jest.Mock };
+
+	function setUp(electron: Record<string, unknown>) {
+		TestBed.configureTestingModule({
+			providers: [
+				provideHttpClient(withInterceptorsFromDi()),
+				provideHttpClientTesting(),
+				{ provide: Store, useValue: store },
+				{ provide: AuthService, useValue: authService },
+				{ provide: ElectronService, useValue: electron },
+				{ provide: Router, useValue: router },
+				{ provide: HTTP_INTERCEPTORS, useClass: AuthRefreshInterceptor, multi: true }
+			]
+		});
+		http = TestBed.inject(HttpClient);
+		backend = TestBed.inject(HttpTestingController);
+	}
+
+	/** One request answered 401, then answered with the token it is replayed with. */
+	async function requestWithExpiredToken(): Promise<string | null> {
+		const done = new Promise<unknown>((resolve) =>
+			http.get('/api/user/me').subscribe({ next: resolve, error: () => resolve('failed') })
+		);
+		backend.expectOne('/api/user/me').flush({}, { status: 401, statusText: 'Unauthorized' });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		const replays = backend.match('/api/user/me');
+		const token = replays[0]?.request.headers.get('Authorization') ?? null;
+		replays.forEach((replay) => replay.flush({ id: 'user-1' }));
+		await done;
+		return token;
+	}
+
+	beforeEach(() => {
+		store = { token: 'access-1', refresh_token: 'refresh-1' };
+		authService = { refreshToken: jest.fn(async () => ({ token: 'access-3', refresh_token: 'refresh-3' })) };
+		router = {
+			url: '/pages/dashboard',
+			navigate: jest.fn().mockResolvedValue(true),
+			getCurrentNavigation: jest.fn().mockReturnValue(null),
+			serializeUrl: (tree: any) => String(tree)
+		};
+		ipcRenderer = { on: jest.fn(), invoke: jest.fn() };
+	});
+
+	afterEach(() => backend.verify());
+
+	it('takes over the pair the timer refreshed to instead of refreshing', async () => {
+		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
+			channel === DesktopAuthTokenChannel.BEFORE_REFRESH ? { tokens: newer, refresh: false } : undefined
+		);
+		setUp({ isElectron: true, ipcRenderer });
+
+		await expect(requestWithExpiredToken()).resolves.toBe('Bearer access-2');
+
+		expect(authService.refreshToken).not.toHaveBeenCalled();
+		expect(store).toEqual({ token: 'access-2', refresh_token: 'refresh-2' });
+		expect(router.navigate).not.toHaveBeenCalled();
+	});
+
+	it('refreshes in its turn and tells the main process the pair it got', async () => {
+		ipcRenderer.invoke.mockImplementation(async (channel: string) =>
+			channel === DesktopAuthTokenChannel.BEFORE_REFRESH ? { tokens: null, refresh: true } : undefined
+		);
+		setUp({ isElectron: true, ipcRenderer });
+
+		await expect(requestWithExpiredToken()).resolves.toBe('Bearer access-3');
+
+		expect(authService.refreshToken).toHaveBeenCalledWith('refresh-1');
+		expect(ipcRenderer.invoke).toHaveBeenCalledWith(DesktopAuthTokenChannel.AFTER_REFRESH, {
+			token: 'access-3',
+			refreshToken: 'refresh-3'
+		});
+		expect(store).toEqual({ token: 'access-3', refresh_token: 'refresh-3' });
+	});
+
+	it('asks the main process before giving up on a refused refresh, and stays signed in with the newer pair', async () => {
+		authService.refreshToken.mockRejectedValue(new Error('401 Token is rotated'));
+		ipcRenderer.invoke.mockImplementation(async (channel: string, request: { onlyIfNewer?: boolean }) => {
+			if (channel !== DesktopAuthTokenChannel.BEFORE_REFRESH) return undefined;
+			return request.onlyIfNewer ? { tokens: newer, refresh: false } : { tokens: null, refresh: true };
+		});
+		setUp({ isElectron: true, ipcRenderer });
+
+		await expect(requestWithExpiredToken()).resolves.toBe('Bearer access-2');
+
+		expect(store).toEqual({ token: 'access-2', refresh_token: 'refresh-2' });
+		expect(router.navigate).not.toHaveBeenCalled();
+	});
+
+	it('ends the session as before when the main process has no newer pair either', async () => {
+		authService.refreshToken.mockRejectedValue(new Error('401 Token is not active'));
+		ipcRenderer.invoke.mockImplementation(async (channel: string, request: { onlyIfNewer?: boolean }) => {
+			if (channel !== DesktopAuthTokenChannel.BEFORE_REFRESH) return undefined;
+			return request.onlyIfNewer ? { tokens: null, refresh: false } : { tokens: null, refresh: true };
+		});
+		setUp({ isElectron: true, ipcRenderer });
+
+		await expect(requestWithExpiredToken()).resolves.toBeNull();
+
+		expect(store).toEqual({ token: null, refresh_token: null });
+		expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], { queryParams: { returnUrl: '/pages/dashboard' } });
+	});
+
+	it('refreshes as the web app does outside Electron, without asking the main process', async () => {
+		setUp({ isElectron: false, ipcRenderer });
+
+		await expect(requestWithExpiredToken()).resolves.toBe('Bearer access-3');
+
+		expect(authService.refreshToken).toHaveBeenCalledWith('refresh-1');
+		expect(ipcRenderer.invoke).not.toHaveBeenCalled();
+		expect(ipcRenderer.on).not.toHaveBeenCalled();
 	});
 });

@@ -9,6 +9,11 @@ set -ex
 EVER_APP_LINKS_SED=$(printf '%s' "${EVER_APP_LINKS:-}" | tr -d '\r\n' | sed -e 's/\\/\\\\\\\\/g' -e 's/[&|]/\\&/g' -e "s/'/\\\\\\\\'/g" -e 's/"/\\\\"/g')
 export EVER_APP_LINKS_SED
 
+# A coordinate with anything but a number's characters (42 38'45.3"N, say) could end the JS string it lands in and
+# break the whole bundle: it counts as not set, and the app keeps the map center it was built with.
+case "$DEFAULT_LATITUDE" in *[!0-9.+-]*) export DEFAULT_LATITUDE='' ;; esac
+case "$DEFAULT_LONGITUDE" in *[!0-9.+-]*) export DEFAULT_LONGITUDE='' ;; esac
+
 # Use envsubst to create the actual replacements_values.sed file with values from env vars
 envsubst < replacements.sed > replacements_values.sed
 

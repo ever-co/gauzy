@@ -10,7 +10,7 @@ import 'brace/ext/language_tools';
 import 'brace/mode/handlebars';
 import 'brace/theme/sqlserver';
 import 'brace/theme/tomorrow_night';
-import { distinctUntilChange } from '@gauzy/ui-core/common';
+import { distinctUntilChange, toInertHtml } from '@gauzy/ui-core/common';
 import { combineLatest, Subject } from 'rxjs';
 import { debounceTime, filter, tap } from 'rxjs/operators';
 import { AceEditorComponent } from 'ngx-ace-editor-wrapper';
@@ -168,7 +168,7 @@ export class EmailTemplatesComponent extends TranslationBaseComponent implements
 
 			const { html: email } = await this.emailTemplateService.generateTemplatePreview(result.template);
 			const { html: subject } = await this.emailTemplateService.generateTemplatePreview(result.subject);
-			this.previewEmail = this.sanitizer.bypassSecurityTrustHtml(email);
+			this.previewEmail = this.sanitizer.bypassSecurityTrustHtml(toInertHtml(email));
 			this.previewSubject = this.sanitizer.sanitize(SecurityContext.HTML, subject);
 		} catch (error) {
 			this.toastrService.danger(error);
@@ -180,7 +180,7 @@ export class EmailTemplatesComponent extends TranslationBaseComponent implements
 		this.form.get('subject').updateValueAndValidity();
 
 		const { html } = await this.emailTemplateService.generateTemplatePreview(code);
-		this.previewSubject = this.sanitizer.bypassSecurityTrustHtml(html);
+		this.previewSubject = this.sanitizer.bypassSecurityTrustHtml(toInertHtml(html));
 	}
 
 	async onEmailChange(code: string) {
@@ -188,7 +188,7 @@ export class EmailTemplatesComponent extends TranslationBaseComponent implements
 		this.form.get('mjml').updateValueAndValidity();
 
 		const { html } = await this.emailTemplateService.generateTemplatePreview(code);
-		this.previewEmail = this.sanitizer.bypassSecurityTrustHtml(html);
+		this.previewEmail = this.sanitizer.bypassSecurityTrustHtml(toInertHtml(html));
 	}
 
 	setViewMode(mode: EmailTemplatesViewMode) {

@@ -9,7 +9,8 @@ type Rate = number | string | null | undefined;
 
 /** A log as the pricing reads it: the rates it stores, and its employee for a log that stores none. */
 export type PricedLog = Pick<ITimeLog, 'billRateValue' | 'billRateCurrency' | 'ratesStored'> & {
-	employee?: Pick<IEmployee, 'billRateValue' | 'billRateCurrency'> | null;
+	employeeId?: ITimeLog['employeeId'];
+	employee?: (Pick<IEmployee, 'billRateValue' | 'billRateCurrency'> & Partial<Pick<IEmployee, 'id'>>) | null;
 };
 
 /** A rate and the currency it is in (already the organization's when the rate states none). */
@@ -128,8 +129,24 @@ function rateOrNull(rate: Rate): number | null {
 	return Number(rate);
 }
 
-/** The billing rate a report row of the log states, so a client prices the row as the API does. */
-export function rateOfReportRow(log: PricedLog): Pick<IReportDayTaskRow, 'billRateValue' | 'billRateCurrency'> {
+/**
+ * The billing rate a report row of the log states, so a client prices the row as the API does.
+ *
+ * A log that stores no rate is priced at its employee's current billing rate, one of the employee's money fields: the
+ * row states it only when `mayReadEmployeeMoney` lets the caller read that employee's money (their own, or every
+ * employee's, see `mayReadMoneyOf`), and leaves it out otherwise, as the employee's own record does. A rate the log
+ * stores is the log's own and is always stated.
+ *
+ * @param log The log, with its employee when it may store no rate.
+ * @param mayReadEmployeeMoney Whether the caller may read the money fields of the log's employee.
+ */
+export function rateOfReportRow(
+	log: PricedLog,
+	mayReadEmployeeMoney: (log: PricedLog) => boolean
+): Partial<Pick<IReportDayTaskRow, 'billRateValue' | 'billRateCurrency'>> {
+	if (!storesRates(log) && !mayReadEmployeeMoney(log)) {
+		return {};
+	}
 	const { rate, currency } = billingRateOfLog(log);
 	return { billRateValue: rateOrNull(rate), billRateCurrency: currency };
 }

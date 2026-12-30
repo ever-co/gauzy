@@ -1,17 +1,46 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { I18nContext } from 'nestjs-i18n';
 import { EntityManager } from 'typeorm';
-import { ID, IManualTimeInput, IOrganization } from '@gauzy/contracts';
-import { OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
+import {
+	FeatureEnum,
+	ID,
+	IManualTimeInput,
+	IOrganization,
+	TimeLogSourceEnum,
+	WEB_TIMER_DISABLED
+} from '@gauzy/contracts';
+import { OrganizationProject, OrganizationTeam, OrganizationTeamEmployee, Task } from '../../core/entities/internal';
 import { activeGroupWhere, activeMembershipWhere } from '../../employee/managed-employee.service';
+import type { FeatureService, IFeatureToggleScope } from '../../feature/feature.service';
 
 /** The code of the refusal of a time entry that misses what its organization requires. */
 export const TRACKING_FIELD_REQUIRED = 'TRACKING_FIELD_REQUIRED';
 
+/** The code of the refusal of a typed time entry whose task belongs to another project. */
+export const TASK_PROJECT_MISMATCH = 'TASK_PROJECT_MISMATCH';
+
+export { WEB_TIMER_DISABLED };
+
+/** The translation of the refusal's message, with the two project names as `taskProject` and `entryProject`. */
+export const TASK_PROJECT_MISMATCH_MESSAGE_KEY = 'TIME_TRACKING.TASK_PROJECT_MISMATCH';
+
 /**
- * The organization switches the server holds every time entry to. Both are off by default. The other `require*`
- * switches (task, client, description, reason) stay with the clients that check them.
+ * The organization switches the server holds every time entry to. All are off by default. The other `require*`
+ * switches (task, client, description, reason) stay with the clients that check them. `timeFollowsTaskProject`
+ * counts only while the time tracking controls feature is on: a caller passes it only then.
  */
-export type ITrackingRequirements = Pick<IOrganization, 'requireTeam' | 'requireProject'>;
+export type ITrackingRequirements = Pick<
+	IOrganization,
+	'requireTeam' | 'requireProject' | 'timeFollowsTaskProject' | 'allowWebTimer'
+>;
+
+/** The project a tracked time entry is filed under, when time follows the task's project. */
+export interface ITaskProjectFiling {
+	/** The project the entry is filed under. */
+	projectId: ID | null | undefined;
+	/** The project the entry was sent with, when it is filed under its task's project instead. */
+	refiledFromProjectId?: ID;
+}
 
 /** What a time entry is filed under. */
 export interface ITrackedContext {
@@ -130,6 +159,158 @@ export function assertRequiredContext(requirements: ITrackingRequirements | unde
 }
 
 /**
+ * The project a tracked time entry (a timer start or restart, a tracker or offline upload) is filed under while the
+ * organization files time under the task's project: its task's project, when the task has one. An entry sent with
+ * another project says which one it was sent with. An entry without a task, or whose task has no project, keeps the
+ * project it was sent with, and so does every entry while the switch is off.
+ *
+ * @param manager Reads the task.
+ * @param employee The employee the entry is for; the task is read in their organization.
+ * @param context The entry as sent.
+ * @param requirements The organization's switches.
+ */
+export async function projectIdFollowingTask(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	context: ITrackedContext,
+	requirements: ITrackingRequirements | undefined
+): Promise<ITaskProjectFiling> {
+	const { projectId, taskId } = context;
+	if (requirements?.timeFollowsTaskProject !== true || !taskId) {
+		return { projectId };
+	}
+	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
+	if (!taskProjectId) {
+		return { projectId };
+	}
+	// The task's project sent in another case is the same project: filed under its stored id, as nothing moved
+	if (isSameId(taskProjectId, projectId)) {
+		return { projectId: taskProjectId };
+	}
+	return projectId ? { projectId: taskProjectId, refiledFromProjectId: projectId } : { projectId: taskProjectId };
+}
+
+/**
+ * Refuses a typed time entry (one a person entered, not one a tracker uploaded) whose task belongs to another project
+ * than the entry's, while the organization files time under the task's project. An entry without a task or without a
+ * project is accepted, and so is one whose task has no project. An edit that leaves the entry with exactly the task
+ * and the project it held is accepted too, even after the task moved to another project.
+ *
+ * @param manager Reads the task and the two projects.
+ * @param employee The employee the entry is for; the task and the projects are read in their organization.
+ * @param context The entry as it would be saved.
+ * @param requirements The organization's switches.
+ * @param stored The entry as stored, for an edit; nothing for a new entry.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH, both project ids and a message naming both
+ * projects, in the request's language.
+ */
+export async function assertTaskInProject(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	context: ITrackedContext,
+	requirements: ITrackingRequirements | undefined,
+	stored?: ITrackedContext | null
+): Promise<void> {
+	const { projectId, taskId } = context;
+	if (requirements?.timeFollowsTaskProject !== true || !taskId || !projectId) {
+		return;
+	}
+	const keepsStoredPair = !!stored && isSameId(stored.taskId, taskId) && isSameId(stored.projectId, projectId);
+	if (keepsStoredPair) {
+		return;
+	}
+	const taskProjectId = await projectIdOfTask(manager, employee, taskId);
+	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
+		return;
+	}
+	return await refuseTaskProjectMismatch(manager, employee, { taskProjectId, projectId });
+}
+
+/**
+ * Refuses a typed time entry filed under another project than its task's, naming both.
+ *
+ * @param manager Reads the names of the two projects.
+ * @param employee The employee the entry is for; the projects are read in their organization.
+ * @param mismatch The task's project and the entry's.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH, always.
+ */
+export async function refuseTaskProjectMismatch(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	{ taskProjectId, projectId }: { taskProjectId: ID; projectId: ID }
+): Promise<never> {
+	const names = {
+		taskProject: await projectNameOf(manager, employee, taskProjectId),
+		entryProject: await projectNameOf(manager, employee, projectId)
+	};
+	throw new BadRequestException({
+		message: taskProjectMismatchMessage(names),
+		code: TASK_PROJECT_MISMATCH,
+		taskProjectId,
+		projectId
+	});
+}
+
+/** Tells whether a feature is on for a scope, as `FeatureService` does. */
+export type IFeatureToggles = Pick<FeatureService, 'isFeatureEnabledIn'>;
+
+/**
+ * The organization's switches as an entry meets them: "time follows the task's project" and "timer in the web app"
+ * count only while the time tracking controls are on, whatever their stored values. The feature is read only when one
+ * of them departs from its default; with nothing to ask, neither applies (time stays under the project sent, and the
+ * web app's timer runs). It is read for the organization the switches are of, not the request's: a person who writes
+ * another organization's time works in their own.
+ *
+ * @param requirements The organization's switches.
+ * @param features Tells whether the time tracking controls are on.
+ * @param scope That organization and its tenant.
+ */
+export async function requirementsUnderControls<T extends ITrackingRequirements>(
+	requirements: T | undefined,
+	features: IFeatureToggles | undefined,
+	scope: IFeatureToggleScope
+): Promise<T | undefined> {
+	const departsFromDefaults = requirements?.timeFollowsTaskProject === true || requirements?.allowWebTimer === false;
+	if (!departsFromDefaults) {
+		return requirements;
+	}
+	const controlsOn = await features?.isFeatureEnabledIn(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, scope);
+	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false, allowWebTimer: true };
+}
+
+/**
+ * Refuses a timer start from the web app (a start sent without a source is one: its run is recorded as the web app's)
+ * while the organization turned the web app's timer off. Starts from any other app, and every stop and discard, are
+ * not affected: a timer running when the switch was turned off keeps running, and stops from any app.
+ *
+ * @param requirements The organization's switches, under the time tracking controls (`requirementsUnderControls`).
+ * @param source The app the start is sent from.
+ * @throws ForbiddenException with the code WEB_TIMER_DISABLED.
+ */
+export function assertWebTimerAllowed(
+	requirements: Pick<IOrganization, 'allowWebTimer'> | undefined,
+	source: TimeLogSourceEnum | undefined
+): void {
+	const fromWebApp = (source || TimeLogSourceEnum.WEB_TIMER) === TimeLogSourceEnum.WEB_TIMER;
+	if (fromWebApp && requirements?.allowWebTimer === false) {
+		throw new ForbiddenException({
+			code: WEB_TIMER_DISABLED,
+			message: "The web app's timer is turned off in this organization: start the timer from another app."
+		});
+	}
+}
+
+/**
+ * Whether two ids name one record: a UUID is read in any case, and the database gives it back in lowercase.
+ *
+ * @param a An id, as sent or stored.
+ * @param b Another.
+ */
+function isSameId(a: ID | null | undefined, b: ID | null | undefined): boolean {
+	return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+}
+
+/**
  * The employee's only active team of the organization, or null when they are in several or in none. A membership
  * or a team that is inactive, archived or deleted does not count.
  */
@@ -185,6 +366,29 @@ async function defaultProjectIdOfTeam(
 		select: { id: true, defaultProjectId: true }
 	});
 	return team?.defaultProjectId ?? null;
+}
+
+/** A project's name, read in the employee's organization; its id when it cannot be read there. */
+async function projectNameOf(manager: EntityManager, employee: ITrackedEmployee, projectId: ID): Promise<string> {
+	const { organizationId, tenantId } = employee;
+	const project = await manager.findOne(OrganizationProject, {
+		where: { id: projectId, tenantId, organizationId },
+		select: { id: true, name: true }
+	});
+	return project?.name || projectId;
+}
+
+/** The mismatch refusal's message, in the request's language when one is set and translated; in English otherwise. */
+function taskProjectMismatchMessage(names: { taskProject: string; entryProject: string }): string {
+	const translated = I18nContext.current()?.t(TASK_PROJECT_MISMATCH_MESSAGE_KEY, { args: names });
+	if (typeof translated === 'string' && translated && translated !== TASK_PROJECT_MISMATCH_MESSAGE_KEY) {
+		return translated;
+	}
+	const { taskProject, entryProject } = names;
+	return (
+		`This task belongs to the project "${taskProject}", not "${entryProject}". ` +
+		`Choose the task's project or another task, and try again.`
+	);
 }
 
 /** Whether the organization requires the field and the entry leaves it empty. */

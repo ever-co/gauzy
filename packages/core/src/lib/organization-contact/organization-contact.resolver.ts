@@ -175,16 +175,16 @@ const ORGANIZATION_CONTACT_DEFAULT_SORT: readonly ConnectionSortKey[] = [
  *
  * **The guard chain and the permission are the controller's, field by field.** The controller
  * carries `TenantPermissionGuard` on the class and states `PermissionGuard` with a permission on
- * seven of the routes this surface mirrors rather than on the class — the count, the creation, the
- * edit, the employee assignment, the removal, the soft removal and the recovery — so this resolver
- * carries the tenant guard on the class and states exactly that pair on exactly those seven fields.
- * Three of them mirror routes the CRUD base would otherwise have served ungated: the controller
- * overrides `delete`, `softRemove` and `softRecover` for no other reason than to attach the gate, and
- * a field left unpermissioned here would be a way to remove, withdraw or restore a party that the
- * route refuses — the same capability decided two different ways, with this surface as the permissive
- * one. The list, the one row and the employee look-up carry no permission on either surface, and
- * neither do the fields that mirror them: a field that demanded one would refuse a caller the REST
- * route serves.
+ * every route this surface mirrors rather than on the class — the list, the one row, the employee
+ * look-up and the count take `ORG_CONTACT_VIEW`; the creation, the edit, the employee assignment,
+ * the removal, the soft removal and the recovery take their write grants — so this resolver carries
+ * the tenant guard on the class and states exactly that pair on every field. Three of them mirror
+ * routes the CRUD base would otherwise have served ungated: the controller overrides `delete`,
+ * `softRemove` and `softRecover` for no other reason than to attach the gate, and a field left
+ * unpermissioned here would be a way to remove, withdraw or restore a party that the route refuses —
+ * the same capability decided two different ways, with this surface as the permissive one. The same
+ * holds for the reads: a read field left open here would hand the contact book to a role the routes
+ * refuse it.
  *
  * **A party is not written here.** The delivered create and edit dispatch a command whose handler
  * stores the party with its detail row in one call, so both fields dispatch that command rather than
@@ -213,9 +213,11 @@ export class OrganizationContactResolver {
 	) {}
 
 	/**
-	 * The parties of the caller's organization, newest first.
+	 * The parties of the caller's organization, newest first. `ORG_CONTACT_VIEW`, as the list route.
 	 */
 	@Query('organizationContacts')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	async organizationContacts(
 		@Args('filter') filter?: ConnectionFilter,
 		@Args('sort') sort?: ConnectionSortKey[],
@@ -253,9 +255,11 @@ export class OrganizationContactResolver {
 	 *
 	 * The delivered route joins the relations its `data` parameter names and none otherwise, so the
 	 * field asks the same read for the same empty relation list — which is what a REST caller that
-	 * names none gets.
+	 * names none gets. `ORG_CONTACT_VIEW`, as the route.
 	 */
 	@Query('organizationContact')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	async organizationContact(@Args('id', { type: () => ID }) id: Id): Promise<IOrganizationContact | null> {
 		try {
 			return await this.organizationContactService.findById(id, []);
@@ -274,8 +278,11 @@ export class OrganizationContactResolver {
 	 * The same read the route performs, with the same options: the employee is the path segment, the
 	 * organization and the contact type are the query parameters the read is scoped and narrowed by,
 	 * and the tenant is taken from the credential by the service rather than stated here.
+	 * `ORG_CONTACT_VIEW`, as the route.
 	 */
 	@Query('organizationContactsByEmployee')
+	@UseGuards(PermissionGuard)
+	@Permissions(PermissionsEnum.ORG_CONTACT_VIEW)
 	async organizationContactsByEmployee(
 		@Args('employeeId', { type: () => ID }) employeeId: Id,
 		@Args('organizationId', { type: () => ID }) organizationId: Id,

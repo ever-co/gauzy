@@ -3,13 +3,22 @@ import { authManager } from '../common/auth-manager';
 import { sanitizeErrorMessage } from '../common/error-utils';
 
 /**
+ * The error a tool answers when the caller's login gives it no tenant, organization or user to act for. When the
+ * sign-in the caller acts with failed (GAUZY_API_TOKEN, or the GAUZY_AUTO_LOGIN email and password), the tool gives
+ * why, as a request it sends does (the password taken out); otherwise it answers `message`.
+ */
+export const loginContextError = (message: string): Error => new Error(authManager.getSignInError() ?? message);
+
+/**
  * Helper function to validate organization context and return default parameters
  */
 export const validateOrganizationContext = () => {
 	const defaultParams = authManager.getDefaultParams();
 
 	if (!defaultParams.organizationId) {
-		throw new Error('Organization ID not available. Please ensure you are logged in and have an organization.');
+		throw loginContextError(
+			'Organization ID not available. Please ensure you are logged in and have an organization.'
+		);
 	}
 
 	return defaultParams;
@@ -28,7 +37,9 @@ export const resolveOrganizationScope = (
 	const resolvedTenantId = tenantId || defaultParams.tenantId;
 
 	if (!resolvedOrganizationId) {
-		throw new Error('Organization ID not available. Please ensure you are logged in and have an organization.');
+		throw loginContextError(
+			'Organization ID not available. Please ensure you are logged in and have an organization.'
+		);
 	}
 
 	return {
@@ -69,6 +80,7 @@ export const buildListQuery = (
 /**
  * Reads a list route page by page, for the tools that search or count rows the API only lists.
  * `query` builds the query of one page; `stop` ends the read before the rows run out; `headers` go with every page.
+ * A route may answer `{ items, total }` or, as `GET /stock-levels` does, the rows alone.
  */
 export const readAllPages = async <T>(
 	path: string,
@@ -80,10 +92,11 @@ export const readAllPages = async <T>(
 	const items: T[] = [];
 
 	for (let page = 1; ; page++) {
-		const response = await apiClient.get<{ items?: T[]; total?: number }>(path, {
+		const answer = await apiClient.get<T[] | { items?: T[]; total?: number }>(path, {
 			params: query(page, take),
 			...(headers && { headers })
 		});
+		const response = Array.isArray(answer) ? { items: answer } : answer;
 		const batch = response?.items ?? [];
 		items.push(...batch);
 

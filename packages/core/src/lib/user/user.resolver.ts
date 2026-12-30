@@ -29,6 +29,7 @@ import { Idempotent } from '../idempotency/idempotent.decorator';
 import { Permissions } from '../shared/decorators';
 import { FeatureFlagGuard, PermissionGuard, TenantPermissionGuard } from '../shared/guards';
 import { FEATURE_GRAPHQL } from '../feature/graphql-feature.code';
+import { PROFILE_PASSWORD_MIN_LENGTH, assertPasswordLength } from '../password-hash/password-length';
 import { UserController } from './user.controller';
 import { User } from './user.entity';
 import { UserService } from './user.service';
@@ -49,6 +50,7 @@ export interface ICreateUserInput {
 export interface IUpdateUserInput extends Partial<ICreateUserInput> {
 	id: Id;
 	hash?: string;
+	currentPassword?: string;
 	defaultOrganizationId?: Id;
 	defaultTeamId?: Id;
 	lastOrganizationId?: Id;
@@ -325,7 +327,14 @@ export class UserResolver {
 	@UseGuards(TenantPermissionGuard, PermissionGuard)
 	@Permissions(PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT)
 	async updateUser(@Args('input') input: IUpdateUserInput): Promise<IUser> {
-		return await this.userService.updateProfile(input.id, { ...input, id: input.id } as unknown as User);
+		assertPasswordLength(input.hash, PROFILE_PASSWORD_MIN_LENGTH);
+
+		const { currentPassword, ...profile } = input;
+		return await this.userService.updateProfile(
+			input.id,
+			{ ...profile, id: input.id } as unknown as User,
+			currentPassword
+		);
 	}
 
 	/**

@@ -1,10 +1,10 @@
-import { Inject, Injectable, NestMiddleware } from '@nestjs/common';
+import { Inject, Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Request, Response, NextFunction } from 'express';
-import { IIntegrationSetting, IntegrationEnum } from '@gauzy/contracts';
+import { ID, IIntegrationSetting, IntegrationEnum, RolesEnum } from '@gauzy/contracts';
 import { arrayToObject, isNotEmpty } from '@gauzy/utils';
-import { IntegrationTenantService } from '@gauzy/core';
+import { ConnectionEntityManager, IntegrationTenantService, UserOrganization } from '@gauzy/core';
 import { RequestConfigProvider } from './request-config.provider';
 
 /**
@@ -19,30 +19,63 @@ import { RequestConfigProvider } from './request-config.provider';
  * @param authorization The `Authorization` header.
  */
 export function bearerTenantId(authorization: string | undefined): string | undefined {
+	const tenantId = bearerClaims(authorization)?.['tenantId'];
+	return typeof tenantId === 'string' && tenantId ? tenantId : undefined;
+}
+
+function bearerClaims(authorization: string | undefined): Record<string, unknown> | undefined {
 	const payload = /^Bearer\s+([^.\s]+)\.([^.\s]+)\.[^\s]*$/i.exec(authorization ?? '')?.[2];
 	if (!payload) {
 		return undefined;
 	}
 	try {
-		const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-		return typeof claims?.tenantId === 'string' && claims.tenantId ? claims.tenantId : undefined;
+		return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) ?? undefined;
 	} catch {
 		return undefined;
 	}
 }
+
+/** The roles that reach every organization of their tenant, a member of it or not. */
+const TENANT_ADMIN_ROLES: unknown[] = [RolesEnum.SUPER_ADMIN, RolesEnum.ADMIN];
 
 /** How long the absence of a Gauzy AI integration is remembered for an organization (milliseconds). */
 export const INTEGRATION_ABSENCE_TTL_MS = 60 * 1000;
 
 @Injectable()
 export class IntegrationAIMiddleware implements NestMiddleware {
-	private logging = false;
+	private readonly logger = new Logger(IntegrationAIMiddleware.name);
 
 	constructor(
 		@Inject(CACHE_MANAGER) private cacheManager: Cache,
 		private readonly _integrationTenantService: IntegrationTenantService,
-		private readonly _requestConfigProvider: RequestConfigProvider
+		private readonly _requestConfigProvider: RequestConfigProvider,
+		private readonly _manager: ConnectionEntityManager
 	) {}
+
+	/**
+	 * Whether the caller may use the keys of this organization, which a header or the body names. The token's own
+	 * claims answer for nearly every request; a member whose token is for another organization is looked up.
+	 */
+	private async reachesOrganization(authorization: string | undefined, organizationId: ID): Promise<boolean> {
+		const claims = bearerClaims(authorization) ?? {};
+		if (claims['organizationId'] === organizationId || TENANT_ADMIN_ROLES.includes(claims['role'])) {
+			return true;
+		}
+		const userId = claims['id'];
+		if (typeof userId !== 'string' || !userId) {
+			return false;
+		}
+		const memberships = await this._manager.getRepository(UserOrganization).count({
+			where: {
+				userId,
+				organizationId,
+				tenantId: bearerTenantId(authorization),
+				isActive: true,
+				isArchived: false
+			}
+		});
+		return memberships > 0;
+	}
 
 	/**
 	 * Middleware to handle setting up AI integration configuration headers based on request headers and body.
@@ -54,14 +87,9 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 	async use(request: Request, _response: Response, next: NextFunction) {
 		try {
 			// The caller's tenant (never a header or the body: see bearerTenantId), and an organization within it
-			const tenantId = bearerTenantId(request.header('authorization'));
+			const authorization = request.header('authorization');
+			const tenantId = bearerTenantId(authorization);
 			const organizationId = request.header('organization-id') || request.body?.organizationId;
-
-			// Logging tenant and organization IDs if logging is enabled
-			if (this.logging) {
-				console.log('Auth Tenant-ID Header: %s', tenantId);
-				console.log('Auth Organization-ID Header: %s', organizationId);
-			}
 
 			// Initialize custom headers
 			request.headers['X-APP-ID'] = null;
@@ -73,25 +101,14 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 			this._requestConfigProvider.resetConfig();
 
 			// Check if tenant and organization IDs are not empty
-			if (isNotEmpty(tenantId) && isNotEmpty(organizationId)) {
-				if (this.logging) {
-					console.log(
-						`Getting Gauzy AI integration settings from Cache for tenantId: ${tenantId}, organizationId: ${organizationId}`
-					);
-				}
-
+			const isScoped = isNotEmpty(tenantId) && isNotEmpty(organizationId);
+			if (isScoped && (await this.reachesOrganization(authorization, organizationId))) {
 				const cacheKey = `integrationTenantSettings_${tenantId}_${organizationId}_${IntegrationEnum.GAUZY_AI}`;
 
 				// Fetch integration settings from cache
 				let integrationTenantSettings: IIntegrationSetting[] = await this.cacheManager.get(cacheKey);
 
 				if (!integrationTenantSettings) {
-					if (this.logging) {
-						console.log(
-							`Gauzy AI integration settings NOT loaded from Cache for tenantId: ${tenantId}, organizationId: ${organizationId}`
-						);
-					}
-
 					// Fetch integration settings from database if not in cache. A failed lookup throws (and is not
 					// remembered below); null means the organization has no Gauzy AI integration.
 					const fromDb = await this._integrationTenantService.findIntegrationTenantSettings({
@@ -105,12 +122,6 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 
 						const ttl = 5 * 60 * 1000; // 5 min caching period for Integration Tenant Settings
 						await this.cacheManager.set(cacheKey, integrationTenantSettings, ttl);
-
-						if (this.logging) {
-							console.log(
-								`Gauzy AI integration settings loaded from DB and stored in Cache for tenantId: ${tenantId}, organizationId: ${organizationId}`
-							);
-						}
 					} else {
 						// Most organizations have no Gauzy AI integration: remember that too (an empty list), for a
 						// shorter while, or every request of theirs reads the database again (and logs "record not
@@ -119,23 +130,11 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 						integrationTenantSettings = [];
 						await this.cacheManager.set(cacheKey, integrationTenantSettings, INTEGRATION_ABSENCE_TTL_MS);
 					}
-				} else {
-					if (this.logging) {
-						console.log(
-							`Gauzy AI integration settings loaded from Cache for tenantId: ${tenantId}, organizationId: ${organizationId}`
-						);
-					}
 				}
 
 				// Process integration settings if available
 				if (integrationTenantSettings && integrationTenantSettings.length > 0) {
 					const settings = arrayToObject(integrationTenantSettings, 'settingsName', 'settingsValue');
-
-					// Log API Key and API Secret if logging is enabled
-					if (this.logging) {
-						console.log('AI Integration API Key:', settings.apiKey);
-						console.log('AI Integration API Secret:', settings.apiSecret);
-					}
 
 					const { apiKey, apiSecret, openAiSecretKey, openAiOrganizationId } = settings;
 
@@ -154,16 +153,6 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 							request.headers['X-OPENAI-ORGANIZATION-ID'] = openAiOrganizationId;
 						}
 
-						// Log configuration settings if logging is enabled
-						if (this.logging) {
-							console.log('AI Integration Config Settings:', {
-								apiKey,
-								apiSecret,
-								openAiSecretKey,
-								openAiOrganizationId
-							});
-						}
-
 						// Set configuration in the requestConfigProvider
 						this._requestConfigProvider.setConfig({
 							apiKey,
@@ -174,9 +163,9 @@ export class IntegrationAIMiddleware implements NestMiddleware {
 					}
 				}
 			}
-		} catch (error) {
-			console.log('Error while getting AI integration settings: %s', error?.message);
-			console.log(request.path, request.url);
+		} catch {
+			// The error, request URL and headers can all contain employee data or credentials.
+			this.logger.warn('Gauzy AI integration settings unavailable.');
 		}
 
 		// Continue to the next middleware or route handler

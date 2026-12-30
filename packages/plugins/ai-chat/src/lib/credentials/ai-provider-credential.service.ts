@@ -22,6 +22,14 @@ const OPENROUTER_KEY_EXCHANGE_URL = 'https://openrouter.ai/api/v1/auth/keys';
 /** Mask prefix used in place of the encrypted API key on read endpoints. */
 const API_KEY_MASK_PREFIX = '••••';
 
+/** The scheme, host and port of an address, or `null` when it states none. */
+function serverOf(address?: string | null): string | null {
+	if (!address || !URL.canParse(address)) {
+		return null;
+	}
+	return new URL(address).origin;
+}
+
 /**
  * AiProviderCredentialService
  *
@@ -289,6 +297,7 @@ export class AiProviderCredentialService extends TenantAwareCrudService<AiProvid
 			assertSafeAiProviderBaseUrl(input.baseUrl);
 		}
 		this.assertBaseUrlSatisfied(providerId, input.baseUrl ?? existing?.baseUrl);
+		this.assertStoredKeyKeepsItsServer(existing, input);
 
 		// Encrypt the incoming API key; keep the stored one when omitted.
 		const payload: Partial<AiProviderCredential> = { ...input, providerId, tenantId } as Partial<AiProviderCredential>;
@@ -333,6 +342,31 @@ export class AiProviderCredentialService extends TenantAwareCrudService<AiProvid
 			definition
 				? `An API key is required to create a credential for provider '${definition.label}'.`
 				: `An API key is required to create a credential for provider '${providerId}'.`
+		);
+	}
+
+	/**
+	 * Throw a 400 when a stored key would follow the provider to another server.
+	 *
+	 * The key is write-only: a person who may edit these settings cannot read it, so they cannot have it sent to a
+	 * server of their own either. Another path on the same server, or going back to the vendor's own address, keeps it.
+	 *
+	 * @param existing - The stored credential, if there is one.
+	 * @param input - The incoming change.
+	 */
+	private assertStoredKeyKeepsItsServer(
+		existing: AiProviderCredential | null | undefined,
+		input: IAiProviderCredentialUpdateInput
+	): void {
+		const keepsStoredKey = Boolean(existing?.apiKey) && !input.apiKey;
+		if (!keepsStoredKey || !input.baseUrl) {
+			return;
+		}
+		if (serverOf(existing?.baseUrl) === serverOf(input.baseUrl)) {
+			return;
+		}
+		throw new BadRequestException(
+			'Enter the API key again to use this address. A stored key is only sent to the server it was saved for.'
 		);
 	}
 
@@ -389,6 +423,7 @@ export class AiProviderCredentialService extends TenantAwareCrudService<AiProvid
 			existing.providerId,
 			input.baseUrl === undefined ? existing.baseUrl : (input.baseUrl ?? undefined)
 		);
+		this.assertStoredKeyKeepsItsServer(existing, input);
 
 		if (input.isDefault) {
 			await this.clearOtherDefaults(existing.tenantId, existing.id);

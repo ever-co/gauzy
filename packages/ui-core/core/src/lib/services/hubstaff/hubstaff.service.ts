@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, BehaviorSubject, forkJoin, debounceTime } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 import { switchMap, tap } from 'rxjs/operators';
@@ -7,9 +7,14 @@ import { clone } from 'underscore';
 import moment from 'moment';
 import {
 	IIntegrationTenant,
-	IIntegrationSetting,
+	ID,
 	IHubstaffOrganization,
 	IHubstaffProject,
+	IHubstaffRun,
+	IHubstaffRunPage,
+	IHubstaffRunStartInput,
+	IHubstaffSyncOptionsInput,
+	IHubstaffSyncState,
 	IIntegrationEntitySetting,
 	IIntegrationMap,
 	IntegrationEntity,
@@ -18,6 +23,13 @@ import {
 } from '@gauzy/contracts';
 import { API_PREFIX, toParams } from '@gauzy/ui-core/common';
 import { environment } from '@gauzy/ui-config';
+import { HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION } from '../../interceptors/hubstaff-token-interceptor';
+
+/** How the page wants an expired authorization told by the requests that read Hubstaff. */
+export interface IHubstaffReadOptions {
+	/** The page tells it: the user is not sent to authorize again. */
+	staysOnExpiredAuthorization?: boolean;
+}
 
 const TODAY = new Date();
 
@@ -30,7 +42,6 @@ const DEFAULT_DATE_RANGE = {
 	providedIn: 'root'
 })
 export class HubstaffService {
-	private ACCESS_TOKEN: string;
 	private _entitiesToSync$: BehaviorSubject<IEntitySettingToSync> = new BehaviorSubject({
 		previousValue: [],
 		currentValue: []
@@ -40,8 +51,6 @@ export class HubstaffService {
 	public entitiesToSync$: Observable<IEntitySettingToSync> = this._entitiesToSync$.asObservable();
 
 	public dateRangeActivity$: Observable<IDateRangeActivityFilter> = this._dateRangeActivity$.asObservable();
-
-	integrationId: string;
 
 	constructor(private readonly _http: HttpClient) {}
 
@@ -78,19 +87,6 @@ export class HubstaffService {
 				IIntegrationEntitySetting[]
 			>(`${API_PREFIX}/integration-entity-setting/integration/${integrationId}`, currentValue)
 			.pipe(tap((entitySettings) => this._setSettingsValue(entitySettings)));
-	}
-
-	getToken(integrationId: string): Observable<IIntegrationSetting> {
-		this.integrationId = integrationId;
-		return this._http
-			.get<IIntegrationSetting>(`${API_PREFIX}/integration/hubstaff/token/${integrationId}`)
-			.pipe(tap(({ settingsValue }) => (this.ACCESS_TOKEN = settingsValue)));
-	}
-
-	refreshToken() {
-		return this._http
-			.get<any>(`${API_PREFIX}/integration/hubstaff/refresh-token/${this.integrationId}`)
-			.pipe(tap(({ access_token }) => (this.ACCESS_TOKEN = access_token)));
 	}
 
 	/**
@@ -145,35 +141,109 @@ export class HubstaffService {
 	}
 
 	/**
+	 * The Hubstaff organizations of a connection. The server calls Hubstaff with the connection's stored token: the
+	 * page never holds or sends one.
 	 *
-	 * @param integrationId
-	 * @returns
+	 * @param integrationId The connection.
+	 * @param options How an expired authorization is told.
 	 */
-	getOrganizations(integrationId: string): Observable<IHubstaffOrganization[]> {
+	getOrganizations(integrationId: string, options?: IHubstaffReadOptions): Observable<IHubstaffOrganization[]> {
 		return this._http.get<IHubstaffOrganization[]>(`${API_PREFIX}/integration/hubstaff/organizations`, {
-			params: toParams({
-				token: this.ACCESS_TOKEN,
-				integrationId
-			})
+			params: toParams({ integrationId }),
+			...this._readContext(options)
 		});
 	}
 
 	/**
+	 * The projects of a Hubstaff organization, read with the connection's stored token on the server.
 	 *
-	 * @param organizationId
-	 * @param integrationId
-	 * @returns
+	 * @param hubstaffOrganizationId The Hubstaff organization.
+	 * @param integrationId The connection.
+	 * @param options How an expired authorization is told.
 	 */
-	getProjects(hubstaffOrganizationId: string, integrationId: string): Observable<IHubstaffProject[]> {
+	getProjects(
+		hubstaffOrganizationId: string,
+		integrationId: string,
+		options?: IHubstaffReadOptions
+	): Observable<IHubstaffProject[]> {
 		return this._http.get<IHubstaffProject[]>(
 			`${API_PREFIX}/integration/hubstaff/projects/${hubstaffOrganizationId}`,
 			{
-				params: toParams({
-					integrationId,
-					token: this.ACCESS_TOKEN
-				})
+				params: toParams({ integrationId }),
+				...this._readContext(options)
 			}
 		);
+	}
+
+	/** Marks a request whose page tells an expired authorization itself; any other request is left as it is. */
+	private _readContext(options?: IHubstaffReadOptions): { context?: HttpContext } {
+		return options?.staysOnExpiredAuthorization
+			? { context: new HttpContext().set(HUBSTAFF_STAY_ON_EXPIRED_AUTHORIZATION, true) }
+			: {};
+	}
+
+	/**
+	 * A connection's sync options, whether Hubstaff still accepts its authorization, and how far its last run read.
+	 * Like the routes of the runs, it answers `404` where Hubstaff sync runs are off.
+	 *
+	 * @param integrationId The connection.
+	 */
+	getSyncState(integrationId: ID): Observable<IHubstaffSyncState> {
+		return this._http.get<IHubstaffSyncState>(this._connectionUrl(integrationId, 'sync-state'));
+	}
+
+	/**
+	 * Changes a connection's sync options; what is left out keeps its value.
+	 *
+	 * @param integrationId The connection.
+	 * @param options The options to change.
+	 */
+	updateSyncOptions(integrationId: ID, options: IHubstaffSyncOptionsInput): Observable<IHubstaffSyncState> {
+		return this._http.put<IHubstaffSyncState>(this._connectionUrl(integrationId, 'sync-state'), options);
+	}
+
+	/** A key to start a run with: the start sent again with it, because its answer was lost, starts no second run. */
+	newRunKey(): string {
+		return uuid();
+	}
+
+	/**
+	 * Starts a run of a connection's sync, which goes on after the answer.
+	 *
+	 * @param integrationId The connection.
+	 * @param input What the run imports.
+	 * @param idempotencyKey See `newRunKey`. The server keeps its answer, a refusal too, for the key.
+	 */
+	startRun(integrationId: ID, input: IHubstaffRunStartInput, idempotencyKey: string): Observable<IHubstaffRun> {
+		return this._http.post<IHubstaffRun>(this._connectionUrl(integrationId, 'runs'), input, {
+			headers: { 'Idempotency-Key': idempotencyKey }
+		});
+	}
+
+	/**
+	 * A page of a connection's runs, newest first.
+	 *
+	 * @param integrationId The connection.
+	 * @param cursor The `nextCursor` of the page before; none for the first page.
+	 */
+	getRuns(integrationId: ID, cursor?: string): Observable<IHubstaffRunPage> {
+		return this._http.get<IHubstaffRunPage>(this._connectionUrl(integrationId, 'runs'), {
+			params: cursor ? { cursor } : {}
+		});
+	}
+
+	/** A run: where it is, what it imported, what it left and why. */
+	getRun(integrationId: ID, runId: ID): Observable<IHubstaffRun> {
+		return this._http.get<IHubstaffRun>(this._connectionUrl(integrationId, `runs/${runId}`));
+	}
+
+	/** Asks a live run to stop; what it imported is kept. */
+	cancelRun(integrationId: ID, runId: ID): Observable<IHubstaffRun> {
+		return this._http.post<IHubstaffRun>(this._connectionUrl(integrationId, `runs/${runId}/cancel`), {});
+	}
+
+	private _connectionUrl(integrationId: ID, path: string): string {
+		return `${API_PREFIX}/integration/hubstaff/${integrationId}/${path}`;
 	}
 
 	/**
@@ -187,8 +257,7 @@ export class HubstaffService {
 		return this._http.post(`${API_PREFIX}/integration/hubstaff/sync-projects`, {
 			projects: this._mapProjectPayload(projects),
 			organizationId,
-			integrationId,
-			token: this.ACCESS_TOKEN
+			integrationId
 		});
 	}
 
@@ -220,8 +289,7 @@ export class HubstaffService {
 				{
 					organizations: this._mapOrganizationPayload(hubstaffOrganizations),
 					organizationId,
-					integrationId,
-					token: this.ACCESS_TOKEN
+					integrationId
 				}
 			);
 			return organizationsMap$.pipe(
@@ -239,8 +307,7 @@ export class HubstaffService {
 				this._http.post(`${API_PREFIX}/integration/hubstaff/auto-sync/${integrationId}`, {
 					dateRange,
 					gauzyId: organizationId ? organizationId : organization.gauzyId,
-					sourceId: organization.sourceId ? organization.sourceId : organization.id,
-					token: this.ACCESS_TOKEN
+					sourceId: organization.sourceId ? organization.sourceId : organization.id
 				})
 			)
 		).pipe(debounceTime(2000));

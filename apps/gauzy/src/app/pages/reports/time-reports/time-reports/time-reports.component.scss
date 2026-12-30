@@ -1,5 +1,119 @@
+@use 'report-table' as *;
 @forward 'report';
 
 :host ::ng-deep  nb-accordion .item-body {
 	padding-bottom: 0 !important;
 }
+
+// The figures above the chart, on this report only: compact cards with a
+// hairline border instead of a shadow, an 18px figure over a 12px label, and a
+// bar the card's full width, at every screen size. Set here rather than in the
+// shared component, which the Screenshots, Time & Activities and Weekly pages
+// show in its own look; the host selector outweighs its encapsulated rules.
+:host ::ng-deep ga-daily-statistics {
+	nb-card {
+		border: 1px solid var(--gauzy-border-default-color);
+		border-radius: var(--border-radius);
+		box-shadow: none;
+	}
+
+	nb-card-body {
+		padding: 0.625rem 0.875rem;
+	}
+
+	// The figure: one step down from the theme's display heading.
+	.h1 {
+		margin: 0.125rem 0 0.5rem;
+		font-size: 18px;
+		font-weight: 600;
+		line-height: 24px;
+		letter-spacing: -0.01em;
+		color: var(--gauzy-text-color-1);
+	}
+
+	// The bar runs the card's full width, so it ends at the same padding it starts from.
+	.progress-container {
+		width: 100%;
+	}
+
+	// The label above the figure.
+	p {
+		margin: 0;
+		font-size: 12px;
+		letter-spacing: inherit;
+	}
+}
+
+// The grid's client chip and project, on this report: the chip stays inside its
+// column (it ran into the project beside it), with an even inset, and the
+// project sits level with it. Classes are doubled to outweigh the components'
+// own encapsulated rules.
+:host ::ng-deep ga-daily-grid {
+	// The flex cell and its wrapper may shrink below the chip's own width.
+	.responsive-table-content:has(ngx-contact-links) {
+		min-width: 0;
+
+		> span {
+			min-width: 0;
+			max-width: 100%;
+		}
+	}
+
+	ngx-contact-links {
+		display: block;
+		min-width: 0;
+	}
+
+	.contact-links-container.contact-links-container {
+		min-width: 0;
+
+		.inner-wrapper.inner-wrapper {
+			max-width: 100%;
+			gap: 6px;
+			padding: 4px 8px 4px 4px !important;
+		}
+
+		.names-wrapper.names-wrapper {
+			flex: 1 1 auto;
+			min-width: 0;
+			max-width: none;
+		}
+	}
+
+	[dir='rtl'] & .contact-links-container .inner-wrapper.inner-wrapper {
+		padding: 4px 4px 4px 8px !important;
+	}
+
+	ga-project-column-view .single-project-template.single-project-template {
+		padding-top: 0;
+		min-width: 0;
+	}
+
+	// Activity badges with readable figures: the control text on the stock
+	// amber and sky blue came to about 2:1. Each state now takes the deeper shade
+	// of its own theme colour, which holds the control text at 5:1 or better in
+	// the default palette (danger 700 6.2, warning 800 6.0, info 700 6.7,
+	// success 800 5.1) and the material one.
+	nb-badge {
+		font-variant-numeric: tabular-nums;
+		color: var(--text-control-color);
+
+		&.status-danger {
+			background-color: var(--color-danger-700);
+		}
+
+		&.status-warning {
+			background-color: var(--color-warning-800);
+		}
+
+		&.status-info {
+			background-color: var(--color-info-700);
+		}
+
+		&.status-success {
+			background-color: var(--color-success-800);
+		}
+	}
+}
+
+@include report-export-action();

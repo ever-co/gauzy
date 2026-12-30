@@ -1,4 +1,5 @@
 import { resolvePluginLoadOrder } from '@gauzy/plugin';
+import { AccountingSchedulePlugin, isAccountingEnabled } from '@gauzy/plugin-accounting';
 import { AdminConsoleSchedulePlugin } from '@gauzy/plugin-admin-console';
 import { CartPlugin } from '@gauzy/plugin-cart';
 import { CatalogPlugin } from '@gauzy/plugin-catalog';
@@ -214,6 +215,13 @@ export const plugins = resolvePluginLoadOrder([
 	 * 🛑 Off unless `GAUZY_TASK_AUTOMATIONS_ENABLED` is exactly `true` — the same switch as the API's list.
 	 */
 	...(isTaskAutomationsEnabled(process.env, (message) => console.warn(message)) ? [TaskAutomationsSchedulePlugin] : []),
+	/**
+	 * Accounting — its schedule half, behind its switch: the place of the schedules that ask the API for the work. It
+	 * holds no queue and no schedule yet, so hosting it starts nothing here.
+	 *
+	 * 🛑 Off unless `GAUZY_ACCOUNTING_ENABLED` is exactly `true` — the same switch as the API's list.
+	 */
+	...(isAccountingEnabled(process.env, (message) => console.warn(message)) ? [AccountingSchedulePlugin] : []),
 	/**
 	 * Email delivery of the Inbox's notifications (immediate or digest per kind, the Inbox spec FR-10–FR-12): the
 	 * sweep that decides and sends runs here, on the worker's queue root, every minute.

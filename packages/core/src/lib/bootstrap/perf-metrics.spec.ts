@@ -1,3 +1,4 @@
+// cspell:ignore cret
 import { EventEmitter } from 'node:events';
 import { createPerfMetricsMiddleware, currentRequestPerf, instrumentPg, pgPoolStats } from './perf-metrics';
 
@@ -113,5 +114,25 @@ describe('perf-metrics', () => {
 		expect(warn).toHaveBeenCalledTimes(1);
 		// The query string is never logged: it can carry tokens.
 		expect(warn.mock.calls[0][0]).toMatch(/^Slow request GET \/api\/slow 200 [\d.]+ms \(db [\d.]+ms in 1 queries, pool wait [\d.]+ms\)$/);
+	});
+
+	const opaque = '4f9a1c7be02d4e6f8a1b3c5d7e9f0a2b';
+	it.each([
+		['a chat webhook', '/api/chat/hooks/s3cret', { token: 's3cret' }, '/api/chat/hooks/[REDACTED]'],
+		['a shared invoice', '/api/public/invoice/42/s3cret', { id: '42', token: 's3cret' }, '/api/public/invoice/42/[REDACTED]'],
+		['a shared record', '/api/shared-entity/token/s3cret', { token: 's3cret' }, '/api/shared-entity/token/[REDACTED]'],
+		['a request no route matched', `/api/hooks/${opaque}`, undefined, '/api/hooks/[REDACTED]'],
+		['an invitation', '/api/invite/validate?email=a@example.com&token=s3cret', {}, '/api/invite/validate'],
+		['a password reset', '/api/auth/reset-password?token=s3cret', {}, '/api/auth/reset-password'],
+		['a record', '/api/tasks/42', { id: '42' }, '/api/tasks/42']
+	])('logs the address of %s without its token', async (_name, originalUrl, params, logged) => {
+		process.env.API_SLOW_REQUEST_LOG_MS = '1';
+		const warn = jest.fn();
+		const res = fakeResponse();
+		createPerfMetricsMiddleware({ logger: { warn } })({ method: 'GET', originalUrl, params } as any, res, () => undefined);
+		await new Promise((done) => setTimeout(done, 5));
+		res.emit('finish');
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0][0]).toContain(`Slow request GET ${logged} 200 `);
 	});
 });

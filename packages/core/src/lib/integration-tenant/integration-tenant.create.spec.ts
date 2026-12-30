@@ -1,7 +1,7 @@
 import '../core/entities/internal';
 
 import { ForbiddenException } from '@nestjs/common';
-import { IntegrationEnum } from '@gauzy/contracts';
+import { IntegrationEntity, IntegrationEnum } from '@gauzy/contracts';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { IntegrationTenantService } from './integration-tenant.service';
 import { IntegrationTenantController } from './integration-tenant.controller';
@@ -25,6 +25,7 @@ describe('POST /integration-tenant (GHSA-4rwq-65wh-45h4)', () => {
 	const ORGANIZATION_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 	const GITHUB_INTEGRATION_ID = 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0';
 	const VICTIM_INSTALLATION_ID = '98765432';
+	const MAPPED_TASK_ID = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 
 	let service: IntegrationTenantService;
 	let controller: IntegrationTenantController;
@@ -151,5 +152,16 @@ describe('POST /integration-tenant (GHSA-4rwq-65wh-45h4)', () => {
 
 		expect(persist).toHaveBeenCalledTimes(1);
 		expect(persist).toHaveBeenCalledWith(expect.objectContaining({ name: IntegrationEnum.GITHUB, settings: [] }));
+	});
+
+	it('leaves out the entity maps a client sends: only a sync writes them', async () => {
+		const entityMaps = [{ entity: IntegrationEntity.ISSUE, sourceId: '42', gauzyId: MAPPED_TASK_ID }];
+
+		await controller.create({ ...body(IntegrationEnum.GITHUB, []), entityMaps } as any);
+
+		expect(persist).toHaveBeenCalledTimes(1);
+		const [[persisted]] = persist.mock.calls;
+		expect(persisted).toMatchObject({ name: IntegrationEnum.GITHUB, organizationId: ORGANIZATION_ID });
+		expect(persisted).not.toHaveProperty('entityMaps');
 	});
 });

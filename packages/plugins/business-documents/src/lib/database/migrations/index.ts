@@ -10,3 +10,4 @@ export {
 	BUSINESS_DOCUMENTS_FEATURE_ROW,
 	SeedBusinessDocumentsFeature1791000070190
 } from './1791000070190-SeedBusinessDocumentsFeature';
+export { SeedBusinessDocumentsRolePermissions1791000070195 } from './1791000070195-SeedBusinessDocumentsRolePermissions';

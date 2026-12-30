@@ -74,6 +74,6 @@ export const SUBSCRIPTION_PERMISSIONS: PluginPermissionContribution[] = [
 		label: 'Bill subscriptions',
 		group: 'ADMINISTRATION',
 		description:
-			'Bill a cycle, pay or waive a billing row, and trigger the billing run: POST /subscriptions/:id/bill, POST /subscription-billings/:id/pay, /waive and POST /subscriptions/billing-run.'
+			'Bill a cycle, pay or waive a billing row, and trigger or preview the billing run: POST /subscriptions/:id/bill, POST /subscription-billings/:id/pay, /waive, POST /subscriptions/billing-run and POST /subscriptions/billing-run/preview.'
 	}
 ];

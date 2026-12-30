@@ -23,17 +23,19 @@
 
 ## Phase 1 — Contracts, entities, migrations
 
-- [ ] **T1**. Contracts `packages/contracts/src/lib/attendance.model.ts` and `shifts.model.ts` (interfaces, enums,
+- [x] **T1**. Contracts `packages/contracts/src/lib/attendance.model.ts` and `shifts.model.ts` (interfaces, enums,
       DTO and preview shapes, event payloads, port tokens `SHIFTS_SCHEDULE`, `SHIFTS_ATTENDANCE_ACTUALS`,
       `SHIFTS_LOCATIONS`, `SHIFTS_COVERAGE`, `ATTENDANCE_APPROVALS`, `SHIFTS_APPROVALS`, `ATTENDANCE_CALENDAR_SIGNALS`,
       `SHIFTS_LABOUR_COST`, `SHIFTS_DEMAND_SOURCE`); `AddressOwnerType.WORK_LOCATION`; `ApprovalPolicyTypesStringEnum`
       values `ATTENDANCE_REQUEST`, `OVERTIME_REQUEST`, `OVERTIME_STATEMENT`, `SHIFT_REQUEST`, `SHIFT_TRADE`; export from
       `index.ts`. Test: type spec over sample payloads.
-- [ ] **T2**. Scaffold `packages/plugins/attendance` (package, project, tsconfig, jest, eslint, path mapping),
+      The two core enums get their values with the tasks that use them: `WORK_LOCATION` with T8, the approval types
+      with T19, T22, T25, T44 and T45.
+- [x] **T2**. Scaffold `packages/plugins/attendance` (package, project, tsconfig, jest, eslint, path mapping),
       `attendance.plugin.ts`, `attendance.features.ts` (`FEATURE_ATTENDANCE` and `FEATURE_TEAMS_PEOPLE_SELF_SERVICE`, the tenant switch of the Ever Teams screens, both default off), `attendance.permissions.ts`
       (nine keys), `attendance.settings.ts`; registered in `apps/api/src/plugins.ts`. Test: plugin list spec; every route
       `404` with the feature off.
-- [ ] **T3** (parallel). Same scaffold for `packages/plugins/shifts` (`FEATURE_SHIFTS`, seven keys, `shifts.settings.ts`).
+- [x] **T3** (parallel). Same scaffold for `packages/plugins/shifts` (`FEATURE_SHIFTS`, seven keys, `shifts.settings.ts`).
       Test: as T2.
 - [ ] **T4**. Attendance migration on the shared core migration helpers of `procurement` T4 (`@gauzy/core`):
       `CreateAttendanceCoreTables` (locations without address columns, profiles without badges, devices, check-ins, days)
@@ -58,7 +60,8 @@
       `shifts/src/lib/entities/{coverage-target,demand-forecast,demand-forecast-slot,roster-proposal,roster-proposal-row,roster-action}.entity.ts`.
       Test: migration spec; `generationKey` and trade `liveKey` uniqueness.
 - [ ] **T7**. Permission and feature contributions with `defaultFor` (grants of plan §9) in both plugins; tables
-      registered with tenant export, import and factory reset; no seed migration. Files:
+      registered with tenant export, import and factory reset; existing tenants get the role grants with the first route
+      that checks them. Files:
       `attendance/src/lib/attendance.permissions.ts`, `attendance/src/lib/attendance.plugin.ts`,
       `shifts/src/lib/shifts.permissions.ts`, `shifts/src/lib/shifts.plugin.ts`. Test: grants per role from the
       contributions; export lists the tables.
@@ -72,7 +75,7 @@
       `attendance/src/lib/locations/work-location.service.ts`, `attendance/src/lib/locations/work-location.controller.ts`.
       Test: branch override precedence; full day follows the organization's standard hours while unset; starter
       locations per branch; validation of radius and coordinates.
-- [ ] **T9**. Day engine, pure (`engine/pairing.ts`, `summing.ts`, `intervals.ts`, `thresholds.ts`, `lateness.ts`,
+- [x] **T9**. Day engine, pure (`engine/pairing.ts`, `summing.ts`, `intervals.ts`, `thresholds.ts`, `lateness.ts`,
       `overtime-split.ts`, `night.ts`). Test: golden cases — alternate and by-direction pairing, unpaired parts, union
       of check-ins and tracked time, half holiday thresholds, night minutes across midnight.
 - [ ] **T10**. Shift resolution (`shifts/src/lib/resolution/`), template versions and `SHIFTS_SCHEDULE` provider.

@@ -8,6 +8,7 @@ import {
 	continuesGroup,
 	conversationPerson,
 	conversationTitle,
+	fileNamesOf,
 	groupShortTitle,
 	hasMessages,
 	initialsOf,
@@ -21,6 +22,7 @@ import {
 	mentionsMe,
 	mentionQueryAt,
 	mergeMessages,
+	messageLink,
 	nameHue,
 	namesToTokens,
 	newNonce,
@@ -158,6 +160,19 @@ describe('mention tokens', () => {
 		);
 		expect(html).not.toMatch(/<(img|picture|source|video|audio|track)\b/);
 		expect(html).toContain('done');
+	});
+
+	it('leaves a remote background out of a rendered table', () => {
+		const sanitizer = { sanitize: (_context: unknown, html: string) => html };
+		const html = renderBodyHtml(
+			'<table background="https://example.test/p.gif"><tr><td BACKGROUND="https://example.test/q.gif" align="left">cell</td></tr></table>',
+			people,
+			conversations,
+			null,
+			sanitizer
+		);
+		expect(html).not.toContain('example.test');
+		expect(html).toContain('<td align="left">cell</td>');
 	});
 
 	it('makes a version-4 UUID nonce with or without randomUUID', () => {
@@ -471,5 +486,20 @@ describe('display', () => {
 		expect(isSameDay(new Date(2026, 10, 7, 0, 1), new Date(2026, 10, 7, 23, 59))).toBe(true);
 		expect(isSameDay(new Date(2026, 10, 7, 23, 59), new Date(2026, 10, 8, 0, 1))).toBe(false);
 		expect(isSameDay(new Date(2025, 10, 7), new Date(2026, 10, 7))).toBe(false);
+	});
+});
+
+describe('fileNamesOf', () => {
+	it("answers a message's file names, one per line of what the platform recorded", () => {
+		expect(fileNamesOf({ attachmentNames: 'report.pdf\r\n chart.png \n\n' })).toEqual(['report.pdf', 'chart.png']);
+		expect(fileNamesOf({ attachmentNames: null })).toEqual([]);
+		expect(fileNamesOf({})).toEqual([]);
+	});
+});
+
+describe('messageLink', () => {
+	it("leads to a message's permalink, with its thread open when it is a reply", () => {
+		expect(messageLink({ id: 'm1', conversationId: 'c1', threadRootId: null })).toEqual({ commands: ['/pages/chat', 'c1', 'm', 'm1'], queryParams: {} });
+		expect(messageLink({ id: 'm2', conversationId: 'c1', threadRootId: 'm1' })).toEqual({ commands: ['/pages/chat', 'c1', 'm', 'm2'], queryParams: { thread: 'm1' } });
 	});
 });

@@ -1,6 +1,11 @@
 // `@gauzy/core` drags in the whole entity graph: the middleware only needs the integration tenant service's type.
-jest.mock('@gauzy/core', () => ({ IntegrationTenantService: class IntegrationTenantService {} }));
+jest.mock('@gauzy/core', () => ({
+	ConnectionEntityManager: class ConnectionEntityManager {},
+	IntegrationTenantService: class IntegrationTenantService {},
+	UserOrganization: class UserOrganization {}
+}));
 
+import { Logger } from '@nestjs/common';
 import { bearerTenantId, INTEGRATION_ABSENCE_TTL_MS, IntegrationAIMiddleware } from './integration-ai.middleware';
 
 /**
@@ -32,11 +37,17 @@ describe('bearerTenantId', () => {
 
 describe('IntegrationAIMiddleware', () => {
 	const build = () => {
+		const countMemberships = jest.fn().mockResolvedValue(0);
 		const integrationTenantService = { findIntegrationTenantSettings: jest.fn().mockResolvedValue(null) };
 		const cache = { get: jest.fn().mockResolvedValue(undefined), set: jest.fn() };
 		const config = { resetConfig: jest.fn(), setConfig: jest.fn() };
-		const middleware = new IntegrationAIMiddleware(cache as any, integrationTenantService as any, config as any);
-		return { middleware, integrationTenantService };
+		const middleware = new IntegrationAIMiddleware(
+			cache as any,
+			integrationTenantService as any,
+			config as any,
+			{ getRepository: () => ({ count: countMemberships }) } as any
+		);
+		return { middleware, integrationTenantService, config, countMemberships };
 	};
 
 	const request = (headers: Record<string, string>, body: object = {}) =>
@@ -48,6 +59,37 @@ describe('IntegrationAIMiddleware', () => {
 			url: '/job-preset'
 		}) as any;
 
+	it('keeps integration credentials and failed lookup details out of diagnostics', async () => {
+		const { middleware, integrationTenantService, config } = build();
+		const input = request({
+			authorization: token({ tenantId: 'private-tenant', organizationId: 'private-org' }),
+			'organization-id': 'private-org'
+		});
+		input.url = '/job-preset?query=private-filter';
+		integrationTenantService.findIntegrationTenantSettings
+			.mockResolvedValueOnce({
+				settings: [
+					{ settingsName: 'apiKey', settingsValue: 'private-key' },
+					{ settingsName: 'apiSecret', settingsValue: 'private-secret' }
+				]
+			})
+			.mockRejectedValueOnce(new Error('private-error'));
+		const next = jest.fn();
+		const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		try {
+			await middleware.use(input, {} as any, next);
+			expect(config.setConfig).toHaveBeenCalledWith({ apiKey: 'private-key', apiSecret: 'private-secret' });
+			await middleware.use(input, {} as any, next);
+			expect(next).toHaveBeenCalledTimes(2);
+			expect(warn.mock.calls).toEqual([['Gauzy AI integration settings unavailable.']]);
+			expect(JSON.stringify(log.mock.calls)).not.toContain('private-');
+		} finally {
+			warn.mockRestore();
+			log.mockRestore();
+		}
+	});
+
 	it("loads the keys of the token's tenant, whatever tenant the header or the body names", async () => {
 		const { middleware, integrationTenantService } = build();
 		const next = jest.fn();
@@ -55,7 +97,7 @@ describe('IntegrationAIMiddleware', () => {
 		await middleware.use(
 			request(
 				{
-					authorization: token({ id: 'user-1', tenantId: 'tenant-1' }),
+					authorization: token({ id: 'user-1', tenantId: 'tenant-1', organizationId: 'organization-1' }),
 					'tenant-id': 'tenant-2',
 					'organization-id': 'organization-1'
 				},
@@ -84,6 +126,42 @@ describe('IntegrationAIMiddleware', () => {
 		expect(integrationTenantService.findIntegrationTenantSettings).not.toHaveBeenCalled();
 		expect(next).toHaveBeenCalled();
 	});
+
+	describe('for an organization other than the one of the token', () => {
+		const organizationAsked = async (claims: object, memberships = 0) => {
+			const { middleware, integrationTenantService, countMemberships } = build();
+			countMemberships.mockResolvedValue(memberships);
+			const next = jest.fn();
+			const authorization = token({ id: 'user-1', tenantId: 'tenant-1', ...claims });
+			await middleware.use(request({ authorization, 'organization-id': 'organization-2' }), {} as any, next);
+			expect(next).toHaveBeenCalledTimes(1);
+			return { asked: integrationTenantService.findIntegrationTenantSettings.mock.calls.length, countMemberships };
+		};
+
+		it('loads no keys when the caller does not belong to it', async () => {
+			const { asked } = await organizationAsked({ organizationId: 'organization-1', role: 'EMPLOYEE' });
+			expect(asked).toBe(0);
+		});
+
+		it('loads them for a member', async () => {
+			const claims = { organizationId: 'organization-1', role: 'EMPLOYEE' };
+			const { asked, countMemberships } = await organizationAsked(claims, 1);
+			expect(asked).toBe(1);
+			expect(countMemberships).toHaveBeenCalledWith({
+				where: expect.objectContaining({
+					userId: 'user-1',
+					tenantId: 'tenant-1',
+					organizationId: 'organization-2'
+				})
+			});
+		});
+
+		it.each(['SUPER_ADMIN', 'ADMIN'])('loads them for the role %s, which reaches them all', async (role) => {
+			const { asked, countMemberships } = await organizationAsked({ organizationId: 'organization-1', role });
+			expect(asked).toBe(1);
+			expect(countMemberships).not.toHaveBeenCalled();
+		});
+	});
 });
 
 describe('IntegrationAIMiddleware: an organization without a Gauzy AI integration', () => {
@@ -92,7 +170,7 @@ describe('IntegrationAIMiddleware: an organization without a Gauzy AI integratio
 			headers: {},
 			body: {},
 			header: (name: string) =>
-				({ authorization: token({ tenantId: 'tenant-1' }), 'organization-id': 'organization-1' })[
+				({ authorization: token({ tenantId: 'tenant-1', organizationId: 'organization-1' }), 'organization-id': 'organization-1' })[
 					name.toLowerCase()
 				],
 			path: '/job-preset',
@@ -107,7 +185,12 @@ describe('IntegrationAIMiddleware: an organization without a Gauzy AI integratio
 		};
 		const integrationTenantService = { findIntegrationTenantSettings: jest.fn().mockResolvedValue(null) };
 		const config = { resetConfig: jest.fn(), setConfig: jest.fn() };
-		const middleware = new IntegrationAIMiddleware(cache as any, integrationTenantService as any, config as any);
+		const middleware = new IntegrationAIMiddleware(
+			cache as any,
+			integrationTenantService as any,
+			config as any,
+			{} as any
+		);
 
 		await middleware.use(request(), {} as any, jest.fn());
 		await middleware.use(request(), {} as any, jest.fn());
@@ -134,7 +217,12 @@ describe('IntegrationAIMiddleware: an organization without a Gauzy AI integratio
 				.mockResolvedValueOnce({ settings: [] })
 		};
 		const config = { resetConfig: jest.fn(), setConfig: jest.fn() };
-		const middleware = new IntegrationAIMiddleware(cache as any, integrationTenantService as any, config as any);
+		const middleware = new IntegrationAIMiddleware(
+			cache as any,
+			integrationTenantService as any,
+			config as any,
+			{} as any
+		);
 		const next = jest.fn();
 		jest.spyOn(console, 'log').mockImplementation(() => undefined);
 

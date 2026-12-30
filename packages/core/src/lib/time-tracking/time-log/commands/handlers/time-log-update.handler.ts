@@ -1074,7 +1074,7 @@ export class TimeLogUpdateHandler implements ICommandHandler<TimeLogUpdateComman
 			const change = updatedChange(current, edited);
 			if (change) {
 				await recordTimeLogHistory(manager, [
-					{ subject: historySubject(edited), change, reason: history.reason }
+					{ subject: historySubject(edited), change, reason: history.reason, actor: history.actor }
 				]);
 			}
 			return result;

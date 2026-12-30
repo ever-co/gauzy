@@ -71,11 +71,15 @@ export class TaxRatePartService extends TenantAwareCrudService<TaxRatePart> {
 	 * Reads the parts of one rate, in the order they are applied.
 	 *
 	 * @param taxRateId The rate to read.
+	 * @param organizationId The organization of the rate; the caller's when it is not stated.
 	 * @returns The parts, ordered by their sequence.
 	 */
-	public async listForRate(taxRateId: ID): Promise<TaxRatePart[]> {
+	public async listForRate(
+		taxRateId: ID,
+		organizationId: ID = RequestContext.currentOrganizationId()
+	): Promise<TaxRatePart[]> {
 		return await this.typeOrmTaxRatePartRepository.find({
-			where: { taxRateId, organizationId: RequestContext.currentOrganizationId() },
+			where: { taxRateId, organizationId },
 			order: { sequence: 'ASC' }
 		});
 	}
@@ -117,13 +121,17 @@ export class TaxRatePartService extends TenantAwareCrudService<TaxRatePart> {
 	 *
 	 * @param taxRateId The rate whose parts are being written.
 	 * @param parts The complete ordered list the rate should carry.
+	 * @param organizationId The organization of the rate, which its parts belong to; the caller's when it is not stated.
 	 * @returns The parts after the write.
 	 * @throws BadRequestException when the list is not a usable breakdown.
 	 */
-	public async replaceForRate(taxRateId: ID, parts: TaxWriteInput<TaxRatePart>[]): Promise<TaxRatePart[]> {
+	public async replaceForRate(
+		taxRateId: ID,
+		parts: TaxWriteInput<TaxRatePart>[],
+		organizationId: ID = RequestContext.currentOrganizationId()
+	): Promise<TaxRatePart[]> {
 		this.assertStructure(taxRateId, parts ?? []);
 
-		const organizationId = RequestContext.currentOrganizationId();
 		const tenantId = RequestContext.currentTenantId();
 		const existing = await this.typeOrmTaxRatePartRepository.find({ where: { taxRateId } });
 
@@ -145,7 +153,7 @@ export class TaxRatePartService extends TenantAwareCrudService<TaxRatePart> {
 			}
 		});
 
-		return await this.listForRate(taxRateId);
+		return await this.listForRate(taxRateId, organizationId);
 	}
 
 	/**

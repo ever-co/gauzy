@@ -70,6 +70,8 @@ jest.mock('@gauzy/core', () => {
 
 	return {
 		TenantAwareCrudService,
+		// Whose row a plain id names is pinned in returns-references.db.spec.ts, against a database.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -935,6 +937,50 @@ describe('OrderClaimService — the state machine around the decision (doc 10 §
 			/must claim a positive quantity/
 		);
 		expect(fixture.liveLines()).toEqual([]);
+	});
+});
+
+describe('OrderClaimService: a decision lands only on the status it was read in', () => {
+	const replacement = {
+		id: 'line-1',
+		tenantId: TENANT,
+		organizationId: ORG,
+		claimId: 'claim-1',
+		orderLineId: ORDER_LINE,
+		isAdditionalItem: true
+	};
+
+	beforeEach(() => {
+		jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
+		jest.spyOn(RequestContext, 'currentOrganizationId').mockReturnValue(ORG);
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	it.each([
+		['approve', OrderClaimStatus.OPEN, OrderClaimStatus.CANCELED],
+		['reject', OrderClaimStatus.OPEN, OrderClaimStatus.APPROVED],
+		['cancel', OrderClaimStatus.APPROVED, OrderClaimStatus.CLOSED],
+		['close', OrderClaimStatus.APPROVED, OrderClaimStatus.REJECTED]
+	] as const)('refuses to %s a claim read as %s that another call moved to %s', async (action, read, moved) => {
+		const fixture = claimFixture({
+			claims: [claimRow('claim-1', { type: OrderClaimType.REPLACE, status: read })],
+			lines: [replacement]
+		});
+		const stored = fixture.claim('claim-1') as Row;
+
+		jest.spyOn((fixture.service as any).typeOrmOrderClaimRepository, 'findOne').mockImplementationOnce(async () => {
+			const asRead = { ...stored };
+			stored.status = moved;
+
+			return asRead;
+		});
+
+		const refusal = await fixture.service[action]('claim-1').catch((error: unknown) => error);
+
+		expect(refusal).toBeInstanceOf(ConflictException);
+		expect((refusal as ConflictException).getResponse()).toMatchObject({ code: 'CLAIM_DECISION_CONFLICT' });
+		expect(fixture.claim('claim-1')).toEqual(claimRow('claim-1', { type: OrderClaimType.REPLACE, status: moved }));
 	});
 });
 

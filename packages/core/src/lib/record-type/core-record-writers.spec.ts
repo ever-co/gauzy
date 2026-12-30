@@ -145,6 +145,19 @@ describe('TaskRecordWriter', () => {
 		expect(execute).not.toHaveBeenCalled();
 	});
 
+	it('refuses a key the task update route would drop without a word, naming it as the route does', async () => {
+		signInAs([PermissionsEnum.ORG_TASK_EDIT]);
+		const { writer, execute } = writerOver();
+
+		const write = writer.update(REF, JSON.parse('{ "title": "Send the Acme offer", "toString": "x" }'));
+
+		await expect(write).rejects.toMatchObject({
+			code: 'VALIDATION_RESERVED_KEY',
+			details: { key: 'toString', path: 'toString', location: 'body' }
+		});
+		expect(execute).not.toHaveBeenCalled();
+	});
+
 	it.each([['status'], ['title']])(
 		'refuses to clear the task %s, which the task update route refuses too',
 		async (field) => {

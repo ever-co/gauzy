@@ -7,8 +7,9 @@ import {
 	IEntitySubscriptionCreateInput,
 	IEntitySubscriptionFindInput
 } from '@gauzy/contracts';
-import { TenantAwareCrudService } from './../core/crud';
+import { assertEntityReferenceNotForeign, TenantAwareCrudService } from './../core/crud';
 import { IFindOneOptions } from '../core/crud/icrud.service';
+import { LegacyFindOneOptions } from '../core/utils';
 import { RequestContext } from '../core/context';
 import { assertCallerIsAuthorOrTenantAdmin, isCallerTenantAdmin, withoutAuthorChange } from '../shared/ownership';
 import { Employee } from './../core/entities/internal';
@@ -26,6 +27,19 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	}
 
 	/**
+	 * A caller with no employee record (a viewer, a candidate) who may not act for others reads the subscriptions they
+	 * recorded, and an administrator every one. The CRUD base keeps a member to those of their own employee, and
+	 * answered such a caller the ones of the whole organization.
+	 */
+	protected override findConditionsWithoutOwnEmployee(): FindOptionsWhere<EntitySubscription> {
+		if (isCallerTenantAdmin()) {
+			return super.findConditionsWithoutOwnEmployee();
+		}
+		const userId = RequestContext.currentUserId();
+		return userId ? { createdByUserId: userId } : this.neverMatchingEmployeeCondition();
+	}
+
+	/**
 	 * Creates a new subscription for the specified entity and user.
 	 *
 	 * @param {IEntitySubscriptionCreateInput} input - The input object containing subscription details, including the entity type, entity ID, and optional tenant ID.
@@ -33,6 +47,11 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	 * @throws {BadRequestException} Throws a BadRequestException if the subscription creation fails due to an error.
 	 */
 	async create(input: IEntitySubscriptionCreateInput): Promise<IEntitySubscription> {
+		await assertEntityReferenceNotForeign(
+			this.typeOrmEntitySubscriptionRepository.manager,
+			input,
+			RequestContext.currentTenantId()
+		);
 		try {
 			// Extract the tenant ID from the request context
 			const tenantId = RequestContext.currentTenantId() ?? input.tenantId;
@@ -144,6 +163,22 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	}
 
 	/**
+	 * Removes subscriptions by criteria: the services unsubscribe an unassigned employee with it. A caller with no
+	 * employee record keeps removing those of the employee named in the criteria, although they do not read them
+	 * ({@link findConditionsWithoutOwnEmployee}).
+	 */
+	public override async delete(
+		criteria: string | FindOptionsWhere<EntitySubscription>,
+		options?: LegacyFindOneOptions<EntitySubscription>
+	): Promise<DeleteResult> {
+		const namesEmployee = typeof criteria === 'object' && !!criteria.employeeId;
+		if (namesEmployee && !RequestContext.currentEmployeeId()) {
+			return await this.withoutEmployeeFilter(() => super.delete(criteria, options));
+		}
+		return await super.delete(criteria, options);
+	}
+
+	/**
 	 * Deletes the subscriptions matching `where` for the employee named in it, whoever the caller is.
 	 *
 	 * `delete()` restricts a caller without CHANGE_SELECTED_EMPLOYEE to their own employee, and that
@@ -177,6 +212,12 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 	): Promise<EntitySubscription | UpdateResult> {
 		if (typeof id === 'string') {
 			await this.assertCallerMayChange(id, false);
+			await assertEntityReferenceNotForeign(
+				this.typeOrmEntitySubscriptionRepository.manager,
+				input,
+				RequestContext.currentTenantId(),
+				() => this.readToCheckAuthor(id, false)
+			);
 		}
 
 		return super.update(id, withoutAuthorChange(input, ['employeeId', 'employee']));
@@ -243,7 +284,19 @@ export class EntitySubscriptionService extends TenantAwareCrudService<EntitySubs
 			return;
 		}
 
-		const subscription = await this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined);
+		const subscription = await this.readToCheckAuthor(id, withDeleted);
 		assertCallerIsAuthorOrTenantAdmin({ employeeId: subscription.employeeId }, 'a subscription');
+	}
+
+	/**
+	 * The subscription an ownership check is made on. One that a caller with no employee record does not read
+	 * ({@link findConditionsWithoutOwnEmployee}) is still refused as somebody else's, not answered as missing.
+	 */
+	private async readToCheckAuthor(id: ID, withDeleted: boolean): Promise<EntitySubscription> {
+		const read = () => this.findOneByIdString(id, withDeleted ? { withDeleted: true } : undefined);
+		if (RequestContext.currentEmployeeId()) {
+			return await read();
+		}
+		return await this.withoutEmployeeFilter(read);
 	}
 }

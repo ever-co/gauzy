@@ -9,13 +9,19 @@ import {
 	Delete,
 	Param,
 	Put,
-	Query,
-	ValidationPipe
+	Query
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CommandBus } from '@nestjs/cqrs';
 import { IChangelog, IChangelogCreateInput, IChangelogUpdateInput, ID, IPagination, RolesEnum } from '@gauzy/contracts';
-import { AuthGuard, CrudController, RoleGuard, Roles, UUIDValidationPipe } from '@gauzy/core';
+import {
+	AuthGuard,
+	CrudController,
+	RoleGuard,
+	Roles,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import { Public } from '@gauzy/common';
 import { DeleteResult } from 'typeorm';
 import { Changelog } from './changelog.entity';
@@ -59,7 +65,7 @@ export class ChangelogController extends CrudController<Changelog> {
 	@Public()
 	@Get('/')
 	async findChangelog(
-		@Query(new ValidationPipe({ transform: true, whitelist: true })) options: ChangelogQueryDTO
+		@Query(new ReservedKeyValidationPipe({ transform: true, whitelist: true })) options: ChangelogQueryDTO
 	): Promise<IPagination<IChangelog>> {
 		return await this.changelogService.findAllChangelogs(options);
 	}

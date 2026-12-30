@@ -9,6 +9,7 @@ import moment from 'moment';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { EmployeesService, ErrorHandlingService, Store, ToastrService, UsersService } from '@gauzy/ui-core/core';
+import { CurrentPasswordPrompt } from '@gauzy/ui-core/shared';
 import { PublicPageEmployeeMutationComponent } from '../mutation/public-page-employee-mutation/public-page-employee-mutation.component';
 
 @UntilDestroy({ checkProperties: true })
@@ -150,7 +151,9 @@ export class EmployeeComponent extends TranslationBaseComponent implements OnIni
 		const dialog$ = this._dialogService.open(PublicPageEmployeeMutationComponent, {
 			context: {
 				employee,
-				employeeAwards: this.employeeAwards
+				employeeAwards: this.employeeAwards,
+				save: (formValue: any, currentPassword: CurrentPasswordPrompt) =>
+					this.handleEmployeeUpdate(employee, formValue, currentPassword)
 			}
 		});
 
@@ -171,9 +174,10 @@ export class EmployeeComponent extends TranslationBaseComponent implements OnIni
 	 *
 	 * @param employee
 	 * @param formValue
+	 * @param currentPassword Opened when the API asks for the current password: nothing is saved until it is sent.
 	 * @returns
 	 */
-	async handleEmployeeUpdate(employee: IEmployee, formValue: any) {
+	async handleEmployeeUpdate(employee: IEmployee, formValue: any, currentPassword?: CurrentPasswordPrompt) {
 		try {
 			if (!this.organization) return;
 
@@ -186,8 +190,10 @@ export class EmployeeComponent extends TranslationBaseComponent implements OnIni
 				email,
 				firstName,
 				lastName,
-				preferredLanguage
+				preferredLanguage,
+				...currentPassword?.proof
 			});
+			currentPassword?.close();
 
 			// Update the employee.
 			const updatedEmployee: IEmployee = await this._employeeService.update(employee.id, {
@@ -215,6 +221,9 @@ export class EmployeeComponent extends TranslationBaseComponent implements OnIni
 			// Display a success toastr.
 			this._toastrService.success('PUBLIC_PAGE.EMPLOYEE_UPDATED');
 		} catch (error) {
+			if (currentPassword?.asksFor(error)) {
+				return;
+			}
 			console.log('Error while updating employee', error);
 			this._errorHandlingService.handleError(error);
 		}

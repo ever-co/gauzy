@@ -843,28 +843,36 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 				data: selectedItem
 			});
 		}
+		// The task the dialog edits. A read that lands while the dialog is open can let go of the selection (a page
+		// read clears it, a read in place drops a task the list no longer holds): the save still belongs to this task.
+		const task = this.selectedTask;
+		if (!task || !this.organization) {
+			return;
+		}
+		// The save goes to the organization the dialog was opened in, even if another one is selected meanwhile.
+		const { id: organizationId } = this.organization;
 		// A drawer showing another task than the one edited no longer matches the selection. One showing this task
 		// stays open and takes the saved values.
-		if (this.viewedTask && this.viewedTask.id !== this.selectedTask?.id) {
+		if (this.viewedTask && this.viewedTask.id !== task.id) {
 			this.closeView();
 		}
 		let dialog;
 		if (this.isTasksPage()) {
 			dialog = this.dialogService.open(AddTaskDialogComponent, {
 				context: {
-					selectedTask: this.selectedTask
+					selectedTask: task
 				}
 			});
 		} else if (this.isMyTasksPage()) {
 			dialog = this.dialogService.open(MyTaskDialogComponent, {
 				context: {
-					selectedTask: this.selectedTask
+					selectedTask: task
 				}
 			});
 		} else if (this.isTeamTaskPage()) {
 			dialog = this.dialogService.open(TeamTaskDialogComponent, {
 				context: {
-					selectedTask: this.selectedTask
+					selectedTask: task
 				}
 			});
 		}
@@ -879,14 +887,13 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 				estimate ? (data.estimate = estimate) : (data.estimate = null);
 
 				const { tenantId } = this._store.user;
-				const { id: organizationId } = this.organization;
 				const payload = Object.assign(data, {
 					organizationId,
 					tenantId
 				});
 
 				this.storeInstance
-					.editTask({ ...payload, id: this.selectedTask.id })
+					.editTask({ ...payload, id: task.id })
 					.pipe(
 						// Only the tasks on screen are read again: the page, the selection and the drawer stay.
 						tap(() => void this._reloadShownTasks()),
@@ -962,10 +969,18 @@ export class TaskComponent extends PaginationFilterBaseComponent implements OnIn
 				data: selectedItem
 			});
 		}
+		// The task the confirmation is for: a read that lands while it is open can let go of the selection.
+		const task = this.selectedTask;
+		if (!task || !this.organization) {
+			return;
+		}
+		// The trash of the organization the confirmation was asked in decides the path, even if another one is
+		// selected meanwhile.
+		const { id: organizationId, tenantId } = this.organization;
 		const result = await firstValueFrom(this.dialogService.open(DeleteConfirmationComponent).onClose.pipe(first()));
 		if (result) {
 			this.storeInstance
-				.delete(this.selectedTask.id)
+				.delete(task.id, { id: organizationId, tenantId })
 				.pipe(
 					// Only the tasks on screen are read again: the page, the selection and the drawer stay.
 					tap(() => void this._reloadShownTasks()),

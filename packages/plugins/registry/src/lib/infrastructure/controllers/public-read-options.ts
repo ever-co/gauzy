@@ -1,3 +1,5 @@
+import { In } from 'typeorm';
+
 /**
  * What a registry read may ask the store for.
  *
@@ -24,6 +26,12 @@ export const PUBLIC_PLUGIN_RELATIONS: readonly string[] = [
 
 /** The relations a public plugin category read may load. */
 export const PUBLIC_PLUGIN_CATEGORY_RELATIONS: readonly string[] = ['parent', 'children', 'plugins'];
+
+/**
+ * The relations the public plugin-tag list may load: the plugin and the tag each row links, as the read by id loads
+ * them, and nothing under them.
+ */
+export const PUBLIC_PLUGIN_TAG_RELATIONS: readonly string[] = ['plugin', 'tag'];
 
 /*
  * The signed-in list reads below are scoped to the caller's tenant at their root, but a relation is joined without
@@ -120,4 +128,57 @@ export function allowedOrder(
 		return nested ? [[key, nested]] : [];
 	});
 	return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** The plugin-tag columns the public list filters on, each by one id: the ones `FindPluginTagDTO` declares. */
+const PUBLIC_PLUGIN_TAG_FILTER_COLUMNS = ['pluginId', 'tagId', 'tenantId', 'organizationId'] as const;
+
+/** The DTO's lists of ids, and the column each one filters. */
+const PUBLIC_PLUGIN_TAG_FILTER_LISTS = { pluginIds: 'pluginId', tagIds: 'tagId' } as const;
+
+/**
+ * The public plugin-tag list's filter: the columns `FindPluginTagDTO` declares, each a single id, and its
+ * `pluginIds` / `tagIds` lists as `IN` conditions. The DTO is validated but not whitelisted, so any other key the
+ * query string carries (another column, or a condition on a relation) is left out, for the list and its
+ * `?aggregate=count` alike.
+ *
+ * @param filter - The filter the query string carried, as the DTO pipe left it.
+ * @returns The conditions left (an empty object when none is).
+ */
+export function publicPluginTagFilter(filter: unknown): Record<string, unknown> {
+	const where: Record<string, unknown> = {};
+	if (!filter || typeof filter !== 'object' || Array.isArray(filter)) return where;
+	const sent = filter as Record<string, unknown>;
+
+	for (const column of PUBLIC_PLUGIN_TAG_FILTER_COLUMNS) {
+		if (typeof sent[column] === 'string') where[column] = sent[column];
+	}
+	for (const [list, column] of Object.entries(PUBLIC_PLUGIN_TAG_FILTER_LISTS)) {
+		const ids = sent[list];
+		if (
+			where[column] === undefined &&
+			Array.isArray(ids) &&
+			ids.length > 0 &&
+			ids.every((id) => typeof id === 'string')
+		) {
+			where[column] = In(ids);
+		}
+	}
+	return where;
+}
+
+/**
+ * A public list's page: `skip` and `take` as whole numbers of zero or more, and nothing else of the query string.
+ *
+ * @param options - The query string.
+ */
+export function publicPage(options: unknown): { skip?: number; take?: number } {
+	const page: { skip?: number; take?: number } = {};
+	if (!options || typeof options !== 'object') return page;
+	for (const key of ['skip', 'take'] as const) {
+		const value = (options as Record<string, unknown>)[key];
+		const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+		if (typeof number === 'number' && Number.isSafeInteger(number) && number >= 0) page[key] = number;
+	}
+	return page;
 }

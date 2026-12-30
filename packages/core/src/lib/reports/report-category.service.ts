@@ -1,13 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { FindOptionsSelect } from 'typeorm';
 import { environment as env } from '@gauzy/config';
 import { ID, IPagination } from '@gauzy/contracts';
 import { CrudService } from '../core/crud';
 import { IFindManyOptions } from '../core/crud/icrud.service';
 import { statedRowOffset } from '../core/crud/find-window.helper';
-import { MultiORMEnum } from '../core/utils';
+import { MultiORMEnum, parseFindOptionsRelations, parseFindOptionsSelect } from '../core/utils';
 import { ReportCategory } from './report-category.entity';
 import { TypeOrmReportCategoryRepository } from './repository/type-orm-report-category.repository';
 import { MikroOrmReportCategoryRepository } from './repository/mikro-orm-report-category.repository';
+import { assertInsideCatalogue, CATEGORY_CATALOGUE_RELATIONS, relationsInsideCatalogue } from './report-catalogue-scope';
 import {
 	listCategoriesThrough,
 	ReportFeatureFilter,
@@ -71,16 +73,28 @@ export class ReportCategoryService extends CrudService<ReportCategory> {
 	 * (`skip`, `take`) is cut after the filter, so a hidden category never leaves a page short, and the total counts
 	 * the listed categories. The catalogue holds a handful of categories, which this reads whole. A `select` that names
 	 * columns is read with the columns the filter judges by as well, and the rows then answer only the named ones.
+	 * The read stays inside the catalogue: only reports are loaded with a category, and no other relation filters or
+	 * sorts it.
 	 *
 	 * @param options The read, as the base class takes it.
 	 * @returns The listed categories.
+	 * @throws ForbiddenException when `where`, `order` or `select` reaches out of the catalogue.
 	 */
 	public async findAll(options?: IFindManyOptions<ReportCategory>): Promise<IPagination<ReportCategory>> {
-		const { skip, take, ...unpaged } = (options ?? {}) as IFindManyOptions<ReportCategory> & {
+		const { skip, take, relations, ...criteria } = (options ?? {}) as IFindManyOptions<ReportCategory> & {
 			skip?: number;
 			take?: number;
-			select?: unknown;
+			select?: string[] | FindOptionsSelect<unknown>;
+			where?: unknown;
+			order?: unknown;
+			relations?: unknown;
 		};
+		assertInsideCatalogue(criteria.where);
+		assertInsideCatalogue(criteria.order);
+		// MikroORM loads the relations a `select` names.
+		assertInsideCatalogue(parseFindOptionsSelect(criteria.select));
+		const loaded = relationsInsideCatalogue(relations, CATEGORY_CATALOGUE_RELATIONS);
+		const unpaged = loaded.length > 0 ? { ...criteria, relations: parseFindOptionsRelations(loaded) } : criteria;
 		// MikroORM reads the primary key whatever a select names, so its rows keep their `id` as they always did.
 		const alwaysRead = this.ormType === MultiORMEnum.MikroORM ? ['id'] : [];
 		const { select, leftOut } = withFilterColumns(unpaged.select, alwaysRead);

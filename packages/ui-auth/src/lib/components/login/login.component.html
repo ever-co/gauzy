@@ -22,18 +22,18 @@
 						<nb-accordion-item-body class="demo-credentials-body">
 							<div>{{ 'LOGIN_PAGE.DEMO.SUPER_ADMIN_TITLE' | translate }}</div>
 							<br />
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} admin&#64;ever.co</div>
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} admin</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} {{ demoCredentials.superAdmin.email }}</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} {{ demoCredentials.superAdmin.password }}</div>
 							<br />
 							<div>{{ 'LOGIN_PAGE.DEMO.ADMIN_TITLE' | translate }}</div>
 							<br />
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} local.admin&#64;ever.co</div>
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} admin</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} {{ demoCredentials.admin.email }}</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} {{ demoCredentials.admin.password }}</div>
 							<br />
 							<div>{{ 'LOGIN_PAGE.DEMO.EMPLOYEE_TITLE' | translate }}</div>
 							<br />
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} employee&#64;ever.co</div>
-							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} {{ demoEmployeePassword }}</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.EMAIL' | translate }} {{ demoCredentials.employee.email }}</div>
+							<div>{{ 'LOGIN_PAGE.DEMO.LABELS.PASSWORD' | translate }} {{ demoCredentials.employee.password }}</div>
 						</nb-accordion-item-body>
 					</nb-accordion-item>
 				</nb-accordion>
@@ -42,7 +42,7 @@
 		</div>
 		@if (showMessages.error && errors?.length && !submitted) {
 		<nb-alert outline="danger" role="alert">
-			<p class="alert-title"><b>Oh snap!</b></p>
+			<p class="alert-title"><b>{{ 'LOGIN_PAGE.ALERTS.ERROR_TITLE' | translate }}</b></p>
 			<ul class="alert-message-list">
 				@for (error of errors; track $index) {
 				<li class="alert-message">
@@ -53,7 +53,7 @@
 		</nb-alert>
 		} @if (showMessages.success && messages?.length && !submitted) {
 		<nb-alert outline="success" role="alert">
-			<p class="alert-title"><b>Hooray!</b></p>
+			<p class="alert-title"><b>{{ 'LOGIN_PAGE.ALERTS.SUCCESS_TITLE' | translate }}</b></p>
 			<ul class="alert-message-list">
 				@for (message of messages; track $index) {
 				<li class="alert-message">
@@ -77,14 +77,16 @@
 					name="email"
 					noSpaceEdges
 					id="input-email"
-					pattern=".+@.+\..+"
+					type="email"
+					inputmode="email"
+					pattern="[^@\s]+@[^@\s.]+(\.[^@\s.]+)+"
 					[placeholder]="'LOGIN_PAGE.PLACEHOLDERS.EMAIL' | translate"
 					fieldSize="medium"
 					autofocus
 					[status]="email.dirty ? (email.invalid ? 'danger' : 'success') : 'basic'"
 					[required]="getConfigValue('forms.validation.email.required')"
 					[attr.aria-invalid]="email.invalid && email.touched ? true : null"
-					autocomplete="off"
+					autocomplete="username"
 				/>
 				@if (email.invalid && email.touched) {
 				<ng-container>
@@ -122,24 +124,37 @@
 						[minlength]="getConfigValue('forms.validation.password.minLength')"
 						[maxlength]="getConfigValue('forms.validation.password.maxLength')"
 						[attr.aria-invalid]="password.invalid && password.touched ? true : null"
-						autocomplete="off"
+						autocomplete="current-password"
+						(keydown)="onPasswordKeyEvent($event)"
+						(keyup)="onPasswordKeyEvent($event)"
+						(blur)="capsLockOn = false"
 					/>
-					<a
+					<button
+						type="button"
 						nbSuffix
 						nbButton
 						size="small"
 						ghost
 						(click)="showPassword = !showPassword"
 						class="show-password-icon"
+						aria-controls="input-password"
+						[attr.aria-pressed]="showPassword"
+						[attr.aria-label]="(showPassword ? 'LOGIN_PAGE.HIDE_PASSWORD' : 'LOGIN_PAGE.SHOW_PASSWORD') | translate"
+						[attr.title]="(showPassword ? 'LOGIN_PAGE.HIDE_PASSWORD' : 'LOGIN_PAGE.SHOW_PASSWORD') | translate"
 					>
 						<nb-icon
 							[icon]="showPassword ? 'eye-outline' : 'eye-off-outline'"
 							pack="eva"
-							[attr.aria-label]="showPassword ? 'hide password' : 'show password'"
+							aria-hidden="true"
 						></nb-icon>
-					</a>
+					</button>
 				</nb-form-field>
 				<div class="error-container">
+					@if (capsLockOn) {
+					<p class="caption status-warning caps-lock-warning" role="status" aria-live="polite">
+						{{ 'LOGIN_PAGE.CAPS_LOCK_ON' | translate }}
+					</p>
+					}
 					@if (password.invalid && password.touched) {
 					<ng-container>
 						@if (password.errors?.pattern) {
@@ -176,7 +191,7 @@
 					}
 				</div>
 				<div class="forgot-link-container">
-					<a class="forgot-password-link caption-2" routerLink="/auth/request-password" tabindex="-1">
+					<a class="forgot-password-link caption-2" routerLink="/auth/request-password">
 						{{ 'LOGIN_PAGE.FORGOT_PASSWORD_TITLE' | translate }}
 					</a>
 				</div>

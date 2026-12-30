@@ -24,10 +24,12 @@ import { ScreeningTaskCreateCommand, ScreeningTaskUpdateCommand } from './comman
  * The delivered `/api/screening-tasks` routes serve a list, a paginated spelling of it, a count, one
  * row and five writes. This suite pins that each is a root field, that every field reaches the same
  * service method or command its route reaches, that the guard chain is the controller's — and that
- * **the controller's empty permission statement is mirrored rather than dropped**: it states
- * `@Permissions()` with nothing in it, which is an empty set rather than an absent one, and the
- * resolver states the same.
+ * **the grants the controller asks for are asked for here**: the task read grants on a read, the task
+ * grants of its route on a write.
  */
+
+/** What a read of a screening asks for: the grants the task routes ask for. */
+const READ_PERMISSIONS = [PermissionsEnum.ALL_ORG_VIEW, PermissionsEnum.ORG_TASK_VIEW];
 
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const ORGANIZATION = '00000000-0000-4000-8000-000000000002';
@@ -337,12 +339,13 @@ describe('ScreeningTaskResolver — the guard stack and the permission are the c
 		}
 	});
 
-	it('states the controller’s empty permission statement, which is a set and not an absence', () => {
-		// `@Permissions()` with nothing in it is an empty set: the guard is in the chain and has
-		// nothing to check. Dropping the statement here would make the resolver's class metadata
-		// `undefined` where the controller's is `[]`, which is a different claim about the chain.
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ScreeningTasksController)).toEqual([]);
-		expect(Reflect.getMetadata(PERMISSIONS_METADATA, ScreeningTaskResolver)).toEqual([]);
+	it('serves every read of a screening to a role that may read tasks only', () => {
+		for (const handler of ['findAll', 'findById', 'getCount', 'pagination']) {
+			expect(permissionOfRoute(ScreeningTasksController, handler)).toEqual(READ_PERMISSIONS);
+		}
+		for (const field of ['screeningTasks', 'screeningTask', 'screeningTaskCount']) {
+			expect(permissionOfField(field)).toEqual(READ_PERMISSIONS);
+		}
 	});
 
 	it('states on every field the permission its own route runs under', () => {
@@ -352,9 +355,8 @@ describe('ScreeningTaskResolver — the guard stack and the permission are the c
 		);
 
 		expect(stated).toEqual(expected);
-		// The class states an empty list, which every read inherits — the writes state the task grants on
-		// their own handlers (GHSA-v79w-54p2-wmh5): `PermissionGuard` answers `true` to an empty list, so any
-		// member of the tenant could write, retire or restore a screening.
+		// The class states the read grants, which every read inherits — the writes state the task grants on
+		// their own handlers (GHSA-v79w-54p2-wmh5).
 		const edits = ['updateScreeningTask', 'deleteScreeningTask', 'softDeleteScreeningTask', 'recoverScreeningTask'];
 		for (const [field] of ROUTE_OF_FIELD) {
 			expect(permissionOfField(field)).toEqual(
@@ -362,7 +364,7 @@ describe('ScreeningTaskResolver — the guard stack and the permission are the c
 					? [PermissionsEnum.ORG_TASK_ADD]
 					: edits.includes(field)
 						? [PermissionsEnum.ORG_TASK_EDIT]
-						: []
+						: READ_PERMISSIONS
 			);
 		}
 	});

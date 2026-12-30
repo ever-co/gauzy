@@ -173,13 +173,14 @@
 
 ## Phase 3 — UI surfaces
 
-- [ ] **T20**. Runs list and typed-in run pages in `payroll-ui` over the existing `/payroll-run` routes (lines,
+- [x] **T20**. Runs list and typed-in run pages in `payroll-ui` over the existing `/payroll-run` routes (lines,
       summary, submit, approve, process, cancel). Files: `ui/runs/runs-list.component.ts`,
       `ui/runs/typed-run.component.ts`, `ui/services/payroll-run-api.service.ts`. Test: rendering specs; actions call the
       existing routes only.
 - [ ] **T21** (parallel). Register statistics card and the register-summary report definition. Files:
       `ui/runs/register-statistics-card.component.ts`, `packages/plugins/payroll/src/lib/reports/register-summary.report.ts`.
-      Test: figures equal `GET /payroll-run/statistics`.
+      Test: figures equal `GET /payroll-run/statistics`. The card is done; the report definition waits for a report
+      viewer.
 - [ ] **T22**. Calculating run pages: employees (withheld employees marked), payslips, live progress from the operation,
       lifecycle actions with previews; the approve dialog shows totals, differences from the previous run per element
       and pay group, and open findings with acknowledgements. Files: `ui/runs/run-page.component.ts`,
@@ -199,7 +200,7 @@
 
 ## Phase 4 — MCP, SDKs, integrations, docs
 
-- [ ] **T26**. MCP register tools (`payroll_register_*`) in `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
+- [x] **T26**. MCP register tools (`payroll_register_*`) in `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
       Test: input-schema spec; tools call existing routes.
 - [ ] **T27**. MCP processing tools of plan §7 with previews. Files: `packages/mcp-server/src/lib/tools/payroll-processing.ts`.
       Test: preview writes nothing; actions marked as agent actions.

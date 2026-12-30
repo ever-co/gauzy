@@ -12,6 +12,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { DataSource, QueryRunner } from 'typeorm';
 import { REPORT_BUILDER_FEATURE_ROW } from '../../report-builder.features';
+import { reportBuilderMysqlLockName } from '../report-builder-mysql-lock';
 import { SeedReportBuilderFeature1791000037150 } from './1791000037150-SeedReportBuilderFeature';
 
 type Catalogue = typeof import('@gauzy/core/src/lib/feature/commerce-feature-catalogue');
@@ -47,9 +48,11 @@ const present = async () => [{ id: 'f-report-builder' }];
 const refused = async () => {
 	throw new Error('duplicate key value violates unique constraint');
 };
+const database = async () => [{ database: 'gauzy_acme' }];
 const acquired = async () => [{ acquired: 1 }];
 const notAcquired = async () => [{ acquired: 0 }];
 
+const MYSQL_DATABASE = 'SELECT DATABASE() AS `database`';
 const MYSQL_LOCK = 'SELECT GET_LOCK(?, 120) AS `acquired`';
 const MYSQL_RELEASE = 'SELECT RELEASE_LOCK(?)';
 
@@ -264,17 +267,18 @@ describe('SeedReportBuilderFeature1791000037150', () => {
 	describe('on MySQL', () => {
 		it('holds a named lock first, writes with MySQL parameters inside it, and releases it last', async () => {
 			const { queryRunner, statements } = scriptedRunner(
-				[acquired, absent, nothing, present, async () => [{ tenantId: 'acme' }], nothing, nothing],
+				[database, acquired, absent, nothing, present, async () => [{ tenantId: 'acme' }], nothing, nothing],
 				'mysql'
 			);
 
 			await new SeedReportBuilderFeature1791000037150().up(queryRunner);
 
-			expect(statements[0]).toBe(MYSQL_LOCK);
-			expect(statements[2]).toMatch(
+			expect(statements[0]).toBe(MYSQL_DATABASE);
+			expect(statements[1]).toBe(MYSQL_LOCK);
+			expect(statements[3]).toMatch(
 				/^INSERT INTO `feature` \(`id`, `name`, `code`, `description`, `image`, `link`, `status`, `icon`\) VALUES \(\?, \?, \?, \?, \?, \?, \?, \?\)$/
 			);
-			expect(statements[5]).toBe(
+			expect(statements[6]).toBe(
 				'INSERT INTO `feature_organization` (`id`, `tenantId`, `featureId`, `isEnabled`) VALUES (?, ?, ?, 0)'
 			);
 			expect(statements[statements.length - 1]).toBe(MYSQL_RELEASE);
@@ -284,24 +288,27 @@ describe('SeedReportBuilderFeature1791000037150', () => {
 		});
 
 		it('releases the lock when the seed fails, and fails with the error of the seed', async () => {
-			const { queryRunner, statements } = scriptedRunner([acquired, absent, refused, absent, nothing], 'mysql');
+			const { queryRunner, statements } = scriptedRunner(
+				[database, acquired, absent, refused, absent, nothing],
+				'mysql'
+			);
 
 			await expect(new SeedReportBuilderFeature1791000037150().up(queryRunner)).rejects.toThrow(
 				'duplicate key value violates unique constraint'
 			);
 
-			expect(statements[0]).toBe(MYSQL_LOCK);
+			expect(statements[1]).toBe(MYSQL_LOCK);
 			expect(statements[statements.length - 1]).toBe(MYSQL_RELEASE);
 		});
 
 		it('writes nothing when another process keeps the lock', async () => {
-			const { queryRunner, statements } = scriptedRunner([notAcquired], 'mysql');
+			const { queryRunner, statements } = scriptedRunner([database, notAcquired], 'mysql');
 
 			await expect(new SeedReportBuilderFeature1791000037150().up(queryRunner)).rejects.toThrow(
-				'Could not acquire the MySQL migration lock gauzy-report-builder:migrations.'
+				`Could not acquire the MySQL migration lock ${reportBuilderMysqlLockName('gauzy_acme')}.`
 			);
 
-			expect(statements).toEqual([MYSQL_LOCK]);
+			expect(statements).toEqual([MYSQL_DATABASE, MYSQL_LOCK]);
 		});
 	});
 });

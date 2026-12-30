@@ -1,11 +1,12 @@
 import { logger } from '@gauzy/desktop-core';
-import { createWriteStream } from 'fs';
+import { createReadStream, createWriteStream } from 'fs';
 import * as fs from 'fs/promises';
 import * as https from 'https';
 import * as path from 'path';
 import { pipeline } from 'stream';
 import * as tar from 'tar';
 import { promisify } from 'util';
+import { IntegrityCheck } from './integrity.util';
 
 const pipe = promisify(pipeline);
 
@@ -104,13 +105,32 @@ export class TarballUtil {
 		return rest.split('/').find((part) => part !== '' && part !== '.') ?? null;
 	}
 
+	// Refuses a tarball that is not the one its registry describes, before anything is extracted
+	private async verifyIntegrity(tarballPath: string, integrity?: string): Promise<void> {
+		const integrityCheck = new IntegrityCheck(integrity);
+		if (!integrityCheck.isEnforced) {
+			return;
+		}
+		try {
+			for await (const chunk of createReadStream(tarballPath)) {
+				integrityCheck.update(chunk);
+			}
+			integrityCheck.verify();
+		} catch (error) {
+			await fs.rm(tarballPath, { force: true });
+			throw error;
+		}
+	}
+
 	// Full download and extraction process
-	public async downloadAndExtract(tarballUrl: string, extractDir: string): Promise<string> {
+	public async downloadAndExtract(tarballUrl: string, extractDir: string, integrity?: string): Promise<string> {
 		const tarballPath = path.join(extractDir, path.basename(tarballUrl));
 
 		// Retry download logic
 		await this.retryDownloadTarball(tarballUrl, tarballPath, 3);
 		logger.info(`✔ Tarball downloaded successfully to ${tarballPath}`);
+
+		await this.verifyIntegrity(tarballPath, integrity);
 
 		// Extract the tarball
 		const extractedPath = await this.extractTarball(tarballPath, extractDir);

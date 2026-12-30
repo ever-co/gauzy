@@ -24,6 +24,8 @@ const PayrollRunSchema = new EntitySchema<PayrollRun>({
 		tenantId: { type: 'varchar' },
 		organizationId: { type: 'varchar' },
 		status: { type: 'varchar' },
+		frequency: { type: 'varchar', nullable: true },
+		periodStart: { type: 'date', nullable: true },
 		currency: { type: 'varchar', length: 3, default: 'USD' },
 		totalGross: { type: 'numeric', default: 0 },
 		totalDeductions: { type: 'numeric', default: 0 },
@@ -105,7 +107,18 @@ export async function createPayrollStore(): Promise<IPayrollStore> {
 /**
  * The service over the store, wired as `PayrollRunModule` wires it. Its payroll paths all go through the TypeORM
  * repositories, so no MikroORM repository is given.
+ *
+ * The store holds no organizations or memberships, so the organization boundary (`assertOrganizationReachable`) is
+ * let through unless `organizationBoundary` is set: `payroll-run.service.organization.spec.ts` is about it, and
+ * answers the membership lookups itself.
  */
-export function payrollRunServiceOver(store: IPayrollStore): PayrollRunService {
-	return new PayrollRunService(store.runs as any, {} as any, store.items as any);
+export function payrollRunServiceOver(
+	store: IPayrollStore,
+	{ organizationBoundary = false }: { organizationBoundary?: boolean } = {}
+): PayrollRunService {
+	const service = new PayrollRunService(store.runs as any, {} as any, store.items as any);
+	if (!organizationBoundary) {
+		Object.defineProperty(service, 'assertOrganizationReachable', { value: async () => undefined });
+	}
+	return service;
 }

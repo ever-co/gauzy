@@ -82,7 +82,7 @@ export class OAuth2ClientManager {
 
 	// Default supported scopes for MCP
 	/** The scopes a client may register and request: the general ones, and the per-group collaboration ones. */
-	private readonly DEFAULT_SCOPES = ['mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write'];
+	private readonly DEFAULT_SCOPES = ['mcp.read', 'mcp.write', 'mcp.admin', 'chat:read', 'chat:write', 'docs:read', 'docs:write', 'inbox:read', 'inbox:write', 'timesheets:read', 'payroll:read', 'tax:read', 'purchasing:read', 'purchasing:write', 'pricing:read', 'promotions:read', 'stock:read', 'subscriptions:read', 'subscriptions:write', 'admin-console:read', 'admin-console:write', 'hubstaff-sync:read', 'hubstaff-sync:write'];
 	private readonly DEFAULT_GRANT_TYPES = ['authorization_code', 'refresh_token'];
 	private readonly DEFAULT_RESPONSE_TYPES = ['code'];
 
@@ -398,7 +398,9 @@ export class OAuth2ClientManager {
 			}
 			try {
 				const spec = new URL(uri);
-				return spec.origin === target.origin && spec.pathname === target.pathname;
+				// Not `origin`: it is the text "null" for every app scheme, so one app's address would match another's
+				const isSameAddress = spec.protocol === target.protocol && spec.host === target.host;
+				return isSameAddress && spec.pathname === target.pathname;
 			} catch {
 				return false;
 			}

@@ -11,12 +11,17 @@ import {
 	HttpCode,
 	UseGuards,
 	UsePipes,
-	ValidationPipe,
 	Logger
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	TenantPermissionGuard,
+	UUIDValidationPipe,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import { SimService } from './sim.service';
 import { ConfigureSimIntegrationDto, ExecuteWorkflowDto, WorkflowExecutionQueryDto, EventMappingDto } from './dto';
 import { SIM_SUPPORTED_EVENTS, SimEventType } from './dto/event-mapping.dto';
@@ -47,7 +52,7 @@ export class SimController {
 	@ApiQuery({ name: 'organizationId', required: false, description: 'Optional organization ID to scope the integration' })
 	@Post('/setup')
 	@Permissions(PermissionsEnum.INTEGRATION_ADD)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async setupIntegration(
 		@Body() body: ConfigureSimIntegrationDto,
 		@Query('organizationId') organizationId?: string
@@ -94,7 +99,7 @@ export class SimController {
 	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
 	@Post('/workflows/:workflowId/execute')
 	@HttpCode(HttpStatus.OK)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async executeWorkflow(
 		@Param('workflowId') workflowId: string,
 		@Body() body: ExecuteWorkflowDto
@@ -162,7 +167,7 @@ export class SimController {
 	@ApiResponse({ status: 200, description: 'Execution history retrieved' })
 	@Permissions(PermissionsEnum.INTEGRATION_VIEW)
 	@Get('/executions')
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async getExecutionHistory(@Query() query: WorkflowExecutionQueryDto) {
 		try {
 			return await this.simService.getExecutionHistory(query);
@@ -261,7 +266,7 @@ export class SimController {
 	@Permissions(PermissionsEnum.INTEGRATION_EDIT)
 	@Post('/events/mappings')
 	@HttpCode(HttpStatus.OK)
-	@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true, transform: true }))
 	async setEventMapping(@Body() body: EventMappingDto) {
 		try {
 			await this.simService.setEventMapping(body.event, body.workflowId);

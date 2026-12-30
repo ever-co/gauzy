@@ -9,6 +9,7 @@
 jest.mock('@gauzy/core', () => jest.requireActual('@gauzy/core/src/lib/database/migration-helpers'));
 
 import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
+import { databaseScopedMysqlLockName } from '@gauzy/core';
 import { ColumnNumericTransformerPipe } from '@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe';
 import { CreateCatalogTables1791000000100 } from './migrations/1791000000100-CreateCatalogTables';
 import { CreateItemMasterTables1791000022110 } from './migrations/1791000022110-CreateItemMasterTables';
@@ -700,6 +701,9 @@ describe('BackfillItemBarcodes1791000022130 on MySQL', () => {
 			if (options.failOn?.test(sql)) {
 				throw new Error('write refused');
 			}
+			if (sql.includes('DATABASE()')) {
+				return [{ database: 'gauzy_acme' }];
+			}
 			if (sql.includes('GET_LOCK')) {
 				return [{ acquired: options.acquired ?? 1 }];
 			}
@@ -762,7 +766,7 @@ describe('BackfillItemBarcodes1791000022130 on MySQL', () => {
 		const { queryRunner, statements } = mysqlRunner({ acquired: 0 });
 
 		await expect(new BackfillItemBarcodes1791000022130().up(queryRunner)).rejects.toThrow(
-			'gauzy-catalog:migrations'
+			databaseScopedMysqlLockName('gauzy-catalog:migrations', 'gauzy_acme')
 		);
 
 		expect(statements.some((sql) => sql.includes('`product_variant` v'))).toBe(false);

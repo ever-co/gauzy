@@ -1,24 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
-import { TimeTrackerQuery } from '../../../time-tracker/+state/time-tracker.query';
-
-import { ProjectSelectorService } from '../project-selector/+state/project-selector.service';
-import { TaskSelectorService } from '../task-selector/+state/task-selector.service';
-import { TeamSelectorQuery } from './+state/team-selector.query';
-import { TeamSelectorService } from './+state/team-selector.service';
-import { TeamSelectorStore } from './+state/team-selector.store';
 import { TeamSelectorComponent } from './team-selector.component';
 
+// Its stores, queries and services are provided in the root injector, once. Listed in `providers` here, they would be
+// made again for each lazy module that imports this one, which would then not see the timer's selection.
 @NgModule({
     exports: [TeamSelectorComponent],
-    imports: [CommonModule, TeamSelectorComponent],
-    providers: [
-        TeamSelectorStore,
-        TeamSelectorQuery,
-        TeamSelectorService,
-        ProjectSelectorService,
-        TaskSelectorService,
-        TimeTrackerQuery
-    ]
+    imports: [CommonModule, TeamSelectorComponent]
 })
 export class TeamSelectorModule {}

@@ -70,6 +70,7 @@ import {
 	ICartShippingRatePort,
 	ICartTaxCategoryPort,
 	ICartPromotionApplication,
+	ICartPromotionNotice,
 	ICartPromotionPort,
 	ICartResolvedPrice,
 	ICartStockPort,
@@ -142,6 +143,17 @@ const CHECKOUT_CLAIM_TTL_MS = 10 * 60 * 1000;
  * overwritten with the line's own source.
  */
 const LINE_PRICE_SOURCE = 'priceSource';
+
+/** The engine's notices for a promotion with no use left, which the order's own reservation settles. */
+const PROMOTION_USE_NOTICES = ['USAGE_LIMIT_EXCEEDED', 'PER_CUSTOMER_LIMIT_EXCEEDED'];
+
+/**
+ * @param value A promotion code, as a caller or a row states it.
+ * @returns The code in the form two codes are compared in.
+ */
+function normalizedCode(value?: string | null): string {
+	return `${value ?? ''}`.trim().toUpperCase();
+}
 
 /** How a caller adds or changes a line. */
 export interface ICartLineWriteOptions {
@@ -227,7 +239,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 	}
 
 	/**
-	 * Refuses a cart, or a change to one, that names a channel, region, customer or user of another tenant
+	 * Refuses a cart, or a change to one, that names a channel, region, customer, user or address of another tenant
 	 * (`CART_REFERENCES`). Checked on the TypeORM manager, which reads these tables under either ORM.
 	 *
 	 * @param payload The cart, or the change set, about to be written.
@@ -731,6 +743,8 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 
 		const { granted, amount, answerFor } = await this.grantedPromotion(cart, promotion);
 
+		await this.promotionService.assertCouponOfPromotion(promotion.couponId, granted.promotionId);
+
 		const existing = (await this.promotionService.findAll({
 			where: { cartId }
 		})) as IPagination<CommerceCartPromotion>;
@@ -1051,6 +1065,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 			// R3-07b: every line the price capability priced is priced again now, so the order is built from
 			// today's price and never from one a line was given before the rule (or before the price changed).
 			await this.priceForCheckout(existing);
+			await this.grantPromotionsForCheckout(existing);
 
 			// The caller's version was spent by the claim; the recomputation rides on the version the
 			// claim produced, and the claim keeps every other writer off the cart meanwhile.
@@ -2159,8 +2174,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 		amount: string;
 		answerFor: (promotionId?: ID, code?: string) => string | null;
 	}> {
-		const normalized = (value?: string | null): string => `${value ?? ''}`.trim().toUpperCase();
-		const code = normalized(requested?.code as string) || undefined;
+		const code = normalizedCode(requested?.code as string) || undefined;
 		const promotionId = requested?.promotionId ? String(requested.promotionId) : undefined;
 
 		if (!code && !promotionId) {
@@ -2171,6 +2185,102 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 			});
 		}
 
+		const { find, lineAmountOf, answerFor, notices: reported } = await this.evaluatePromotions(cart, code);
+		const granted = find(promotionId, code);
+		const amount = granted ? lineAmountOf(granted) : '0';
+
+		if (!granted || !(Number(amount) > 0)) {
+			const notices = reported.filter(
+				(notice) =>
+					(promotionId && String(notice.promotionId) === promotionId) ||
+					(code && normalizedCode(notice.code) === code)
+			);
+
+			throw new BadRequestException({
+				message: 'CART_PROMOTION_NOT_APPLICABLE: the promotion engine grants this cart nothing for that promotion.',
+				code: 'CART_PROMOTION_NOT_APPLICABLE',
+				details: {
+					code: code ?? null,
+					promotionId: promotionId ?? null,
+					notices: granted
+						? [
+								...notices,
+								{
+									promotionId: granted.promotionId,
+									code: granted.code ?? code ?? '',
+									notice: 'SHIPPING_DISCOUNT_NOT_SUPPORTED',
+									message:
+										'The promotion discounts delivery only, and the cart does not yet apply delivery discounts.'
+								}
+						  ]
+						: notices
+				}
+			});
+		}
+
+		return { granted, amount, answerFor };
+	}
+
+	/**
+	 * Asks the engine again what the applied promotions grant, before an order is built from the cart.
+	 *
+	 * A discount is recorded when its promotion is applied, and the lines can change afterwards, so the order
+	 * takes today's answer for the cart as it is now. A promotion whose uses ran out is left as it was
+	 * recorded: the order's own reservation of the use decides, and it knows the one this cart already holds.
+	 *
+	 * @param cart The cart being checked out.
+	 * @throws ServiceUnavailableException `CART_PROMOTION_ENGINE_MISSING` when no engine is bound.
+	 */
+	private async grantPromotionsForCheckout(cart: CommerceCart): Promise<void> {
+		const applied = (
+			(await this.promotionService.findAll({ where: { cartId: cart.id } })) as IPagination<CommerceCartPromotion>
+		).items;
+
+		if (!applied.length) {
+			return;
+		}
+
+		const { answerFor, notices } = await this.evaluatePromotions(cart);
+		const outOfUses = notices.filter((notice) => PROMOTION_USE_NOTICES.includes(notice.notice));
+
+		for (const row of applied) {
+			const answer = answerFor(row.promotionId, row.code);
+
+			if (answer) {
+				const recorded = this.toColumnAmount(answer, cart);
+
+				if (Number(row.amount) !== recorded) {
+					await this.promotionService.update(row.id, { amount: recorded } as any);
+				}
+
+				continue;
+			}
+
+			const isOutOfUses = outOfUses.some((notice) => String(notice.promotionId) === String(row.promotionId));
+
+			if (!isOutOfUses) {
+				await this.promotionService.softDelete(row.id);
+			}
+		}
+	}
+
+	/**
+	 * Has the engine evaluate the cart as it is, with every code it carries.
+	 *
+	 * @param cart The cart.
+	 * @param code A code being applied, evaluated beside the ones the cart already carries.
+	 * @returns The engine's notices, and how to read what it granted.
+	 * @throws ServiceUnavailableException `CART_PROMOTION_ENGINE_MISSING` when no engine is bound.
+	 */
+	private async evaluatePromotions(
+		cart: CommerceCart,
+		code?: string
+	): Promise<{
+		notices: ICartPromotionNotice[];
+		find: (promotionId?: ID, code?: string) => ICartPromotionApplication | undefined;
+		lineAmountOf: (application: ICartPromotionApplication) => string;
+		answerFor: (promotionId?: ID, code?: string) => string | null;
+	}> {
 		if (!this.promotionEvaluation) {
 			throw new ServiceUnavailableException({
 				message:
@@ -2192,7 +2302,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 		const applied = (
 			(await this.promotionService.findAll({ where: { cartId: cart.id } })) as IPagination<CommerceCartPromotion>
 		).items;
-		const codes = [...new Set([...applied.map((row) => normalized(row.code)), code].filter(Boolean))];
+		const codes = [...new Set([...applied.map((row) => normalizedCode(row.code)), code].filter(Boolean))];
 
 		const evaluation = await this.promotionEvaluation.evaluate({
 			currency: cart.currency,
@@ -2224,7 +2334,7 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 				? applications.find(
 						(application) =>
 							(!id || String(application.promotionId) === String(id)) &&
-							(!stated || normalized(application.code) === normalized(stated))
+							(!stated || normalizedCode(application.code) === normalizedCode(stated))
 				  )
 				: undefined;
 		/**
@@ -2251,41 +2361,10 @@ export class CommerceCartService extends CartCrudService<CommerceCart> {
 			).toStorageString();
 		};
 
-		const granted = find(promotionId, code);
-		const amount = granted ? lineAmountOf(granted) : '0';
-
-		if (!granted || !(Number(amount) > 0)) {
-			const notices = (evaluation?.result?.notices ?? []).filter(
-				(notice) =>
-					(promotionId && String(notice.promotionId) === promotionId) ||
-					(code && normalized(notice.code) === code)
-			);
-
-			throw new BadRequestException({
-				message: 'CART_PROMOTION_NOT_APPLICABLE: the promotion engine grants this cart nothing for that promotion.',
-				code: 'CART_PROMOTION_NOT_APPLICABLE',
-				details: {
-					code: code ?? null,
-					promotionId: promotionId ?? null,
-					notices: granted
-						? [
-								...notices,
-								{
-									promotionId: granted.promotionId,
-									code: granted.code ?? code ?? '',
-									notice: 'SHIPPING_DISCOUNT_NOT_SUPPORTED',
-									message:
-										'The promotion discounts delivery only, and the cart does not yet apply delivery discounts.'
-								}
-						  ]
-						: notices
-				}
-			});
-		}
-
 		return {
-			granted,
-			amount,
+			notices: evaluation?.result?.notices ?? [],
+			find,
+			lineAmountOf,
 			answerFor: (id?: ID, stated?: string) => {
 				// A row recorded under a promotion id is matched by it; a row recorded by code alone, by its code.
 				const answer = find(id || undefined, id ? undefined : stated);

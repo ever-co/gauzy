@@ -65,6 +65,22 @@ export class WindowServiceAdapter implements IWindowService {
 	getOne(window: RegisteredWindow): BrowserWindow | undefined {
 		return this.manager.getOne(window) as BrowserWindow;
 	}
+
+	getAllWebContents(): Electron.WebContents[] {
+		const contents: Electron.WebContents[] = [];
+		for (const window of this.manager.getAll()) {
+			try {
+				// A closed window stays registered: its contents cannot be read any more
+				const browserWindow = window instanceof BrowserWindow ? window : window.browserWindow;
+				if (browserWindow && !browserWindow.isDestroyed()) {
+					contents.push(browserWindow.webContents);
+				}
+			} catch {
+				// Not a window with contents
+			}
+		}
+		return contents;
+	}
 }
 
 export class TranslationServiceAdapter implements ITranslationService {

@@ -12,10 +12,19 @@ jest.mock('./admin-console.module', () => {
 	class AdminJobControl {}
 	class AdminJobRunRequest {}
 	class AdminWorkerHeartbeat {}
+	class AdminErrorGroup {}
+	class AdminErrorOccurrence {}
 	class AdminConsoleModule {}
 	return {
 		AdminConsoleModule,
-		ADMIN_CONSOLE_ENTITIES: [AdminJobSummary, AdminJobControl, AdminJobRunRequest, AdminWorkerHeartbeat]
+		ADMIN_CONSOLE_ENTITIES: [
+			AdminJobSummary,
+			AdminJobControl,
+			AdminJobRunRequest,
+			AdminWorkerHeartbeat,
+			AdminErrorGroup,
+			AdminErrorOccurrence
+		]
 	};
 });
 jest.mock('@gauzy/config', () => ({
@@ -125,14 +134,16 @@ describe('AdminConsolePlugin contributions', () => {
 		expect(ADMIN_BACKUP_POLICY_DEFAULTS.copies).toBe(7);
 	});
 
-	it('hands the platform the job summary, control, run request and heartbeat entities', () => {
+	it('hands the platform the job summary, control, run request, heartbeat and error log entities', () => {
 		const entities = getEntitiesFromPlugins([AdminConsolePlugin]);
 
 		expect(entities.map((entity) => entity.name)).toEqual([
 			'AdminJobSummary',
 			'AdminJobControl',
 			'AdminJobRunRequest',
-			'AdminWorkerHeartbeat'
+			'AdminWorkerHeartbeat',
+			'AdminErrorGroup',
+			'AdminErrorOccurrence'
 		]);
 	});
 

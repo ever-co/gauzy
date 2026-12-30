@@ -10,7 +10,7 @@ import { SubscriptionBilling } from '../../subscription-billing/subscription-bil
 import { SubscriptionBillingService } from '../../subscription-billing/subscription-billing.service';
 import { SubscriptionService } from '../../subscription/subscription.service';
 import { buildConnection, IPageSelection, resolvePageWindow } from '../pagination';
-import { toUserError } from '../wire';
+import { SentInstant, sentInstantOf, toUserError, withSentInstants } from '../wire';
 
 /** The billing filter, as the schema declares it. */
 interface ISubscriptionBillingFilter {
@@ -123,15 +123,20 @@ export class SubscriptionBillingResolver {
 		@Args('input')
 		input: {
 			subscriptionId: ID;
-			periodStart: Date;
-			periodEnd: Date;
+			periodStart: SentInstant;
+			periodEnd: SentInstant;
 			amount: string;
 			currency: string;
-			dueAt?: Date;
+			dueAt?: SentInstant;
 		}
 	) {
+		const cycle = withSentInstants(input, ['periodStart', 'periodEnd', 'dueAt']);
+
 		try {
-			return { subscriptionBilling: await this.subscriptionBillingService.createPending(input as any), userErrors: [] };
+			return {
+				subscriptionBilling: await this.subscriptionBillingService.createPending(cycle as any),
+				userErrors: []
+			};
 		} catch (error) {
 			return { subscriptionBilling: null, userErrors: [toUserError(error)] };
 		}
@@ -148,10 +153,12 @@ export class SubscriptionBillingResolver {
 	@Mutation('updateSubscriptionBilling')
 	async updateSubscriptionBilling(
 		@Args('id') id: ID,
-		@Args('input') input: { amount?: string; dueAt?: Date; metadata?: Record<string, unknown> }
+		@Args('input') input: { amount?: string; dueAt?: SentInstant; metadata?: Record<string, unknown> }
 	) {
+		const correction = withSentInstants(input, ['dueAt']);
+
 		try {
-			await this.subscriptionBillingService.update(id, input as any);
+			await this.subscriptionBillingService.update(id, correction as any);
 
 			return { subscriptionBilling: await this.subscriptionBillingService.findOneScoped(id), userErrors: [] };
 		} catch (error) {
@@ -171,10 +178,12 @@ export class SubscriptionBillingResolver {
 	 */
 	@Permissions(SubscriptionPermissions.SUBSCRIPTIONS_BILL)
 	@Mutation('paySubscriptionBilling')
-	async paySubscriptionBilling(@Args('id') id: ID, @Args('input') input?: { paidAt?: Date; note?: string }) {
+	async paySubscriptionBilling(@Args('id') id: ID, @Args('input') input?: { paidAt?: SentInstant; note?: string }) {
 		try {
 			return {
-				subscriptionBilling: await this.subscriptionService.payCycle(id, { paidAt: input?.paidAt }),
+				subscriptionBilling: await this.subscriptionService.payCycle(id, {
+					paidAt: sentInstantOf(input?.paidAt)
+				}),
 				userErrors: []
 			};
 		} catch (error) {

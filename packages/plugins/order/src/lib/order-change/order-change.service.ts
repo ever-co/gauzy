@@ -16,6 +16,7 @@ import {
 	MultiORMEnum,
 	RequestContext,
 	addDecimalStrings,
+	assertPlainReferencesNotForeign,
 	compareDecimalStrings,
 	getORMType,
 	matchesExpectation,
@@ -53,6 +54,7 @@ import { MikroOrmOrderRepository } from '../order/repository/mikro-orm-order.rep
 import { TypeOrmOrderRepository } from '../order/repository/type-orm-order.repository';
 import { ORDER_CHANGE_ACTION_TYPES, ORDER_CHANGE_TYPES, assertEnumMember } from '../graphql/filters';
 import { OrderCrudService } from '../order-crud.service';
+import { ORDER_ADDRESS_REFERENCES, ORDER_LINE_REFERENCES, ORDER_SHIPPING_METHOD_REFERENCES } from '../order.references';
 
 /**
  * How many stale changes one read of the staleness sweep returns, and how many one run examines.
@@ -92,6 +94,17 @@ const DELEGATED_ACTIONS: Partial<Record<OrderChangeActionType, string>> = {
 	[OrderChangeActionType.PROMOTION_REMOVE]: '@gauzy/plugin-promotion',
 	[OrderChangeActionType.RECEIVE_RETURN_ITEM]: '@gauzy/plugin-returns'
 };
+
+/** The members of an address that say whose it is. An action states an address; its change decides these. */
+const ADDRESS_OWNERSHIP_MEMBERS: readonly string[] = [
+	'id',
+	'order',
+	'orderId',
+	'tenant',
+	'tenantId',
+	'organization',
+	'organizationId'
+];
 
 /**
  * Post-placement modifications of an order.
@@ -346,6 +359,7 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 		const actions = (entity as { actions?: DeepPartial<OrderChangeAction>[] }).actions ?? [];
 
 		this.validateActions(actions as OrderChangeAction[]);
+		await this.assertActionReferences(actions as OrderChangeAction[]);
 
 		// A return, a claim, an exchange and a credit ask for a decision; a plain edit by a staff member
 		// who holds the permission does not.
@@ -423,6 +437,7 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 		// authority, but it runs once everything has been applied, so a caller whose expectation no
 		// longer holds would otherwise be refused with its change already applied.
 		await this.assertOrderExpectationHolds(change.orderId, expectation);
+		await this.assertActionReferences(actions);
 		await this.assertActionsApplicable(change, actions);
 
 		for (const action of actions) {
@@ -779,14 +794,10 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 				break;
 
 			case OrderChangeActionType.SHIPPING_UPDATE: {
-				const shippingMethodId = (action.referenceId ?? details['orderShippingMethodId']) as ID;
-				const method = await this.shippingMethodService.findOneByWhereOptions({
-					id: shippingMethodId
-				} as any);
-
-				if (!method) {
-					throw new NotFoundException(`ORDER_SHIPPING_METHOD_NOT_FOUND: no method ${shippingMethodId}.`);
-				}
+				const method = await this.loadShippingMethod(
+					change.orderId,
+					action.referenceId ?? details['orderShippingMethodId']
+				);
 
 				await this.shippingMethodService.update(method.id, {
 					amount: details['amount'] ?? method.amount,
@@ -795,25 +806,30 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 				break;
 			}
 
-			case OrderChangeActionType.SHIPPING_REMOVE:
-				await this.shippingMethodService.delete(
-					(action.referenceId ?? details['orderShippingMethodId']) as ID
+			case OrderChangeActionType.SHIPPING_REMOVE: {
+				const method = await this.loadShippingMethod(
+					change.orderId,
+					action.referenceId ?? details['orderShippingMethodId']
 				);
+
+				await this.shippingMethodService.delete(method.id);
 				break;
+			}
 
 			case OrderChangeActionType.ADDRESS_UPDATE: {
 				const type = (details['type'] ?? AddressType.SHIPPING) as AddressType;
+				const address = statedAddressOf(details['address']);
 				const existing = ((await this.addressService.findAll({
 					where: { orderId: change.orderId, type }
 				})) as IPagination<OrderAddress>).items[0];
 
 				if (existing) {
-					await this.addressService.update(existing.id, { ...(details['address'] ?? {}) } as any);
+					await this.addressService.update(existing.id, address as any);
 				} else {
 					await this.addressService.create({
 						orderId: change.orderId,
 						type,
-						...(details['address'] ?? {})
+						...address
 					} as DeepPartial<OrderAddress>);
 				}
 				break;
@@ -1131,6 +1147,51 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 		}
 	}
 
+	/**
+	 * Refuses, before any action is applied, one that would write a row naming a product, a variant, a location or any
+	 * other row of another tenant. The services that write those rows refuse it too, but by then the earlier actions
+	 * of the change are on the order.
+	 *
+	 * @param actions The actions, in application order.
+	 * @throws ForbiddenException when a reference names a row of another tenant.
+	 */
+	private async assertActionReferences(actions: readonly OrderChangeAction[]): Promise<void> {
+		const { manager } = this.typeOrmOrderChangeRepository;
+		const tenantId = RequestContext.currentTenantId();
+
+		for (const action of actions) {
+			const details = (action.details ?? {}) as Record<string, any>;
+
+			switch (action.action) {
+				case OrderChangeActionType.ITEM_ADD:
+					await assertPlainReferencesNotForeign(manager, details, ORDER_LINE_REFERENCES, tenantId);
+					break;
+
+				case OrderChangeActionType.ITEM_UPDATE:
+					await assertPlainReferencesNotForeign(
+						manager,
+						{ warehouseId: details['warehouseId'] },
+						ORDER_LINE_REFERENCES,
+						tenantId
+					);
+					break;
+
+				case OrderChangeActionType.SHIPPING_ADD:
+					await assertPlainReferencesNotForeign(manager, details, ORDER_SHIPPING_METHOD_REFERENCES, tenantId);
+					break;
+
+				case OrderChangeActionType.ADDRESS_UPDATE:
+					await assertPlainReferencesNotForeign(
+						manager,
+						statedAddressOf(details['address']),
+						ORDER_ADDRESS_REFERENCES,
+						tenantId
+					);
+					break;
+			}
+		}
+	}
+
 	private async loadLine(orderId: ID, lineId: ID): Promise<OrderLine> {
 		if (!lineId) {
 			throw new BadRequestException('ORDER_CHANGE_ACTION_INVALID: the action needs a line reference.');
@@ -1144,6 +1205,32 @@ export class OrderChangeService extends OrderCrudService<OrderChange> {
 
 		return line;
 	}
+
+	private async loadShippingMethod(orderId: ID, shippingMethodId: ID): Promise<OrderShippingMethod> {
+		if (!shippingMethodId) {
+			throw new BadRequestException('ORDER_CHANGE_ACTION_INVALID: the action needs a shipping method reference.');
+		}
+
+		const [method] = await this.shippingMethodService.find({ where: { id: shippingMethodId } } as any);
+
+		if (!method || method.orderId !== orderId) {
+			throw new NotFoundException(
+				`ORDER_SHIPPING_METHOD_NOT_FOUND: order ${orderId} has no shipping method ${shippingMethodId}.`
+			);
+		}
+
+		return method;
+	}
+}
+
+/**
+ * @param stated The address an action carries.
+ * @returns The same address without the members that say whose it is: the change's own order decides those.
+ */
+function statedAddressOf(stated: Record<string, unknown> | undefined): Record<string, unknown> {
+	const members = Object.entries(stated ?? {});
+
+	return Object.fromEntries(members.filter(([member]) => !ADDRESS_OWNERSHIP_MEMBERS.includes(member)));
 }
 
 /**

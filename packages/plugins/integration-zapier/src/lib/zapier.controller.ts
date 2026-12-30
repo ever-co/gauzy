@@ -14,12 +14,17 @@ import {
 	Put,
 	Param,
 	Headers,
-	UsePipes,
-	ValidationPipe
+	UsePipes
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { ID, IZapierCreateZapInput, IZapierZap, IZapierZapTemplate, PermissionsEnum } from '@gauzy/contracts';
-import { PermissionGuard, Permissions, RequestContext, TenantPermissionGuard } from '@gauzy/core';
+import {
+	PermissionGuard,
+	Permissions,
+	RequestContext,
+	TenantPermissionGuard,
+	ReservedKeyValidationPipe
+} from '@gauzy/core';
 import { isUUID } from 'class-validator';
 import { ZapierService } from './zapier.service';
 import { IZapierEndpoint, IZapierIntegrationSettings, IZapierOAuthPublicConfig } from './zapier.types';
@@ -281,10 +286,11 @@ export class ZapierController {
 	@Get('/token/:integrationId')
 	async getZapierToken(@Param('integrationId') integrationId: string) {
 		try {
-			return await this.zapierService.getZapierToken(integrationId);
+			// Checks that the caller belongs to the integration's organization before it reads the token setting.
+			return await this.zapierService.getZapierTokenForCurrentUser(integrationId);
 		} catch (error) {
 			this.logger.error(`Failed to get Zapier token for integration ID ${integrationId}`, error);
-			if (error instanceof NotFoundException) {
+			if (error instanceof NotFoundException || error instanceof ForbiddenException) {
 				throw error;
 			}
 			throw new InternalServerErrorException('Failed to get Zapier token');
@@ -365,7 +371,7 @@ export class ZapierController {
 		description: 'No Zapier integration for the organization'
 	})
 	@Put('/settings')
-	@UsePipes(new ValidationPipe({ whitelist: true }))
+	@UsePipes(new ReservedKeyValidationPipe({ whitelist: true }))
 	async updateSettings(
 		@Body() body: UpdateZapierSettingsDto,
 		@Query('organizationId') organizationId?: string | string[],

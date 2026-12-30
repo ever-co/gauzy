@@ -1,0 +1,241 @@
+<a class="back" data-test="back" [routerLink]="home">{{ 'SUBSCRIPTIONS.DETAIL.ALL' | translate }}</a>
+
+<div role="status">
+	@if (outcome(); as result) {
+		<p class="outcome" data-test="outcome">{{ result.key | translate: result.params }}</p>
+	}
+</div>
+
+<ngx-subscription-notice
+	[refusal]="read.refusal()"
+	[loading]="read.loading() && !read.answer()"
+	(retry)="load()"
+></ngx-subscription-notice>
+
+@if (read.answer(); as record) {
+	@let plan = this.plan(record.planId);
+	<div class="page-header">
+		<div>
+			<h5 class="page-title" data-test="title">
+				{{ customer(record) ?? ('SUBSCRIPTIONS.LIST.UNNAMED' | translate: { id: record.id.slice(0, 8) }) }}
+			</h5>
+			<div class="state">
+				<ngx-subscription-status [status]="record.status"></ngx-subscription-status>
+				@if (noteOf(record); as note) {
+					<span class="note" data-test="note">{{
+						note.key | translate: { date: format.day(note.date) }
+					}}</span>
+				}
+			</div>
+		</div>
+		@if (actions().length) {
+			<div class="actions" data-test="actions">
+				@for (action of actions(); track action) {
+					<button
+						nbButton
+						size="small"
+						type="button"
+						[status]="action === 'activate' || action === 'resume' ? 'primary' : 'basic'"
+						[attr.data-test]="'action-' + action"
+						(click)="start(action)"
+					>
+						{{ 'SUBSCRIPTIONS.ACTIONS.' + wordsOf(action) + '.BUTTON' | translate }}
+					</button>
+				}
+			</div>
+		}
+	</div>
+
+	<dl class="facts" data-test="facts">
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.PLAN' | translate }}</dt>
+			<dd data-test="plan">
+				{{ plan?.name ?? '–' }}
+				@if (plan) {
+					<span class="sub">{{ format.cadence(plan) }}</span>
+				}
+				@if (scheduled(record); as change) {
+					<span class="sub" data-test="scheduled">{{
+						'SUBSCRIPTIONS.NOTE.MOVES_TO' | translate: change
+					}}</span>
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.QUANTITY' | translate }}</dt>
+			<dd data-test="quantity">{{ format.quantity(record.quantity) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.CURRENT_PERIOD' | translate }}</dt>
+			<dd data-test="period">{{ format.period(record.currentPeriodStart, record.currentPeriodEnd) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.NEXT_BILL' | translate }}</dt>
+			<dd data-test="upcoming">
+				@if (upcoming(); as bill) {
+					{{ format.money(bill.amount, bill.currency) }}
+					<span class="sub">{{ format.day(bill.nextBillingAt ?? record.nextBillingAt) }}</span>
+				} @else {
+					{{ format.day(nextBillOn(record)) }}
+				}
+			</dd>
+		</div>
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.PERIODS_BILLED' | translate }}</dt>
+			<dd data-test="billed">{{ format.quantity(record.billingCycleCount) }}</dd>
+		</div>
+		<div>
+			<dt>{{ 'SUBSCRIPTIONS.FIELDS.CREATED_ON' | translate }}</dt>
+			<dd>{{ format.day(record.createdAt) }}</dd>
+		</div>
+		@if (record.canceledAt) {
+			<div>
+				<dt>{{ 'SUBSCRIPTIONS.FIELDS.CANCELED_ON' | translate }}</dt>
+				<dd data-test="canceled">
+					{{ format.day(record.canceledAt) }}
+					@if (record.cancelReason) {
+						<span class="sub">{{ record.cancelReason }}</span>
+					}
+				</dd>
+			</div>
+		}
+	</dl>
+
+	<h6 class="section-title">{{ 'SUBSCRIPTIONS.DETAIL.LINES' | translate }}</h6>
+	@if (record.items?.length) {
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			[attr.aria-label]="'SUBSCRIPTIONS.DETAIL.LINES' | translate"
+		>
+			<table class="data-table" data-test="lines">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.ITEM' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.QUANTITY' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.UNIT_PRICE' | translate }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (line of record.items; track line.id) {
+						<tr [attr.data-test]="'line-' + line.id">
+							<th scope="row">
+								{{
+									item(line.variantId) ??
+										('SUBSCRIPTIONS.DETAIL.LINE' | translate: { number: $index + 1 })
+								}}
+							</th>
+							<td class="num">{{ format.quantity(line.quantity) }}</td>
+							<td class="num">{{ format.money(line.unitPrice, record.currency) }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	} @else {
+		<p class="empty" data-test="no-lines">{{ 'SUBSCRIPTIONS.DETAIL.NO_LINES' | translate }}</p>
+	}
+
+	<h6 class="section-title" id="billing-history">{{ 'SUBSCRIPTIONS.DETAIL.HISTORY' | translate }}</h6>
+	@if (record.billings?.length) {
+		<ngx-billing-heat-map
+			class="heat-map"
+			[cycles]="record.billings ?? []"
+			[picked]="month()"
+			(pick)="pickMonth($event)"
+		></ngx-billing-heat-map>
+
+		<div role="status">
+			@if (month(); as key) {
+				<p class="narrowed" data-test="narrowed">
+					{{ 'SUBSCRIPTIONS.DETAIL.ONLY_MONTH' | translate: { month: monthName(key) } }}
+					<button
+						nbButton
+						size="tiny"
+						status="basic"
+						type="button"
+						data-test="all-months"
+						(click)="pickMonth(null)"
+					>
+						{{ 'SUBSCRIPTIONS.DETAIL.ALL_MONTHS' | translate }}
+					</button>
+				</p>
+			}
+		</div>
+
+		<div
+			class="table-panel"
+			role="region"
+			tabindex="0"
+			aria-labelledby="billing-history"
+			[class.busy]="read.loading()"
+		>
+			<table class="data-table" data-test="history">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PERIOD' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.AMOUNT' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.STATE' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.DUE_ON' | translate }}</th>
+						<th scope="col">{{ 'SUBSCRIPTIONS.FIELDS.PAID_ON' | translate }}</th>
+						<th scope="col" class="num">{{ 'SUBSCRIPTIONS.FIELDS.ATTEMPTS' | translate }}</th>
+						<th scope="col">
+							<span class="visually-hidden">{{ 'SUBSCRIPTIONS.FIELDS.ACTIONS' | translate }}</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (cycle of shownHistory(); track cycle.id) {
+						<tr [attr.data-test]="'cycle-' + cycle.id">
+							<th scope="row" class="nowrap">{{ format.period(cycle.periodStart, cycle.periodEnd) }}</th>
+							<td class="num">{{ format.money(cycle.amount, cycle.currency) }}</td>
+							<td class="words">
+								<ngx-subscription-status kind="cycle" [status]="cycle.status"></ngx-subscription-status>
+								@if (cycle.status === 'FAILED') {
+									@if (cycle.nextRetryAt) {
+										<span class="sub">{{
+											'SUBSCRIPTIONS.NOTE.RETRY_ON'
+												| translate: { date: format.day(cycle.nextRetryAt) }
+										}}</span>
+									}
+									@if (cycle.lastError) {
+										<span class="sub" lang="en">{{ cycle.lastError }}</span>
+									}
+								}
+								@if (cycle.status === 'WAIVED' && waivedReason(cycle)) {
+									<span class="sub">{{ waivedReason(cycle) }}</span>
+								}
+							</td>
+							<td class="nowrap">{{ format.day(cycle.dueAt) }}</td>
+							<td class="nowrap">{{ format.day(cycle.paidAt) }}</td>
+							<td class="num">{{ format.quantity(cycle.attemptCount) }}</td>
+							<td class="row-actions">
+								@for (action of cycleActions(cycle); track action) {
+									<button
+										nbButton
+										size="tiny"
+										status="basic"
+										type="button"
+										[attr.data-test]="action + '-' + cycle.id"
+										(click)="startOn(cycle, action)"
+									>
+										{{ 'SUBSCRIPTIONS.ACTIONS.' + wordsOf(action) + '.BUTTON' | translate }}
+									</button>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<ngx-subscription-pager
+			[total]="history().length"
+			[offset]="offset()"
+			[limit]="pageSize"
+			(move)="offset.set($event)"
+		></ngx-subscription-pager>
+	} @else {
+		<p class="empty" data-test="no-history">{{ 'SUBSCRIPTIONS.DETAIL.NO_HISTORY' | translate }}</p>
+	}
+}

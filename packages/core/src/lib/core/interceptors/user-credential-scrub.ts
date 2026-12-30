@@ -1,4 +1,6 @@
 import { scrubEmployeePayRate } from './employee-pay-rate-scrub';
+import { scrubIntegrationSettingSecret } from './integration-setting-secret-scrub';
+import { scrubNestedInviteCredentials } from './nested-invite-credential-scrub';
 
 /**
  * The `User` columns that must never leave the API. They mirror the entity's
@@ -69,6 +71,8 @@ function scrubNode(node: Record<string, unknown> | unknown[], keepPayRate: boole
 		}
 	}
 	scrubEmployeePayRate(node, keepPayRate);
+	scrubIntegrationSettingSecret(node);
+	scrubNestedInviteCredentials(node);
 	return Object.values(node);
 }
 
@@ -89,7 +93,8 @@ export interface CredentialScrubOptions {
  * `instanceToPlain`, so real instances are already clean and this is a no-op for them.
  *
  * Every node loses an employee's pay rate on the same walk, except on the pay rate route (see
- * `employee-pay-rate-scrub.ts`).
+ * `employee-pay-rate-scrub.ts`), and every integration setting has its credential masked (see
+ * `integration-setting-secret-scrub.ts`).
  *
  * @param data The response body produced by `instanceToPlain`.
  * @param options See {@link CredentialScrubOptions}.

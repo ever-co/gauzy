@@ -8,7 +8,8 @@ import {
 	ICandidateUpdateInput,
 	IUserUpdateInput,
 	ICandidateInterview,
-	IOrganization
+	IOrganization,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import {
 	CandidateInterviewService,
@@ -21,7 +22,11 @@ import {
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { Store } from '@gauzy/ui-core/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { CandidateInterviewInfoComponent } from '@gauzy/ui-core/shared';
+import {
+	CandidateInterviewInfoComponent,
+	candidateInterviewRelations,
+	CurrentPasswordPrompt
+} from '@gauzy/ui-core/shared';
 import { firstValueFrom } from 'rxjs';
 
 @UntilDestroy({ checkProperties: true })
@@ -29,7 +34,7 @@ import { firstValueFrom } from 'rxjs';
     selector: 'ga-edit-candidate-profile',
     templateUrl: './edit-candidate-profile.component.html',
     styleUrls: ['./edit-candidate-profile.component.scss'],
-    providers: [CandidateStore],
+    providers: [CandidateStore, CurrentPasswordPrompt],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
@@ -53,7 +58,8 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 		private readonly dialogService: NbDialogService,
 		private readonly candidateInterviewService: CandidateInterviewService,
 		readonly translateService: TranslateService,
-		private readonly store: Store
+		private readonly store: Store,
+		private readonly currentPassword: CurrentPasswordPrompt
 	) {
 		super(translateService);
 	}
@@ -61,6 +67,8 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 	ngOnInit() {
 		this.route.params.pipe(untilDestroyed(this)).subscribe((params) => {
 			this.routeParams = params;
+			// Another candidate: the form must show them, not what was typed for the previous one.
+			this.currentPassword.close();
 			this.store.selectedOrganization$.pipe(untilDestroyed(this)).subscribe((organization) => {
 				if (organization) {
 					this.selectedOrganization = this.store.selectedOrganization;
@@ -81,11 +89,13 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 	private async loadInterviews() {
 		const { id: organizationId, tenantId } = this.selectedOrganization;
 		const interviews = await firstValueFrom(
-			this.candidateInterviewService.getAll(['interviewers', 'technologies', 'personalQualities', 'feedbacks'], {
-				candidateId: this.selectedCandidate.id,
-				organizationId,
-				tenantId
-			})
+			this.candidateInterviewService.getAll(
+				candidateInterviewRelations(
+					['interviewers', 'technologies', 'personalQualities', 'feedbacks'],
+					this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+				),
+				{ candidateId: this.selectedCandidate.id, organizationId, tenantId }
+			)
 		);
 		if (interviews) {
 			this.interviewList = interviews.items;
@@ -209,8 +219,17 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 	 */
 	private async submitUserForm(value: IUserUpdateInput) {
 		if (value) {
+			const candidateId = this.selectedCandidate?.id;
 			try {
-				await this.userService.update(this.selectedCandidate.user.id, value);
+				await this.userService.update(this.selectedCandidate.user.id, {
+					...value,
+					// Only a change of email is asked for the password, so a photo is saved without it.
+					...(value.email && this.currentPassword.proof)
+				});
+				// A photo saved meanwhile leaves the field open: the email still waits for the password.
+				if (value.email) {
+					this.currentPassword.close();
+				}
 
 				this.toastrService.success('TOASTR.MESSAGE.CANDIDATE_PROFILE_UPDATE', {
 					name: this.candidateName
@@ -218,6 +237,12 @@ export class EditCandidateProfileComponent extends TranslationBaseComponent impl
 
 				this._loadCandidateData();
 			} catch (error) {
+				// Asked only on the form the save came from: the page may show another candidate by now.
+				if (candidateId === this.routeParams.id && this.currentPassword.asksFor(error)) {
+					// The store merges every change: a photo picked next would carry the refused email with it.
+					this.candidateStore.userForm = null;
+					return;
+				}
 				this.errorHandler.handleError(error);
 			}
 		}

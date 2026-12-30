@@ -10,7 +10,7 @@ import { ImageAssetRefSchema } from '../schema';
 
 import { registerTool, registerNoArgsTool } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
-import { nameTexts, readSearchedList, validateOrganizationContext } from './utils';
+import { loginContextError, nameTexts, readSearchedList, validateOrganizationContext } from './utils';
 const logger = new Logger('ProductTools');
 
 /**
@@ -45,7 +45,7 @@ const getValidatedDefaultParams = (authMgr: AuthManager) => {
 	const defaultParams = authMgr.getDefaultParams();
 
 	if (!defaultParams.tenantId || !defaultParams.organizationId) {
-		throw new Error(
+		throw loginContextError(
 			'Tenant ID and Organization ID not available. Please ensure you are logged in and have an organization.'
 		);
 	}
@@ -154,7 +154,7 @@ export const registerProductTools = (server: McpServer) => {
 					...(limit && { _limit: limit })
 				};
 
-				const response = await apiClient.get(`/api/products/local/${langCode}`, { params });
+				const response = await apiClient.get(`/api/products/local/${encodeURIComponent(langCode)}`, { params });
 
 				return {
 					content: [
@@ -327,7 +327,7 @@ export const registerProductTools = (server: McpServer) => {
 					data: JSON.stringify(data)
 				};
 
-				const response = await apiClient.get(`/api/products/local/${langCode}/${id}`, { params });
+				const response = await apiClient.get(`/api/products/local/${encodeURIComponent(langCode)}/${id}`, { params });
 
 				return {
 					content: [

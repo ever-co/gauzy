@@ -9,7 +9,6 @@ import {
 	Param,
 	UseGuards,
 	Delete,
-	ValidationPipe,
 	UsePipes
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -21,7 +20,8 @@ import {
 	BulkBodyLoadTransformPipe,
 	UUIDValidationPipe,
 	UseValidationPipe,
-	AbstractValidationPipe
+	AbstractValidationPipe,
+	ReservedKeyValidationPipe
 } from './../shared/pipes';
 import { ID, IKeyResult, PermissionsEnum } from '@gauzy/contracts';
 import { CreateKeyResultDTO, KeyResultBulkInputDTO, UpdateKeyResultDTO } from './dto';
@@ -69,7 +69,8 @@ export class KeyResultController extends CrudController<KeyResult> {
 	@Permissions(PermissionsEnum.GOALS_EDIT)
 	@Post('/bulk')
 	async createBulkKeyResults(
-		@Body(BulkBodyLoadTransformPipe, new ValidationPipe({ transform: true })) entity: KeyResultBulkInputDTO
+		@Body(BulkBodyLoadTransformPipe, new ReservedKeyValidationPipe({ transform: true }))
+		entity: KeyResultBulkInputDTO
 	): Promise<KeyResult[]> {
 		return this.keyResultService.createBulk(entity.list);
 	}

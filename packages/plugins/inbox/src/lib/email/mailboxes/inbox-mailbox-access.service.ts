@@ -88,6 +88,7 @@ export class InboxMailboxAccessService {
 			.andWhere('uo.organizationId = :organizationId', { organizationId: mailbox.organizationId })
 			.andWhere('uo.userId = :userId', { userId })
 			.andWhere('uo.isActive = :active', { active: true })
+			.andWhere('(uo.isArchived IS NULL OR uo.isArchived = :archived)', { archived: false })
 			.getRawOne<{ id: ID }>();
 		return !!membership;
 	}
@@ -106,6 +107,7 @@ export class InboxMailboxAccessService {
 			.andWhere('uo.organizationId = :organizationId', { organizationId: mailbox.organizationId })
 			.andWhere('uo.userId IN (:...userIds)', { userIds })
 			.andWhere('uo.isActive = :active', { active: true })
+			.andWhere('(uo.isArchived IS NULL OR uo.isArchived = :archived)', { archived: false })
 			.getRawMany<{ userId: ID | null }>();
 		const active = new Set(rows.map((row) => row.userId));
 		return userIds.filter((id) => active.has(id));
@@ -152,6 +154,7 @@ export class InboxMailboxAccessService {
 			.where('uo.tenantId = :tenantId', { tenantId })
 			.andWhere('uo.organizationId = :organizationId', { organizationId })
 			.andWhere('uo.isActive = :active', { active: true })
+			.andWhere('(uo.isArchived IS NULL OR uo.isArchived = :archived)', { archived: false })
 			.andWhere('rp.permission = :permission', { permission: PermissionsEnum.INBOX_MAILBOX_MANAGE })
 			.andWhere('rp.enabled = :enabled', { enabled: true })
 			.getRawMany<{ userId: ID | null }>();

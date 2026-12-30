@@ -7,7 +7,18 @@ import {
 	ApiProperty,
 	ApiPropertyOptional
 } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import {
+	IsBoolean,
+	IsEnum,
+	IsInt,
+	IsNumber,
+	IsOptional,
+	IsString,
+	IsUUID,
+	MaxLength,
+	Min,
+	Validate
+} from 'class-validator';
 import {
 	IContact,
 	ID,
@@ -15,7 +26,8 @@ import {
 	IMerchant,
 	ITag,
 	IWarehouse,
-	IWarehouseProduct
+	IWarehouseProduct,
+	WarehouseNonSellablePurpose
 } from '@gauzy/contracts';
 import {
 	Contact,
@@ -27,7 +39,10 @@ import {
 import { WarehouseProduct } from './warehouse-product.entity';
 import {
 	ColumnIndex,
+	DELETED_KEY,
 	JsonColumn,
+	MigrationKeyColumns,
+	MigrationPartialUniqueIndex,
 	MultiORMColumn,
 	MultiORMEntity,
 	MultiORMManyToMany,
@@ -37,6 +52,7 @@ import {
 } from './../core/decorators/entity';
 import { WarehouseType } from '../core/enums/kernel-extension.enums';
 import { MikroOrmWarehouseRepository } from './repository/mikro-orm-warehouse.repository';
+import { SingleLocationOwnerConstraint } from './single-location-owner.constraint';
 
 /**
  * The stock location and its role in the network.
@@ -45,6 +61,11 @@ import { MikroOrmWarehouseRepository } from './repository/mikro-orm-warehouse.re
  * place it is, how it ranks against the other locations that could serve the same line, whether it
  * can be picked up from and whether it ships. `sellerId` is a seller's own location and is created
  * without its foreign key, because the seller table belongs to the marketplace package.
+ *
+ * The locations of an organization form a tree: `parentId` names the group a location belongs to, and
+ * `path` repeats the ids above it, so the figures of a group are read with one prefix match. The four
+ * references of the tree are plain columns rather than relations, so both ORMs write them; their foreign
+ * keys are created by `AddStockLocationTree1791000085900`.
  */
 @ColumnIndex('IDX_warehouse_org_type_priority', ['organizationId', 'type', 'priority'], {
 	where: '"deletedAt" IS NULL'
@@ -55,6 +76,14 @@ import { MikroOrmWarehouseRepository } from './repository/mikro-orm-warehouse.re
 @ColumnIndex('IDX_warehouse_seller', ['sellerId', 'isFulfillmentLocation'], {
 	where: '"sellerId" IS NOT NULL AND "deletedAt" IS NULL'
 })
+@ColumnIndex('IDX_warehouse_org_parent', ['organizationId', 'parentId'])
+@MigrationPartialUniqueIndex(
+	'UQ_warehouse_parent_purpose',
+	['parentId', 'nonSellablePurpose'],
+	'"parentId" IS NOT NULL AND "nonSellablePurpose" IS NOT NULL AND "deletedAt" IS NULL',
+	['parentId', 'nonSellablePurpose', 'deletedKey']
+)
+@MigrationKeyColumns(DELETED_KEY)
 @MultiORMEntity('warehouse', { mikroOrmRepository: () => MikroOrmWarehouseRepository })
 export class Warehouse extends TenantOrganizationBaseEntity implements IWarehouse {
 
@@ -164,6 +193,93 @@ export class Warehouse extends TenantOrganizationBaseEntity implements IWarehous
 	@IsUUID()
 	@MultiORMColumn({ type: 'uuid', nullable: true })
 	sellerId?: ID;
+
+	/**
+	 * The group this location belongs to; null on a location at the top, as every location was before the
+	 * tree. PostgreSQL and MySQL refuse to delete a location while others are under it.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	parentId?: ID;
+
+	/**
+	 * A group holds no stock of its own: it shows the sum of the locations under it.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isGroup?: boolean;
+
+	/**
+	 * The ids from the top location down to this one, as `/<top id>/<id>/`. Null until the location is
+	 * placed in the tree.
+	 */
+	@ApiPropertyOptional({ type: () => String, maxLength: 1024 })
+	@IsOptional()
+	@IsString()
+	@MaxLength(1024)
+	@MultiORMColumn({ type: 'varchar', length: 1024, nullable: true })
+	path?: string;
+
+	/**
+	 * The stock kept here is never offered for sale.
+	 */
+	@ApiPropertyOptional({ type: () => Boolean, default: false })
+	@IsOptional()
+	@IsBoolean()
+	@MultiORMColumn({ type: 'boolean', default: false })
+	isNonSellable?: boolean;
+
+	/**
+	 * What a non-sellable location is for. A parent has at most one live location per purpose.
+	 */
+	@ApiPropertyOptional({ type: () => String, enum: WarehouseNonSellablePurpose })
+	@IsOptional()
+	@IsEnum(WarehouseNonSellablePurpose)
+	@MultiORMColumn({ type: 'varchar', length: 24, nullable: true })
+	nonSellablePurpose?: WarehouseNonSellablePurpose;
+
+	/**
+	 * The in-transit location that holds goods dispatched from here until they are received.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	inTransitWarehouseId?: ID;
+
+	/**
+	 * How many days goods dispatched from here are expected to travel.
+	 */
+	@ApiPropertyOptional({ type: () => Number })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	@MultiORMColumn({ type: 'int', nullable: true })
+	expectedTransitDays?: number;
+
+	/**
+	 * The customer whose stock is kept here: it is not our stock, and not valued.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	ownerContactId?: ID;
+
+	/**
+	 * The supplier who holds our own stock here, a subcontractor for example. Never set together with
+	 * `ownerContactId`.
+	 */
+	@ApiPropertyOptional({ type: () => String })
+	@IsOptional()
+	@IsUUID()
+	@Validate(SingleLocationOwnerConstraint)
+	@MultiORMColumn({ type: 'uuid', nullable: true })
+	ownerVendorId?: ID;
 
 	/**
 	 * Tenant extras (dock count, carrier accounts).

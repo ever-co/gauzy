@@ -10,6 +10,7 @@ jest.mock('@gauzy/core', () => ({
 
 import 'reflect-metadata';
 import { GLOBAL_MODULE_METADATA, MODULE_METADATA } from '@nestjs/common/constants';
+import { DataSource } from 'typeorm';
 import { PermissionsEnum, RolesEnum } from '@gauzy/contracts';
 import {
 	getEntitiesFromPlugins,
@@ -18,9 +19,11 @@ import {
 	getPermissionsFromPlugins,
 	getReportContributionsFromPlugins,
 	getSettingsFromPlugins,
-	getSubscribersFromPlugins
+	getSubscribersFromPlugins,
+	hasLifecycleMethod
 } from '@gauzy/plugin';
 import { SeedReportBuilderFeature1791000037150 } from './database/migrations/1791000037150-SeedReportBuilderFeature';
+import * as platformReportCatalogue from './database/platform-report-catalogue';
 import { REPORT_BUILDER_MIGRATIONS } from './database/report-builder-migrations';
 import { REPORT_BUILDER_ENTITIES } from './entities';
 import { ReportBuilderFeatures } from './report-builder.features';
@@ -95,5 +98,18 @@ describe('ReportBuilderPlugin', () => {
 	it('maps its entities, and only its own', () => {
 		expect(getEntitiesFromPlugins([ReportBuilderPlugin])).toEqual(REPORT_BUILDER_ENTITIES);
 		expect(REPORT_BUILDER_ENTITIES.length).toBeGreaterThan(0);
+	});
+
+	it('files its report catalogue rows again through the seed data source when a seed rebuilt the catalogue', async () => {
+		const plugin = new ReportBuilderPlugin();
+		const refile = jest.spyOn(platformReportCatalogue, 'refilePlatformReportCatalogue').mockResolvedValue();
+		const dataSource = {} as DataSource;
+
+		await plugin.onPluginReportCatalogueSeed(dataSource);
+
+		expect(hasLifecycleMethod(plugin, 'onPluginReportCatalogueSeed')).toBe(true);
+		expect(refile).toHaveBeenCalledTimes(1);
+		expect(refile).toHaveBeenCalledWith(dataSource);
+		refile.mockRestore();
 	});
 });

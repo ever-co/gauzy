@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { IPagination, ITask, TaskListTypeEnum } from '@gauzy/contracts';
+import { IPagination, ITask, TaskListTypeEnum, IOrganization } from '@gauzy/contracts';
 import { map, tap } from 'rxjs/operators';
 import { TasksService } from './tasks.service';
 
@@ -74,8 +74,9 @@ export class TasksStoreService {
 		);
 	}
 
-	delete(id: string): Observable<void> {
-		return this._taskService.deleteTask(id).pipe(
+	/** Deletes a task. `organization`: the task's organization, whose trash decides the path. */
+	delete(id: string, organization?: Pick<IOrganization, 'id' | 'tenantId'>): Observable<void> {
+		return this._taskService.deleteTask(id, organization).pipe(
 			tap(() => {
 				const tasks = [...this.tasks];
 				const newState = tasks.filter((t) => t.id !== id);

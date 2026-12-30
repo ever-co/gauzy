@@ -2,10 +2,11 @@ import { ForbiddenException } from '@nestjs/common';
 
 jest.mock('@gauzy/core', () => ({
 	IntegrationTenantService: class IntegrationTenantService {},
-	RequestContext: { currentTenantId: jest.fn() }
+	RequestContext: { currentTenantId: jest.fn() },
+	isWithinOrganizationBoundary: jest.fn(() => true)
 }));
 
-import { RequestContext } from '@gauzy/core';
+import { isWithinOrganizationBoundary, RequestContext } from '@gauzy/core';
 import { GithubMiddleware } from './github.middleware';
 import { GithubIntegrationTenantGuard } from './github-integration-tenant.guard';
 
@@ -92,6 +93,15 @@ describe('GitHub integration routes are bound to the caller tenant (GHSA-4rwq-65
 			(RequestContext.currentTenantId as jest.Mock).mockReturnValue(MINE);
 
 			expect(guard.canActivate(contextFor({ integration: { tenantId: MINE, settings: {} } }))).toBe(true);
+		});
+
+		it('refuses the integration of an organization of the tenant the caller does not reach', () => {
+			(RequestContext.currentTenantId as jest.Mock).mockReturnValue(MINE);
+			(isWithinOrganizationBoundary as jest.Mock).mockReturnValueOnce(false);
+			const integration = { tenantId: MINE, organizationId: 'another-organization', settings: {} };
+
+			expect(() => guard.canActivate(contextFor({ integration }))).toThrow(ForbiddenException);
+			expect(isWithinOrganizationBoundary).toHaveBeenLastCalledWith('another-organization');
 		});
 
 		it('fails closed when the owner or the caller tenant is unknown', () => {

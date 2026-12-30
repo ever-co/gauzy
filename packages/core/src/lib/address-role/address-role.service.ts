@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ID } from '@gauzy/contracts';
 import { EntityManager, In } from 'typeorm';
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { RequestContext } from '../core/context/request-context';
 import { ApiException } from '../core/errors/api-exception';
 import { ApiErrorCode } from '../core/errors/api-error-codes';
+import { Address } from '../address/address.entity';
 import { AddressRole } from './address-role.entity';
 import { ADDRESS_ROLES_WITH_BOOLEAN_MIRROR, AddressRoleEnum } from './address-role.enums';
 import { TypeOrmAddressRoleRepository } from './repository/type-orm-address-role.repository';
@@ -212,6 +213,8 @@ export class AddressRoleService extends TenantAwareCrudService<AddressRole> {
 				return entityManager.save(existing);
 			}
 
+			await this.assertAddressNotForeign(entityManager, addressId, tenantId);
+
 			return entityManager.save(
 				entityManager.create(AddressRole, {
 					addressId,
@@ -229,6 +232,28 @@ export class AddressRoleService extends TenantAwareCrudService<AddressRole> {
 		}
 
 		return this.typeOrmRepository.manager.transaction(write);
+	}
+
+	/**
+	 * Refuses a role for an address of another tenant. `addressId` is a plain column, so the base service's check of
+	 * related rows does not see it, and `UQ_address_role` holds across tenants: a role filed here would keep the
+	 * address's own tenant from filing it.
+	 *
+	 * @param entityManager The manager the role is written with.
+	 * @param addressId The address the role is for.
+	 * @param tenantId The caller's tenant; without one, as in a seed, nothing is checked.
+	 * @throws ForbiddenException when the address belongs to another tenant.
+	 */
+	private async assertAddressNotForeign(entityManager: EntityManager, addressId: ID, tenantId: ID): Promise<void> {
+		if (!tenantId) {
+			return;
+		}
+		const address = await entityManager.findOne(Address, { where: { id: addressId }, withDeleted: true });
+		const ownerId = address?.tenantId;
+		const isForeign = Boolean(ownerId) && ownerId !== tenantId;
+		if (isForeign) {
+			throw new ForbiddenException('A related record belongs to another tenant');
+		}
 	}
 
 	/**

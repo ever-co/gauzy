@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { normalizeDecimal } from '../subscription.cycle';
+import { instantOf } from '../subscription.instant';
 
 /**
  * The wire shapes a resolver answers with.
@@ -93,4 +94,47 @@ export function toUserError(error: unknown): IUserError {
  */
 export function toDecimalString(value: string | number | null | undefined): string {
 	return normalizeDecimal(value, '0');
+}
+
+/** An instant as a resolver receives it: as the `DateTime` scalar keeps it, or as a `Date`. */
+export type SentInstant = Date | string | number | null | undefined;
+
+/**
+ * Reads an instant a `DateTime` input carries as a `Date`.
+ *
+ * The scalar hands a resolver the instant as the caller sent it, RFC 3339 text or a millisecond count, and the
+ * services compare and store instants as `Date`s. An instant left out stays out, so a service that defaults it to now
+ * still does.
+ *
+ * @param sent The instant as the resolver received it.
+ * @returns The instant, or undefined when none was sent.
+ */
+export function sentInstantOf(sent: SentInstant): Date | undefined {
+	if (sent === undefined || sent === null) {
+		return undefined;
+	}
+
+	return instantOf(sent);
+}
+
+/**
+ * An input with the instants it carries read as `Date`s (`sentInstantOf`). A member left out, or sent as null, stays
+ * as it was sent.
+ *
+ * @param input The input as the resolver received it.
+ * @param members The members of the input that the schema declares as `DateTime`.
+ * @returns A copy of the input.
+ */
+export function withSentInstants<T extends object, K extends keyof T>(input: T, members: readonly K[]): T {
+	const read: T = { ...input };
+
+	for (const member of members) {
+		const instant = sentInstantOf(input[member] as SentInstant);
+
+		if (instant) {
+			read[member] = instant as T[K];
+		}
+	}
+
+	return read;
 }

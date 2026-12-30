@@ -1,7 +1,15 @@
-import { DeleteResult, FindOptionsWhere, SaveOptions, UpdateResult } from 'typeorm';
+import { DeleteResult, EntityManager, FindOptionsWhere, SaveOptions, UpdateResult } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { BaseEntity, CrudService, ITryRequest, RequestContext } from '@gauzy/core';
+import {
+	assertGraphNotForeign,
+	assertPlainReferencesNotForeign,
+	BaseEntity,
+	CrudService,
+	ITryRequest,
+	RequestContext
+} from '@gauzy/core';
+import { PROMOTION_REFERENCES } from '../promotion.references';
 
 /**
  * The find options a read by identifier accepts, as the base class declares them.
@@ -43,6 +51,9 @@ type FindOneOptionsOf<T extends BaseEntity> = Parameters<CrudService<T>['findOne
  * row. Those reads now carry the caller's tenant **and** organization — the same `{ tenantId,
  * organizationId }` every hand-written read of these services is narrowed by — so the row is resolved
  * inside the caller's scope before either ORM touches it, and a row outside it is the platform's 404.
+ *
+ * **What a row points at is held to the tenant too.** `create` and `update` refuse a payload whose relations or plain
+ * ids (`promotion.references.ts`) name a row of another tenant, as `TenantAwareCrudService` does for the relations.
  */
 export abstract class TenantScopedCrudService<T extends BaseEntity> extends CrudService<T> {
 	/**
@@ -198,6 +209,20 @@ export abstract class TenantScopedCrudService<T extends BaseEntity> extends Crud
 	}
 
 	/**
+	 * Creates a row that points only at rows the caller's tenant may use.
+	 *
+	 * @param entity The row to create.
+	 * @param options The create and assign options of the MikroORM branch.
+	 * @returns The created row.
+	 * @throws ForbiddenException when the payload names a row of another tenant.
+	 */
+	public async create(...[entity, ...options]: Parameters<CrudService<T>['create']>): Promise<T> {
+		await this.assertReferencesNotForeign(entity);
+
+		return super.create(entity, ...options);
+	}
+
+	/**
 	 * Writes the fields a caller changed onto a row of the caller's own tenant and organization.
 	 *
 	 * **The organization is part of the scope, as for {@link delete}.** The pre-read and the statement carried the
@@ -212,6 +237,7 @@ export abstract class TenantScopedCrudService<T extends BaseEntity> extends Crud
 	 * @param partialEntity The columns to write.
 	 * @returns The update result, or the updated row, whichever the ORM answers.
 	 * @throws NotFoundException when no row of the caller's scope matches.
+	 * @throws ForbiddenException when the payload names a row of another tenant.
 	 */
 	public async update(
 		id: string | number | FindOptionsWhere<T>,
@@ -238,7 +264,28 @@ export abstract class TenantScopedCrudService<T extends BaseEntity> extends Crud
 			return { generatedMaps: [], raw: [], affected: 0 } as UpdateResult;
 		}
 
+		await this.assertReferencesNotForeign(patch);
+
 		return super.update(scoped, patch as QueryDeepPartialEntity<T>);
+	}
+
+	/**
+	 * Refuses values that point at a row of another tenant, through a relation or a plain id. Rows of no tenant stay
+	 * linkable, and a call with no tenant in context is not checked. Read on the TypeORM manager, which maps every
+	 * table under either ORM.
+	 *
+	 * @param values The row, or the change to one, about to be written.
+	 * @param manager The transaction the write belongs to, when there is one.
+	 * @throws ForbiddenException when a named row belongs to another tenant.
+	 */
+	protected async assertReferencesNotForeign(
+		values: object,
+		manager: EntityManager = this.typeOrmRepository.manager
+	): Promise<void> {
+		const tenantId = RequestContext.currentTenantId();
+
+		await assertGraphNotForeign(manager, this.typeOrmRepository.metadata, [values], tenantId);
+		await assertPlainReferencesNotForeign(manager, values, PROMOTION_REFERENCES, tenantId);
 	}
 
 	/**

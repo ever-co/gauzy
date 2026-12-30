@@ -109,8 +109,15 @@ export class AuthStrategy extends NbAuthStrategy {
 	rememberMe(data?: any) {
 		const rememberMe = !!data.rememberMe;
 		if (rememberMe) {
-			this.cookieService.set('email', data.email?.trim());
-			this.cookieService.set('rememberMe', 'true');
+			// Not sent cross-site, HTTPS-only when served over HTTPS, and kept for
+			// 30 days instead of ending with the browser session.
+			const options = {
+				expires: 30,
+				sameSite: 'Strict' as const,
+				secure: typeof window !== 'undefined' && window.location?.protocol === 'https:'
+			};
+			this.cookieService.set('email', data.email?.trim(), options);
+			this.cookieService.set('rememberMe', 'true', options);
 		} else {
 			this.cookieService.delete('rememberMe');
 			this.cookieService.delete('email');
@@ -357,7 +364,10 @@ export class AuthStrategy extends NbAuthStrategy {
 		//remove time tracking/timesheet filter just before logout
 		if (this.store.user && this.store.user.employee) {
 			if (this.timeTrackerService.running) {
-				if (this.timeTrackerService.timerSynced?.isExternalSource) {
+				if (!this.timeTrackerService.webTimerAllowed) {
+					// The web timer is off: what runs may be another app's timer, so only this page's clock stops
+					this.timeTrackerService.turnOffTimer();
+				} else if (this.timeTrackerService.timerSynced?.isExternalSource) {
 					this.timeTrackerService.remoteToggle();
 				} else {
 					await this.timeTrackerService.toggle();

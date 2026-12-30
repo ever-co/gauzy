@@ -122,16 +122,32 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 	],
 	// The timesheets group: registered only where enabled (GAUZY_MCP_TOOLS_TIMESHEETS=true).
 	timesheets: ['timesheets_list', 'timesheets_get'],
+	// The payroll group: registered only where enabled (GAUZY_MCP_TOOLS_PAYROLL=true).
+	payroll: ['payroll_register_runs_list', 'payroll_register_run_get', 'payroll_register_summary'],
 	// The pricing and promotions groups: registered only where enabled (GAUZY_MCP_TOOLS_PRICING / _PROMOTIONS=true).
 	pricing: ['simulate_price_list'],
 	promotions: ['list_promotions', 'validate_coupon', 'get_gift_card_balance'],
+	// The stock group: registered only where enabled (GAUZY_MCP_TOOLS_STOCK=true).
+	stock: [
+		'get_stock_availability',
+		'find_item_locations',
+		'list_stock_movements',
+		'list_stock_transfers',
+		'get_stock_transfer',
+		'list_stock_adjustments',
+		'list_stock_reservations',
+		'list_stock_alerts',
+		'list_stock_counts',
+		'get_stock_count'
+	],
 	// The subscriptions group: registered only where enabled (GAUZY_MCP_TOOLS_SUBSCRIPTIONS=true).
 	subscriptions: [
 		'subscription_plans_list',
 		'subscriptions_search',
 		'subscriptions_get',
 		'subscription_billings_list',
-		'subscriptions_create'
+		'subscriptions_create',
+		'subscriptions_billing_run'
 	],
 	// The administration console group: registered only where enabled (GAUZY_MCP_TOOLS_ADMIN_CONSOLE=true).
 	adminConsole: [
@@ -152,6 +168,8 @@ export const TOOLS_REGISTRY: ToolRegistry = {
 		'admin_installation_settings',
 		'admin_installation_settings_update'
 	],
+	// The Hubstaff sync group: registered only where enabled (GAUZY_MCP_TOOLS_HUBSTAFF_SYNC=true).
+	hubstaffSync: ['hubstaff_sync_start', 'hubstaff_sync_list_runs', 'hubstaff_sync_get_run'],
 	test: ['test_api_connection', 'get_server_info', 'test_mcp_capabilities']
 };
 
@@ -170,11 +188,26 @@ export const getToolCategories = (): string[] => {
 };
 
 /**
+ * The registry with only the tools `isOffered` accepts, such as the ones a caller can call. A category left without a
+ * tool is left out.
+ */
+export const getOfferedTools = (isOffered: (toolName: string) => boolean): ToolRegistry => {
+	const offered: ToolRegistry = {};
+	for (const [category, tools] of Object.entries(TOOLS_REGISTRY)) {
+		const kept = tools.filter(isOffered);
+		if (kept.length > 0) {
+			offered[category] = kept;
+		}
+	}
+	return offered;
+};
+
+/**
  * Get tool counts by category
  */
-export const getToolCounts = (): Record<string, number> => {
-	return Object.keys(TOOLS_REGISTRY).reduce((counts, category) => {
-		counts[category] = TOOLS_REGISTRY[category].length;
+export const getToolCounts = (registry: ToolRegistry = TOOLS_REGISTRY): Record<string, number> => {
+	return Object.keys(registry).reduce((counts, category) => {
+		counts[category] = registry[category].length;
 		return counts;
 	}, {} as Record<string, number>);
 };
@@ -182,8 +215,8 @@ export const getToolCounts = (): Record<string, number> => {
 /**
  * Get total number of tools across all categories
  */
-export const getTotalToolCount = (): number => {
-	return Object.values(TOOLS_REGISTRY).reduce((sum, categoryTools) => sum + categoryTools.length, 0);
+export const getTotalToolCount = (registry: ToolRegistry = TOOLS_REGISTRY): number => {
+	return Object.values(registry).reduce((sum, categoryTools) => sum + categoryTools.length, 0);
 };
 
 /**

@@ -1,4 +1,5 @@
-import { Controller, Post, Body, Get, Param, UseGuards, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Body, Get, Param, UseGuards, Query } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApiTags } from '@nestjs/swagger';
 import {
 	IIntegrationTenant,
@@ -11,7 +12,8 @@ import {
 	ID
 } from '@gauzy/contracts';
 import { PermissionGuard, Permissions, TenantPermissionGuard, UUIDValidationPipe } from '@gauzy/core';
-import { HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.service';
+import { HubstaffAccess, HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.service';
+import { HubstaffWaitBudget } from './hubstaff-request-pacer';
 
 @ApiTags('Hubstaff Integrations')
 @UseGuards(TenantPermissionGuard, PermissionGuard)
@@ -19,6 +21,34 @@ import { HubstaffService, IHubstaffAccessTokenResponse } from './hubstaff.servic
 @Controller('/integration/hubstaff')
 export class HubstaffController {
 	constructor(private readonly _hubstaffService: HubstaffService) {}
+
+	/**
+	 * The access a request's Hubstaff calls use: the stored token of the connection it names (a token the client sent
+	 * beside it is ignored), or, from an API client that names none, the token it sent.
+	 *
+	 * @param integrationId The connection the request names, if any.
+	 * @param token The token the client sent, if any.
+	 * @param budget What the request may wait for Hubstaff in total: a sync's two hours unless a person waits on it.
+	 * @throws BadRequestException for a connection id that is not a UUID, and for a request that names no connection
+	 * and sends no token.
+	 */
+	private async access(
+		integrationId: unknown,
+		token: unknown,
+		budget: HubstaffWaitBudget = HubstaffWaitBudget.forSync()
+	): Promise<HubstaffAccess> {
+		const named = !(integrationId === undefined || integrationId === null || integrationId === '');
+		if (named && (typeof integrationId !== 'string' || !isUUID(integrationId))) {
+			throw new BadRequestException('integrationId must be a UUID');
+		}
+		if (named) {
+			return await this._hubstaffService.accessFor(integrationId as ID, undefined, budget);
+		}
+		if (typeof token !== 'string' || token.trim() === '') {
+			throw new BadRequestException('Name a Hubstaff integration or send a Hubstaff token');
+		}
+		return await this._hubstaffService.accessFor(undefined, token, budget);
+	}
 
 	/**
 	 * Get Hubstaff token by integration ID
@@ -62,28 +92,37 @@ export class HubstaffController {
 	/**
 	 * Get organizations from Hubstaff
 	 *
-	 * @param token The authentication token
+	 * @param integrationId The connection whose stored token is used
+	 * @param token The token of an API client that names no connection
 	 * @returns List of Hubstaff organizations
 	 */
 	@Get('/organizations')
-	async getOrganizations(@Query('token') token: string): Promise<IHubstaffOrganization[]> {
-		return await this._hubstaffService.fetchOrganizations(token);
+	async getOrganizations(
+		@Query('integrationId') integrationId: ID,
+		@Query('token') token: string
+	): Promise<IHubstaffOrganization[]> {
+		// A person waits on the page for this list: at most twenty seconds for Hubstaff, then 429.
+		return await this._hubstaffService.fetchOrganizations(
+			await this.access(integrationId, token, HubstaffWaitBudget.forPage())
+		);
 	}
 
 	/**
 	 * Get projects for a specific organization from Hubstaff
 	 *
 	 * @param organizationId The ID of the organization
-	 * @param token The authentication token
+	 * @param integrationId The connection whose stored token is used
+	 * @param token The token of an API client that names no connection
 	 * @returns List of projects for the organization
 	 */
 	@Get('/projects/:organizationId')
 	async getProjects(
 		@Param('organizationId') organizationId: ID,
+		@Query('integrationId') integrationId: ID,
 		@Query('token') token: string
 	): Promise<IHubstaffProject[]> {
 		return await this._hubstaffService.fetchOrganizationProjects({
-			token,
+			token: await this.access(integrationId, token, HubstaffWaitBudget.forPage()),
 			organizationId
 		});
 	}
@@ -96,7 +135,10 @@ export class HubstaffController {
 	 */
 	@Post('/sync-projects')
 	async syncProjects(@Body() input: any): Promise<IIntegrationMap[]> {
-		return await this._hubstaffService.syncProjects(input);
+		return await this._hubstaffService.syncProjects({
+			...input,
+			token: await this.access(input?.integrationId, input?.token)
+		});
 	}
 
 	/**
@@ -107,7 +149,10 @@ export class HubstaffController {
 	 */
 	@Post('/sync-organizations')
 	async syncOrganizations(@Body() input: any): Promise<IIntegrationMap[]> {
-		return await this._hubstaffService.syncOrganizations(input);
+		return await this._hubstaffService.syncOrganizations({
+			...input,
+			token: await this.access(input?.integrationId, input?.token)
+		});
 	}
 
 	/**
@@ -124,7 +169,8 @@ export class HubstaffController {
 	): Promise<Object[]> {
 		return await this._hubstaffService.autoSync({
 			...body,
-			integrationId
+			integrationId,
+			token: await this.access(integrationId, undefined)
 		});
 	}
 }

@@ -5,6 +5,7 @@ import { IReportDayGroupByEmployee, ITimeLog } from '@gauzy/contracts';
 import { GetTimeLogGroupByEmployeeCommand } from '../get-time-log-group-by-employee.command';
 import { calculateAverage, calculateAverageActivity, tagsOfReportRow, teamOfReportRow } from './../../time-log.utils';
 import { clientRatesOfReportRow, rateOfReportRow } from '../../time-log-pricing';
+import { mayReadMoneyOfLogEmployee } from '../../../../employee/employee-money';
 
 @CommandHandler(GetTimeLogGroupByEmployeeCommand)
 export class GetTimeLogGroupByEmployeeHandler implements ICommandHandler<GetTimeLogGroupByEmployeeCommand> {
@@ -79,7 +80,7 @@ export class GetTimeLogGroupByEmployeeHandler implements ICommandHandler<GetTime
 						? project.organizationContact
 						: null,
 					...teamOfReportRow(log, statesTeam),
-					...rateOfReportRow(log),
+					...rateOfReportRow(log, mayReadMoneyOfLogEmployee),
 					...clientRatesOfReportRow(log),
 					...tagsOfReportRow(log)
 				}));

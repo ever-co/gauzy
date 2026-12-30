@@ -210,8 +210,10 @@ export class PostmarkProvider implements IEmailProviderPlugin, IInboundEmailProv
 		if (typeof body !== 'object' || (!body.FromFull && !body.From && !body.RawEmail)) return [];
 		const headers: Record<string, string> = {};
 		for (const entry of Array.isArray(body.Headers) ? body.Headers : []) {
-			if (entry?.Name && typeof entry.Value === 'string')
-				headers[entry.Name.toLowerCase()] = entry.Value.slice(0, 1000);
+			const name = typeof entry?.Name === 'string' ? entry.Name.toLowerCase() : '';
+			// The first occurrence wins: Postmark puts its own headers before those of the message.
+			if (name && !(name in headers) && typeof entry.Value === 'string')
+				headers[name] = entry.Value.slice(0, 1000);
 		}
 		const envelopeRecipients =
 			typeof body.OriginalRecipient === 'string' && body.OriginalRecipient ? [body.OriginalRecipient] : [];

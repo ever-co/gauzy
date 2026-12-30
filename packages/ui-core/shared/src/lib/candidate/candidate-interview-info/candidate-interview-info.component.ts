@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { NbDialogRef, NbDialogService } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { ICandidateInterview, ICandidate, IOrganization } from '@gauzy/contracts';
+import { ICandidateInterview, ICandidate, IOrganization, PermissionsEnum } from '@gauzy/contracts';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import {
 	CandidateInterviewService,
@@ -14,6 +14,7 @@ import {
 } from '@gauzy/ui-core/core';
 import { Store } from '@gauzy/ui-core/core';
 import { CandidateInterviewMutationComponent } from '../candidate-interview-mutation/candidate-interview-mutation.component';
+import { candidateInterviewRelations } from '../candidate-interview-relations';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -63,7 +64,10 @@ export class CandidateInterviewInfoComponent extends TranslationBaseComponent im
 			const { id: organizationId, tenantId } = this.organization;
 			const interviews = await firstValueFrom(
 				this.candidateInterviewService.getAll(
-					['interviewers', 'technologies', 'personalQualities', 'feedbacks'],
+					candidateInterviewRelations(
+						['interviewers', 'technologies', 'personalQualities', 'feedbacks'],
+						this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+					),
 					{ organizationId, tenantId }
 				)
 			);

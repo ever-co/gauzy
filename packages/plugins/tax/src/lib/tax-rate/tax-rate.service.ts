@@ -8,6 +8,7 @@ import {
 	RequestContext,
 	TenantAwareCrudService,
 	WORKING_SCALE,
+	assertPlainReferencesNotForeign,
 	compareDecimalStrings,
 	divideDecimalUnits,
 	formatDecimalUnits,
@@ -17,6 +18,7 @@ import {
 } from '@gauzy/core';
 import { confiningOrganizationId } from '../organization-boundary';
 import { assertPostalCodePattern, matchesPostalCode } from '../postal-code.matcher';
+import { TAX_ZONE_REFERENCES } from '../tax.references';
 import { TaxCategory } from '../tax-category/tax-category.entity';
 import { TaxCategoryService } from '../tax-category/tax-category.service';
 import { TaxRatePart } from '../tax-rate-part/tax-rate-part.entity';
@@ -161,6 +163,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 	 * when the window is inverted, when the postal pattern does not compile, or when a compound rate
 	 * declares no priority.
 	 * @throws NotFoundException when the category does not exist in the caller's tenant.
+	 * @throws ForbiddenException when the region belongs to another tenant.
 	 */
 	public async create(entity: TaxWriteInput<TaxRate>): Promise<TaxRate> {
 		const organizationId = this.requireOrganizationId();
@@ -178,6 +181,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 		this.assertDirection(entity.direction);
 		assertPriority(entity.priority, 'a tax rate');
 		assertCountryCode(entity.countryCode, 'a tax rate');
+		await this.assertReferencesNotForeign(entity);
 		await this.assertCodeIsUnambiguous({
 			organizationId,
 			code: entity.code,
@@ -207,6 +211,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 	 * @returns The updated rate.
 	 * @throws NotFoundException when the rate does not exist in the caller's tenant.
 	 * @throws BadRequestException when a changed member is invalid.
+	 * @throws ForbiddenException when the region belongs to another tenant.
 	 */
 	public async update(id: ID, entity: TaxWriteInput<TaxRate>): Promise<TaxRate> {
 		const rate = await this.findOneByIdString(id);
@@ -217,6 +222,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 		assertOrganizationUnchanged(entity, rate.organizationId, RequestContext.currentOrganizationId(), 'A tax rate');
 		assertPriority(entity.priority, 'a tax rate');
 		assertCountryCode(entity.countryCode, 'a tax rate');
+		await this.assertReferencesNotForeign(entity);
 
 		if (entity.taxCategoryId) {
 			await this.assertCategoryExists(entity.taxCategoryId);
@@ -246,7 +252,10 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 		if (entity.amountType === TaxAmountType.FIXED) {
 			// A rate that declares a fixed arithmetic carries its amount in its parts; a rate that declares
 			// one without any is a rate that states no tax at all.
-			this.assertAmountTypeMatchesParts(TaxAmountType.FIXED, await this.taxRatePartService.listForRate(id));
+			this.assertAmountTypeMatchesParts(
+				TaxAmountType.FIXED,
+				await this.taxRatePartService.listForRate(id, rate.organizationId ?? undefined)
+			);
 		}
 		if (
 			entity.code !== undefined ||
@@ -284,6 +293,19 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 		return await this.findOneByIdString(id);
 	}
 
+	/**
+	 * @param written The rate as the caller stated it.
+	 * @throws ForbiddenException when its region belongs to another tenant.
+	 */
+	private async assertReferencesNotForeign(written: TaxWriteInput<TaxRate>): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmTaxRateRepository.manager,
+			written,
+			TAX_ZONE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
+	}
+
 	/*
 	|--------------------------------------------------------------------------
 	| Parts
@@ -306,7 +328,7 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 			throw new NotFoundException(`The tax rate ${taxRateId} was not found.`);
 		}
 
-		return await this.taxRatePartService.listForRate(taxRateId);
+		return await this.taxRatePartService.listForRate(taxRateId, rate.organizationId ?? undefined);
 	}
 
 	/**
@@ -331,7 +353,8 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 
 		this.assertAmountTypeMatchesParts(rate.amountType ?? TaxAmountType.PERCENT, parts ?? []);
 
-		return await this.taxRatePartService.replaceForRate(taxRateId, parts ?? []);
+		// A tenant admin may write the rate of another organization than the one in the request; its parts stay with it.
+		return await this.taxRatePartService.replaceForRate(taxRateId, parts ?? [], rate.organizationId ?? undefined);
 	}
 
 	/**
@@ -1042,7 +1065,9 @@ export class TaxRateService extends TenantAwareCrudService<TaxRate> {
 						rateChainIndex: drafts.length,
 						matchLevel: rate.matchLevel,
 						partSequence: part.sequence,
-						baseFactor: part.baseFactor
+						baseFactor: part.baseFactor,
+						// `rate` is the percentage of the whole rate, which a fixed part does not charge.
+						amountType: part.amountType ?? TaxAmountType.PERCENT
 					}
 				});
 

@@ -926,6 +926,9 @@ export class DatabaseSearchProvider implements ISearchProvider {
 	 * definition in scope declares is refused, because a filter that silently matches nothing is
 	 * indistinguishable from a filter that is spelled wrong.
 	 *
+	 * The filters are combined with AND. The alternatives of one filter (`or`) join its own predicate
+	 * inside the same parentheses, so they widen that one filter and never the scope or another filter.
+	 *
 	 * @param query The builder.
 	 * @param context The query context.
 	 * @param params The parameter bag shared by the whole statement.
@@ -940,40 +943,57 @@ export class DatabaseSearchProvider implements ISearchProvider {
 				continue;
 			}
 
-			const targets = context.entities
-				.map((entity) => ({ entity, definition: this.indexRegistry.get(entity) }))
-				.filter(
-					(target) =>
-						Boolean(filter.entity ? target.entity === filter.entity : true) &&
-						Boolean(this.fieldOf(target.definition, filter.attribute))
-				);
-
-			if (targets.length === 0) {
-				throw new BadRequestException(
-					`No index definition declares the field "${filter.attribute}" for ` +
-						`${filter.entity ? `the entity "${filter.entity}"` : 'any entity in scope'}.`
-				);
-			}
-
-			const branches: string[] = [];
-
-			for (const target of targets) {
-				const field = this.fieldOf(target.definition, filter.attribute);
-
-				if (!field?.filterable) {
-					throw new BadRequestException(
-						`The field "${filter.attribute}" of "${target.entity}" is not filterable, so it cannot be narrowed on.`
-					);
-				}
-
-				const entityParam = this.addParam(params, 'filterEntity', target.entity);
-				const predicate = this.filterFragment(params, context, target.definition, field, filter);
-
-				branches.push(`(doc.entity = :${entityParam} AND ${predicate})`);
-			}
+			const branches = [filter, ...(filter.or ?? [])].flatMap((alternative) =>
+				this.filterBranches(context, params, alternative)
+			);
 
 			query.andWhere(`(${branches.join(' OR ')})`, params);
 		}
+	}
+
+	/**
+	 * The predicates of one filter: one for each entity in scope that declares its field.
+	 *
+	 * @param context The query context.
+	 * @param params The parameter bag shared by the whole statement.
+	 * @param filter The filter, or one alternative of it.
+	 * @returns The SQL fragments, any one of which admits a document.
+	 * @throws BadRequestException when no declaration in scope has the field, or it is not filterable.
+	 */
+	private filterBranches(
+		context: ISearchQueryContext,
+		params: Record<string, unknown>,
+		filter: ISearchFilter
+	): string[] {
+		const targets = context.entities
+			.map((entity) => ({ entity, definition: this.indexRegistry.get(entity) }))
+			.filter(
+				(target) =>
+					Boolean(filter.entity ? target.entity === filter.entity : true) &&
+					Boolean(this.fieldOf(target.definition, filter.attribute))
+			);
+
+		if (targets.length === 0) {
+			throw new BadRequestException(
+				`No index definition declares the field "${filter.attribute}" for ` +
+					`${filter.entity ? `the entity "${filter.entity}"` : 'any entity in scope'}.`
+			);
+		}
+
+		return targets.map((target) => {
+			const field = this.fieldOf(target.definition, filter.attribute);
+
+			if (!field?.filterable) {
+				throw new BadRequestException(
+					`The field "${filter.attribute}" of "${target.entity}" is not filterable, so it cannot be narrowed on.`
+				);
+			}
+
+			const entityParam = this.addParam(params, 'filterEntity', target.entity);
+			const predicate = this.filterFragment(params, context, target.definition, field, filter);
+
+			return `(doc.entity = :${entityParam} AND ${predicate})`;
+		});
 	}
 
 	/**
@@ -1347,7 +1367,8 @@ export class DatabaseSearchProvider implements ISearchProvider {
 	 * @returns The facets, merged across entity types by attribute name.
 	 */
 	private async computeFacets(context: ISearchQueryContext): Promise<ISearchFacet[]> {
-		const requested = context.request?.facets ?? [];
+		// A name asked for twice is one facet: each one costs a grouped read per entity, and its values are added up.
+		const requested = [...new Set(context.request?.facets ?? [])];
 
 		if (requested.length === 0 || !SEARCH_SETTING_DEFAULTS.facetCountsEnabled) {
 			return [];

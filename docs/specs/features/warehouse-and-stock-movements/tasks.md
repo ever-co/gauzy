@@ -35,7 +35,8 @@
   needs none of the other contracts and can be built and merged first, on its
   own, before T59 and T61. That shared
   core part is delivered with T59 and T61 (PR #12243, 68309229e8); the rest of
-  T1 stays open.
+  T1 stays open. The tree, purpose and owner fields on `IWarehouse` are
+  delivered with T3.
 - [x] **T2**. Feature wiring: `FeatureFlagGuard` +
   `@FeatureFlag(FEATURE_INVENTORY)` on every controller under
   `packages/plugins/inventory/src/lib/**/**.controller.ts` and resolvers; menu entries read the code; data step
@@ -54,12 +55,12 @@
   to a gated route: the Inventory entry opens the core product pages behind
   FEATURE_ORGANIZATION_INVENTORY, so the menu waits for the stock pages of T32
   and T33.
-- [ ] **T3**. Core migration `packages/core/src/lib/database/migrations/1791000085900-AddStockLocationTree.ts` + entity columns in `packages/core/src/lib/warehouse/warehouse.entity.ts`
+- [x] **T3**. Core migration `packages/core/src/lib/database/migrations/1791000085900-AddStockLocationTree.ts` + entity columns in `packages/core/src/lib/warehouse/warehouse.entity.ts`
   (`parentId`, `isGroup`, `path`, `isNonSellable`, `nonSellablePurpose`, `inTransitWarehouseId`, `expectedTransitDays`,
   `ownerContactId`, `ownerVendorId`), `WarehouseType.TRANSIT`. Test:
-  `packages/core/src/lib/database/stock-location-tree-migration.spec.ts` on SQLite; `CW/warehouse.resolver.spec.ts`
+  `packages/core/src/lib/database/stock-location-tree-migration.spec.ts` on SQLite; `CW/stock-location-columns.spec.ts`
   (entity metadata for both ORMs; one owner column at most). Migration timestamps: `1791000085100` to `1791000085199` (`packages/plugins/inventory`); `1791000085200` to `1791000085299` (`packages/plugins/warehouse`); `1791000085900` to `1791000085999` (`packages/core`).
-- [ ] **T4** (parallel). Core migration `packages/core/src/lib/database/migrations/1791000085910-AddStockLevelProjection.ts`
+- [x] **T4** (parallel). Core migration `packages/core/src/lib/database/migrations/1791000085910-AddStockLevelProjection.ts`
   (`inTransitQuantity`, `requestedQuantity`, `plannedQuantity` on `CW/warehouse-product-variant.entity.ts`;
   `incomingQuantity` keeps its documented meaning). Test: `packages/core/src/lib/database/stock-level-projection-migration.spec.ts`
   on SQLite.
@@ -70,6 +71,8 @@
   MikroORM repositories; `INV/database/migrations/1791000085120-AddStockMovementReferenceLine.ts` and
   `INV/stock-movement/stock-movement.entity.ts` (`referenceLineId`). Test: `INV/database/stock-document-migrations.spec.ts`
   (SQLite); `INV/stock-document/stock-document.repository.spec.ts`.
+  Done with T9: `referenceLineId`, its migration and its SQLite spec.
+  The document tables are open.
 - [ ] **T6** (parallel). Inventory migrations `AddStockReorderTables` (reorder rule without a stored level for
   stock-holding locations, proposal with run key, internal price policy) and `ExtendStockReservationTransferAndAlert`
   (`stock_alert.threshold` nullable). Files: `INV/database/migrations/1791000085130-AddStockReorderTables.ts`,
@@ -113,7 +116,7 @@
 
 ## Phase 2 — Services, endpoints, events
 
-- [ ] **T9**. Ports in `packages/plugins/inventory/src/lib/inventory.ports.ts`: `STOCK_MOVEMENT_HOOKS` (before/after
+- [x] **T9**. Ports in `packages/plugins/inventory/src/lib/inventory.ports.ts`: `STOCK_MOVEMENT_HOOKS` (before/after
   hooks inside `applyMovement`), `STOCK_NEGATIVE_POLICY` (consulted only when bound),
   `STOCK_PERIOD_GUARD`, `STOCK_VALUE_PREVIEW`, `STOCK_LOT_PICKER`, `STOCK_LOT_SCAN_RESOLVER`,
   `STOCK_PURPOSE_REGISTRY`, `STOCK_REQUISITION_WRITER`, `STOCK_DIMENSION_SETS`, `STOCK_DEMAND_FORECAST`,
@@ -340,7 +343,9 @@
   `warehouses.ts` tools. Files: `packages/mcp-server/src/lib/tools/stock.ts`,
   `packages/mcp-server/src/lib/tools/warehouses.ts`, `packages/mcp-server/src/lib/tools/register-all-tools.ts`. Test:
   `packages/mcp-server/src/lib/tools/stock.spec.ts` (mocked API; preview writes nothing);
-  `packages/mcp-server/src/lib/tools/input-schema-json.spec.ts`.
+  `packages/mcp-server/src/lib/tools/input-schema-json.spec.ts`. Built so far: the reading tools of `stock.ts`, as the
+  `stock` group (off unless `GAUZY_MCP_TOOLS_STOCK=true`). Still open: `get_stock_projection`, the drafts, preview and
+  confirm tools, and the fields on `warehouses.ts`.
 - [ ] **T40**. OpenAPI document regenerated; SDK regeneration noted for release. Files: `packages/core/src/lib/bootstrap/swagger.ts`. Test: OpenAPI diff is additive.
 - [ ] **T41**. User docs (stock locations, documents, transfers, reorder, putaway, picking) and the specs index row;
   spec status `Implemented` for phases 1–2. Files: docs site `website/docs/inventory/`,

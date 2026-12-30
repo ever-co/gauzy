@@ -1,4 +1,4 @@
-import { ICandidateInterview, IOrganization } from '@gauzy/contracts';
+import { ICandidateInterview, IOrganization, PermissionsEnum } from '@gauzy/contracts';
 import { Component, OnInit, OnDestroy, AfterViewInit, ChangeDetectionStrategy } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { filter, tap } from 'rxjs/operators';
@@ -9,7 +9,7 @@ import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import { ActivatedRoute, IsActiveMatchOptions } from '@angular/router';
 import { Store } from '@gauzy/ui-core/core';
 import { CandidateInterviewService, ToastrService } from '@gauzy/ui-core/core';
-import { CandidateInterviewMutationComponent } from '@gauzy/ui-core/shared';
+import { CandidateInterviewMutationComponent, candidateInterviewRelations } from '@gauzy/ui-core/shared';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -132,7 +132,10 @@ export class ManageCandidateInterviewsComponent
 		this.interviews = (
 			await firstValueFrom(
 				this.candidateInterviewService.getAll(
-					['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+					candidateInterviewRelations(
+						['feedbacks', 'interviewers', 'technologies', 'personalQualities', 'candidate'],
+						this.store.hasPermission(PermissionsEnum.ORG_CANDIDATES_VIEW)
+					),
 					{
 						organizationId,
 						tenantId

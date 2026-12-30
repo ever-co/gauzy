@@ -15,7 +15,7 @@ describe('installBodyParsers', () => {
 	const app = (env: Record<string, string | undefined> = {}) => {
 		const server = express();
 		installBodyParsers(server, { graphqlPath: '/graphql', env });
-		server.post(['/graphql', '/api/import', '/api/chat/hooks/:token', '/api/integration/jira/webhook/:integrationId'], (req, res) =>
+		server.post(['/graphql', '/api/import', '/api/chat/hooks/:token', '/api/integration/jira/webhook/:integrationId', '/api/integration/ai/analysis/read', '/api/integration/ai/analysis/return'], (req, res) =>
 			res.json({ bytes: JSON.stringify(req.body).length })
 		);
 		return server;
@@ -55,6 +55,23 @@ describe('installBodyParsers', () => {
 
 	it('accepts a GraphQL body under its ceiling', async () => {
 		await request(app()).post('/graphql').send(body(64 * 1024)).expect(200);
+	});
+
+	it.each([
+		['read', 1024],
+		['return', 24 * 1024]
+	] as const)('caps the signed analysis %s callback before authentication', async (action, limit) => {
+		const route = '/api/integration/ai/analysis/' + action;
+		await request(app()).post(route).send({ job: 'id' }).expect(200);
+		await request(app())
+			.post(route)
+			.send({ text: 'x'.repeat(limit) })
+			.expect(413);
+		await request(app())
+			.post(route)
+			.type('form')
+			.send('text=' + 'x'.repeat(limit))
+			.expect(413);
 	});
 
 	it('leaves every other route at 50 MB', async () => {

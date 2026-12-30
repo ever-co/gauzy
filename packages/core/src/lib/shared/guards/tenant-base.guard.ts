@@ -3,6 +3,7 @@ import { GqlExecutionContext } from '@nestjs/graphql';
 import { isJSON } from 'class-validator';
 import { RequestMethodEnum } from '@gauzy/contracts';
 import { RequestContext } from './../../core/context';
+import { TARGET_TENANT_IN_BODY_METADATA } from '../decorators/target-tenant-in-body.decorator';
 
 // Per-request trace lines: printed at debug level, i.e. only when LOG_LEVEL is debug/verbose (or unset).
 const logger = new Logger('TenantBaseGuard');
@@ -44,7 +45,9 @@ export class TenantBaseGuard implements CanActivate {
 		// whatever casing the client sent it in.
 		const headerTenantId = headers['tenant-id'];
 
-		if (this.statesAnotherTenant(request, currentTenantId)) {
+		const bodyNamesTargetTenant = this.bodyNamesTargetTenant(context);
+
+		if (this.statesAnotherTenant(request, currentTenantId, bodyNamesTargetTenant)) {
 			// Whichever path the request takes below, nothing in it may name another tenant: not the header (in any
 			// casing), not the query string, not a `:tenantId` route parameter, not the body. Only the header path
 			// used to look past its one field; without the header a request was judged by a single field and let
@@ -99,7 +102,7 @@ export class TenantBaseGuard implements CanActivate {
 				// A write with no parsed body (Express 5 leaves `req.body` unset), a body that is not an object, or
 				// `tenant: null` names no tenant and is refused. Reading those used to throw a `TypeError` here,
 				// which reached the caller as a 500 instead of a 403.
-				isAuthorized = currentTenantId === this.payloadTenantId(request.body);
+				isAuthorized = bodyNamesTargetTenant || currentTenantId === this.payloadTenantId(request.body);
 			}
 		}
 
@@ -132,9 +135,10 @@ export class TenantBaseGuard implements CanActivate {
 	 *
 	 * @param request The HTTP request.
 	 * @param currentTenantId The tenant the caller authenticated as.
+	 * @param ignoreBody True on a route that takes the tenant to move to in its body, which then states nothing.
 	 * @returns True when another tenant is named anywhere.
 	 */
-	private statesAnotherTenant(request: any, currentTenantId: string): boolean {
+	private statesAnotherTenant(request: any, currentTenantId: string, ignoreBody = false): boolean {
 		// `concat`, not a spread `push`: a bulk body can name more ids than a call can take arguments.
 		let named: unknown[] = [];
 
@@ -158,9 +162,15 @@ export class TenantBaseGuard implements CanActivate {
 			}
 		}
 
-		named = named.concat(this.tenantIdsIn(request?.body));
+		if (!ignoreBody) {
+			named = named.concat(this.tenantIdsIn(request?.body));
+		}
 
 		return named.some((tenantId) => !this.isCallersTenant(tenantId, currentTenantId));
+	}
+
+	private bodyNamesTargetTenant(context: ExecutionContext): boolean {
+		return Reflect.getMetadata(TARGET_TENANT_IN_BODY_METADATA, context.getHandler()) === true;
 	}
 
 	/**

@@ -274,6 +274,28 @@ describe('DailyGridComponent', () => {
 			}
 		});
 
+		it('hands over the rows of the latest request only, with that request, and nothing when it fails', async () => {
+			const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+			try {
+				const loaded = jest.fn();
+				component.reportLoaded.subscribe(loaded);
+				selectOrganization();
+				component.groupBy = ReportGroupFilterEnum.employee;
+
+				// The older request answers last: its rows are not the grid's
+				await answer(1, byEmployee('Newer'));
+				await answer(0, byDate('Older'));
+				expect(loaded).toHaveBeenCalledTimes(1);
+				expect(loaded).toHaveBeenCalledWith({ request: requests[1].payload, logs: byEmployee('Newer') });
+
+				component.groupBy = ReportGroupFilterEnum.date;
+				await fail(2, new Error('timeout'));
+				expect(loaded).toHaveBeenCalledTimes(1);
+			} finally {
+				consoleError.mockRestore();
+			}
+		});
+
 		it('keeps its rows exportable when the filters are set again to the same values', async () => {
 			selectOrganization();
 			await answer(0, byDate('Build'));
@@ -283,6 +305,46 @@ describe('DailyGridComponent', () => {
 
 			expect(timesheetService.getDailyReport).toHaveBeenCalledTimes(1);
 			expect(component.canExport).toBe(true);
+		});
+	});
+
+	/** The button that opens a row's details, for a page that asks for it (`showDetails`). */
+	describe('details', () => {
+		it('hands over the row with the request and the report it was read from', async () => {
+			const opened = jest.fn();
+			component.openDetails.subscribe(opened);
+			selectOrganization();
+			const logs = byDate('Build');
+			await answer(0, logs);
+
+			const row = (logs as any)[0].logs[0];
+			const entry = row.employeeLogs[0].tasks[0];
+			component.open('2026-10-01', row.employeeLogs[0].employee, row.project, entry);
+
+			expect(opened).toHaveBeenCalledWith({
+				date: '2026-10-01',
+				employee: row.employeeLogs[0].employee,
+				project: row.project,
+				entry,
+				request: requests[0].payload,
+				rangeStart: '2026-10-01',
+				rangeEnd: '2026-10-31',
+				logs
+			});
+		});
+
+		it('opens nothing while the rows do not answer the latest request', async () => {
+			const opened = jest.fn();
+			component.openDetails.subscribe(opened);
+			selectOrganization();
+			const logs = byDate('Build');
+			await answer(0, logs);
+			const row = (logs as any)[0].logs[0];
+
+			// The grouping changed: the rows on screen are being read again
+			component.groupBy = ReportGroupFilterEnum.employee;
+			component.open('2026-10-01', row.employeeLogs[0].employee, row.project, row.employeeLogs[0].tasks[0]);
+			expect(opened).not.toHaveBeenCalled();
 		});
 	});
 });

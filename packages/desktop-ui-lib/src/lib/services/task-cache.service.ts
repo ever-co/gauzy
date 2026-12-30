@@ -14,6 +14,7 @@ export class TaskCacheService extends AbstractCacheService<ITask[] | IPagination
 	) {
 		super(_storageService, _store);
 		this.prefix = TaskCacheService.name.toString();
-		this.duration = 24 * 3600 * 1000; // 1 day
+		// A task created or changed in the web shows within 30 seconds; offline, the last read stays
+		this.duration = 30 * 1000;
 	}
 }

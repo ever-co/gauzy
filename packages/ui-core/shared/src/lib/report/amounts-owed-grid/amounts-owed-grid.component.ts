@@ -14,6 +14,31 @@ import { DateRangePickerBuilderService, Store, TimesheetService } from '@gauzy/u
 import { distinctUntilChange, isEmpty } from '@gauzy/ui-core/common';
 import { BaseSelectorFilterComponent, TimeZoneService } from '../../timesheet/gauzy-filters';
 
+type AmountOwedRow = IAmountOwedReport['employees'][number];
+
+/** What a set of rows adds up to: hours across all of them, amounts one per currency (never added across currencies). */
+export interface IAmountOwedTotal {
+	duration: number;
+	amounts: { currency: string | null; amount: number }[];
+}
+
+/** The currency a row's amount is in: the one the API states, else the employee's billing currency. */
+export function amountOwedRowCurrency(row: AmountOwedRow): string | null {
+	return row?.currency ?? row?.employee?.billRateCurrency ?? null;
+}
+
+/** Sums rows into total hours and one amount per currency, in the order the currencies first appear. */
+export function sumAmountsOwed(rows: AmountOwedRow[]): IAmountOwedTotal {
+	const amounts = new Map<string | null, number>();
+	let duration = 0;
+	for (const row of rows || []) {
+		duration += Number(row?.duration) || 0;
+		const currency = amountOwedRowCurrency(row);
+		amounts.set(currency, (amounts.get(currency) || 0) + (Number(row?.amount) || 0));
+	}
+	return { duration, amounts: Array.from(amounts, ([currency, amount]) => ({ currency, amount })) };
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
 	selector: 'ga-amounts-owed-grid',
@@ -26,6 +51,10 @@ export class AmountsOwedGridComponent extends BaseSelectorFilterComponent implem
 	public loading: boolean;
 	public groupBy: ReportGroupByFilter = ReportGroupFilterEnum.date;
 	public dailyData: IAmountOwedReport[];
+	/** Each day's total, in the same order as `dailyData`. */
+	public dayTotals: IAmountOwedTotal[] = [];
+	/** The total for the whole selected range. */
+	public grandTotal: IAmountOwedTotal = { duration: 0, amounts: [] };
 
 	/**
 	 *
@@ -117,7 +146,7 @@ export class AmountsOwedGridComponent extends BaseSelectorFilterComponent implem
 		}
 
 		// Clear previous data and set the loading flag to true
-		this.dailyData = [];
+		this.setData([]);
 		this.loading = true;
 
 		try {
@@ -125,7 +154,7 @@ export class AmountsOwedGridComponent extends BaseSelectorFilterComponent implem
 			const payloads = this.payloads$.getValue();
 
 			// Fetch the owed amount report data from the timesheetService
-			this.dailyData = await this.timesheetService.getOwedAmountReport(payloads);
+			this.setData(await this.timesheetService.getOwedAmountReport(payloads));
 		} catch (error) {
 			// Log any errors during the process
 			console.error('Error while retrieving amounts owed reports:', error);
@@ -134,5 +163,12 @@ export class AmountsOwedGridComponent extends BaseSelectorFilterComponent implem
 			// Set the loading flag to false, regardless of success or failure
 			this.loading = false;
 		}
+	}
+
+	/** Stores the report and works out the day and range totals from it. */
+	private setData(data: IAmountOwedReport[]): void {
+		this.dailyData = data || [];
+		this.dayTotals = this.dailyData.map((day) => sumAmountsOwed(day.employees));
+		this.grandTotal = sumAmountsOwed(this.dailyData.flatMap((day) => day.employees || []));
 	}
 }

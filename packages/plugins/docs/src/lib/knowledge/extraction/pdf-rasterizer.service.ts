@@ -1,14 +1,29 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createRequire } from 'module';
 import { dirname, isAbsolute, join } from 'path';
 import { pathToFileURL } from 'url';
-import { DocsTransientError, isTransientError } from '../errors';
+import { MessageChannel } from 'worker_threads';
+import { DocsPermanentError, DocsTransientError, isTransientError } from '../errors';
+import { PdfAnswers } from './pdf-answers';
+import { IPdfThread, PdfThreadsService } from './pdf-threads.service';
 
 /** Render scale for OCR/thumbnail rasterization — 150 DPI against the PDF's 72 dpi user space. */
 export const PDF_RASTER_DPI = 150;
 
 /** Longest side a rendered page is allowed to reach, in pixels (memory fuse per page). */
 export const PDF_RASTER_MAX_PX = 2200;
+
+/** How long drawing the pages of one PDF may take. A page takes a second or two. */
+export const PDF_RASTER_TIME_LIMIT_MS = 5 * 60_000;
+
+/** The parsing half of pdf.js at the other end of a message port, for one document. */
+interface IPdfParser {
+	/** pdf.js's `PDFWorker` for that port. */
+	worker: unknown;
+	/** The thread it runs in, when it is not this one. */
+	thread?: IPdfThread;
+	close: () => void;
+}
 
 /** What `getDocument` hands back: the document promise, and the task that releases it. */
 interface IPdfLoadingTask {
@@ -20,6 +35,8 @@ interface IPdfLoadingTask {
 interface IPdfRenderer {
 	pdfjs: { getDocument: (options: Record<string, unknown>) => IPdfLoadingTask };
 	createCanvas: (width: number, height: number) => any;
+	/** Absent when this pdf.js cannot be used through a port: it then parses without a pause. */
+	openParser?: () => Promise<IPdfParser>;
 	/**
 	 * Extra `getDocument` options: `standardFontDataUrl` / `cMapUrl` resolved inside the chosen
 	 * `pdfjs-dist`, and the `CanvasFactory` that keeps pdf.js on our canvas copy.
@@ -79,6 +96,8 @@ export class PdfRasterizerService {
 	/** `undefined` = not tried yet, `null` = tried and unavailable. */
 	private renderer?: IPdfRenderer | null;
 
+	constructor(@Optional() private readonly threads: PdfThreadsService = new PdfThreadsService()) {}
+
 	/**
 	 * True when a PDF renderer could be loaded in this process.
 	 *
@@ -95,9 +114,15 @@ export class PdfRasterizerService {
 	 * @param maxPages Maximum pages to render (>= 1). Remaining pages are reported through
 	 *                 `pageCount` so the caller can emit an honest truncation note.
 	 * @returns The rendered pages, or `null` when no renderer is available in this process.
+	 * @param timeLimitMs How long it may take.
 	 * @throws DocsTransientError when the renderer itself fails mid-run (a retry may succeed).
+	 * @throws DocsPermanentError when the time ran out.
 	 */
-	public async renderPages(buffer: Buffer, maxPages: number): Promise<IPdfRasterResult | null> {
+	public async renderPages(
+		buffer: Buffer,
+		maxPages: number,
+		timeLimitMs = PDF_RASTER_TIME_LIMIT_MS
+	): Promise<IPdfRasterResult | null> {
 		const renderer = await this.loadRenderer();
 		if (!renderer) {
 			return null;
@@ -105,6 +130,33 @@ export class PdfRasterizerService {
 
 		let document: any;
 		let loadingTask: IPdfLoadingTask | undefined;
+		const parser = await renderer.openParser?.();
+		const answers = new PdfAnswers(timeLimitMs, parser?.thread ?? null);
+		const inTime = async <T>(answer: Promise<T>): Promise<T> => {
+			const given = await answers.next(answer);
+			if (given === undefined && answers.isTimeUp) {
+				throw new DocsPermanentError('This PDF takes too long to draw.');
+			}
+			return given;
+		};
+		// pdf.js holds page buffers until the document is destroyed. The loading task releases the document in every
+		// pdf.js generation; pdfjs-dist 6 dropped `PDFDocumentProxy.destroy`, so the document's own method is only
+		// the fallback. Best-effort: the pages are already rendered, or could not be.
+		const release = async () => {
+			answers.stop();
+			try {
+				const released = loadingTask?.destroy ? loadingTask.destroy() : document?.destroy?.();
+				if (parser?.thread) {
+					// A thread that is still busy would not answer that it let go of the document.
+					released?.catch(() => undefined);
+				} else {
+					await released;
+				}
+			} catch {
+				// Cleanup only.
+			}
+			parser?.close();
+		};
 		try {
 			loadingTask = renderer.pdfjs.getDocument({
 				// A standalone copy: pdf.js resolves offsets against `bytes.buffer`, and a
@@ -122,19 +174,19 @@ export class PdfRasterizerService {
 				// missing*. A thumbnail would look blank and OCR would transcribe nothing,
 				// with no error anywhere. The data ships inside `pdfjs-dist`; these point at
 				// it on disk (local paths — still zero network access).
-				...renderer.assetOptions
+				...renderer.assetOptions,
+				...(parser && { worker: parser.worker })
 			});
-			document = await loadingTask.promise;
+			document = await inTime(loadingTask.promise);
 		} catch (error) {
 			// A file pdf.js cannot open is not a rasterizer problem — the text-layer pass
 			// already classified it. Report "nothing rendered" and let the caller decide.
 			this.logger.debug(`PDF rasterization could not open the document: ${(error as Error).message}`);
 			// A rejected load does not release the task's worker and transport by itself (corrupt or
-			// password-protected uploads land here): best-effort, as in the `finally` below.
-			try {
-				await loadingTask?.destroy?.();
-			} catch {
-				// Cleanup only.
+			// password-protected uploads land here).
+			await release();
+			if (error instanceof DocsTransientError) {
+				throw error;
 			}
 			return null;
 		}
@@ -145,28 +197,15 @@ export class PdfRasterizerService {
 
 		try {
 			for (let pageNumber = 1; pageNumber <= limit; pageNumber++) {
-				pages.push(await this.renderPage(renderer, document, pageNumber));
+				pages.push(await this.renderPage(renderer, document, pageNumber, inTime));
 			}
 		} catch (error) {
-			if (isTransientError(error)) {
+			if (error instanceof DocsPermanentError || isTransientError(error)) {
 				throw error;
 			}
 			throw new DocsTransientError('The PDF pages could not be rendered for transcription.', error);
 		} finally {
-			// pdf.js holds page buffers until the document is destroyed. `?.()` guards the
-			// method, NOT its result — `undefined.catch()` would throw right here, inside a
-			// `finally`, and mask the real error — so the await is wrapped instead. The loading
-			// task releases the document in every pdf.js generation; pdfjs-dist 6 dropped
-			// `PDFDocumentProxy.destroy`, so the document's own method is only the fallback.
-			try {
-				if (typeof loadingTask?.destroy === 'function') {
-					await loadingTask.destroy();
-				} else {
-					await document.destroy?.();
-				}
-			} catch {
-				// Cleanup is best-effort; the pages are already rendered.
-			}
+			await release();
 		}
 
 		return { pages, pageCount };
@@ -179,9 +218,10 @@ export class PdfRasterizerService {
 	private async renderPage(
 		renderer: IPdfRenderer,
 		document: any,
-		pageNumber: number
+		pageNumber: number,
+		inTime: <T>(answer: Promise<T>) => Promise<T>
 	): Promise<Buffer> {
-		const page = await document.getPage(pageNumber);
+		const page = await inTime(document.getPage(pageNumber) as Promise<any>);
 		try {
 			// PDF user space is 72 dpi, so the nominal scale is DPI/72. A poster-sized page
 			// would allocate a canvas of hundreds of megapixels at that scale, hence the clamp.
@@ -194,7 +234,10 @@ export class PdfRasterizerService {
 
 			const canvas = renderer.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
 			const context = canvas.getContext('2d');
-			await page.render({ canvas, canvasContext: context, viewport }).promise;
+			const drawing = page.render({ canvas, canvasContext: context, viewport });
+			// A turn for the rest of the process between two parts of the drawing.
+			drawing.onContinue = (next: () => void) => setImmediate(next);
+			await inTime(drawing.promise);
 
 			return Buffer.from(canvas.toBuffer('image/png'));
 		} finally {
@@ -251,6 +294,7 @@ export class PdfRasterizerService {
 			this.renderer = {
 				pdfjs: { getDocument: getDocument.bind(pdfjs) },
 				createCanvas: (width: number, height: number) => canvas.createCanvas(width, height),
+				openParser: await this.loadParser(pdfjs, pdfjsRoot),
 				assetOptions: {
 					...resolvePdfjsAssetOptions(pdfjsRoot),
 					CanvasFactory: createCanvasFactory(canvas)
@@ -265,6 +309,47 @@ export class PdfRasterizerService {
 			this.renderer = null;
 		}
 		return this.renderer;
+	}
+
+	/**
+	 * Gives the parsing half of pdf.js a thread of its own, see {@link PdfThreadsService}. Where none can start, a
+	 * message port goes between the two halves: pdf.js alone runs both in one go, so a page whose graphics contain
+	 * themselves many times over would hold the whole process. Messages of a port arrive in turns of their own.
+	 *
+	 * @returns What opens the port for one document, or `undefined` when this pdf.js does not offer it.
+	 */
+	private async loadParser(pdfjs: any, pdfjsRoot: string): Promise<(() => Promise<IPdfParser>) | undefined> {
+		const PDFWorker = pdfjs.PDFWorker ?? pdfjs.default?.PDFWorker;
+		// The file pdf.js itself loads when it has no worker thread.
+		const parserPath = join(pdfjsRoot, 'legacy', 'build', 'pdf.worker.mjs');
+		const parserModule: any = await importOptional(parserPath).catch(() => undefined);
+		const handler = parserModule?.WorkerMessageHandler ?? parserModule?.default?.WorkerMessageHandler;
+
+		if (typeof PDFWorker?.create !== 'function' || typeof handler?.initializeFromPort !== 'function') {
+			this.logger.debug('This pdf.js cannot be used through a message port.');
+			return undefined;
+		}
+
+		return async () => {
+			const thread = await this.threads.open(() => ({ PDFWorker, parserPath }));
+			if (thread) {
+				return { worker: thread.worker, thread, close: () => thread.close() };
+			}
+
+			const { port1, port2 } = new MessageChannel();
+			handler.initializeFromPort(port2);
+			port2.start();
+			const worker = PDFWorker.create({ port: port1 });
+			port1.start();
+			return {
+				worker,
+				close: () => {
+					worker.destroy();
+					port1.close();
+					port2.close();
+				}
+			};
+		};
 	}
 }
 

@@ -64,10 +64,13 @@ This directory holds only Gauzy's inputs:
   files (`*.generated.ts` of the legal UI plugin) for the same reason. Third, the links the owner
   accepted, listed in `ui-baseline-approved.json` with the decision each rests on and the routes it
   may appear on (`routes`, or `route_prefix` and every route below it); `approved-links.mjs` reads
-  it, and both checks above accept an added entry one of them covers. Since 2026-12-06 it holds the
+  it. Both checks above accept an added entry that an approved link or a vendored legal document
+  covers. Since 2026-12-06 it holds the
   Downloads page's link to `https://gauzy.co/downloads` and the seeded What's New entry's link to
-  `https://docs.gauzy.co/`, which the What's New panel can show on any signed-in page. A link joins
-  that list only with the owner's decision.
+  `https://docs.gauzy.co/`, which the What's New panel can show on any signed-in page. Since 2026-12-27
+  it also holds the link to the list of changes in the notice about new Terms of Service. A link may
+  name the source files that write it (`sources`): the static scan does not count exactly that URL in
+  exactly those files. A link joins that list only with the owner's decision.
 
 `allowed_external_hosts` names the third-party hosts the web app reaches by default whatever the
 modules do, none of them Ever's: Google Fonts (`fonts.googleapis.com`, the fonts' stylesheet), Google

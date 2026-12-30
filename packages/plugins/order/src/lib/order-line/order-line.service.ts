@@ -1,7 +1,14 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { DeepPartial, FindOptionsWhere } from 'typeorm';
+import { DeepPartial, FindOptionsWhere, UpdateResult } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { ID } from '@gauzy/contracts';
-import { Money, RequestContext, addDecimalStrings, compareDecimalStrings } from '@gauzy/core';
+import {
+	Money,
+	RequestContext,
+	addDecimalStrings,
+	assertPlainReferencesNotForeign,
+	compareDecimalStrings
+} from '@gauzy/core';
 import { Order } from '../order/order.entity';
 import { TypeOrmOrderRepository } from '../order/repository/type-orm-order.repository';
 import { OrderLine } from './order-line.entity';
@@ -15,6 +22,7 @@ import {
 	placedLinesOf
 } from './order-line-entitlement';
 import { OrderCrudService } from '../order-crud.service';
+import { ORDER_LINE_REFERENCES } from '../order.references';
 
 /** One refund as the payment side records it against a line. */
 export interface IRecordLineRefundInput {
@@ -57,6 +65,46 @@ export class OrderLineService extends OrderCrudService<OrderLine> {
 		private readonly entitlementPolicy?: IOrderLineEntitlementPolicyPort
 	) {
 		super(typeOrmOrderLineRepository, mikroOrmOrderLineRepository);
+	}
+
+	/**
+	 * Creates a line, refusing one that names a product, variant, seller, tax class, location or subscription of another tenant.
+	 *
+	 * @param entity The row to create.
+	 * @returns The created row.
+	 * @throws ForbiddenException when a reference names a row of another tenant.
+	 */
+	public async create(entity: DeepPartial<OrderLine>): Promise<OrderLine> {
+		await this.assertReferences(entity);
+
+		return super.create(entity);
+	}
+
+	/**
+	 * Changes a line, refusing a change that names a product, variant, seller, tax class, location or subscription of another tenant.
+	 *
+	 * @param id The row, or the conditions that select the rows to change.
+	 * @param partialEntity The fields to change.
+	 * @returns The update result, as the base class answers it.
+	 * @throws ForbiddenException when a reference names a row of another tenant.
+	 */
+	public async update(
+		id: ID | FindOptionsWhere<OrderLine>,
+		partialEntity: QueryDeepPartialEntity<OrderLine>
+	): Promise<OrderLine | UpdateResult> {
+		await this.assertReferences(partialEntity);
+
+		return super.update(id, partialEntity);
+	}
+
+	/** Holds the plain id columns of a row to the caller's tenant (`order.references.ts`). */
+	private async assertReferences(payload: object): Promise<void> {
+		await assertPlainReferencesNotForeign(
+			this.typeOrmOrderLineRepository.manager,
+			payload,
+			ORDER_LINE_REFERENCES,
+			RequestContext.currentTenantId()
+		);
 	}
 
 	private readonly logger = new Logger(OrderLineService.name);

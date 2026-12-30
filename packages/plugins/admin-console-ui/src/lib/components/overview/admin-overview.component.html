@@ -1,0 +1,43 @@
+<div class="page-header">
+	<div>
+		<h5 class="page-title">{{ 'ADMIN_CONSOLE.OVERVIEW.TITLE' | translate }}</h5>
+		<p class="hint">{{ 'ADMIN_CONSOLE.OVERVIEW.HINT' | translate }}</p>
+	</div>
+	@if (canRefresh()) {
+		<button nbButton size="small" status="basic" type="button" data-test="refresh" (click)="load()">
+			{{ 'BUTTONS.REFRESH' | translate }}
+		</button>
+	}
+</div>
+
+@if (isForOperatorOnly()) {
+	<p class="empty" data-test="operator-only">{{ 'ADMIN_CONSOLE.OVERVIEW.OPERATOR_ONLY' | translate }}</p>
+} @else if (refusal()) {
+	<ngx-admin-notice [refusal]="refusal()"></ngx-admin-notice>
+} @else {
+	<ul class="areas" data-test="areas">
+		@for (area of areas(); track area.key) {
+			<li [attr.data-test]="'area-' + area.path">
+				<div>
+					<a class="name" [routerLink]="[home, area.path]">{{ area.titleKey | translate }}</a>
+					<p class="hint">{{ area.descriptionKey | translate }}</p>
+				</div>
+				@let state = stateOf(area);
+				<ngx-admin-status [tone]="state.tone">{{ state.key | translate: state.params }}</ngx-admin-status>
+			</li>
+		}
+	</ul>
+}
+
+@if (relatedPages().length) {
+	<section class="section">
+		<h6 class="section-title">{{ 'ADMIN_CONSOLE.OVERVIEW.RELATED' | translate }}</h6>
+		<ul class="related" data-test="related">
+			@for (page of relatedPages(); track page.link) {
+				<li>
+					<a [routerLink]="page.link">{{ page.titleKey | translate }}</a>
+				</li>
+			}
+		</ul>
+	</section>
+}

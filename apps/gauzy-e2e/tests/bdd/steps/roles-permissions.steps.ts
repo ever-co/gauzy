@@ -30,7 +30,7 @@ import { PermissionGroups, PermissionsEnum } from '../../../../../packages/contr
  * Since the roles & permissions polish (#10526, 09ecd8e5aa) the cards are split into titled sections
  * (apps/gauzy/.../roles-permissions/permission-sections.ts, toPermissionSections): the toggles are in
  * SECTION order, not PermissionGroups order, and every permission is rendered ONCE — PermissionGroups.GENERAL
- * lists ORG_TAGS_EDIT twice, which is why the card rendered 306 toggles for a 307-entry list. An index into
+ * lists ORG_TAGS_EDIT twice, while the screen renders a single toggle for that permission. An index into
  * PermissionGroups therefore no longer names the toggle at that position. So each toggle is identified by
  * the label it renders, `ORGANIZATIONS_PAGE.PERMISSIONS.<permission>` in en.json (the suite runs in
  * English; the labels of all catalogue permissions are distinct), and per card the test asserts:
@@ -47,13 +47,13 @@ import { PermissionGroups, PermissionsEnum } from '../../../../../packages/contr
  * (DEFAULT_ROLE_PERMISSIONS[role] in packages/core/src/lib/role-permission/default-role-permissions.ts
  *  + the plugin-declared defaultFor grants) intersected with the rendered catalogue. Anything not listed
  * for a role is expected UNCHECKED — so a newly added permission that a role really does get fails loudly
- * rather than silently passing. Cross-checked against the stage run's DOM (d365fbe9e6, SUPER_ADMIN):
- * 306 + 61 toggles, every label mapped to exactly one permission, every state as listed here.
+ * rather than silently passing. Keep these expectations independent from the runtime seed.
+ * They include the time-off and manager defaults and the inventory plugin's DATA_ENTRY grants.
  */
 const GENERAL_PERMISSIONS: readonly PermissionsEnum[] = [...new Set(PermissionGroups.GENERAL)];
 const ADMINISTRATION_PERMISSIONS: readonly PermissionsEnum[] = [...new Set(PermissionGroups.ADMINISTRATION)];
 // roles-permissions.component.ts#getAdministrationPermissions() hides these when the WEB bundle is built
-// with environment.DEMO on (the stage/CI bundle is: its ADMINISTRATION card shows 61 of 62). The test
+// with environment.DEMO on. Filter the catalogue by permission so new entries stay covered. The test
 // cannot know which bundle it is pointed at, so it accepts either variant of that card (see verifyCard).
 const DEMO_HIDDEN_PERMISSIONS = new Set<PermissionsEnum>([
 	PermissionsEnum.ACCESS_DELETE_ACCOUNT,
@@ -159,6 +159,10 @@ const verifyCard = async (
 
 const ENABLED_PERMISSIONS: Record<string, readonly PermissionsEnum[]> = {
 	SUPER_ADMIN: [
+		PermissionsEnum.TIME_OFF_POLICY_ADD,
+		PermissionsEnum.TIME_OFF_POLICY_VIEW,
+		PermissionsEnum.TIME_OFF_POLICY_EDIT,
+		PermissionsEnum.TIME_OFF_POLICY_DELETE,
 		PermissionsEnum.ADMIN_DASHBOARD_VIEW,
 		PermissionsEnum.TEAM_DASHBOARD,
 		PermissionsEnum.PROJECT_MANAGEMENT_DASHBOARD,
@@ -529,6 +533,39 @@ const ENABLED_PERMISSIONS: Record<string, readonly PermissionsEnum[]> = {
 		PermissionsEnum.PROVIDERS_VIEW
 	],
 	ADMIN: [
+		PermissionsEnum.TIME_OFF_POLICY_ADD,
+		PermissionsEnum.TIME_OFF_POLICY_VIEW,
+		PermissionsEnum.TIME_OFF_POLICY_EDIT,
+		PermissionsEnum.TIME_OFF_POLICY_DELETE,
+		PermissionsEnum.CHANNELS_CREATE,
+		PermissionsEnum.CHANNELS_EDIT,
+		PermissionsEnum.CHANNELS_DELETE,
+		PermissionsEnum.REGIONS_CREATE,
+		PermissionsEnum.REGIONS_EDIT,
+		PermissionsEnum.REGIONS_DELETE,
+		PermissionsEnum.RULES_EDIT,
+		PermissionsEnum.SEQUENCES_EDIT,
+		PermissionsEnum.OPERATIONS_CANCEL,
+		PermissionsEnum.EVENT_OUTBOX_RETRY,
+		PermissionsEnum.IDEMPOTENCY_KEYS_DELETE,
+		PermissionsEnum.UNITS_EDIT,
+		PermissionsEnum.PAYMENT_TERMS_EDIT,
+		PermissionsEnum.PRODUCTS_BULK_IMPORT,
+		PermissionsEnum.PRODUCT_PRICES_BULK_EDIT,
+		PermissionsEnum.EXCHANGE_RATES_EDIT,
+		PermissionsEnum.TAX_REGIMES_EDIT,
+		PermissionsEnum.CONTACT_CREDENTIALS_MANAGE,
+		PermissionsEnum.CONTACT_CREDITS_EDIT,
+		PermissionsEnum.CONTACT_TAX_IDENTITY_EDIT,
+		PermissionsEnum.PAYMENT_PROVIDERS_CREATE,
+		PermissionsEnum.PAYMENT_PROVIDERS_EDIT,
+		PermissionsEnum.PAYMENT_PROVIDERS_DELETE,
+		PermissionsEnum.PAYMENT_SESSIONS_CAPTURE,
+		PermissionsEnum.REFUNDS_APPROVE,
+		PermissionsEnum.PAYMENT_ACCOUNT_HOLDERS_EDIT,
+		PermissionsEnum.PAYMENT_METHOD_TOKENS_CHARGE,
+		PermissionsEnum.SELLER_PAYOUTS_APPROVE,
+		PermissionsEnum.WEBHOOKS_DELETE,
 		PermissionsEnum.ADMIN_DASHBOARD_VIEW,
 		PermissionsEnum.TEAM_DASHBOARD,
 		PermissionsEnum.PROJECT_MANAGEMENT_DASHBOARD,
@@ -872,6 +909,8 @@ const ENABLED_PERMISSIONS: Record<string, readonly PermissionsEnum[]> = {
 		PermissionsEnum.SEARCH_REINDEX
 	],
 	DATA_ENTRY: [
+		PermissionsEnum.STOCK_VIEW,
+		PermissionsEnum.STOCK_TRANSFER_VIEW,
 		PermissionsEnum.ORG_PAYMENT_VIEW,
 		PermissionsEnum.ORG_PAYMENT_ADD_EDIT,
 		PermissionsEnum.ORG_EXPENSES_EDIT,
@@ -909,6 +948,8 @@ const ENABLED_PERMISSIONS: Record<string, readonly PermissionsEnum[]> = {
 		PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ
 	],
 	EMPLOYEE: [
+		PermissionsEnum.TIME_OFF_POLICY_VIEW,
+		PermissionsEnum.TIME_OFF_ADD,
 		PermissionsEnum.ADMIN_DASHBOARD_VIEW,
 		PermissionsEnum.PROJECT_MANAGEMENT_DASHBOARD,
 		PermissionsEnum.TIME_TRACKING_DASHBOARD,
@@ -1010,6 +1051,106 @@ const ENABLED_PERMISSIONS: Record<string, readonly PermissionsEnum[]> = {
 		PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ
 	],
 	MANAGER: [
+		PermissionsEnum.ADMIN_DASHBOARD_VIEW,
+		PermissionsEnum.TEAM_DASHBOARD,
+		PermissionsEnum.PROJECT_MANAGEMENT_DASHBOARD,
+		PermissionsEnum.TIME_TRACKING_DASHBOARD,
+		PermissionsEnum.HUMAN_RESOURCE_DASHBOARD,
+		PermissionsEnum.SELECT_EMPLOYEE,
+		PermissionsEnum.AI_CHAT_ACCESS,
+		PermissionsEnum.EMPLOYEE_EXPENSES_VIEW,
+		PermissionsEnum.EMPLOYEE_EXPENSES_EDIT,
+		PermissionsEnum.ORG_PROPOSALS_EDIT,
+		PermissionsEnum.ORG_PROPOSALS_VIEW,
+		PermissionsEnum.ORG_PROPOSAL_TEMPLATES_VIEW,
+		PermissionsEnum.ORG_PROPOSAL_TEMPLATES_EDIT,
+		PermissionsEnum.ORG_EMPLOYEES_VIEW,
+		PermissionsEnum.ORG_TASK_ADD,
+		PermissionsEnum.ORG_TASK_VIEW,
+		PermissionsEnum.ORG_TASK_EDIT,
+		PermissionsEnum.ORG_TASK_DELETE,
+		PermissionsEnum.ORG_INVITE_VIEW,
+		PermissionsEnum.ORG_INVITE_EDIT,
+		PermissionsEnum.TIME_OFF_POLICY_VIEW,
+		PermissionsEnum.TIME_OFF_ADD,
+		PermissionsEnum.TIME_OFF_VIEW,
+		PermissionsEnum.APPROVAL_POLICY_EDIT,
+		PermissionsEnum.APPROVAL_POLICY_VIEW,
+		PermissionsEnum.REQUEST_APPROVAL_EDIT,
+		PermissionsEnum.REQUEST_APPROVAL_VIEW,
+		PermissionsEnum.ACCESS_PRIVATE_PROJECTS,
+		PermissionsEnum.TIMESHEET_EDIT_TIME,
+		PermissionsEnum.INVOICES_VIEW,
+		PermissionsEnum.INVOICES_EDIT,
+		PermissionsEnum.ESTIMATES_VIEW,
+		PermissionsEnum.ESTIMATES_EDIT,
+		PermissionsEnum.ORG_CANDIDATES_TASK_EDIT,
+		PermissionsEnum.ORG_INVENTORY_VIEW,
+		PermissionsEnum.ORG_TAGS_EDIT,
+		PermissionsEnum.CAN_APPROVE_TIMESHEET,
+		PermissionsEnum.ORG_SPRINT_ADD,
+		PermissionsEnum.ORG_SPRINT_EDIT,
+		PermissionsEnum.ORG_SPRINT_VIEW,
+		PermissionsEnum.ORG_SPRINT_DELETE,
+		PermissionsEnum.ORG_PROJECT_ADD,
+		PermissionsEnum.ORG_PROJECT_VIEW,
+		PermissionsEnum.ORG_PROJECT_EDIT,
+		PermissionsEnum.ORG_PROJECT_DELETE,
+		PermissionsEnum.ORG_CONTACT_ADD,
+		PermissionsEnum.ORG_CONTACT_EDIT,
+		PermissionsEnum.ORG_CONTACT_VIEW,
+		PermissionsEnum.DAILY_PLAN_CREATE,
+		PermissionsEnum.DAILY_PLAN_READ,
+		PermissionsEnum.DAILY_PLAN_UPDATE,
+		PermissionsEnum.DAILY_PLAN_DELETE,
+		PermissionsEnum.PROJECT_MODULE_CREATE,
+		PermissionsEnum.PROJECT_MODULE_READ,
+		PermissionsEnum.PROJECT_MODULE_UPDATE,
+		PermissionsEnum.PROJECT_MODULE_DELETE,
+		PermissionsEnum.DASHBOARD_CREATE,
+		PermissionsEnum.DASHBOARD_READ,
+		PermissionsEnum.DASHBOARD_UPDATE,
+		PermissionsEnum.DASHBOARD_DELETE,
+		PermissionsEnum.ORG_TEAM_ADD,
+		PermissionsEnum.ORG_TEAM_VIEW,
+		PermissionsEnum.ORG_TEAM_EDIT,
+		PermissionsEnum.ORG_TEAM_DELETE,
+		PermissionsEnum.ORG_TEAM_EDIT_ACTIVE_TASK,
+		PermissionsEnum.ORG_TEAM_REMOVE_ACCOUNT_AS_MEMBER,
+		PermissionsEnum.ORG_TEAM_JOIN_REQUEST_VIEW,
+		PermissionsEnum.ORG_TEAM_JOIN_REQUEST_EDIT,
+		PermissionsEnum.EVENT_TYPES_VIEW,
+		PermissionsEnum.TIME_TRACKER,
+		PermissionsEnum.INVENTORY_GALLERY_VIEW,
+		PermissionsEnum.INVENTORY_GALLERY_EDIT,
+		PermissionsEnum.MEDIA_GALLERY_ADD,
+		PermissionsEnum.MEDIA_GALLERY_VIEW,
+		PermissionsEnum.MEDIA_GALLERY_EDIT,
+		PermissionsEnum.MEDIA_GALLERY_DELETE,
+		PermissionsEnum.ORG_EQUIPMENT_VIEW,
+		PermissionsEnum.ORG_EQUIPMENT_SHARING_VIEW,
+		PermissionsEnum.EQUIPMENT_MAKE_REQUEST,
+		PermissionsEnum.EQUIPMENT_APPROVE_REQUEST,
+		PermissionsEnum.EQUIPMENT_SHARING_POLICY_VIEW,
+		PermissionsEnum.ORG_TAGS_ADD,
+		PermissionsEnum.ORG_TAGS_VIEW,
+		PermissionsEnum.ORG_TAGS_DELETE,
+		PermissionsEnum.ORG_TAG_TYPES_ADD,
+		PermissionsEnum.ORG_TAG_TYPES_VIEW,
+		PermissionsEnum.ORG_TAG_TYPES_EDIT,
+		PermissionsEnum.ORG_TAG_TYPES_DELETE,
+		PermissionsEnum.ORG_PRODUCT_TYPES_VIEW,
+		PermissionsEnum.ORG_PRODUCT_CATEGORIES_VIEW,
+		PermissionsEnum.ALLOW_DELETE_TIME,
+		PermissionsEnum.ALLOW_MODIFY_TIME,
+		PermissionsEnum.ALLOW_MANUAL_TIME,
+		PermissionsEnum.DELETE_SCREENSHOTS,
+		PermissionsEnum.ACCESS_DELETE_ACCOUNT,
+		PermissionsEnum.ORG_MEMBER_LAST_LOG_VIEW,
+		PermissionsEnum.BROADCAST_CREATE,
+		PermissionsEnum.BROADCAST_READ,
+		PermissionsEnum.BROADCAST_UPDATE,
+		PermissionsEnum.BROADCAST_DELETE,
 		PermissionsEnum.ORG_STRATEGIC_INITIATIVE_READ,
 		PermissionsEnum.GOALS_EDIT,
 		PermissionsEnum.SKILLS_EDIT,

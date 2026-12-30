@@ -105,6 +105,24 @@ describe('GenericWebhookProvider', () => {
 			expect(message?.raw).toBeDefined();
 		});
 
+		it.each([
+			['Ada <ada@acme.test>', { address: 'ada@acme.test', name: 'Ada' }],
+			[' "Ada, of Acme"  < ada@acme.test > ', { address: 'ada@acme.test', name: 'Ada, of Acme' }],
+			['<ada@acme.test>', { address: 'ada@acme.test' }],
+			['ada@acme.test', { address: 'ada@acme.test' }],
+			['A "B" <ada@acme.test>', { address: 'A "B" <ada@acme.test>' }]
+		])('reads the sender %s', async (from, expected) => {
+			const [message] = await provider.parse(request({ messages: [{ from, to: ['b@acme.test'], text: 'x' }] }));
+			expect(message?.from).toEqual(expected);
+		});
+
+		it('reads a sender name of any length in no time', async () => {
+			const started = Date.now();
+			const from = `${' '.repeat(2000)}x`;
+			await provider.parse(request({ messages: [{ from, to: ['b@acme.test'], text: 'x' }] }));
+			expect(Date.now() - started).toBeLessThan(1000);
+		});
+
 		it('parses structured messages, several per delivery', async () => {
 			const messages = await provider.parse(
 				request({

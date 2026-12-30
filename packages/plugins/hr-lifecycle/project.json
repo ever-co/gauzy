@@ -1,0 +1,44 @@
+{
+	"name": "plugin-hr-lifecycle",
+	"$schema": "../../../node_modules/nx/schemas/project-schema.json",
+	"sourceRoot": "packages/plugins/hr-lifecycle/src",
+	"projectType": "library",
+	"release": {
+		"version": {
+			"currentVersionResolver": "git-tag",
+			"preserveLocalDependencyProtocols": false,
+			"manifestRootsToUpdate": ["dist/{projectRoot}"]
+		}
+	},
+	"tags": [],
+	"implicitDependencies": ["config", "contracts", "core", "plugin"],
+	"targets": {
+		"build": {
+			"executor": "@nx/js:tsc",
+			"outputs": ["{options.outputPath}"],
+			"options": {
+				"outputPath": "dist/packages/plugins/hr-lifecycle",
+				"tsConfig": "packages/plugins/hr-lifecycle/tsconfig.lib.json",
+				"packageJson": "packages/plugins/hr-lifecycle/package.json",
+				"main": "packages/plugins/hr-lifecycle/src/index.ts",
+				"assets": ["packages/plugins/hr-lifecycle/*.md"]
+			},
+			"dependsOn": ["^build"]
+		},
+		"nx-release-publish": {
+			"options": {
+				"packageRoot": "dist/{projectRoot}"
+			}
+		},
+		"lint": {
+			"executor": "@nx/eslint:lint"
+		},
+		"test": {
+			"executor": "@nx/jest:jest",
+			"outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+			"options": {
+				"jestConfig": "packages/plugins/hr-lifecycle/jest.config.ts"
+			}
+		}
+	}
+}

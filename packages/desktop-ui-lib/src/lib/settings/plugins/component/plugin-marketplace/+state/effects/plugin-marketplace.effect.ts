@@ -117,7 +117,7 @@ export class PluginMarketplaceEffects {
 
 						if (skip > 1) {
 							// Pagination: append plugins
-							this.pluginMarketplaceStore.appendPlugins(items);
+							this.pluginMarketplaceStore.appendPlugins(items, total);
 						} else {
 							// First load: replace plugins
 							this.pluginMarketplaceStore.setPlugins(items, total);
@@ -278,7 +278,8 @@ export class PluginMarketplaceEffects {
 	applyFilters$ = createEffect(() =>
 		this.action$.pipe(
 			ofType(PluginMarketplaceActions.applyFilters),
-			debounceTime(300),
+			// Not debounced: the marketplace, which debounces the changes itself, loads with the applied filters
+			// right after this action, and would load with the previous ones
 			tap(() => {
 				this.pluginMarketplaceStore.applyFilters();
 			})

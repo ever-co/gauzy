@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import {
 	ColumnIndex,
@@ -88,14 +89,15 @@ export class GiftCard extends TenantOrganizationBaseEntity implements IGiftCard 
 	expiresAt?: Date;
 
 	/**
-	 * The optional second factor, stored hashed and never selected on a read. It is required only
-	 * when the tenant has switched the requirement on.
+	 * The optional second factor, stored hashed and never selected on a read, nor carried by the answer to
+	 * the write that states it. It is required only when the tenant has switched the requirement on.
 	 */
 	@ApiPropertyOptional({ type: () => String, maxLength: 255 })
 	@IsOptional()
 	@IsString()
 	@MaxLength(255)
-	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true, select: false })
+	@Exclude({ toPlainOnly: true })
+	@MultiORMColumn({ type: 'varchar', length: 255, nullable: true, select: false, hidden: true })
 	pin?: string;
 
 	/**

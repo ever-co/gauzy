@@ -18,6 +18,8 @@ import { TaskComponent } from './task.component';
 
 const ORGANIZATION = { id: 'org-1', tenantId: 'tenant-1', name: 'Ever' };
 const OTHER_ORGANIZATION = { id: 'org-2', tenantId: 'tenant-1', name: 'Other' };
+/** The organization a delete passes on: its trash decides the path. */
+const IN_ORGANIZATION = { id: ORGANIZATION.id, tenantId: ORGANIZATION.tenantId };
 
 /** The page size the list reads with (`PaginationFilterBaseComponent.minItemPerPage`). */
 const PAGE_SIZE = 10;
@@ -69,10 +71,14 @@ describe('TaskComponent', () => {
 	/** Every value the page gave its loading flag, in order. */
 	let loadingSeen: boolean[];
 
-	/** The debounces of the page (100 ms on pagination, 400 ms on reads), then the read itself. */
+	/**
+	 * The debounces of the page (100 ms on pagination, 400 ms on reads), then the read itself, on Jest's clock: each
+	 * timer fires at its own time and the promises it starts settle before the next one. On the real clock a busy
+	 * machine fired the debounces late, after this wait had already ended: the first page was not read yet when the
+	 * spec went on, and a read took the answer another read was holding.
+	 */
 	const settle = async (ms = 700) => {
-		await new Promise((resolve) => setTimeout(resolve, ms));
-		for (let i = 0; i < 10; i++) await Promise.resolve();
+		await jest.advanceTimersByTimeAsync(ms);
 	};
 
 	/** The `skip` (page) and `take` (page size) of a list read. */
@@ -88,6 +94,8 @@ describe('TaskComponent', () => {
 	const shown = (): ITask[] => internals()._tasks;
 
 	beforeEach(() => {
+		// Only the timers and the clock the debounces read: promises and microtasks stay real.
+		jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
 		server = Array.from({ length: 25 }, (_, index) => taskNumbered(index + 1));
 		http = {
 			get: jest.fn((_url: string, options: { params: HttpParams }) => {
@@ -127,7 +135,10 @@ describe('TaskComponent', () => {
 		loadingSeen = [];
 	});
 
-	afterEach(() => fixture?.destroy());
+	afterEach(() => {
+		fixture?.destroy();
+		jest.useRealTimers();
+	});
 
 	/** The page at `/pages/tasks/<path>`, with its subscriptions started and its first page read. */
 	const open = async (path: 'dashboard' | 'me' | 'team') => {
@@ -264,7 +275,7 @@ describe('TaskComponent', () => {
 			await component.deleteTask();
 			await settle();
 
-			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-15');
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-15', IN_ORGANIZATION);
 			expect(lastRead()).toEqual({ page: 1, size: 100 });
 			// The task that moved up from the third page fills the gap, so the next scroll skips nothing.
 			expect(shown().map(({ id }) => id)).not.toContain('task-15');
@@ -276,6 +287,90 @@ describe('TaskComponent', () => {
 			expect(component.viewedTask).toBeFalsy();
 			expect(component.selectedTask).toBeFalsy();
 			expect(component.disableButton).toBe(true);
+		});
+
+		/** The next dialog stays open until the test closes it with a result. */
+		const holdNextDialog = () => {
+			const closed = new Subject<unknown>();
+			dialogService.open.mockImplementationOnce(() => ({ onClose: closed.asObservable() }));
+			return (result: unknown) => {
+				closed.next(result);
+				closed.complete();
+			};
+		};
+
+		it('saves the task the dialog was opened for when a read lets go of the selection while the dialog is open', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			// The next page is asked for (a scroll) just before the dialog opens, and read while it is open: that read
+			// lets go of the selection.
+			component.onScroll();
+			const close = holdNextDialog();
+			const editing = component.editTaskDialog();
+			await settle();
+			expect(component.selectedTask).toBeFalsy();
+
+			close(dialogValues({ title: 'Task 3 (edited)' }));
+			await editing;
+			await settle(50);
+
+			expect(tasksService.editTask).toHaveBeenCalledWith(
+				expect.objectContaining({ id: 'task-3', title: 'Task 3 (edited)' })
+			);
+			expect(shown().find(({ id }) => id === 'task-3').title).toBe('Task 3 (edited)');
+		});
+
+		it('saves into the organization the dialog was opened in when another organization is selected while it is open', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			const close = holdNextDialog();
+			const editing = component.editTaskDialog();
+			organization$.next(OTHER_ORGANIZATION);
+			await settle();
+
+			close(dialogValues({ title: 'Task 3 (edited)' }));
+			await editing;
+			await settle(50);
+
+			expect(tasksService.editTask).toHaveBeenCalledWith(
+				expect.objectContaining({ id: 'task-3', organizationId: ORGANIZATION.id })
+			);
+		});
+
+		it('deletes with the trash of the organization the confirmation was asked in when another one is selected meanwhile', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			const confirm = holdNextDialog();
+			const deleting = component.deleteTask();
+			organization$.next(OTHER_ORGANIZATION);
+			await settle();
+
+			confirm(true);
+			await deleting;
+			await settle(50);
+
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
+		});
+
+		it('deletes the task the dialog was opened for when a read lets go of the selection while the dialog is open', async () => {
+			await open('dashboard');
+			showTask(3);
+
+			component.onScroll();
+			const confirm = holdNextDialog();
+			const deleting = component.deleteTask();
+			await settle();
+			expect(component.selectedTask).toBeFalsy();
+
+			confirm(true);
+			await deleting;
+			await settle(50);
+
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
+			expect(shown().map(({ id }) => id)).not.toContain('task-3');
 		});
 
 		it('still shows the loading state for a page change and a filter change', async () => {
@@ -608,7 +703,7 @@ describe('TaskComponent', () => {
 			await component.deleteTask();
 			await settle(50);
 
-			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3');
+			expect(tasksService.deleteTask).toHaveBeenCalledWith('task-3', IN_ORGANIZATION);
 			expect(ids()).not.toContain('task-3');
 			expect(component.selectedTask).toBeFalsy();
 			expect(component.viewedTask).toBeFalsy();

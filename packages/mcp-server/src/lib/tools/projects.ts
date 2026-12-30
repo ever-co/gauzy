@@ -4,12 +4,20 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { apiClient } from '../common/api-client';
 import { authManager } from '../common/auth-manager';
-import { sanitizeForLogging } from '../common/error-utils';
+import { sanitizeErrorMessage, sanitizeForLogging } from '../common/error-utils';
 import { CurrenciesEnum } from '../input-schemas';
 
 import { registerTool, registerNoArgsTool } from './tool-helper';
 import { TOOL_HINTS } from './tool-hints';
-import { applyInTurn, buildListQuery, countByGroup, getCurrentEmployeeId, isWithinDates, readAllPages } from './utils';
+import {
+	applyInTurn,
+	buildListQuery,
+	countByGroup,
+	getCurrentEmployeeId,
+	isWithinDates,
+	loginContextError,
+	readAllPages
+} from './utils';
 const logger = new Logger('ProjectTools');
 
 /**
@@ -65,7 +73,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -91,7 +99,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching projects:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch projects');
+				throw new Error(`Failed to fetch projects: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -112,7 +120,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -136,7 +144,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching project count:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch project count');
+				throw new Error(`Failed to fetch project count: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -159,7 +167,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -184,7 +192,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching projects by employee:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch projects by employee');
+				throw new Error(`Failed to fetch projects by employee: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -206,7 +214,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -232,7 +240,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching my projects:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch my projects');
+				throw new Error(`Failed to fetch my projects: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -256,7 +264,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -278,7 +286,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching project:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch project');
+				throw new Error(`Failed to fetch project: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -303,7 +311,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -326,7 +334,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error creating project:', sanitizeForLogging(error));
-				throw new Error('Failed to create project');
+				throw new Error(`Failed to create project: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.write
@@ -346,7 +354,7 @@ export const registerProjectTools = (server: McpServer) => {
 				// Retrieve and validate organization/tenant context
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization context is missing. Please ensure you are logged in with an organization.'
 					);
 				}
@@ -372,7 +380,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error updating project:', sanitizeForLogging(error));
-				throw new Error('Failed to update project');
+				throw new Error(`Failed to update project: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.destructive
@@ -390,7 +398,7 @@ export const registerProjectTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -409,7 +417,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error deleting project:', sanitizeForLogging(error));
-				throw new Error('Failed to delete project');
+				throw new Error(`Failed to delete project: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.idempotentDestructive
@@ -438,7 +446,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -466,7 +474,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error bulk creating projects:', sanitizeForLogging(error));
-				throw new Error('Failed to bulk create projects');
+				throw new Error(`Failed to bulk create projects: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.write
@@ -491,7 +499,7 @@ export const registerProjectTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -519,7 +527,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error bulk updating projects:', sanitizeForLogging(error));
-				throw new Error('Failed to bulk update projects');
+				throw new Error(`Failed to bulk update projects: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.destructive
@@ -537,7 +545,7 @@ export const registerProjectTools = (server: McpServer) => {
 			try {
 				const defaultParams = authManager.getDefaultParams();
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -557,7 +565,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error bulk deleting projects:', sanitizeForLogging(error));
-				throw new Error('Failed to bulk delete projects');
+				throw new Error(`Failed to bulk delete projects: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.idempotentDestructive
@@ -580,7 +588,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -612,7 +620,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error fetching project statistics:', sanitizeForLogging(error));
-				throw new Error('Failed to fetch project statistics');
+				throw new Error(`Failed to fetch project statistics: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.readOnly
@@ -633,7 +641,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -655,7 +663,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error assigning project to employee:', sanitizeForLogging(error));
-				throw new Error('Failed to assign project to employee');
+				throw new Error(`Failed to assign project to employee: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.write
@@ -676,7 +684,7 @@ export const registerProjectTools = (server: McpServer) => {
 				const defaultParams = authManager.getDefaultParams();
 
 				if (!defaultParams.organizationId) {
-					throw new Error(
+					throw loginContextError(
 						'Organization ID not available. Please ensure you are logged in and have an organization.'
 					);
 				}
@@ -698,7 +706,7 @@ export const registerProjectTools = (server: McpServer) => {
 				};
 			} catch (error) {
 				logger.error('Error unassigning project from employee:', sanitizeForLogging(error));
-				throw new Error('Failed to unassign project from employee');
+				throw new Error(`Failed to unassign project from employee: ${sanitizeErrorMessage(error)}`);
 			}
 		},
 		TOOL_HINTS.idempotentDestructive

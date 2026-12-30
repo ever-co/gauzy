@@ -8,7 +8,8 @@
 	"KIND": {
 		"FOLDER": "Folder",
 		"PAGE": "Page",
-		"FILE": "File"
+		"FILE": "File",
+		"LINK": "Link"
 	},
 	"STATUS": {
 		"UPLOADED": "Processing",
@@ -36,7 +37,8 @@
 		"EMAIL": "Email",
 		"INTEGRATION": "Integration",
 		"SYSTEM": "System",
-		"IMPORT": "Import"
+		"IMPORT": "Import",
+		"GUEST": "Guest"
 	},
 	"VISIBILITY": {
 		"ORGANIZATION": "Organization",
@@ -66,7 +68,8 @@
 			"EXTRACTION_FAILED": "Extraction failed",
 			"LOW_CONFIDENCE": "Low confidence",
 			"AI_GENERATED": "AI generated",
-			"MANUAL": "Requested manually"
+			"MANUAL": "Requested manually",
+			"GUEST_UPLOAD": "Uploaded by a guest"
 		}
 	},
 	"TREE": {
@@ -309,7 +312,9 @@
 		"ACCESS": {
 			"VIEW": "Can view",
 			"COMMENT": "Can comment",
-			"EDIT": "Can edit"
+			"EDIT": "Can edit",
+			"UPLOAD": "Can upload",
+			"MANAGE": "Can manage"
 		},
 		"ACCESS_HINT": "\"Can edit\" only takes effect for people who also have permission to edit documents.",
 		"VISIBILITY_HINT_PRIVATE": "Only you, admins and the people listed below can open this document.",

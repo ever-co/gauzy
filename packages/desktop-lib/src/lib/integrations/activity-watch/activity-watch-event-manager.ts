@@ -31,10 +31,22 @@ export class ActivityWatchEventManager {
 		return this._instance;
 	}
 
-	public static collectActivities(data: IActivityWatchCollectEventData, window: BrowserWindow) {
-		this.instance.channels.forEach((channel) => {
-			window.webContents.send(channel, data);
-		});
+	/**
+	 * Asks the timer window to collect ActivityWatch's events.
+	 *
+	 * @param options.input `false` leaves out the events that say when the keyboard or mouse was in use (AFK), which only
+	 * serve the activity level.
+	 */
+	public static collectActivities(
+		data: IActivityWatchCollectEventData,
+		window: BrowserWindow,
+		options?: { input?: boolean }
+	) {
+		this.instance.channels
+			.filter((channel) => options?.input !== false || channel !== ActivityWatchCollectEvent.AFK)
+			.forEach((channel) => {
+				window.webContents.send(channel, data);
+			});
 	}
 
 	public static onPushWindowActivity<T>(

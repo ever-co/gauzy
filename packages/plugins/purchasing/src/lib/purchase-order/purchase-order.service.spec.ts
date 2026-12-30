@@ -76,6 +76,8 @@ jest.mock('@gauzy/core', () => {
 		ApiErrorCode,
 		commitVersionedUpdate,
 		TenantAwareCrudService,
+		// Whose rows the plain ids name is decided against real rows, in `purchasing-references.db.spec.ts`.
+		assertPlainReferencesNotForeign: async () => undefined,
 		BaseEntity,
 		TenantBaseEntity: BaseEntity,
 		TenantOrganizationBaseEntity: BaseEntity,
@@ -729,6 +731,25 @@ describe('PurchaseOrderService — raising an order (doc 09 §9.2, doc 05 §16.1
 		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
 		expect(fixture.liveLines()).toEqual([]);
 	});
+
+	it('leaves neither a number nor an empty draft behind when a line is refused', async () => {
+		const fixture = orderFixture({ terms: [] });
+
+		await expect(
+			fixture.service.create({
+				vendorId: VENDOR,
+				warehouseId: WAREHOUSE,
+				currency: 'USD',
+				lines: [
+					{ variantId: VARIANT, quantity: '1' },
+					{ variantId: OTHER_VARIANT, quantity: '1' }
+				]
+			} as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+		expect(fixture.sequenceCalls).toEqual([]);
+		expect(fixture.tables.purchase_order).toEqual([]);
+		expect(fixture.tables.purchase_order_line).toEqual([]);
+	});
 });
 
 describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)', () => {
@@ -803,6 +824,24 @@ describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)
 		expect(fixture.liveLines('order-1')).toHaveLength(2);
 	});
 
+	it('keeps the lines and the totals of a draft whose new line set is refused', async () => {
+		const fixture = orderFixture({
+			orders: [orderRow('order-1', { subtotal: '20.000000', grandTotal: '20.000000' })],
+			lines: [lineRow('line-1')]
+		});
+
+		await expect(
+			fixture.service.update('order-1', {
+				lines: [
+					{ variantId: VARIANT, quantity: '3', unitCost: '10' },
+					{ variantId: OTHER_VARIANT, quantity: '1' }
+				]
+			} as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+		expect(fixture.liveLines('order-1')).toEqual([expect.objectContaining({ id: 'line-1' })]);
+		expect(fixture.order('order-1')).toMatchObject({ grandTotal: '20.000000', version: 1 });
+	});
+
 	it('withdraws the approval of a draft it amends, so the amended order is approved again before it is sent', async () => {
 		// `send` checks only that `approvedAt` is set: an approved draft whose lines were replaced afterwards used to
 		// go to the supplier on the approval of the order it no longer was.
@@ -831,6 +870,103 @@ describe('PurchaseOrderService — amending and deleting a draft (doc 05 §16.1)
 
 		await expect(draft.service.update('order-1', { note: 'x' } as never)).resolves.toMatchObject({ note: 'x' });
 		expect(draft.order('order-1')).not.toHaveProperty('approvedAt', null);
+	});
+
+	it('keeps the approval of an order whose new line set is refused', async () => {
+		const approvedAt = new Date('2026-01-01T00:00:00.000Z');
+		const fixture = orderFixture({ orders: [orderRow('order-1', { approvedAt })], lines: [lineRow('line-1')] });
+
+		await expect(
+			fixture.service.update('order-1', { lines: [{ variantId: OTHER_VARIANT, quantity: '1' }] } as never)
+		).rejects.toThrow(/VENDOR_TERM_NOT_FOUND/);
+
+		expect(fixture.order('order-1')).toMatchObject({ approvedAt, version: 1 });
+	});
+
+	it('keeps no approval, and no stale total, over a line set that was replaced only in part', async () => {
+		const fixture = orderFixture({
+			orders: [
+				orderRow('order-1', { approvedAt: new Date('2026-01-01T00:00:00.000Z'), grandTotal: '20.000000' })
+			],
+			lines: [lineRow('line-1')]
+		});
+		const lineRepository = (fixture.service as any).lineService.typeOrmPurchaseOrderLineRepository;
+		const { save } = lineRepository;
+		jest.spyOn(lineRepository, 'save')
+			.mockImplementationOnce(save)
+			.mockRejectedValueOnce(new Error('The connection was lost.'));
+
+		await expect(
+			fixture.service.update('order-1', {
+				lines: [
+					{ variantId: VARIANT, quantity: '1000', unitCost: '10' },
+					{ variantId: OTHER_VARIANT, quantity: '1', unitCost: '10' }
+				]
+			} as never)
+		).rejects.toThrow('The connection was lost.');
+
+		expect(fixture.order('order-1')).toMatchObject({ approvedAt: null, grandTotal: '10000.000000' });
+		expect(fixture.liveLines()).toEqual([expect.objectContaining({ total: '10000.000000' })]);
+		await expect(fixture.service.send('order-1')).rejects.toThrow(/PURCHASE_ORDER_NOT_APPROVED/);
+	});
+
+	it('withdraws an approval given while the lines were being replaced', async () => {
+		const fixture = orderFixture({
+			orders: [orderRow('order-1', { grandTotal: '20.000000' })],
+			lines: [lineRow('line-1')]
+		});
+		const replaceLines = fixture.lineService.replaceLines.bind(fixture.lineService);
+
+		jest.spyOn(fixture.lineService, 'replaceLines').mockImplementation(async (...args) => {
+			await fixture.service.approve('order-1');
+
+			return await replaceLines(...args);
+		});
+
+		await expect(
+			fixture.service.update('order-1', {
+				lines: [{ variantId: VARIANT, quantity: '1000', unitCost: '10' }]
+			} as never)
+		).rejects.toThrow(/PURCHASE_ORDER_VERSION_CONFLICT/);
+		expect(fixture.order('order-1')).toMatchObject({ approvedAt: null, grandTotal: '10000.000000' });
+	});
+
+	it('withdraws the approval before the first line is replaced', async () => {
+		const fixture = orderFixture({
+			orders: [orderRow('order-1', { approvedAt: new Date('2026-01-01T00:00:00.000Z') })],
+			lines: [lineRow('line-1')]
+		});
+		const replaceLines = fixture.lineService.replaceLines.bind(fixture.lineService);
+		let approvedAtReplacement: unknown;
+
+		jest.spyOn(fixture.lineService, 'replaceLines').mockImplementation(async (...args) => {
+			approvedAtReplacement = fixture.order('order-1')?.approvedAt;
+
+			return await replaceLines(...args);
+		});
+
+		await fixture.service.update('order-1', {
+			version: 1,
+			lines: [{ variantId: VARIANT, quantity: '3', unitCost: '10' }]
+		} as never);
+
+		expect(approvedAtReplacement).toBeNull();
+		expect(fixture.order('order-1')).toMatchObject({ grandTotal: '30.000000' });
+	});
+
+	it('opens a draft for a change of its lines without the approval it was given', async () => {
+		const approved = orderFixture({
+			orders: [orderRow('order-1', { approvedAt: new Date('2026-01-01T00:00:00.000Z') })]
+		});
+		const draft = orderFixture({ orders: [orderRow('order-1')] });
+		const sent = orderFixture({ orders: [orderRow('order-1', { status: PurchaseOrderStatus.SENT })] });
+
+		await approved.service.openForAmendment('order-1');
+		await draft.service.openForAmendment('order-1');
+
+		expect(approved.order('order-1')).toMatchObject({ approvedAt: null, version: 2 });
+		expect(draft.order('order-1')).toMatchObject({ version: 1 });
+		await expect(sent.service.openForAmendment('order-1')).rejects.toThrow(/PURCHASE_ORDER_INVALID_STATE/);
 	});
 
 	it('deletes a draft and refuses to delete anything the supplier has been told about', async () => {

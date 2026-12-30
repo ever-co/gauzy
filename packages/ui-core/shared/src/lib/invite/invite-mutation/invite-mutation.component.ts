@@ -1,4 +1,5 @@
 import { Component, Input, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { HttpStatusCode } from '@angular/common/http';
 import {
 	InvitationTypeEnum,
 	IInvite,
@@ -6,11 +7,12 @@ import {
 	IOrganizationContact,
 	IOrganizationDepartment,
 	IOrganization,
-	IOrganizationTeam
+	IOrganizationTeam,
+	PermissionsEnum
 } from '@gauzy/contracts';
 import { NbDialogRef } from '@nebular/theme';
 import { TranslateService } from '@ngx-translate/core';
-import { filter, tap } from 'rxjs/operators';
+import { distinctUntilChanged, filter, map, skip, tap } from 'rxjs/operators';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
 import {
@@ -75,6 +77,17 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 				untilDestroyed(this)
 			)
 			.subscribe();
+		// The permissions can arrive after the organization: a change of ORG_CONTACT_VIEW loads the contacts again.
+		this.store.userRolePermissions$
+			.pipe(
+				map(() => this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)),
+				distinctUntilChanged(),
+				skip(1),
+				filter(() => !!this.organization),
+				tap(() => this.loadOrganizationContacts().catch((error) => this.toastrService.danger(error))),
+				untilDestroyed(this)
+			)
+			.subscribe();
 	}
 
 	async loadOrganizationData() {
@@ -99,12 +112,28 @@ export class InviteMutationComponent extends TranslationBaseComponent implements
 		this.organizationProjects = items;
 	}
 
+	/**
+	 * Loads the contacts an invitation can name. Reading them takes ORG_CONTACT_VIEW: without it the list stays empty
+	 * and no request is made, so the departments and teams after it still load. The API's refusal (the permission was
+	 * withdrawn since the role was loaded) leaves the list empty the same way; any other error still fails the load.
+	 */
 	async loadOrganizationContacts() {
+		if (!this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW)) {
+			this.organizationContacts = [];
+			return;
+		}
 		const { tenantId } = this.store.user;
 		const { id: organizationId } = this.organization;
 
-		const { items = [] } = await this.organizationContactService.getAll([], { organizationId, tenantId });
-		this.organizationContacts = items;
+		try {
+			const { items = [] } = await this.organizationContactService.getAll([], { organizationId, tenantId });
+			this.organizationContacts = this.store.hasPermission(PermissionsEnum.ORG_CONTACT_VIEW) ? items : [];
+		} catch (error) {
+			if ((error as { status?: number })?.status !== HttpStatusCode.Forbidden) {
+				throw error;
+			}
+			this.organizationContacts = [];
+		}
 	}
 
 	async loadDepartments() {

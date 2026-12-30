@@ -76,6 +76,52 @@ describe('RecurringExpenseEditHandler (shared base)', () => {
 		} as any);
 	}
 
+	// The currency was never written, and a new start month put the previous category back.
+	describe('the category and the currency of the edit', () => {
+		const changed = { categoryName: 'Hosting', currency: 'USD' };
+
+		it('are written on a same-month edit', async () => {
+			arrange();
+
+			await edit({ ...changed, startDateUpdateType: StartDateUpdateTypeEnum.WITHIN_MONTH });
+
+			expect(crudService.update.mock.calls[0][1]).toMatchObject(changed);
+		});
+
+		it.each([null, undefined])('keep the stored currency on a same-month edit that states %s', async (currency) => {
+			arrange();
+
+			await edit({ currency, startDateUpdateType: StartDateUpdateTypeEnum.WITHIN_MONTH });
+
+			expect(crudService.update.mock.calls[0][1]).not.toHaveProperty('currency');
+		});
+
+		it('are written on the replacement expense of a later-month edit', async () => {
+			arrange();
+
+			await edit({
+				...changed,
+				startMonth: 8,
+				startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT
+			});
+
+			expect(crudService.create.mock.calls[0][0]).toMatchObject(changed);
+		});
+
+		it('stay as stored on the replacement expense when the edit does not state them', async () => {
+			arrange();
+
+			await edit({
+				categoryName: undefined,
+				currency: undefined,
+				startMonth: 8,
+				startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT
+			});
+
+			expect(crudService.create.mock.calls[0][0]).toMatchObject({ categoryName: 'Software', currency: 'EUR' });
+		});
+	});
+
 	describe('assignEmployeeId', () => {
 		it('is a no-op, so an organization recurring expense can never be given an employee', () => {
 			arrange();
@@ -103,6 +149,17 @@ describe('RecurringExpenseEditHandler (shared base)', () => {
 	});
 
 	describe('a later-month edit that is safe to apply (INCREASE_SAFE_WITHIN_LIMIT)', () => {
+		it('leaves the original expense as it was when the new one cannot be created', async () => {
+			arrange();
+			crudService.create.mockRejectedValue(new Error('value too long for the column'));
+
+			await expect(
+				edit({ startMonth: 8, startDateUpdateType: StartDateUpdateTypeEnum.INCREASE_SAFE_WITHIN_LIMIT })
+			).rejects.toThrow('value too long for the column');
+
+			expect(crudService.update).not.toHaveBeenCalled();
+		});
+
 		it('carries the organization onto the replacement expense', async () => {
 			arrange();
 

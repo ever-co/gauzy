@@ -23,7 +23,8 @@ jest.mock('@gauzy/core', () => {
 				currentTenantId: () => mockCurrentTenantId(),
 				currentOrganizationId: () => mockCurrentOrganizationId()
 			},
-			assertCurrentUserBelongsToOrganization: (...args: unknown[]) => mockAssertMembership(...args)
+			assertCurrentUserBelongsToOrganization: (...args: unknown[]) => mockAssertMembership(...args),
+			ReservedKeyValidationPipe: jest.requireActual('@nestjs/common').ValidationPipe
 		} as Record<string, unknown>,
 		{
 			get: (target, name: string) => (name in target ? target[name] : name === '__esModule' ? true : stub)

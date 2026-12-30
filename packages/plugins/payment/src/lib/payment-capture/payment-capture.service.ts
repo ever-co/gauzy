@@ -88,8 +88,8 @@ export class PaymentCaptureService extends PaymentScopedCrudService<PaymentCaptu
 	 * @throws BadRequestException when the payment was never authorised, when it is already fully
 	 * captured, when the capture would pass what remains of the authorisation, or when it would take
 	 * the collection past the amount it is for.
-	 * @throws ConflictException with `PAYMENT_CAPTURE_CONFLICT` when another capture moved the payment's
-	 * running total between this call reading it and writing it.
+	 * @throws ConflictException with `PAYMENT_CAPTURE_CONFLICT` when another capture or a void moved the
+	 * payment's running totals between this call reading them and writing them.
 	 */
 	async capture(input: IPaymentCaptureCreateInput): Promise<IPaymentCapture> {
 		const payment = await this.findPaymentOrFail(input.paymentId);
@@ -134,12 +134,18 @@ export class PaymentCaptureService extends PaymentScopedCrudService<PaymentCaptu
 		const capturedAt = input.capturedAt ?? new Date();
 		const capturedTotal = captured.add(amount);
 		const capture = await this.typeOrmPaymentCaptureRepository.manager.transaction(async (manager) => {
-			// The running total this call reasoned about is part of the criteria, so the statement lands
-			// only while the payment still holds it. A second capture that read the same total changes no
-			// row here and is refused below rather than overwriting the first one's figure.
+			// The running totals this call reasoned about are part of the criteria, so the statement lands
+			// only while the payment still holds them. A second capture that read the same total changes no
+			// row here and is refused below rather than overwriting the first one's figure, and so is a
+			// capture of an authorisation that was released after it was read.
 			const written = await manager.update(
 				Payment,
-				{ id: payment.id, capturedAmount: this.asRead(payment.capturedAmount), ...this.scope } as never,
+				{
+					id: payment.id,
+					capturedAmount: this.asRead(payment.capturedAmount),
+					canceledAmount: this.asRead(payment.canceledAmount),
+					...this.scope
+				} as never,
 				{
 					capturedAmount: capturedTotal.amount,
 					capturedAt,
@@ -153,7 +159,7 @@ export class PaymentCaptureService extends PaymentScopedCrudService<PaymentCaptu
 
 			if (readAffectedRows(written) === 0) {
 				throw new ConflictException({
-					message: `PAYMENT_CAPTURE_CONFLICT: payment '${payment.id}' was captured by another write between this capture reading its running total and writing it, so nothing was overwritten. Read the payment and capture again.`,
+					message: `PAYMENT_CAPTURE_CONFLICT: payment '${payment.id}' was captured or released by another write between this capture reading its running totals and writing them, so nothing was overwritten. Read the payment and capture again.`,
 					code: 'PAYMENT_CAPTURE_CONFLICT',
 					details: { paymentId: payment.id, capturedAmount: captured.amount }
 				});

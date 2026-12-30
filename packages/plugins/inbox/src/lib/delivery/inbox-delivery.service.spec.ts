@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { DataSource, In, Not } from 'typeorm';
 import { INBOX_NOTIFICATION_EXTERNAL_SOURCE, InboxDeliveryChannelEnum, InboxDeliveryModeEnum } from '@gauzy/contracts';
 import { InboxItem } from '../entities/inbox-item.entity';
 import { InboxItemRecipient } from '../entities/inbox-item-recipient.entity';
@@ -571,6 +571,73 @@ describe('InboxDeliveryService.sendImmediate', () => {
 		const last = fixture({ due: [dueRow('d1', InboxDeliveryModeEnum.IMMEDIATE, { attempts: 4 })], items: [item('i-d1', '2026-11-07T12:00:00.000Z')], users: { u1: user('u1') }, sendFails: true });
 		await last.service.sendImmediate(NOW, 200);
 		expect(last.delivery.update.mock.calls[0][1]).toMatchObject({ attempts: 5, failedAt: NOW });
+	});
+});
+
+describe('InboxDeliveryService: a mail server that stalls', () => {
+	beforeEach(() => jest.useFakeTimers({ now: NOW }));
+	afterEach(() => jest.useRealTimers());
+
+	/** A tenant whose server never answers has the oldest row; `finish` lets its mail end. */
+	function stalled() {
+		const own = fixture({
+			due: [
+				dueRow('slow1', InboxDeliveryModeEnum.IMMEDIATE, { tenantId: 'slow' }),
+				dueRow('slow2', InboxDeliveryModeEnum.IMMEDIATE, { tenantId: 'slow' }),
+				dueRow('d1', InboxDeliveryModeEnum.IMMEDIATE)
+			],
+			items: ['i-slow1', 'i-slow2', 'i-d1'].map((id) => item(id, '2026-11-07T12:00:00.000Z')),
+			users: { u1: user('u1') }
+		});
+		let finish: () => void = () => undefined;
+		own.mailer.sendNotification.mockImplementation(async (recipient) => {
+			if ((recipient as { tenantId: string }).tenantId === 'slow') await new Promise<void>((resolve) => (finish = resolve));
+		});
+		return { ...own, finish: () => finish() };
+	}
+
+	it('holds up its own tenant only, and its mail is not sent twice', async () => {
+		const { service, mailer, delivery, finish } = stalled();
+		const sweep = service.sendImmediate(NOW, 200);
+		await jest.advanceTimersByTimeAsync(30_000);
+		expect(await sweep).toEqual({ sent: 1, failed: 0, read: 0 });
+		expect(mailer.sendNotification).toHaveBeenCalledTimes(2);
+
+		// The mail still under way is kept from every other worker's sweep.
+		const [criteria, patch] = delivery.update.mock.calls.at(-1) as [{ id: unknown }, { nextAttemptAt: Date }];
+		expect(criteria.id).toEqual(In(['slow1']));
+		expect(patch.nextAttemptAt.getTime()).toBe(NOW.getTime() + 15 * 60_000);
+
+		// The next sweep asks for everyone's rows but that tenant's.
+		delivery.find.mockClear();
+		delivery.find.mockResolvedValueOnce([]);
+		await service.sendImmediate(NOW, 200);
+		expect(delivery.find).toHaveBeenCalledTimes(1);
+		expect(delivery.find.mock.calls[0][0].where[0]).toMatchObject({ tenantId: Not(In(['slow'])) });
+
+		// Once it went, the row is sent, and the tenant's other rows are picked in a batch of their own.
+		finish();
+		await jest.advanceTimersByTimeAsync(0);
+		expect(delivery.update.mock.calls.at(-1)?.[1]).toMatchObject({ sentAt: NOW });
+		delivery.find.mockClear();
+		delivery.find.mockResolvedValue([]);
+		await service.sendImmediate(NOW, 200);
+		expect(delivery.find.mock.calls.map(([asked]) => (asked.where[0] as { tenantId?: unknown }).tenantId)).toEqual([
+			Not(In(['slow'])),
+			In(['slow'])
+		]);
+	});
+
+	it('leaves the rest of a slow list to the next sweep', async () => {
+		const { service, mailer } = fixture({
+			due: ['d1', 'd2', 'd3', 'd4'].map((id) => dueRow(id, InboxDeliveryModeEnum.IMMEDIATE)),
+			items: ['i-d1', 'i-d2', 'i-d3', 'i-d4'].map((id) => item(id, '2026-11-07T12:00:00.000Z')),
+			users: { u1: user('u1') }
+		});
+		mailer.sendNotification.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 25_000)));
+		const sweep = service.sendImmediate(NOW, 200);
+		await jest.advanceTimersByTimeAsync(50_000);
+		expect(await sweep).toEqual({ sent: 2, failed: 0, read: 0 });
 	});
 });
 

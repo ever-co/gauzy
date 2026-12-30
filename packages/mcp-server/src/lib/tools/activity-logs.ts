@@ -8,6 +8,7 @@ import {
 	containsText,
 	countByGroup,
 	isWithinDates,
+	loginContextError,
 	pageOf,
 	readAllPages,
 	toApiEntity,
@@ -524,7 +525,7 @@ export const registerActivityLogTools = (server: McpServer) => {
 				const defaultParams = validateOrganizationContext();
 				const userId = authManager.getUserId();
 				if (!userId) {
-					throw new Error('User ID not available. Please ensure you are logged in.');
+					throw loginContextError('User ID not available. Please ensure you are logged in.');
 				}
 
 				const response = await findUserLogsPage(defaultParams, userId, {
