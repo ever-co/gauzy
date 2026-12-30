@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FindManyOptions, IsNull, Repository } from 'typeorm';
+import { FindManyOptions, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,6 +13,7 @@ import * as path from 'node:path';
 import { isFunction, isNotEmpty } from '@gauzy/utils';
 import { RequestContext } from './../../core/context';
 import { ExportEntityClass, redactForExport } from '../export-redact.decorator';
+import { toArchiveCells } from '../archive-cells';
 import { toSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { writeExportManifest } from '../export-manifest';
 
@@ -196,7 +197,8 @@ export class ExportService {
 		const { repository } = item;
 		const nameFile = repository.metadata.tableName;
 
-		const [items, itemsCount] = await repository.findAndCount(conditions);
+		const loading = this.withoutLinkedRecords(repository);
+		const [items, itemsCount] = await repository.findAndCount({ ...conditions, ...loading });
 
 		/**
 		 * Include global (default) entities used in the current organization.
@@ -209,16 +211,14 @@ export class ExportService {
 		const hasTenantId = columnNames.includes('tenantId');
 		const hasOrganizationId = columnNames.includes('organizationId');
 
+		const exportedRows = [conditions['where'] ?? []].flat();
 		let defaultItems: unknown[] = [];
 		let defaultItemsCount = 0;
 
 		if (item.isTenantBased !== false && item.excludeGlobalDefaults !== true && hasTenantId && hasOrganizationId) {
-			[defaultItems, defaultItemsCount] = await repository.findAndCount({
-				where: {
-					tenantId: IsNull(),
-					organizationId: IsNull()
-				}
-			});
+			const sharedRows = { tenantId: IsNull(), organizationId: IsNull() };
+			[defaultItems, defaultItemsCount] = await repository.findAndCount({ where: sharedRows, ...loading });
+			exportedRows.push(sharedRows);
 		}
 
 		const count = itemsCount + defaultItemsCount;
@@ -231,7 +231,8 @@ export class ExportService {
 		}
 
 		if (count > 0) {
-			const rows = this.redactRows(repository, [...items, ...defaultItems]);
+			const links = await this.linksWithoutColumn(repository, exportedRows);
+			const rows = this.redactRows(repository, [...items, ...defaultItems], links);
 			await this.csvWriter(job, nameFile, rows);
 			return true;
 		}
@@ -255,9 +256,14 @@ export class ExportService {
 	 *
 	 * @param repository - The repository the rows were loaded from.
 	 * @param rows - Hydrated entities.
+	 * @param links - What {@link linksWithoutColumn} read for them.
 	 * @returns Plain objects safe to hand to `csv-writer`.
 	 */
-	private redactRows(repository: Repository<any>, rows: unknown[]): Record<string, unknown>[] {
+	private redactRows(
+		repository: Repository<any>,
+		rows: unknown[],
+		links: ReadonlyMap<unknown, Record<string, unknown>>
+	): Record<string, unknown>[] {
 		const entity = repository.metadata.target;
 		const columns = repository.metadata.columns.map((column: ColumnMetadata) => column.propertyName);
 
@@ -269,7 +275,66 @@ export class ExportService {
 			);
 		}
 
-		return rows.map((row) => redactForExport(entity as ExportEntityClass, row as object, columns));
+		return rows.map((row) => {
+			const redacted = redactForExport(entity as ExportEntityClass, row as object, columns);
+			return toArchiveCells(repository.metadata.columns, { ...redacted, ...links.get(row['id']) });
+		});
+	}
+
+	/** The relations of a table whose foreign key is no property of the entity. */
+	private unnamedLinks(repository: Repository<any>): RelationMetadata[] {
+		const { relations = [] } = repository.metadata;
+		return relations.filter(({ joinColumns, propertyName }) =>
+			joinColumns.some((column) => column.propertyName === propertyName)
+		);
+	}
+
+	/**
+	 * Keeps the records behind such links from being loaded with the rows: the archive only needs their ids, which
+	 * {@link linksWithoutColumn} reads. A product variant and its price name each other, and loading them never ended
+	 * under MikroORM. Every other relation the entity always loads is loaded as before.
+	 *
+	 * @param repository - The repository of the exported table.
+	 */
+	private withoutLinkedRecords(repository: Repository<any>): FindManyOptions {
+		const unnamed = this.unnamedLinks(repository);
+		if (!unnamed.some(({ isEager }) => isEager)) {
+			return {};
+		}
+		const others = repository.metadata.eagerRelations.filter((relation) => !unnamed.includes(relation));
+		return {
+			loadEagerRelations: false,
+			relations: Object.fromEntries(others.map(({ propertyName }) => [propertyName, true]))
+		};
+	}
+
+	/**
+	 * Reads the links whose foreign key is no property of the entity (`equipment.image`). Nothing loads them with the
+	 * row, so the archive lost them. They are read apart from the rows, because the entities take no bare id there under
+	 * MikroORM.
+	 *
+	 * @param repository - The repository of the exported table.
+	 * @param where - The conditions of the exported rows, any of which is enough; none for every row.
+	 * @returns The linked ids of each row, by the row's id.
+	 */
+	private async linksWithoutColumn(
+		repository: Repository<any>,
+		where: FindOptionsWhere<any>[]
+	): Promise<Map<unknown, Record<string, unknown>>> {
+		const names = this.unnamedLinks(repository).map(({ propertyName }) => propertyName);
+		if (names.length === 0) {
+			return new Map();
+		}
+
+		const query = repository.createQueryBuilder('record').select('record.id', 'id');
+		for (const name of names) {
+			query.addSelect(`record.${name}`, name);
+		}
+		if (where.length > 0) {
+			query.where(where);
+		}
+		const records = await query.getRawMany();
+		return new Map(records.map(({ id, ...links }) => [id, links]));
 	}
 
 	/**

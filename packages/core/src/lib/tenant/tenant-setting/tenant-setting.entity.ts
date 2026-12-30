@@ -81,6 +81,7 @@ export class TenantSetting extends TenantBaseEntity implements ITenant {
 	 * whose value is `value` — the reader prefers this column and otherwise parses `value` according to
 	 * `valueType`, so a client that knows only the scalar form observes exactly what it did before.
 	 */
+	@ExportRedacted<TenantSetting>({ when: (it) => isSecretTenantSettingName(it.name), opaque: true })
 	@ApiPropertyOptional({ type: () => Object })
 	@IsOptional()
 	@JsonColumn<unknown>({ nullable: true })

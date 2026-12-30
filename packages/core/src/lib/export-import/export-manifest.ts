@@ -33,6 +33,8 @@ export interface IExportManifest {
 	readonly version: number;
 	/** Whether every cell went through `toSpreadsheetSafeCsvRow` and must be un-escaped on import. */
 	readonly spreadsheetSafeCells: boolean;
+	/** Whether structured and binary values went through `toArchiveCells`. Absent in an older archive. */
+	readonly structuredCells?: boolean;
 	/** When the archive was written, for operators reading the ZIP by hand. */
 	readonly exportedAt: string;
 }
@@ -48,6 +50,7 @@ export function buildExportManifest(): IExportManifest {
 		format: EXPORT_MANIFEST_FORMAT,
 		version: EXPORT_MANIFEST_VERSION,
 		spreadsheetSafeCells: true,
+		structuredCells: true,
 		exportedAt: new Date().toISOString()
 	};
 }
@@ -102,11 +105,26 @@ export async function readExportManifest(extractPath: string): Promise<IExportMa
  */
 export async function usesSpreadsheetSafeCells(extractPath: string): Promise<boolean> {
 	const manifest = await readExportManifest(extractPath);
+	return isKnownManifest(manifest) && manifest.spreadsheetSafeCells === true;
+}
+
+/**
+ * Whether the archive in `extractPath` marks its structured and binary values, i.e. whether `fromArchiveCell` may be
+ * applied to its cells. In any other archive such a cell is text that only looks like one.
+ *
+ * @param extractPath - Directory the uploaded archive was extracted into.
+ */
+export async function usesStructuredCells(extractPath: string): Promise<boolean> {
+	const manifest = await readExportManifest(extractPath);
+	return isKnownManifest(manifest) && manifest.structuredCells === true;
+}
+
+/** Whether a manifest is one of ours, in a version this server reads. */
+function isKnownManifest(manifest: IExportManifest | null): manifest is IExportManifest {
 	return (
 		!!manifest &&
 		manifest.format === EXPORT_MANIFEST_FORMAT &&
 		typeof manifest.version === 'number' &&
-		manifest.version <= EXPORT_MANIFEST_VERSION &&
-		manifest.spreadsheetSafeCells === true
+		manifest.version <= EXPORT_MANIFEST_VERSION
 	);
 }
