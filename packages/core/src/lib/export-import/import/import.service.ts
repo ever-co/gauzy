@@ -225,17 +225,25 @@ export class ImportService {
 	 * @param filePath - Storage key of the uploaded archive.
 	 * @param cleanup - Whether to wipe the tenant's existing rows first (`ImportTypeEnum.CLEAN`).
 	 */
-	public async unzipAndParse(extractPath: string, filePath: string, cleanup: boolean = false) {
+	public async unzipAndParse(extractPath: string, filePath: string, cleanup: boolean = false): Promise<number> {
 		// The S3-family providers return the SDK's body stream, not a Buffer: read the archive's bytes (bounded by the
 		// upload limit). A missing or unreadable archive fails here with the storage key, not as "not a ZIP archive".
 		const file = await readStorageFileAsBuffer(new FileStorage().getProvider(), filePath, {
 			maxBytes: IMPORT_ARCHIVE_LIMITS.maxArchiveBytes
 		});
 		await extractImportArchive(file, extractPath);
-		await this.parse(extractPath, cleanup);
+		return await this.parse(extractPath, cleanup);
 	}
 
-	async parse(extractPath: string, cleanup: boolean = false) {
+	/**
+	 * Imports the tables of an extracted archive.
+	 *
+	 * @param extractPath - The folder of the extracted archive.
+	 * @param cleanup - Whether to wipe the tenant's existing rows first.
+	 * @returns How many rows of plugin tables the database refused. They are left out, and the rest is imported.
+	 */
+	async parse(extractPath: string, cleanup: boolean = false): Promise<number> {
+		let refusedRows = 0;
 		/**
 		 * Can only run in a particular order
 		 */
@@ -303,8 +311,20 @@ export class ImportService {
 						results = results.filter(isNotEmpty);
 						try {
 							for await (const data of results) {
-								if (isNotEmpty(data) && (await this.mayImportRow(item, data))) {
+								if (!isNotEmpty(data) || !(await this.mayImportRow(item, data))) {
+									continue;
+								}
+								const sourceId = data['id'];
+								try {
 									await this.migrateImportEntityRecord(item, data, links);
+								} catch (error) {
+									// The rows of the platform's own tables carry the others, so the first refusal stops
+									// the import. So it does after a clean-up: what is still there must not be wiped.
+									if (!item.isPluginTable || cleanup) {
+										throw error;
+									}
+									refusedRows++;
+									this.logger.error(`Left out ${masterTable} ${sourceId}: the database refused the row.`);
 								}
 							}
 							console.log(chalk.green(`Success to inserts data for table: ${masterTable}`));
@@ -339,6 +359,8 @@ export class ImportService {
 		for (const item of junctionOwners) {
 			await this.parseRelationalTables(extractPath, item, cleanup, decodeCells);
 		}
+
+		return refusedRows;
 	}
 
 	/**

@@ -152,6 +152,7 @@ describe('ImportService: an archive the export wrote', () => {
 	let folder: string;
 	/** The import records: tenant and source id to the table and the row it was imported as. */
 	let imported: Map<string, { entityType: string; destinationId: string }>;
+	let isPluginTable: boolean;
 
 	beforeEach(async () => {
 		dataSource = new DataSource({
@@ -164,6 +165,7 @@ describe('ImportService: an archive the export wrote', () => {
 		await dataSource.initialize();
 		folder = await mkdtemp(join(tmpdir(), 'round-trip-'));
 		imported = new Map();
+		isPluginTable = true;
 		jest.spyOn(console, 'log').mockImplementation();
 	});
 
@@ -179,7 +181,8 @@ describe('ImportService: an archive the export wrote', () => {
 			uniqueConstraints: [],
 			foreignKeys: [],
 			relations: [],
-			excludeGlobalDefaults: true
+			excludeGlobalDefaults: true,
+			isPluginTable
 		}));
 
 	const roleItem = () => ({ ...items()[0], repository: dataSource.getRepository(RoleFixture) });
@@ -192,7 +195,7 @@ describe('ImportService: an archive the export wrote', () => {
 		}
 	}
 
-	async function importIntoNextTenant(): Promise<void> {
+	async function importIntoNextTenant(): Promise<number> {
 		mockTenant = NEXT_TENANT;
 		const commandBus: any = {
 			execute: async (command: any) => {
@@ -214,7 +217,7 @@ describe('ImportService: an archive the export wrote', () => {
 			baseEntityRelationFields: [],
 			buildRepositoriesRelationsGraph: async () => [...items(), roleItem()]
 		} as any);
-		await service.parse(folder);
+		return await service.parse(folder);
 	}
 
 	const messagesOf = async (tenantId: string) =>
@@ -244,7 +247,7 @@ describe('ImportService: an archive the export wrote', () => {
 		await dataSource.getRepository(RecipientFixture).insert({ tenantId: TENANT, messageId: SECOND });
 
 		await exportTenant();
-		await importIntoNextTenant();
+		expect(await importIntoNextTenant()).toBe(0);
 
 		const [answer, question] = await messagesOf(NEXT_TENANT);
 		const [picture] = await dataSource.getRepository(PictureFixture).findBy({ tenantId: NEXT_TENANT });
@@ -315,8 +318,29 @@ describe('ImportService: an archive the export wrote', () => {
 
 		await exportTenant();
 
-		await importIntoNextTenant();
+		expect(await importIntoNextTenant()).toBe(0);
 		expect(await dataSource.getRepository(WebhookFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
 		expect(await dataSource.getRepository(WebhookCallFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
+	});
+
+	describe('when the database refuses a row', () => {
+		beforeEach(async () => {
+			await message(FIRST, 'a message');
+			// The importing tenant's file names a message nobody holds, and the column takes each message once.
+			await dataSource.getRepository(RecipientFixture).insert({ tenantId: TENANT, messageId: ELSEWHERE });
+			await exportTenant();
+		});
+
+		it('imports the rest and counts the row of a plugin', async () => {
+			expect(await importIntoNextTenant()).toBe(1);
+			expect(await messagesOf(NEXT_TENANT)).toHaveLength(1);
+		});
+
+		it("stops at a row of the platform's own tables", async () => {
+			isPluginTable = false;
+
+			await expect(importIntoNextTenant()).rejects.toThrow();
+			expect(await messagesOf(NEXT_TENANT)).toHaveLength(0);
+		});
 	});
 });

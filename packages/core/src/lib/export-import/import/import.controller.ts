@@ -81,13 +81,19 @@ export class ImportController {
 
 		try {
 			extractPath = await this._importService.createExtractDirectory();
-			await this._importService.unzipAndParse(extractPath, key, importType === ImportTypeEnum.CLEAN);
+			const refusedRows = await this._importService.unzipAndParse(
+				extractPath,
+				key,
+				importType === ImportTypeEnum.CLEAN
+			);
 			await this._importService.addCurrentUserToImportedOrganizations(extractPath);
 
+			// The rest of the archive is in, but whoever imports it has to know that it is not all of it.
+			const isComplete = !refusedRows;
 			return await this._commandBus.execute(
 				new ImportHistoryCreateCommand({
 					...history,
-					status: ImportStatusEnum.SUCCESS
+					status: isComplete ? ImportStatusEnum.SUCCESS : ImportStatusEnum.FAILED
 				})
 			);
 		} catch (error) {

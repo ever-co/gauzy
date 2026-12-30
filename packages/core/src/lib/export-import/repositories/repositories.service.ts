@@ -483,6 +483,9 @@ export interface IRepositoryModel<T = any> {
 	 * export must not add it to another tenant's archive.
 	 */
 	excludeGlobalDefaults?: boolean;
+
+	/** The table belongs to a plugin: no row of the platform's own tables depends on it. */
+	isPluginTable?: boolean;
 }
 
 @Injectable()
@@ -1320,7 +1323,14 @@ export class RepositoriesService implements OnModuleInit {
 	async buildRepositoriesRelationsGraph() {
 		const result: IRepositoryModel[] = [];
 		for await (const item of this.repositories) {
-			const { repository, isStatic, substitute, excludeGlobalDefaults, plainReferences = [] } = item;
+			const {
+				repository,
+				isStatic,
+				substitute,
+				excludeGlobalDefaults,
+				isPluginTable,
+				plainReferences = []
+			} = item;
 
 			// A core entity marked with `SkipExport` stays out exactly like a plugin one: registering its repository
 			// above must not be enough to put its rows in an archive, or to let an import write them.
@@ -1337,7 +1347,8 @@ export class RepositoriesService implements OnModuleInit {
 				isCheckRelation: foreignKeys.length > 0,
 				isStatic,
 				substitute,
-				excludeGlobalDefaults
+				excludeGlobalDefaults,
+				isPluginTable
 			});
 		}
 
@@ -1400,7 +1411,7 @@ export class RepositoriesService implements OnModuleInit {
 
 			const repositoryRelationsGraph = await this.getRepositoryRelationsGraph(repository);
 
-			this.dynamicEntitiesClassMap.push(repositoryRelationsGraph);
+			this.dynamicEntitiesClassMap.push({ ...repositoryRelationsGraph, isPluginTable: true });
 		}
 	}
 
