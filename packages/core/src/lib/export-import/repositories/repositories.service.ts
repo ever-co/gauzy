@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { camelCase } from 'typeorm/util/StringUtils';
 import { ConfigService } from '@gauzy/config';
@@ -466,6 +467,8 @@ export interface IRepositoryModel<T = any> {
 	uniqueIdentifiers?: { column: string }[];
 	/** Property names of every column of each unique constraint, one entry per constraint. */
 	uniqueConstraints?: string[][];
+	/** The same for each unique index. They find the row of the tenant that an archive row stands for, once. */
+	uniqueIndexes?: string[][];
 
 	// additional condition
 	isStatic?: boolean;
@@ -1249,19 +1252,22 @@ export class RepositoriesService implements OnModuleInit {
 		// A unique index is as strict as a constraint, unless its condition covers only a part of the rows. Without a
 		// tenant in the table, the row it finds could be anybody's.
 		const isTenantScoped = !!entityMetadata.findColumnWithPropertyName('tenantId');
-		const uniqueIndexes = entityMetadata.indices.filter(
+		const wholeIndexes = entityMetadata.indices.filter(
 			(index) => isTenantScoped && index.isUnique && !index.where
 		);
-		const uniqueConstraints = [...entityMetadata.uniques, ...uniqueIndexes]
-			.map((unique) => unique.columns.map((col) => col.propertyName))
-			.filter(
-				(columns) =>
-					columns.length > 0 &&
-					columns.every(
-						(propertyName) =>
-							!entityMetadata.relations.some((relation) => relation.propertyName === propertyName)
-					)
-			);
+		const keysOf = (uniques: { columns: ColumnMetadata[] }[]): string[][] =>
+			uniques
+				.map((unique) => unique.columns.map((col) => col.propertyName))
+				.filter(
+					(columns) =>
+						columns.length > 0 &&
+						columns.every(
+							(propertyName) =>
+								!entityMetadata.relations.some((relation) => relation.propertyName === propertyName)
+						)
+				);
+		const uniqueConstraints = keysOf(entityMetadata.uniques);
+		const uniqueIndexes = keysOf(wholeIndexes);
 
 		// Get foreign keys and relations
 		const foreignKeys =
@@ -1308,6 +1314,7 @@ export class RepositoriesService implements OnModuleInit {
 			isCheckRelation: foreignKeys.length > 0,
 			uniqueIdentifiers,
 			uniqueConstraints,
+			uniqueIndexes,
 			foreignKeys,
 			relations,
 			isTenantBased

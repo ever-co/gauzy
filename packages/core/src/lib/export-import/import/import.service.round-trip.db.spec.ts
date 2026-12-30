@@ -29,7 +29,17 @@ jest.mock('../import-record', () => ({
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AfterLoad, Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+	AfterLoad,
+	Column,
+	CreateDateColumn,
+	DataSource,
+	Entity,
+	Index,
+	JoinColumn,
+	ManyToOne,
+	PrimaryGeneratedColumn
+} from 'typeorm';
 import { EXPORT_MANIFEST_FILE, writeExportManifest } from '../export-manifest';
 import { ExportRedacted } from '../export-redact.decorator';
 import { ExportService } from '../export/export.service';
@@ -152,6 +162,25 @@ class WebhookCallFixture {
 	webhookId: string;
 }
 
+@Entity('project')
+@Index(['tenantId', 'name'], { unique: true })
+class ProjectFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column()
+	name: string;
+
+	@Column()
+	budget: number;
+
+	@CreateDateColumn()
+	createdAt: Date;
+}
+
 const ENTITIES = [RecipientFixture, MessageFixture, PictureFixture, WebhookFixture, WebhookCallFixture, MemberFixture];
 
 /** What one tenant exports, another one imports: the rows go through the real files and the real writes. */
@@ -166,7 +195,7 @@ describe('ImportService: an archive the export wrote', () => {
 		dataSource = new DataSource({
 			type: 'better-sqlite3',
 			database: ':memory:',
-			entities: [...ENTITIES, RoleFixture],
+			entities: [...ENTITIES, RoleFixture, ProjectFixture],
 			synchronize: true,
 			logging: false
 		});
@@ -297,6 +326,45 @@ describe('ImportService: an archive the export wrote', () => {
 			.find({ where: { tenantId: NEXT_TENANT }, relations: { role: true } });
 		expect(await dataSource.getRepository(RoleFixture).countBy({ tenantId: NEXT_TENANT })).toBe(1);
 		expect(members).toEqual([expect.objectContaining({ role: null })]);
+	});
+
+	describe('a row with a unique index', () => {
+		const projectItem = () => ({
+			...items()[0],
+			repository: dataSource.getRepository(ProjectFixture),
+			uniqueIndexes: [['name']]
+		});
+
+		const projects = async () =>
+			(await dataSource.getRepository(ProjectFixture).findBy({ tenantId: NEXT_TENANT })).map(
+				({ name, budget }) => ({ name, budget })
+			);
+
+		const importProject = async (budget: number): Promise<void> => {
+			await writeFile(
+				join(folder, 'project.csv'),
+				`id,tenantId,name,budget\n${FIRST},${TENANT},Website,${budget}`
+			);
+			await importIntoNextTenant([projectItem()]);
+		};
+
+		it('is brought up to date by the next import', async () => {
+			await importProject(100);
+			await importProject(250);
+
+			expect(await projects()).toEqual([{ name: 'Website', budget: 250 }]);
+		});
+
+		it('stands for the row the tenant already has under that key', async () => {
+			await dataSource
+				.getRepository(ProjectFixture)
+				.insert({ tenantId: NEXT_TENANT, name: 'Website', budget: 5 });
+
+			await importProject(100);
+
+			expect(await projects()).toEqual([{ name: 'Website', budget: 5 }]);
+			expect(imported.has(FIRST)).toBe(true);
+		});
 	});
 
 	it('keeps an id the archive does not hold', async () => {

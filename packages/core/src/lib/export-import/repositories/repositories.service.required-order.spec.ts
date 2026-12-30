@@ -95,14 +95,14 @@ describe('RepositoriesService: what an import needs to know of a table', () => {
 	});
 
 	it('finds an existing row by a unique index, unless the index covers a part of the rows only', async () => {
-		const { uniqueConstraints } = await graphOf(OptionGroupFixture);
+		const { uniqueIndexes } = await graphOf(OptionGroupFixture);
 
-		expect(uniqueConstraints).toEqual([['name', 'productId']]);
+		expect(uniqueIndexes).toEqual([['name', 'productId']]);
 	});
 
 	it("does not look for a row by the index of a table without a tenant, where it could be anybody's", async () => {
-		const { uniqueConstraints } = await graphOf(NoteFixture);
+		const { uniqueIndexes } = await graphOf(NoteFixture);
 
-		expect(uniqueConstraints).toEqual([]);
+		expect(uniqueIndexes).toEqual([]);
 	});
 });

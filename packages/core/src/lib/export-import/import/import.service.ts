@@ -559,12 +559,13 @@ export class ImportService {
 				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
 				const isShared = this.isSharedTable(item);
+				const uniqueKeys = await this.uniqueKeysOf(item, source.id);
 				const destination = isShared
 					? await this.findSharedRow(item, mapped, source.id)
 					: await this.commandBus.execute(
 							new ImportEntityFieldMapOrCreateCommand(
 								repository,
-								this.uniqueKeyConditions(item, mapped),
+								this.uniqueKeyConditions(item, mapped, uniqueKeys),
 								mapped,
 								source.id
 							)
@@ -1122,18 +1123,42 @@ export class ImportService {
 	}
 
 	/**
+	 * The unique keys that find the tenant's row an archive row stands for. A row that was imported before is known by its
+	 * import record and brought up to date, so its unique indexes are not asked.
+	 *
+	 * @param item - The table being imported.
+	 * @param sourceId - The id the archive gives the row.
+	 */
+	private async uniqueKeysOf(item: IRepositoryModel, sourceId: string): Promise<string[][]> {
+		const { repository, uniqueConstraints = [], uniqueIndexes = [] } = item;
+		if (uniqueIndexes.length === 0) {
+			return uniqueConstraints;
+		}
+		const importedId = await this.importedDestinationId(repository.metadata.tableName, sourceId);
+		if (importedId) {
+			return uniqueConstraints;
+		}
+		return [...uniqueConstraints, ...uniqueIndexes];
+	}
+
+	/**
 	 * One condition per unique constraint of the table, each matching every column of the constraint
 	 * within the importing tenant. A constraint with an empty column is skipped: a null never collides,
 	 * and an undefined key would be dropped from the query and match any row.
 	 *
 	 * @param item - The table being imported.
 	 * @param row - The row after {@link mapFields}.
+	 * @param uniqueKeys - The columns of each unique key to match.
 	 */
-	private uniqueKeyConditions(item: IRepositoryModel, row: Record<string, unknown>): Record<string, unknown>[] {
-		const { repository, uniqueConstraints = [] } = item;
+	private uniqueKeyConditions(
+		item: IRepositoryModel,
+		row: Record<string, unknown>,
+		uniqueKeys: string[][] = item.uniqueConstraints ?? []
+	): Record<string, unknown>[] {
+		const { repository } = item;
 		const isTenantScoped = !!repository.metadata.findColumnWithPropertyName('tenantId');
 		const where: Record<string, unknown>[] = [];
-		for (const columns of [...uniqueConstraints, ...(UNIQUE_INDEX_KEYS[repository.metadata.tableName] ?? [])]) {
+		for (const columns of [...uniqueKeys, ...(UNIQUE_INDEX_KEYS[repository.metadata.tableName] ?? [])]) {
 			if (columns.some((column) => row[column] === null || row[column] === undefined)) {
 				continue;
 			}
