@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { CommandBus } from '@nestjs/cqrs';
 import { isNotEmpty } from '@gauzy/utils';
+import { ObjectLiteral, Repository } from 'typeorm';
 import { RequestContext } from './../../../../core/context';
 import { ImportRecordFindOrFailCommand } from './../../../import-record';
 import { ExportEntityClass, omitExportRedactionPlaceholders } from '../../../export-redact.decorator';
@@ -11,6 +12,22 @@ import { isEmailAddressChange, UNCONFIRMED_EMAIL_STATE } from '../../../../user/
 
 /** Table of the `User` entity (`@MultiORMEntity('user')`). */
 const USER_TABLE = 'user';
+
+/**
+ * States a link that has no column of its own (`product_variant.price`) as the record it names. Under MikroORM the
+ * entity ties both records together while it is created, which a bare id does not allow.
+ */
+const withLinkedRecords = (repository: Repository<ObjectLiteral>, row: Record<string, unknown>) => {
+	const linked = { ...row };
+	for (const { propertyName, relationMetadata, referencedColumn } of repository.metadata.columns ?? []) {
+		const value = linked[propertyName];
+		const isUnnamedLink = relationMetadata?.propertyName === propertyName && !!referencedColumn;
+		if (isUnnamedLink && typeof value === 'string') {
+			linked[propertyName] = { [referencedColumn.propertyName]: value };
+		}
+	}
+	return linked;
+};
 
 @CommandHandler(ImportEntityFieldMapOrCreateCommand)
 export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<ImportEntityFieldMapOrCreateCommand> {
@@ -54,7 +71,7 @@ export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<Impo
 					}
 					return await repository.save({
 						id: destinationId,
-						...row
+						...withLinkedRecords(repository, row)
 					});
 				}
 				throw new NotFoundException(`The import record was not found`);
@@ -106,7 +123,8 @@ export class ImportEntityFieldMapOrCreateHandler implements ICommandHandler<Impo
 		try {
 			// A blank id cell is mapped to `null`, which would be inserted as the primary key instead of a new one.
 			const { id, ...rest } = (entity ?? {}) as Record<string, unknown>;
-			const obj = repository.create(isNotEmpty(id) ? entity : rest);
+			const row = isNotEmpty(id) ? entity : rest;
+			const obj = repository.create(withLinkedRecords(repository, row));
 			// https://github.com/Microsoft/TypeScript/issues/21592
 			return await repository.save(obj as any);
 		} catch (err) {

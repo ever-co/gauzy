@@ -109,6 +109,41 @@ describe('ImportEntityFieldMapOrCreateHandler', () => {
 		}
 	);
 
+	it('names the record behind a link without a column of its own, for a new row and for a known one', async () => {
+		const PRICE_ID = 'e0000000-0000-4000-8000-00000000000e';
+		const repository = {
+			...buildRepository(),
+			metadata: {
+				target: Account,
+				tableName: 'account',
+				columns: [
+					{ propertyName: 'name' },
+					{
+						propertyName: 'price',
+						relationMetadata: { propertyName: 'price' },
+						referencedColumn: { propertyName: 'id' }
+					},
+					{
+						propertyName: 'typeId',
+						relationMetadata: { propertyName: 'type' },
+						referencedColumn: { propertyName: 'id' }
+					}
+				]
+			}
+		};
+		const answers = [{ success: false }, { success: true, record: { destinationId: DESTINATION_ID } }];
+		const commandBus = { execute: jest.fn(async () => answers.shift()) };
+		const handler = new ImportEntityFieldMapOrCreateHandler(commandBus as any);
+		const row = { name: 'Variant', price: PRICE_ID, typeId: PRICE_ID };
+
+		await handler.execute(new ImportEntityFieldMapOrCreateCommand(repository as any, [], { ...row }, 'src-1'));
+		await handler.execute(new ImportEntityFieldMapOrCreateCommand(repository as any, [], { ...row }, 'src-1'));
+
+		const written = { ...row, price: { id: PRICE_ID } };
+		expect(repository.create).toHaveBeenCalledWith(written);
+		expect(repository.save).toHaveBeenLastCalledWith({ id: DESTINATION_ID, ...written });
+	});
+
 	it('drops a blank id, which mapping turns into null, so the new row gets a generated one', async () => {
 		const repository = buildRepository();
 		const handler = new ImportEntityFieldMapOrCreateHandler({ execute: jest.fn() } as any);
