@@ -596,13 +596,13 @@ describe('ImportService: an archive the export wrote', () => {
 			expect((await rowsOf(DocumentFixture)).map(({ rootId }) => rootId)).toEqual([first, first]);
 		});
 
-		it('are left out when they need each other', async () => {
+		it('are left out and counted when they need each other', async () => {
 			await writeFile(
 				join(folder, 'document.csv'),
 				`id,tenantId,rootId\n${SECOND},${TENANT},${FIRST}\n${FIRST},${TENANT},${SECOND}`
 			);
 
-			expect(await importIntoNextTenant([itemOf(DocumentFixture)])).toBe(0);
+			expect(await importIntoNextTenant([itemOf(DocumentFixture)])).toBe(2);
 			expect(await rowsOf(DocumentFixture)).toEqual([]);
 		});
 	});

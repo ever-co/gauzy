@@ -346,9 +346,9 @@ export class ImportService {
 				}
 			});
 
-			for (const { table, rowId } of await links.complete(masterTable, writeRow)) {
+			for (const { table, rowId, reason } of await links.complete(masterTable, writeRow)) {
 				refusedRows++;
-				this.logger.error(`Left out the link of ${table} ${rowId} to ${masterTable}: the database refused it.`);
+				this.logger.error(`Left out or incomplete: ${table} ${rowId}, ${reason}.`);
 			}
 
 			// The category tree's closure is derived from `parentId`, and the rows above were written

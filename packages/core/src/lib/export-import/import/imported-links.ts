@@ -36,10 +36,11 @@ interface IWaitingRow {
 	row: Record<string, unknown>;
 }
 
-/** A row whose link the database refused. */
-export interface IRefusedLink {
+/** A row of the archive that is missing, or that lacks a link. */
+export interface IIncompleteRow {
 	table: string;
-	rowId: ID;
+	rowId: unknown;
+	reason: string;
 }
 
 /** The id a row of the archive got in the importing tenant, or `undefined` while it is not imported. */
@@ -207,15 +208,14 @@ export class ImportedLinks {
 	 *
 	 * @param table - The table whose rows are imported now.
 	 * @param write - Writes a row that waited.
-	 * @returns The rows of plugins whose link the database refused.
+	 * @returns The rows that need each other, and those of plugins whose link the database refused.
 	 */
-	async complete(table: string, write: WriteRow): Promise<IRefusedLink[]> {
+	async complete(table: string, write: WriteRow): Promise<IIncompleteRow[]> {
 		this.importedTables.add(table);
-		await this.handOver(table, write);
+		const incomplete = await this.handOver(table, write);
 
 		const links = this.openLinks.get(table) ?? [];
 		this.openLinks.delete(table);
-		const refused: IRefusedLink[] = [];
 		for (const link of links) {
 			const { sourceId, repository, rowId } = link;
 			const awaitedTable = this.awaitedTables.get(sourceId);
@@ -226,19 +226,23 @@ export class ImportedLinks {
 			const importedId = await this.importedIdOf(sourceId);
 			const isRefused = !!importedId && !(await this.writeLink(link, importedId));
 			if (isRefused) {
-				refused.push({ table: repository.metadata.tableName, rowId });
+				const reason = `the database refused its link to ${table}`;
+				incomplete.push({ table: repository.metadata.tableName, rowId, reason });
 			}
 		}
-		return refused;
+		return incomplete;
 	}
 
-	/** Writes the rows that waited for a table, each one after those it needs of them. */
-	private async handOver(table: string, write: WriteRow): Promise<void> {
+	/**
+	 * Writes the rows that waited for a table, each one after those it needs of them. Answers which ones are left out,
+	 * because they need each other and none can come first.
+	 */
+	private async handOver(table: string, write: WriteRow): Promise<IIncompleteRow[]> {
 		let rows = this.waitingRows.get(table) ?? [];
 		this.waitingRows.delete(table);
 		while (rows.length > 0) {
-			let free: IWaitingRow[] = [];
-			let blocked: IWaitingRow[] = [];
+			const free: IWaitingRow[] = [];
+			const blocked: IWaitingRow[] = [];
 			for (const waiting of rows) {
 				const needed = this.requiredIds(waiting.item, waiting.row);
 				const isBlocked = needed.some((sourceId) => this.awaitedTables.get(sourceId) === table);
@@ -250,9 +254,12 @@ export class ImportedLinks {
 			}
 			const isCircle = free.length === 0;
 			if (isCircle) {
-				// None of the rows that need each other can come first: they are tried as they are, and left out.
-				free = blocked;
-				blocked = [];
+				blocked.forEach(({ row }) => this.awaitedTables.delete(row.id));
+				return blocked.map(({ item, row }) => ({
+					table: item.repository.metadata.tableName,
+					rowId: row.id,
+					reason: 'it needs a row that cannot be without it'
+				}));
 			}
 			free.forEach(({ row }) => this.awaitedTables.delete(row.id));
 			for (const { item, row } of free) {
@@ -260,6 +267,7 @@ export class ImportedLinks {
 			}
 			rows = blocked;
 		}
+		return [];
 	}
 
 	private open(link: IOpenLink, table: string): void {
