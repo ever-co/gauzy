@@ -160,7 +160,7 @@ export function findWithReadableText<F extends NotificationFind>(find: F, reader
 	if (namesText(order)) {
 		readable.order = orderWithoutText(order) as F['order'];
 	}
-	// The id says which row of `forWholeRows` holds the text of a selected one.
+	// The text of a selected row is taken from the whole one, see `withTextFrom`.
 	if (namesText(select)) {
 		readable.select = { ...select, id: true };
 	}
@@ -172,13 +172,10 @@ export function selectsText(find: NotificationFind | undefined): boolean {
 	return namesText(parseFindOptionsSelect(find?.select));
 }
 
-/** The same read for whole rows. A selection does not say whose text it answers: MikroORM never selects `receiverEmployeeId`. */
-export function forWholeRows<F extends NotificationFind>(find: F): F {
-	const { select: _select, relations: _relations, ...whole } = find;
-	return whole as F;
-}
-
-/** The selected rows, with the text of the whole ones, which hold only what the reader may read. */
+/**
+ * The selected rows, with the text of the whole ones, which hold only what the reader may read. A selection does not say
+ * whose text it answers: MikroORM never selects `receiverEmployeeId`.
+ */
 export function withTextFrom<T extends Partial<EmployeeNotification>>(
 	selected: T[],
 	whole: Partial<EmployeeNotification>[]

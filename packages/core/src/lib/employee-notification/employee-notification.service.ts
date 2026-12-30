@@ -24,6 +24,7 @@ import {
 	UpdateResult
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { chunk } from 'underscore';
 import {
 	assertEntityReferenceNotForeign,
 	assertPlainReferencesNotForeign
@@ -53,7 +54,6 @@ import { BoardInvitationDTO, boardInvitationsOf } from './board-invitation';
 import { BoardNotificationDTO, BoardNotificationType, boardNotificationsOf, isSameBoard } from './board-notification';
 import {
 	findWithReadableText,
-	forWholeRows,
 	isLimitedToReader,
 	selectsText,
 	whereWithReadableText,
@@ -139,20 +139,32 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		return findWithReadableText({ ...filter, where: scoped } as F, this.readerEmployeeId());
 	}
 
+	private withoutQuotesOfOthers(notifications: EmployeeNotification[]): EmployeeNotification[] {
+		const readerEmployeeId = this.readerEmployeeId();
+		return notifications.map((notification) => withoutQuoteOfOthers(notification, readerEmployeeId));
+	}
+
+	/** Whole rows by their ids, a part at a time: a database takes only so many parameters in one statement. */
+	private async readWhole(ids: ID[]): Promise<EmployeeNotification[]> {
+		const rows: EmployeeNotification[] = [];
+		for (const part of chunk(ids, 1000)) {
+			const { items } = await super.findAll({ where: { id: In(part) }, withDeleted: true });
+			rows.push(...items);
+		}
+		return rows;
+	}
+
 	/** The notifications that were read for `filter`, as the caller may read them. */
 	private async readableAnswers(
 		notifications: EmployeeNotification[],
-		filter: LegacyFindOneOptions<EmployeeNotification> | LegacyFindManyOptions<EmployeeNotification> | undefined,
-		readWhole: () => Promise<EmployeeNotification[]>
+		filter: LegacyFindOneOptions<EmployeeNotification> | LegacyFindManyOptions<EmployeeNotification> | undefined
 	): Promise<EmployeeNotification[]> {
-		const readerEmployeeId = this.readerEmployeeId();
-		const withoutQuotes = (rows: EmployeeNotification[]) =>
-			rows.map((row) => withoutQuoteOfOthers(row, readerEmployeeId));
 		if (!selectsText(filter)) {
-			return withoutQuotes(notifications);
+			return this.withoutQuotesOfOthers(notifications);
 		}
 
-		const answers = withTextFrom(notifications, withoutQuotes(await readWhole()));
+		const whole = await this.readWhole(notifications.map(({ id }) => id));
+		const answers = withTextFrom(notifications, this.withoutQuotesOfOthers(whole));
 		if (this.ormType === MultiORMEnum.MikroORM) {
 			return answers;
 		}
@@ -169,8 +181,7 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
 			return page;
 		}
-		const readWhole = async () => (await read(forWholeRows(find))).items;
-		return { ...page, items: await this.readableAnswers(page.items, filter, readWhole) };
+		return { ...page, items: await this.readableAnswers(page.items, filter) };
 	}
 
 	public async findAll(
@@ -202,8 +213,7 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
 			return notification;
 		}
-		const readWhole = async () => [await super.findOneByIdString(id, forWholeRows(find))];
-		const [answer] = await this.readableAnswers([notification], options, readWhole);
+		const [answer] = await this.readableAnswers([notification], options);
 		return answer;
 	}
 

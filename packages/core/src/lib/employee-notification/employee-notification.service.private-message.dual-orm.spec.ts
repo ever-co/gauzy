@@ -140,6 +140,7 @@ interface IAnswers {
 	relabelledWhileRemoved: boolean;
 	ownInListOfReceivers: string[] | 'refused';
 	otherRecords: Record<string, string[] | 'refused'>;
+	pageWhileOneArrives: string[];
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
 	storedAfterwards: Record<string, string>;
@@ -172,7 +173,15 @@ async function answersOf<A>(
 	return answers;
 }
 
-async function readAs(service: any, reader: IReader, stored: () => Promise<any[]>): Promise<IAnswers> {
+/** Runs a read, with a newer notice that arrives right after its first statement. */
+type WhileOneArrives = <A>(read: () => Promise<A>) => Promise<A>;
+
+async function readAs(
+	service: any,
+	reader: IReader,
+	stored: () => Promise<any[]>,
+	whileOneArrives: WhileOneArrives
+): Promise<IAnswers> {
 	// From the registry the service was read in, so that it knows the operator.
 	const { In, Not } = require('typeorm');
 	const own = Object.values(NOTICES).find((notice) => notice.receiver === reader.employeeId) ?? NOTICES.direct;
@@ -232,6 +241,9 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 			},
 			(where) => listed({ where })
 		),
+		pageWhileOneArrives: await whileOneArrives(() =>
+			service.findAll({ where: {}, select: { title: true }, order: { createdAt: 'DESC' }, take: 1 })
+		).then((page: any) => page.items.map((row: any) => row.title)),
 		relabelled: await relabel(),
 		removed: (await service.softRemove(NOTICES.direct.id)).title,
 		relabelledWhileRemoved: await isAllowed(relabel()),
@@ -266,6 +278,7 @@ async function readThroughBothOrms(): Promise<Record<string, Answers>> {
 			const { SoftDeleteHandler } = require('mikro-orm-soft-delete');
 			const { MIKRO_ORM_AUTO_JOIN_REFS_FOR_FILTERS } = require('@gauzy/config');
 			const { CrudService } = require('../core/crud/crud.service');
+			const { TenantAwareCrudService } = require('../core/crud/tenant-aware-crud.service');
 			const { RequestContext } = require('../core/context/request-context');
 			const { MikroOrmBaseEntityRepository } = require('../core/repository/mikro-orm-base-entity.repository');
 			const { MultiORMEnum } = require('../core/utils');
@@ -314,6 +327,34 @@ async function readThroughBothOrms(): Promise<Record<string, Answers>> {
 					}))
 				);
 				const stored = () => dataSource.query('SELECT "id", "title" FROM "employee_notification"');
+				const whileOneArrives: WhileOneArrives = async (read) => {
+					const notices = dataSource.getRepository(EmployeeNotification);
+					const arriving = {
+						id: idOf(20),
+						tenantId: TENANT,
+						organizationId: ORGANIZATION,
+						entity: BaseEntityEnum.Task,
+						entityId: idOf(70),
+						type: EmployeeNotificationTypeEnum.MESSAGE,
+						title: 'Task assigned: just now',
+						receiverEmployeeId: BEN,
+						createdAt: new Date(Date.UTC(2026, 5, 1))
+					};
+					const { findAll } = TenantAwareCrudService.prototype;
+					jest.spyOn(TenantAwareCrudService.prototype, 'findAll').mockImplementationOnce(async function (
+						this: any,
+						...find: any[]
+					) {
+						const page = await findAll.apply(this, find);
+						await notices.insert(arriving);
+						return page;
+					});
+					try {
+						return await read();
+					} finally {
+						await notices.delete(arriving.id);
+					}
+				};
 
 				for (const ormType of [MultiORMEnum.TypeORM, MultiORMEnum.MikroORM]) {
 					jest.spyOn(CrudService.prototype, 'ormType', 'get').mockReturnValue(ormType);
@@ -337,7 +378,7 @@ async function readThroughBothOrms(): Promise<Record<string, Answers>> {
 							{} as never,
 							{ publish: jest.fn() } as never
 						);
-						collected[name] = await readAs(service, reader, stored);
+						collected[name] = await readAs(service, reader, stored, whileOneArrives);
 					}
 					answers[ormType] = collected;
 				}
@@ -426,6 +467,8 @@ describe('EmployeeNotificationService shows the text of a private message to its
 				expect(of('admin').selections[form]).toEqual([{ ...own, title: 'Anna Reed sent you a message' }]);
 			}
 			expect(JSON.stringify(of('admin').selections)).not.toContain('see you at 9');
+			expect(of('admin').selections.message).toEqual([expect.objectContaining({ message: null })]);
+			expect(of('ben').selections.message).toEqual([expect.objectContaining({ message: 'Body of direct' })]);
 		});
 
 		it('still finds a notice by its title where the reader may read it', () => {
@@ -474,6 +517,12 @@ describe('EmployeeNotificationService shows the text of a private message to its
 					guessed: []
 				});
 			}
+		});
+
+		it('gives a page its titles while another notice arrives', () => {
+			const [newest] = [...NAMES].reverse();
+			expect(of('admin').pageWhileOneArrives).toEqual([NOTICES[newest].title]);
+			expect(of('adminWithoutEmployee').pageWhileOneArrives).toEqual(['Ben Cole sent you a message']);
 		});
 
 		it('finds an own notice by its title in a list of receivers', () => {
