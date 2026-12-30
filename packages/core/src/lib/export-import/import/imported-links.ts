@@ -1,7 +1,7 @@
 import * as csv from 'csv-parser';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { IsNull, ObjectLiteral, Repository } from 'typeorm';
+import { FindOptionsWhere, IsNull, ObjectLiteral, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { v4 as uuidv4 } from 'uuid';
 import { ID } from '@gauzy/contracts';
@@ -18,12 +18,14 @@ const BASE_COLUMNS: readonly string[] = Object.freeze([
 	'deletedByUserId'
 ]);
 
-/** A link of a written row to a row the archive holds further down. The column is empty until then. */
+/** A link of a written row to a row the archive holds further down. */
 interface IOpenLink {
 	repository: Repository<ObjectLiteral>;
 	rowId: ID;
 	column: ColumnMetadata;
 	sourceId: string;
+	/** Whether the row was imported before. It keeps the link it has until then, where a new row has none. */
+	wasImported: boolean;
 	/** Whether the import goes on when the database refuses the link, as it does for a row of a plugin. */
 	mayBeRefused: boolean;
 }
@@ -119,18 +121,20 @@ export class ImportedLinks {
 
 	/**
 	 * Maps the ids a row holds in plain columns. One that belongs to a row further down is left empty until
-	 * {@link complete}: the id of the archive can belong to a row of another tenant on this server. One the archive does
-	 * not hold stays as it is.
+	 * {@link complete}: the id of the archive can belong to a row of another tenant on this server. A row that was imported
+	 * before keeps the link it has instead. An id the archive does not hold stays as it is.
 	 *
 	 * @param item - The table being imported.
 	 * @param row - The mapped row, changed in place.
 	 * @param rowSourceId - The id the archive gives the row.
+	 * @param wasImported - Whether the row was imported before.
 	 * @returns Whether the row can be written: not when it needs a row of the archive that was left out.
 	 */
 	async mapPlainColumns(
 		item: IRepositoryModel,
 		row: Record<string, unknown>,
-		rowSourceId?: string
+		rowSourceId?: string,
+		wasImported = false
 	): Promise<boolean> {
 		for (const column of this.plainColumns(item)) {
 			const sourceId = row[column.propertyName];
@@ -141,6 +145,8 @@ export class ImportedLinks {
 			const isInArchive = this.tableOfRow.has(sourceId);
 			if (importedId) {
 				row[column.propertyName] = importedId;
+			} else if (isInArchive && column.isNullable && wasImported) {
+				delete row[column.propertyName];
 			} else if (isInArchive && column.isNullable) {
 				row[column.propertyName] = null;
 			} else if (sourceId === rowSourceId) {
@@ -160,6 +166,7 @@ export class ImportedLinks {
 	 * @param rowId - The id the row got.
 	 * @param source - The row as the archive states it.
 	 * @param row - The row as it was written.
+	 * @param wasImported - Whether the row was imported before.
 	 * @param exceptTables - The tables a link is never completed to.
 	 */
 	async remember(
@@ -167,6 +174,7 @@ export class ImportedLinks {
 		rowId: ID,
 		source: Record<string, unknown>,
 		row: Record<string, unknown>,
+		wasImported: boolean,
 		exceptTables: readonly string[] = []
 	): Promise<void> {
 		const { repository } = item;
@@ -188,7 +196,8 @@ export class ImportedLinks {
 				continue;
 			}
 			const mayBeRefused = !!item.isPluginTable && !this.isCleanup;
-			this.open({ repository, rowId, column, sourceId, mayBeRefused }, this.awaitedTables.get(sourceId) ?? table);
+			const link = { repository, rowId, column, sourceId, wasImported, mayBeRefused };
+			this.open(link, this.awaitedTables.get(sourceId) ?? table);
 		}
 	}
 
@@ -254,11 +263,16 @@ export class ImportedLinks {
 	}
 
 	/** Writes the id a link waited for. Answers whether the database took it. */
-	private async writeLink({ repository, rowId, column, mayBeRefused }: IOpenLink, importedId: ID): Promise<boolean> {
+	private async writeLink(link: IOpenLink, importedId: ID): Promise<boolean> {
+		const { repository, rowId, column, wasImported, mayBeRefused } = link;
 		const { propertyName } = column;
+		const where: FindOptionsWhere<ObjectLiteral> = { id: rowId };
+		if (!wasImported) {
+			// Only the gap this import left: the tenant can have had a row that stands for it, with a link of its own.
+			where[propertyName] = IsNull();
+		}
 		try {
-			// Only the gap this import left: a row the tenant already had keeps the link it has.
-			await repository.update({ id: rowId, [propertyName]: IsNull() }, { [propertyName]: importedId });
+			await repository.update(where, { [propertyName]: importedId });
 			return true;
 		} catch (error) {
 			if (!mayBeRefused) {

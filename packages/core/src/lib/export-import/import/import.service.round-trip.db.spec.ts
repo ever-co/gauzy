@@ -558,6 +558,32 @@ describe('ImportService: an archive the export wrote', () => {
 			expect(await rowsOf(CallNoteFixture)).toEqual([expect.objectContaining({ callId: null })]);
 		});
 
+		it('keep the link they have when the row they name now is left out, and take the new one otherwise', async () => {
+			const importNote = async (webhookId: string, callId: string, tokenHash: string): Promise<unknown> => {
+				await writeFile(
+					join(folder, 'webhook.csv'),
+					`id,tenantId,tokenHash\n${webhookId},${TENANT},${tokenHash}`
+				);
+				await writeFile(
+					join(folder, 'webhook_call.csv'),
+					`id,tenantId,webhookId\n${callId},${TENANT},${webhookId}`
+				);
+				await writeFile(join(folder, 'call_note.csv'), `id,tenantId,callId\n${ELSEWHERE},${TENANT},${callId}`);
+				await importIntoNextTenant([CallNoteFixture, WebhookCallFixture, WebhookFixture].map(itemOf));
+				const [note, ...more] = await rowsOf(CallNoteFixture);
+				expect(more).toEqual([]);
+				return note.callId;
+			};
+			const [NEXT_CALL, LAST_CALL] = ['c5', 'c6'].map((end) => FIRST.replace(/c1$/, end));
+
+			await importNote(FIRST, SECOND, 'a-digest');
+			const kept = await importNote(PICTURE, NEXT_CALL, '');
+			const moved = await importNote(PICTURE, LAST_CALL, 'another-digest');
+
+			expect(kept).toBe(imported.get(SECOND).destinationId);
+			expect(moved).toBe(imported.get(LAST_CALL).destinationId);
+		});
+
 		it('are linked within one table, also to themselves', async () => {
 			await writeFile(
 				join(folder, 'document.csv'),

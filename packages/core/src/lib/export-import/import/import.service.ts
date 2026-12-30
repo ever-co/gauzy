@@ -516,10 +516,11 @@ export class ImportService {
 				if (isWaiting) {
 					return resolve(true);
 				}
+				const wasImported = !!(await this.importedDestinationId(masterTable, source.id));
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity, holdsStructuredCells);
 				await this.mapNamedRelations(item, mapped);
-				const hasItsRows = (await links?.mapPlainColumns(item, mapped, source.id)) ?? true;
+				const hasItsRows = (await links?.mapPlainColumns(item, mapped, source.id, wasImported)) ?? true;
 				if (!hasItsRows) {
 					this.logger.warn(`Skipped ${masterTable} ${source.id}: the row it belongs to was not imported.`);
 					return resolve(true);
@@ -566,7 +567,7 @@ export class ImportService {
 				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
 				const isShared = this.isSharedTable(item);
-				const uniqueKeys = await this.uniqueKeysOf(item, source.id);
+				const uniqueKeys = this.uniqueKeysOf(item, wasImported);
 				const destination = isShared
 					? await this.findSharedRow(item, mapped, source.id)
 					: await this.commandBus.execute(
@@ -582,7 +583,7 @@ export class ImportService {
 				}
 				if (destination && !isShared) {
 					// A role is judged with the row that holds it, so it is never added to the row afterwards.
-					await links?.remember(item, destination.id, source, mapped, [ROLE_TABLE]);
+					await links?.remember(item, destination.id, source, mapped, wasImported, [ROLE_TABLE]);
 				}
 				resolve(true);
 			} catch (error) {
@@ -1134,15 +1135,11 @@ export class ImportService {
 	 * import record and brought up to date, so its unique indexes are not asked.
 	 *
 	 * @param item - The table being imported.
-	 * @param sourceId - The id the archive gives the row.
+	 * @param wasImported - Whether the row was imported before.
 	 */
-	private async uniqueKeysOf(item: IRepositoryModel, sourceId: string): Promise<string[][]> {
-		const { repository, uniqueConstraints = [], uniqueIndexes = [] } = item;
-		if (uniqueIndexes.length === 0) {
-			return uniqueConstraints;
-		}
-		const importedId = await this.importedDestinationId(repository.metadata.tableName, sourceId);
-		if (importedId) {
+	private uniqueKeysOf(item: IRepositoryModel, wasImported: boolean): string[][] {
+		const { uniqueConstraints = [], uniqueIndexes = [] } = item;
+		if (wasImported) {
 			return uniqueConstraints;
 		}
 		return [...uniqueConstraints, ...uniqueIndexes];
