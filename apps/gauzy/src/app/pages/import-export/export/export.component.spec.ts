@@ -1,9 +1,22 @@
+import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { NbCheckboxComponent, NbCheckboxModule } from '@nebular/theme';
+import { TranslateService } from '@ngx-translate/core';
+import { ExportAllService, Store } from '@gauzy/ui-core/core';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { ExportComponent } from './export.component';
 
 jest.mock('file-saver', () => ({ saveAs: jest.fn() }));
+
+@Pipe({ name: 'translate', standalone: false })
+class KeyPipe implements PipeTransform {
+	transform(key: string): string {
+		return key;
+	}
+}
 
 /**
  * #10184: the API registers `payroll_run` and `payroll_item` for export, but a selection sends the server only the
@@ -136,6 +149,37 @@ describe('ExportComponent: all entities', () => {
 
 		expect(component.checkedAll).toBe(false);
 		expect(component.selectedEntities).toEqual([]);
+	});
+
+	it('shows a line of a group ticked again once "All entities" is ticked', () => {
+		TestBed.configureTestingModule({
+			imports: [NbCheckboxModule],
+			declarations: [ExportComponent, KeyPipe],
+			providers: [
+				{ provide: ExportAllService, useValue: {} },
+				{ provide: Store, useValue: {} },
+				{ provide: TranslateService, useValue: { instant: (key: string) => key, onLangChange: of() } }
+			],
+			schemas: [NO_ERRORS_SCHEMA]
+		});
+		const fixture = TestBed.createComponent(ExportComponent);
+		fixture.detectChanges();
+		const boxes = fixture.debugElement.queryAll(By.directive(NbCheckboxComponent));
+		const boxOf = (label: string): NbCheckboxComponent =>
+			boxes.find((box) => box.nativeElement.textContent.trim() === label).componentInstance;
+		const allEntities = boxOf('MENU.IMPORT_EXPORT.ALL_ENTITIES');
+		const payrollItem = boxOf('MENU.IMPORT_EXPORT.PAYROLL_ITEM');
+		const tick = (box: NbCheckboxComponent, checked: boolean) => {
+			box.checked = checked;
+			box.checkedChange.emit(checked);
+			fixture.detectChanges();
+		};
+
+		tick(payrollItem, false);
+		expect(allEntities.checked).toBe(false);
+
+		tick(allEntities, true);
+		expect(payrollItem.checked).toBe(true);
 	});
 
 	it('says in every language that the whole archive holds private messages', () => {
