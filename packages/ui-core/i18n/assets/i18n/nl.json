@@ -898,6 +898,7 @@
 			"MERGE": "Gegevens samenvoegen",
 			"CLEAN_UP": "Ruim op voordat u importeert",
 			"EXPORT_MESSAGE": "Klik op \"EXPORTEREN\" om alle tabellen uit de database te downloaden.",
+			"EXPORT_PRIVATE_MESSAGES": "Dit bestand bevat ook de volledige privéberichten.",
 			"IMPORT_MESSAGE": "Klik op \"IMPORTEREN\" om alle tabellen in de database in te voegen. De naam van het te uploaden bestand moet \"archive.zip\" zijn. Kies ook tussen de opties \"Gegevens samenvoegen\" en \"Opschonen voor import\".",
 			"IMPORT_HISTORY_MESSAGE": "Je kunt hier je recent geïmporteerde bestanden volgen.",
 			"SELECT_FILE": "Selecteer bestand",

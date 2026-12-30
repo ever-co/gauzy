@@ -898,6 +898,7 @@
 			"MERGE": "Unire dati",
 			"CLEAN_UP": "Pulisci prima dell'importazione",
 			"EXPORT_MESSAGE": "Clicca su \"ESPORTA\" per scaricare tutte le tabelle dal database",
+			"EXPORT_PRIVATE_MESSAGES": "Questo file contiene anche i messaggi privati per intero.",
 			"IMPORT_MESSAGE": "Clicca su \"IMPORTA\" per inserire tutte le tabelle nel database. Il nome del file da caricare dovrebbe essere: \"archive.zip\". Scegli anche tra le opzioni \"Unisci dati\" e \"Pulisci prima dell'importazione\"",
 			"IMPORT_HISTORY_MESSAGE": "Puoi tracciare i tuoi file di recente importazione qui",
 			"SELECT_FILE": "Seleziona File",

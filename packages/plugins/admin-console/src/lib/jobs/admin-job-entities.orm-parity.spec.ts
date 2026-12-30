@@ -10,6 +10,7 @@ jest.mock('@gauzy/core', () => ({
 	...jest.requireActual('@gauzy/core/src/lib/core/entities/internal'),
 	...jest.requireActual('@gauzy/core/src/lib/core/decorators/entity'),
 	...jest.requireActual('@gauzy/core/src/lib/concurrency/versioned-column.decorator'),
+	...jest.requireActual('@gauzy/core/src/lib/export-import/skip-export.decorator'),
 	...jest.requireActual('@gauzy/core/src/lib/shared/pipes/column-numeric-transformer.pipe'),
 	...jest.requireActual('@gauzy/core/src/lib/core/repository/mikro-orm-base-entity.repository'),
 	...jest.requireActual('@gauzy/core/src/lib/database/migration-helpers')

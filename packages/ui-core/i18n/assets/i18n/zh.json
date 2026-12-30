@@ -957,6 +957,7 @@
 			"MERGE": "合并数据",
 			"CLEAN_UP": "导入前清理",
 			"EXPORT_MESSAGE": "点击“导出”按钮，下载数据库中的所有表格。",
+			"EXPORT_PRIVATE_MESSAGES": "此文件还包含完整的私人消息。",
 			"IMPORT_MESSAGE": "点击“导入”按钮将所有表格插入到数据库中。上传文件的名称应为：“archive.zip”。还可以在“合并数据”和“导入前清理”选项之间进行选择。",
 			"IMPORT_HISTORY_MESSAGE": "你可以在这里追踪你最近导入的文件",
 			"SELECT_FILE": "选择文件",
