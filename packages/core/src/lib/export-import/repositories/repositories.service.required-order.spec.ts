@@ -1,4 +1,4 @@
-import { Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, DataSource, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { IRepositoryModel, RepositoriesService } from './repositories.service';
 
 @Entity('order_test_product')
@@ -12,9 +12,14 @@ class ProductFixture {
 
 /** An option group cannot be written without its product, and names a sibling and a language only where it has one. */
 @Entity('order_test_option_group')
+@Index(['name', 'productId'], { unique: true })
+@Index(['name'], { unique: true, where: '"productId" IS NULL' })
 class OptionGroupFixture {
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
+
+	@Column({ nullable: true })
+	tenantId: string;
 
 	@Column()
 	name: string;
@@ -35,6 +40,7 @@ class OptionGroupFixture {
 }
 
 @Entity('order_test_note')
+@Index(['productId'], { unique: true })
 class NoteFixture {
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
@@ -86,5 +92,17 @@ describe('RepositoriesService: what an import needs to know of a table', () => {
 		expect(foreignKeys?.map(({ column, isRequired }) => ({ column, isRequired }))).toEqual([
 			{ column: 'productId', isRequired: true }
 		]);
+	});
+
+	it('finds an existing row by a unique index, unless the index covers a part of the rows only', async () => {
+		const { uniqueConstraints } = await graphOf(OptionGroupFixture);
+
+		expect(uniqueConstraints).toEqual([['name', 'productId']]);
+	});
+
+	it("does not look for a row by the index of a table without a tenant, where it could be anybody's", async () => {
+		const { uniqueConstraints } = await graphOf(NoteFixture);
+
+		expect(uniqueConstraints).toEqual([]);
 	});
 });

@@ -1243,7 +1243,13 @@ export class RepositoriesService implements OnModuleInit {
 
 		// A constraint on a relation property has no key of its own in an imported row, and matching on
 		// only part of a constraint would match rows it does not cover, so such a constraint is left out.
-		const uniqueConstraints = entityMetadata.uniques
+		// A unique index is as strict as a constraint, unless its condition covers only a part of the rows. Without a
+		// tenant in the table, the row it finds could be anybody's.
+		const isTenantScoped = !!entityMetadata.findColumnWithPropertyName('tenantId');
+		const uniqueIndexes = entityMetadata.indices.filter(
+			(index) => isTenantScoped && index.isUnique && !index.where
+		);
+		const uniqueConstraints = [...entityMetadata.uniques, ...uniqueIndexes]
 			.map((unique) => unique.columns.map((col) => col.propertyName))
 			.filter(
 				(columns) =>
