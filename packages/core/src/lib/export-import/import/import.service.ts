@@ -26,6 +26,7 @@ import {
 	hasSingleLocationOwner,
 	SINGLE_LOCATION_OWNER_MESSAGE
 } from '../../warehouse/single-location-owner.constraint';
+import { ExportEntityClass, getExportRedactedProperties } from '../export-redact.decorator';
 import { fromArchiveCell, isLostCell } from '../archive-cells';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
 import { usesSpreadsheetSafeCells } from '../export-manifest';
@@ -519,6 +520,10 @@ export class ImportService {
 				if (masterTable === WAREHOUSE_TABLE) {
 					this.holdLocationRules(mapped);
 				}
+				if (await this.lacksRequiredSecret(item, mapped, source.id)) {
+					this.logger.warn(`Skipped ${masterTable} ${source.id}: an export leaves out the secret it needs.`);
+					return resolve(true);
+				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
 				const isShared = this.isSharedTable(item);
 				const destination = isShared
@@ -544,6 +549,30 @@ export class ImportService {
 				reject(error);
 			}
 		});
+	}
+
+	/**
+	 * Whether a row cannot be written because the export left out a secret the table requires: the token of a chat
+	 * webhook, the hash of a license key. Neither works without it, and the database refuses the row, which stopped the
+	 * whole import. A row that was imported before keeps the secret it has.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The mapped row.
+	 * @param sourceId - The row's id in the archive.
+	 */
+	private async lacksRequiredSecret(
+		item: IRepositoryModel,
+		row: Record<string, unknown>,
+		sourceId: unknown
+	): Promise<boolean> {
+		const { metadata } = item.repository;
+		const secrets = [...getExportRedactedProperties(metadata.target as ExportEntityClass)];
+		const isMissing = secrets.some(([property, mark]) => {
+			const column = metadata.findColumnWithPropertyName(property);
+			const isRequired = !!column && !column.isNullable && column.default === undefined;
+			return !!mark.blank && isRequired && !isNotEmpty(row[property]);
+		});
+		return isMissing && !(await this.importedDestinationId(metadata.tableName, sourceId));
 	}
 
 	/**

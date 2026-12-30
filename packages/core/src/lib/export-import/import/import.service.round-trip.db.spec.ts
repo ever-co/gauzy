@@ -30,6 +30,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { ExportRedacted } from '../export-redact.decorator';
 import { ExportService } from '../export/export.service';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
@@ -93,6 +94,19 @@ class RecipientFixture {
 	messageId: string;
 }
 
+@Entity('webhook')
+class WebhookFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@ExportRedacted({ blank: true })
+	@Column()
+	tokenHash: string;
+}
+
 @Entity('role')
 class RoleFixture {
 	@PrimaryGeneratedColumn('uuid')
@@ -118,7 +132,19 @@ class MemberFixture {
 	role: RoleFixture;
 }
 
-const ENTITIES = [RecipientFixture, MessageFixture, PictureFixture, MemberFixture];
+@Entity('webhook_call')
+class WebhookCallFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column()
+	webhookId: string;
+}
+
+const ENTITIES = [RecipientFixture, MessageFixture, PictureFixture, WebhookFixture, WebhookCallFixture, MemberFixture];
 
 /** What one tenant exports, another one imports: the rows go through the real files and the real writes. */
 describe('ImportService: an archive the export wrote', () => {
@@ -281,5 +307,16 @@ describe('ImportService: an archive the export wrote', () => {
 
 		const [again] = await messagesOf(NEXT_TENANT);
 		expect(again.settings).toEqual({ apiKey: 'entered-again' });
+	});
+
+	it('leaves out a row that cannot exist without the secret the export left out, with the rows it holds', async () => {
+		await dataSource.getRepository(WebhookFixture).insert({ id: FIRST, tenantId: TENANT, tokenHash: 'a-digest' });
+		await dataSource.getRepository(WebhookCallFixture).insert({ tenantId: TENANT, webhookId: FIRST });
+
+		await exportTenant();
+
+		await importIntoNextTenant();
+		expect(await dataSource.getRepository(WebhookFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
+		expect(await dataSource.getRepository(WebhookCallFixture).countBy({ tenantId: NEXT_TENANT })).toBe(0);
 	});
 });
