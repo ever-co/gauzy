@@ -9560,6 +9560,7 @@
 		"DOWNLOAD_BROWSER_EXTENSION": "Baixar a extensão do navegador"
 	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Outros espaços de trabalho aos quais você pertence aparecem aqui assim que você confirmar seu endereço de e-mail.",
 		"EMAIL_SUGGESTION": "Você quis dizer {{ email }}?",
 		"CODE_CHARACTER": "Caractere {{ index }} de {{ total }}",
 		"OPEN_INBOX": "Abrir sua caixa de entrada",

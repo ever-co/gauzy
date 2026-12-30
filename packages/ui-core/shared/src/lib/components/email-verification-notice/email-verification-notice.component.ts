@@ -27,7 +27,9 @@ type ResendState = 'idle' | 'sending' | 'sent' | 'error';
  * of promising an email that is not coming.
  *
  * - `banner` (default): a dismissible strip for the main layout.
- * - `inline`: no dismiss button, for pages explaining why something is missing (Billing).
+ * - `inline`: no dismiss button, for pages explaining why something is missing (Billing, the workspace list).
+ *
+ * `awaitsOwner` shows it to an invited user too: the API calls their address verified, in the inviting workspace only.
  */
 @Component({
 	selector: 'ngx-email-verification-notice',
@@ -44,6 +46,8 @@ export class EmailVerificationNoticeComponent implements OnInit {
 	@Input() messageKey = 'EMAIL_VERIFICATION.NOTICE';
 	/** Translation key of the explanation shown when no valid verification email has been sent yet. */
 	@Input() notSentMessageKey = 'EMAIL_VERIFICATION.NOTICE_NOT_SENT';
+	/** Set by a caller who knows the owner's confirmation is outstanding: shown without asking the API. */
+	@Input() awaitsOwner = false;
 
 	readonly visible = signal(false);
 	readonly state = signal<ResendState>('idle');
@@ -90,6 +94,10 @@ export class EmailVerificationNoticeComponent implements OnInit {
 						this.currentEmail = user?.email ?? null;
 						this.linkSent.set(false);
 						this.resetResend();
+					}
+					if (user && this.awaitsOwner) {
+						this.email.set(user.email);
+						return of(true);
 					}
 					// Only ask the API when the loaded user says "unverified"; a verified user costs nothing.
 					if (!user?.unverified) {

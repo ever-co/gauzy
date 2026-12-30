@@ -9563,6 +9563,7 @@
 		"DOWNLOAD_BROWSER_EXTENSION": "下载浏览器扩展"
 	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "确认您的电子邮件地址后，您所属的其他工作区将显示在此处。",
 		"EMAIL_SUGGESTION": "您是指 {{ email }} 吗？",
 		"CODE_CHARACTER": "第 {{ index }} 个字符，共 {{ total }} 个",
 		"OPEN_INBOX": "打开收件箱",

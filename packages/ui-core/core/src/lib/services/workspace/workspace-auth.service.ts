@@ -176,8 +176,8 @@ export class WorkspaceAuthService {
 	private async updateWorkspaceStates(selectedTenantId: string): Promise<void> {
 		await firstValueFrom(
 			this._authService.getUserWorkspaces(false).pipe(
-				tap(({ workspaces }: IUserSigninWorkspaceResponse) => {
-					const mappedWorkspaces: IWorkSpace[] = workspaces.map((workspace) => ({
+				tap((response: IUserSigninWorkspaceResponse) => {
+					const mappedWorkspaces: IWorkSpace[] = response.workspaces.map((workspace) => ({
 						id: workspace.user.tenant.id,
 						name: workspace.user.tenant.name,
 						imgUrl: workspace.user.tenant.logo || '/assets/images/default.svg',
@@ -186,7 +186,7 @@ export class WorkspaceAuthService {
 					}));
 
 					// Update store with workspaces
-					this._store.setWorkspaces(mappedWorkspaces, selectedTenantId);
+					this._store.setWorkspaces(mappedWorkspaces, selectedTenantId, response);
 				}),
 				catchError(() => {
 					this._store.setWorkspacesLoading(false, 'Failed to load workspaces');

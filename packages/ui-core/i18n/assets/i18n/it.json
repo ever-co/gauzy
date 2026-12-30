@@ -8876,7 +8876,15 @@
 		"DOWNLOAD_MOBILE": "Scarica l'app mobile",
 		"DOWNLOAD_BROWSER_EXTENSION": "Scarica l'estensione del browser"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Invia email di verifica",
+		"SENDING": "Invio in corso…",
+		"SENT": "Un link di verifica è in arrivo a {{ email }}.",
+		"RESEND_FAILED": "Non è stato possibile inviare l'email in questo momento. Riprova tra qualche minuto.",
+		"TOO_MANY_REQUESTS": "Troppe richieste. Attendi un minuto e riprova."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Gli altri spazi di lavoro a cui appartieni compariranno qui dopo la conferma del tuo indirizzo email.",
 		"EMAIL_SUGGESTION": "Intendevi {{ email }}?",
 		"CODE_CHARACTER": "Carattere {{ index }} di {{ total }}",
 		"OPEN_INBOX": "Apri la tua casella di posta",

@@ -162,6 +162,23 @@ describe('an account created by accepting an invitation', () => {
 		expect(workspacesOf(await service.getUserWorkspaces())).toEqual(['invited-account']);
 	});
 
+	it('is told that its list waits for the confirmation, and whether a link can be sent', async () => {
+		const account = invited();
+		const service = buildService([home(), account]);
+		inRequest(account);
+
+		await expect(service.getUserWorkspaces()).resolves.toMatchObject({
+			awaitsAddressConfirmation: true,
+			canSendConfirmationLink: true
+		});
+
+		service.emailConfirmationService.isEmailVerificationEnabled.mockResolvedValue(false);
+		await expect(service.getUserWorkspaces()).resolves.toMatchObject({
+			awaitsAddressConfirmation: true,
+			canSendConfirmationLink: false
+		});
+	});
+
 	it('does not switch to another workspace of the address', async () => {
 		const account = invited();
 		const service = buildService([home(), account]);
@@ -176,7 +193,10 @@ describe('an account created by accepting an invitation', () => {
 		const service = buildService([home(), account]);
 		inRequest(account);
 
-		expect(workspacesOf(await service.getUserWorkspaces())).toEqual(['home-account', 'invited-account']);
+		const response = await service.getUserWorkspaces();
+		expect(workspacesOf(response)).toEqual(['home-account', 'invited-account']);
+		expect(response).not.toHaveProperty('awaitsAddressConfirmation');
+		expect(response).not.toHaveProperty('canSendConfirmationLink');
 		await expect(service.switchWorkspace(HOME_TENANT)).resolves.toMatchObject({ token: expect.any(String) });
 	});
 });
