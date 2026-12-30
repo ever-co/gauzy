@@ -93,6 +93,8 @@ interface IAnswers {
 	byTitleOfBen: string[];
 	removed: string;
 	recovered: string;
+	removesNoticeOfAdmin: boolean;
+	restoresNoticeOfAdmin: boolean;
 	storedAfterwards: Record<string, string>;
 }
 
@@ -101,6 +103,11 @@ const byName = <V>(rows: any[], valueOf: (row: any) => V): Record<string, V> =>
 	Object.fromEntries(rows.map((row) => [nameOf(row.id), valueOf(row)]));
 const titlesOf = (rows: any[]) => byName<string>(rows, (row) => row.title);
 const namesOf = (rows: any[]) => rows.map((row) => nameOf(row.id));
+const isAllowed = (action: Promise<unknown>) =>
+	action.then(
+		() => true,
+		() => false
+	);
 
 async function readAs(service: any, reader: IReader, stored: () => Promise<any[]>): Promise<IAnswers> {
 	const own = reader.employeeId === ADMIN ? NOTICES.toAdmin : NOTICES.direct;
@@ -127,10 +134,7 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 		bodies: byName<string | null>(list.items, (row) => row.message),
 		guessedInList: namesOf((await service.findAll(guess)).items),
 		guessedCount: await service.countBy({ title: DIRECT }),
-		guessedById: await service.findOneByIdString(NOTICES.direct.id, guess).then(
-			() => true,
-			() => false
-		),
+		guessedById: await isAllowed(service.findOneByIdString(NOTICES.direct.id, guess)),
 		ownTitleInList: namesOf((await service.findAll({ where: { title: own.title } })).items),
 		taskTitleCount: await service.countBy({ title: NOTICES.task.title }),
 		byTitle: namesOf((await service.findAll({ where: {}, order: { title: 'DESC', createdAt: 'ASC' } })).items),
@@ -139,6 +143,8 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 		),
 		removed: (await service.softRemove(NOTICES.direct.id)).title,
 		recovered: (await service.softRecover(NOTICES.direct.id)).title,
+		removesNoticeOfAdmin: await isAllowed(service.softRemove(NOTICES.toAdmin.id)),
+		restoresNoticeOfAdmin: await isAllowed(service.softRecover(NOTICES.toAdmin.id)),
 		storedAfterwards: titlesOf(await stored())
 	};
 }
@@ -330,6 +336,13 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			for (const reader of ['admin', 'adminWithoutEmployee', 'ben'] as const) {
 				expect(of(reader).storedAfterwards).toEqual(STORED);
 			}
+		});
+
+		it('lets an employee remove or restore no notice of somebody else', () => {
+			expect(of('ben').removesNoticeOfAdmin).toBe(false);
+			expect(of('ben').restoresNoticeOfAdmin).toBe(false);
+			expect(of('adminWithoutEmployee').removesNoticeOfAdmin).toBe(true);
+			expect(of('adminWithoutEmployee').restoresNoticeOfAdmin).toBe(true);
 		});
 	});
 });
