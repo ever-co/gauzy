@@ -108,6 +108,16 @@ function parseJson(text: string): unknown {
 	}
 }
 
+/** Whether a text is marked in its cell: one that holds a structured value, and one that starts like a mark itself. */
+function needsMark(text: string): boolean {
+	return text.startsWith(JSON_PREFIX) || !!parseStructured(text);
+}
+
+/** Whether a column holds a list as text of its own, which the export does not mark. */
+function isPlainList({ type }: ColumnMetadata): boolean {
+	return type === 'simple-array';
+}
+
 /** The cell of a value that is not empty. */
 function toCell(column: ColumnMetadata, value: unknown): unknown {
 	const isText = typeof value === 'string';
@@ -115,10 +125,10 @@ function toCell(column: ColumnMetadata, value: unknown): unknown {
 		return `${JSON_PREFIX}${toJson(isText ? maskText(value) : value)}`;
 	}
 	if (isText) {
-		const isStructured = !declaresText(column) && !!parseStructured(value);
-		return isStructured ? `${JSON_PREFIX}${maskText(value)}` : value;
+		const isMarked = !declaresText(column) && needsMark(value);
+		return isMarked ? `${JSON_PREFIX}${maskText(value)}` : value;
 	}
-	const hasTextOfItsOwn = typeof value !== 'object' || value instanceof Date || column.type === 'simple-array';
+	const hasTextOfItsOwn = typeof value !== 'object' || value instanceof Date || isPlainList(column);
 	if (hasTextOfItsOwn) {
 		return value;
 	}
@@ -171,13 +181,15 @@ export function fromArchiveCell(column: ColumnMetadata, cell: unknown): unknown 
 		return Buffer.from(cell.slice(BINARY_PREFIX.length), 'base64');
 	}
 	const takesValue = holdsJson(column) || column.isArray;
-	const isStructured = cell.startsWith(JSON_PREFIX) && (takesValue || !declaresText(column));
-	if (!isStructured) {
+	const mayBeMarked = takesValue || !(declaresText(column) || isPlainList(column));
+	if (!mayBeMarked || !cell.startsWith(JSON_PREFIX)) {
 		return undefined;
 	}
-	const json = cell.slice(JSON_PREFIX.length);
-	const value = parseJson(json);
-	return takesValue || value === undefined ? value : json;
+	const content = cell.slice(JSON_PREFIX.length);
+	if (takesValue) {
+		return parseJson(content);
+	}
+	return needsMark(content) ? content : undefined;
 }
 
 /**

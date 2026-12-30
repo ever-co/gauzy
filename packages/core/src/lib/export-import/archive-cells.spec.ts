@@ -109,6 +109,22 @@ describe('the cells of an export archive', () => {
 		}
 	);
 
+	it.each([['json:1'], ['json:{"ok":true}'], ['json:'], ['json:json:1']])(
+		'bring the text %j back, which starts like a marked one',
+		(text) => {
+			const state = column({ type: 'varchar' });
+
+			expect(fromArchiveCell(state, cellOf(text, { type: 'varchar' }))).toBe(text);
+		}
+	);
+
+	it('leave a plain list alone whose first entry starts like a marked text', () => {
+		const list = { type: 'simple-array' };
+
+		expect(cellOf(['json:1'], list)).toEqual(['json:1']);
+		expect(fromArchiveCell(column(list), 'json:1')).toBeUndefined();
+	});
+
 	it('mask a credential in a text a structured column holds', () => {
 		expect(fromArchiveCell(column({}), cellOf('{"apiKey":"live-key"}'))).toBe('{"apiKey":"********"}');
 	});
