@@ -146,6 +146,18 @@ $export-border: var(--gauzy-border-default-color, rgba(126, 126, 143, 0.24));
     }
   }
 
+  // What the whole archive holds is said beside the box that asks for it, on the line of its label.
+  .all-entities {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 0.75rem;
+
+    .message {
+      line-height: 1.25rem;
+    }
+  }
+
   .download {
     padding: 0;
     background-color: transparent;
