@@ -430,6 +430,23 @@ describe('export redaction of the real entity graph', () => {
 			expect(redactForExport(address, custom).address).toBe('docs@acme.com');
 		});
 
+		it('blanks the address and the keys a browser gave for its push messages', () => {
+			const subscription = pluginEntities.find((entity) => entity.name === 'InboxPushSubscription');
+			const row = Object.assign(new (subscription as any)(), {
+				userId: 'user-1',
+				endpoint: 'https://push.example.com/device-1',
+				p256dh: 'a-device-key',
+				auth: 'a-device-secret'
+			});
+
+			expect(redactForExport(subscription, row)).toMatchObject({
+				userId: 'user-1',
+				endpoint: '',
+				p256dh: '',
+				auth: ''
+			});
+		});
+
 		it('masks the Ever Works connection secrets without breaking the NOT NULL key column', () => {
 			const connection = pluginEntities.find((entity) => entity.name === 'EverWorksConnection');
 			expect(connection).toBeDefined();

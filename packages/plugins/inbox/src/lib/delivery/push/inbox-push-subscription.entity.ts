@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ID, IInboxPushSubscription } from '@gauzy/contracts';
-import { MikroOrmBaseEntityRepository, MultiORMColumn, MultiORMEntity, TenantOrganizationBaseEntity } from '@gauzy/core';
+import {
+	ExportRedacted,
+	MikroOrmBaseEntityRepository,
+	MultiORMColumn,
+	MultiORMEntity,
+	TenantOrganizationBaseEntity
+} from '@gauzy/core';
 
 /** The MikroORM repository the entity names (the services run on TypeORM's `DataSource`). */
 @Injectable()
@@ -20,6 +26,7 @@ export class InboxPushSubscription extends TenantOrganizationBaseEntity implemen
 	@MultiORMColumn({ nullable: true })
 	employeeId?: ID;
 
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	endpoint!: string;
 
@@ -27,9 +34,11 @@ export class InboxPushSubscription extends TenantOrganizationBaseEntity implemen
 	@MultiORMColumn({ type: 'varchar', length: 64 })
 	endpointHash!: string;
 
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	p256dh!: string;
 
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ type: 'text' })
 	auth!: string;
 
