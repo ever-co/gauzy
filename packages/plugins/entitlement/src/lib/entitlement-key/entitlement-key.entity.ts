@@ -82,6 +82,7 @@ export class EntitlementKey extends TenantOrganizationBaseEntity {
 	@MaxLength(512)
 	@IsSecret()
 	@Exclude({ toPlainOnly: true })
+	@ExportRedacted({ blank: true })
 	@MultiORMColumn({ length: 512, nullable: true, hidden: true })
 	keyCiphertext?: string;
 

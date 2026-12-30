@@ -273,7 +273,9 @@ describe('export redaction of the real entity graph', () => {
 			'hash',
 			'credential',
 			'credentials',
-			'salt'
+			'salt',
+			'ciphertext',
+			'pin'
 		]);
 
 		/**
