@@ -162,6 +162,43 @@ class WebhookCallFixture {
 	webhookId: string;
 }
 
+@Entity('call_answer')
+class CallAnswerFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column()
+	callId: string;
+}
+
+@Entity('call_note')
+class CallNoteFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column({ nullable: true })
+	callId: string;
+}
+
+/** A revision names the first one, and the first one itself. */
+@Entity('document')
+class DocumentFixture {
+	@PrimaryGeneratedColumn('uuid')
+	id: string;
+
+	@Column()
+	tenantId: string;
+
+	@Column()
+	rootId: string;
+}
+
 @Entity('project')
 @Index(['tenantId', 'name'], { unique: true })
 class ProjectFixture {
@@ -195,7 +232,7 @@ describe('ImportService: an archive the export wrote', () => {
 		dataSource = new DataSource({
 			type: 'better-sqlite3',
 			database: ':memory:',
-			entities: [...ENTITIES, RoleFixture, ProjectFixture],
+			entities: [...ENTITIES, RoleFixture, ProjectFixture, CallAnswerFixture, CallNoteFixture, DocumentFixture],
 			synchronize: true,
 			logging: false
 		});
@@ -253,13 +290,7 @@ describe('ImportService: an archive the export wrote', () => {
 		};
 		const service = new ImportService(commandBus, {
 			baseEntityRelationFields: [],
-			buildRepositoriesRelationsGraph: async () => tables,
-			typeOrmImportRecordRepository: {
-				delete: async ({ destinationId }: any) => {
-					const known = [...imported].find(([, record]) => record.destinationId === destinationId);
-					imported.delete(known?.[0]);
-				}
-			}
+			buildRepositoriesRelationsGraph: async () => tables
 		} as any);
 		return await service.parse(folder);
 	}
@@ -481,6 +512,72 @@ describe('ImportService: an archive the export wrote', () => {
 			const [call, ...more] = await calls();
 			expect(more).toEqual([]);
 			expect(call.webhookId).toBe(imported.get(SECOND).destinationId);
+		});
+	});
+
+	describe('rows that need one which needs another one itself', () => {
+		const CHAIN = [CallNoteFixture, CallAnswerFixture, WebhookCallFixture, WebhookFixture];
+		const itemOf = (entity: unknown) => ({ ...items()[0], repository: dataSource.getRepository(entity as never) });
+		const rowsOf = async (entity: unknown): Promise<any[]> =>
+			await dataSource.getRepository(entity as never).findBy({ tenantId: NEXT_TENANT } as never);
+
+		const importChain = async (tables: unknown[], tokenHash: string): Promise<number> => {
+			const files = {
+				webhook: `id,tenantId,tokenHash\n${FIRST},${TENANT},${tokenHash}`,
+				webhook_call: `id,tenantId,webhookId\n${SECOND},${TENANT},${FIRST}`,
+				call_answer: `id,tenantId,callId\n${PICTURE},${TENANT},${SECOND}`,
+				call_note: `id,tenantId,callId\n${ELSEWHERE},${TENANT},${SECOND}`
+			};
+			for (const [table, rows] of Object.entries(files)) {
+				await writeFile(join(folder, `${table}.csv`), rows);
+			}
+			return await importIntoNextTenant(tables.map(itemOf));
+		};
+
+		it.each([
+			['last', CHAIN],
+			['first', [...CHAIN].reverse()],
+			['between them', [CallAnswerFixture, WebhookFixture, CallNoteFixture, WebhookCallFixture]]
+		])('are linked when that one comes %s', async (_name, tables) => {
+			expect(await importChain(tables, 'a-digest')).toBe(0);
+
+			const [[webhook], [call]] = [await rowsOf(WebhookFixture), await rowsOf(WebhookCallFixture)];
+			expect(call.webhookId).toBe(webhook.id);
+			expect(await rowsOf(CallAnswerFixture)).toEqual([expect.objectContaining({ callId: call.id })]);
+			expect(await rowsOf(CallNoteFixture)).toEqual([expect.objectContaining({ callId: call.id })]);
+		});
+
+		it.each([
+			['last', CHAIN],
+			['first', [...CHAIN].reverse()]
+		])('are left out with it when it comes %s, unless they can be without', async (_name, tables) => {
+			expect(await importChain(tables, '')).toBe(0);
+
+			expect(await rowsOf(WebhookCallFixture)).toEqual([]);
+			expect(await rowsOf(CallAnswerFixture)).toEqual([]);
+			expect(await rowsOf(CallNoteFixture)).toEqual([expect.objectContaining({ callId: null })]);
+		});
+
+		it('are linked within one table, also to themselves', async () => {
+			await writeFile(
+				join(folder, 'document.csv'),
+				`id,tenantId,rootId\n${SECOND},${TENANT},${FIRST}\n${FIRST},${TENANT},${FIRST}`
+			);
+
+			expect(await importIntoNextTenant([itemOf(DocumentFixture)])).toBe(0);
+
+			const first = imported.get(FIRST).destinationId;
+			expect((await rowsOf(DocumentFixture)).map(({ rootId }) => rootId)).toEqual([first, first]);
+		});
+
+		it('are left out when they need each other', async () => {
+			await writeFile(
+				join(folder, 'document.csv'),
+				`id,tenantId,rootId\n${SECOND},${TENANT},${FIRST}\n${FIRST},${TENANT},${SECOND}`
+			);
+
+			expect(await importIntoNextTenant([itemOf(DocumentFixture)])).toBe(0);
+			expect(await rowsOf(DocumentFixture)).toEqual([]);
 		});
 	});
 

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import { IsNull, ObjectLiteral, Raw, Repository } from 'typeorm';
+import { IsNull, Raw, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import * as fs from 'node:fs';
@@ -262,9 +262,23 @@ export class ImportService {
 		const links = new ImportedLinks(
 			await ImportedLinks.tablesOfRows(extractPath, tables),
 			(sourceId, table) => this.importedDestinationId(table, sourceId),
-			(repository, where) => this.takeBackRow(repository, where),
 			cleanup
 		);
+		const writeRow = async (item: IRepositoryModel, row: Record<string, unknown>): Promise<void> => {
+			const sourceId = row['id'];
+			try {
+				await this.migrateImportEntityRecord(item, row, links, holdsStructuredCells);
+			} catch (error) {
+				// The rows of the platform's own tables carry the others, so the first refusal stops the import. So it
+				// does after a clean-up: what is still there must not be wiped.
+				if (!item.isPluginTable || cleanup) {
+					throw error;
+				}
+				refusedRows++;
+				const { tableName } = item.repository.metadata;
+				this.logger.error(`Left out ${tableName} ${sourceId}: the database refused the row.`);
+			}
+		};
 		const junctionOwners: IRepositoryModel[] = [];
 		for await (const item of repositories) {
 			const { repository, isStatic = false, relations = [] } = item;
@@ -317,18 +331,7 @@ export class ImportService {
 								if (!isNotEmpty(data) || !(await this.mayImportRow(item, data))) {
 									continue;
 								}
-								const sourceId = data['id'];
-								try {
-									await this.migrateImportEntityRecord(item, data, links, holdsStructuredCells);
-								} catch (error) {
-									// The rows of the platform's own tables carry the others, so the first refusal stops
-									// the import. So it does after a clean-up: what is still there must not be wiped.
-									if (!item.isPluginTable || cleanup) {
-										throw error;
-									}
-									refusedRows++;
-									this.logger.error(`Left out ${masterTable} ${sourceId}: the database refused the row.`);
-								}
+								await writeRow(item, data);
 							}
 							console.log(chalk.green(`Success to inserts data for table: ${masterTable}`));
 						} catch (error) {
@@ -343,7 +346,7 @@ export class ImportService {
 				}
 			});
 
-			for (const { table, rowId } of await links.complete(masterTable)) {
+			for (const { table, rowId } of await links.complete(masterTable, writeRow)) {
 				refusedRows++;
 				this.logger.error(`Left out the link of ${table} ${rowId} to ${masterTable}: the database refused it.`);
 			}
@@ -509,6 +512,10 @@ export class ImportService {
 		return await new Promise(async (resolve, reject) => {
 			try {
 				const source = JSON.parse(JSON.stringify(entity));
+				const isWaiting = (await links?.holdBack(item, source)) ?? false;
+				if (isWaiting) {
+					return resolve(true);
+				}
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
 				const mapped = await this.mapFields(item, entity, holdsStructuredCells);
 				await this.mapNamedRelations(item, mapped);
@@ -575,7 +582,7 @@ export class ImportService {
 				}
 				if (destination && !isShared) {
 					// A role is judged with the row that holds it, so it is never added to the row afterwards.
-					links?.remember(item, destination.id, source, mapped, [ROLE_TABLE]);
+					await links?.remember(item, destination.id, source, mapped, [ROLE_TABLE]);
 				}
 				resolve(true);
 			} catch (error) {
@@ -1268,28 +1275,6 @@ export class ImportService {
 			}
 		}
 		return data;
-	}
-
-	/**
-	 * Removes a row this import wrote that cannot have the link it needs, with the record of its import.
-	 *
-	 * @param repository - The repository of the row's table.
-	 * @param where - The row, by its id and the placeholder it still holds.
-	 */
-	private async takeBackRow(repository: Repository<ObjectLiteral>, where: { id: ID }): Promise<void> {
-		const isWrittenHere = await repository.existsBy(where);
-		if (!isWrittenHere) {
-			return;
-		}
-		const entityType = repository.metadata.tableName;
-		const tenantId = RequestContext.currentTenantId();
-		await repository.delete(where);
-		await this.repositoriesService.typeOrmImportRecordRepository.delete({
-			tenantId,
-			entityType,
-			destinationId: where.id
-		});
-		this.logger.warn(`Took back ${entityType} ${where.id}: it cannot be without the row it belongs to.`);
 	}
 
 	/**

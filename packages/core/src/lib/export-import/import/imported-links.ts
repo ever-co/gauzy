@@ -18,16 +18,20 @@ const BASE_COLUMNS: readonly string[] = Object.freeze([
 	'deletedByUserId'
 ]);
 
-/** A link of a written row to a row the archive holds further down. */
+/** A link of a written row to a row the archive holds further down. The column is empty until then. */
 interface IOpenLink {
 	repository: Repository<ObjectLiteral>;
 	rowId: ID;
 	column: ColumnMetadata;
 	sourceId: string;
-	/** What the column holds until then: nothing, or where it takes no empty value a placeholder or its present link. */
-	placeholder: string | null;
 	/** Whether the import goes on when the database refuses the link, as it does for a row of a plugin. */
 	mayBeRefused: boolean;
+}
+
+/** A row of the archive that cannot be written before another one. */
+interface IWaitingRow {
+	item: IRepositoryModel;
+	row: Record<string, unknown>;
 }
 
 /** A row whose link the database refused. */
@@ -39,8 +43,8 @@ export interface IRefusedLink {
 /** The id a row of the archive got in the importing tenant, or `undefined` while it is not imported. */
 export type ImportedIdLookup = (sourceId: string, table?: string) => Promise<ID | undefined>;
 
-/** Takes back the row of a table that matches the conditions, when this import wrote it. */
-export type TakeBackRow = (repository: Repository<ObjectLiteral>, where: { id: ID }) => Promise<void>;
+/** Writes a row of the archive that waited for another one. */
+export type WriteRow = (item: IRepositoryModel, row: Record<string, unknown>) => Promise<void>;
 
 /**
  * The links between the rows of one archive.
@@ -48,25 +52,24 @@ export type TakeBackRow = (repository: Repository<ObjectLiteral>, where: { id: I
  * An imported row gets an id of its own, so every id it holds has to follow. The relations an entity declares are
  * mapped by the graph. Many entities of the plugins hold an id in a plain column instead (`inbox_item_recipient`
  * names its inbox item that way), and any link can name a row that is imported later (a reply comes before its
- * message). This class maps the first and completes the second.
+ * message). This class maps the first and completes the second. A row that cannot be without the later one waits for it.
  */
 export class ImportedLinks {
 	private readonly openLinks = new Map<string, IOpenLink[]>();
-	private readonly placeholders = new Set<unknown>();
-	/** The links of rows an earlier import wrote, which they keep until the new ones can be completed. */
-	private readonly presentLinks = new Set<unknown>();
 	private readonly importedTables = new Set<string>();
+	/** The rows that wait, by the table they wait for. */
+	private readonly waitingRows = new Map<string, IWaitingRow[]>();
+	/** The table each waiting row waits for, by the id the archive gives the row. */
+	private readonly awaitedTables = new Map<unknown, string>();
 
 	/**
 	 * @param tableOfRow - The table of each row in the archive, by the row's id.
 	 * @param importedIdOf - Finds the new id of a row that is already imported.
-	 * @param takeBack - Removes a row that was written before the row it needs turned out to be left out.
 	 * @param isCleanup - Whether the tenant's rows were wiped first. No refusal is passed over then.
 	 */
 	constructor(
 		private readonly tableOfRow: ReadonlyMap<string, string>,
 		private readonly importedIdOf: ImportedIdLookup,
-		private readonly takeBack: TakeBackRow,
 		private readonly isCleanup = false
 	) {}
 
@@ -93,10 +96,31 @@ export class ImportedLinks {
 	}
 
 	/**
+	 * Keeps a row back that cannot be without a row the archive holds further down, until {@link complete} hands it over.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The row as the archive states it.
+	 * @returns Whether the row waits.
+	 */
+	async holdBack(item: IRepositoryModel, row: Record<string, unknown>): Promise<boolean> {
+		for (const sourceId of this.requiredIds(item, row)) {
+			const table = this.awaitedTables.get(sourceId) ?? this.laterTableOf(sourceId);
+			const hasToWait = !!table && !(await this.importedIdOf(sourceId));
+			if (hasToWait) {
+				const rows = this.waitingRows.get(table) ?? [];
+				rows.push({ item, row });
+				this.waitingRows.set(table, rows);
+				this.awaitedTables.set(row.id, table);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Maps the ids a row holds in plain columns. One that belongs to a row further down is left empty until
-	 * {@link complete}, or gets a placeholder where the column takes no empty value: the id of the archive can belong to
-	 * a row of another tenant on this server. A row that was imported before keeps the link it has instead. An id the
-	 * archive does not hold stays as it is.
+	 * {@link complete}: the id of the archive can belong to a row of another tenant on this server. One the archive does
+	 * not hold stays as it is.
 	 *
 	 * @param item - The table being imported.
 	 * @param row - The mapped row, changed in place.
@@ -114,23 +138,23 @@ export class ImportedLinks {
 				continue;
 			}
 			const importedId = await this.importedIdOf(sourceId);
-			const table = this.tableOfRow.get(sourceId);
+			const isInArchive = this.tableOfRow.has(sourceId);
 			if (importedId) {
 				row[column.propertyName] = importedId;
-			} else if (table && column.isNullable) {
+			} else if (isInArchive && column.isNullable) {
 				row[column.propertyName] = null;
-			} else if (table && this.importedTables.has(table)) {
+			} else if (sourceId === rowSourceId) {
+				// The row names itself. `remember` writes its new id once it has one.
+				row[column.propertyName] = uuidv4();
+			} else if (isInArchive) {
 				return false;
-			} else if (table) {
-				const presentLink = await this.presentLink(item, rowSourceId, column);
-				row[column.propertyName] = presentLink ?? this.placeholder();
 			}
 		}
 		return true;
 	}
 
 	/**
-	 * Remembers the links of a written row whose other end is not imported yet.
+	 * Remembers the links of a written row whose other end is not imported yet, and completes those to itself.
 	 *
 	 * @param item - The table being imported.
 	 * @param rowId - The id the row got.
@@ -138,81 +162,125 @@ export class ImportedLinks {
 	 * @param row - The row as it was written.
 	 * @param exceptTables - The tables a link is never completed to.
 	 */
-	remember(
+	async remember(
 		item: IRepositoryModel,
 		rowId: ID,
 		source: Record<string, unknown>,
 		row: Record<string, unknown>,
 		exceptTables: readonly string[] = []
-	): void {
+	): Promise<void> {
+		const { repository } = item;
 		for (const column of this.linkColumns(item)) {
-			const sourceId = source[column.propertyName];
+			const { propertyName } = column;
+			const sourceId = source[propertyName];
 			if (!this.isId(sourceId)) {
 				continue;
 			}
-			const table = this.tableOfRow.get(sourceId);
-			const written = row[column.propertyName] ?? null;
-			const isOpen = written === null || this.placeholders.has(written) || this.presentLinks.has(written);
-			if (!table || !isOpen || exceptTables.includes(table)) {
+			const written = row[propertyName] ?? null;
+			const namesItself = sourceId === source.id;
+			if (namesItself && written !== rowId) {
+				// Only where this import wrote the row: the tenant can have had one that stands for it.
+				await repository.update({ id: rowId, [propertyName]: written ?? IsNull() }, { [propertyName]: rowId });
 				continue;
 			}
-			const links = this.openLinks.get(table) ?? [];
-			links.push({
-				repository: item.repository,
-				rowId,
-				column,
-				sourceId,
-				placeholder: written as string | null,
-				mayBeRefused: !!item.isPluginTable && !this.isCleanup
-			});
-			this.openLinks.set(table, links);
+			const table = this.tableOfRow.get(sourceId);
+			if (!table || written !== null || exceptTables.includes(table)) {
+				continue;
+			}
+			const mayBeRefused = !!item.isPluginTable && !this.isCleanup;
+			this.open({ repository, rowId, column, sourceId, mayBeRefused }, this.awaitedTables.get(sourceId) ?? table);
 		}
 	}
 
 	/**
-	 * Completes the links that waited for a table. A link to a row that was not imported stays empty, and a row that
-	 * cannot be without it is taken back.
+	 * Hands over the rows that waited for a table, then completes the links that did. A link to a row that was not
+	 * imported stays empty.
 	 *
 	 * @param table - The table whose rows are imported now.
+	 * @param write - Writes a row that waited.
 	 * @returns The rows of plugins whose link the database refused.
 	 */
-	async complete(table: string): Promise<IRefusedLink[]> {
+	async complete(table: string, write: WriteRow): Promise<IRefusedLink[]> {
+		this.importedTables.add(table);
+		await this.handOver(table, write);
+
 		const links = this.openLinks.get(table) ?? [];
 		this.openLinks.delete(table);
-		this.importedTables.add(table);
 		const refused: IRefusedLink[] = [];
 		for (const link of links) {
-			const importedId = await this.importedIdOf(link.sourceId, table);
-			const isCompleted = !!importedId && (await this.write(link, importedId));
-			if (isCompleted) {
+			const { sourceId, repository, rowId } = link;
+			const awaitedTable = this.awaitedTables.get(sourceId);
+			if (awaitedTable) {
+				this.open(link, awaitedTable);
 				continue;
 			}
-			if (importedId) {
-				refused.push({ table: link.repository.metadata.tableName, rowId: link.rowId });
-			}
-			if (this.placeholders.has(link.placeholder)) {
-				await this.takeBack(link.repository, this.gapOf(link));
+			const importedId = await this.importedIdOf(sourceId);
+			const isRefused = !!importedId && !(await this.writeLink(link, importedId));
+			if (isRefused) {
+				refused.push({ table: repository.metadata.tableName, rowId });
 			}
 		}
 		return refused;
 	}
 
+	/** Writes the rows that waited for a table, each one after those it needs of them. */
+	private async handOver(table: string, write: WriteRow): Promise<void> {
+		let rows = this.waitingRows.get(table) ?? [];
+		this.waitingRows.delete(table);
+		while (rows.length > 0) {
+			const free: IWaitingRow[] = [];
+			const blocked: IWaitingRow[] = [];
+			for (const waiting of rows) {
+				const needed = this.requiredIds(waiting.item, waiting.row);
+				const isBlocked = needed.some((sourceId) => this.awaitedTables.get(sourceId) === table);
+				const group = isBlocked ? blocked : free;
+				group.push(waiting);
+			}
+			// None of the rows that need each other can come first: they are tried as they are, and left out.
+			const isCircle = free.length === 0;
+			const next = isCircle ? blocked : free;
+			next.forEach(({ row }) => this.awaitedTables.delete(row.id));
+			for (const { item, row } of next) {
+				await write(item, row);
+			}
+			rows = isCircle ? [] : blocked;
+		}
+	}
+
+	private open(link: IOpenLink, table: string): void {
+		const links = this.openLinks.get(table) ?? [];
+		links.push(link);
+		this.openLinks.set(table, links);
+	}
+
 	/** Writes the id a link waited for. Answers whether the database took it. */
-	private async write(link: IOpenLink, importedId: ID): Promise<boolean> {
+	private async writeLink({ repository, rowId, column, mayBeRefused }: IOpenLink, importedId: ID): Promise<boolean> {
+		const { propertyName } = column;
 		try {
-			await link.repository.update(this.gapOf(link), { [link.column.propertyName]: importedId });
+			// Only the gap this import left: a row the tenant already had keeps the link it has.
+			await repository.update({ id: rowId, [propertyName]: IsNull() }, { [propertyName]: importedId });
 			return true;
 		} catch (error) {
-			if (!link.mayBeRefused) {
+			if (!mayBeRefused) {
 				throw error;
 			}
 			return false;
 		}
 	}
 
-	/** Only the gap this import left: a row the tenant already had keeps the link it has. */
-	private gapOf({ rowId, column, placeholder }: IOpenLink): { id: ID } {
-		return { id: rowId, [column.propertyName]: placeholder ?? IsNull() };
+	/** The ids of the other rows a row cannot be without. */
+	private requiredIds(item: IRepositoryModel, row: Record<string, unknown>): string[] {
+		return this.linkColumns(item)
+			.filter(({ isNullable }) => !isNullable)
+			.map(({ propertyName }) => row[propertyName])
+			.filter((sourceId): sourceId is string => this.isId(sourceId) && sourceId !== row.id);
+	}
+
+	/** The table of a row the archive holds, unless that table is imported already. */
+	private laterTableOf(sourceId: string): string | undefined {
+		const table = this.tableOfRow.get(sourceId);
+		const isLater = !!table && !this.importedTables.has(table);
+		return isLater ? table : undefined;
 	}
 
 	/** Every column that links a row to another one: those of a relation (`equipment.image` too) and the plain ones. */
@@ -234,34 +302,6 @@ export class ImportedLinks {
 			const isMappedElsewhere = !!column.relationMetadata || mappedElsewhere.has(column.propertyName);
 			return isNamedLikeALink && !column.isPrimary && !isMappedElsewhere;
 		});
-	}
-
-	/** The link a row holds that an earlier import wrote, or `undefined` for a new row. */
-	private async presentLink(
-		{ repository }: IRepositoryModel,
-		rowSourceId: string | undefined,
-		{ propertyName }: ColumnMetadata
-	): Promise<unknown> {
-		const rowId = rowSourceId && (await this.importedIdOf(rowSourceId, repository.metadata.tableName));
-		if (!rowId) {
-			return undefined;
-		}
-		const row = await repository.findOne({
-			where: { id: rowId },
-			select: { id: true, [propertyName]: true },
-			loadEagerRelations: false
-		});
-		const link = row?.[propertyName] ?? undefined;
-		if (link) {
-			this.presentLinks.add(link);
-		}
-		return link;
-	}
-
-	private placeholder(): string {
-		const id = uuidv4();
-		this.placeholders.add(id);
-		return id;
 	}
 
 	private isId(value: unknown): value is string {
