@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { FindManyOptions, IsNull, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { v4 as uuidv4 } from 'uuid';
 // archiver 8 is ES modules with one class per format (the `archiver('zip')` factory is gone).
 import { ZipArchive } from 'archiver';
@@ -171,7 +172,9 @@ export class ExportService {
 		organizationId?: string
 	): Promise<boolean> {
 		const conditions: FindManyOptions = {};
-		if (item.isTenantBased !== false) {
+		// The table of the tenants has no `tenantId`: its substitute names the column that holds the exporting one.
+		const isScopedToTenant = item.isTenantBased !== false || isNotEmpty(item.substitute);
+		if (isScopedToTenant) {
 			conditions['where'] = {
 				tenantId: where['tenantId']
 			};
@@ -452,6 +455,8 @@ export class ExportService {
 					`;
 					if (entity.isTenantBased !== false) {
 						sql += ` WHERE "${masterTable}"."tenantId" = '${where['tenantId']}'`;
+					} else {
+						sql += this.linksOfTenantSql(item, referenceTableName, where.tenantId);
 					}
 
 					const items = await repository.manager.query(sql);
@@ -465,6 +470,29 @@ export class ExportService {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Narrows the links of a table that every tenant shares to those that lead to a row of the exporting tenant or to
+	 * a shared one: the integration catalogue is linked to the tags of all tenants.
+	 *
+	 * @param relation - The many-to-many relation of the shared table.
+	 * @param junctionTable - The table that holds its links.
+	 * @param tenantId - The exporting tenant.
+	 * @returns The SQL to append, empty when the linked table is shared as well.
+	 */
+	private linksOfTenantSql(relation: RelationMetadata, junctionTable: string, tenantId: string): string {
+		const linked = relation.inverseEntityMetadata;
+		const [linkedColumn] = relation.inverseJoinColumns;
+		const belongsToTenants = !!linked.findColumnWithPropertyName('tenantId');
+		if (!linkedColumn || !belongsToTenants) {
+			return '';
+		}
+
+		return `
+						INNER JOIN "${linked.tableName}"
+							ON "${junctionTable}"."${linkedColumn.propertyName}" = "${linked.tableName}"."${linkedColumn.referencedColumn.propertyName}"
+						WHERE "${linked.tableName}"."tenantId" = '${tenantId}' OR "${linked.tableName}"."tenantId" IS NULL`;
 	}
 
 	/**
