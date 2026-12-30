@@ -30,7 +30,7 @@ import {
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { runOutsideOrganizationBoundary } from '../core/crud/organization-boundary';
 import { Employee } from '../core/entities/internal';
-import { LegacyFindManyOptions, LegacyFindOneOptions } from '../core/utils';
+import { LegacyFindManyOptions, LegacyFindOneOptions, MultiORMEnum } from '../core/utils';
 import { redactDatabaseError } from '../core/errors/database-error';
 import {
 	lockConnectionSlots,
@@ -52,9 +52,13 @@ import { BoardInvitationDTO, boardInvitationsOf } from './board-invitation';
 import { BoardNotificationDTO, BoardNotificationType, boardNotificationsOf, isSameBoard } from './board-notification';
 import {
 	findWithReadableText,
+	forWholeRows,
 	isLimitedToReader,
+	selectsText,
 	whereWithReadableText,
-	withoutQuoteOfOthers
+	withoutAddedId,
+	withoutQuoteOfOthers,
+	withTextFrom
 } from './private-message-text';
 import { oauthAppScopesAllowWrites, oauthAppScopesOf } from '../auth/oauth-app-scope';
 
@@ -134,18 +138,38 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		return findWithReadableText({ ...filter, where: scoped } as F, this.readerEmployeeId());
 	}
 
+	/** The notifications that were read for `filter`, as the caller may read them. */
+	private async readableAnswers(
+		notifications: EmployeeNotification[],
+		filter: LegacyFindOneOptions<EmployeeNotification> | LegacyFindManyOptions<EmployeeNotification> | undefined,
+		readWhole: () => Promise<EmployeeNotification[]>
+	): Promise<EmployeeNotification[]> {
+		const readerEmployeeId = this.readerEmployeeId();
+		const withoutQuotes = (rows: EmployeeNotification[]) =>
+			rows.map((row) => withoutQuoteOfOthers(row, readerEmployeeId));
+		if (!selectsText(filter)) {
+			return withoutQuotes(notifications);
+		}
+
+		const answers = withTextFrom(notifications, withoutQuotes(await readWhole()));
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return answers;
+		}
+		return answers.map((answer) => withoutAddedId(answer, filter));
+	}
+
 	/** Reads a page, and leaves the text of private messages to others out of it. */
 	private async readPage(
 		filter: LegacyFindManyOptions<EmployeeNotification> | undefined,
 		read: (find: LegacyFindManyOptions<EmployeeNotification>) => Promise<IPagination<EmployeeNotification>>
 	): Promise<IPagination<EmployeeNotification>> {
-		const readerEmployeeId = this.readerEmployeeId();
 		const find = this.scopeToReceiver(filter);
 		const page = await read(find);
-		if (isLimitedToReader(find.where, readerEmployeeId)) {
+		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
 			return page;
 		}
-		return { ...page, items: page.items.map((item) => withoutQuoteOfOthers(item, readerEmployeeId)) };
+		const readWhole = async () => (await read(forWholeRows(find))).items;
+		return { ...page, items: await this.readableAnswers(page.items, filter, readWhole) };
 	}
 
 	public async findAll(
@@ -172,13 +196,14 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		id: ID,
 		options?: LegacyFindOneOptions<EmployeeNotification>
 	): Promise<EmployeeNotification> {
-		const readerEmployeeId = this.readerEmployeeId();
 		const find = this.scopeToReceiver(options);
 		const notification = await super.findOneByIdString(id, find);
-		if (isLimitedToReader(find.where, readerEmployeeId)) {
+		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
 			return notification;
 		}
-		return withoutQuoteOfOthers(notification, readerEmployeeId);
+		const readWhole = async () => [await super.findOneByIdString(id, forWholeRows(find))];
+		const [answer] = await this.readableAnswers([notification], options, readWhole);
+		return answer;
 	}
 
 	public async softRemove(

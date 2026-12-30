@@ -77,6 +77,17 @@ const READERS = {
 } satisfies Record<string, IReader>;
 type ReaderName = keyof typeof READERS;
 
+/** Every way to ask for the title alone, also with a relation or with an empty value. */
+const SELECTIONS: Record<string, object> = {
+	names: { select: ['title'] },
+	columns: { select: { title: true } },
+	withId: { select: { id: true, title: true } },
+	withRelation: { select: { title: true, tenant: { name: true } }, relations: { tenant: true } },
+	emptyValue: { select: { title: '' } },
+	aliased: { select: { 'e0.title': true } },
+	message: { select: { message: true } }
+};
+
 /** Every way to filter by a title. TypeORM refuses the last five. */
 const conditionsOn = (title: string): Record<string, object> => ({
 	column: { title },
@@ -114,6 +125,7 @@ interface IAnswers {
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
 	storedAfterwards: Record<string, string>;
+	selections: Record<string, any[]>;
 	rightGuesses: Record<string, string[] | 'refused'>;
 	wrongGuesses: Record<string, string[] | 'refused'>;
 	orders: Record<string, string[] | 'refused'>;
@@ -161,6 +173,7 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 			(page: any) => namesOf(page.items),
 			() => 'refused'
 		);
+	const directOnly = { id: NOTICES.direct.id, receiverEmployeeId: BEN };
 	return {
 		list: titlesOf(list.items),
 		page: titlesOf((await service.paginate({ where: {}, take: 20 })).items),
@@ -193,6 +206,10 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 		removesNoticeOfAdmin: await isAllowed(service.softRemove(NOTICES.toAdmin.id)),
 		restoresNoticeOfAdmin: await isAllowed(service.softRecover(NOTICES.toAdmin.id)),
 		storedAfterwards: titlesOf(await stored()),
+		selections: await answersOf(SELECTIONS, async (find) => {
+			const page = await service.findAll({ where: directOnly, ...find }).catch(() => ({ items: [] }));
+			return page.items.map((row: any) => ({ ...row }));
+		}),
 		rightGuesses: await answersOf(conditionsOn(DIRECT), (where) => listed({ where })),
 		wrongGuesses: await answersOf(conditionsOn('Anna Reed sent you a message: no'), (where) => listed({ where })),
 		orders: await answersOf(ORDERS, (order) => listed({ order }))
@@ -368,6 +385,15 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			for (const reader of ['admin', 'adminWithoutEmployee'] as const) {
 				expect(of(reader).rightGuesses).toEqual(of(reader).wrongGuesses);
 			}
+		});
+
+		it('gives the columns that were asked for, without the text', () => {
+			for (const form of ['names', 'columns', 'withId', 'withRelation']) {
+				const [own] = of('ben').selections[form];
+				expect(own.title).toBe(DIRECT);
+				expect(of('admin').selections[form]).toEqual([{ ...own, title: 'Anna Reed sent you a message' }]);
+			}
+			expect(JSON.stringify(of('admin').selections)).not.toContain('see you at 9');
 		});
 
 		it('still finds a notice by its title where the reader may read it', () => {

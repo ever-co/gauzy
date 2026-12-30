@@ -149,9 +149,49 @@ export function findWithReadableText<F extends NotificationFind>(find: F, reader
 	if (namesText(order)) {
 		readable.order = orderWithoutText(order) as F['order'];
 	}
-	// Whole rows, because on MikroORM a selection of columns never answers `receiverEmployeeId`, which tells whose text it is.
+	// The id says which row of `forWholeRows` holds the text of a selected one.
 	if (namesText(select)) {
-		delete readable.select;
+		readable.select = { ...select, id: true };
 	}
 	return readable;
+}
+
+/** Whether a read answers a selection of columns with the text among them. */
+export function selectsText(find: NotificationFind | undefined): boolean {
+	return namesText(parseFindOptionsSelect(find?.select));
+}
+
+/** The same read for whole rows. A selection does not say whose text it answers: MikroORM never selects `receiverEmployeeId`. */
+export function forWholeRows<F extends NotificationFind>(find: F): F {
+	const { select: _select, relations: _relations, ...whole } = find;
+	return whole as F;
+}
+
+/** The selected rows, with the text of the whole ones, which hold only what the reader may read. */
+export function withTextFrom<T extends Partial<EmployeeNotification>>(
+	selected: T[],
+	whole: Partial<EmployeeNotification>[]
+): T[] {
+	const wholeById = new Map(whole.map((row) => [row.id, row]));
+	return selected.map((row) => {
+		const copy = copyOf(row);
+		for (const column of TEXT_COLUMNS) {
+			if (copy[column] !== undefined) {
+				copy[column] = wholeById.get(copy.id)?.[column];
+			}
+		}
+		return copy;
+	});
+}
+
+/** The row without the id that `findWithReadableText` added to the selection. MikroORM answers the id with any selection. */
+export function withoutAddedId<T extends Partial<EmployeeNotification>>(row: T, find: NotificationFind): T {
+	const select = parseFindOptionsSelect<EmployeeNotification>(find.select);
+	const isAskedFor = select.id !== undefined && select.id !== false;
+	if (isAskedFor) {
+		return row;
+	}
+	const copy = copyOf(row);
+	delete copy.id;
+	return copy;
 }
