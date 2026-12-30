@@ -147,7 +147,9 @@ describe('writes that point at a record by its type and its id', () => {
 		serviceOf(EmployeeNotificationService, {
 			create: async (row: object) => stored(row),
 			findOneByIdString: async () => heldRow(held),
-			publishStateChange: async () => undefined
+			publishStateChange: async () => undefined,
+			// An edit counts whether the row is the notice of a private message. The held one is about a task.
+			typeOrmRepository: { manager: dataSource.manager, count: async () => 0 }
 		});
 
 	const CREATES: IWrite[] = [
