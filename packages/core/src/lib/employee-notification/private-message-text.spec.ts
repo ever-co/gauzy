@@ -1,4 +1,4 @@
-import { In, Not } from 'typeorm';
+import { And, Equal, In, Not } from 'typeorm';
 import { BaseEntityEnum } from '@gauzy/contracts';
 import { EmployeeNotification } from './employee-notification.entity';
 import { findWithReadableText, whereWithReadableText, withoutQuoteOfOthers } from './private-message-text';
@@ -6,6 +6,7 @@ import { findWithReadableText, whereWithReadableText, withoutQuoteOfOthers } fro
 const ADMIN = 'employee-admin';
 const BEN = 'employee-ben';
 const GUESS = 'Anna Reed sent you a message: ok';
+const NOT_PRIVATE = Not(BaseEntityEnum.ChatMessage);
 
 describe('the text of a private message in a notice', () => {
 	it('changes a copy, never the row an ORM may write back', () => {
@@ -38,7 +39,10 @@ describe('the text of a private message in a notice', () => {
 	it('does not match a guess through a record name a database compares without case', () => {
 		const lowerCased = BaseEntityEnum.ChatMessage.toLowerCase() as BaseEntityEnum;
 		const where = whereWithReadableText({ title: GUESS, entity: lowerCased }, ADMIN);
-		expect(where).toEqual([{ title: GUESS, entity: lowerCased, receiverEmployeeId: ADMIN }]);
+		expect(where).toEqual([
+			{ title: GUESS, entity: And(Equal(lowerCased), NOT_PRIVATE) },
+			{ title: GUESS, entity: lowerCased, receiverEmployeeId: ADMIN }
+		]);
 	});
 
 	it.each<[string, object]>([
@@ -49,26 +53,21 @@ describe('the text of a private message in a notice', () => {
 		['a relation', { organization: { 'e0.title': GUESS } }]
 	])('matches only what the reader may read when the title is named through %s', (_form, condition) => {
 		expect(whereWithReadableText(condition, ADMIN)).toEqual([
-			{ ...condition, receiverEmployeeId: ADMIN },
-			{ ...condition, entity: Not(BaseEntityEnum.ChatMessage) }
+			{ ...condition, entity: NOT_PRIVATE },
+			{ ...condition, receiverEmployeeId: ADMIN }
 		]);
 	});
 
-	it.each<[string, unknown]>([
-		['In', In([BEN, ADMIN])],
-		['$in', { $in: [BEN, ADMIN] }]
-	])('keeps the own notices of a list of receivers given as %s', (_form, receiverEmployeeId) => {
-		const condition = { title: GUESS, entity: BaseEntityEnum.ChatMessage };
-		const where = whereWithReadableText({ ...condition, receiverEmployeeId } as object, ADMIN);
-		expect(where).toEqual([{ ...condition, receiverEmployeeId: ADMIN }]);
+	it('keeps what the caller states of the receiver, next to the reader', () => {
+		const receivers = In([BEN, ADMIN]);
+		const [, own] = whereWithReadableText({ title: GUESS, receiverEmployeeId: receivers }, ADMIN) as object[];
+		expect(own).toEqual({ title: GUESS, receiverEmployeeId: And(receivers, Equal(ADMIN)) });
 	});
 
-	it.each<[string, unknown]>([
-		['others only', In([BEN])],
-		['everybody else', Not(ADMIN)]
-	])('finds no private message by its text among %s', (_form, receiverEmployeeId) => {
-		const condition = { title: GUESS, entity: BaseEntityEnum.ChatMessage, receiverEmployeeId };
-		expect(whereWithReadableText(condition as object, ADMIN)).toEqual({ id: In([]) });
+	it('states the reader in a group where the receiver is given as MikroORM alone reads it', () => {
+		const stated = { title: GUESS, receiverEmployeeId: { $in: [BEN, ADMIN] }, $and: [{ isRead: false }] };
+		const [, own] = whereWithReadableText(stated as object, ADMIN) as object[];
+		expect(own).toEqual({ ...stated, $and: [{ isRead: false }, { receiverEmployeeId: ADMIN }] });
 	});
 
 	it('takes a row for a private message when it was read without its record', () => {

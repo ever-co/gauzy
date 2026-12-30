@@ -47,6 +47,13 @@ const NOTICES = {
 		title: 'Anna Reed mentioned you in general'
 	},
 	task: { id: idOf(5), entity: BaseEntityEnum.Task, receiver: BEN, title: 'Task assigned: fix the login' },
+	order: {
+		id: idOf(7),
+		// The record type of a plugin, which the platform's own list does not hold.
+		entity: 'PurchaseOrder' as BaseEntityEnum,
+		receiver: BEN,
+		title: 'Order approved: PO-12'
+	},
 	toAdmin: {
 		id: idOf(6),
 		entity: BaseEntityEnum.ChatMessage,
@@ -132,6 +139,7 @@ interface IAnswers {
 	relabelled: string;
 	relabelledWhileRemoved: boolean;
 	ownInListOfReceivers: string[] | 'refused';
+	otherRecords: Record<string, string[] | 'refused'>;
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
 	storedAfterwards: Record<string, string>;
@@ -166,7 +174,7 @@ async function answersOf<A>(
 
 async function readAs(service: any, reader: IReader, stored: () => Promise<any[]>): Promise<IAnswers> {
 	// From the registry the service was read in, so that it knows the operator.
-	const { In } = require('typeorm');
+	const { In, Not } = require('typeorm');
 	const own = Object.values(NOTICES).find((notice) => notice.receiver === reader.employeeId) ?? NOTICES.direct;
 	const readable = reader.readsEveryone
 		? NAMES
@@ -215,6 +223,15 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 				receiverEmployeeId: In([reader.employeeId ?? BEN])
 			}
 		}),
+		otherRecords: await answersOf(
+			{
+				ofPlugin: { entity: NOTICES.order.entity, title: NOTICES.order.title },
+				listed: { entity: In([BaseEntityEnum.Task, BaseEntityEnum.ChatMessage]), title: NOTICES.task.title },
+				excluded: { entity: Not(BaseEntityEnum.Comment), title: NOTICES.task.title },
+				guessed: { entity: In([BaseEntityEnum.Task, BaseEntityEnum.ChatMessage]), title: DIRECT }
+			},
+			(where) => listed({ where })
+		),
 		relabelled: await relabel(),
 		removed: (await service.softRemove(NOTICES.direct.id)).title,
 		relabelledWhileRemoved: await isAllowed(relabel()),
@@ -381,8 +398,9 @@ describe('EmployeeNotificationService shows the text of a private message to its
 		});
 
 		it('leaves the body of such a notice out, and keeps the others', () => {
-			const { task, toAdmin, ...quoting } = of('admin').bodies;
+			const { task, order, toAdmin, ...quoting } = of('admin').bodies;
 			expect(task).toBe('Body of task');
+			expect(order).toBe('Body of order');
 			expect(toAdmin).toBe('Body of toAdmin');
 			expect(Object.values(quoting).every((body) => body === null)).toBe(true);
 		});
@@ -445,6 +463,17 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			expect(of('admin').relabelledWhileRemoved).toBe(false);
 			expect(of('admin').recovered).toBe('Anna Reed sent you a message');
 			expect(of('ben').relabelled).toBe(DIRECT);
+		});
+
+		it('finds the notices of other records by their title, however the record is named', () => {
+			for (const reader of ['admin', 'adminWithoutEmployee'] as const) {
+				expect(of(reader).otherRecords).toEqual({
+					ofPlugin: ['order'],
+					listed: ['task'],
+					excluded: ['task'],
+					guessed: []
+				});
+			}
 		});
 
 		it('finds an own notice by its title in a list of receivers', () => {

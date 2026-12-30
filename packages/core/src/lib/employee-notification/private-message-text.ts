@@ -1,4 +1,4 @@
-import { FindOperator, FindOptionsWhere, In, Not } from 'typeorm';
+import { And, Equal, FindOperator, FindOptionsWhere, Not } from 'typeorm';
 import { BaseEntityEnum, ID } from '@gauzy/contracts';
 import { LegacyFindManyOptions, LegacyFindOneOptions, parseFindOptionsSelect } from '../core/utils';
 import { EmployeeNotification } from './employee-notification.entity';
@@ -77,28 +77,30 @@ export function isLimitedToReader(where: NotificationFind['where'], readerEmploy
 	return !!readerEmployeeId && clauses.every((clause) => clause?.receiverEmployeeId === readerEmployeeId);
 }
 
-/** Another record than the quoting one. A name the platform does not know may match it in a database that ignores case. */
-function isOtherKnownEntity(entity: unknown): boolean {
-	const known: unknown[] = Object.values(BaseEntityEnum);
-	return entity !== QUOTING_ENTITY && known.includes(entity);
+function asOperator(condition: unknown): FindOperator<unknown> {
+	if (condition instanceof FindOperator) {
+		return condition;
+	}
+	return Equal(condition);
 }
 
-/** The receivers a condition lists, as TypeORM's `In` or as MikroORM's `$in`. */
-function listedReceivers(receiver: unknown): unknown {
-	const isListOperator = receiver instanceof FindOperator && receiver.type === 'in';
-	if (isListOperator) {
-		return receiver.value;
+/** The clause with one more condition on a column, next to the one it may already have there. */
+function narrowed(
+	clause: NotificationWhere,
+	column: keyof EmployeeNotification,
+	condition: unknown
+): NotificationWhere {
+	const stated: unknown = clause[column];
+	if (stated === undefined) {
+		return { ...clause, [column]: condition };
 	}
-	return receiver?.['$in'];
-}
 
-/** Whether a condition on the receiver leaves room for the reader. */
-function mayBeReceivedBy(readerEmployeeId: ID, receiver: unknown): boolean {
-	if (receiver === undefined || receiver === readerEmployeeId) {
-		return true;
+	const isOnlyKnownToMikroOrm = isObject(stated) && !(stated instanceof FindOperator);
+	if (isOnlyKnownToMikroOrm) {
+		const group = [clause['$and'] ?? []].flat();
+		return { ...clause, $and: [...group, { [column]: condition }] } as NotificationWhere;
 	}
-	const listed = listedReceivers(receiver);
-	return Array.isArray(listed) && listed.includes(readerEmployeeId);
+	return { ...clause, [column]: And(asOperator(stated), asOperator(condition)) };
 }
 
 /** A condition on the text falls into two halves: the reader's own notifications, and those that quote nobody. */
@@ -107,16 +109,9 @@ function readablePartsOf(clause: NotificationWhere, readerEmployeeId?: ID): Noti
 		return [clause];
 	}
 
-	const { entity, receiverEmployeeId } = clause;
-	const halves: NotificationWhere[] = [];
-
-	if (readerEmployeeId && mayBeReceivedBy(readerEmployeeId, receiverEmployeeId)) {
-		halves.push({ ...clause, receiverEmployeeId: readerEmployeeId });
-	}
-	if (entity === undefined) {
-		halves.push({ ...clause, entity: Not(QUOTING_ENTITY) });
-	} else if (isOtherKnownEntity(entity)) {
-		halves.push(clause);
+	const halves = [narrowed(clause, 'entity', Not(QUOTING_ENTITY))];
+	if (readerEmployeeId) {
+		halves.push(narrowed(clause, 'receiverEmployeeId', readerEmployeeId));
 	}
 	return halves;
 }
@@ -135,12 +130,7 @@ export function whereWithReadableText(
 		return where;
 	}
 
-	const readable = clauses.flatMap((clause) => readablePartsOf(clause, readerEmployeeId));
-	if (readable.length === 0) {
-		const matchesNothing: NotificationWhere = { id: In([]) };
-		return matchesNothing;
-	}
-	return readable;
+	return clauses.flatMap((clause) => readablePartsOf(clause, readerEmployeeId));
 }
 
 /** The order of a list, without the text: the place of a notice among known titles would give its quote away. */
