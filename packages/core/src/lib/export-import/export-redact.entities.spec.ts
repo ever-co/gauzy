@@ -137,6 +137,15 @@ describe('export redaction of the real entity graph', () => {
 			}
 		});
 
+		it('masks the structured value of a secret tenant setting as well', () => {
+			const valueJson = { endpoint: 'https://example.com', key: 'live-key' };
+			const secret = Object.assign(new TenantSetting(), { name: 'docs.inboundToken', valueJson });
+			const plain = Object.assign(new TenantSetting(), { name: 'aws_bucket', valueJson });
+
+			expect(redactForExport(TenantSetting, secret).valueJson).toBe(OPAQUE_EXPORT_MASK);
+			expect(redactForExport(TenantSetting, plain).valueJson).toEqual(valueJson);
+		});
+
 		it('blanks user credential digests and keeps the profile columns', () => {
 			const row = Object.assign(new User(), {
 				email: 'alice@example.com',
