@@ -73,7 +73,7 @@ export function withoutQuoteOfOthers<T extends Partial<EmployeeNotification>>(
 
 /** Whether a read answers only what the reader received, so that nothing in it needs to be left out. */
 export function isLimitedToReader(where: NotificationFind['where'], readerEmployeeId?: ID): boolean {
-	const clauses = Array.isArray(where) ? where : [where];
+	const clauses = [where].flat();
 	return !!readerEmployeeId && clauses.every((clause) => clause?.receiverEmployeeId === readerEmployeeId);
 }
 
@@ -101,8 +101,12 @@ function mayBeReceivedBy(readerEmployeeId: ID, receiver: unknown): boolean {
 	return Array.isArray(listed) && listed.includes(readerEmployeeId);
 }
 
-/** The two halves of a condition on the text: the reader's own notifications, and those that quote nobody. */
-function readableHalvesOf(clause: NotificationWhere, readerEmployeeId?: ID): NotificationWhere[] {
+/** A condition on the text falls into two halves: the reader's own notifications, and those that quote nobody. */
+function readablePartsOf(clause: NotificationWhere, readerEmployeeId?: ID): NotificationWhere[] {
+	if (!namesText(clause)) {
+		return [clause];
+	}
+
 	const { entity, receiverEmployeeId } = clause;
 	const halves: NotificationWhere[] = [];
 
@@ -125,26 +129,33 @@ export function whereWithReadableText(
 	where: NotificationWhere | NotificationWhere[] | undefined,
 	readerEmployeeId?: ID
 ): NotificationWhere | NotificationWhere[] | undefined {
-	const clauses = Array.isArray(where) ? where : [where];
+	const clauses = [where].flat();
 	const givesNothingAway = !clauses.some(namesText) || isLimitedToReader(where, readerEmployeeId);
 	if (givesNothingAway) {
 		return where;
 	}
 
-	const readable = clauses.flatMap((clause) =>
-		namesText(clause) ? readableHalvesOf(clause, readerEmployeeId) : [clause]
-	);
-	const matchesNothing: NotificationWhere = { id: In([]) };
-	return readable.length > 0 ? readable : matchesNothing;
+	const readable = clauses.flatMap((clause) => readablePartsOf(clause, readerEmployeeId));
+	if (readable.length === 0) {
+		const matchesNothing: NotificationWhere = { id: In([]) };
+		return matchesNothing;
+	}
+	return readable;
 }
 
 /** The order of a list, without the text: the place of a notice among known titles would give its quote away. */
-function orderWithoutText(order: object): object | undefined {
+function orderWithoutText(order: unknown): unknown {
+	if (!isObject(order)) {
+		return order;
+	}
 	const rest = Object.entries(order)
 		.filter(([name]) => isAboutSomethingElse(name))
-		.map(([name, value]) => [name, isObject(value) ? orderWithoutText(value) : value])
+		.map(([name, value]) => [name, orderWithoutText(value)])
 		.filter(([, value]) => value !== undefined);
-	return rest.length > 0 ? Object.fromEntries(rest) : undefined;
+	if (rest.length === 0) {
+		return undefined;
+	}
+	return Object.fromEntries(rest);
 }
 
 /** The read of a caller, with nothing in it that gives the quote of a private message to others away. */

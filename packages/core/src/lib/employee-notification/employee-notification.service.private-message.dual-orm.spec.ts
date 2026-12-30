@@ -105,6 +105,14 @@ const ORDERS: Record<string, object> = {
 	aliased: { 'e0.title': 'DESC' }
 };
 
+/** The platform answers no current employee for somebody who may act for others. */
+function currentEmployeeOf(reader: IReader): string | null {
+	if (reader.readsEveryone) {
+		return null;
+	}
+	return reader.employeeId;
+}
+
 interface IAnswers {
 	list: Record<string, string>;
 	page: Record<string, string>;
@@ -159,7 +167,7 @@ async function answersOf<A>(
 async function readAs(service: any, reader: IReader, stored: () => Promise<any[]>): Promise<IAnswers> {
 	// From the registry the service was read in, so that it knows the operator.
 	const { In } = require('typeorm');
-	const own = reader.employeeId === ADMIN ? NOTICES.toAdmin : NOTICES.direct;
+	const own = Object.values(NOTICES).find((notice) => notice.receiver === reader.employeeId) ?? NOTICES.direct;
 	const readable = reader.readsEveryone
 		? NAMES
 		: NAMES.filter((name) => NOTICES[name].receiver === reader.employeeId);
@@ -301,9 +309,7 @@ async function readThroughBothOrms(): Promise<Record<string, Answers>> {
 							employeeId: reader.employeeId
 						});
 						jest.spyOn(RequestContext, 'currentTenantId').mockReturnValue(TENANT);
-						jest.spyOn(RequestContext, 'currentEmployeeId').mockReturnValue(
-							reader.readsEveryone ? null : reader.employeeId
-						);
+						jest.spyOn(RequestContext, 'currentEmployeeId').mockReturnValue(currentEmployeeOf(reader));
 						jest.spyOn(RequestContext, 'hasPermission').mockImplementation(
 							(permission) =>
 								reader.readsEveryone && permission === PermissionsEnum.CHANGE_SELECTED_EMPLOYEE
@@ -419,7 +425,7 @@ describe('EmployeeNotificationService shows the text of a private message to its
 		it('sorts by the title only where the reader may read all of them', () => {
 			const oldestFirst = NAMES;
 			const byStoredTitle = NAMES.filter((name) => NOTICES[name].receiver === BEN).sort((a, b) =>
-				STORED[a] < STORED[b] ? 1 : -1
+				STORED[b].localeCompare(STORED[a])
 			);
 			expect(of('admin').byTitle).toEqual(oldestFirst);
 			expect(of('ben').byTitleOfBen).toEqual(byStoredTitle);
