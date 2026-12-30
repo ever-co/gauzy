@@ -77,6 +77,23 @@ const READERS = {
 } satisfies Record<string, IReader>;
 type ReaderName = keyof typeof READERS;
 
+/** Every way to filter by a title. TypeORM refuses the last five. */
+const conditionsOn = (title: string): Record<string, object> => ({
+	column: { title },
+	or: { $or: [{ title }] },
+	and: { $and: [{ title }] },
+	not: { $not: { title } },
+	aliased: { 'e0.title': title },
+	aliasedInRelation: { receiverEmployee: { 'e0.title': title } }
+});
+
+/** Every way to sort by the title. */
+const ORDERS: Record<string, object> = {
+	column: { title: 'DESC' },
+	emptyValue: { title: '' },
+	aliased: { 'e0.title': 'DESC' }
+};
+
 interface IAnswers {
 	list: Record<string, string>;
 	page: Record<string, string>;
@@ -93,9 +110,13 @@ interface IAnswers {
 	byTitleOfBen: string[];
 	removed: string;
 	recovered: string;
+	ownInListOfReceivers: string[] | 'refused';
 	removesNoticeOfAdmin: boolean;
 	restoresNoticeOfAdmin: boolean;
 	storedAfterwards: Record<string, string>;
+	rightGuesses: Record<string, string[] | 'refused'>;
+	wrongGuesses: Record<string, string[] | 'refused'>;
+	orders: Record<string, string[] | 'refused'>;
 }
 
 const nameOf = (id: string) => NAMES.find((name) => NOTICES[name].id === id) as string;
@@ -109,7 +130,21 @@ const isAllowed = (action: Promise<unknown>) =>
 		() => false
 	);
 
+/** What each of the reads answers. */
+async function answersOf<A>(
+	finds: Record<string, object>,
+	read: (find: object) => Promise<A>
+): Promise<Record<string, A>> {
+	const answers: Record<string, A> = {};
+	for (const [form, find] of Object.entries(finds)) {
+		answers[form] = await read(find);
+	}
+	return answers;
+}
+
 async function readAs(service: any, reader: IReader, stored: () => Promise<any[]>): Promise<IAnswers> {
+	// From the registry the service was read in, so that it knows the operator.
+	const { In } = require('typeorm');
 	const own = reader.employeeId === ADMIN ? NOTICES.toAdmin : NOTICES.direct;
 	const readable = reader.readsEveryone
 		? NAMES
@@ -121,6 +156,11 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 
 	const list = await service.findAll({ where: {} });
 	const guess = { where: { title: DIRECT } };
+	const listed = (find: object): Promise<string[] | 'refused'> =>
+		service.findAll({ where: {}, ...find }).then(
+			(page: any) => namesOf(page.items),
+			() => 'refused'
+		);
 	return {
 		list: titlesOf(list.items),
 		page: titlesOf((await service.paginate({ where: {}, take: 20 })).items),
@@ -141,11 +181,21 @@ async function readAs(service: any, reader: IReader, stored: () => Promise<any[]
 		byTitleOfBen: namesOf(
 			(await service.findAll({ where: { receiverEmployeeId: BEN }, order: { title: 'DESC' } })).items
 		),
+		ownInListOfReceivers: await listed({
+			where: {
+				title: own.title,
+				entity: BaseEntityEnum.ChatMessage,
+				receiverEmployeeId: In([reader.employeeId ?? BEN])
+			}
+		}),
 		removed: (await service.softRemove(NOTICES.direct.id)).title,
 		recovered: (await service.softRecover(NOTICES.direct.id)).title,
 		removesNoticeOfAdmin: await isAllowed(service.softRemove(NOTICES.toAdmin.id)),
 		restoresNoticeOfAdmin: await isAllowed(service.softRecover(NOTICES.toAdmin.id)),
-		storedAfterwards: titlesOf(await stored())
+		storedAfterwards: titlesOf(await stored()),
+		rightGuesses: await answersOf(conditionsOn(DIRECT), (where) => listed({ where })),
+		wrongGuesses: await answersOf(conditionsOn('Anna Reed sent you a message: no'), (where) => listed({ where })),
+		orders: await answersOf(ORDERS, (order) => listed({ order }))
 	};
 }
 
@@ -314,10 +364,22 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			}
 		});
 
+		it('answers a right guess like a wrong one, whatever form the filter takes', () => {
+			for (const reader of ['admin', 'adminWithoutEmployee'] as const) {
+				expect(of(reader).rightGuesses).toEqual(of(reader).wrongGuesses);
+			}
+		});
+
 		it('still finds a notice by its title where the reader may read it', () => {
 			expect(of('admin').ownTitleInList).toEqual(['toAdmin']);
 			expect(of('admin').taskTitleCount).toBe(1);
 			expect(of('ben').taskTitleCount).toBe(1);
+		});
+
+		it('never sorts by the title of somebody else, whatever form the order takes', () => {
+			const { emptyValue, aliased, column } = of('admin').orders;
+			expect(emptyValue).toEqual(column);
+			expect(aliased).toEqual(column);
 		});
 
 		it('sorts by the title only where the reader may read all of them', () => {
@@ -336,6 +398,11 @@ describe('EmployeeNotificationService shows the text of a private message to its
 			for (const reader of ['admin', 'adminWithoutEmployee', 'ben'] as const) {
 				expect(of(reader).storedAfterwards).toEqual(STORED);
 			}
+		});
+
+		it('finds an own notice by its title in a list of receivers', () => {
+			expect(of('admin').ownInListOfReceivers).toEqual(['toAdmin']);
+			expect(of('adminWithoutEmployee').ownInListOfReceivers).toEqual([]);
 		});
 
 		it('lets an employee remove or restore no notice of somebody else', () => {

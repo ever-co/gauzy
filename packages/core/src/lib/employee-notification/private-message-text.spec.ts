@@ -1,3 +1,4 @@
+import { Not } from 'typeorm';
 import { BaseEntityEnum } from '@gauzy/contracts';
 import { EmployeeNotification } from './employee-notification.entity';
 import { findWithReadableText, whereWithReadableText, withoutQuoteOfOthers } from './private-message-text';
@@ -40,6 +41,23 @@ describe('the text of a private message in a notice', () => {
 		expect(where).toEqual([{ title: GUESS, entity: lowerCased, receiverEmployeeId: ADMIN }]);
 	});
 
+	it.each<[string, object]>([
+		['an alias', { 'e0.title': GUESS }],
+		['a cast', { 'title::text': GUESS }],
+		['another case', { 'e0.TITLE': GUESS }],
+		['an operator within an operator', { $or: [{ $and: [{ message: GUESS }] }] }],
+		['a relation', { organization: { 'e0.title': GUESS } }]
+	])('matches only what the reader may read when the title is named through %s', (_form, condition) => {
+		expect(whereWithReadableText(condition, ADMIN)).toEqual([
+			{ ...condition, receiverEmployeeId: ADMIN },
+			{ ...condition, entity: Not(BaseEntityEnum.ChatMessage) }
+		]);
+	});
+
+	it('takes a row for a private message when it was read without its record', () => {
+		expect(withoutQuoteOfOthers({ title: GUESS }, ADMIN).title).toBe('Anna Reed sent you a message');
+	});
+
 	it('leaves a condition without the text, and a read of the own notices, as they are', () => {
 		const unread = { isRead: false };
 		const ownTitle = { title: GUESS, receiverEmployeeId: ADMIN };
@@ -48,6 +66,14 @@ describe('the text of a private message in a notice', () => {
 		expect(whereWithReadableText(unread, ADMIN)).toBe(unread);
 		expect(whereWithReadableText(ownTitle, ADMIN)).toBe(ownTitle);
 		expect(findWithReadableText(own, ADMIN)).toBe(own);
+	});
+
+	it.each<[string, object]>([
+		['an empty direction', { title: '', createdAt: 'DESC' }],
+		['an alias', { 'e0.title': 'ASC', createdAt: 'DESC' }],
+		['a relation', { tenant: { 'e0.title': 'ASC' }, createdAt: 'DESC' }]
+	])('takes the title out of the order when it is named through %s', (_form, order) => {
+		expect(findWithReadableText({ where: {}, order }, ADMIN).order).toEqual({ createdAt: 'DESC' });
 	});
 
 	it('keeps the other columns of the order', () => {

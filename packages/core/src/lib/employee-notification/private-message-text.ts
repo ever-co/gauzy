@@ -1,6 +1,6 @@
-import { FindOptionsWhere, In, Not } from 'typeorm';
+import { FindOperator, FindOptionsWhere, In, Not } from 'typeorm';
 import { BaseEntityEnum, ID } from '@gauzy/contracts';
-import { LegacyFindManyOptions, LegacyFindOneOptions } from '../core/utils';
+import { LegacyFindManyOptions, LegacyFindOneOptions, parseFindOptionsSelect } from '../core/utils';
 import { EmployeeNotification } from './employee-notification.entity';
 
 type NotificationWhere = FindOptionsWhere<EmployeeNotification>;
@@ -13,11 +13,32 @@ const QUOTING_ENTITY = BaseEntityEnum.ChatMessage;
 const QUOTE_SEPARATOR = ': ';
 
 /** The columns that hold the quote. */
-const TEXT_COLUMNS = ['title', 'message'] as const;
+const TEXT_COLUMNS = ['title', 'message'];
 
-function namesText(columns: object | undefined): boolean {
-	const named = Array.isArray(columns) ? columns : Object.keys(columns ?? {}).filter((column) => !!columns[column]);
-	return TEXT_COLUMNS.some((column) => named.includes(column));
+/** The name of a column, or of an operator such as `$or`. */
+const PLAIN_NAME = /^\$?\w+$/;
+
+function isObject(value: unknown): value is object {
+	return !!value && typeof value === 'object';
+}
+
+/** Any other spelling counts as the text, because an ORM may take it for the column: "e0.title", "title::text". */
+function isAboutSomethingElse(name: string): boolean {
+	return PLAIN_NAME.test(name) && !TEXT_COLUMNS.includes(name.toLowerCase());
+}
+
+/** Whether a condition, an order or a selection names the text, at any depth. An empty value names it too. */
+function namesText(part: unknown): boolean {
+	if (!isObject(part) || part instanceof FindOperator) {
+		return false;
+	}
+	return Object.entries(part)
+		.filter(([, value]) => value !== undefined)
+		.some(([name, value]) => !isAboutSomethingElse(name) || namesText(value));
+}
+
+function copyOf<T extends object>(row: T): T {
+	return Object.assign(Object.create(Object.getPrototypeOf(row)), row);
 }
 
 function titleWithoutQuote(title: string | null | undefined): string | null | undefined {
@@ -27,19 +48,20 @@ function titleWithoutQuote(title: string | null | undefined): string | null | un
 /**
  * The notification as `readerEmployeeId` may read it: the quote of a private message only when they received it.
  *
- * It answers a copy, because the row read may be the one an ORM writes back.
+ * A row read without its `entity` counts as one. It answers a copy, because the row read may be the one an ORM writes back.
  */
 export function withoutQuoteOfOthers<T extends Partial<EmployeeNotification>>(
 	notification: T,
 	readerEmployeeId?: ID
 ): T {
-	const isQuoting = notification?.entity === QUOTING_ENTITY;
+	const entity = notification?.entity;
+	const isQuoting = entity === QUOTING_ENTITY || entity === undefined;
 	const isReceiver = !!readerEmployeeId && notification?.receiverEmployeeId === readerEmployeeId;
-	if (!isQuoting || isReceiver) {
+	if (!notification || !isQuoting || isReceiver) {
 		return notification;
 	}
 
-	const copy: T = Object.assign(Object.create(Object.getPrototypeOf(notification)), notification);
+	const copy = copyOf(notification);
 	if (copy.title) {
 		copy.title = titleWithoutQuote(copy.title);
 	}
@@ -61,13 +83,20 @@ function isOtherKnownEntity(entity: unknown): boolean {
 	return entity !== QUOTING_ENTITY && known.includes(entity);
 }
 
+/** Whether a condition on the receiver leaves room for the reader. */
+function mayBeReceivedBy(readerEmployeeId: ID, receiver: unknown): boolean {
+	if (receiver instanceof FindOperator) {
+		return receiver.type === 'in' && receiver.value.includes(readerEmployeeId);
+	}
+	return receiver === undefined || receiver === readerEmployeeId;
+}
+
 /** The two halves of a condition on the text: the reader's own notifications, and those that quote nobody. */
 function readableHalvesOf(clause: NotificationWhere, readerEmployeeId?: ID): NotificationWhere[] {
 	const { entity, receiverEmployeeId } = clause;
 	const halves: NotificationWhere[] = [];
 
-	const mayBeOwn = receiverEmployeeId === undefined || receiverEmployeeId === readerEmployeeId;
-	if (readerEmployeeId && mayBeOwn) {
+	if (readerEmployeeId && mayBeReceivedBy(readerEmployeeId, receiverEmployeeId)) {
 		halves.push({ ...clause, receiverEmployeeId: readerEmployeeId });
 	}
 	if (entity === undefined) {
@@ -100,21 +129,25 @@ export function whereWithReadableText(
 }
 
 /** The order of a list, without the text: the place of a notice among known titles would give its quote away. */
-function orderWithoutText(order: NotificationFind['order']): NotificationFind['order'] {
-	const rest = Object.entries(order).filter(([column]) => !(TEXT_COLUMNS as readonly string[]).includes(column));
+function orderWithoutText(order: object): object | undefined {
+	const rest = Object.entries(order)
+		.filter(([name]) => isAboutSomethingElse(name))
+		.map(([name, value]) => [name, isObject(value) ? orderWithoutText(value) : value])
+		.filter(([, value]) => value !== undefined);
 	return rest.length > 0 ? Object.fromEntries(rest) : undefined;
 }
 
 /** The read of a caller, with nothing in it that gives the quote of a private message to others away. */
 export function findWithReadableText<F extends NotificationFind>(find: F, readerEmployeeId?: ID): F {
-	const { where, order, select } = find;
+	const { where, order } = find;
+	const select = parseFindOptionsSelect(find.select);
 	if (isLimitedToReader(where, readerEmployeeId)) {
 		return find;
 	}
 
 	const readable = { ...find, where: whereWithReadableText(where, readerEmployeeId) };
 	if (namesText(order)) {
-		readable.order = orderWithoutText(order);
+		readable.order = orderWithoutText(order) as F['order'];
 	}
 	// Whole rows, because on MikroORM a selection of columns never answers `receiverEmployeeId`, which tells whose text it is.
 	if (namesText(select)) {
