@@ -5,9 +5,12 @@ import { IRepositoryModel, RepositoriesService } from './repositories.service';
 class ProductFixture {
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
+
+	@Column({ unique: true })
+	code: string;
 }
 
-/** An option group cannot be written without its product. */
+/** An option group cannot be written without its product, and names a sibling and a language only where it has one. */
 @Entity('order_test_option_group')
 class OptionGroupFixture {
 	@PrimaryGeneratedColumn('uuid')
@@ -22,6 +25,13 @@ class OptionGroupFixture {
 
 	@Column()
 	productId: string;
+
+	@ManyToOne(() => ProductFixture, { nullable: true })
+	@JoinColumn({ referencedColumnName: 'code' })
+	replaces: ProductFixture;
+
+	@Column({ nullable: true })
+	replacesCode: string;
 }
 
 @Entity('order_test_note')
@@ -68,5 +78,13 @@ describe('RepositoriesService: what an import needs to know of a table', () => {
 		const tables = service.requiredTablesFirst(items).map(({ repository }) => repository.metadata.tableName);
 
 		expect(tables).toEqual(['order_test_note', 'order_test_product', 'order_test_option_group']);
+	});
+
+	it('maps a link that holds the id of a row, and leaves one that holds a code', async () => {
+		const { foreignKeys } = await graphOf(OptionGroupFixture);
+
+		expect(foreignKeys?.map(({ column, isRequired }) => ({ column, isRequired }))).toEqual([
+			{ column: 'productId', isRequired: true }
+		]);
 	});
 });

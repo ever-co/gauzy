@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { camelCase } from 'typeorm/util/StringUtils';
 import { ConfigService } from '@gauzy/config';
 import { getEntitiesFromPlugins } from '@gauzy/plugin';
@@ -1209,6 +1210,17 @@ export class RepositoriesService implements OnModuleInit {
 	}
 
 	/**
+	 * Whether a relation holds the id of the other row, which gets another one when it is imported. The language of an
+	 * organization is held by its code, which stays the same everywhere.
+	 *
+	 * @param relation - A relation of an entity.
+	 */
+	private namesRowById(relation: RelationMetadata): boolean {
+		const referenced = relation.joinColumns[0]?.referencedColumn;
+		return !referenced || referenced.isPrimary;
+	}
+
+	/**
 	 * A helper function to get the repository relations graph
 	 * @param repository the repository to work on
 	 */
@@ -1246,6 +1258,7 @@ export class RepositoriesService implements OnModuleInit {
 		const foreignKeys =
 			entityMetadata.relations
 				.filter((relation) => relation.propertyName && (relation.isManyToOne || relation.isOneToOne))
+				.filter((relation) => this.namesRowById(relation))
 				.filter(
 					(relation) =>
 						![
