@@ -15,7 +15,7 @@ import {
 	IUser
 } from '@gauzy/contracts';
 import { GoalSettingsService, OrganizationTeamsService, Store } from '@gauzy/ui-core/core';
-import { debounceTime, filter, firstValueFrom, tap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, firstValueFrom, pairwise, startWith, tap } from 'rxjs';
 import { EditTimeFrameComponent } from '../../goal-settings/edit-time-frame/edit-time-frame.component';
 import { isFuture } from 'date-fns';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -92,6 +92,15 @@ export class EditObjectiveComponent implements OnInit, OnDestroy {
 			.pipe(
 				filter((user: IUser) => !!user),
 				tap((user: IUser) => this.selectorsVisibility(user)),
+				untilDestroyed(this)
+			)
+			.subscribe();
+		this.form.controls['level'].valueChanges
+			.pipe(
+				startWith(this.form.controls['level'].value),
+				distinctUntilChanged(),
+				pairwise(),
+				tap(() => this.form.controls['ownerId'].setValue(null)),
 				untilDestroyed(this)
 			)
 			.subscribe();
@@ -198,22 +207,21 @@ export class EditObjectiveComponent implements OnInit, OnDestroy {
 		}
 	}
 
+	get isSaveDisabled(): boolean {
+		return this.form.invalid || (this.hideOrg && this.form.value.level === GoalLevelEnum.ORGANIZATION);
+	}
+
 	saveObjective() {
+		if (this.isSaveDisabled) return;
 		const { id: organizationId, tenantId } = this.organization;
+		const { ownerId, ...formValue } = this.form.value;
 		const objectiveData = {
-			...{ organizationId, tenantId },
-			...this.form.value
+			organizationId,
+			tenantId,
+			...formValue,
+			ownerEmployeeId: formValue.level === GoalLevelEnum.EMPLOYEE ? ownerId : null,
+			ownerTeamId: formValue.level === GoalLevelEnum.TEAM ? ownerId : null
 		};
-		objectiveData[
-			this.form.value.level === GoalLevelEnum.EMPLOYEE
-				? 'ownerEmployee'
-				: this.form.value.level === GoalLevelEnum.TEAM
-				? 'ownerTeam'
-				: 'organization'
-		] = this.form.value.owner;
-		delete objectiveData.owner;
-		delete objectiveData.organization;
-		if (this.form.invalid) return;
 		this.closeDialog(objectiveData);
 	}
 

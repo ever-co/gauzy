@@ -129,9 +129,7 @@
 		</button>
 		<button
 			nbButton
-			[disabled]="
-				form.invalid || hideOrg ? true : this.form.value.level === goalLevelEnum.ORGANIZATION ? false : true
-			"
+			[disabled]="isSaveDisabled"
 			status="success"
 			size="small"
 			(click)="saveObjective()"
