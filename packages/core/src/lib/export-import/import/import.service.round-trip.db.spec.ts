@@ -29,7 +29,7 @@ jest.mock('../import-record', () => ({
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { AfterLoad, Column, DataSource, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { ExportRedacted } from '../export-redact.decorator';
 import { ExportService } from '../export/export.service';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
@@ -46,11 +46,18 @@ const ELSEWHERE = 'c0000000-0000-4000-8000-0000000000c4';
 
 @Entity('picture')
 class PictureFixture {
+	static loaded = 0;
+
 	@PrimaryGeneratedColumn('uuid')
 	id: string;
 
 	@Column()
 	tenantId: string;
+
+	@AfterLoad()
+	countLoads() {
+		PictureFixture.loaded++;
+	}
 }
 
 /** A plugin table that holds ids in plain columns, structured values, binary content and a link without a column. */
@@ -77,7 +84,7 @@ class MessageFixture {
 	@Column({ type: 'blob', nullable: true })
 	content: Buffer;
 
-	@ManyToOne(() => PictureFixture, { nullable: true })
+	@ManyToOne(() => PictureFixture, { nullable: true, eager: true })
 	@JoinColumn()
 	picture: PictureFixture;
 }
@@ -238,6 +245,18 @@ describe('ImportService: an archive the export wrote', () => {
 		await exportTenant();
 
 		expect(await readFile(join(folder, 'message.csv'), 'utf8')).toContain(PICTURE);
+	});
+
+	it('writes such a link without loading the record behind it, which can name the row in turn', async () => {
+		await dataSource.getRepository(PictureFixture).insert({ id: PICTURE, tenantId: TENANT });
+		await message(FIRST, 'with a picture', { picture: { id: PICTURE } });
+		const [, messages] = items();
+		PictureFixture.loaded = 0;
+
+		await new ExportService({} as any).getAsCsv({ csvDir: folder } as any, messages, { tenantId: TENANT });
+
+		expect(await readFile(join(folder, 'message.csv'), 'utf8')).toContain(PICTURE);
+		expect(PictureFixture.loaded).toBe(0);
 	});
 
 	it('links the imported rows to each other, whatever order they come in', async () => {

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { FindManyOptions, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { v4 as uuidv4 } from 'uuid';
 // archiver 8 is ES modules with one class per format (the `archiver('zip')` factory is gone).
 import { ZipArchive } from 'archiver';
@@ -194,7 +195,8 @@ export class ExportService {
 		const { repository } = item;
 		const nameFile = repository.metadata.tableName;
 
-		const [items, itemsCount] = await repository.findAndCount(conditions);
+		const loading = this.withoutLinkedRecords(repository);
+		const [items, itemsCount] = await repository.findAndCount({ ...conditions, ...loading });
 
 		/**
 		 * Include global (default) entities used in the current organization.
@@ -213,7 +215,7 @@ export class ExportService {
 
 		if (item.isTenantBased !== false && item.excludeGlobalDefaults !== true && hasTenantId && hasOrganizationId) {
 			const sharedRows = { tenantId: IsNull(), organizationId: IsNull() };
-			[defaultItems, defaultItemsCount] = await repository.findAndCount({ where: sharedRows });
+			[defaultItems, defaultItemsCount] = await repository.findAndCount({ where: sharedRows, ...loading });
 			exportedRows.push(sharedRows);
 		}
 
@@ -277,6 +279,33 @@ export class ExportService {
 		});
 	}
 
+	/** The relations of a table whose foreign key is no property of the entity. */
+	private unnamedLinks(repository: Repository<any>): RelationMetadata[] {
+		const { relations = [] } = repository.metadata;
+		return relations.filter(({ joinColumns, propertyName }) =>
+			joinColumns.some((column) => column.propertyName === propertyName)
+		);
+	}
+
+	/**
+	 * Keeps the records behind such links from being loaded with the rows: the archive only needs their ids, which
+	 * {@link linksWithoutColumn} reads. A product variant and its price name each other, and loading them never ended
+	 * under MikroORM. Every other relation the entity always loads is loaded as before.
+	 *
+	 * @param repository - The repository of the exported table.
+	 */
+	private withoutLinkedRecords(repository: Repository<any>): FindManyOptions {
+		const unnamed = this.unnamedLinks(repository);
+		if (!unnamed.some(({ isEager }) => isEager)) {
+			return {};
+		}
+		const others = repository.metadata.eagerRelations.filter((relation) => !unnamed.includes(relation));
+		return {
+			loadEagerRelations: false,
+			relations: Object.fromEntries(others.map(({ propertyName }) => [propertyName, true]))
+		};
+	}
+
 	/**
 	 * Reads the links whose foreign key is no property of the entity (`equipment.image`). Nothing loads them with the
 	 * row, so the archive lost them. They are read apart from the rows, because the entities take no bare id there under
@@ -290,12 +319,7 @@ export class ExportService {
 		repository: Repository<any>,
 		where: FindOptionsWhere<any>[]
 	): Promise<Map<unknown, Record<string, unknown>>> {
-		const { relations = [] } = repository.metadata;
-		const names = relations
-			.filter(({ joinColumns, propertyName }) =>
-				joinColumns.some((column) => column.propertyName === propertyName)
-			)
-			.map(({ propertyName }) => propertyName);
+		const names = this.unnamedLinks(repository).map(({ propertyName }) => propertyName);
 		if (names.length === 0) {
 			return new Map();
 		}
