@@ -508,6 +508,12 @@ export * from './lib/database/database.module';
 // entity is registered for export automatically, which is right for authored records and wrong for
 // tables the platform rebuilds after an import.
 export { isExportSkipped, SKIP_EXPORT_METADATA, SkipExport, skipExport } from './lib/export-import/skip-export.decorator';
+// Export opt-in for plugin entities whose rows without a tenant are published to every tenant.
+export {
+	SHARED_ROWS_METADATA,
+	shareRowsWithEveryTenant,
+	sharesRowsWithEveryTenant
+} from './lib/export-import/shared-rows';
 // Column-level counterpart: mark a credential column so the CSV export writes it masked. Public for
 // the same reason — plugin entities carry credentials too, and `csv-writer` reads properties
 // directly, so class-transformer's `@Exclude` does not reach them (GHSA-j5h5-r956-rxc3).

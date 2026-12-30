@@ -1,9 +1,12 @@
 import * as chalk from 'chalk';
-import { SeederModule } from '@gauzy/core';
+import { SeederModule, shareRowsWithEveryTenant } from '@gauzy/core';
 import { GauzyCorePlugin as Plugin, IOnPluginBootstrap, IOnPluginDestroy, IOnPluginSeedable } from '@gauzy/plugin';
 import { ChangelogModule } from './changelog.module';
 import { Changelog } from './changelog.entity';
 import { ChangelogSeederService } from './changelog-seeder.service';
+
+// The entries of the platform have no tenant, and every tenant reads them.
+shareRowsWithEveryTenant(Changelog);
 
 @Plugin({
 	imports: [ChangelogModule, SeederModule],
