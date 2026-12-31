@@ -23,8 +23,8 @@ import { AsyncPipe } from '@angular/common';
     imports: [TextAreaComponent, AsyncPipe]
 })
 export class NoteComponent implements ControlValueAccessor {
-	private onChange: (value: string) => void;
-	private onTouched: () => void;
+	private onChange: (value: string) => void = () => {};
+	private onTouched: () => void = () => {};
 	// Flag to control whether to update the store
 	protected useStore: boolean = true;
 	constructor(
