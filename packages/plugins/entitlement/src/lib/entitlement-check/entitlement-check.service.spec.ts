@@ -120,7 +120,9 @@ function matches(row: Record<string, any>, where: Record<string, any> = {}): boo
 	});
 }
 
-/** A right, as the check reads it. */
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+/** A right, as the check reads it. It runs for another day, whenever the test is run. */
 function rightRow(overrides: Record<string, unknown> = {}) {
 	return {
 		id: RIGHT,
@@ -130,7 +132,7 @@ function rightRow(overrides: Record<string, unknown> = {}) {
 		kind: EntitlementKind.SEAT,
 		quantity: 3,
 		startsAt: new Date('2026-01-01T00:00:00.000Z'),
-		endsAt: new Date('2026-12-31T00:00:00.000Z'),
+		endsAt: new Date(Date.now() + DAY_IN_MS),
 		gracePeriodDays: 0,
 		activationLimit: null as number | null,
 		activationCount: 0,
