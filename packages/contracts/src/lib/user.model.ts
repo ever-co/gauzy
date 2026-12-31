@@ -224,6 +224,12 @@ export interface IUserEmailInput {
 	email: string;
 }
 
+/** Asks for the sign-in code of an address by email (`POST /api/auth/signin.email`). */
+export interface ISigninCodeRequestInput extends IUserEmailInput {
+	/** The email carries the code without the sign-in link, whose use would spend the code. */
+	codeOnly?: boolean;
+}
+
 export interface IUserPasswordInput {
 	password: string;
 }
@@ -281,6 +287,10 @@ export interface IUserSigninWorkspaceResponse {
 	defaultOrganizationId?: ID;
 	lastTeamId?: ID;
 	lastOrganizationId?: ID;
+	/** `GET /auth/workspaces` only: the caller's own workspace is all it lists until they confirm their address. */
+	awaitsAddressConfirmation?: boolean;
+	/** Set with `awaitsAddressConfirmation`: whether `POST /auth/email/verify/resend-link` sends them the link. */
+	canSendConfirmationLink?: boolean;
 }
 
 export interface IAuthResponse {
@@ -315,16 +325,33 @@ export interface IUserCreateInput extends IRelationalImageAsset {
 	lastOrganizationId?: ID;
 }
 
-export interface IUserUpdateInput extends IUserCreateInput {
-	id?: string;
-	/** The caller's present password, when the API asks for it before it changes their own email or password. */
+/** What confirms that a change of one's own email or password comes from the owner of the account: one of the two. */
+export interface IAccountChangeProof {
+	/** The caller's present password. */
 	currentPassword?: string;
+	/** The code of the sign-in code email (`POST /api/auth/signin.email`), sent to the caller's present address. */
+	currentEmailCode?: string;
 }
 
-/** The `code` of the API's answer when a change of one's own email or password needs the current password. */
+export interface IUserUpdateInput extends IUserCreateInput, IAccountChangeProof {
+	id?: string;
+}
+
+/** The `code` of the API's answer when a change of one's own email or password has to be confirmed. */
 export enum CurrentPasswordErrorCode {
 	REQUIRED = 'CURRENT_PASSWORD_REQUIRED',
-	INVALID = 'CURRENT_PASSWORD_INVALID'
+	INVALID = 'CURRENT_PASSWORD_INVALID',
+	/** The account has no password: only the emailed code confirms the change. */
+	EMAIL_CODE_REQUIRED = 'CURRENT_EMAIL_CODE_REQUIRED',
+	EMAIL_CODE_INVALID = 'CURRENT_EMAIL_CODE_INVALID'
+}
+
+/** The body of the API's answer when a change of one's own email or password has to be confirmed. */
+export interface ICurrentPasswordRefusal {
+	code: CurrentPasswordErrorCode;
+	message: string;
+	/** Whether this API takes `currentEmailCode`. Absent from an API that only knows the password. */
+	acceptsEmailCode?: boolean;
 }
 
 export enum LanguagesEnum {

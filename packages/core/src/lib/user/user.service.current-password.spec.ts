@@ -15,14 +15,17 @@ import { UpdateUserDTO } from './dto';
 import { UserService } from './user.service';
 
 /**
- * A person who changes their own password or address states the current one: always checked when it is sent, and
- * required where the deployment asks for it. A session left open is then not enough to take the account over.
+ * A person who changes their own password or address confirms it with their current password, or with the sign-in code
+ * e-mailed to their current address: always checked when one is sent, and required where the deployment asks for it. A
+ * session left open is then not enough to take the account over.
  */
 
 const MARIE = 'user-marie';
 const ADMIN = 'user-admin';
 const REQUIRED = { response: { statusCode: 400, code: 'CURRENT_PASSWORD_REQUIRED' } };
 const INVALID = { response: { statusCode: 400, code: 'CURRENT_PASSWORD_INVALID' } };
+const CODE_REQUIRED = { response: { statusCode: 400, code: 'CURRENT_EMAIL_CODE_REQUIRED', acceptsEmailCode: true } };
+const CODE_INVALID = { response: { statusCode: 400, code: 'CURRENT_EMAIL_CODE_INVALID' } };
 
 const configured = process.env[ACCOUNT_CHANGE_PASSWORD_ENV];
 
@@ -51,6 +54,7 @@ function marieChangedBy(caller: string, stored: Record<string, unknown> = {}) {
 		getPasswordHash: jest.fn(async (password: string) => `hashed:${password}`),
 		moveToUnconfirmedAddress: jest.fn(async () => undefined),
 		publishEmailChanged: jest.fn(),
+		claimSignInCode: jest.fn(async (_id: string, _email: string, code: string) => code === 'ABCD2345'),
 		save
 	});
 	jest.spyOn(RequestContext, 'currentUserId').mockReturnValue(caller);
@@ -62,9 +66,9 @@ function marieChangedBy(caller: string, stored: Record<string, unknown> = {}) {
 	jest.spyOn(RequestContext, 'hasPermission').mockImplementation((permission) =>
 		[PermissionsEnum.ORG_USERS_EDIT, PermissionsEnum.PROFILE_EDIT].includes(permission as PermissionsEnum)
 	);
-	const update = (body: Record<string, unknown>, currentPassword?: string) =>
-		service.updateProfile(MARIE, body, currentPassword);
-	return { service: service as UserService, update, save, attempt, attempts };
+	const update = (body: Record<string, unknown>, currentPassword?: string, currentEmailCode?: string) =>
+		service.updateProfile(MARIE, body, currentPassword, currentEmailCode);
+	return { service, update, save, attempt, attempts };
 }
 
 afterEach(() => {
@@ -121,19 +125,63 @@ describe.each(changes)('UserService.updateProfile: the caller changes their own 
 		expect(save).toHaveBeenCalledTimes(1);
 		expect(attempt.succeed).toHaveBeenCalledTimes(1);
 	});
-});
 
-describe('UserService.updateProfile: what the current password does not concern', () => {
-	beforeEach(() => {
+	it.each([
+		['with a password', 'hashed:current-one'],
+		['without a password', null]
+	])('goes through with the code e-mailed to the current address, for an account %s', async (_account, hash) => {
 		process.env[ACCOUNT_CHANGE_PASSWORD_ENV] = 'true';
+		const { service, update, save, attempt, attempts } = marieChangedBy(MARIE, { hash });
+
+		await update({ ...change }, undefined, 'ABCD2345');
+
+		expect(service.claimSignInCode).toHaveBeenCalledWith(MARIE, 'marie@example.com', 'ABCD2345');
+		expect(attempts.begin).toHaveBeenCalledWith(LoginAttemptScope.MAGIC_CODE, 'marie@example.com');
+		expect(attempt.succeed).toHaveBeenCalledTimes(1);
+		expect(save).toHaveBeenCalledTimes(1);
 	});
 
-	it('lets an account without a password set its first one', async () => {
+	it('refuses a wrong or expired code whenever one is sent, and counts it with the failed sign-ins', async () => {
+		delete process.env[ACCOUNT_CHANGE_PASSWORD_ENV];
+		const { update, save, attempt } = marieChangedBy(MARIE);
+
+		await expect(update({ ...change }, undefined, 'A-GUESS')).rejects.toMatchObject(CODE_INVALID);
+
+		expect(save).not.toHaveBeenCalled();
+		expect(attempt.fail).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not let a right code cover for a wrong password', async () => {
+		const { service, update, save } = marieChangedBy(MARIE);
+
+		await expect(update({ ...change }, 'a-guess', 'ABCD2345')).rejects.toMatchObject(INVALID);
+
+		expect(service.claimSignInCode).not.toHaveBeenCalled();
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('asks an account without a password for the code where the deployment requires a confirmation', async () => {
+		process.env[ACCOUNT_CHANGE_PASSWORD_ENV] = 'true';
 		const { update, save } = marieChangedBy(MARIE, { hash: null });
 
-		await update({ hash: 'the-first-one' });
+		await expect(update({ ...change })).rejects.toMatchObject(CODE_REQUIRED);
+
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('asks an account without a password for nothing by default', async () => {
+		delete process.env[ACCOUNT_CHANGE_PASSWORD_ENV];
+		const { update, save } = marieChangedBy(MARIE, { hash: null });
+
+		await update({ ...change });
 
 		expect(save).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('UserService.updateProfile: what needs no confirmation', () => {
+	beforeEach(() => {
+		process.env[ACCOUNT_CHANGE_PASSWORD_ENV] = 'true';
 	});
 
 	it('lets an administrator set the password of somebody else', async () => {
@@ -167,6 +215,20 @@ describe('EmailResetService.requestChangeEmail: the same rule', () => {
 
 		expect(commandBus.execute).not.toHaveBeenCalled();
 	});
+
+	it('takes the code e-mailed to the current address', async () => {
+		process.env[ACCOUNT_CHANGE_PASSWORD_ENV] = 'true';
+		const { service: userService, attempt } = marieChangedBy(MARIE, { hash: null });
+		const service: any = Object.create(EmailResetService.prototype);
+		Object.assign(service, { userService, commandBus: { execute: jest.fn() } });
+		const email = 'marie.new@example.com';
+
+		await expect(service.requestChangeEmail({ email }, null)).rejects.toMatchObject(CODE_REQUIRED);
+		await expect(service.requestChangeEmail({ email, currentEmailCode: 'A-GUESS' }, null)).rejects.toMatchObject(CODE_INVALID);
+		await service.requestChangeEmail({ email, currentEmailCode: 'ABCD2345' }, null).catch(() => undefined);
+
+		expect(attempt.succeed).toHaveBeenCalledTimes(1);
+	});
 });
 
 describe('the request bodies', () => {
@@ -175,6 +237,12 @@ describe('the request bodies', () => {
 
 	it.each([
 		['PUT /user/:id', UpdateUserDTO, { hash: 'the-next-password', currentPassword: 'the-current-one' }],
+		['PUT /user/:id, with a code', UpdateUserDTO, { hash: 'the-next-password', currentEmailCode: 'ABCD2345' }],
+		[
+			'POST /email-reset/request-change-email, with a code',
+			ResetEmailRequestDTO,
+			{ email: 'marie@example.com', currentEmailCode: 'ABCD2345' }
+		],
 		[
 			'POST /email-reset/request-change-email',
 			ResetEmailRequestDTO,

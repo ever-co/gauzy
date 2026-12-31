@@ -897,6 +897,7 @@
 			"MERGE": "Scal dane",
 			"CLEAN_UP": "Posprzątaj przed zaimportowaniem",
 			"EXPORT_MESSAGE": "Kliknij \"EXPORT\" to pobrać wszystkie tabele z bazy danych",
+			"EXPORT_PRIVATE_MESSAGES": "Ten plik zawiera także pełną treść prywatnych wiadomości.",
 			"IMPORT_MESSAGE": "Kliknij \"IMPORTUJ\", aby wstawić wszystkie tabele do bazy danych. Nazwa pliku do przesłania powinna być: \"archive.zip\". Wybierz również spośród opcji \"Scal dane\" i \"Wyczyść przed importem\"",
 			"IMPORT_HISTORY_MESSAGE": "Możesz śledzić tutaj swoje niedawno zaimportowane pliki",
 			"SELECT_FILE": "Wybierz plik",
@@ -5757,7 +5758,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Obecne hasło",
 			"REQUIRED": "Wpisz obecne hasło, aby zapisać tę zmianę. Jeśli go nie pamiętasz lub nigdy go nie otrzymano, wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania.",
-			"INVALID": "To nie jest obecne hasło: spróbuj ponownie albo wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania."
+			"INVALID": "To nie jest obecne hasło: spróbuj ponownie albo wyloguj się i wybierz „{{ forgotPassword }}” na stronie logowania.",
+			"REQUIRED_OR_CODE": "Wpisz obecne hasło, aby zapisać tę zmianę.",
+			"INVALID_OR_CODE": "To nie jest obecne hasło. Nic nie zostało zmienione.",
+			"USE_CODE": "Użyj zamiast tego kodu z e-maila",
+			"USE_PASSWORD": "Użyj zamiast tego hasła",
+			"CODE_LABEL": "Kod z e-maila",
+			"CODE_REQUIRED": "Aby zapisać tę zmianę, wyślij kod na obecny adres e-mail i wpisz go tutaj.",
+			"CODE_INVALID": "Ten kod jest nieprawidłowy lub wygasł. Nic nie zostało zmienione.",
+			"CODE_GOES_TO": "Kod zostanie wysłany na adres {{ email }}.",
+			"CODE_SENT": "Kod wysłano na adres {{ email }}. Może dotrzeć dopiero po minucie.",
+			"CODE_NOT_SENT": "Nie udało się wysłać kodu. Spróbuj ponownie.",
+			"CODE_TOO_OFTEN": "Poproszono o zbyt wiele kodów. Odczekaj minutę i spróbuj ponownie.",
+			"SEND_CODE": "Wyślij kod",
+			"SEND_CODE_AGAIN": "Wyślij nowy kod"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Adres e-mail jest wymagany!",
@@ -8862,7 +8876,15 @@
 		"DOWNLOAD_MOBILE": "Pobierz aplikację mobilną",
 		"DOWNLOAD_BROWSER_EXTENSION": "Pobierz rozszerzenie przeglądarki"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Wyślij e-mail weryfikacyjny",
+		"SENDING": "Wysyłanie…",
+		"SENT": "Link weryfikacyjny jest w drodze na adres {{ email }}.",
+		"RESEND_FAILED": "Nie udało się teraz wysłać wiadomości. Spróbuj ponownie za kilka minut.",
+		"TOO_MANY_REQUESTS": "Zbyt wiele żądań. Odczekaj minutę i spróbuj ponownie."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Inne przestrzenie robocze, do których należysz, pojawią się tutaj po potwierdzeniu adresu e-mail.",
 		"EMAIL_SUGGESTION": "Czy chodziło o {{ email }}?",
 		"CODE_CHARACTER": "Znak {{ index }} z {{ total }}",
 		"OPEN_INBOX": "Otwórz skrzynkę odbiorczą",

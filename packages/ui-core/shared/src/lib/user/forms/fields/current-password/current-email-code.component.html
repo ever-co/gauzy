@@ -1,0 +1,39 @@
+<p
+	id="current-email-code-delivery"
+	class="email-code__delivery"
+	[class.email-code__delivery--failed]="isFailed"
+	aria-live="polite"
+>
+	@if (address() || isFailed) {
+		{{ deliveryKey | translate: { email: address() } }}
+	}
+</p>
+<div class="form-group">
+	<label class="label" for="current-email-code">{{ 'PROFILE_PAGE.CURRENT_PASSWORD.CODE_LABEL' | translate }}</label>
+	<div class="email-code__row">
+		<input
+			#input
+			fullWidth
+			nbInput
+			id="current-email-code"
+			type="text"
+			autocomplete="one-time-code"
+			autocapitalize="characters"
+			spellcheck="false"
+			aria-describedby="current-email-code-delivery"
+			[formControl]="ctrl"
+			[status]="ctrl.invalid && ctrl.touched ? 'danger' : 'basic'"
+		/>
+		<button
+			nbButton
+			outline
+			status="basic"
+			type="button"
+			[nbSpinner]="delivery() === 'sending'"
+			nbSpinnerSize="tiny"
+			(click)="sendCode()"
+		>
+			{{ sendKey | translate }}
+		</button>
+	</div>
+</div>

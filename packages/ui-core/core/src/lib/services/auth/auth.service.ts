@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import {
 	IAuthResponse,
+	ISigninCodeRequestInput,
 	IUser,
 	IUserCodeInput,
 	IUserEmailInput,
@@ -75,7 +76,7 @@ export class AuthService {
 	/**
 	 *
 	 */
-	sendSigninCode(input: IUserEmailInput) {
+	sendSigninCode(input: ISigninCodeRequestInput) {
 		try {
 			// Send a POST request to the server endpoint with the provided input
 			return this.http.post<IUserEmailInput>(`${API_PREFIX}/auth/signin.email`, input);

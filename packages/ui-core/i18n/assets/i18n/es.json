@@ -900,6 +900,7 @@
 			"MERGE": "Combinar datos",
 			"CLEAN_UP": "Limpiar antes de importar",
 			"EXPORT_MESSAGE": "Haz clic en \"EXPORTAR\" para descargar todas las tablas de la base de datos.",
+			"EXPORT_PRIVATE_MESSAGES": "Este archivo también contiene los mensajes privados completos.",
 			"IMPORT_MESSAGE": "Haz clic en \"IMPORTAR\" para insertar todas las tablas en la base de datos. El nombre del archivo para cargar debe ser \"archivo.zip\". También elige entre las opciones \"Combinar datos\" y \"Limpiar antes de importar\".",
 			"IMPORT_HISTORY_MESSAGE": "Puedes rastrear tus archivos recientemente importados aquí.",
 			"SELECT_FILE": "Seleccionar archivo",
@@ -5760,7 +5761,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Contraseña actual",
 			"REQUIRED": "Introduce tu contraseña actual para guardar este cambio. Si la olvidaste o nunca recibiste una, cierra sesión y elige «{{ forgotPassword }}» en la página de acceso.",
-			"INVALID": "Esa no es tu contraseña actual: inténtalo de nuevo, o cierra sesión y elige «{{ forgotPassword }}» en la página de acceso."
+			"INVALID": "Esa no es tu contraseña actual: inténtalo de nuevo, o cierra sesión y elige «{{ forgotPassword }}» en la página de acceso.",
+			"REQUIRED_OR_CODE": "Introduce tu contraseña actual para guardar este cambio.",
+			"INVALID_OR_CODE": "Esa no es tu contraseña actual. No se ha cambiado nada.",
+			"USE_CODE": "Usar un código enviado por correo",
+			"USE_PASSWORD": "Usar tu contraseña",
+			"CODE_LABEL": "Código del correo",
+			"CODE_REQUIRED": "Para guardar este cambio, envía un código a tu dirección de correo actual e introdúcelo aquí.",
+			"CODE_INVALID": "Ese código no es correcto o ha caducado. No se ha cambiado nada.",
+			"CODE_GOES_TO": "El código se envía a {{ email }}.",
+			"CODE_SENT": "Código enviado a {{ email }}. Puede tardar un minuto en llegar.",
+			"CODE_NOT_SENT": "No se pudo enviar el código. Inténtalo de nuevo.",
+			"CODE_TOO_OFTEN": "Se han pedido demasiados códigos. Espera un minuto e inténtalo de nuevo.",
+			"SEND_CODE": "Enviar código",
+			"SEND_CODE_AGAIN": "Enviar un código nuevo"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "¡Se requiere correo electrónico!",
@@ -8865,7 +8879,15 @@
 		"DOWNLOAD_MOBILE": "Descargar la aplicación móvil",
 		"DOWNLOAD_BROWSER_EXTENSION": "Descargar la extensión del navegador"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Enviar correo de verificación",
+		"SENDING": "Enviando…",
+		"SENT": "Hemos enviado un enlace de verificación a {{ email }}.",
+		"RESEND_FAILED": "No hemos podido enviar el correo en este momento. Inténtelo de nuevo en unos minutos.",
+		"TOO_MANY_REQUESTS": "Demasiadas solicitudes. Espere un minuto e inténtelo de nuevo."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Los demás espacios de trabajo a los que pertenece aparecerán aquí cuando confirme su correo electrónico.",
 		"EMAIL_SUGGESTION": "¿Quisiste decir {{ email }}?",
 		"CODE_CHARACTER": "Carácter {{ index }} de {{ total }}",
 		"OPEN_INBOX": "Abrir tu bandeja de entrada",

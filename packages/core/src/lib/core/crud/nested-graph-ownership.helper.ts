@@ -126,6 +126,52 @@ export async function assertGraphNotForeign(
 }
 
 /**
+ * Whether a payload names a stored row in one of its one-to-many lists, at any depth.
+ *
+ * Saving moves such a row to the new parent, without a cascade too, and a cascade also writes the fields sent with
+ * it. Both take what an edit takes.
+ *
+ * @param manager - The TypeORM entity manager used for the lookup.
+ * @param metadata - The metadata of the payload's entity.
+ * @param payload - The request data, before it is saved.
+ */
+export async function namesStoredChildRow(
+	manager: EntityManager,
+	metadata: EntityMetadata,
+	payload: unknown
+): Promise<boolean> {
+	let level: IGraphNode[] = isObject(payload) ? [{ metadata, entity: payload, depth: 0 }] : [];
+
+	while (level.length) {
+		const next: IGraphNode[] = [];
+
+		for (const [relation, refs] of collectReferences(level)) {
+			const target = relation.inverseEntityMetadata;
+			if (!relation.isOneToMany || !isTenantScoped(target)) {
+				continue;
+			}
+
+			const rows = await loadStoredRows(manager, relation, refs);
+			if (rows.size > 0) {
+				return true;
+			}
+
+			// Without a cascade nothing below the listed rows is saved.
+			const listed = cascadesInto(relation) ? refs : [];
+			for (const { value, node } of listed) {
+				if (isObject(value) && node.depth < GRAPH_CHECK_MAX_DEPTH) {
+					next.push({ metadata: target, entity: value, depth: node.depth + 1 });
+				}
+			}
+		}
+
+		level = next;
+	}
+
+	return false;
+}
+
+/**
  * Checks every reference carried by ONE relation (one batched lookup) and returns the nodes the next
  * level has to walk.
  *

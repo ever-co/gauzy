@@ -91,6 +91,8 @@ export class BroadcastController extends CrudController<Broadcast> {
 	@Post()
 	@UseValidationPipe()
 	async create(@Body() entity: CreateBroadcastDTO): Promise<IBroadcast> {
+		await this.broadcastService.assertMayChangeNamedRow(entity, [PermissionsEnum.BROADCAST_UPDATE]);
+
 		return await this.commandBus.execute(new BroadcastCreateCommand(entity));
 	}
 

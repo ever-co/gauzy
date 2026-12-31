@@ -899,6 +899,7 @@
 			"MERGE": "Fusionner les données.",
 			"CLEAN_UP": "Nettoyez avant d'importer",
 			"EXPORT_MESSAGE": "Cliquez sur \"EXPORTER\" pour télécharger toutes les tables de la base de données.",
+			"EXPORT_PRIVATE_MESSAGES": "Ce fichier contient aussi les messages privés en entier.",
 			"IMPORT_MESSAGE": "Cliquez sur \"IMPORTER\" pour insérer toutes les tables dans la base de données. Le nom du fichier à télécharger doit être : \"archive.zip\". Choisissez également entre les options \"Fusionner les données\" et \"Nettoyer avant l'importation\".",
 			"IMPORT_HISTORY_MESSAGE": "Vous pouvez suivre vos fichiers récemment importés ici.",
 			"SELECT_FILE": "Sélectionner le fichier",
@@ -5759,7 +5760,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Mot de passe actuel",
 			"REQUIRED": "Saisissez votre mot de passe actuel pour enregistrer cette modification. Si vous l’avez oublié ou n’en avez jamais reçu, déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion.",
-			"INVALID": "Ce n’est pas votre mot de passe actuel : réessayez, ou déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion."
+			"INVALID": "Ce n’est pas votre mot de passe actuel : réessayez, ou déconnectez-vous et choisissez « {{ forgotPassword }} » sur la page de connexion.",
+			"REQUIRED_OR_CODE": "Saisissez votre mot de passe actuel pour enregistrer cette modification.",
+			"INVALID_OR_CODE": "Ce n’est pas votre mot de passe actuel. Rien n’a été modifié.",
+			"USE_CODE": "Utiliser plutôt un code envoyé par e-mail",
+			"USE_PASSWORD": "Utiliser plutôt votre mot de passe",
+			"CODE_LABEL": "Code reçu par e-mail",
+			"CODE_REQUIRED": "Pour enregistrer cette modification, envoyez un code à votre adresse e-mail actuelle et saisissez-le ici.",
+			"CODE_INVALID": "Ce code est incorrect ou a expiré. Rien n’a été modifié.",
+			"CODE_GOES_TO": "Le code est envoyé à {{ email }}.",
+			"CODE_SENT": "Code envoyé à {{ email }}. Il peut mettre une minute à arriver.",
+			"CODE_NOT_SENT": "Le code n’a pas pu être envoyé. Réessayez.",
+			"CODE_TOO_OFTEN": "Trop de codes ont été demandés. Attendez une minute, puis réessayez.",
+			"SEND_CODE": "Envoyer le code",
+			"SEND_CODE_AGAIN": "Envoyer un nouveau code"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "L'email est requis !",
@@ -8861,7 +8875,15 @@
 		"DOWNLOAD_MOBILE": "Télécharger l'application mobile",
 		"DOWNLOAD_BROWSER_EXTENSION": "Télécharger l'extension de navigateur"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "Envoyer l'e-mail de vérification",
+		"SENDING": "Envoi…",
+		"SENT": "Un lien de vérification a été envoyé à {{ email }}.",
+		"RESEND_FAILED": "Impossible d'envoyer l'e-mail pour le moment. Réessayez dans quelques minutes.",
+		"TOO_MANY_REQUESTS": "Trop de demandes. Patientez une minute, puis réessayez."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Vos autres espaces de travail s'afficheront ici une fois votre adresse e-mail confirmée.",
 		"EMAIL_SUGGESTION": "Vouliez-vous dire {{ email }} ?",
 		"CODE_CHARACTER": "Caractère {{ index }} sur {{ total }}",
 		"OPEN_INBOX": "Ouvrir votre boîte de réception",

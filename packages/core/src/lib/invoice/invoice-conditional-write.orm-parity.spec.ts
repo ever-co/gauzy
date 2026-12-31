@@ -236,6 +236,7 @@ describe('Invoice edits under a precondition, on TypeORM and on MikroORM (#5243)
 					PermissionsEnum: require('@gauzy/contracts').PermissionsEnum,
 					RequestContext: require('../core/context/request-context').RequestContext,
 					ApiException: require('../core/errors/api-exception').ApiException,
+					instanceToPlain: require('class-transformer').instanceToPlain,
 					InvoiceService: require('./invoice.service').InvoiceService,
 					TypeOrmInvoiceRepository: require('./repository/type-orm-invoice.repository')
 						.TypeOrmInvoiceRepository,
@@ -1110,6 +1111,20 @@ describe('Invoice edits under a precondition, on TypeORM and on MikroORM (#5243)
 				orm.em.clear();
 				expect(new Date(saved.updatedAt).toISOString()).toBe(await readVersion(ormType, invoiceId));
 				expect(new Date(saved.updatedAt).toISOString()).not.toBe(expectedUpdatedAt);
+			});
+
+			it('answers with the saved invoice and its lines in a form the API can send', async () => {
+				const invoiceId = await draftInvoice();
+
+				const saved = await handlers(ormType).updateWithItems({
+					...fields(invoiceId),
+					invoiceItems: [line(invoiceId, 'first'), line(invoiceId, 'second')]
+				});
+
+				// `TransformInterceptor` runs this on every answer: a line that is still an entity leads it around in circles
+				const answer = loaded.instanceToPlain(saved);
+				expect(answer).toMatchObject({ id: invoiceId, terms: 'edited' });
+				expect(answer.invoiceItems.map(({ description }: Row) => description)).toEqual(['first', 'second']);
 			});
 
 			it('saves neither, and answers 409 with the invoice as it is now, once it changed meanwhile', async () => {

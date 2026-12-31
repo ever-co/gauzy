@@ -4,7 +4,7 @@ import { saveAs } from 'file-saver';
 import { TranslateService } from '@ngx-translate/core';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import * as _ from 'underscore';
-import { Subject } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { finalize, tap } from 'rxjs/operators';
 import { IEntityModel } from '@gauzy/contracts';
 import { TranslationBaseComponent } from '@gauzy/ui-core/i18n';
@@ -63,6 +63,7 @@ export class ExportComponent extends TranslationBaseComponent implements AfterVi
 				this.onCheckboxChange(checked, entity);
 			}
 		});
+		this.selectedCheckboxes();
 	}
 
 	onCheckboxChange(checked: boolean, entity: IEntityModel) {
@@ -99,18 +100,29 @@ export class ExportComponent extends TranslationBaseComponent implements AfterVi
 				return checkbox.value;
 			}
 		);
+		this.checkedAll = this.selectedModels.every((model: IEntityModel) => model.checked);
 	}
 
 	onSubmit() {
 		this.loading = true;
-		const entities = this.selectedEntities.filter(isNotEmpty);
-		this.exportAll
-			.downloadSpecificTable(entities)
+		this.downloadSelection()
 			.pipe(
 				finalize(() => (this.loading = false)),
 				untilDestroyed(this)
 			)
 			.subscribe((data) => saveAs(data, `archive.zip`));
+	}
+
+	/**
+	 * The archive of what is ticked. The page lists only a part of the tables, so "All entities" asks for the whole
+	 * archive of the server instead of the names on the page.
+	 */
+	private downloadSelection(): Observable<Blob> {
+		if (this.checkedAll) {
+			return this.exportAll.downloadAllTables();
+		}
+		const entities = this.selectedEntities.filter(isNotEmpty);
+		return this.exportAll.downloadSpecificTable(entities);
 	}
 
 	getEntities() {

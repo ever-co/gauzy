@@ -6,3 +6,4 @@ export * from './refresh-token.dto';
 export * from './two-factor-dto';
 export * from './switch-organization.dto';
 export * from './switch-workspace.dto';
+export * from './signin-code-request.dto';

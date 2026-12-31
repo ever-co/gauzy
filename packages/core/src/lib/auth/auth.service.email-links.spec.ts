@@ -78,6 +78,13 @@ describe('AuthService.sendWorkspaceSigninCode - links in the sign-in code email'
 		expect(magicLink).toBe(`${configured.appMagicSignUrl}?email=${encodeURIComponent(EMAIL)}&code=${magicCode}`);
 	});
 
+	it('leaves the link out when the code alone is asked for', async () => {
+		const { magicLink, magicCode } = await send({ appMagicSignUrl: `${TEAMS}/auth/passcode`, codeOnly: true });
+
+		expect(magicLink).toBeUndefined();
+		expect(magicCode).toMatch(/^[A-Z0-9]{8}$/);
+	});
+
 	it('replaces a sign-in page on a foreign origin with the configured one, without telling the caller', async () => {
 		const { magicLink, magicCode, integration } = await send({
 			appMagicSignUrl: 'https://attacker.example/sign-in'

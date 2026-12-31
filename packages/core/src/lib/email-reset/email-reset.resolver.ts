@@ -21,6 +21,7 @@ import { ResetEmailRequestDTO, VerifyEmailResetRequestDTO } from './dto';
 export interface IRequestEmailResetInput {
 	email: string;
 	currentPassword?: string;
+	currentEmailCode?: string;
 }
 
 /** The members `VerifyEmailResetInput` declares in the schema. */
@@ -104,7 +105,11 @@ export class EmailResetResolver {
 	async requestEmailReset(
 		@Args('input') input: IRequestEmailResetInput
 	): Promise<IEmailResetOutcome> {
-		const request: ResetEmailRequestDTO = { email: input.email, currentPassword: input.currentPassword };
+		const request: ResetEmailRequestDTO = {
+			email: input.email,
+			currentPassword: input.currentPassword,
+			currentEmailCode: input.currentEmailCode
+		};
 
 		return (await this.emailResetService.requestChangeEmail(
 			request,

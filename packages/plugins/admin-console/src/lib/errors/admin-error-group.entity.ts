@@ -7,6 +7,7 @@ import {
 	JsonColumn,
 	MultiORMColumn,
 	MultiORMEntity,
+	SkipExport,
 	TenantOrganizationBaseEntity
 } from '@gauzy/core';
 import { MikroOrmAdminErrorGroupRepository } from './repository/mikro-orm-admin-error-group.repository';
@@ -17,6 +18,8 @@ import { MikroOrmAdminErrorGroupRepository } from './repository/mikro-orm-admin-
  */
 @ColumnIndex('UQ_admin_error_group_fingerprint', ['fingerprint'], { unique: true })
 @ColumnIndex('IDX_admin_error_group_status_last_seen', ['status', 'lastSeenAt'])
+// The installation's own log: a group counts the errors of every tenant, and an occurrence needs its group.
+@SkipExport()
 @MultiORMEntity('admin_error_group', { mikroOrmRepository: () => MikroOrmAdminErrorGroupRepository })
 export class AdminErrorGroup extends TenantOrganizationBaseEntity implements IAdminErrorGroup {
 	/** SHA-256, hex: the table holds it as `char(64)`. */

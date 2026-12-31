@@ -113,6 +113,8 @@ export class TaskViewController extends CrudController<TaskView> {
 	@Post()
 	@UseValidationPipe()
 	async create(@Body() entity: CreateViewDTO): Promise<ITaskView> {
+		await this.taskViewService.assertMayChangeNamedRow(entity, [PermissionsEnum.ORG_TASK_EDIT]);
+
 		return await this.commandBus.execute(new TaskViewCreateCommand(entity));
 	}
 

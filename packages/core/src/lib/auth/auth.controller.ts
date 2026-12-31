@@ -38,7 +38,7 @@ import {
 	SubscriptionRequiredGuard,
 	TenantPermissionGuard
 } from './../shared/guards';
-import { RegisterUserDTO, UserEmailDTO, UserLoginDTO, UserSigninWorkspaceDTO } from './../user/dto';
+import { RegisterUserDTO, UserLoginDTO, UserSigninWorkspaceDTO } from './../user/dto';
 import { AuthService } from './auth.service';
 import { RegistrationPolicyService, SelfRegistrationGuard } from './auth-switches';
 import { IWorkspaceOpening } from './open-workspace';
@@ -52,6 +52,7 @@ import {
 	HasPermissionsQueryDTO,
 	HasRoleQueryDTO,
 	RefreshTokenDto,
+	SigninCodeRequestDTO,
 	SwitchOrganizationDTO,
 	SwitchWorkspaceDTO,
 	WorkspaceSigninDTO,
@@ -251,7 +252,7 @@ export class AuthController {
 	/**
 	 * Send a workspace sign-in code by email.
 	 *
-	 * @param entity - User email data.
+	 * @param entity - User email data, and whether the email carries the code without the sign-in link.
 	 * @param locale - Language code.
 	 * @returns
 	 */
@@ -260,7 +261,10 @@ export class AuthController {
 	@Public()
 	@UseValidationPipe({ transform: true })
 	@Throttle({ default: { limit: 3, ttl: 60000 } })
-	async sendWorkspaceSigninCode(@Body() entity: UserEmailDTO, @I18nLang() locale: LanguagesEnum): Promise<any> {
+	async sendWorkspaceSigninCode(
+		@Body() entity: SigninCodeRequestDTO,
+		@I18nLang() locale: LanguagesEnum
+	): Promise<any> {
 		return await this.commandBus.execute(new WorkspaceSigninSendCodeCommand(entity, locale));
 	}
 

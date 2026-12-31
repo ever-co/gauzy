@@ -7,7 +7,7 @@ import { RequestContext } from '../core/context';
 import { UserService } from '../user/user.service';
 import { TenantAwareCrudService } from '../core/crud';
 import { freshTimestamp, MultiORMEnum } from '../core/utils';
-import { accountChangeRequiresPassword } from '../user/current-password';
+import { isAccountChangeChecked } from '../user/current-password';
 import { UNCONFIRMED_EMAIL_STATE } from '../user/email-change.util';
 import { EmailReset } from './email-reset.entity';
 import { CurrentPasswordDTO, UserEmailDTO } from '../user/dto';
@@ -114,21 +114,20 @@ export class EmailResetService extends TenantAwareCrudService<EmailReset> {
 		}));
 	}
 
-	/** Checks the caller's current password, where sent or asked for (see `UserService.assertCurrentPassword`). */
-	private async assertCurrentPasswordOfCaller(currentPassword?: string): Promise<void> {
-		const mayApply = !!currentPassword || accountChangeRequiresPassword();
-		if (!mayApply) {
+	/** Checks the caller's password or e-mailed code, where sent or asked for (see `UserService.assertCurrentPassword`). */
+	private async assertCallerOwnsAccount(proof: CurrentPasswordDTO): Promise<void> {
+		if (!isAccountChangeChecked(proof)) {
 			return;
 		}
 		const caller = await this.userService.findOneByIdString(RequestContext.currentUserId());
-		await this.userService.assertCurrentPassword(caller, currentPassword);
+		await this.userService.assertCurrentPassword(caller, proof.currentPassword, proof.currentEmailCode);
 	}
 
 	async requestChangeEmail(request: UserEmailDTO & CurrentPasswordDTO, languageCode: LanguagesEnum) {
 		// Before the `try`, whose `finally` answers "OK" whatever happens: an address is how an account is kept for good,
 		// so a session that came from an API token does not move it (see `user-api-token-session.ts`).
 		assertFirstPartyRequest('Changing the address of an account');
-		await this.assertCurrentPasswordOfCaller(request.currentPassword);
+		await this.assertCallerOwnsAccount(request);
 
 		try {
 			let user = RequestContext.currentUser();

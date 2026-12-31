@@ -38,6 +38,13 @@ describe('toSafeHttpException', () => {
 		expect(toSafeHttpException(structured)).toBe(structured);
 	});
 
+	it('returns the ORIGINAL bad request too, so a filter behind it still knows its class', () => {
+		class NamedRefusal extends BadRequestException {}
+		const refusal = new NamedRefusal({ message: 'Enter your current password.', code: 'CURRENT_PASSWORD_REQUIRED' });
+
+		expect(toSafeHttpException(refusal)).toBe(refusal);
+	});
+
 	it('collapses an embedded raw error to its message and drops SQL / driver / transport internals', () => {
 		const driverError = Object.assign(new Error('duplicate key value violates unique constraint "UQ_email"'), {
 			query: 'INSERT INTO "user" ("email") VALUES ($1)',

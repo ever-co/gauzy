@@ -957,6 +957,7 @@
 			"MERGE": "Mesclar dados",
 			"CLEAN_UP": "Limpar antes da importação",
 			"EXPORT_MESSAGE": "Clique em \"EXPORTAR\" para baixar todas as tabelas do banco de dados. ",
+			"EXPORT_PRIVATE_MESSAGES": "Este arquivo também contém as mensagens privadas na íntegra.",
 			"IMPORT_MESSAGE": "Clique em \"IMPORTAR\" para inserir todas as tabelas no banco de dados. O nome do arquivo para upload deve ser: \"archive.zip\". Escolha também entre as opções \"Mesclar dados\" e \"Limpar antes da importação\".",
 			"IMPORT_HISTORY_MESSAGE": "Você pode acompanhar aqui os arquivos importados recentemente",
 			"SELECT_FILE": "Selecionar Arquivo",
@@ -6287,7 +6288,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "Senha atual",
 			"REQUIRED": "Digite sua senha atual para salvar esta alteração. Se você a esqueceu ou nunca recebeu uma, saia e escolha \"{{ forgotPassword }}\" na página de entrada.",
-			"INVALID": "Esta não é a sua senha atual: tente novamente, ou saia e escolha \"{{ forgotPassword }}\" na página de entrada."
+			"INVALID": "Esta não é a sua senha atual: tente novamente, ou saia e escolha \"{{ forgotPassword }}\" na página de entrada.",
+			"REQUIRED_OR_CODE": "Digite sua senha atual para salvar esta alteração.",
+			"INVALID_OR_CODE": "Essa não é a sua senha atual. Nada foi alterado.",
+			"USE_CODE": "Usar um código enviado por e-mail",
+			"USE_PASSWORD": "Usar a sua senha",
+			"CODE_LABEL": "Código do e-mail",
+			"CODE_REQUIRED": "Para salvar esta alteração, envie um código para o seu endereço de e-mail atual e digite-o aqui.",
+			"CODE_INVALID": "Esse código não está certo ou expirou. Nada foi alterado.",
+			"CODE_GOES_TO": "O código vai para {{ email }}.",
+			"CODE_SENT": "Código enviado para {{ email }}. Pode levar um minuto para chegar.",
+			"CODE_NOT_SENT": "Não foi possível enviar o código. Tente novamente.",
+			"CODE_TOO_OFTEN": "Foram pedidos códigos demais. Aguarde um minuto e tente novamente.",
+			"SEND_CODE": "Enviar código",
+			"SEND_CODE_AGAIN": "Enviar um novo código"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "O e-mail é obrigatório!",
@@ -9547,6 +9561,7 @@
 		"DOWNLOAD_BROWSER_EXTENSION": "Baixar a extensão do navegador"
 	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "Outros espaços de trabalho aos quais você pertence aparecem aqui assim que você confirmar seu endereço de e-mail.",
 		"EMAIL_SUGGESTION": "Você quis dizer {{ email }}?",
 		"CODE_CHARACTER": "Caractere {{ index }} de {{ total }}",
 		"OPEN_INBOX": "Abrir sua caixa de entrada",

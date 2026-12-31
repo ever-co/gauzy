@@ -902,6 +902,7 @@
 			"MERGE": "Merge data",
 			"CLEAN_UP": "Clean up before import",
 			"EXPORT_MESSAGE": "Click \"EXPORT\" to download all tables from the database. ",
+			"EXPORT_PRIVATE_MESSAGES": "קובץ זה כולל גם הודעות פרטיות במלואן.",
 			"IMPORT_MESSAGE": "Click \"IMPORT\" to insert all tables in the database. The name of the file for upload should be: \"archive.zip\". Choose also between options \"Merge data\" and \"Clean up before import\".",
 			"IMPORT_HISTORY_MESSAGE": "You can track your recently imported files here",
 			"SELECT_FILE": "Select File",
@@ -5777,7 +5778,20 @@
 		"CURRENT_PASSWORD": {
 			"LABEL": "סיסמה נוכחית",
 			"REQUIRED": "הזינו את הסיסמה הנוכחית כדי לשמור את השינוי. אם שכחתם אותה או שמעולם לא קיבלתם סיסמה, התנתקו ובחרו \"{{ forgotPassword }}\" בדף הכניסה.",
-			"INVALID": "זו אינה הסיסמה הנוכחית שלכם: נסו שוב, או התנתקו ובחרו \"{{ forgotPassword }}\" בדף הכניסה."
+			"INVALID": "זו אינה הסיסמה הנוכחית שלכם: נסו שוב, או התנתקו ובחרו \"{{ forgotPassword }}\" בדף הכניסה.",
+			"REQUIRED_OR_CODE": "הזינו את הסיסמה הנוכחית כדי לשמור את השינוי.",
+			"INVALID_OR_CODE": "זו אינה הסיסמה הנוכחית. דבר לא השתנה.",
+			"USE_CODE": "שימוש בקוד שנשלח באימייל",
+			"USE_PASSWORD": "שימוש בסיסמה",
+			"CODE_LABEL": "הקוד מהאימייל",
+			"CODE_REQUIRED": "כדי לשמור את השינוי, שלחו קוד לכתובת האימייל הנוכחית והזינו אותו כאן.",
+			"CODE_INVALID": "הקוד שגוי או שפג תוקפו. דבר לא השתנה.",
+			"CODE_GOES_TO": "הקוד נשלח אל {{ email }}.",
+			"CODE_SENT": "הקוד נשלח אל {{ email }}. ייתכן שיגיע רק בעוד דקה.",
+			"CODE_NOT_SENT": "לא ניתן היה לשלוח את הקוד. נסו שוב.",
+			"CODE_TOO_OFTEN": "התבקשו יותר מדי קודים. המתינו דקה ונסו שוב.",
+			"SEND_CODE": "שליחת קוד",
+			"SEND_CODE_AGAIN": "שליחת קוד חדש"
 		},
 		"VALIDATION": {
 			"EMAIL_REQUIRED": "Email is required!",
@@ -8871,7 +8885,15 @@
 		"DOWNLOAD_MOBILE": "הורדת אפליקציית המובייל",
 		"DOWNLOAD_BROWSER_EXTENSION": "הורדת תוסף הדפדפן"
 	},
+	"EMAIL_VERIFICATION": {
+		"SEND": "שליחת דוא\"ל לאימות",
+		"SENDING": "שולח…",
+		"SENT": "קישור לאימות בדרך אל {{ email }}.",
+		"RESEND_FAILED": "לא הצלחנו לשלוח את הדוא\"ל כרגע. נסו שוב בעוד כמה דקות.",
+		"TOO_MANY_REQUESTS": "יותר מדי בקשות. המתינו דקה ונסו שוב."
+	},
 	"WORKSPACES": {
+		"CONFIRM_ADDRESS": "מרחבי עבודה נוספים שאתם שייכים אליהם יופיעו כאן לאחר אימות כתובת הדוא\"ל שלכם.",
 		"EMAIL_SUGGESTION": "האם התכוונת ל-{{ email }}?",
 		"CODE_CHARACTER": "תו {{ index }} מתוך {{ total }}",
 		"OPEN_INBOX": "פתח את תיבת הדואר הנכנס",

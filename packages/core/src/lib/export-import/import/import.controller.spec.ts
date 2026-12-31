@@ -124,6 +124,18 @@ describe('ImportController', () => {
 		expect(history.path).toBe(KEY);
 	});
 
+	it('does not call an import complete that left rows out', async () => {
+		const service = buildService();
+		service.unzipAndParse = jest.fn(async () => 2);
+		const commandBus = { execute: jest.fn(async (command: any) => command.input) };
+		const controller = new ImportController(service as any, commandBus as any);
+
+		const history = await controller.parse({ importType: ImportTypeEnum.MERGE }, file);
+
+		expect(history.status).toBe(ImportStatusEnum.FAILED);
+		expect(service.addCurrentUserToImportedOrganizations).toHaveBeenCalledWith(EXTRACT_PATH);
+	});
+
 	it('still removes the extracted files when the import throws', async () => {
 		const service = buildService();
 		service.unzipAndParse = jest.fn(async () => {

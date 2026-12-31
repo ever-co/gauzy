@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
 import {
+	BaseEntityEnum,
 	ID,
 	IEmployeeNotification,
 	IEmployeeNotificationCreateInput,
@@ -12,8 +13,18 @@ import {
 	IPagination,
 	PermissionsEnum
 } from '@gauzy/contracts';
-import { Between, DataSource, DeleteResult, FindOptionsWhere, In, QueryRunner, UpdateResult } from 'typeorm';
+import {
+	Between,
+	DataSource,
+	DeleteResult,
+	FindOptionsWhere,
+	In,
+	QueryRunner,
+	SaveOptions,
+	UpdateResult
+} from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { chunk } from 'underscore';
 import {
 	assertEntityReferenceNotForeign,
 	assertPlainReferencesNotForeign
@@ -21,7 +32,7 @@ import {
 import { TenantAwareCrudService } from '../core/crud/tenant-aware-crud.service';
 import { runOutsideOrganizationBoundary } from '../core/crud/organization-boundary';
 import { Employee } from '../core/entities/internal';
-import { LegacyFindManyOptions, LegacyFindOneOptions } from '../core/utils';
+import { LegacyFindManyOptions, LegacyFindOneOptions, MultiORMEnum } from '../core/utils';
 import { redactDatabaseError } from '../core/errors/database-error';
 import {
 	lockConnectionSlots,
@@ -41,6 +52,15 @@ import { MikroOrmEmployeeNotificationRepository } from './repository/mikro-orm-e
 import { generateNotificationTitle } from './employee-notification.helper';
 import { BoardInvitationDTO, boardInvitationsOf } from './board-invitation';
 import { BoardNotificationDTO, BoardNotificationType, boardNotificationsOf, isSameBoard } from './board-notification';
+import {
+	findWithReadableText,
+	isLimitedToReader,
+	selectsText,
+	whereWithReadableText,
+	withoutAddedId,
+	withoutQuoteOfOthers,
+	withTextFrom
+} from './private-message-text';
 import { oauthAppScopesAllowWrites, oauthAppScopesOf } from '../auth/oauth-app-scope';
 
 /**
@@ -87,15 +107,22 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 	 * to their own employee, and one who also has no employee record sees none. Notifications key their
 	 * receiver as `receiverEmployeeId`, so the automatic employee filter of TenantAwareCrudService (which
 	 * looks for an `employeeId` column) never applied, and every read route listed the whole tenant's
-	 * notifications. A CHANGE_SELECTED_EMPLOYEE holder is not limited.
+	 * notifications. A CHANGE_SELECTED_EMPLOYEE holder is not limited, but reads the text of a private message
+	 * only where they received it (`withoutQuoteOfOthers`).
 	 */
 	private receiverScope(): FindOptionsWhere<EmployeeNotification> {
 		if (RequestContext.hasPermission(PermissionsEnum.CHANGE_SELECTED_EMPLOYEE)) {
 			return {};
 		}
-		const receiverEmployeeId = RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId;
 		// `In([])` matches no row
-		return { receiverEmployeeId: receiverEmployeeId ?? In([]) };
+		return { receiverEmployeeId: this.readerEmployeeId() ?? In([]) };
+	}
+
+	/**
+	 * The caller's own employee. `RequestContext.currentEmployeeId()` is null for a CHANGE_SELECTED_EMPLOYEE holder.
+	 */
+	private readerEmployeeId(): ID | undefined {
+		return RequestContext.currentEmployeeId() ?? RequestContext.currentUser()?.employeeId ?? undefined;
 	}
 
 	/**
@@ -109,30 +136,101 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 			Array.isArray(where) && where.length > 0
 				? where.map((clause) => ({ ...clause, ...scope }))
 				: { ...(Array.isArray(where) ? {} : where), ...scope };
-		return { ...filter, where: scoped } as F;
+		return findWithReadableText({ ...filter, where: scoped } as F, this.readerEmployeeId());
+	}
+
+	private withoutQuotesOfOthers(notifications: EmployeeNotification[]): EmployeeNotification[] {
+		const readerEmployeeId = this.readerEmployeeId();
+		return notifications.map((notification) => withoutQuoteOfOthers(notification, readerEmployeeId));
+	}
+
+	/** Whole rows by their ids, a part at a time: a database takes only so many parameters in one statement. */
+	private async readWhole(ids: ID[]): Promise<EmployeeNotification[]> {
+		const rows: EmployeeNotification[] = [];
+		for (const part of chunk(ids, 1000)) {
+			const { items } = await super.findAll({ where: { id: In(part) }, withDeleted: true });
+			rows.push(...items);
+		}
+		return rows;
+	}
+
+	/** The notifications that were read for `filter`, as the caller may read them. */
+	private async readableAnswers(
+		notifications: EmployeeNotification[],
+		filter: LegacyFindOneOptions<EmployeeNotification> | LegacyFindManyOptions<EmployeeNotification> | undefined
+	): Promise<EmployeeNotification[]> {
+		if (!selectsText(filter)) {
+			return this.withoutQuotesOfOthers(notifications);
+		}
+
+		const whole = await this.readWhole(notifications.map(({ id }) => id));
+		const answers = withTextFrom(notifications, this.withoutQuotesOfOthers(whole));
+		if (this.ormType === MultiORMEnum.MikroORM) {
+			return answers;
+		}
+		return answers.map((answer) => withoutAddedId(answer, filter));
+	}
+
+	/** Reads a page, and leaves the text of private messages to others out of it. */
+	private async readPage(
+		filter: LegacyFindManyOptions<EmployeeNotification> | undefined,
+		read: (find: LegacyFindManyOptions<EmployeeNotification>) => Promise<IPagination<EmployeeNotification>>
+	): Promise<IPagination<EmployeeNotification>> {
+		const find = this.scopeToReceiver(filter);
+		const page = await read(find);
+		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
+			return page;
+		}
+		return { ...page, items: await this.readableAnswers(page.items, filter) };
 	}
 
 	public async findAll(
 		filter?: LegacyFindManyOptions<EmployeeNotification>
 	): Promise<IPagination<EmployeeNotification>> {
-		return await super.findAll(this.scopeToReceiver(filter));
+		return await this.readPage(filter, (find) => super.findAll(find));
 	}
 
 	public async paginate(
 		filter?: LegacyFindManyOptions<EmployeeNotification>
 	): Promise<IPagination<EmployeeNotification>> {
-		return await super.paginate(this.scopeToReceiver(filter));
+		return await this.readPage(filter, (find) => super.paginate(find));
 	}
 
 	public async countBy(options?: FindOptionsWhere<EmployeeNotification>): Promise<number> {
-		return await super.countBy({ ...options, ...this.receiverScope() });
+		const where = whereWithReadableText({ ...options, ...this.receiverScope() }, this.readerEmployeeId());
+		if (Array.isArray(where)) {
+			return await super.count({ where });
+		}
+		return await super.countBy(where);
 	}
 
 	public async findOneByIdString(
 		id: ID,
 		options?: LegacyFindOneOptions<EmployeeNotification>
 	): Promise<EmployeeNotification> {
-		return await super.findOneByIdString(id, this.scopeToReceiver(options));
+		const find = this.scopeToReceiver(options);
+		const notification = await super.findOneByIdString(id, find);
+		if (isLimitedToReader(find.where, this.readerEmployeeId())) {
+			return notification;
+		}
+		const [answer] = await this.readableAnswers([notification], options);
+		return answer;
+	}
+
+	public async softRemove(
+		id: ID,
+		options?: LegacyFindOneOptions<EmployeeNotification>,
+		saveOptions?: SaveOptions
+	): Promise<EmployeeNotification> {
+		return withoutQuoteOfOthers(await super.softRemove(id, options, saveOptions), this.readerEmployeeId());
+	}
+
+	public async softRecover(
+		id: ID,
+		options?: LegacyFindOneOptions<EmployeeNotification>,
+		saveOptions?: SaveOptions
+	): Promise<EmployeeNotification> {
+		return withoutQuoteOfOthers(await super.softRecover(id, options, saveOptions), this.readerEmployeeId());
 	}
 
 	async create(
@@ -544,6 +642,10 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		return count > 0;
 	}
 
+	private async isPrivateMessageNotice(id: ID): Promise<boolean> {
+		return (await super.countBy({ id, entity: BaseEntityEnum.ChatMessage })) > 0;
+	}
+
 	/**
 	 * Edits a notification without re-addressing it.
 	 *
@@ -553,6 +655,9 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 	 * notification could re-point it at a colleague and name any sender, which is a forged notification
 	 * by a second route. Both columns and both relations are dropped from every patch. The rest of the
 	 * edit (read state, hold, archive) behaves as before.
+	 *
+	 * The notice of a private message also stays about that message: filed under another record, its quote would be
+	 * open to everybody who reads the notifications of others.
 	 */
 	public async update(
 		id: string | FindOptionsWhere<EmployeeNotification>,
@@ -575,6 +680,11 @@ export class EmployeeNotificationService extends TenantAwareCrudService<Employee
 		void _receiverEmployee;
 
 		if (typeof id === 'string') {
+			const namesRecord = patch.entity !== undefined;
+			if (namesRecord && (await this.isPrivateMessageNotice(id))) {
+				delete patch.entity;
+				delete patch.entityId;
+			}
 			const { manager } = this.typeOrmEmployeeNotificationRepository;
 			const tenantId = RequestContext.currentTenantId();
 			await assertEntityReferenceNotForeign(manager, patch, tenantId, () => this.findOneByIdString(id));

@@ -98,6 +98,10 @@ export class AppointmentEmployeesController extends CrudController<AppointmentEm
 	@Permissions(PermissionsEnum.EMPLOYEE_AVAILABILITY_CREATE)
 	@Post()
 	async create(@Body() entity: DeepPartial<AppointmentEmployee>): Promise<AppointmentEmployee> {
+		await this.appointmentEmployeesService.assertMayChangeNamedRow(entity, [
+			PermissionsEnum.EMPLOYEE_AVAILABILITY_UPDATE
+		]);
+
 		return super.create(entity);
 	}
 

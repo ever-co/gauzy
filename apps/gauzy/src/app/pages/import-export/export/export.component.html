@@ -18,7 +18,7 @@
     </div>
     <div class="row">
       <div class="col-sm-12 col-md-6">
-        <div class="mt-3">
+        <div class="all-entities mt-3">
           <nb-checkbox
             [checked]="checkedAll"
             status="basic"
@@ -26,6 +26,11 @@
             >
             {{ 'MENU.IMPORT_EXPORT.ALL_ENTITIES' | translate }}
           </nb-checkbox>
+          @if (checkedAll) {
+            <span class="message">{{
+              'MENU.IMPORT_EXPORT.EXPORT_PRIVATE_MESSAGES' | translate
+            }}</span>
+          }
         </div>
       </div>
       <div class="col-sm-12 col-md-6 export-container">
@@ -69,7 +74,7 @@
                       class="col-sm-12 col-md-3 float-left p-0"
                       >
                       <nb-checkbox
-                        [checked]="entity.checked"
+                        [checked]="item.checked"
                         status="basic"
 												(checkedChange)="
 													onCheckboxChange(

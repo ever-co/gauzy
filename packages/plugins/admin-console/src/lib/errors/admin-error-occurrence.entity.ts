@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { IAdminErrorOccurrence, ID } from '@gauzy/contracts';
-import { ColumnIndex, MultiORMColumn, MultiORMEntity, TenantOrganizationBaseEntity } from '@gauzy/core';
+import { ColumnIndex, MultiORMColumn, MultiORMEntity, SkipExport, TenantOrganizationBaseEntity } from '@gauzy/core';
 import { MikroOrmAdminErrorOccurrenceRepository } from './repository/mikro-orm-admin-error-occurrence.repository';
 
 /**
@@ -12,6 +12,8 @@ import { MikroOrmAdminErrorOccurrenceRepository } from './repository/mikro-orm-a
 @ColumnIndex('IDX_admin_error_occurrence_group_occurred', ['groupId', 'occurredAt'])
 @ColumnIndex('IDX_admin_error_occurrence_tenant_occurred', ['tenantId', 'occurredAt'])
 @ColumnIndex('IDX_admin_error_occurrence_trace', ['traceId'])
+// The installation's own log: a group counts the errors of every tenant, and an occurrence needs its group.
+@SkipExport()
 @MultiORMEntity('admin_error_occurrence', { mikroOrmRepository: () => MikroOrmAdminErrorOccurrenceRepository })
 export class AdminErrorOccurrence extends TenantOrganizationBaseEntity implements IAdminErrorOccurrence {
 	@ApiProperty({ type: () => String })

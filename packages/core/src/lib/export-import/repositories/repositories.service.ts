@@ -1,11 +1,14 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 import { camelCase } from 'typeorm/util/StringUtils';
 import { ConfigService } from '@gauzy/config';
 import { getEntitiesFromPlugins } from '@gauzy/plugin';
 import { isFunction } from '@gauzy/utils';
 import { ConnectionEntityManager } from '../../database/connection-entity-manager';
+import { sharesRowsWithEveryTenant } from '../shared-rows';
 import { isExportSkipped } from '../skip-export.decorator';
 import {
 	AccountingTemplate,
@@ -443,6 +446,8 @@ export interface IForeignKey<T = any> {
 	column: string;
 	inverseColumn?: string;
 	repository: Repository<T>;
+	/** Whether a row cannot be written without this link. */
+	isRequired?: boolean;
 }
 
 export interface IColumnRelationMetadata<T = any> {
@@ -463,6 +468,8 @@ export interface IRepositoryModel<T = any> {
 	uniqueIdentifiers?: { column: string }[];
 	/** Property names of every column of each unique constraint, one entry per constraint. */
 	uniqueConstraints?: string[][];
+	/** The same for each unique index. They find the row of the tenant that an archive row stands for, once. */
+	uniqueIndexes?: string[][];
 
 	// additional condition
 	isStatic?: boolean;
@@ -480,6 +487,9 @@ export interface IRepositoryModel<T = any> {
 	 * export must not add it to another tenant's archive.
 	 */
 	excludeGlobalDefaults?: boolean;
+
+	/** The table belongs to a plugin: no row of the platform's own tables depends on it. */
+	isPluginTable?: boolean;
 }
 
 @Injectable()
@@ -1207,6 +1217,17 @@ export class RepositoriesService implements OnModuleInit {
 	}
 
 	/**
+	 * Whether a relation holds the id of the other row, which gets another one when it is imported. The language of an
+	 * organization is held by its code, which stays the same everywhere.
+	 *
+	 * @param relation - A relation of an entity.
+	 */
+	private namesRowById(relation: RelationMetadata): boolean {
+		const referenced = relation.joinColumns[0]?.referencedColumn;
+		return !referenced || referenced.isPrimary;
+	}
+
+	/**
 	 * A helper function to get the repository relations graph
 	 * @param repository the repository to work on
 	 */
@@ -1229,21 +1250,31 @@ export class RepositoriesService implements OnModuleInit {
 
 		// A constraint on a relation property has no key of its own in an imported row, and matching on
 		// only part of a constraint would match rows it does not cover, so such a constraint is left out.
-		const uniqueConstraints = entityMetadata.uniques
-			.map((unique) => unique.columns.map((col) => col.propertyName))
-			.filter(
-				(columns) =>
-					columns.length > 0 &&
-					columns.every(
-						(propertyName) =>
-							!entityMetadata.relations.some((relation) => relation.propertyName === propertyName)
-					)
-			);
+		// A unique index is as strict as a constraint, unless its condition covers only a part of the rows. Without a
+		// tenant in the table, the row it finds could be anybody's.
+		const isTenantScoped = !!entityMetadata.findColumnWithPropertyName('tenantId');
+		const wholeIndexes = entityMetadata.indices.filter(
+			(index) => isTenantScoped && index.isUnique && !index.where
+		);
+		const keysOf = (uniques: { columns: ColumnMetadata[] }[]): string[][] =>
+			uniques
+				.map((unique) => unique.columns.map((col) => col.propertyName))
+				.filter(
+					(columns) =>
+						columns.length > 0 &&
+						columns.every(
+							(propertyName) =>
+								!entityMetadata.relations.some((relation) => relation.propertyName === propertyName)
+						)
+				);
+		const uniqueConstraints = keysOf(entityMetadata.uniques);
+		const uniqueIndexes = keysOf(wholeIndexes);
 
 		// Get foreign keys and relations
 		const foreignKeys =
 			entityMetadata.relations
 				.filter((relation) => relation.propertyName && (relation.isManyToOne || relation.isOneToOne))
+				.filter((relation) => this.namesRowById(relation))
 				.filter(
 					(relation) =>
 						![
@@ -1253,9 +1284,11 @@ export class RepositoriesService implements OnModuleInit {
 						].includes(relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`)
 				)
 				.map((relation) => {
+					const column = relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`;
 					return {
-						column: relation.joinColumns[0]?.databaseName || `${relation.propertyName}Id`,
-						repository: this._connectionEntityManager.getRepository(relation.type)
+						column,
+						repository: this._connectionEntityManager.getRepository(relation.type),
+						isRequired: entityMetadata.findColumnWithDatabaseName(column)?.isNullable === false
 					};
 				}) || [];
 
@@ -1282,6 +1315,7 @@ export class RepositoriesService implements OnModuleInit {
 			isCheckRelation: foreignKeys.length > 0,
 			uniqueIdentifiers,
 			uniqueConstraints,
+			uniqueIndexes,
 			foreignKeys,
 			relations,
 			isTenantBased
@@ -1297,7 +1331,14 @@ export class RepositoriesService implements OnModuleInit {
 	async buildRepositoriesRelationsGraph() {
 		const result: IRepositoryModel[] = [];
 		for await (const item of this.repositories) {
-			const { repository, isStatic, substitute, excludeGlobalDefaults, plainReferences = [] } = item;
+			const {
+				repository,
+				isStatic,
+				substitute,
+				excludeGlobalDefaults,
+				isPluginTable,
+				plainReferences = []
+			} = item;
 
 			// A core entity marked with `SkipExport` stays out exactly like a plugin one: registering its repository
 			// above must not be enough to put its rows in an archive, or to let an import write them.
@@ -1314,11 +1355,41 @@ export class RepositoriesService implements OnModuleInit {
 				isCheckRelation: foreignKeys.length > 0,
 				isStatic,
 				substitute,
-				excludeGlobalDefaults
+				excludeGlobalDefaults,
+				isPluginTable
 			});
 		}
 
-		return result;
+		return this.requiredTablesFirst(result);
+	}
+
+	/**
+	 * Keeps the order of the tables, except that a table comes after those its rows cannot be written without. An
+	 * import writes the tables in this order, and the database refuses an option group whose product is not there yet.
+	 *
+	 * @param items - The tables of the graph.
+	 */
+	private requiredTablesFirst(items: IRepositoryModel[]): IRepositoryModel[] {
+		const byTable = new Map(items.map((item) => [item.repository.metadata.tableName, item]));
+		const ordered = new Set<IRepositoryModel>();
+		const visited = new Set<IRepositoryModel>();
+
+		const place = (item: IRepositoryModel) => {
+			if (visited.has(item)) {
+				return;
+			}
+			visited.add(item);
+			for (const { repository, isRequired } of item.foreignKeys ?? []) {
+				const required = isRequired && byTable.get(repository.metadata.tableName);
+				if (required) {
+					place(required);
+				}
+			}
+			ordered.add(item);
+		};
+		items.forEach(place);
+
+		return [...ordered];
 	}
 
 	/**
@@ -1348,7 +1419,11 @@ export class RepositoriesService implements OnModuleInit {
 
 			const repositoryRelationsGraph = await this.getRepositoryRelationsGraph(repository);
 
-			this.dynamicEntitiesClassMap.push(repositoryRelationsGraph);
+			this.dynamicEntitiesClassMap.push({
+				...repositoryRelationsGraph,
+				isPluginTable: true,
+				excludeGlobalDefaults: !sharesRowsWithEveryTenant(entity)
+			});
 		}
 	}
 

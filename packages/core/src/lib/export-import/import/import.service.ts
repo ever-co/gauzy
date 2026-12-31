@@ -26,10 +26,13 @@ import {
 	hasSingleLocationOwner,
 	SINGLE_LOCATION_OWNER_MESSAGE
 } from '../../warehouse/single-location-owner.constraint';
+import { ExportEntityClass, getExportRedactedProperties } from '../export-redact.decorator';
+import { fromArchiveCell, isLostCell } from '../archive-cells';
 import { fromSpreadsheetSafeCsvRow } from '../spreadsheet-safe-row';
-import { usesSpreadsheetSafeCells } from '../export-manifest';
+import { usesSpreadsheetSafeCells, usesStructuredCells } from '../export-manifest';
 import { ImportEntityFieldMapOrCreateCommand } from './commands';
 import { extractImportArchive, IMPORT_ARCHIVE_LIMITS } from './import-archive-extract';
+import { ImportedLinks } from './imported-links';
 import { ImportRecordFindOrFailCommand, ImportRecordUpdateOrCreateCommand } from '../import-record';
 import {
 	mikroOrmClosureRebuildRunner,
@@ -222,17 +225,25 @@ export class ImportService {
 	 * @param filePath - Storage key of the uploaded archive.
 	 * @param cleanup - Whether to wipe the tenant's existing rows first (`ImportTypeEnum.CLEAN`).
 	 */
-	public async unzipAndParse(extractPath: string, filePath: string, cleanup: boolean = false) {
+	public async unzipAndParse(extractPath: string, filePath: string, cleanup: boolean = false): Promise<number> {
 		// The S3-family providers return the SDK's body stream, not a Buffer: read the archive's bytes (bounded by the
 		// upload limit). A missing or unreadable archive fails here with the storage key, not as "not a ZIP archive".
 		const file = await readStorageFileAsBuffer(new FileStorage().getProvider(), filePath, {
 			maxBytes: IMPORT_ARCHIVE_LIMITS.maxArchiveBytes
 		});
 		await extractImportArchive(file, extractPath);
-		await this.parse(extractPath, cleanup);
+		return await this.parse(extractPath, cleanup);
 	}
 
-	async parse(extractPath: string, cleanup: boolean = false) {
+	/**
+	 * Imports the tables of an extracted archive.
+	 *
+	 * @param extractPath - The folder of the extracted archive.
+	 * @param cleanup - Whether to wipe the tenant's existing rows first.
+	 * @returns How many rows of plugin tables the database refused. They are left out, and the rest is imported.
+	 */
+	async parse(extractPath: string, cleanup: boolean = false): Promise<number> {
+		let refusedRows = 0;
 		/**
 		 * Can only run in a particular order
 		 */
@@ -246,6 +257,28 @@ export class ImportService {
 		// legacy dump, a filled-in `/export/template` or an externally built CSV set would otherwise
 		// lose a legitimate leading apostrophe from a value such as `'=notes` (GHSA-7xp5-j564-4752).
 		const decodeCells = await usesSpreadsheetSafeCells(extractPath);
+		const holdsStructuredCells = await usesStructuredCells(extractPath);
+		const tables = repositories.map(({ repository }) => repository.metadata.tableName);
+		const links = new ImportedLinks(
+			await ImportedLinks.tablesOfRows(extractPath, tables),
+			(sourceId, table) => this.importedDestinationId(table, sourceId),
+			cleanup
+		);
+		const writeRow = async (item: IRepositoryModel, row: Record<string, unknown>): Promise<void> => {
+			const sourceId = row['id'];
+			try {
+				await this.migrateImportEntityRecord(item, row, links, holdsStructuredCells);
+			} catch (error) {
+				// The rows of the platform's own tables carry the others, so the first refusal stops the import. So it
+				// does after a clean-up: what is still there must not be wiped.
+				if (!item.isPluginTable || cleanup) {
+					throw error;
+				}
+				refusedRows++;
+				const { tableName } = item.repository.metadata;
+				this.logger.error(`Left out ${tableName} ${sourceId}: the database refused the row.`);
+			}
+		};
 		const junctionOwners: IRepositoryModel[] = [];
 		for await (const item of repositories) {
 			const { repository, isStatic = false, relations = [] } = item;
@@ -295,9 +328,10 @@ export class ImportService {
 						results = results.filter(isNotEmpty);
 						try {
 							for await (const data of results) {
-								if (isNotEmpty(data) && (await this.mayImportRow(item, data))) {
-									await this.migrateImportEntityRecord(item, data);
+								if (!isNotEmpty(data) || !(await this.mayImportRow(item, data))) {
+									continue;
 								}
+								await writeRow(item, data);
 							}
 							console.log(chalk.green(`Success to inserts data for table: ${masterTable}`));
 						} catch (error) {
@@ -311,6 +345,11 @@ export class ImportService {
 					reject(error);
 				}
 			});
+
+			for (const { table, rowId, reason } of await links.complete(masterTable, writeRow)) {
+				refusedRows++;
+				this.logger.error(`Left out or incomplete: ${table} ${rowId}, ${reason}.`);
+			}
 
 			// The category tree's closure is derived from `parentId`, and the rows above were written
 			// without it — see `rebuildProductCategoryClosure`.
@@ -329,6 +368,8 @@ export class ImportService {
 		for (const item of junctionOwners) {
 			await this.parseRelationalTables(extractPath, item, cleanup, decodeCells);
 		}
+
+		return refusedRows;
 	}
 
 	/**
@@ -459,16 +500,31 @@ export class ImportService {
 	/*
 	 * Map static tables import record before insert data
 	 */
-	async migrateImportEntityRecord(item: IRepositoryModel, entity: any): Promise<any> {
+	async migrateImportEntityRecord(
+		item: IRepositoryModel,
+		entity: any,
+		links?: ImportedLinks,
+		holdsStructuredCells = false
+	): Promise<any> {
 		const { repository } = item;
 		const masterTable = repository.metadata.tableName;
 
 		return await new Promise(async (resolve, reject) => {
 			try {
 				const source = JSON.parse(JSON.stringify(entity));
+				const isWaiting = (await links?.holdBack(item, source)) ?? false;
+				if (isWaiting) {
+					return resolve(true);
+				}
+				const wasImported = !!(await this.importedDestinationId(masterTable, source.id));
 				// The lookup reads the mapped row: the archive's tenant and foreign keys are the source ids.
-				const mapped = await this.mapFields(item, entity);
+				const mapped = await this.mapFields(item, entity, holdsStructuredCells);
 				await this.mapNamedRelations(item, mapped);
+				const hasItsRows = (await links?.mapPlainColumns(item, mapped, source.id, wasImported)) ?? true;
+				if (!hasItsRows) {
+					this.logger.warn(`Skipped ${masterTable} ${source.id}: the row it belongs to was not imported.`);
+					return resolve(true);
+				}
 				// A role's permission is written only as the role-permission API would write it, judged on the mapped
 				// row: its role is then the importing tenant's. The role and tenant relations are dropped first, so the
 				// columns judged are the only statement of them that reaches the save.
@@ -505,13 +561,19 @@ export class ImportService {
 				if (masterTable === WAREHOUSE_TABLE) {
 					this.holdLocationRules(mapped);
 				}
+				if (await this.lacksRequiredSecret(item, mapped, source.id)) {
+					this.logger.warn(`Skipped ${masterTable} ${source.id}: an export leaves out the secret it needs.`);
+					return resolve(true);
+				}
 				// A shared table's row is never written: its id is only mapped to the row that already exists.
-				const destination = this.isSharedTable(item)
+				const isShared = this.isSharedTable(item);
+				const uniqueKeys = this.uniqueKeysOf(item, wasImported);
+				const destination = isShared
 					? await this.findSharedRow(item, mapped, source.id)
 					: await this.commandBus.execute(
 							new ImportEntityFieldMapOrCreateCommand(
 								repository,
-								this.uniqueKeyConditions(item, mapped),
+								this.uniqueKeyConditions(item, mapped, uniqueKeys),
 								mapped,
 								source.id
 							)
@@ -519,12 +581,40 @@ export class ImportService {
 				if (destination) {
 					await this.mappedImportRecord(item, destination, source);
 				}
+				if (destination && !isShared) {
+					// A role is judged with the row that holds it, so it is never added to the row afterwards.
+					await links?.remember(item, destination.id, source, mapped, wasImported, [ROLE_TABLE]);
+				}
 				resolve(true);
 			} catch (error) {
 				console.log(chalk.red(`Failed to migrate import entity data for table: ${masterTable}`), error, entity);
 				reject(error);
 			}
 		});
+	}
+
+	/**
+	 * Whether a row cannot be written because the export left out a secret the table requires: the token of a chat
+	 * webhook, the hash of a license key. Neither works without it, and the database refuses the row, which stopped the
+	 * whole import. A row that was imported before keeps the secret it has.
+	 *
+	 * @param item - The table being imported.
+	 * @param row - The mapped row.
+	 * @param sourceId - The row's id in the archive.
+	 */
+	private async lacksRequiredSecret(
+		item: IRepositoryModel,
+		row: Record<string, unknown>,
+		sourceId: unknown
+	): Promise<boolean> {
+		const { metadata } = item.repository;
+		const secrets = [...getExportRedactedProperties(metadata.target as ExportEntityClass)];
+		const isMissing = secrets.some(([property, mark]) => {
+			const column = metadata.findColumnWithPropertyName(property);
+			const isRequired = !!column && !column.isNullable && column.default === undefined;
+			return !!mark.blank && isRequired && !isNotEmpty(row[property]);
+		});
+		return isMissing && !(await this.importedDestinationId(metadata.tableName, sourceId));
 	}
 
 	/**
@@ -618,10 +708,10 @@ export class ImportService {
 	 * The row of this tenant an earlier import mapped an archive id to, which is the row that archive row would be
 	 * saved over ({@link ImportEntityFieldMapOrCreateCommand}), or `undefined` when the id was never imported.
 	 *
-	 * @param entityType - The table.
+	 * @param entityType - The table, or `undefined` for a row of any table: an id names one row only.
 	 * @param sourceId - The row's id in the archive.
 	 */
-	private async importedDestinationId(entityType: string, sourceId: unknown): Promise<ID | undefined> {
+	private async importedDestinationId(entityType: string | undefined, sourceId: unknown): Promise<ID | undefined> {
 		if (!isNotEmpty(sourceId)) {
 			return undefined;
 		}
@@ -630,7 +720,7 @@ export class ImportService {
 				new ImportRecordFindOrFailCommand({
 					tenantId: RequestContext.currentTenantId(),
 					sourceId: sourceId as ID,
-					entityType
+					...(entityType && { entityType })
 				})
 			);
 			return (found?.success ? found.record?.destinationId : undefined) || undefined;
@@ -1041,18 +1131,38 @@ export class ImportService {
 	}
 
 	/**
+	 * The unique keys that find the tenant's row an archive row stands for. A row that was imported before is known by its
+	 * import record and brought up to date, so its unique indexes are not asked.
+	 *
+	 * @param item - The table being imported.
+	 * @param wasImported - Whether the row was imported before.
+	 */
+	private uniqueKeysOf(item: IRepositoryModel, wasImported: boolean): string[][] {
+		const { uniqueConstraints = [], uniqueIndexes = [] } = item;
+		if (wasImported) {
+			return uniqueConstraints;
+		}
+		return [...uniqueConstraints, ...uniqueIndexes];
+	}
+
+	/**
 	 * One condition per unique constraint of the table, each matching every column of the constraint
 	 * within the importing tenant. A constraint with an empty column is skipped: a null never collides,
 	 * and an undefined key would be dropped from the query and match any row.
 	 *
 	 * @param item - The table being imported.
 	 * @param row - The row after {@link mapFields}.
+	 * @param uniqueKeys - The columns of each unique key to match.
 	 */
-	private uniqueKeyConditions(item: IRepositoryModel, row: Record<string, unknown>): Record<string, unknown>[] {
-		const { repository, uniqueConstraints = [] } = item;
+	private uniqueKeyConditions(
+		item: IRepositoryModel,
+		row: Record<string, unknown>,
+		uniqueKeys: string[][] = item.uniqueConstraints ?? []
+	): Record<string, unknown>[] {
+		const { repository } = item;
 		const isTenantScoped = !!repository.metadata.findColumnWithPropertyName('tenantId');
 		const where: Record<string, unknown>[] = [];
-		for (const columns of [...uniqueConstraints, ...(UNIQUE_INDEX_KEYS[repository.metadata.tableName] ?? [])]) {
+		for (const columns of [...uniqueKeys, ...(UNIQUE_INDEX_KEYS[repository.metadata.tableName] ?? [])]) {
 			if (columns.some((column) => row[column] === null || row[column] === undefined)) {
 				continue;
 			}
@@ -1099,7 +1209,7 @@ export class ImportService {
 	 * Map tenant & organization base fields here
 	 * Notice: Please add timestamp field here if missing
 	 */
-	async mapFields(item: IRepositoryModel, data: any) {
+	async mapFields(item: IRepositoryModel, data: any, holdsStructuredCells = false) {
 		if ('id' in data && isNotEmpty(data['id'])) {
 			delete data['id'];
 		}
@@ -1127,17 +1237,27 @@ export class ImportService {
 				data['organizationId'] = record ? record.destinationId : IsNull().value;
 			}
 		}
-		return await this.mapTimeStampsFields(item, await this.mapRelationFields(item, data));
+		return await this.mapTimeStampsFields(item, await this.mapRelationFields(item, data), holdsStructuredCells);
 	}
 
 	/*
 	 * Map timestamps fields here
 	 */
-	async mapTimeStampsFields(item: IRepositoryModel, data: any) {
+	async mapTimeStampsFields(item: IRepositoryModel, data: any, holdsStructuredCells = false) {
 		const { repository } = item;
 		for await (const column of repository.metadata.columns as ColumnMetadata[]) {
 			const { propertyName, type } = column;
 			if (`${propertyName}` in data) {
+				const structured = holdsStructuredCells && fromArchiveCell(column, data[propertyName]);
+				const isStructured = holdsStructuredCells && structured !== undefined;
+				if (isStructured) {
+					data[propertyName] = structured;
+					continue;
+				}
+				if (isLostCell(column, data[propertyName])) {
+					delete data[propertyName];
+					continue;
+				}
 				if (isNotEmpty(data[`${propertyName}`])) {
 					if (type.valueOf() === Date || type === 'datetime' || type === 'timestamp') {
 						data[`${propertyName}`] = convertToDatetime(data[`${propertyName}`]);
