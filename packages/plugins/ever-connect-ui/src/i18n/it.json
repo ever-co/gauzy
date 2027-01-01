@@ -5,7 +5,7 @@
 		"CONNECTED": "Connesso",
 		"NOT_CONNECTED": "Non connesso",
 		"LICENCE": "Licenza",
-		"NONE": "Nessuna (gratuito con licenza AGPL)",
+		"NONE": "Nessuna (software gratuito con licenza AGPL)",
 		"NOT_KNOWN": "Gratuito con licenza AGPL. Una licenza acquistata compare qui quando questa installazione è connessa.",
 		"PLAN": "Piano {{ plan }}",
 		"STATUS": {
