@@ -28,7 +28,7 @@ The button is contributed to the contact page through the extension slot `contac
 
 ## Licence and members suggestions (self-hosted installations)
 
-A self-hosted installation works in full with no account, no licence and no connection. This plugin only **suggests** connecting to Ever Platform and buying members, to the people who run the installation. Nothing in the web app is disabled, hidden or limited by any of it.
+A self-hosted installation works in full with no account, no licence and no connection. Its members are **unlimited**: their number is shown, and never compared with what a licence covers. This plugin only **suggests** connecting to Ever Platform, to the people who run the installation. Nothing in the web app is disabled, hidden or limited by any of it.
 
 **Who sees them**: the owners and administrators of the workspace (roles `SUPER_ADMIN` and `ADMIN`). Never a regular member: for anyone else the summary is not asked for and nothing is rendered.
 
@@ -42,24 +42,13 @@ At the top of **Integrations > Ever Platform**, also where the page says the con
 
 - **Ever Platform**: Connected, or Not connected.
 - **Licence**: the licence certificate ids and the plan of the installation's entitlement document; "None (free under AGPL)" when it is connected without a licence; while it is not connected, that a licence bought shows once it is.
-- **Members**: "27 of 25 members" when the licence covers a number, "27 members" otherwise (no licence, an unlimited plan, an expired document), with the active employees and active agents counted.
+- **Members**: "27 members", with the active employees and active agents counted.
 
-| State                               | Buttons                                                    |
-| ----------------------------------- | ---------------------------------------------------------- |
-| not connected                       | **Connect to Ever Platform** (app.ever.co), **See licences** |
-| connected, no licence               | **See licences** (the product's pricing page)              |
-| a licence that covers the members   | **Add members** (app.ever.co), outlined                    |
-| more members than the licence covers | **Add members**, filled                                    |
-
-### The notice
-
-One thin strip above the page of the signed-in layout (extension slot `layout-notices`), in the layout's neutral colours, with one button and **Dismiss**:
-
-- more members than the licence covers: "You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month." with **Add members**;
-- more than 25 members and no licence: "You have 31 members. Free under AGPL. Running it for your business? A licence covers 25 members, and $5 per additional member per month." with **See licences**;
-- at or under the number: nothing.
-
-**Dismiss** hides it for at least 30 days, and after that it comes back only if the gap (members above what is covered) is larger than it was when it was dismissed. That is remembered per person and per kind of notice in this browser's `localStorage` (`ever-connect.members-notice.<user id>`), nowhere else. In a browser that keeps nothing, it is hidden for the page.
+| State                 | Buttons                                                                        |
+| --------------------- | ------------------------------------------------------------------------------ |
+| not connected         | **Connect to Ever Platform** (app.ever.co), **See licences**                   |
+| connected, no licence | **See licences** (the product's pricing page)                                  |
+| a licence             | **Manage on Ever Platform** (app.ever.co), outlined, for any number of members |
 
 ### The optional "Connect to Ever Platform" card
 
@@ -67,10 +56,10 @@ On the first-run page (`/onboarding/tenant`, extension slot `onboarding-tenant`)
 
 The desktop setup wizard shows a card with the same benefits in its last step, only where it installs a server of the person's own (never in the Timer and Agent apps, nor for a custom or live server). It is a copy in `packages/desktop-ui-lib/src/lib/setup` (`connect-card.ts`, strings under `TIMER_TRACKER.SETUP.CONNECT_CARD`), because the desktop library does not import this plugin. Being core code, it names no address and opens nothing: its buttons are **Connect after setup** (one line says to connect under Integrations > Ever Platform, and the card above is offered once the app runs) and **Not now** (which also answers the card above, where the two share storage).
 
-Every address the three pieces lead to is opened from a button (`openEverPage`, a new tab). None is rendered as a link: the browser leg of `tools/egress-audit` fails when a page of the installation renders a link to an Ever host.
+Every address the two pieces lead to is opened from a button (`openEverPage`, a new tab). None is rendered as a link: the browser leg of `tools/egress-audit` fails when a page of the installation renders a link to an Ever host.
 
 ### Pieces
 
-`src/lib/licence/`: `licence.logic.ts` (the rules, plain functions), `licence.service.ts` (the one request, made again after an action on the Ever Platform page changed the connection), `licence-section.component.ts`, `members-notice.component.ts`, `connect-card.component.ts`. The notice and the card are contributed through extension slots of `@gauzy/plugin-ui`, so the layout and the onboarding page do not depend on this plugin.
+`src/lib/licence/`: `licence.logic.ts` (the rules, plain functions), `licence.service.ts` (the one request, made again after an action on the Ever Platform page changed the connection), `licence-section.component.ts`, `connect-card.component.ts`. The card is contributed through an extension slot of `@gauzy/plugin-ui`, so the onboarding page does not depend on this plugin.
 
 Translations are the plugin's own (`src/i18n/en.json`, namespace `EVER_CONNECT`); it ships English, and every other language falls back to it.
