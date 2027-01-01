@@ -424,7 +424,7 @@ Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small mo
     - `not_connected`: no connection to Ever Platform, or the connection is switched off, or what is stored of it cannot be read: its tables are missing, the secret that protects the document changed, or the document is damaged. A licence may be in what could not be read, so the installation is never told it has none.
     - `no_licence`: connected, and the document names no licence (the free tier, or no document yet).
     - `covered`: a licence, for any number of members.
-- **`notice`** and **`pricing`**: for web apps of earlier versions, which read both. `notice` is always `null`, and they show nothing for it. `pricing` names what a licence includes on Ever Platform (25 members) and the price of one more there; those web apps show no summary without it.
+- **`notice`** and **`pricing`**: for web apps of earlier versions. `notice` is always `null`, and they show nothing for it. `pricing` names what a licence includes on Ever Platform (25 members) and the price of one more there; earlier versions of Ever Teams show no summary without it.
 - **`links`**: where the buttons lead. `pricing` is the product's own page (`https://ever.team/pricing` when `EVER_STATS_SERVES` is exactly `teams`); `addMembers` carries the handle of the Ever organization the installation is connected to, which Ever Platform already has, and nothing else.
 
 Another web app of the same installation (Ever Teams) shows the same facts by reading this route with the person's own token: `state`, `members` and `links` are all it needs, and any answer other than 200 means "show nothing".

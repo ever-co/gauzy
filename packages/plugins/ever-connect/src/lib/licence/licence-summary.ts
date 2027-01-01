@@ -66,7 +66,7 @@ export interface LicenceSummary {
 	state: LicenceState;
 	/** Always `null`. Web apps of earlier versions read it, and show nothing for `null`. */
 	notice: null;
-	/** For Ever Platform members. Web apps of earlier versions show no summary without it. */
+	/** For Ever Platform members. Earlier versions of Ever Teams show no summary without it. */
 	pricing: { includedMembers: number; additionalMemberMonthlyUsd: number };
 	links: { connect: string; addMembers: string; pricing: string };
 }
