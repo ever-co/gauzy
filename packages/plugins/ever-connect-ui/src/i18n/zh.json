@@ -1,0 +1,25 @@
+{
+	"LICENCE": {
+		"TITLE": "许可证",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "已连接",
+		"NOT_CONNECTED": "未连接",
+		"LICENCE": "许可证",
+		"NONE": "无（基于 AGPL 免费使用）",
+		"NOT_KNOWN": "基于 AGPL 免费使用。此安装连接后，您购买的许可证会显示在这里。",
+		"PLAN": "方案 {{ plan }}",
+		"STATUS": {
+			"grace": "最近未能更新",
+			"expired": "已过期"
+		},
+		"MEMBERS_LABEL": "成员",
+		"MEMBERS": "{{ used }} 名成员",
+		"MEMBERS_ONE": "1 名成员",
+		"COUNTED": "活跃员工：{{ employees }}，活跃智能体：{{ agents }}",
+		"CONNECT": "连接到 Ever Platform",
+		"MANAGE": "在 Ever Platform 上管理",
+		"SEE_LICENCES": "查看许可证",
+		"HINT_CONNECT": "如需连接，请在 app.ever.co 创建连接码，并粘贴到下方的“Connection”选项卡中。",
+		"OPTIONAL": "连接和许可证都是可选的。无论成员多少，不使用它们也能使用全部功能。"
+	}
+}

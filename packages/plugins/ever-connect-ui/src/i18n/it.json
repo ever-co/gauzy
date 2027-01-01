@@ -1,0 +1,25 @@
+{
+	"LICENCE": {
+		"TITLE": "Licenza",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "Connesso",
+		"NOT_CONNECTED": "Non connesso",
+		"LICENCE": "Licenza",
+		"NONE": "Nessuna (gratuito con licenza AGPL)",
+		"NOT_KNOWN": "Gratuito con licenza AGPL. Una licenza acquistata compare qui quando questa installazione è connessa.",
+		"PLAN": "Piano {{ plan }}",
+		"STATUS": {
+			"grace": "non è stato possibile aggiornarla di recente",
+			"expired": "scaduta"
+		},
+		"MEMBERS_LABEL": "Membri",
+		"MEMBERS": "{{ used }} membri",
+		"MEMBERS_ONE": "1 membro",
+		"COUNTED": "Dipendenti attivi: {{ employees }}, agenti attivi: {{ agents }}",
+		"CONNECT": "Connetti a Ever Platform",
+		"MANAGE": "Gestisci su Ever Platform",
+		"SEE_LICENCES": "Vedi le licenze",
+		"HINT_CONNECT": "Per connettere l'installazione, crea un codice di connessione su app.ever.co e incollalo nella scheda «Connection» qui sotto.",
+		"OPTIONAL": "La connessione e la licenza sono facoltative. Tutte le funzioni sono disponibili anche senza, per qualsiasi numero di membri."
+	}
+}

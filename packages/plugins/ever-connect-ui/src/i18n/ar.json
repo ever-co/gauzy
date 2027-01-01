@@ -1,0 +1,25 @@
+{
+	"LICENCE": {
+		"TITLE": "الترخيص",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "متصل",
+		"NOT_CONNECTED": "غير متصل",
+		"LICENCE": "الترخيص",
+		"NONE": "لا يوجد (مجاني بموجب رخصة AGPL)",
+		"NOT_KNOWN": "مجاني بموجب رخصة AGPL. يظهر هنا الترخيص الذي اشتريته بعد ربط هذا التثبيت.",
+		"PLAN": "الخطة {{ plan }}",
+		"STATUS": {
+			"grace": "لم يتم التحديث مؤخرًا",
+			"expired": "انتهت الصلاحية"
+		},
+		"MEMBERS_LABEL": "الأعضاء",
+		"MEMBERS": "عدد الأعضاء: {{ used }}",
+		"MEMBERS_ONE": "عضو واحد",
+		"COUNTED": "الموظفون النشطون: {{ employees }}، الوكلاء النشطون: {{ agents }}",
+		"CONNECT": "الاتصال بـ Ever Platform",
+		"MANAGE": "الإدارة على Ever Platform",
+		"SEE_LICENCES": "عرض التراخيص",
+		"HINT_CONNECT": "للاتصال، أنشئ رمز اتصال في app.ever.co والصقه في علامة التبويب Connection أدناه.",
+		"OPTIONAL": "الاتصال والترخيص اختياريان. تعمل جميع الميزات بدونهما، لأي عدد من الأعضاء."
+	}
+}

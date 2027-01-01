@@ -1,0 +1,25 @@
+{
+	"LICENCE": {
+		"TITLE": "Licentie",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "Verbonden",
+		"NOT_CONNECTED": "Niet verbonden",
+		"LICENCE": "Licentie",
+		"NONE": "Geen (gratis onder AGPL)",
+		"NOT_KNOWN": "Gratis onder AGPL. Een gekochte licentie verschijnt hier zodra deze installatie verbonden is.",
+		"PLAN": "Abonnement {{ plan }}",
+		"STATUS": {
+			"grace": "kon onlangs niet worden vernieuwd",
+			"expired": "verlopen"
+		},
+		"MEMBERS_LABEL": "Leden",
+		"MEMBERS": "{{ used }} leden",
+		"MEMBERS_ONE": "1 lid",
+		"COUNTED": "Actieve medewerkers: {{ employees }}, actieve agents: {{ agents }}",
+		"CONNECT": "Verbinden met Ever Platform",
+		"MANAGE": "Beheren op Ever Platform",
+		"SEE_LICENCES": "Licenties bekijken",
+		"HINT_CONNECT": "Maak om te verbinden een verbindingscode aan in app.ever.co en plak die hieronder in het tabblad ‘Connection’.",
+		"OPTIONAL": "Verbinden en een licentie zijn optioneel. Alle functies werken ook zonder, voor elk aantal leden."
+	}
+}

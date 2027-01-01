@@ -11,8 +11,8 @@ import {
 } from '@gauzy/plugin-ui';
 import { EVER_APPS_PLUGIN_OPTION } from '@gauzy/ui-core/common';
 import { NavMenuBuilderService } from '@gauzy/ui-core/core';
-import en from '../i18n/en.json';
 import { EVER_APP_CATALOG } from './ever-app-catalog';
+import { EVER_CONNECT_TRANSLATIONS } from './ever-connect-ui.translations';
 import { ConnectCardComponent } from './licence/connect-card.component';
 import { EverPlatformMenuService } from './services/ever-platform-menu.service';
 
@@ -151,7 +151,7 @@ const declarative = defineDeclarativePlugin('ever-connect', {
 	extensions: [CHECK_ON_EVER_PLATFORM_EXTENSION, CONNECT_CARD_EXTENSION],
 	permissionKeys: [PermissionsEnum.INTEGRATION_VIEW],
 	translationNamespace: 'EVER_CONNECT',
-	translations: { en }
+	translations: EVER_CONNECT_TRANSLATIONS
 });
 
 /**
