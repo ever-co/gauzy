@@ -21,7 +21,7 @@ type PluginTexts = Record<string, unknown>;
  * The app merges the bundle of the current language only (`applyPluginTranslations`): a text missing from that
  * bundle would show as its key, not in English.
  */
-export function withEnglishSections(english: PluginTexts, language: PluginTexts): PluginTexts {
+function withEnglishSections(english: PluginTexts, language: PluginTexts): PluginTexts {
 	return { ...english, ...language };
 }
 
