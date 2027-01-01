@@ -28,8 +28,8 @@ function hostsOf(request: LicenceSummaryRequest | undefined): string[] {
 }
 
 /**
- * `GET /api/ever-connect/licence-summary`: the members of the caller's tenant, what the installation's
- * licence covers and what to suggest. For owners and administrators (`SUPER_ADMIN`, `ADMIN`; 403 for
+ * `GET /api/ever-connect/licence-summary`: the members of the caller's tenant, the connection and
+ * the licence of the installation. For owners and administrators (`SUPER_ADMIN`, `ADMIN`; 403 for
  * every other role).
  *
  * Read-only, and it only informs the web apps: no request is sent anywhere to answer it, and nothing in

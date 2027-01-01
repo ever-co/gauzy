@@ -41,7 +41,8 @@ const summary = (
 	});
 
 describe('the licence summary', () => {
-	it('names the numbers once: a licence includes 25 members, each additional one is $5 a month', () => {
+	// Web apps of earlier versions show no summary at all without these two numbers.
+	it('still names the Ever Platform members of a licence and the price of one more', () => {
 		expect(LICENCE_INCLUDED_MEMBERS).toBe(25);
 		expect(ADDITIONAL_MEMBER_MONTHLY_USD).toBe(5);
 		expect(summary(1, 0, null).pricing).toEqual({ includedMembers: 25, additionalMemberMonthlyUsd: 5 });
@@ -64,8 +65,27 @@ describe('the licence summary', () => {
 		});
 	});
 
+	describe('40 members: unlimited, so nothing asks for money', () => {
+		it.each([
+			['no connection module', null, 'not_connected'],
+			['not connected', { connected: false, handle: null, document: null }, 'not_connected'],
+			['connected, no document yet', connected(null), 'no_licence'],
+			['connected, the free tier', connected({ tier: 'free', licenceIds: [] }), 'no_licence'],
+			['a licence for 25 Ever Platform members', connected({ membersLimit: 25 }), 'covered'],
+			['a licence for none', connected({ membersLimit: 0 }), 'covered'],
+			['a licence in its grace', connected({ ladder: 'grace', membersLimit: 25 }), 'covered'],
+			['an expired licence', connected({ ladder: 'paused', membersLimit: 25 }), 'covered'],
+			['an unlimited plan', connected({ membersLimit: -1 }), 'covered']
+		])('%s', (_name, connection, state) => {
+			const answer = summary(37, 3, connection);
+			expect(answer.members).toEqual({ used: 40, employees: 37, agents: 3, covered: null });
+			expect(answer.state).toBe(state);
+			expect(answer.notice).toBeNull();
+		});
+	});
+
 	describe('not connected', () => {
-		it('without the connection module: not connected, the connection is not available, no notice at 25', () => {
+		it('without the connection module: not connected, and the connection is not available', () => {
 			const answer = summary(20, 5, null);
 			expect(answer.selfHosted).toBe(true);
 			expect(answer.connectAvailable).toBe(false);
@@ -74,14 +94,6 @@ describe('the licence summary', () => {
 			expect(answer.licence).toBeNull();
 			expect(answer.members).toEqual({ used: 25, employees: 20, agents: 5, covered: null });
 			expect(answer.notice).toBeNull();
-		});
-
-		it('above 25 members: the "no licence" suggestion, with the gap', () => {
-			const answer = summary(28, 3, null);
-			expect(answer.state).toBe('not_connected');
-			expect(answer.notice).toEqual({ kind: 'no_licence', members: 31, covered: 25, extra: 6 });
-			// What a licence would cover is not "covered": nothing says the installation is over a licence.
-			expect(answer.members.covered).toBeNull();
 		});
 
 		it('a stored document of a connection that is no longer connected is not a licence', () => {
@@ -100,14 +112,11 @@ describe('the licence summary', () => {
 			['no document yet', connected(null)],
 			['a document without a tier', connected({ tier: null })]
 		])('%s: no_licence, nothing covered', (_name, connection) => {
-			const at = summary(25, 0, connection);
-			expect(at.state).toBe('no_licence');
-			expect(at.connected).toBe(true);
-			expect(at.members.covered).toBeNull();
-			expect(at.notice).toBeNull();
-			const above = summary(25, 1, connection);
-			expect(above.state).toBe('no_licence');
-			expect(above.notice).toEqual({ kind: 'no_licence', members: 26, covered: 25, extra: 1 });
+			const answer = summary(25, 1, connection);
+			expect(answer.state).toBe('no_licence');
+			expect(answer.connected).toBe(true);
+			expect(answer.members.covered).toBeNull();
+			expect(answer.notice).toBeNull();
 		});
 
 		it('shows what the free document names', () => {
@@ -117,71 +126,26 @@ describe('the licence summary', () => {
 	});
 
 	describe('a licence', () => {
-		it('covered: at or under what the document covers, no notice', () => {
+		it('names its certificate ids, plan, tier and status', () => {
 			const answer = summary(20, 5, connected({ membersLimit: 25 }));
 			expect(answer.state).toBe('covered');
-			expect(answer.members).toEqual({ used: 25, employees: 20, agents: 5, covered: 25 });
+			expect(answer.members).toEqual({ used: 25, employees: 20, agents: 5, covered: null });
 			expect(answer.licence).toEqual({
 				ids: ['EVER-GAUZY-LT-1A2B3C4D'],
 				planCode: 'lifetime',
 				tier: 'paid',
 				status: 'valid'
 			});
-			expect(answer.notice).toBeNull();
-		});
-
-		it('over: more members than the document covers, "add members" with the gap', () => {
-			const answer = summary(24, 3, connected({ membersLimit: 25 }));
-			expect(answer.state).toBe('over');
-			expect(answer.notice).toEqual({ kind: 'over_licence', members: 27, covered: 25, extra: 2 });
-		});
-
-		it('agents count as members', () => {
-			expect(summary(25, 0, connected({ membersLimit: 25 })).state).toBe('covered');
-			expect(summary(25, 1, connected({ membersLimit: 25 })).state).toBe('over');
-		});
-
-		it('the document decides the number, not the constant', () => {
-			expect(summary(100, 0, connected({ planCode: 'small_business', membersLimit: 100 })).state).toBe('covered');
-			expect(summary(101, 0, connected({ planCode: 'small_business', membersLimit: 100 })).notice).toEqual({
-				kind: 'over_licence',
-				members: 101,
-				covered: 100,
-				extra: 1
-			});
-			expect(summary(40, 0, connected({ membersLimit: 45 })).state).toBe('covered');
-		});
-
-		it.each([
-			['unlimited (-1)', -1],
-			['no members limit', null],
-			['a limit that is not a whole number', 25.5],
-			['a limit that is not a number', Number.NaN]
-		])('%s: covered is unknown and it never reads "over"', (_name, membersLimit) => {
-			const answer = summary(5000, 200, connected({ planCode: 'enterprise', membersLimit }));
-			expect(answer.state).toBe('covered');
-			expect(answer.members.covered).toBeNull();
-			expect(answer.notice).toBeNull();
 		});
 
 		it('in its grace the document still applies', () => {
-			const answer = summary(30, 0, connected({ ladder: 'grace', membersLimit: 25 }));
-			expect(answer.state).toBe('over');
-			expect(answer.licence?.status).toBe('grace');
+			expect(summary(30, 0, connected({ ladder: 'grace' })).licence?.status).toBe('grace');
 		});
 
-		it('an expired document: the licence is named as expired, nothing is covered and nothing is suggested', () => {
-			const answer = summary(60, 0, connected({ ladder: 'paused', membersLimit: 25 }));
+		it('an expired document: the licence is named as expired', () => {
+			const answer = summary(60, 0, connected({ ladder: 'paused' }));
 			expect(answer.state).toBe('covered');
-			expect(answer.members.covered).toBeNull();
 			expect(answer.licence?.status).toBe('expired');
-			expect(answer.notice).toBeNull();
-		});
-
-		it('zero covered members is a number, not "unknown"', () => {
-			const answer = summary(1, 0, connected({ membersLimit: 0 }));
-			expect(answer.members.covered).toBe(0);
-			expect(answer.state).toBe('over');
 		});
 	});
 

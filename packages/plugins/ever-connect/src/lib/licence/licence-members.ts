@@ -9,8 +9,7 @@ const AGENT_KIND = 'agent';
  * The members of one tenant, for the licence summary only: active people and active agents.
  *
  * The usage report (`EverConnectStore.activeEmployees`), payroll and the statistics count people
- * only and are not changed by this: an agent is a member here because a licence covers "employees
- * and agents". One read, a count for each kind: no id, name or address is read, and nothing is written.
+ * only and are not changed by this: an agent is a member here, as a person is. One read, a count for each kind: no id, name or address is read, and nothing is written.
  */
 @Injectable()
 export class EverConnectLicenceMembers {

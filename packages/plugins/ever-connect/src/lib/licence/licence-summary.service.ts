@@ -24,8 +24,8 @@ const roleNameOf = (user: LicenceSummaryUser | null | undefined): string | null 
 };
 
 /**
- * Builds the licence summary of the caller's tenant: a count of its active members, what the stored
- * document of the connection covers (when there is a connection), and the one suggestion that follows.
+ * Builds the licence summary of the caller's tenant: a count of its active members, and the licence the
+ * stored document of the connection names (when there is a connection).
  *
  * It reads the database only. It sends no request, writes nothing, and nothing else reads its answer:
  * no route, guard or service refuses, holds or limits anything because of it.
@@ -81,37 +81,34 @@ export class EverConnectLicenceSummaryService {
 			throw new NotFoundException();
 		}
 		const members = await this.members.count(String(user.tenantId));
-		const { connection, unreadable } = await this.connection();
-		const summary = buildLicenceSummary({
+		const connection = await this.connection();
+		return buildLicenceSummary({
 			cloud: false,
 			connectAvailable: connection !== null,
 			product,
 			members,
 			connection
 		});
-		// A connection that could not be read may hold a licence: nothing is suggested from a guess.
-		return unreadable ? { ...summary, notice: null } : summary;
 	}
 
 	/**
 	 * The connection, or `null` where the connection module is not loaded or is switched off. A stored
 	 * connection that cannot be read (its tables are missing), or whose stored document cannot be read
-	 * (the secret that protects it changed: the source marks it `unreadable`), reads as "not connected"
-	 * and is marked `unreadable`: the summary still answers, it claims neither a licence it could not
-	 * read nor that there is none, and it suggests nothing.
+	 * (the secret that protects it changed: the source marks it `unreadable`), reads as "not connected":
+	 * the summary still answers, and claims neither a licence it could not read nor that there is none.
 	 */
-	private async connection(): Promise<{ connection: LicenceConnection | null; unreadable: boolean }> {
+	private async connection(): Promise<LicenceConnection | null> {
 		if (!this.source) {
-			return { connection: null, unreadable: false };
+			return null;
 		}
-		const unread = { connection: { connected: false, handle: null, document: null }, unreadable: true };
+		const unread: LicenceConnection = { connected: false, handle: null, document: null };
 		try {
 			const connection = await this.source.read();
 			if (connection?.unreadable) {
 				this.logger.debug('The stored entitlement document could not be read for the licence summary.');
 				return unread;
 			}
-			return { connection, unreadable: false };
+			return connection;
 		} catch {
 			this.logger.debug('The Ever Platform connection could not be read for the licence summary.');
 			return unread;
