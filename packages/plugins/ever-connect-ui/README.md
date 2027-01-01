@@ -66,4 +66,4 @@ Platform page changed the connection), `licence-section.component.ts`,
 `connect-card.component.ts`. The card is contributed through an extension slot
 of `@gauzy/plugin-ui`, so the onboarding page does not depend on this plugin.
 
-Translations are the plugin's own (`src/i18n/en.json`, namespace `EVER_CONNECT`); it ships English, and every other language falls back to it.
+Translations are the plugin's own (`src/i18n/*.json`, namespace `EVER_CONNECT`). English has every text. The other languages of the app have the Licence section, and show the rest in English (`src/lib/ever-connect-ui.translations.ts`).
