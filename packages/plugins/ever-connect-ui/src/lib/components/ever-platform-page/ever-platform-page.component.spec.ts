@@ -131,7 +131,7 @@ describe('EverPlatformPageComponent', () => {
 				licence: null,
 				members: { used: 31, employees: 29, agents: 2, covered: null },
 				state: 'not_connected',
-				notice: { kind: 'no_licence', members: 31, covered: 25, extra: 6 },
+				notice: null,
 				pricing: { includedMembers: 25, additionalMemberMonthlyUsd: 5 },
 				links: {
 					connect: 'https://app.ever.co/connect/new?product=gauzy',

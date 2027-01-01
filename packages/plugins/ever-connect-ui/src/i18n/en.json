@@ -259,21 +259,14 @@
 			"expired": "expired"
 		},
 		"MEMBERS_LABEL": "Members",
-		"MEMBERS_OF": "{{ used }} of {{ covered }} members",
 		"MEMBERS": "{{ used }} members",
 		"MEMBERS_ONE": "1 member",
 		"COUNTED": "Active employees: {{ employees }}, active agents: {{ agents }}",
 		"CONNECT": "Connect to Ever Platform",
-		"ADD_MEMBERS": "Add members",
+		"MANAGE": "Manage on Ever Platform",
 		"SEE_LICENCES": "See licences",
 		"HINT_CONNECT": "To connect, create a connect code in app.ever.co and paste it in the Connection tab below.",
 		"OPTIONAL": "Connecting and a licence are optional. Every feature works without them, for any number of members."
-	},
-	"MEMBERS_NOTICE": {
-		"OVER": "You have {{ members }} members. Your licence covers {{ covered }}. Add {{ extra }} members: ${{ price }} per member per month.",
-		"OVER_ONE": "You have {{ members }} members. Your licence covers {{ covered }}. Add 1 member: ${{ price }} per month.",
-		"NO_LICENCE": "You have {{ members }} members. Free under AGPL. Running it for your business? A licence covers {{ covered }} members, and ${{ price }} per additional member per month.",
-		"DISMISS": "Dismiss"
 	},
 	"CONNECT_CARD": {
 		"TITLE": "Connect to Ever Platform",

@@ -9,11 +9,9 @@ import {
 	EVER_CONNECT_LINK,
 	EVER_PLATFORM_NAV_ID,
 	EverConnectUiPlugin,
-	MEMBERS_NOTICE_EXTENSION,
 	registerEverPlatformMenu
 } from './ever-connect-ui.plugin';
 import { ConnectCardComponent } from './licence/connect-card.component';
-import { MembersNoticeComponent } from './licence/members-notice.component';
 import { EverPlatformMenuService } from './services/ever-platform-menu.service';
 
 /** Settings > Ever Platform: only where the module is loaded, only for the operator of the connection. */
@@ -37,20 +35,20 @@ describe('EverConnectUiPlugin menu entry', () => {
 		expect(en).toHaveProperty('MENU', 'Ever Platform');
 	});
 
-	it('registers the two licence suggestions: the notice of the layout and the card of the first-run page', () => {
-		expect(MEMBERS_NOTICE_EXTENSION).toEqual(
-			expect.objectContaining({ slotId: 'layout-notices', component: MembersNoticeComponent, wrapper: 'none' })
-		);
+	it('registers the card of the first-run page', () => {
 		expect(CONNECT_CARD_EXTENSION).toEqual(
 			expect.objectContaining({ slotId: 'onboarding-tenant', component: ConnectCardComponent, wrapper: 'none' })
 		);
-		for (const extension of [MEMBERS_NOTICE_EXTENSION, CONNECT_CARD_EXTENSION]) {
-			// Given as they are: a lazy one would show the slot's "Loading…" on every page, to every person.
-			expect(extension.loadComponent).toBeUndefined();
-			// No permission decides it: the components decide by role, and the API answers nobody else.
-			expect(extension.permissions).toBeUndefined();
-			expect(EverConnectUiPlugin.extensions).toContain(extension);
-		}
+		// Given as it is: a lazy one would show the slot's "Loading…" to every person.
+		expect(CONNECT_CARD_EXTENSION.loadComponent).toBeUndefined();
+		// No permission decides it: the component decides by role, and the API answers nobody else.
+		expect(CONNECT_CARD_EXTENSION.permissions).toBeUndefined();
+		expect(EverConnectUiPlugin.extensions).toContain(CONNECT_CARD_EXTENSION);
+	});
+
+	it('puts nothing above the pages: no notice counts the members', () => {
+		const slots = EverConnectUiPlugin.extensions?.map((extension) => extension.slotId);
+		expect(slots).not.toContain('layout-notices');
 	});
 
 	it('adds the entry once the probe answered, pointing at the Ever Platform page, and only once', () => {

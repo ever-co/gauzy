@@ -12,7 +12,6 @@ function summary(overrides: Partial<LicenceSummary> = {}): LicenceSummary {
 		licence: null,
 		members: { used: 12, employees: 10, agents: 2, covered: null },
 		state: 'not_connected',
-		notice: null,
 		pricing: { includedMembers: 25, additionalMemberMonthlyUsd: 5 },
 		links: {
 			connect: 'https://app.ever.co/connect/new?product=gauzy',
@@ -77,7 +76,6 @@ describe('LicenceSectionComponent', () => {
 		// It cannot know of a licence while it is not connected: it does not say "none".
 		expect(find('licence-certificates')?.textContent).toContain('EVER_CONNECT.LICENCE.NOT_KNOWN');
 		expect(find('licence-members')?.textContent).toContain('EVER_CONNECT.LICENCE.MEMBERS');
-		expect(find('licence-members')?.textContent).not.toContain('MEMBERS_OF');
 		expect(find('licence-counted')?.textContent).toContain('EVER_CONNECT.LICENCE.COUNTED');
 		expect(find('licence-connect-hint')?.textContent).toContain('EVER_CONNECT.LICENCE.HINT_CONNECT');
 		expect(actions()).toEqual([
@@ -115,7 +113,7 @@ describe('LicenceSectionComponent', () => {
 		expect(actions().map((a) => [a.id, a.filled])).toEqual([['licence-action-see_licences', true]]);
 	});
 
-	it('a licence that covers the members: its certificate ids, its plan, "12 of 25 members", a quiet "Add members"', () => {
+	it('a licence: its certificate ids, its plan, the members and a quiet "Manage on Ever Platform"', () => {
 		const { find, el, actions } = render(
 			summary({
 				connected: true,
@@ -130,10 +128,10 @@ describe('LicenceSectionComponent', () => {
 		]);
 		expect(find('licence-plan')?.textContent).toContain('EVER_CONNECT.LICENCE.PLAN');
 		expect(find('licence-status')).toBeNull();
-		expect(find('licence-members')?.textContent).toContain('EVER_CONNECT.LICENCE.MEMBERS_OF');
+		expect(find('licence-members')?.textContent?.trim()).toBe('EVER_CONNECT.LICENCE.MEMBERS');
 		expect(actions()).toEqual([
 			{
-				id: 'licence-action-add_members',
+				id: 'licence-action-manage',
 				opens: 'https://app.ever.co/o/acme/billing',
 				target: '_blank',
 				filled: false
@@ -141,18 +139,20 @@ describe('LicenceSectionComponent', () => {
 		]);
 	});
 
-	it('more members than the licence covers: the same facts, "Add members" filled, and nothing else changes', () => {
-		const { find, el, actions } = render(
-			summary({
+	it('40 members and an API of an earlier version that says "over": the number, and nothing that asks for money', () => {
+		const answer = {
+			...summary({
 				connected: true,
 				state: 'over',
 				licence: LICENCE,
-				members: { used: 27, employees: 25, agents: 2, covered: 25 },
-				notice: { kind: 'over_licence', members: 27, covered: 25, extra: 2 }
-			})
-		);
-		expect(find('licence-members')?.textContent).toContain('EVER_CONNECT.LICENCE.MEMBERS_OF');
-		expect(actions().map((a) => [a.id, a.filled])).toEqual([['licence-action-add_members', true]]);
+				members: { used: 40, employees: 37, agents: 3, covered: 25 }
+			}),
+			notice: { kind: 'over_licence', members: 40, covered: 25, extra: 15 }
+		};
+		const { find, el, actions } = render(answer);
+		expect(find('licence-members')?.textContent?.trim()).toBe('EVER_CONNECT.LICENCE.MEMBERS');
+		expect(actions().map((a) => [a.id, a.filled])).toEqual([['licence-action-manage', false]]);
+		expect(el.textContent).not.toMatch(/ADD_MEMBERS|MEMBERS_NOTICE|MEMBERS_OF/);
 		// No warning colour, no alert: it states a number.
 		expect(el.querySelector('nb-alert, [role="alert"], .status-danger, .status-warning')).toBeNull();
 	});
@@ -167,11 +167,10 @@ describe('LicenceSectionComponent', () => {
 			})
 		);
 		expect(find('licence-status')?.textContent).toContain('EVER_CONNECT.LICENCE.STATUS.grace');
-		expect(find('licence-members')?.textContent).toContain('EVER_CONNECT.LICENCE.MEMBERS_OF');
-		expect(actions().map((a) => a.id)).toEqual(['licence-action-add_members']);
+		expect(actions().map((a) => a.id)).toEqual(['licence-action-manage']);
 	});
 
-	it('a licence whose document expired, or an unlimited one: "N members", never "over", no button', () => {
+	it('a licence whose document expired: says so, and the same button', () => {
 		const { find, actions } = render(
 			summary({
 				connected: true,
@@ -181,8 +180,7 @@ describe('LicenceSectionComponent', () => {
 			})
 		);
 		expect(find('licence-status')?.textContent).toContain('EVER_CONNECT.LICENCE.STATUS.expired');
-		expect(find('licence-members')?.textContent).not.toContain('MEMBERS_OF');
-		expect(actions()).toEqual([]);
+		expect(actions().map((a) => a.id)).toEqual(['licence-action-manage']);
 	});
 
 	it('has no control that could limit anything: only buttons that open a page', () => {

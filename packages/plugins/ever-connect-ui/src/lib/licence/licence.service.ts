@@ -16,7 +16,7 @@ export interface LicenceSummaryFor {
 
 /**
  * The licence summary of the signed-in person, read once per person (and again on `refresh()`) and
- * shared by the notice and the Licence section. It is `null`, without a request, for anyone who is not
+ * shared by whatever shows it. It is `null`, without a request, for anyone who is not
  * an owner or administrator and wherever Ever operates the installation; it is `null` too when the API
  * has no answer (an older API, a tenant that does not run the installation, a failure): then nothing is
  * shown, and nothing else in the app changes.
@@ -46,9 +46,8 @@ export class EverConnectLicenceService {
 	/**
 	 * Reads the summary again, after the connection or its licence document changed on screen (the
 	 * operator connected, disconnected or imported a document on the Ever Platform page): the Licence
-	 * section and the notice then say what the page below them says. The answer on screen stays until
-	 * the new one is there. Nothing is asked where nothing is shown: for a regular member, on Ever's
-	 * cloud, or while neither the section nor the notice is on screen.
+	 * section then says what the page below it says. The answer on screen stays until the new one is there. Nothing is asked where nothing is shown: for a regular member, on Ever's
+	 * cloud, or while the section is not on screen.
 	 */
 	refresh(): void {
 		this.again$.next();
