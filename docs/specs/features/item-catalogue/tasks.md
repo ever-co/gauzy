@@ -125,10 +125,17 @@
   variant-setting writes; stock-unit lock using the stock ledger port when `lockMovedItems` is on, a warning otherwise.
   Files: `C/item-kind/item-kind.rules.ts`, `C/item-kind/item-kind.hook.ts`. Test: `C/item-kind/item-kind.rules.spec.ts`
   (each rule of FR-11..FR-14; default kinds of a new item). [2]
-- [ ] **T11**. Brands and manufacturers services and controllers with translations, logos. Files:
+- [x] **T11**. Brands and manufacturers services and controllers with translations, logos. Files:
   `C/brand/brand.service.ts`, `C/brand/brand.controller.ts`, `C/manufacturer/manufacturer.service.ts`,
   `C/manufacturer/manufacturer.controller.ts`. Test: `C/brand/brand.service.spec.ts`,
   `C/manufacturer/manufacturer.service.spec.ts` (translation fallback; logo kept; one brand per item). [2]
+  T11 and T16 done in PR #12588. A record belongs to one organization and keeps
+  it; a manufacturer named by part numbers and an attribute variants have a value
+  of cannot be removed, a deleted brand leaves its items without one. A list value
+  of a variant is set through `PUT /item-variant-attributes/by-variant/:variantId`
+  together with its numbers and texts. A linked option group keeps the option of a
+  retired value while a variant has it. GraphQL serves the same reads and writes.
+  The outbox events of these records are not part of it (T25).
 - [ ] **T12**. Item defaults: `item-default.service.ts` (brand and group rows; item values from the item's columns,
   the preferred supplier term and its lead time through `CATALOG_SUPPLIER_TERMS`, organization values from the
   settings; resolve item → brand → groups → organization with source per the owner table of plan §3),
@@ -155,7 +162,7 @@
   Test: `C/item-lookup/item-lookup.service.spec.ts` (match order; two items sharing a code or an old code both returned
   as candidates; a customer code and a group code each unique for their owner); `C/item-lookup/item-lookup.db.spec.ts` (latency on
   100k rows, SQLite and PostgreSQL). [2]
-- [ ] **T16**. Attributes and values (`/item-attributes`), variant values of range and text attributes (list values
+- [x] **T16**. Attributes and values (`/item-attributes`), variant values of range and text attributes (list values
   are the variant's options through `product_option.attributeValueId`), option-group linking (FR-38). Files:
   `C/item-attribute/item-attribute.service.ts`, `C/item-attribute/item-attribute.controller.ts`,
   `C/item-variant-attribute/item-variant-attribute.service.ts`, `C/item-attribute/option-group-link.service.ts`. Test:

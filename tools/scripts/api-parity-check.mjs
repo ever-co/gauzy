@@ -109,6 +109,14 @@ const GRAPHQL_ONLY = {
 	productVariantPublications: 'The publications of one variant, reached over GraphQL through the variant itself.',
 	productVariantMediaItem:
 		'One gallery row, the row form of `GET /product-variant-media/:id`; qualified because `productVariantMedia` is the list and GraphQL allows one field per name.',
+	itemAttributeValues:
+		'The values of one attribute; REST serves the same list below the attribute, at `GET /item-attributes/:attributeId/values`.',
+	itemAttributeValue:
+		'One value of one attribute; REST serves the same row below the attribute, at `GET /item-attributes/:attributeId/values/:id`.',
+	itemAttributeOptionGroups:
+		'The option groups that follow an attribute; REST serves the same list below the attribute, at `GET /item-attributes/:id/option-groups`.',
+	itemVariantAttributesByVariant:
+		'Everything one variant is by its attributes, rows and options together; REST serves the same answer at `GET /item-variant-attributes/by-variant/:variantId`.',
 	stockCountVariance: 'The variance a count found, computed from its lines.',
 	availableQuantity: 'How much of a variant is available at a location, computed from its level and the holds against it.',
 	productVariantFacets: 'The facet values a variant carries, a projection over its tags and channels.',

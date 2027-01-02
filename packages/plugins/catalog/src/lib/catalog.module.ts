@@ -58,6 +58,36 @@ import { MikroOrmProductVariantMediaRepository } from './product-variant-media/r
 import { TypeOrmProductVariantMediaRepository } from './product-variant-media/repository/type-orm-product-variant-media.repository';
 import { MikroOrmTagProductVariantRepository } from './tag-product-variant/repository/mikro-orm-tag-product-variant.repository';
 import { TypeOrmTagProductVariantRepository } from './tag-product-variant/repository/type-orm-tag-product-variant.repository';
+import { Brand } from './brand/brand.entity';
+import { BrandTranslation } from './brand/brand-translation.entity';
+import { BrandController } from './brand/brand.controller';
+import { BrandService } from './brand/brand.service';
+import { MikroOrmBrandRepository } from './brand/repository/mikro-orm-brand.repository';
+import { TypeOrmBrandRepository } from './brand/repository/type-orm-brand.repository';
+import { Manufacturer } from './manufacturer/manufacturer.entity';
+import { ManufacturerController } from './manufacturer/manufacturer.controller';
+import { ManufacturerService } from './manufacturer/manufacturer.service';
+import { MikroOrmManufacturerRepository } from './manufacturer/repository/mikro-orm-manufacturer.repository';
+import { TypeOrmManufacturerRepository } from './manufacturer/repository/type-orm-manufacturer.repository';
+import { ItemManufacturerPart } from './item-manufacturer-part/item-manufacturer-part.entity';
+import { ItemAttribute } from './item-attribute/item-attribute.entity';
+import { ItemAttributeTranslation } from './item-attribute/item-attribute-translation.entity';
+import { ItemAttributeController } from './item-attribute/item-attribute.controller';
+import { ItemAttributeService } from './item-attribute/item-attribute.service';
+import { OptionGroupLinkService } from './item-attribute/option-group-link.service';
+import { MikroOrmItemAttributeRepository } from './item-attribute/repository/mikro-orm-item-attribute.repository';
+import { TypeOrmItemAttributeRepository } from './item-attribute/repository/type-orm-item-attribute.repository';
+import { ItemAttributeValue } from './item-attribute-value/item-attribute-value.entity';
+import { ItemAttributeValueTranslation } from './item-attribute-value/item-attribute-value-translation.entity';
+import { ItemAttributeValueController } from './item-attribute-value/item-attribute-value.controller';
+import { ItemAttributeValueService } from './item-attribute-value/item-attribute-value.service';
+import { MikroOrmItemAttributeValueRepository } from './item-attribute-value/repository/mikro-orm-item-attribute-value.repository';
+import { TypeOrmItemAttributeValueRepository } from './item-attribute-value/repository/type-orm-item-attribute-value.repository';
+import { ItemVariantAttribute } from './item-variant-attribute/item-variant-attribute.entity';
+import { ItemVariantAttributeController } from './item-variant-attribute/item-variant-attribute.controller';
+import { ItemVariantAttributeService } from './item-variant-attribute/item-variant-attribute.service';
+import { MikroOrmItemVariantAttributeRepository } from './item-variant-attribute/repository/mikro-orm-item-variant-attribute.repository';
+import { TypeOrmItemVariantAttributeRepository } from './item-variant-attribute/repository/type-orm-item-variant-attribute.repository';
 
 /**
  * The catalog plugin's own module.
@@ -81,7 +111,12 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 		ProductVariantChannelController,
 		ProductRelationController,
 		ProductVariantMediaController,
-		TagProductVariantController
+		TagProductVariantController,
+		BrandController,
+		ManufacturerController,
+		ItemAttributeValueController,
+		ItemAttributeController,
+		ItemVariantAttributeController
 	],
 	imports: [
 		// The controllers below are guarded, and the guard resolves the caller's permissions.
@@ -101,7 +136,16 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 			Product,
 			ProductTranslation,
 			ProductVariant,
-			ProductVariantSetting
+			ProductVariantSetting,
+			Brand,
+			BrandTranslation,
+			Manufacturer,
+			ItemManufacturerPart,
+			ItemAttribute,
+			ItemAttributeTranslation,
+			ItemAttributeValue,
+			ItemAttributeValueTranslation,
+			ItemVariantAttribute
 		]),
 		MikroOrmModule.forFeature([
 			Collection,
@@ -116,7 +160,16 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 			Product,
 			ProductTranslation,
 			ProductVariant,
-			ProductVariantSetting
+			ProductVariantSetting,
+			Brand,
+			BrandTranslation,
+			Manufacturer,
+			ItemManufacturerPart,
+			ItemAttribute,
+			ItemAttributeTranslation,
+			ItemAttributeValue,
+			ItemAttributeValueTranslation,
+			ItemVariantAttribute
 		]),
 		EventBusModule
 	],
@@ -150,6 +203,22 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 		MikroOrmProductVariantMediaRepository,
 		TypeOrmTagProductVariantRepository,
 		MikroOrmTagProductVariantRepository,
+		BrandService,
+		TypeOrmBrandRepository,
+		MikroOrmBrandRepository,
+		ManufacturerService,
+		TypeOrmManufacturerRepository,
+		MikroOrmManufacturerRepository,
+		ItemAttributeService,
+		OptionGroupLinkService,
+		TypeOrmItemAttributeRepository,
+		MikroOrmItemAttributeRepository,
+		ItemAttributeValueService,
+		TypeOrmItemAttributeValueRepository,
+		MikroOrmItemAttributeValueRepository,
+		ItemVariantAttributeService,
+		TypeOrmItemVariantAttributeRepository,
+		MikroOrmItemVariantAttributeRepository,
 		...resolvers
 	],
 	exports: [
@@ -163,7 +232,12 @@ import { TypeOrmTagProductVariantRepository } from './tag-product-variant/reposi
 		ProductVariantMediaService,
 		TagProductVariantService,
 		CatalogItemService,
-		ProductVariantSaleService
+		ProductVariantSaleService,
+		BrandService,
+		ManufacturerService,
+		ItemAttributeService,
+		ItemAttributeValueService,
+		ItemVariantAttributeService
 	]
 })
 export class CatalogModule {}
