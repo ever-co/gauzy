@@ -6,7 +6,7 @@
 		"name": "Ever Co. LTD",
 		"url": "https://github.com/ever-co"
 	},
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/ever-co/gauzy",

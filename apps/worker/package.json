@@ -2,7 +2,7 @@
 	"name": "@gauzy/worker",
 	"version": "0.1.0",
 	"description": "Gauzy Worker",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",

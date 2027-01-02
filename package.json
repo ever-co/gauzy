@@ -2,7 +2,7 @@
 	"name": "ever-gauzy",
 	"version": "0.1.0",
 	"description": "Ever Gauzy - Business Management Platform (ERP/CRM/HRM/ATS/PM)",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",

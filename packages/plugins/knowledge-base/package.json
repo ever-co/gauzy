@@ -7,7 +7,7 @@
 		"email": "ever@ever.co",
 		"url": "https://ever.co"
 	},
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"private": true,
 	"type": "commonjs",
 	"main": "./src/index.js",

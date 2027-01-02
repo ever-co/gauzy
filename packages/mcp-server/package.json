@@ -20,7 +20,7 @@
 	"main": "./src/index.js",
 	"types": "./src/index.d.ts",
 	"homepage": "https://ever.co",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"scripts": {
 		"start": "nx serve mcp",
 		"lib:build": "cross-env NODE_OPTIONS=--max-old-space-size=12288 yarn nx build mcp-server",

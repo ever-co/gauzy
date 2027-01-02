@@ -3,7 +3,7 @@
 	"productName": "Gauzy Agent",
 	"version": "0.1.0",
 	"description": "Gauzy Agent",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",
