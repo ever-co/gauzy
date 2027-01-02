@@ -102,19 +102,22 @@ export class KeyResultParametersComponent implements OnInit, OnDestroy {
 		if (this.typeForm.value.type === this.keyResultTypeEnum.TASK) {
 			await this.taskService.getById(this.typeForm.value.taskId).then((task) => {
 				if (!!task.dueDate) {
-					this.typeForm.patchValue({
-						deadline: KeyResultDeadlineEnum.HARD_DEADLINE,
-						hardDeadline: task.dueDate
-					});
+					this.data.selectedKeyResult.deadline = KeyResultDeadlineEnum.HARD_DEADLINE;
+					this.data.selectedKeyResult.hardDeadline = task.dueDate;
 				}
 			});
+			this.data.selectedKeyResult.projectId = this.typeForm.value.projectId;
+			this.data.selectedKeyResult.taskId = this.typeForm.value.taskId;
 		}
 		if (this.typeForm.value.type === this.keyResultTypeEnum.KPI) {
 			this.data.selectedKeyResult.kpiId = this.typeForm.value.kpiId;
+			// The list loads the KPI too, and on save the server takes that object's id over `kpiId`.
+			this.data.selectedKeyResult.kpi = this.KPIs.find((kpi) => kpi.id === this.typeForm.value.kpiId);
 		}
 		this.data.selectedKeyResult.type = this.typeForm.value.type;
 		this.data.selectedKeyResult.targetValue = this.typeForm.value.targetValue;
 		this.data.selectedKeyResult.initialValue = this.typeForm.value.initialValue;
+		this.data.selectedKeyResult.unit = this.typeForm.value.unit;
 		this.data.selectedKeyResult.weight = this.weightForm.value.weight;
 		this.keyResultService.update(this.data.selectedKeyResult.id, {
 			...this.data.selectedKeyResult
