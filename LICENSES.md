@@ -6,8 +6,8 @@ Ever® Gauzy™ Platform is open source. It is released under the [Apache Licens
 
 -   You may use, copy, change and distribute the software for any purpose, in open-source and in closed-source products.
 -   You do not have to publish your changes.
--   When you distribute the software or a work based on it, include a copy of the license, keep the copyright and license notices and the [NOTICE](NOTICE) file, and state which files you changed.
--   The license gives you a patent grant from the contributors. It gives you no rights to our trademarks (see below).
+-   When you distribute the software or a work based on it, include a copy of the license, keep the copyright and license notices and what the [NOTICE](NOTICE) file says, and mark the files you changed.
+-   The license gives you a patent grant from the contributors. It gives you no rights to our trademarks beyond saying where the software comes from (see below).
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for the full terms.
 
