@@ -427,7 +427,7 @@ Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small mo
 - **`notice`** and **`pricing`**: for web apps of earlier versions. `notice` is always `null`, and they show nothing for it. `pricing` names what a licence includes on Ever Platform (25 members) and the price of one more there; earlier versions of Ever Teams show no summary without it.
 - **`links`**: where the buttons lead. `pricing` is the product's own page (`https://ever.team/pricing` when `EVER_STATS_SERVES` is exactly `teams`); `addMembers` carries the handle of the Ever organization the installation is connected to, which Ever Platform already has, and nothing else.
 
-Another web app of the same installation (Ever Teams) shows the same facts by reading this route with the person's own token: `state`, `members` and `links` are all it needs, and any answer other than 200 means "show nothing".
+Another web app of the same installation (Ever Teams) shows the same facts by reading this route with the person's own token. It needs `selfHosted`, `state` and `members.used`, and shows nothing when one of them is missing; it also shows `connected`, `licence` and the addresses in `links`. Any answer other than 200 means "show nothing".
 
 ### Ever-operated installations never get a suggestion
 
