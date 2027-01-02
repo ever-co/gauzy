@@ -16,6 +16,7 @@ jest.mock('../entities/plugin-billing.entity', () => ({ PluginBilling: class Plu
 jest.mock('../entities/plugin-subscription.entity', () => ({ PluginSubscription: class PluginSubscription {} }));
 jest.mock('../repositories', () => ({}));
 
+import { PluginBillingStatus } from '@gauzy/contracts';
 import { PluginBillingService } from './plugin-billing.service';
 
 /**
@@ -55,6 +56,15 @@ describe('PluginBillingService tenant scope', () => {
 		]);
 	});
 
+	it('filters on the amount column', async () => {
+		await service.findBillings({ amountRange: { min: 5, max: 10 } } as any);
+
+		expect(where).toContainEqual([
+			'billing.amount BETWEEN :minAmount AND :maxAmount',
+			{ minAmount: 5, maxAmount: 10 }
+		]);
+	});
+
 	it('sums the billings of a subscription in the caller’s tenant only', async () => {
 		await service.getBillingSummary('subscription-b');
 
@@ -77,6 +87,24 @@ describe('PluginBillingService tenant scope', () => {
 		await expect(service.getBillingSummary('subscription-b')).resolves.toMatchObject({ totalBillings: 0 });
 		expect(where).toEqual([]);
 		expect(find).not.toHaveBeenCalled();
+	});
+});
+
+describe('PluginBillingService.getBillingSummary', () => {
+	it('adds the amounts up as money', async () => {
+		mockContext.tenantId = 'tenant-a';
+		const bills = [
+			{ amount: 0.1, currency: 'USD', status: PluginBillingStatus.PAID },
+			{ amount: 0.2, currency: 'USD', status: PluginBillingStatus.PAID },
+			{ amount: 20, currency: 'USD', status: PluginBillingStatus.PENDING }
+		];
+		const service = new PluginBillingService({ find: async () => bills } as any, {} as any);
+
+		await expect(service.getBillingSummary('subscription-1')).resolves.toMatchObject({
+			totalAmount: 20.3,
+			paidAmount: 0.3,
+			pendingAmount: 20
+		});
 	});
 });
 

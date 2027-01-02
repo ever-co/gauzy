@@ -21,7 +21,10 @@ import {
 	Query,
 	UseGuards
 } from '@nestjs/common';
+import { EventBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { PluginBillingFailedEvent } from '../../domain/events/plugin-billing-failed.event';
+import { PluginBillingPaidEvent } from '../../domain/events/plugin-billing-paid.event';
 import { PluginBillingService } from '../../domain/services/plugin-billing.service';
 import { PluginService } from '../../domain/services/plugin.service';
 import { CreatePluginBillingDTO } from '../../shared/dto/create-plugin-billing.dto';
@@ -48,7 +51,8 @@ import { resolveBillingWriteAccess } from './plugin-billing-write-access';
 export class PluginBillingController {
 	constructor(
 		private readonly pluginBillingService: PluginBillingService,
-		private readonly pluginService: PluginService
+		private readonly pluginService: PluginService,
+		private readonly eventBus: EventBus
 	) {}
 
 	/**
@@ -235,8 +239,13 @@ export class PluginBillingController {
 		const billing = await this.billOfRoute(pluginId, subscriptionId, id);
 		if (input.status === 'paid') {
 			await this.pluginBillingService.markAsPaidInAnyTenant(billing, input.paymentReference);
+			// The subscription follows its bills: a payment ends its suspension, failures lead to one
+			if (billing.status !== PluginBillingStatus.PAID) {
+				this.eventBus.publish(new PluginBillingPaidEvent(billing, input.paymentReference));
+			}
 		} else if (input.status === 'failed') {
 			await this.pluginBillingService.markAsFailedInAnyTenant(billing, input.reason);
+			this.eventBus.publish(new PluginBillingFailedEvent(billing, input.reason));
 		} else {
 			// General status update
 			await this.pluginBillingService.updateInAnyTenant(id, { status: input.status as any });

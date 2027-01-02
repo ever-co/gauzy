@@ -23,6 +23,8 @@ jest.mock('../../domain/services/plugin.service', () => ({ PluginService: class 
 
 import { PluginBillingStatus } from '@gauzy/contracts';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PluginBillingFailedEvent } from '../../domain/events/plugin-billing-failed.event';
+import { PluginBillingPaidEvent } from '../../domain/events/plugin-billing-paid.event';
 import { PluginBillingController } from './plugin-billing.controller';
 
 const PLUGIN = 'plugin-1';
@@ -63,9 +65,11 @@ function controller(stored: { subscription?: object | null; bill?: object | null
 			async (pluginId: string, userId: string) => pluginId === PLUGIN && userId === PUBLISHER
 		)
 	};
+	const eventBus = { publish: jest.fn() };
 	return {
 		billingService,
-		routes: new PluginBillingController(billingService as any, pluginService as any)
+		eventBus,
+		routes: new PluginBillingController(billingService as any, pluginService as any, eventBus as any)
 	};
 }
 
@@ -136,6 +140,22 @@ describe('plugin bills: who may mark them paid', () => {
 
 		expect(billingService.markAsPaidInAnyTenant).toHaveBeenCalledWith(bill, 'wire-42');
 		expect(billingService.markAsPaid).not.toHaveBeenCalled();
+	});
+
+	it('tells the subscription about its payment once, and about each failed one', async () => {
+		mockCaller.userId = PUBLISHER;
+		const unpaid = controller();
+		await unpaid.routes.updateStatus(PLUGIN, SUBSCRIPTION, BILL, { status: 'paid', paymentReference: 'wire-42' });
+		expect(unpaid.eventBus.publish).toHaveBeenCalledWith(new PluginBillingPaidEvent(bill as any, 'wire-42'));
+
+		const paid = controller({ bill: { ...bill, status: PluginBillingStatus.PAID } });
+		await paid.routes.updateStatus(PLUGIN, SUBSCRIPTION, BILL, { status: 'paid' });
+		expect(paid.eventBus.publish).not.toHaveBeenCalled();
+
+		await unpaid.routes.updateStatus(PLUGIN, SUBSCRIPTION, BILL, { status: 'failed', reason: 'declined' });
+		expect(unpaid.eventBus.publish).toHaveBeenLastCalledWith(
+			new PluginBillingFailedEvent(bill as any, 'declined')
+		);
 	});
 
 	it("files the publisher's bill in the subscription's tenant, under the subscription the route names", async () => {

@@ -5,7 +5,15 @@ import {
 	PluginBillingPeriod,
 	PluginSubscriptionType
 } from '@gauzy/contracts';
-import { BaseEntity, MultiORMColumn, MultiORMEntity, MultiORMManyToOne, MultiORMOneToMany, User } from '@gauzy/core';
+import {
+	BaseEntity,
+	ColumnNumericTransformerPipe,
+	MultiORMColumn,
+	MultiORMEntity,
+	MultiORMManyToOne,
+	MultiORMOneToMany,
+	User
+} from '@gauzy/core';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsArray,
@@ -54,7 +62,13 @@ export class PluginSubscriptionPlan extends BaseEntity implements IPluginSubscri
 	@ApiProperty({ type: Number, description: 'Plan price' })
 	@IsNumber({}, { message: 'Price must be a valid number' })
 	@Min(0, { message: 'Price cannot be negative' })
-	@MultiORMColumn({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+	@MultiORMColumn({
+		type: 'decimal',
+		precision: 10,
+		scale: 2,
+		default: 0,
+		transformer: new ColumnNumericTransformerPipe(2)
+	})
 	price: number;
 
 	@ApiProperty({ type: String, description: 'Currency code (e.g., USD, EUR)' })
@@ -114,14 +128,26 @@ export class PluginSubscriptionPlan extends BaseEntity implements IPluginSubscri
 	@IsOptional()
 	@IsNumber({}, { message: 'Setup fee must be a number' })
 	@Min(0, { message: 'Setup fee cannot be negative' })
-	@MultiORMColumn({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+	@MultiORMColumn({
+		type: 'decimal',
+		precision: 10,
+		scale: 2,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe(2)
+	})
 	setupFee?: number;
 
 	@ApiPropertyOptional({ type: Number, description: 'Discount percentage for the plan' })
 	@IsOptional()
 	@IsNumber({}, { message: 'Discount percentage must be a number' })
 	@Min(0, { message: 'Discount percentage cannot be negative' })
-	@MultiORMColumn({ type: 'decimal', precision: 5, scale: 2, nullable: true })
+	@MultiORMColumn({
+		type: 'decimal',
+		precision: 5,
+		scale: 2,
+		nullable: true,
+		transformer: new ColumnNumericTransformerPipe(2)
+	})
 	discountPercentage?: number;
 
 	@ApiPropertyOptional({ type: String, description: 'Plan metadata (JSON string)' })

@@ -77,7 +77,7 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 					qb = qb.whereBetween('billing.billingDate', [options.dateRange.start, options.dateRange.end]);
 				}
 				if (options.amountRange) {
-					qb = qb.whereBetween('billing.totalAmount', [options.amountRange.min, options.amountRange.max]);
+					qb = qb.whereBetween('billing.amount', [options.amountRange.min, options.amountRange.max]);
 				}
 
 				return await qb.select('billing.*').orderBy('billing.billingDate', 'desc');
@@ -118,7 +118,7 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 				}
 
 				if (options.amountRange) {
-					queryBuilder.andWhere('billing.totalAmount BETWEEN :minAmount AND :maxAmount', {
+					queryBuilder.andWhere('billing.amount BETWEEN :minAmount AND :maxAmount', {
 						minAmount: options.amountRange.min,
 						maxAmount: options.amountRange.max
 					});
@@ -152,20 +152,23 @@ export class PluginBillingService extends RegistryTenantAwareCrudService<PluginB
 			currency: billings[0]?.currency || 'USD'
 		};
 
+		// Added up in cents: summing decimals as floats drifts (0.1 + 0.2)
+		const add = (total: number, amount: number) => (Math.round(total * 100) + Math.round(amount * 100)) / 100;
+
 		billings.forEach((billing) => {
-			summary.totalAmount += billing.amount;
+			summary.totalAmount = add(summary.totalAmount, billing.amount);
 
 			switch (billing.status) {
 				case PluginBillingStatus.PAID:
 				case PluginBillingStatus.PARTIALLY_PAID:
-					summary.paidAmount += billing.amount;
+					summary.paidAmount = add(summary.paidAmount, billing.amount);
 					break;
 				case PluginBillingStatus.PENDING:
 				case PluginBillingStatus.PROCESSED:
-					summary.pendingAmount += billing.amount;
+					summary.pendingAmount = add(summary.pendingAmount, billing.amount);
 					break;
 				case PluginBillingStatus.OVERDUE:
-					summary.overdueAmount += billing.amount;
+					summary.overdueAmount = add(summary.overdueAmount, billing.amount);
 					break;
 			}
 		});
