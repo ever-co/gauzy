@@ -84,7 +84,7 @@ export interface LicenceDocument {
 /** The connection as the summary needs it. */
 export interface LicenceConnection {
 	connected: boolean;
-	/** The handle of the connecting Ever organization (for the "Add members" link only). */
+	/** The handle of the connecting Ever organization (for the "Manage on Ever Platform" link only). */
 	handle: string | null;
 	document: LicenceDocument | null;
 	/**

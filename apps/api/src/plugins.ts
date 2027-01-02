@@ -161,7 +161,8 @@ export const plugins = [
 	...(isEverConnectEnabled(process.env, (message) => console.warn(message)) ? [EverConnectPlugin] : []),
 
 	// The licence summary of a self-hosted installation (GET /api/ever-connect/licence-summary): what the web
-	// apps read to suggest, to owners and administrators only, connecting to Ever Platform and adding members.
+	// apps read to show owners and administrators, and nobody else, the number of members, the connection to
+	// Ever Platform and the licence.
 	// Always loaded, because an installation that never switched the connection on is the one it is for:
 	// there it answers "not connected". One read-only route: no table, no timer, no outbound request, and
 	// nothing reads it to refuse or limit anything.
