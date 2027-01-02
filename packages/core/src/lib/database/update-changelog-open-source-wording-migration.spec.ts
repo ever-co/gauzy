@@ -29,6 +29,7 @@ describe('UpdateChangelogOpenSourceWording1799712000000', () => {
 
 	it.each([
 		['postgres', 'UPDATE "changelog" SET "content" = $1 WHERE "title" = $2 AND "content" = $3'],
+		['sqlite', 'UPDATE "changelog" SET "content" = ? WHERE "title" = ? AND "content" = ?'],
 		['better-sqlite3', 'UPDATE "changelog" SET "content" = ? WHERE "title" = ? AND "content" = ?'],
 		['mysql', 'UPDATE `changelog` SET `content` = ? WHERE `title` = ? AND `content` = ?']
 	])('changes only the card that still has the seeded text on %s, and changes it back', async (type, sql) => {
