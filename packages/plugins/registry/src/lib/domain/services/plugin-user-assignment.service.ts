@@ -1,7 +1,7 @@
-import { IRole } from '@gauzy/contracts';
-import { MultiORMEnum, RequestContext, RoleService } from '@gauzy/core';
+import { RequestContext, UserService } from '@gauzy/core';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PluginTenantService } from './plugin-tenant.service';
+import { findUserRoles } from './user-roles';
 
 export interface UserAssignmentRecord {
 	id?: string;
@@ -28,7 +28,7 @@ export interface UserAccessCheckWhere {
 export class PluginUserAssignmentService {
 	private readonly logger = new Logger(PluginUserAssignmentService.name);
 
-	constructor(private readonly pluginTenantService: PluginTenantService, private readonly roleService: RoleService) {}
+	constructor(private readonly pluginTenantService: PluginTenantService, private readonly userService: UserService) {}
 
 	/**
 	 * Assign a list of users to a plugin installation.
@@ -57,6 +57,9 @@ export class PluginUserAssignmentService {
 				throw new BadRequestException(`Plugin tenant "${pluginTenantId}" is not available for assignment`);
 			}
 
+			// A denied user cannot be assigned
+			const accessLists = await this.pluginTenantService.withAccessLists(pluginTenant);
+
 			// Check if we can add more users based on quota
 			const newUserCount = userIds.length;
 			const currentUsers = pluginTenant.currentActiveUsers || 0;
@@ -76,7 +79,7 @@ export class PluginUserAssignmentService {
 
 			for (const userId of userIds) {
 				// Validate user exists and can be assigned
-				await this.validateUserForAssignment(userId, pluginTenant);
+				await this.validateUserForAssignment(userId, accessLists);
 
 				const assignment: UserAssignmentRecord = {
 					pluginTenantId,
@@ -213,10 +216,11 @@ export class PluginUserAssignmentService {
 			}
 
 			// Get user roles for access check
-			const userRoles = await this.getCurrentUserRoles(currentUserId);
+			const userRoles = await findUserRoles(this.userService, currentUserId);
 
-			// Use the plugin tenant's built-in access control logic
-			const hasAccess = pluginTenant.hasUserAccess(currentUserId, userRoles);
+			// Use the plugin tenant's built-in access control logic, on its access lists
+			const accessLists = await this.pluginTenantService.withAccessLists(pluginTenant);
+			const hasAccess = accessLists.hasUserAccess(currentUserId, userRoles);
 
 			this.logger.debug(`User ${currentUserId} access to plugin tenant ${pluginTenant.id}: ${hasAccess}`);
 
@@ -321,88 +325,6 @@ export class PluginUserAssignmentService {
 		// Check if user is explicitly denied
 		if (pluginTenant.deniedUsers?.some((user: any) => user.id === userId)) {
 			throw new BadRequestException(`User ${userId} is explicitly denied access to this plugin`);
-		}
-	}
-
-	/**
-	 * Get current user roles using the RoleService with query builder
-	 *
-	 * @param userId - User ID to get roles for
-	 * @returns Array of user roles
-	 */
-	private async getCurrentUserRoles(userId: string): Promise<IRole[]> {
-		try {
-			if (!userId) {
-				this.logger.debug('No user ID provided for role lookup');
-				return [];
-			}
-
-			// Get tenant and organization context
-			const tenantId = RequestContext.currentTenantId();
-			const organizationId = RequestContext.currentOrganizationId();
-
-			if (!tenantId) {
-				this.logger.debug('No tenant context available for role lookup');
-				return [];
-			}
-
-			// The role service's ORM (`DB_ORM`), deliberately not the registry's TypeORM pin (`REGISTRY_ORM_TYPE`): it
-			// decides only how the caller's roles are read, and roles are core rows read through the core `RoleService`.
-			// The plugin tenant rows this service works on are read through `PluginTenantService`, which is pinned.
-			switch (this.roleService.ormType) {
-				case MultiORMEnum.MikroORM: {
-					// MikroORM: Use roleService's ORM-agnostic findAll through the base service
-					const result = await this.roleService.findAll({
-						where: {
-							tenantId,
-							isActive: true,
-							isArchived: false,
-							...(organizationId ? { organizationId } : {}),
-							users: { id: userId }
-						} as any,
-						order: { name: 'ASC' } as any
-					});
-
-					const roles = result.items || [];
-
-					this.logger.debug(
-						`Found ${roles.length} active roles for user ${userId} in tenant ${tenantId}${
-							organizationId ? ` and organization ${organizationId}` : ''
-						}`
-					);
-					return roles;
-				}
-				case MultiORMEnum.TypeORM:
-				default: {
-					// Use query builder for more efficient and flexible query
-					const query = this.roleService
-						.createQueryBuilder('role')
-						.innerJoin('role.users', 'user')
-						.where('user.id = :userId', { userId })
-						.andWhere('role.tenantId = :tenantId', { tenantId })
-						.andWhere('role.isActive = :isActive', { isActive: true })
-						.andWhere('role.isArchived = :isArchived', { isArchived: false });
-
-					// Add organization filter if available
-					if (organizationId) {
-						query.andWhere('role.organizationId = :organizationId', { organizationId });
-					}
-
-					// Order by role name for consistent results
-					query.orderBy('role.name', 'ASC');
-
-					const roles = await query.getMany();
-
-					this.logger.debug(
-						`Found ${roles.length} active roles for user ${userId} in tenant ${tenantId}${
-							organizationId ? ` and organization ${organizationId}` : ''
-						}`
-					);
-					return roles;
-				}
-			}
-		} catch (error) {
-			return [];
 		}
 	}
 }

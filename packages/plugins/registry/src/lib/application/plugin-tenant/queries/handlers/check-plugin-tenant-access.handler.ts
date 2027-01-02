@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { PluginTenant, PluginTenantService } from '../../../../domain';
+import { PluginTenantService } from '../../../../domain';
 import { IPluginTenantAccessCheckResult } from '../../../../shared';
 import { CheckPluginTenantAccessQuery } from '../check-plugin-tenant-access.query';
 
@@ -32,8 +32,8 @@ export class CheckPluginTenantAccessHandler implements IQueryHandler<CheckPlugin
 			};
 		}
 
-		// Convert to entity to use business logic methods
-		const entity = Object.assign(new PluginTenant(), pluginTenant);
+		// The entity with its access lists: without them a denied user is let in
+		const entity = await this.pluginTenantService.withAccessLists(pluginTenant);
 
 		// Check if plugin is available
 		if (!entity.isAvailable()) {

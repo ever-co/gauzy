@@ -1,11 +1,13 @@
 import {
 	ID,
 	IPluginAccess,
+	IRole,
 	IUser,
 	PluginScope,
 	PluginSubscriptionStatus,
 	PluginSubscriptionType
 } from '@gauzy/contracts';
+import { UserService } from '@gauzy/core';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { FindOptionsWhere, In } from 'typeorm';
 import { IPluginSubscription } from '../../shared/models/plugin-subscription.model';
@@ -13,6 +15,7 @@ import { IPluginTenant } from '../../shared/models/plugin-tenant.model';
 import { PluginSubscriptionPlanService } from './plugin-subscription-plan.service';
 import { PluginSubscriptionService } from './plugin-subscription.service';
 import { PluginTenantService } from './plugin-tenant.service';
+import { findUserRoles } from './user-roles';
 
 /**
  * Interface for access validation specifications following Specification pattern
@@ -31,8 +34,10 @@ interface IAccessValidationContext {
 	organizationId?: ID;
 	userId?: ID;
 	user?: IUser;
-	userRoles?: any[];
+	userRoles?: IRole[];
 	pluginTenant?: IPluginTenant;
+	/** The plugin tenant with its access lists loaded; `pluginTenant` is the row without them. */
+	accessLists?: IPluginTenant;
 	subscription?: IPluginSubscription;
 }
 
@@ -120,10 +125,10 @@ class PluginApprovalSpecification implements IAccessSpecification {
  */
 class UserAccessSpecification implements IAccessSpecification {
 	isSatisfiedBy(context: IAccessValidationContext): boolean {
-		if (!context.pluginTenant || !context.userId) return true;
+		if (!context.accessLists || !context.userId) return true;
 
 		// Use the domain method from PluginTenant entity
-		return context.pluginTenant.hasUserAccess(context.userId, context.userRoles || []);
+		return context.accessLists.hasUserAccess(context.userId, context.userRoles || []);
 	}
 
 	getFailureReason(): string {
@@ -132,32 +137,16 @@ class UserAccessSpecification implements IAccessSpecification {
 }
 
 /**
- * Quota availability specification - uses entity domain logic
- */
-class QuotaAvailabilitySpecification implements IAccessSpecification {
-	isSatisfiedBy(context: IAccessValidationContext): boolean {
-		if (!context.pluginTenant) return true;
-
-		// Use domain methods from PluginTenant entity
-		return (
-			context.pluginTenant.canInstallMore() && (context.userId ? context.pluginTenant.canAddMoreUsers() : true)
-		);
-	}
-
-	getFailureReason(): string {
-		return 'Installation or user quota has been exceeded';
-	}
-}
-
-/**
  * Composite access validator using Specification pattern
+ *
+ * Quotas are deliberately not part of it: they limit who may be added (checked when a user is assigned or a plugin is
+ * installed), not who may keep using the plugin. Checked here, the last free seat locked out every assigned user.
  */
 class AccessValidator {
 	private readonly specifications: IAccessSpecification[] = [
 		new PluginEnabledSpecification(),
 		new PluginApprovalSpecification(),
-		new UserAccessSpecification(),
-		new QuotaAvailabilitySpecification()
+		new UserAccessSpecification()
 	];
 
 	/**
@@ -186,7 +175,26 @@ class AccessValidator {
 class SubscriptionAccessContextFactory {
 	private readonly accessValidator = new AccessValidator();
 
-	constructor(private readonly pluginTenantService: PluginTenantService) {}
+	constructor(
+		private readonly pluginTenantService: PluginTenantService,
+		private readonly userService: UserService
+	) {}
+
+	/**
+	 * The plugin tenant's access lists, and the user's roles when the plugin is restricted to some roles.
+	 */
+	private async loadAccessRules(
+		pluginTenant: IPluginTenant | null,
+		userId?: ID
+	): Promise<{ accessLists?: IPluginTenant; userRoles: IRole[] }> {
+		if (!pluginTenant || !userId) return { userRoles: [] };
+
+		const accessLists = await this.pluginTenantService.withAccessLists(pluginTenant);
+		const userRoles = accessLists.allowedRoles.length
+			? await findUserRoles(this.userService, userId)
+			: [];
+		return { accessLists, userRoles };
+	}
 
 	/**
 	 * Creates access context for free plugins using entity domain logic
@@ -195,11 +203,11 @@ class SubscriptionAccessContextFactory {
 		pluginId: ID,
 		tenantId: ID,
 		organizationId?: ID,
-		userId?: ID,
-		userRoles?: any[]
+		userId?: ID
 	): Promise<ISubscriptionAccessContext> {
 		// Get or create plugin tenant configuration
 		const pluginTenant = await this.getOrCreatePluginTenant(pluginId, tenantId, organizationId);
+		const { accessLists, userRoles } = await this.loadAccessRules(pluginTenant, userId);
 
 		const context: IAccessValidationContext = {
 			pluginId,
@@ -207,7 +215,8 @@ class SubscriptionAccessContextFactory {
 			organizationId,
 			userId,
 			userRoles,
-			pluginTenant
+			pluginTenant,
+			accessLists
 		};
 
 		const validation = this.accessValidator.validate(context);
@@ -231,9 +240,9 @@ class SubscriptionAccessContextFactory {
 			subscription: null,
 			pluginTenant,
 			accessLevel: pluginTenant?.scope || null,
-			canAssign: pluginTenant ? await this.determineAssignmentPermissions(pluginTenant.id, null, userId) : false,
-			canActivate: await this.determineActivationPermissions(pluginTenant, null, userId),
-			canManage: await this.determineManagementPermissions(pluginTenant, null, userId),
+			canAssign: pluginTenant ? await this.determineAssignmentPermissions(accessLists, null, userId, userRoles) : false,
+			canActivate: await this.determineActivationPermissions(accessLists, null, userId, userRoles),
+			canManage: await this.determineManagementPermissions(accessLists, null, userId, userRoles),
 			requiresSubscription: false,
 			denialReasons: [],
 			quotaInfo: this.calculateQuotaInfo(pluginTenant)
@@ -248,10 +257,10 @@ class SubscriptionAccessContextFactory {
 		pluginId: ID,
 		tenantId: ID,
 		organizationId?: ID,
-		userId?: ID,
-		userRoles?: any[]
+		userId?: ID
 	): Promise<ISubscriptionAccessContext> {
 		const pluginTenant = await this.getOrCreatePluginTenant(pluginId, tenantId, organizationId);
+		const { accessLists, userRoles } = await this.loadAccessRules(pluginTenant, userId);
 
 		const context: IAccessValidationContext = {
 			pluginId,
@@ -260,6 +269,7 @@ class SubscriptionAccessContextFactory {
 			userId,
 			userRoles,
 			pluginTenant,
+			accessLists,
 			subscription
 		};
 
@@ -281,13 +291,13 @@ class SubscriptionAccessContextFactory {
 			accessLevel,
 			canAssign:
 				hasAccess && pluginTenant
-					? await this.determineAssignmentPermissions(pluginTenant.id, subscription, userId)
+					? await this.determineAssignmentPermissions(accessLists, subscription, userId, userRoles)
 					: false,
 			canActivate: hasAccess
-				? await this.determineActivationPermissions(pluginTenant, subscription, userId)
+				? await this.determineActivationPermissions(accessLists, subscription, userId, userRoles)
 				: false,
 			canManage: hasAccess
-				? await this.determineManagementPermissions(pluginTenant, subscription, userId)
+				? await this.determineManagementPermissions(accessLists, subscription, userId, userRoles)
 				: false,
 			requiresSubscription: true,
 			denialReasons: validation.failureReasons,
@@ -320,20 +330,12 @@ class SubscriptionAccessContextFactory {
 	 * Determine assignment permissions using entity domain logic
 	 */
 	private async determineAssignmentPermissions(
-		pluginTenantId: ID,
+		pluginTenant: IPluginTenant | null,
 		subscription: IPluginSubscription | null,
-		userId?: ID
+		userId?: ID,
+		userRoles: IRole[] = []
 	): Promise<boolean> {
-		if (!pluginTenantId || !userId) return false;
-
-		const { record: pluginTenant, success } = await this.pluginTenantService.findOneOrFailByIdString(
-			pluginTenantId,
-			{
-				relations: ['allowedUsers', 'deniedUsers', 'allowedRoles']
-			}
-		);
-
-		if (!success) return false;
+		if (!pluginTenant || !userId) return false;
 
 		// Check if subscription allows assignment using entity method
 		const subscriptionAllowsAssignment = subscription ? subscription.hasAssignmentPermissions() : false;
@@ -343,7 +345,7 @@ class SubscriptionAccessContextFactory {
 			pluginTenant.scope === PluginScope.TENANT || pluginTenant.scope === PluginScope.ORGANIZATION;
 
 		// User must have access to the plugin tenant
-		const userHasAccess = pluginTenant.hasUserAccess(userId, []);
+		const userHasAccess = pluginTenant.hasUserAccess(userId, userRoles);
 
 		return subscriptionAllowsAssignment && tenantScopeAllowsAssignment && userHasAccess;
 	}
@@ -354,7 +356,8 @@ class SubscriptionAccessContextFactory {
 	private async determineActivationPermissions(
 		pluginTenant: IPluginTenant | null,
 		subscription: IPluginSubscription | null,
-		userId?: ID
+		userId?: ID,
+		userRoles: IRole[] = []
 	): Promise<boolean> {
 		if (!userId) return false;
 
@@ -366,7 +369,7 @@ class SubscriptionAccessContextFactory {
 		}
 
 		// For free plugins, check if user has access to plugin tenant
-		return pluginTenant ? pluginTenant.hasUserAccess(userId, []) : false;
+		return pluginTenant ? pluginTenant.hasUserAccess(userId, userRoles) : false;
 	}
 
 	/**
@@ -375,7 +378,8 @@ class SubscriptionAccessContextFactory {
 	private async determineManagementPermissions(
 		pluginTenant: IPluginTenant | null,
 		subscription: IPluginSubscription | null,
-		userId?: ID
+		userId?: ID,
+		userRoles: IRole[] = []
 	): Promise<boolean> {
 		if (!userId) return false;
 
@@ -385,7 +389,7 @@ class SubscriptionAccessContextFactory {
 		}
 
 		// For free plugins, check if user has administrative access
-		return pluginTenant ? pluginTenant.hasUserAccess(userId, []) : false;
+		return pluginTenant ? pluginTenant.hasUserAccess(userId, userRoles) : false;
 	}
 
 	/**
@@ -422,10 +426,11 @@ export class PluginSubscriptionAccessService {
 	constructor(
 		private readonly pluginSubscriptionService: PluginSubscriptionService,
 		private readonly pluginSubscriptionPlanService: PluginSubscriptionPlanService,
-		private readonly pluginTenantService: PluginTenantService
+		private readonly pluginTenantService: PluginTenantService,
+		userService: UserService
 	) {
 		// Initialize context factory
-		this.accessContextFactory = new SubscriptionAccessContextFactory(this.pluginTenantService);
+		this.accessContextFactory = new SubscriptionAccessContextFactory(this.pluginTenantService, userService);
 	}
 
 	/**
@@ -655,6 +660,7 @@ export class PluginSubscriptionAccessService {
 	): Promise<
 		Omit<IPluginAccess, 'subscription' | 'accessLevel'> & {
 			subscription: IPluginSubscription | null;
+			pluginTenant: IPluginTenant | null;
 			accessLevel: PluginScope | null;
 		}
 	> {
