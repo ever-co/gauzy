@@ -3,7 +3,7 @@ import { join, sep } from 'node:path';
 import { buildLicenceSummary } from './licence-summary';
 
 /**
- * The licence summary only suggests. On a self-hosted installation nothing is required, blocked or
+ * The licence summary only informs. On a self-hosted installation nothing is required, blocked or
  * degraded: these checks fail when someone starts using the summary, the count or the number 25 to
  * refuse, hold or limit anything (adding an employee or an agent above all).
  */
@@ -154,10 +154,10 @@ describe('the licence summary never blocks anything', () => {
 		).toHaveLength(1);
 	});
 
-	// However many members there are, with or without a licence, the summary has an answer and it is a
-	// suggestion at most: there is no state that means "refused".
+	// However many members there are, with or without a licence, the summary has an answer: there is no
+	// state that means "refused", and no notice that asks for anything.
 	it.each([[26], [100], [2_500], [1_000_000]])(
-		'%i members without a licence: a suggestion, never a refusal',
+		'%i members without a licence: an answer, never a refusal or a request',
 		(employees) => {
 			for (const connection of [
 				null,
@@ -173,12 +173,7 @@ describe('the licence summary never blocks anything', () => {
 				});
 				expect(['not_connected', 'no_licence']).toContain(summary.state);
 				expect(summary.members.used).toBe(employees);
-				expect(summary.notice).toEqual({
-					kind: 'no_licence',
-					members: employees,
-					covered: 25,
-					extra: employees - 25
-				});
+				expect(summary.notice).toBeNull();
 				expect(Object.keys(summary).sort()).toEqual(
 					[
 						'connectAvailable',

@@ -8,7 +8,6 @@ import {
 	connectCardAnswered,
 	connectionLine,
 	DEFAULT_LICENCE_LINKS,
-	dismissNotice,
 	isEverCloudClient,
 	isEverOperatedHost,
 	isLicenceAudience,
@@ -16,20 +15,12 @@ import {
 	KeyValueStore,
 	licenceActions,
 	licenceLinks,
-	LicenceNotice,
 	LicenceSummary,
 	membersLine,
-	NOTICE_DISMISSAL_DAYS,
-	noticeAction,
-	noticeStorageKey,
-	noticeText,
-	readDismissals,
 	roleNameOf,
-	safeLink,
-	shouldShowNotice
+	safeLink
 } from './licence.logic';
 
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 5, 12);
 
 function memoryStorage(): KeyValueStore & { data: Map<string, string> } {
@@ -45,7 +36,6 @@ function summary(overrides: Partial<LicenceSummary> = {}): LicenceSummary {
 		licence: null,
 		members: { used: 12, employees: 10, agents: 2, covered: null },
 		state: 'not_connected',
-		notice: null,
 		pricing: { includedMembers: 25, additionalMemberMonthlyUsd: 5 },
 		links: {
 			connect: 'https://app.ever.co/connect/new?product=gauzy',
@@ -55,14 +45,6 @@ function summary(overrides: Partial<LicenceSummary> = {}): LicenceSummary {
 		...overrides
 	};
 }
-
-const over = (extra: number, covered = 25): LicenceNotice => ({
-	kind: 'over_licence',
-	members: covered + extra,
-	covered,
-	extra
-});
-const noLicence = (extra: number): LicenceNotice => ({ kind: 'no_licence', members: 25 + extra, covered: 25, extra });
 
 /** A value of the English catalogue by its key (`EVER_CONNECT.A.B` is `A.B` in the file). */
 function english(key: string): unknown {
@@ -208,196 +190,45 @@ describe('Licence section: what each state offers', () => {
 		);
 	});
 
-	it('a licence that covers the members: "Add members", not filled', () => {
-		const covered = summary({
-			state: 'covered',
-			connected: true,
-			members: { used: 12, employees: 10, agents: 2, covered: 25 }
-		});
-		expect(licenceActions(covered)).toEqual([
-			{
-				id: 'add_members',
-				label: 'EVER_CONNECT.LICENCE.ADD_MEMBERS',
-				url: 'https://app.ever.co/o/acme/billing',
-				primary: false
-			}
-		]);
-	});
-
-	it('a licence whose cover is not a number (unlimited, or expired): no button', () => {
-		expect(licenceActions(summary({ state: 'covered', connected: true }))).toEqual([]);
-	});
-
-	it('more members than the licence covers: "Add members", filled', () => {
-		const state = summary({
-			state: 'over',
-			connected: true,
-			members: { used: 27, employees: 25, agents: 2, covered: 25 }
-		});
-		expect(licenceActions(state).map((a) => [a.id, a.primary])).toEqual([['add_members', true]]);
-	});
+	it.each([
+		['covered', null],
+		['covered', 25],
+		// An API of an earlier version still compares the members with the licence.
+		['over', 25]
+	] as const)(
+		'a licence (%s, covers %s) and 40 members: "Manage on Ever Platform", never filled',
+		(state, covered) => {
+			const members = { used: 40, employees: 37, agents: 3, covered };
+			expect(licenceActions(summary({ state, connected: true, members }))).toEqual([
+				{
+					id: 'manage',
+					label: 'EVER_CONNECT.LICENCE.MANAGE',
+					url: 'https://app.ever.co/o/acme/billing',
+					primary: false
+				}
+			]);
+		}
+	);
 
 	it('cloud, or no answer: nothing', () => {
 		expect(licenceActions(summary({ state: 'cloud', selfHosted: false }))).toEqual([]);
 		expect(licenceActions(null)).toEqual([]);
 	});
 
-	it('"N of M members" when the cover is known, "N members" otherwise', () => {
-		expect(membersLine(summary({ members: { used: 27, employees: 25, agents: 2, covered: 25 } }))).toEqual({
-			key: 'EVER_CONNECT.LICENCE.MEMBERS_OF',
-			params: { used: 27, covered: 25 }
+	it('"N members", and never what a licence covers', () => {
+		expect(membersLine(summary({ members: { used: 40, employees: 37, agents: 3, covered: 25 } }))).toEqual({
+			key: 'EVER_CONNECT.LICENCE.MEMBERS',
+			params: { used: 40 }
 		});
 		expect(membersLine(summary())).toEqual({ key: 'EVER_CONNECT.LICENCE.MEMBERS', params: { used: 12 } });
 		expect(membersLine(summary({ members: { used: 1, employees: 1, agents: 0, covered: null } })).key).toBe(
 			'EVER_CONNECT.LICENCE.MEMBERS_ONE'
-		);
-		// A cover of 0 is a number: it is said, never dropped.
-		expect(membersLine(summary({ members: { used: 3, employees: 3, agents: 0, covered: 0 } })).key).toBe(
-			'EVER_CONNECT.LICENCE.MEMBERS_OF'
 		);
 	});
 
 	it('the connection line', () => {
 		expect(connectionLine(summary()).key).toBe('EVER_CONNECT.LICENCE.NOT_CONNECTED');
 		expect(connectionLine(summary({ connected: true })).key).toBe('EVER_CONNECT.LICENCE.CONNECTED');
-	});
-});
-
-describe('members notice: its text and its one action', () => {
-	it('over a licence: the members, what it covers, how many to add and the price', () => {
-		expect(noticeText(over(2), summary().pricing)).toEqual({
-			key: 'EVER_CONNECT.MEMBERS_NOTICE.OVER',
-			params: { members: 27, covered: 25, extra: 2, price: 5 }
-		});
-		expect(noticeText(over(1), summary().pricing).key).toBe('EVER_CONNECT.MEMBERS_NOTICE.OVER_ONE');
-	});
-
-	it('no licence: free under AGPL, and what a licence covers', () => {
-		expect(noticeText(noLicence(6), null)).toEqual({
-			key: 'EVER_CONNECT.MEMBERS_NOTICE.NO_LICENCE',
-			params: { members: 31, covered: 25, extra: 6, price: 5 }
-		});
-	});
-
-	it('the English texts say exactly that', () => {
-		const fill = (key: string, params: Record<string, string | number>) =>
-			String(english(key)).replace(/{{\s*(\w+)\s*}}/g, (_, name: string) => String(params[name]));
-		const overText = noticeText(over(2), summary().pricing);
-		expect(fill(overText.key, overText.params)).toBe(
-			'You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month.'
-		);
-		const one = noticeText(over(1), summary().pricing);
-		expect(fill(one.key, one.params)).toBe(
-			'You have 26 members. Your licence covers 25. Add 1 member: $5 per month.'
-		);
-		const none = noticeText(noLicence(6), summary().pricing);
-		expect(fill(none.key, none.params)).toBe(
-			'You have 31 members. Free under AGPL. Running it for your business? A licence covers 25 members, and $5 per additional member per month.'
-		);
-	});
-
-	it('"Add members" over a licence, "See licences" without one, nothing without a notice', () => {
-		expect(noticeAction(summary({ state: 'over', connected: true, notice: over(2) }))).toEqual({
-			id: 'add_members',
-			label: 'EVER_CONNECT.LICENCE.ADD_MEMBERS',
-			url: 'https://app.ever.co/o/acme/billing',
-			primary: true
-		});
-		expect(noticeAction(summary({ notice: noLicence(6) }))?.id).toBe('see_licences');
-		expect(noticeAction(summary({ notice: noLicence(6) }))?.url).toBe('https://gauzy.co/pricing');
-		expect(noticeAction(summary())).toBeNull();
-		expect(noticeAction(summary({ state: 'cloud', selfHosted: false, notice: noLicence(6) }))).toBeNull();
-	});
-});
-
-describe('members notice: dismissing it (30 days, and back only if the gap has grown)', () => {
-	it('never dismissed: shown; no gap: nothing to show', () => {
-		expect(shouldShowNotice(over(2), {}, NOW)).toBe(true);
-		expect(shouldShowNotice(null, {}, NOW)).toBe(false);
-		expect(shouldShowNotice(over(0), {}, NOW)).toBe(false);
-		expect(shouldShowNotice(over(-3), {}, NOW)).toBe(false);
-	});
-
-	it('dismissed: hidden for 30 days whatever happens to the gap', () => {
-		const storage = memoryStorage();
-		dismissNotice(storage, 'u1', over(2), NOW);
-		const dismissals = readDismissals(storage, 'u1');
-		expect(dismissals).toEqual({ over_licence: { at: NOW, extra: 2 } });
-		expect(shouldShowNotice(over(2), dismissals, NOW)).toBe(false);
-		expect(shouldShowNotice(over(40), dismissals, NOW + DAY)).toBe(false);
-		expect(shouldShowNotice(over(40), dismissals, NOW + NOTICE_DISMISSAL_DAYS * DAY - 1)).toBe(false);
-	});
-
-	it('after 30 days it comes back only if the gap is larger than when it was dismissed', () => {
-		const dismissals = { over_licence: { at: NOW, extra: 2 } };
-		const later = NOW + NOTICE_DISMISSAL_DAYS * DAY;
-		expect(shouldShowNotice(over(3), dismissals, later)).toBe(true);
-		// The same gap, or a smaller one, never brings it back, however long ago it was dismissed.
-		expect(shouldShowNotice(over(2), dismissals, later)).toBe(false);
-		expect(shouldShowNotice(over(1), dismissals, later)).toBe(false);
-		expect(shouldShowNotice(over(2), dismissals, NOW + 400 * DAY)).toBe(false);
-	});
-
-	it('dismissing again records the new gap: the next return needs a larger one still', () => {
-		const storage = memoryStorage();
-		dismissNotice(storage, 'u1', over(2), NOW);
-		const later = NOW + NOTICE_DISMISSAL_DAYS * DAY;
-		dismissNotice(storage, 'u1', over(5), later);
-		const dismissals = readDismissals(storage, 'u1');
-		expect(dismissals.over_licence).toEqual({ at: later, extra: 5 });
-		expect(shouldShowNotice(over(5), dismissals, later + NOTICE_DISMISSAL_DAYS * DAY)).toBe(false);
-		expect(shouldShowNotice(over(6), dismissals, later + NOTICE_DISMISSAL_DAYS * DAY)).toBe(true);
-	});
-
-	it('is kept per person', () => {
-		const storage = memoryStorage();
-		dismissNotice(storage, 'u1', over(2), NOW);
-		expect(noticeStorageKey('u1')).not.toBe(noticeStorageKey('u2'));
-		expect(shouldShowNotice(over(2), readDismissals(storage, 'u1'), NOW)).toBe(false);
-		expect(shouldShowNotice(over(2), readDismissals(storage, 'u2'), NOW)).toBe(true);
-	});
-
-	it('is kept per kind: dismissing "no licence" says nothing about "over your licence"', () => {
-		const storage = memoryStorage();
-		dismissNotice(storage, 'u1', noLicence(6), NOW);
-		const dismissals = readDismissals(storage, 'u1');
-		expect(shouldShowNotice(noLicence(6), dismissals, NOW)).toBe(false);
-		expect(shouldShowNotice(over(2), dismissals, NOW)).toBe(true);
-		// And one does not erase the other.
-		dismissNotice(storage, 'u1', over(2), NOW + DAY);
-		expect(readDismissals(storage, 'u1')).toEqual({
-			no_licence: { at: NOW, extra: 6 },
-			over_licence: { at: NOW + DAY, extra: 2 }
-		});
-	});
-
-	it('unusable stored values count as "never dismissed"', () => {
-		const storage = memoryStorage();
-		for (const value of [
-			'not json',
-			'[]',
-			'"text"',
-			'{"over_licence":{"at":"yesterday","extra":2}}',
-			'{"over_licence":5}'
-		]) {
-			storage.data.set(noticeStorageKey('u1'), value);
-			expect(readDismissals(storage, 'u1')).toEqual({});
-		}
-	});
-
-	it('works without storage, and with storage that refuses', () => {
-		expect(readDismissals(null, 'u1')).toEqual({});
-		expect(dismissNotice(null, 'u1', over(2), NOW)).toEqual({ over_licence: { at: NOW, extra: 2 } });
-		const refusing: KeyValueStore = {
-			getItem: () => {
-				throw new Error('denied');
-			},
-			setItem: () => {
-				throw new Error('denied');
-			}
-		};
-		expect(readDismissals(refusing, 'u1')).toEqual({});
-		expect(() => dismissNotice(refusing, 'u1', over(2), NOW)).not.toThrow();
 	});
 });
 
@@ -431,16 +262,12 @@ describe('English strings', () => {
 		const keys = [
 			...licenceActions(summary()).map((a) => a.label),
 			...licenceActions(
-				summary({ state: 'over', members: { used: 27, employees: 27, agents: 0, covered: 25 } })
+				summary({ state: 'covered', members: { used: 40, employees: 40, agents: 0, covered: null } })
 			).map((a) => a.label),
 			membersLine(summary()).key,
 			membersLine(summary({ members: { used: 1, employees: 1, agents: 0, covered: null } })).key,
-			membersLine(summary({ members: { used: 27, employees: 27, agents: 0, covered: 25 } })).key,
 			connectionLine(summary()).key,
 			connectionLine(summary({ connected: true })).key,
-			noticeText(over(2), null).key,
-			noticeText(over(1), null).key,
-			noticeText(noLicence(6), null).key,
 			...CONNECT_BENEFITS,
 			'EVER_CONNECT.LICENCE.TITLE',
 			'EVER_CONNECT.LICENCE.CONNECTION',
@@ -454,7 +281,6 @@ describe('English strings', () => {
 			'EVER_CONNECT.LICENCE.COUNTED',
 			'EVER_CONNECT.LICENCE.HINT_CONNECT',
 			'EVER_CONNECT.LICENCE.OPTIONAL',
-			'EVER_CONNECT.MEMBERS_NOTICE.DISMISS',
 			'EVER_CONNECT.CONNECT_CARD.TITLE',
 			'EVER_CONNECT.CONNECT_CARD.OPTIONAL',
 			'EVER_CONNECT.CONNECT_CARD.LEAD',
@@ -467,10 +293,18 @@ describe('English strings', () => {
 		}
 	});
 
+	it('no text names a price or asks for more members', () => {
+		const texts = JSON.stringify([
+			(en as Record<string, unknown>)['LICENCE'],
+			(en as Record<string, unknown>)['CONNECT_CARD']
+		]);
+		expect(en).not.toHaveProperty('MEMBERS_NOTICE');
+		expect(texts).not.toMatch(/[$€]|per month|add (\S+ )?members|licence covers/i);
+	});
+
 	it('no text of the suggestions threatens, limits or asks for a key', () => {
 		const texts = JSON.stringify([
 			(en as Record<string, unknown>)['LICENCE'],
-			(en as Record<string, unknown>)['MEMBERS_NOTICE'],
 			(en as Record<string, unknown>)['CONNECT_CARD']
 		]);
 		expect(texts).not.toMatch(

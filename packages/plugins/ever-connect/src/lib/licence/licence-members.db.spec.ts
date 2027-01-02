@@ -102,9 +102,8 @@ describe.each(TEST_TARGETS)('the members of the licence summary on $name', (targ
 		expect(Number(after[0].n)).toBe(Number(before[0].n));
 	});
 
-	// Nothing is refused above the number a licence includes: the rows are there, the count says so, and
-	// the summary only suggests.
-	it('above 25 members without a licence: every one of them is there and counted', async () => {
+	// Members are unlimited: the rows are there, the count says so, and the summary asks for nothing.
+	it('40 members without a licence: every one of them is there and counted', async () => {
 		await addMany(24, { kind: 'human' });
 		await addMany(3, { kind: 'agent' });
 		await addMany(13, { kind: 'human' });
@@ -119,6 +118,6 @@ describe.each(TEST_TARGETS)('the members of the licence summary on $name', (targ
 		});
 		expect(summary.state).toBe('not_connected');
 		expect(summary.members.used).toBe(40);
-		expect(summary.notice).toEqual({ kind: 'no_licence', members: 40, covered: 25, extra: 15 });
+		expect(summary.notice).toBeNull();
 	});
 });

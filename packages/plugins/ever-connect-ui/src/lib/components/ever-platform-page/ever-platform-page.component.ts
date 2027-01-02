@@ -956,7 +956,7 @@ export class EverPlatformPageComponent implements OnInit {
 				this.busy = false;
 				done(value);
 				this.load();
-				// The Licence section above (and the notice) read the same connection: they follow it.
+				// The Licence section above reads the same connection: it follows it.
 				this.licence.refresh();
 			},
 			error: (error: HttpErrorResponse) => {

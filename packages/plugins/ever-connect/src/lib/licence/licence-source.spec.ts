@@ -175,17 +175,17 @@ describe('what the licence summary reads of the connection', () => {
 		expect((await source.read())?.handle).toBe('acme');
 	});
 
-	it('end to end: 27 members on a licence for 25', async () => {
+	it('end to end: 40 members on a licence for 25 Ever Platform members, and no notice', async () => {
 		const { source } = setup(connectionOf({ instanceEntitlementJwsEncrypted: seal(LIFETIME) }));
 		const summary = buildLicenceSummary({
 			cloud: false,
 			connectAvailable: true,
 			product: 'gauzy',
-			members: { employees: 24, agents: 3 },
+			members: { employees: 37, agents: 3 },
 			connection: await source.read()
 		});
-		expect(summary.state).toBe('over');
-		expect(summary.notice).toEqual({ kind: 'over_licence', members: 27, covered: 25, extra: 2 });
+		expect(summary.state).toBe('covered');
+		expect(summary.notice).toBeNull();
 		expect(summary.links.addMembers).toBe('https://app.ever.co/o/acme/billing');
 	});
 });

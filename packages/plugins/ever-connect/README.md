@@ -389,7 +389,7 @@ Tables `ever_connect_connection`, `ever_connect_link`, `ever_connect_integration
 
 ## Licence and members suggestions (self-hosted installations)
 
-A self-hosted installation needs no account, no licence and no connection: every feature works, for any number of members. This part only **suggests**, to the people who run the installation, connecting to Ever Platform and buying members. It refuses, holds and limits nothing: there is no check where an employee, an agent, a user or an invite is created, no route answers differently above a number of members, and setup asks for no licence key. `licence-no-guard.spec.ts` pins that.
+A self-hosted installation needs no account, no licence and no connection: every feature works, for any number of members. The members of a self-hosted installation are **unlimited**: their number is shown, and never compared with what a licence covers. What a licence counts is the members of Ever Platform. This part shows the people who run the installation its connection and its licence, and **suggests** connecting to Ever Platform. It refuses, holds and limits nothing: there is no check where an employee, an agent, a user or an invite is created, no route answers differently above a number of members, and setup asks for no licence key. `licence-no-guard.spec.ts` pins that.
 
 ### `GET /api/ever-connect/licence-summary`
 
@@ -404,9 +404,9 @@ Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small mo
     	"connectAvailable": true,
     	"connected": true,
     	"licence": { "ids": ["EVR-…"], "planCode": "…", "tier": "paid", "status": "valid" },
-    	"members": { "used": 27, "employees": 25, "agents": 2, "covered": 25 },
-    	"state": "over",
-    	"notice": { "kind": "over_licence", "members": 27, "covered": 25, "extra": 2 },
+    	"members": { "used": 40, "employees": 37, "agents": 3, "covered": null },
+    	"state": "covered",
+    	"notice": null,
     	"pricing": { "includedMembers": 25, "additionalMemberMonthlyUsd": 5 },
     	"links": {
     		"connect": "https://app.ever.co/connect/new?product=gauzy",
@@ -417,18 +417,17 @@ Always part of the API, also with `EVER_CONNECT_ENABLED` unset: it is a small mo
     ```
 
 - **What is counted** (`members.used`): the active employees of the caller's tenant that are neither archived nor deleted, people (`employees`) and agents (`agents`, `employee.kind = 'agent'`) together, with one `COUNT` on `employee`. Inactive, archived and deleted records are not counted. Nothing else uses this number: payroll, the statistics and the usage report count as they did.
-- **What a licence covers** (`members.covered`): `limits.members` of the installation's verified entitlement document, when it is a whole number of 0 or more. `-1` (unlimited), no document, or a document that expired: `null`, and then the installation is never said to be over its licence.
+- **`members.covered`**: always `null`. No number limits the members of a self-hosted installation, so there is none to compare them with. The members a licence covers are those of Ever Platform, and are managed there (`links.addMembers`).
 - **`connectAvailable`**: `true` where the connection module is loaded (`EVER_CONNECT_ENABLED=true`), so a connect code can be used on **Integrations > Ever Platform**.
 - **`state`**:
     - `cloud`: Ever operates the installation (see below). Nothing is counted, nothing is read, nothing is shown.
-    - `not_connected`: no connection to Ever Platform, or the connection is switched off, or what is stored of it cannot be read (see `notice`).
+    - `not_connected`: no connection to Ever Platform, or the connection is switched off, or what is stored of it cannot be read: its tables are missing, the secret that protects the document changed, or the document is damaged. A licence may be in what could not be read, so the installation is never told it has none.
     - `no_licence`: connected, and the document names no licence (the free tier, or no document yet).
-    - `covered`: a licence, and the members are within what it covers, or what it covers is not known.
-    - `over`: a licence that covers fewer members than there are.
-- **`notice`**: the one suggestion the web app may show. `over_licence` when `state` is `over`; `no_licence` when there is no licence and there are more than 25 members (`LICENCE_INCLUDED_MEMBERS`, what a licence includes); otherwise `null`. `extra` is `members - covered`. When the stored connection cannot be read (its tables are missing), or a document is stored and cannot be read (the secret that protects it changed, or it is damaged), the answer is `not_connected` with `notice: null`: a licence may be in what could not be read, so the installation is never told it has none, and nothing is suggested on a guess.
+    - `covered`: a licence, for any number of members.
+- **`notice`** and **`pricing`**: for web apps of earlier versions. `notice` is always `null`, and they show nothing for it. `pricing` names what a licence includes on Ever Platform (25 members) and the price of one more there; earlier versions of Ever Teams show no summary without it.
 - **`links`**: where the buttons lead. `pricing` is the product's own page (`https://ever.team/pricing` when `EVER_STATS_SERVES` is exactly `teams`); `addMembers` carries the handle of the Ever organization the installation is connected to, which Ever Platform already has, and nothing else.
 
-Another web app of the same installation (Ever Teams) shows the same suggestions by reading this route with the person's own token: `state`, `notice`, `members`, `pricing` and `links` are all it needs, and any answer other than 200 means "show nothing".
+Another web app of the same installation (Ever Teams) shows the same facts by reading this route with the person's own token. It needs `selfHosted`, `state` and `members.used`, and shows nothing when one of them is missing; it also shows `connected`, `licence` and the addresses in `links`. Any answer other than 200 means "show nothing".
 
 ### Ever-operated installations never get a suggestion
 
@@ -441,7 +440,7 @@ The second is a safety net for an Ever deployment that does not declare its inst
 
 ### What is shown, to whom, and what is sent
 
-- **Shown** by [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md), to owners and administrators only, never to a regular member: a Licence section on **Integrations > Ever Platform**, one notice that can be dismissed, and an optional "Connect to Ever Platform" card on the first-run page and in the desktop setup wizard ("Connect" or "Not now").
+- **Shown** by [`@gauzy/plugin-ever-connect-ui`](../ever-connect-ui/README.md), to owners and administrators only, never to a regular member: a Licence section on **Integrations > Ever Platform** and an optional "Connect to Ever Platform" card on the first-run page and in the desktop setup wizard ("Connect" or "Not now").
 - **Blocked**: nothing. No code reads the summary to decide anything.
 - **Sent**: nothing new. The summary is made from what the installation already has. While the installation is not connected, nothing about its members, its licence or these suggestions leaves it. Connecting sends what "What connecting sends" lists, as before. The buttons are plain links to app.ever.co or to the product's site, opened in a new tab.
 

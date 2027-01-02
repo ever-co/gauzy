@@ -1,0 +1,25 @@
+{
+	"LICENCE": {
+		"TITLE": "רישיון",
+		"CONNECTION": "Ever Platform",
+		"CONNECTED": "מחובר",
+		"NOT_CONNECTED": "לא מחובר",
+		"LICENCE": "רישיון",
+		"NONE": "אין (חינם תחת AGPL)",
+		"NOT_KNOWN": "חינם תחת AGPL. רישיון שרכשתם יופיע כאן לאחר שההתקנה הזו תחובר.",
+		"PLAN": "תוכנית {{ plan }}",
+		"STATUS": {
+			"grace": "לא התאפשר רענון לאחרונה",
+			"expired": "פג התוקף"
+		},
+		"MEMBERS_LABEL": "חברים",
+		"MEMBERS": "{{ used }} חברים",
+		"MEMBERS_ONE": "חבר אחד",
+		"COUNTED": "עובדים פעילים: {{ employees }}, סוכנים פעילים: {{ agents }}",
+		"CONNECT": "חיבור ל-Ever Platform",
+		"MANAGE": "ניהול ב-Ever Platform",
+		"SEE_LICENCES": "הצגת הרישיונות",
+		"HINT_CONNECT": "כדי להתחבר, צרו קוד חיבור ב-app.ever.co והדביקו אותו בלשונית Connection שלמטה.",
+		"OPTIONAL": "אין חובה להתחבר או להחזיק ברישיון. כל היכולות פועלות גם בלעדיהם, לכל מספר של חברים."
+	}
+}

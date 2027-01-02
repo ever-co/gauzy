@@ -7,9 +7,9 @@ import { EverConnectLicenceService } from './licence.service';
 
 /**
  * The Licence section of Integrations > Ever Platform, for owners and administrators of a self-hosted
- * installation: whether it is connected, the licence certificate ids and plan of its document, its
- * members ("27 of 25 members", or "27 members" when what the licence covers is not known) and the
- * buttons the state calls for, each opening one of Ever's own pages in a new tab.
+ * installation: whether it is connected, the licence certificate ids and plan of its document, how many
+ * members it has (unlimited, so never against a number) and the buttons the state calls for, each opening
+ * one of Ever's own pages in a new tab.
  *
  * It renders nothing for anyone else, on Ever's cloud, and while there is no answer. It shows what is
  * so and what could be done next; nothing on this page or elsewhere is limited by it.

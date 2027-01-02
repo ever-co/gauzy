@@ -177,9 +177,10 @@ export class EverConnectUiService {
 	}
 
 	/**
-	 * The licence summary of a self-hosted installation: its members, what its licence covers and what to
-	 * suggest. For owners and administrators (403 for other roles; 404 from an API that does not have it, or
-	 * to a tenant that does not run the installation). It is served whether or not the connection is switched on.
+	 * The licence summary of a self-hosted installation: the number of its members, its connection, its
+	 * licence and where the buttons lead. For owners and administrators (403 for other roles; 404 from an
+	 * API that does not have it, or to a tenant that does not run the installation). It is served whether or
+	 * not the connection is switched on.
 	 */
 	licenceSummary(): Observable<LicenceSummary> {
 		return this.http.get<LicenceSummary>(`${BASE}/licence-summary`);

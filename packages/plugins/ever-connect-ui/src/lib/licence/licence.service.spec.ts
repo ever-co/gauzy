@@ -23,7 +23,6 @@ const SUMMARY: LicenceSummary = {
 	licence: null,
 	members: { used: 31, employees: 29, agents: 2, covered: null },
 	state: 'not_connected',
-	notice: { kind: 'no_licence', members: 31, covered: 25, extra: 6 },
 	pricing: { includedMembers: 25, additionalMemberMonthlyUsd: 5 },
 	links: {
 		connect: 'https://app.ever.co/connect/new?product=gauzy',
@@ -76,7 +75,7 @@ describe('EverConnectLicenceService', () => {
 		api.licenceSummary.mockReturnValue(of(SUMMARY));
 		const target = service(user);
 		expect(values(target)).toEqual([null, { userId: user.id, summary: SUMMARY }]);
-		// The notice and the Licence section share one answer.
+		// Whoever shows it shares one answer.
 		values(target);
 		expect(api.licenceSummary).toHaveBeenCalledTimes(1);
 	});
@@ -112,7 +111,6 @@ describe('EverConnectLicenceService', () => {
 				...SUMMARY,
 				selfHosted: false,
 				state: 'cloud',
-				notice: null,
 				members: { ...SUMMARY.members, used: 0 }
 			})
 		);
@@ -131,8 +129,9 @@ describe('EverConnectLicenceService', () => {
 		const seen = values(target);
 		user$.next(OWNER);
 		expect(seen).toEqual([null, { userId: ADMIN.id, summary: SUMMARY }, null]);
-		pending.next({ ...SUMMARY, notice: null });
-		expect(seen[3]).toEqual({ userId: OWNER.id, summary: { ...SUMMARY, notice: null } });
+		const theirs: LicenceSummary = { ...SUMMARY, connectAvailable: true };
+		pending.next(theirs);
+		expect(seen[3]).toEqual({ userId: OWNER.id, summary: theirs });
 		// A regular member next: gone at once, nothing asked.
 		user$.next(MEMBER);
 		expect(seen[4]).toBeNull();
@@ -154,7 +153,7 @@ describe('EverConnectLicenceService', () => {
 		const seen = values(target);
 		target.refresh();
 		expect(api.licenceSummary).toHaveBeenCalledTimes(2);
-		// No gap: the section and the notice do not blink while the new answer is on its way.
+		// No gap: the section does not blink while the new answer is on its way.
 		expect(seen).toEqual([null, { userId: ADMIN.id, summary: SUMMARY }]);
 		const connected: LicenceSummary = { ...SUMMARY, connected: true, state: 'no_licence' };
 		pending.next(connected);

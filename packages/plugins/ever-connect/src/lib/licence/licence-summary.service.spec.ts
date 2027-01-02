@@ -83,11 +83,12 @@ describe('EverConnectLicenceSummaryService', () => {
 			expect(answer.notice).toBeNull();
 		});
 
-		it('above 25 members: answers, with the suggestion and nothing else', async () => {
-			const { service } = setup({ members: { employees: 30, agents: 1 }, source: null });
+		it('40 members: answers with their number and no notice', async () => {
+			const { service } = setup({ members: { employees: 39, agents: 1 }, source: null });
 			const answer = await service.summary(USER);
 			expect(answer.state).toBe('not_connected');
-			expect(answer.notice).toEqual({ kind: 'no_licence', members: 31, covered: 25, extra: 6 });
+			expect(answer.members.used).toBe(40);
+			expect(answer.notice).toBeNull();
 		});
 	});
 
@@ -106,24 +107,25 @@ describe('EverConnectLicenceSummaryService', () => {
 			expect(answer.connectAvailable).toBe(true);
 		});
 
-		it('a licence that covers the members', async () => {
+		it('a licence: its certificate ids and the page of its organization', async () => {
 			const { service } = setup({ source: sourceOf(LICENSED), members: { employees: 20, agents: 5 } });
 			const answer = await service.summary(USER);
 			expect(answer.state).toBe('covered');
 			expect(answer.connected).toBe(true);
-			expect(answer.members.covered).toBe(25);
+			expect(answer.members.covered).toBeNull();
 			expect(answer.licence?.ids).toEqual(['EVER-GAUZY-LT-1A2B3C4D']);
 			expect(answer.links.addMembers).toBe('https://app.ever.co/o/acme/billing');
 		});
 
-		it('more members than the licence covers', async () => {
-			const { service } = setup({ source: sourceOf(LICENSED), members: { employees: 24, agents: 3 } });
+		it('40 members on a licence for 25 Ever Platform members: covered, and no notice', async () => {
+			const { service } = setup({ source: sourceOf(LICENSED), members: { employees: 37, agents: 3 } });
 			const answer = await service.summary(USER);
-			expect(answer.state).toBe('over');
-			expect(answer.notice).toEqual({ kind: 'over_licence', members: 27, covered: 25, extra: 2 });
+			expect(answer.state).toBe('covered');
+			expect(answer.members).toEqual({ used: 40, employees: 37, agents: 3, covered: null });
+			expect(answer.notice).toBeNull();
 		});
 
-		it('a connection that cannot be read: still answers, claims no licence and suggests nothing', async () => {
+		it('a connection that cannot be read: still answers, and claims no licence', async () => {
 			const source = sourceOf(new Error('no such table: ever_connect_connection'));
 			const { service } = setup({ source, members: { employees: 80, agents: 0 } });
 			const answer = await service.summary(USER);
@@ -134,11 +136,11 @@ describe('EverConnectLicenceSummaryService', () => {
 			expect(answer.notice).toBeNull();
 		});
 
-		it('a stored document that cannot be read (its secret changed): not "no licence", and nothing is suggested', async () => {
+		it('a stored document that cannot be read (its secret changed): not "no licence"', async () => {
 			const source = sourceOf({ connected: true, handle: 'acme', document: null, unreadable: true });
 			const { service } = setup({ source, members: { employees: 80, agents: 0 } });
 			const answer = await service.summary(USER);
-			// A licence may be in the document that could not be read: never the "no licence" suggestion.
+			// A licence may be in the document that could not be read: the answer never says there is none.
 			expect(answer.state).toBe('not_connected');
 			expect(answer.connected).toBe(false);
 			expect(answer.licence).toBeNull();
@@ -146,12 +148,12 @@ describe('EverConnectLicenceSummaryService', () => {
 			expect(answer.notice).toBeNull();
 		});
 
-		it('connected with no document stored yet: that is "no licence", and above 25 members it is suggested', async () => {
+		it('connected with no document stored yet: that is "no licence", for 80 members too, and no notice', async () => {
 			const source = sourceOf({ connected: true, handle: 'acme', document: null });
 			const { service } = setup({ source, members: { employees: 80, agents: 0 } });
 			const answer = await service.summary(USER);
 			expect(answer.state).toBe('no_licence');
-			expect(answer.notice).toEqual({ kind: 'no_licence', members: 80, covered: 25, extra: 55 });
+			expect(answer.notice).toBeNull();
 		});
 	});
 

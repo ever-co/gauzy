@@ -1,21 +1,20 @@
 import { isCloud } from '@gauzy/plugin-ever-instance';
 
 /**
- * The licence summary of a self-hosted installation: how many members it has, what its licence covers
- * and what, if anything, to suggest to the people who run it. Pure functions only: nothing here reads
- * the database or sends a request.
+ * The licence summary of a self-hosted installation: how many members it has, whether it is connected to
+ * Ever Platform and which licence it holds. Pure functions only: nothing here reads the database or sends
+ * a request.
  *
- * It only ever suggests. Nothing reads this summary to refuse, hold or limit anything: an installation
- * works in full with no account, no licence and no connection, with any number of employees and agents.
+ * The members of a self-hosted installation are unlimited: their number is shown, and never compared with
+ * what a licence covers. What a licence counts is the members of Ever Platform, which this installation
+ * does not know. Nothing reads this summary to refuse, hold or limit anything: an installation works in
+ * full with no account, no licence and no connection, with any number of employees and agents.
  */
 
-/**
- * The members a licence covers before more are bought, and the number an installation without a
- * licence passes before it gets the suggestion.
- */
+/** The Ever Platform members a licence includes. Never compared with the members of the installation. */
 export const LICENCE_INCLUDED_MEMBERS = 25;
 
-/** The price of each additional member, US dollars a month. */
+/** The price of each additional Ever Platform member, US dollars a month. */
 export const ADDITIONAL_MEMBER_MONTHLY_USD = 5;
 
 /** Ever Platform's web app: where a connect code is created and members are added. No setting names another one. */
@@ -44,19 +43,7 @@ const HANDLE = /^[a-z0-9][a-z0-9-]{0,62}$/i;
 /** The tier of a document that carries no licence: the free floor every connected installation has. */
 const FREE_TIER = 'free';
 
-export type LicenceState = 'cloud' | 'not_connected' | 'no_licence' | 'covered' | 'over';
-
-/** The one suggestion an owner or administrator may see, or none. */
-export interface LicenceNotice {
-	/** `over_licence`: more members than the licence covers. `no_licence`: more than a licence includes, and no licence. */
-	kind: 'over_licence' | 'no_licence';
-	/** The members counted. */
-	members: number;
-	/** What the licence covers, or what a licence includes when there is none. */
-	covered: number;
-	/** `members - covered`: the dismissed notice comes back only once this has grown. */
-	extra: number;
-}
+export type LicenceState = 'cloud' | 'not_connected' | 'no_licence' | 'covered';
 
 /** `GET /api/ever-connect/licence-summary`. */
 export interface LicenceSummary {
@@ -71,10 +58,15 @@ export interface LicenceSummary {
 	 * document stands: `expired` once it could not be refreshed for longer than its grace.
 	 */
 	licence: { ids: string[]; planCode: string; tier: string; status: 'valid' | 'grace' | 'expired' } | null;
-	/** `used`: active people and active agents of the caller's tenant. `covered`: `null` when it is not known. */
-	members: { used: number; employees: number; agents: number; covered: number | null };
+	/**
+	 * `used`: active people and active agents of the caller's tenant. `covered`: always `null`, no number
+	 * limits them. Web apps of earlier versions read it, and ask to add members when it is a number.
+	 */
+	members: { used: number; employees: number; agents: number; covered: null };
 	state: LicenceState;
-	notice: LicenceNotice | null;
+	/** Always `null`. Web apps of earlier versions read it, and show nothing for `null`. */
+	notice: null;
+	/** For Ever Platform members. Earlier versions of Ever Teams show no summary without it. */
 	pricing: { includedMembers: number; additionalMemberMonthlyUsd: number };
 	links: { connect: string; addMembers: string; pricing: string };
 }
@@ -92,13 +84,13 @@ export interface LicenceDocument {
 /** The connection as the summary needs it. */
 export interface LicenceConnection {
 	connected: boolean;
-	/** The handle of the connecting Ever organization (for the "Add members" link only). */
+	/** The handle of the connecting Ever organization (for the "Manage on Ever Platform" link only). */
 	handle: string | null;
 	document: LicenceDocument | null;
 	/**
 	 * A document is stored and could not be read (the secret that protects it changed, or it is damaged).
 	 * What it says about a licence is then not known, which is not "no licence": the summary answers as
-	 * for a connection that cannot be read, and suggests nothing.
+	 * for a connection that cannot be read.
 	 */
 	unreadable?: boolean;
 }
@@ -180,12 +172,7 @@ const whole = (value: unknown): number =>
  * - `cloud`: Ever operates the installation; nothing else is filled in.
  * - `not_connected`: no connection to Ever Platform (or the connection is switched off).
  * - `no_licence`: connected, and the document names no licence (the free tier, or no document yet).
- * - `covered`: a licence, and the members are within what it covers, or what it covers is not known
- *   (an unlimited plan, a document that expired): then nothing is ever said about being over it.
- * - `over`: a licence that covers fewer members than there are.
- *
- * The notice follows: over a licence, "add members"; without a licence and above
- * {@link LICENCE_INCLUDED_MEMBERS}, "a licence covers 25"; at or under the number, none.
+ * - `covered`: a licence, for any number of members.
  */
 export function buildLicenceSummary(input: {
 	cloud: boolean;
@@ -218,34 +205,11 @@ export function buildLicenceSummary(input: {
 	const document = connected ? (input.connection?.document ?? null) : null;
 	const licensed =
 		!!document && typeof document.tier === 'string' && document.tier !== '' && document.tier !== FREE_TIER;
-	const limit = document?.membersLimit;
-	// What the licence covers is known only from a document that still applies, and only when it is a number.
-	const covered =
-		licensed &&
-		document &&
-		document.ladder !== 'paused' &&
-		typeof limit === 'number' &&
-		Number.isInteger(limit) &&
-		limit >= 0
-			? limit
-			: null;
-	const state: LicenceState = !connected
-		? 'not_connected'
-		: !licensed
-			? 'no_licence'
-			: covered !== null && used > covered
-				? 'over'
-				: 'covered';
-	let notice: LicenceNotice | null = null;
-	if (state === 'over' && covered !== null) {
-		notice = { kind: 'over_licence', members: used, covered, extra: used - covered };
-	} else if ((state === 'not_connected' || state === 'no_licence') && used > LICENCE_INCLUDED_MEMBERS) {
-		notice = {
-			kind: 'no_licence',
-			members: used,
-			covered: LICENCE_INCLUDED_MEMBERS,
-			extra: used - LICENCE_INCLUDED_MEMBERS
-		};
+	let state: LicenceState = 'not_connected';
+	if (connected && licensed) {
+		state = 'covered';
+	} else if (connected) {
+		state = 'no_licence';
 	}
 	return {
 		selfHosted: true,
@@ -259,9 +223,9 @@ export function buildLicenceSummary(input: {
 					status: document.ladder === 'paused' ? 'expired' : document.ladder
 				}
 			: null,
-		members: { used, employees, agents, covered },
+		members: { used, employees, agents, covered: null },
 		state,
-		notice,
+		notice: null,
 		pricing,
 		links: licenceLinks(input.product, connected ? input.connection?.handle : null)
 	};
