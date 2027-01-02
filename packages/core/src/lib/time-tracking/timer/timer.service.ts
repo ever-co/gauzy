@@ -89,6 +89,7 @@ import { TimesheetFirstOrCreateCommand, TimesheetRecalculateCommand } from '../t
 import { generateTimeSlots } from '../time-slot/utils';
 import {
 	assertRequiredContext,
+	ITrackingScope,
 	projectIdFollowingTask,
 	requirementsUnderControls,
 	projectIdForEntry,
@@ -301,9 +302,13 @@ export class TimerService {
 	 * tracking controls are on, whatever its stored value. The feature is read only when the switch is set.
 	 *
 	 * @param organization The employee's organization, with its switches.
+	 * @param scope The employee's tenant and organization, whose time tracking controls count.
 	 */
-	private async trackingRequirementsOf(organization: IOrganization | undefined): Promise<IOrganization | undefined> {
-		return await requirementsUnderControls(organization, this._features);
+	private async trackingRequirementsOf(
+		organization: IOrganization | undefined,
+		scope: ITrackingScope
+	): Promise<IOrganization | undefined> {
+		return await requirementsUnderControls(organization, this._features, scope);
 	}
 
 	/**
@@ -572,7 +577,7 @@ export class TimerService {
 
 		// Get the employee ID
 		const { id: employeeId, organizationId } = employee;
-		const requirements = await this.trackingRequirementsOf(employee.organization);
+		const requirements = await this.trackingRequirementsOf(employee.organization, { tenantId, organizationId });
 		const trackedEmployee = { employeeId, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
 

@@ -210,6 +210,24 @@ export async function assertTaskInProject(
 	if (!taskProjectId || isSameId(taskProjectId, projectId)) {
 		return;
 	}
+	return await refuseTaskProjectMismatch(manager, employee, taskProjectId, projectId);
+}
+
+/**
+ * Refuses a typed time entry whose task belongs to another project than the one it names, naming both.
+ *
+ * @param manager The entity manager the projects' names are read with.
+ * @param employee The employee the time is for.
+ * @param taskProjectId The project the task belongs to.
+ * @param projectId The project the entry names.
+ * @throws BadRequestException with the code TASK_PROJECT_MISMATCH.
+ */
+export async function refuseTaskProjectMismatch(
+	manager: EntityManager,
+	employee: ITrackedEmployee,
+	taskProjectId: ID,
+	projectId: ID
+): Promise<never> {
 	const names = {
 		taskProject: await projectNameOf(manager, employee, taskProjectId),
 		entryProject: await projectNameOf(manager, employee, projectId)
@@ -222,9 +240,15 @@ export async function assertTaskInProject(
 	});
 }
 
-/** Tells whether a feature is on, as `FeatureService` does. */
+/** Tells whether a feature is on in a tenant and organization, as `FeatureService` does. */
 export interface IFeatureToggles {
-	isFeatureEnabled(flag: FeatureEnum): Promise<boolean>;
+	isFeatureEnabledIn(flag: FeatureEnum, scope: ITrackingScope): Promise<boolean>;
+}
+
+/** The tenant and organization the time is filed in, whose features count: not the caller's, who may be another's. */
+export interface ITrackingScope {
+	tenantId: ID | null;
+	organizationId: ID | null;
 }
 
 /**
@@ -234,15 +258,17 @@ export interface IFeatureToggles {
  *
  * @param requirements The organization's switches.
  * @param features Tells whether the time tracking controls are on.
+ * @param scope The tenant and organization the time is filed in: the controls are read for them.
  */
 export async function requirementsUnderControls<T extends ITrackingRequirements>(
 	requirements: T | undefined,
-	features: IFeatureToggles | undefined
+	features: IFeatureToggles | undefined,
+	scope: ITrackingScope
 ): Promise<T | undefined> {
 	if (requirements?.timeFollowsTaskProject !== true) {
 		return requirements;
 	}
-	const controlsOn = await features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+	const controlsOn = await features?.isFeatureEnabledIn(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, scope);
 	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false };
 }
 

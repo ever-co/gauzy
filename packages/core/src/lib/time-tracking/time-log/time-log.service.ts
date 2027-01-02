@@ -134,6 +134,7 @@ import {
 	assertRequiredContext,
 	assertTaskInProject,
 	projectIdFollowingTask,
+	refuseTaskProjectMismatch,
 	projectIdForEntry,
 	requirementsUnderControls,
 	teamIdForEntry
@@ -2530,7 +2531,10 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		tenantId: ID
 	): Promise<{ entry: IManualTimeInput; refiledFromProjectId?: ID }> {
 		const { uploadedByTracker, ...sent } = request;
-		const requirements = await requirementsUnderControls(employee.organization, this._features);
+		const requirements = await requirementsUnderControls(employee.organization, this._features, {
+			tenantId,
+			organizationId
+		});
 		const trackedEmployee = { employeeId: employee.id, organizationId, tenantId };
 		const manager = this.typeOrmTimeLogRepository.manager;
 		const takesTaskProject = false;
@@ -2539,12 +2543,14 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 		const addsBreak = isBreak(sent);
 		const checksWorkFields = !isTrackerUpload && !addsBreak;
 
-		if (checksWorkFields) {
-			await assertTaskInProject(manager, trackedEmployee, sent, requirements);
-		}
+		// The task's project is read once: a typed entry naming another project is refused on the read that would file
+		// it, so a task that moves between two reads never files a typed entry under its new project
 		const filing = addsBreak
 			? { projectId: sent.projectId }
 			: await projectIdFollowingTask(manager, trackedEmployee, sent, requirements);
+		if (checksWorkFields && filing.refiledFromProjectId) {
+			await refuseTaskProjectMismatch(manager, trackedEmployee, filing.projectId, filing.refiledFromProjectId);
+		}
 
 		const organizationTeamId = await teamIdForEntry(manager, trackedEmployee, sent, requirements);
 		const teamContext = { ...sent, organizationTeamId, projectId: filing.projectId };
@@ -2819,8 +2825,12 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			// another project is refused, unless it keeps the task and the project the entry holds. A field the edit
 			// leaves out keeps its stored value. A tracker's edit is filed under the task's project instead, as its
 			// upload is: the desktop's stop of a timer it ran offline sends the pair its timer started with
+			let checkPairUnderLock: TimeLogUpdateOptions['assertBeforeWrite'];
 			if (!editsBreak) {
-				const requirements = await requirementsUnderControls(employee.organization, this._features);
+				const requirements = await requirementsUnderControls(employee.organization, this._features, {
+					tenantId,
+					organizationId: timeLog.organizationId
+				});
 				const edited = {
 					taskId: request.taskId !== undefined ? request.taskId : timeLog.taskId,
 					projectId: request.projectId !== undefined ? request.projectId : timeLog.projectId
@@ -2836,6 +2846,16 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 					}
 				} else {
 					await assertTaskInProject(manager, owner, edited, requirements, timeLog);
+					// Checked again on the entry read under its lock: an edit saved meanwhile may have changed the pair
+					if (requirements?.timeFollowsTaskProject === true) {
+						checkPairUnderLock = async (locked, current) => {
+							const pair = {
+								taskId: request.taskId !== undefined ? request.taskId : current.taskId,
+								projectId: request.projectId !== undefined ? request.projectId : current.projectId
+							};
+							await assertTaskInProject(locked, owner, pair, requirements, current);
+						};
+					}
 				}
 			}
 
@@ -2920,6 +2940,9 @@ export class TimeLogService extends TenantAwareCrudService<TimeLog> {
 			let options: TimeLogUpdateOptions = {};
 			if (changesTags) {
 				options = { tagIds: checkedTags.map((tag) => tag.id) };
+			}
+			if (checkPairUnderLock) {
+				options = { ...options, assertBeforeWrite: checkPairUnderLock };
 			}
 			await this.commandBus.execute(
 				new TimeLogUpdateCommand(changes, timeLog, undefined, false, history, false, options)

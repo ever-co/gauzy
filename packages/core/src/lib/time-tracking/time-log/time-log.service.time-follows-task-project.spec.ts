@@ -104,7 +104,7 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 					return { canManageEmployee: jest.fn().mockResolvedValue(true) };
 				}
 				if (token === FeatureService) {
-					return { isFeatureEnabled };
+					return { isFeatureEnabledIn: isFeatureEnabled };
 				}
 				if (token === TypeOrmTimeLogRepository) {
 					return {
@@ -141,7 +141,21 @@ describe("TimeLogService.addManualTime under 'time follows the task's project'",
 			projectId: OTHER_PROJECT_ID
 		});
 		expect(created()).toBeUndefined();
-		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		// The controls of the organization the time is for, not the caller's
+		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: TENANT_ID,
+			organizationId: ORGANIZATION_ID
+		});
+	});
+
+	it("refuses an entry typed with a task of another project on one read of the task's project", async () => {
+		const refusal = await refusalOf(
+			service.addManualTime({ ...request, taskId: TASK_ID, projectId: OTHER_PROJECT_ID })
+		);
+
+		expect(refusal).toMatchObject({ code: TASK_PROJECT_MISMATCH, taskProjectId: TASK_PROJECT_ID });
+		// The read that refuses it is the one that would have filed it: a task moved in between cannot file it
+		expect(findOne.mock.calls.filter(([entity]) => entity === Task)).toHaveLength(1);
 	});
 
 	it("files an entry typed without a project under its task's project, with nothing to say it moved", async () => {
@@ -219,10 +233,28 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 	let store: TimeSpanStore;
 	let service: TimeLogService;
 	let findOne: jest.Mock;
+	/** The commands the service sent, as it sent them. */
+	let sent: unknown[];
 
 	beforeEach(async () => {
 		store = new TimeSpanStore();
 		findOne = readsOf();
+		sent = [];
+		// The store's update has no transaction to check an entry in under its lock: the check an update carries is
+		// run here on the entry as stored, then the update goes to the store
+		const execute = async (command: unknown) => {
+			sent.push(command);
+			if (command instanceof TimeLogUpdateCommand && command.options?.assertBeforeWrite) {
+				const { assertBeforeWrite, ...options } = command.options;
+				const id = typeof command.id === 'string' ? command.id : command.id.id;
+				await assertBeforeWrite({ findOne } as never, (await store.read(id)) as never);
+				const { input, manualTimeSlot, forceDelete, history, stopsRun } = command;
+				return store.execute(
+					new TimeLogUpdateCommand(input, command.id, manualTimeSlot, forceDelete, history, stopsRun, options)
+				);
+			}
+			return store.execute(command);
+		};
 		const employee = {
 			id: SPAN_EMPLOYEE_ID,
 			organizationId: SPAN_ORGANIZATION_ID,
@@ -241,13 +273,13 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 					return { findOne: jest.fn().mockResolvedValue(employee) };
 				}
 				if (token === CommandBus) {
-					return { execute: store.execute };
+					return { execute };
 				}
 				if (token === ManagedEmployeeService) {
 					return { canManageEmployee: jest.fn().mockResolvedValue(true) };
 				}
 				if (token === FeatureService) {
-					return { isFeatureEnabled: jest.fn(async () => true) };
+					return { isFeatureEnabledIn: jest.fn(async () => true) };
 				}
 				if (token === TypeOrmTimeLogRepository) {
 					return {
@@ -282,10 +314,7 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 			...changes
 		} as IManualTimeInput);
 
-	const updates = () =>
-		store.execute.mock.calls
-			.filter(([command]) => command instanceof TimeLogUpdateCommand)
-			.map(([command]) => command);
+	const updates = () => sent.filter((command) => command instanceof TimeLogUpdateCommand);
 
 	it('refuses an edit naming a task of another project than the entry keeps, and changes nothing', async () => {
 		store.addTimeLog('edited', '09:00', '10:00', { ...MANUAL_ENTRY, projectId: OTHER_PROJECT_ID });
@@ -321,6 +350,23 @@ describe("TimeLogService.updateManualTime under 'time follows the task's project
 
 		expect(updates()).toHaveLength(1);
 		expect((updates()[0] as TimeLogUpdateCommand).input.projectId).toBe(TASK_PROJECT_ID);
+	});
+
+	it('checks the pair again on the entry read under its lock, refusing it where another edit broke it', async () => {
+		store.addTimeLog('edited', '09:00', '10:00', { ...MANUAL_ENTRY, projectId: TASK_PROJECT_ID });
+		// The entry as the edit read it, before it wrote
+		const read = { ...(await store.read('edited')) };
+
+		// The task alone: it belongs to the project the entry holds
+		await edit({ taskId: TASK_ID });
+
+		const [update] = updates() as TimeLogUpdateCommand[];
+		const recheck = update.options.assertBeforeWrite;
+		// Another edit saved meanwhile moved the entry to another project
+		const refusal = await refusalOf(recheck({ findOne } as never, { ...read, projectId: OTHER_PROJECT_ID }));
+		expect(refusal).toMatchObject({ code: TASK_PROJECT_MISMATCH, projectId: OTHER_PROJECT_ID });
+		// Unchanged since it was read, it passes
+		await expect(recheck({ findOne } as never, read)).resolves.toBeUndefined();
 	});
 
 	it('accepts an edit keeping the task and the project the entry holds, though the task moved since', async () => {

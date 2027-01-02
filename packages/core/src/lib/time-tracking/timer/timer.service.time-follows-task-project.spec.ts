@@ -25,7 +25,7 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 			TimeLogCreateCommand | undefined;
 
 	/** The timer, with the feature service given (none: a service built without it). */
-	const timer = (features: unknown = { isFeatureEnabled }) => {
+	const timer = (features: unknown = { isFeatureEnabledIn: isFeatureEnabled }) => {
 		const employee = {
 			id: 'employee-1',
 			organizationId: fixture.organizationId,
@@ -68,7 +68,11 @@ describe("TimerService.startTimer filing time under the task's project", () => {
 	it("files a start sent with another project under its task's, and answers the one it was sent with", async () => {
 		const answer = await start(timer(), 'project-sent');
 
-		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
+		// The controls of the employee's organization, not the caller's
+		expect(isFeatureEnabled).toHaveBeenCalledWith(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS, {
+			tenantId: fixture.tenantId,
+			organizationId: fixture.organizationId
+		});
 		expect(created()?.input.projectId).toBe('project-of-task');
 		// The run's history keeps the project it was sent with, written with the run
 		expect(created()?.options).toEqual({ isOnlyRun: true, refiledFromProjectId: 'project-sent' });
