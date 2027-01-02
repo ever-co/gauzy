@@ -41,7 +41,7 @@ What they read is one request to this installation's own API, once per signed-in
 At the top of **Integrations > Ever Platform**, also where the page says the connection is not switched on:
 
 - **Ever Platform**: Connected, or Not connected.
-- **Membership**: the certificate ids and the plan of the installation's entitlement document; "None (free and open source)" when it is connected without a licence; while it is not connected, that a membership bought shows once it is.
+- **Membership**: the certificate ids and the plan of the installation's entitlement document; "None (free and open source)" when it is connected without a membership. While it is not connected, the line says that a membership you bought shows once it is connected.
 - **Members**: "27 of 25 members" when the licence covers a number, "27 members" otherwise (no licence, an unlimited plan, an expired document), with the active employees and active agents counted.
 
 | State                               | Buttons                                                    |

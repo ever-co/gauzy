@@ -153,7 +153,7 @@
 		"EXPIRES": "Valid until",
 		"NONE": "No entitlement document yet.",
 		"REFRESH": "Refresh",
-		"LICENCE_ACTIVE": "Licence {{ id }} active",
+		"LICENCE_ACTIVE": "Membership {{ id }} active",
 		"GRACE": "Entitlements could not be refreshed since {{ date }}. Ever Platform features keep working during the grace period.",
 		"PAUSED": "Ever Platform features paused. Reconnect to Ever Platform.",
 		"IMPORT": "Import file"

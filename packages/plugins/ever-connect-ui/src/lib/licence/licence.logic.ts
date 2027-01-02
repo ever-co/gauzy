@@ -161,7 +161,7 @@ const ACTION_LABELS: Readonly<Record<LicenceActionId, string>> = Object.freeze({
 /**
  * The buttons of the Licence section, by state:
  * not connected: "Connect to Ever Platform" and "See memberships"; connected without a licence: "See
- * licences"; a licence that covers a number of members: "Add members" (filled only when there are more
+ * memberships"; a licence that covers a number of members: "Add members" (filled only when there are more
  * members than it covers).
  */
 export function licenceActions(summary: LicenceSummary | null | undefined): LicenceAction[] {
