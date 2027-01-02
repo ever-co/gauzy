@@ -76,7 +76,7 @@ export const INITIAL_CHANGELOG_TEMPLATE: IChangelog[] = [
 		title: 'Open source, your way',
 		date: new Date('2026-07-01T00:00:00.000Z'),
 		isFeature: true,
-		content: 'AGPL-licensed and free to self-host, with documentation covering every feature.',
+		content: 'Open source under Apache 2.0 and free to self-host, with documentation covering every feature.',
 		learnMoreUrl: 'https://docs.gauzy.co/',
 		imageUrl: ''
 	}

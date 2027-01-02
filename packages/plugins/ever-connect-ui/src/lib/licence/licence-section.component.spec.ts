@@ -71,7 +71,7 @@ describe('LicenceSectionComponent', () => {
 		expect(el.querySelector('section')).toBeNull();
 	});
 
-	it('not connected: says so, the members, where the code goes, "Connect to Ever Platform" and "See licences"', () => {
+	it('not connected: says so, the members, where the code goes, "Connect to Ever Platform" and "See memberships"', () => {
 		const { find, actions } = render(summary());
 		expect(find('licence-connection')?.textContent).toContain('EVER_CONNECT.LICENCE.NOT_CONNECTED');
 		// It cannot know of a licence while it is not connected: it does not say "none".
@@ -99,7 +99,7 @@ describe('LicenceSectionComponent', () => {
 		expect(actions().map((a) => a.id)).toEqual(['licence-action-connect', 'licence-action-see_licences']);
 	});
 
-	it('connected, no licence: "None (free under AGPL)" and "See licences"', () => {
+	it('connected, no licence: "None (free and open source)" and "See memberships"', () => {
 		const { find, actions } = render(
 			summary({
 				connected: true,

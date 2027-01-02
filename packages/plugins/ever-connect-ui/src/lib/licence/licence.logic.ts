@@ -160,7 +160,7 @@ const ACTION_LABELS: Readonly<Record<LicenceActionId, string>> = Object.freeze({
 
 /**
  * The buttons of the Licence section, by state:
- * not connected: "Connect to Ever Platform" and "See licences"; connected without a licence: "See
+ * not connected: "Connect to Ever Platform" and "See memberships"; connected without a licence: "See
  * licences"; a licence that covers a number of members: "Add members" (filled only when there are more
  * members than it covers).
  */
@@ -216,8 +216,8 @@ export function connectionLine(summary: LicenceSummary): LicenceText {
 
 /**
  * The text of the notice.
- * Over a licence: "You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month."
- * Without one: "You have 31 members. Free under AGPL. Running it for your business? A licence covers 25
+ * Over a licence: "You have 27 members. Your membership covers 25. Add 2 members: $5 per member per month."
+ * Without one: "You have 31 members. Free and open source. Running it for your business? Membership of Ever Platform covers 25
  * members, and $5 per additional member per month."
  */
 export function noticeText(notice: LicenceNotice, pricing: LicenceSummary['pricing'] | null | undefined): LicenceText {
@@ -232,7 +232,7 @@ export function noticeText(notice: LicenceNotice, pricing: LicenceSummary['prici
 	return { key: 'EVER_CONNECT.MEMBERS_NOTICE.NO_LICENCE', params };
 }
 
-/** The one action of the notice: "Add members" over a licence, "See licences" without one. */
+/** The one action of the notice: "Add members" over a licence, "See memberships" without one. */
 export function noticeAction(summary: LicenceSummary): LicenceAction | null {
 	if (!isShowable(summary) || !summary.notice) {
 		return null;

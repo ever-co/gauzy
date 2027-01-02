@@ -185,7 +185,7 @@ describe('licence suggestions: links', () => {
 });
 
 describe('Licence section: what each state offers', () => {
-	it('not connected: "Connect to Ever Platform" (filled) and "See licences"', () => {
+	it('not connected: "Connect to Ever Platform" (filled) and "See memberships"', () => {
 		expect(licenceActions(summary())).toEqual([
 			{
 				id: 'connect',
@@ -202,7 +202,7 @@ describe('Licence section: what each state offers', () => {
 		]);
 	});
 
-	it('connected without a licence: "See licences"', () => {
+	it('connected without a licence: "See memberships"', () => {
 		expect(licenceActions(summary({ state: 'no_licence', connected: true })).map((a) => [a.id, a.primary])).toEqual(
 			[['see_licences', true]]
 		);
@@ -272,7 +272,7 @@ describe('members notice: its text and its one action', () => {
 		expect(noticeText(over(1), summary().pricing).key).toBe('EVER_CONNECT.MEMBERS_NOTICE.OVER_ONE');
 	});
 
-	it('no licence: free under AGPL, and what a licence covers', () => {
+	it('no licence: free and open source, and what a licence covers', () => {
 		expect(noticeText(noLicence(6), null)).toEqual({
 			key: 'EVER_CONNECT.MEMBERS_NOTICE.NO_LICENCE',
 			params: { members: 31, covered: 25, extra: 6, price: 5 }
@@ -284,19 +284,19 @@ describe('members notice: its text and its one action', () => {
 			String(english(key)).replace(/{{\s*(\w+)\s*}}/g, (_, name: string) => String(params[name]));
 		const overText = noticeText(over(2), summary().pricing);
 		expect(fill(overText.key, overText.params)).toBe(
-			'You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month.'
+			'You have 27 members. Your membership covers 25. Add 2 members: $5 per member per month.'
 		);
 		const one = noticeText(over(1), summary().pricing);
 		expect(fill(one.key, one.params)).toBe(
-			'You have 26 members. Your licence covers 25. Add 1 member: $5 per month.'
+			'You have 26 members. Your membership covers 25. Add 1 member: $5 per month.'
 		);
 		const none = noticeText(noLicence(6), summary().pricing);
 		expect(fill(none.key, none.params)).toBe(
-			'You have 31 members. Free under AGPL. Running it for your business? A licence covers 25 members, and $5 per additional member per month.'
+			'You have 31 members. Free and open source. Running it for your business? Membership of Ever Platform covers 25 members, and $5 per additional member per month.'
 		);
 	});
 
-	it('"Add members" over a licence, "See licences" without one, nothing without a notice', () => {
+	it('"Add members" over a licence, "See memberships" without one, nothing without a notice', () => {
 		expect(noticeAction(summary({ state: 'over', connected: true, notice: over(2) }))).toEqual({
 			id: 'add_members',
 			label: 'EVER_CONNECT.LICENCE.ADD_MEMBERS',
@@ -421,7 +421,7 @@ describe('the optional "Connect to Ever Platform" card: shown once', () => {
 			'A public profile and handle',
 			'Free credits',
 			'Sign in with Ever ID',
-			'Licences and members in one place'
+			'Your membership and members in one place'
 		]);
 	});
 });

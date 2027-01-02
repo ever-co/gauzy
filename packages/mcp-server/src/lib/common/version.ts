@@ -68,5 +68,5 @@ export const versionInfo = {
 	name: 'Gauzy MCP Server',
 	description: 'Model Context Protocol server for Ever Gauzy',
 	author: 'Ever Co. LTD',
-	license: 'AGPL-3.0'
+	license: 'Apache-2.0'
 };
