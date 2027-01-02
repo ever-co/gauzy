@@ -7811,6 +7811,16 @@
 		},
 		"NO_LIMIT": "∞ Geen Limiet",
 		"TASK": "Taak",
+		"TASK_TABLE": {
+			"ROW": "Taak: {{ task }}",
+			"STATUS": "Status: {{ status }}",
+			"SHOW_DETAILS": "Details tonen: {{ task }}",
+			"EDIT_ESTIMATE": "Schatting bewerken",
+			"HOURS_TENS": "Uren, eerste cijfer",
+			"HOURS_UNITS": "Uren, tweede cijfer",
+			"MINUTES_TENS": "Minuten, eerste cijfer",
+			"MINUTES_UNITS": "Minuten, tweede cijfer"
+		},
 		"DUE": "Vanwege",
 		"AW_CONNECTED": "Verbonden met ActivityWatch",
 		"AW_DISCONNECTED": "ActivityWatch is losgekoppeld.",
@@ -8850,7 +8860,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "Artikelen"
+		"ITEMS": "Artikelen",
+		"LABEL": "Pagina's",
+		"FIRST": "Eerste pagina",
+		"PREVIOUS": "Vorige pagina",
+		"NEXT": "Volgende pagina",
+		"LAST": "Laatste pagina",
+		"PAGE": "Pagina {{ page }}",
+		"PER_PAGE": "Items per pagina",
+		"RANGE": "{{ start }} - {{ end }} van {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "Status",

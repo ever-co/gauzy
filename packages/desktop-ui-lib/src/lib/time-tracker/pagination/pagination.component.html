@@ -1,53 +1,67 @@
 @if (isShouldShow) {
-<nav class="d-flex justify-between align-items-center w-100">
+<nav [attr.aria-label]="'PAGINATION.LABEL' | translate" class="d-flex justify-between align-items-center w-100">
 	<ul class="pagination mb-0">
 		<li (click)="page === 1 ? false : paginate(1)">
-			<a href="#" aria-label="First"
+			<a
+				href="#"
+				[attr.aria-disabled]="page === 1"
+				[attr.aria-label]="'PAGINATION.FIRST' | translate"
 				><span class="icon" aria-hidden="true"
-					><nb-icon status="primary" icon="arrowhead-left-outline"></nb-icon></span
-				><span class="sr-only">First</span></a
+					><nb-icon status="primary" icon="arrowhead-left-outline"></nb-icon></span></a
 			>
 		</li>
 		<li (click)="page === 1 ? false : prev()" [class.disabled]="page === 1">
-			<a href="#" aria-label="Prev"
+			<a
+				href="#"
+				[attr.aria-disabled]="page === 1"
+				[attr.aria-label]="'PAGINATION.PREVIOUS' | translate"
 				><span class="icon" aria-hidden="true"
-					><nb-icon status="primary" icon="arrow-ios-back-outline"></nb-icon></span
-				><span class="sr-only">Prev</span></a
+					><nb-icon status="primary" icon="arrow-ios-back-outline"></nb-icon></span></a
 			>
 		</li>
 		@for (sheet of pages; track sheet) {
 		<li [class.active]="sheet === page">
-			@if (sheet === page) {
-			<span>{{ sheet }} <span class="sr-only">(current)</span></span>
-			} @if (page != sheet) {
-			<span (click)="paginate(sheet)">{{ sheet }}</span>
-			}
+			<span
+				(click)="sheet === page ? false : paginate(sheet)"
+				(keydown.enter)="sheet === page ? false : paginate(sheet)"
+				(keydown.space)="sheet === page ? false : paginate(sheet)"
+				[attr.aria-current]="sheet === page ? 'page' : null"
+				[attr.aria-label]="'PAGINATION.PAGE' | translate : { page: sheet }"
+				role="button"
+				tabindex="0"
+				>{{ sheet }}</span
+			>
 		</li>
 		}
 		<li (click)="page === last ? false : next()" [class.disabled]="page === last">
-			<a href="#" aria-label="Next">
+			<a href="#" [attr.aria-disabled]="page === last" [attr.aria-label]="'PAGINATION.NEXT' | translate">
 				<span class="icon" aria-hidden="true"
 					><nb-icon status="primary" icon="arrow-ios-forward-outline"></nb-icon></span
-				><span class="sr-only">Next</span></a
-			>
+			></a>
 		</li>
 		<li (click)="page === last ? false : paginate(last)">
-			<a href="#" aria-label="Last">
+			<a href="#" [attr.aria-disabled]="page === last" [attr.aria-label]="'PAGINATION.LAST' | translate">
 				<span class="icon" aria-hidden="true"
 					><nb-icon status="primary" icon="arrowhead-right-outline"></nb-icon
 				></span>
-				<span class="sr-only">Last</span></a
-			>
+			</a>
 		</li>
 	</ul>
 	@if (perPageSelect && perPageSelect.length > 0) {
-	<div class="d-flex justify-between align-items-center">
+	<div
+		[attr.aria-label]="'PAGINATION.PER_PAGE' | translate"
+		class="d-flex justify-between align-items-center"
+		role="group"
+	>
 		<nb-select size="small" (selectedChange)="onChangePerPage($event)" [(selected)]="currentPerPage">
 			@for (item of perPageSelect; track item) {
 			<nb-option [value]="item">{{ item }}</nb-option>
 			}
 		</nb-select>
-		<span> {{ startCount }} - {{ endCount }} of {{ count }} {{ 'PAGINATION.ITEMS' | translate }} </span>
+		<span>
+			{{ 'PAGINATION.RANGE' | translate : { start: startCount, end: endCount, total: count } }}
+			{{ 'PAGINATION.ITEMS' | translate }}
+		</span>
 	</div>
 	}
 </nav>

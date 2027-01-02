@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, EventEmitter, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, EventEmitter, inject, Input, ChangeDetectionStrategy } from '@angular/core';
 import { TaskStatusEnum } from '@gauzy/contracts';
 import { NbIconModule } from '@nebular/theme';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -23,6 +23,7 @@ export class TaskEstimateComponent {
 	public edited: EventEmitter<number>;
 	@Input()
 	public task$: Observable<ITaskRender>;
+	private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
 
 	constructor() {
 		this.edited = new EventEmitter<number>();
@@ -43,6 +44,8 @@ export class TaskEstimateComponent {
 	}
 
 	public update(event: number): void {
+		// The inputs go away: the keyboard goes on from the task's row
+		this.elementRef.nativeElement.closest('tr')?.focus({ preventScroll: true });
 		this.isEdit = false;
 		if (isNaN(Number(event))) return;
 		this.edited.emit(event);

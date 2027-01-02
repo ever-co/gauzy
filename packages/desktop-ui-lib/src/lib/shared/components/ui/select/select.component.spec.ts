@@ -24,6 +24,19 @@ describe('SelectComponent', () => {
 		expect(component).toBeTruthy();
 	});
 
+	it('tells when its panel opens, each time', () => {
+		const opened = jest.fn();
+		component.opened.subscribe(opened);
+		const ngSelect: NgSelectComponent = fixture.debugElement.query(By.directive(NgSelectComponent)).componentInstance;
+
+		ngSelect.open();
+		expect(opened).toHaveBeenCalledTimes(1);
+
+		ngSelect.close();
+		ngSelect.open();
+		expect(opened).toHaveBeenCalledTimes(2);
+	});
+
 	/**
 	 * The desktop task / project / client / team selectors reload their list from `[typeahead]` only.
 	 * ng-select 21 pushed `null` into it whenever a typed search ended (close, select, clear);

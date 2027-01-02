@@ -8,6 +8,7 @@ import { map } from 'rxjs/operators';
 import { TaskDueDateComponent } from '../task-due-date/task-due-date.component';
 import { NbProgressBarModule } from '@nebular/theme';
 import { AsyncPipe } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -15,7 +16,7 @@ import { AsyncPipe } from '@angular/common';
     templateUrl: './task-progress.component.html',
     styleUrls: ['./task-progress.component.scss'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [TaskEstimateComponent, TaskDueDateComponent, NbProgressBarModule, AsyncPipe]
+    imports: [TaskEstimateComponent, TaskDueDateComponent, NbProgressBarModule, AsyncPipe, TranslatePipe]
 })
 export class TaskProgressComponent extends TaskRenderComponent implements AfterViewInit {
 	public updated: EventEmitter<number>;

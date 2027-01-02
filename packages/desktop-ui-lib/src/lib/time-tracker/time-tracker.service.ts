@@ -29,6 +29,7 @@ import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { API_PREFIX } from '../constants';
 import { LoggerService } from '../electron/services';
+import { SKIP_ERROR_NOTIFICATION } from '../interceptors/skip-error-notification.token';
 import { isApiForbidden, SKIP_FORBIDDEN_NOTIFICATION } from '../interceptors/skip-forbidden-notification.token';
 import { isApiNotFound, SKIP_NOT_FOUND_NOTIFICATION } from '../interceptors/skip-not-found-notification.token';
 import {
@@ -65,6 +66,16 @@ const notFoundIsAnAnswer = (): HttpContext => new HttpContext().set(SKIP_NOT_FOU
 
 /** For a list the member's role may not read: the API's 403 is an empty list, with no generic error toast. */
 const forbiddenIsEmpty = (): HttpContext => new HttpContext().set(SKIP_FORBIDDEN_NOTIFICATION, true);
+
+/** How a list is read. */
+export interface IListReadOptions {
+	/** A read the user did not ask for: it reads past the cache (which keeps its answer), and a failure shows no message. */
+	background?: boolean;
+}
+
+/** The request of a list: a background read's failure is nothing to tell the user. */
+const listRead = (options?: IListReadOptions): HttpContext =>
+	new HttpContext().set(SKIP_ERROR_NOTIFICATION, !!options?.background);
 
 /** The empty client lists given for the API's 403, so the read that gets one knows to drop the client cache. */
 const refusedClientAnswers = new WeakSet<object>();
@@ -216,16 +227,19 @@ export class TimeTrackerService {
 		return firstValueFrom(tasks$) as Promise<ITask[]>;
 	}
 
-	async getPaginatedTasks(values: {
-		organizationId: string;
-		tenantId: string;
-		projectId?: string;
-		organizationTeamId?: string;
-		employeeId: string;
-		take: number;
-		skip: number;
-		searchTerm: string;
-	}): Promise<IPagination<ITask>> {
+	async getPaginatedTasks(
+		values: {
+			organizationId: string;
+			tenantId: string;
+			projectId?: string;
+			organizationTeamId?: string;
+			employeeId: string;
+			take: number;
+			skip: number;
+			searchTerm: string;
+		},
+		options?: IListReadOptions
+	): Promise<IPagination<ITask>> {
 		const {
 			organizationId,
 			tenantId,
@@ -272,12 +286,13 @@ export class TimeTrackerService {
 			skip
 		};
 
-		let tasks$ = this._taskCacheService.getValue(request);
+		let tasks$ = options?.background ? null : this._taskCacheService.getValue(request);
 
 		if (!tasks$) {
 			tasks$ = this.http
 				.get<IPagination<ITask>>(`${API_PREFIX}/tasks/pagination`, {
-					params: toParams(request)
+					params: toParams(request),
+					context: listRead(options)
 				})
 				.pipe(
 					map((response: any) => response),
@@ -294,9 +309,10 @@ export class TimeTrackerService {
 	 * Fetch tasks statistics via POST request
 	 *
 	 * @param values
+	 * @param options
 	 * @returns
 	 */
-	public async getTasksStatistics(values: IGetTasksStatistics) {
+	public async getTasksStatistics(values: IGetTasksStatistics, options?: IListReadOptions) {
 		const request: IGetTasksStatistics = {
 			organizationId: values.organizationId,
 			tenantId: values.tenantId,
@@ -312,12 +328,14 @@ export class TimeTrackerService {
 			taskIds: values.taskIds,
 			projectId: values.projectId
 		};
-		let tasksStatistics$ = this._taskStatisticsCacheService.getValue(cacheReference);
+		let tasksStatistics$ = options?.background ? null : this._taskStatisticsCacheService.getValue(cacheReference);
 
 		if (!tasksStatistics$) {
 			// Fetch tasks statistics
 			tasksStatistics$ = this.http
-				.post<ITasksStatistics[]>(`${API_PREFIX}/timesheet/statistics/tasks`, request)
+				.post<ITasksStatistics[]>(`${API_PREFIX}/timesheet/statistics/tasks`, request, {
+					context: listRead(options)
+				})
 				.pipe(
 					map((response: any) => response),
 					shareReplay(1)
@@ -386,7 +404,7 @@ export class TimeTrackerService {
 		return firstValueFrom(projects$) as Promise<IOrganizationProject[]>;
 	}
 
-	async getPaginatedProjects(values) {
+	async getPaginatedProjects(values, options?: IListReadOptions) {
 		const { organizationId, tenantId, employeeId, organizationTeamId, organizationContactId, skip, take, name } =
 			values;
 
@@ -405,12 +423,13 @@ export class TimeTrackerService {
 		};
 
 		// Check for cached projects
-		let projects$ = this._projectCacheService.getValue(params);
+		let projects$ = options?.background ? null : this._projectCacheService.getValue(params);
 		if (!projects$) {
 			// If not cached, make HTTP request and cache result
 			projects$ = this.http
 				.get<IPagination<IOrganizationProject>>(`${API_PREFIX}/organization-projects/pagination`, {
-					params: toParams(params)
+					params: toParams(params),
+					context: listRead(options)
 				})
 				.pipe(shareReplay(1));
 

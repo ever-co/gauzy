@@ -1,8 +1,13 @@
 import { Injectable } from '@angular/core';
 import { ID, IOrganizationProject, IOrganizationProjectCreateInput, ProjectOwnerEnum } from '@gauzy/contracts';
 import { TranslateService } from '@ngx-translate/core';
-import { TimeTrackerService } from '../../../../time-tracker/time-tracker.service';
-import { SelectorService } from '../../../+state/selector.service';
+import { IListReadOptions, TimeTrackerService } from '../../../../time-tracker/time-tracker.service';
+import {
+	ISelectorEntries,
+	ISelectorLoadOptions,
+	ISelectorPage,
+	RefreshingSelectorService
+} from '../../../+state/refreshing-selector.service';
 import { Store, ToastrNotificationService } from '../../../../services';
 import { ClientSelectorQuery } from '../../client-selector/+state/client-selector.query';
 import { TeamSelectorQuery } from '../../team-selector/+state/team-selector.query';
@@ -12,7 +17,7 @@ import { ProjectSelectorStore } from './project-selector.store';
 @Injectable({
 	providedIn: 'root'
 })
-export class ProjectSelectorService extends SelectorService<IOrganizationProject> {
+export class ProjectSelectorService extends RefreshingSelectorService<IOrganizationProject> {
 	constructor(
 		public readonly projectSelectorStore: ProjectSelectorStore,
 		public readonly projectSelectorQuery: ProjectSelectorQuery,
@@ -79,30 +84,12 @@ export class ProjectSelectorService extends SelectorService<IOrganizationProject
 				return;
 			}
 
-			const { searchTerm: name } = options || {};
-			const {
-				organizationId,
-				tenantId,
-				user: {
-					employee: { id: employeeId }
-				}
-			} = this.store;
-			const request = {
-				organizationId,
-				tenantId,
-				employeeId,
-				name,
-				organizationContactId: this.clientSelectorQuery.selectedId,
-				organizationTeamId: this.teamSelectorQuery.selectedId,
-				skip: this.projectSelectorQuery.page,
-				take: this.projectSelectorQuery.limit,
-				...options
-			};
-			const { items: data, total } = await this.timeTrackerService.getPaginatedProjects(request);
-			if (!isCurrent()) {
+			const { page: skip, limit: take } = this.projectSelectorQuery;
+			const projects = await this.read(this.startLoad(options), { skip, take }, isCurrent);
+			if (!projects) {
 				return; // for a list emptied since, or another organization
 			}
-			this.projectSelectorStore.updateInfiniteList({ data, total });
+			this.projectSelectorStore.updateInfiniteList(projects);
 			this.projectSelectorStore.setError(null);
 		} catch (error) {
 			if (!isCurrent()) {
@@ -113,5 +100,41 @@ export class ProjectSelectorService extends SelectorService<IOrganizationProject
 		} finally {
 			this.projectSelectorStore.setLoading(false);
 		}
+	}
+
+	protected get isOffline(): boolean {
+		return this.store.isOffline;
+	}
+
+	protected requestFor(options: ISelectorLoadOptions) {
+		const {
+			organizationId,
+			tenantId,
+			user: {
+				employee: { id: employeeId }
+			}
+		} = this.store;
+		return {
+			organizationId,
+			tenantId,
+			employeeId,
+			name: options.searchTerm,
+			organizationContactId: this.clientSelectorQuery.selectedId,
+			organizationTeamId: this.teamSelectorQuery.selectedId,
+			...options
+		};
+	}
+
+	protected async read(
+		options: ISelectorLoadOptions,
+		page: ISelectorPage,
+		isCurrent: () => boolean,
+		readOptions?: IListReadOptions
+	): Promise<ISelectorEntries<IOrganizationProject> | null> {
+		const { items: data, total } = await this.timeTrackerService.getPaginatedProjects(
+			{ ...this.requestFor(options), ...page },
+			readOptions
+		);
+		return isCurrent() ? { data, total } : null;
 	}
 }

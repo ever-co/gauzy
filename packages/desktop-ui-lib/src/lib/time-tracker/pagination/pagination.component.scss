@@ -13,6 +13,12 @@
         text-decoration: none;
     }
 
+    a:focus-visible,
+    li [role='button']:focus-visible {
+        outline: 2px solid var(--color-primary-default);
+        border-radius: var(--button-rectangle-border-radius);
+    }
+
     li {
         cursor: pointer;
         overflow: hidden;

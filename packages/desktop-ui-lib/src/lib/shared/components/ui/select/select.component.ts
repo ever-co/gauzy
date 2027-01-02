@@ -41,6 +41,8 @@ export class SelectComponent implements ControlValueAccessor {
 	@Output() clear = new EventEmitter<void>();
 	@Output() modelChange = new EventEmitter<any>();
 	@Output() scrollToEnd = new EventEmitter<any>();
+	/** The panel opened. */
+	@Output() opened = new EventEmitter<void>();
 
 	onChange: (value: any) => void = () => {};
 	onTouched: () => void = () => {};

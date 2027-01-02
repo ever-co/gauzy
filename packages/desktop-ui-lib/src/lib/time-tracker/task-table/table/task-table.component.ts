@@ -1,15 +1,37 @@
 import { HttpClient } from '@angular/common/http';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
+import {
+	AfterViewChecked,
+	AfterViewInit,
+	ChangeDetectionStrategy,
+	ChangeDetectorRef,
+	Component,
+	ElementRef,
+	inject,
+	OnInit,
+	ViewChild
+} from '@angular/core';
 import { ITask, ITaskStatus, ITaskUpdateInput, TaskStatusEnum } from '@gauzy/contracts';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Angular2SmartTableComponent, Cell, Angular2SmartTableModule } from 'angular2-smart-table';
-import { combineLatest, concatMap, distinctUntilChanged, map, Observable, tap } from 'rxjs';
+import {
+	BehaviorSubject,
+	combineLatest,
+	concatMap,
+	distinctUntilChanged,
+	filter,
+	finalize,
+	map,
+	Observable,
+	switchMap,
+	take,
+	tap
+} from 'rxjs';
 import { TaskTableStore } from '../+state/task-table.store';
 import { API_PREFIX } from '../../../constants';
 import { ElectronService } from '../../../electron/services';
 import { LanguageElectronService } from '../../../language/language-electron.service';
-import { Store, TaskCacheService, ToastrNotificationService } from '../../../services';
+import { ListRefresh, ListRefreshService, Store, TaskCacheService, ToastrNotificationService } from '../../../services';
 import { ProjectSelectorService } from '../../../shared/features/project-selector/+state/project-selector.service';
 import { TaskSelectorService } from '../../../shared/features/task-selector/+state/task-selector.service';
 import { TeamSelectorService } from '../../../shared/features/team-selector/+state/team-selector.service';
@@ -17,7 +39,7 @@ import { CachedServerDataSource } from '../../../utils/smart-table/cached-server
 import { TaskDurationComponent, TaskProgressComponent } from '../../task-render';
 import { TaskRenderCellComponent } from '../../task-render/task-render-cell/task-render-cell.component';
 import { TaskStatusComponent } from '../../task-render/task-status/task-status.component';
-import { TimeTrackerService } from '../../time-tracker.service';
+import { IListReadOptions, TimeTrackerService } from '../../time-tracker.service';
 import { ActionButtonStore } from '../action-button/+state/action-button.store';
 import { SearchTermQuery } from '../search/+state/search-term.query';
 import { SearchTermStore } from '../search/+state/search-term.store';
@@ -27,6 +49,7 @@ import { ActionButtonComponent } from '../action-button/action-button.component'
 import { PaginationComponent } from '../../pagination/pagination.component';
 import { NoDataMessageComponent } from '../../no-data-message/no-data-message.component';
 import { AsyncPipe } from '@angular/common';
+import { TableKeyboardDirective } from './table-keyboard.directive';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -34,13 +57,26 @@ import { AsyncPipe } from '@angular/common';
     templateUrl: './task-table.component.html',
     styleUrls: ['./task-table.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NbCardModule, SearchComponent, ActionButtonComponent, NbSpinnerModule, Angular2SmartTableModule, PaginationComponent, NoDataMessageComponent, AsyncPipe, TranslatePipe]
+    imports: [NbCardModule, SearchComponent, ActionButtonComponent, NbSpinnerModule, Angular2SmartTableModule, TableKeyboardDirective, PaginationComponent, NoDataMessageComponent, AsyncPipe, TranslatePipe]
 })
-export class TaskTableComponent implements OnInit, AfterViewInit {
+export class TaskTableComponent implements OnInit, AfterViewInit, AfterViewChecked {
 	private _smartTable: Angular2SmartTableComponent;
 	public smartTableSource: CachedServerDataSource;
 	public smartTableSettings: any;
 	public loading$!: Observable<boolean>;
+
+	/** The source whose rows the table shows. A new one comes with another team, project or search. */
+	private readonly shownSource$ = new BehaviorSubject<CachedServerDataSource | null>(null);
+	/** The rows are read again in the background when the tab opens and when the window gains focus. */
+	private readonly listRefresh = new ListRefresh(
+		() => this.readAgain(),
+		() => this.store.isOffline
+	);
+	private readonly listRefreshService = inject(ListRefreshService);
+	private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
+
+	@ViewChild(TableKeyboardDirective)
+	private readonly keyboard: TableKeyboardDirective;
 
 	@ViewChild('smartTable')
 	public set smartTable(content: Angular2SmartTableComponent) {
@@ -84,6 +120,7 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		this.loadSmartTableSettings();
 		this.setSmartTableSource();
 		this.monitorLoadingState();
+		this.refreshInBackground();
 	}
 
 	ngAfterViewInit(): void {
@@ -94,9 +131,23 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 		this.followTimerSelection();
 	}
 
-	private monitorLoadingState(): void {
-		this.loading$ = this.smartTableSource.loading$;
+	ngAfterViewChecked(): void {
+		// The smart table listens to its source by now, so its rows are drawn before the ones below look for them
+		if (this.shownSource$.value !== this.smartTableSource) {
+			this.shownSource$.next(this.smartTableSource);
+		}
 	}
+
+	private monitorLoadingState(): void {
+		this.loading$ = this.shownSource$.pipe(
+			filter(Boolean),
+			switchMap((source) => source.loading$)
+		);
+	}
+
+	/** What a row is, for screen readers. */
+	public readonly rowLabel = (task: ITask): string =>
+		this.translateService.instant('TIMER_TRACKER.TASK_TABLE.ROW', { task: task?.title });
 
 	public refreshTimer(): void {
 		this.electronService.ipcRenderer.send('refresh-timer');
@@ -290,9 +341,19 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 	}
 
 	private async mergeTaskWithStatistics(tasks: ITask[]): Promise<ITask[]> {
-		// Early exit if no tasks
-		if (!tasks?.length) {
-			this.taskTableStore.update({ data: [] });
+		let rows = tasks ?? [];
+		try {
+			rows = await this.withStatistics(rows);
+		} catch (error) {
+			console.error('Error fetching task statistics:', error); // the tasks are shown without them
+		}
+		this.taskTableStore.update({ data: rows });
+		return rows;
+	}
+
+	/** The tasks with the time tracked on them. */
+	private async withStatistics(tasks: ITask[], options?: IListReadOptions): Promise<ITask[]> {
+		if (!tasks.length) {
 			return [];
 		}
 
@@ -306,30 +367,79 @@ export class TaskTableComponent implements OnInit, AfterViewInit {
 			organizationTeamId: this.teamSelectorService.selectedId
 		};
 
-		try {
-			const taskIds = tasks.map((task) => task.id);
-			const statistics = await this.timeTrackerService.getTasksStatistics({ ...request, taskIds });
-			const mergedItems = this.taskSelectorService.merge(tasks, statistics);
-			this.taskTableStore.update({ data: mergedItems });
-			return mergedItems;
-		} catch (error) {
-			console.error('Error fetching task statistics:', error);
-			this.taskTableStore.update({ data: tasks });
-			return tasks; // Fallback to original tasks in case of error
-		}
+		const taskIds = tasks.map((task) => task.id);
+		const statistics = await this.timeTrackerService.getTasksStatistics({ ...request, taskIds }, options);
+		return this.taskSelectorService.merge(tasks, statistics);
 	}
 
 	private onChangedSource(): void {
-		this.smartTable.source
-			.onChanged()
+		this.shownSource$
 			.pipe(
-				tap(() => {
-					this.clearItem();
-					this.handleRowAutoSelection();
+				filter(Boolean),
+				switchMap((source) => source.onChanged()),
+				tap(({ isQuiet, elements }) => {
+					if (isQuiet) {
+						this.keepRow(elements);
+					} else {
+						this.clearItem();
+						this.handleRowAutoSelection();
+					}
+					this.changeDetectorRef.markForCheck();
 				}),
 				untilDestroyed(this)
 			)
 			.subscribe();
+	}
+
+	/** Reads the page shown again when the tab opens and when the window gains focus (`ListRefresh`). */
+	private refreshInBackground(): void {
+		const read$ = this.loading$.pipe(filter(Boolean), untilDestroyed(this));
+		read$.subscribe(() => this.listRefresh.wasRead());
+		// What the tab opens with may be what was read last, kept in the cache
+		read$.pipe(take(1)).subscribe(() => this.listRefresh.request());
+		this.listRefreshService.focused$
+			.pipe(
+				finalize(() => this.listRefresh.cancel()),
+				untilDestroyed(this)
+			)
+			.subscribe(() => this.listRefresh.request());
+	}
+
+	private async readAgain(): Promise<void> {
+		const source = this.smartTableSource;
+		const { organizationId } = this.store;
+		await source?.refreshQuietly(
+			(tasks) => this.withStatistics(tasks, { background: true }),
+			() => source === this.smartTableSource && organizationId === this.store.organizationId && !this.isInUse()
+		);
+	}
+
+	/**
+	 * A control of a row is being used: the estimate, the status menu, a task's details. The rows are not replaced under
+	 * it; the next background read shows what changed.
+	 */
+	private isInUse(): boolean {
+		const table = this.elementRef.nativeElement.querySelector('angular2-smart-table tbody');
+		return (
+			!!table?.querySelector('input, [aria-expanded="true"]') ||
+			!!document.querySelector('nb-dialog-container')
+		);
+	}
+
+	/**
+	 * The rows were read again in the background: the row selected stays so, and the focus stays on the row or control
+	 * it is on. The timer's task is selected only when its row is new in the table: the user may have unselected it.
+	 */
+	private keepRow(tasks: ITask[]): void {
+		const { selected, data } = this.taskTableStore.getValue();
+		const { selectedId } = this.taskSelectorService;
+		const isTimerRowNew = !!selectedId && !data.some(({ id }) => id === selectedId);
+		const row = this.findRowById(selected?.id ?? (isTimerRowNew ? selectedId : null));
+		if (row) {
+			this.smartTable.grid.dataSet.selectRow(row);
+		}
+		this.taskTableStore.update({ data: tasks, selected: row?.getData() ?? null });
+		this.keyboard?.keepFocus();
 	}
 
 	/**

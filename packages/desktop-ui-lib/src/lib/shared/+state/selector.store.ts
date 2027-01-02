@@ -19,6 +19,21 @@ export abstract class SelectorStore<T> extends Store<ISelector<T>> {
 		});
 	}
 
+	/**
+	 * Puts entries read again in place of the first `count` of the list, in the server's order. The entry selected stays
+	 * even when it was not among them (other entries may have moved it to a later page), and so do the pages after
+	 * those read. A list that did not change is left alone, for what is highlighted in it to stay.
+	 */
+	public updateRead({ data, total }: { data: T[]; total: number }, count: number): void {
+		const { data: shown, selected, page, limit } = this.getValue();
+		const isRead = new Set(data.map((item) => item['id']));
+		const isKept = (item: T, index: number) =>
+			!isRead.has(item['id']) && (item['id'] === selected?.['id'] || (page * limit > count && index >= count));
+		const items = [...data, ...shown.filter(isKept)];
+		const isSame = JSON.stringify(items) === JSON.stringify(shown);
+		this.update({ data: isSame ? shown : items, total });
+	}
+
 	public updateSelected(selected: T | string): void {
 		if (!selected) {
 			this.update({ selected: null });

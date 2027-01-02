@@ -7809,6 +7809,16 @@
 		},
 		"NO_LIMIT": "∞ لا حدود",
 		"TASK": "مهمة",
+		"TASK_TABLE": {
+			"ROW": "المهمة: {{ task }}",
+			"STATUS": "الحالة: {{ status }}",
+			"SHOW_DETAILS": "عرض التفاصيل: {{ task }}",
+			"EDIT_ESTIMATE": "تعديل التقدير",
+			"HOURS_TENS": "الساعات، الرقم الأول",
+			"HOURS_UNITS": "الساعات، الرقم الثاني",
+			"MINUTES_TENS": "الدقائق، الرقم الأول",
+			"MINUTES_UNITS": "الدقائق، الرقم الثاني"
+		},
 		"DUE": "حق الدفع",
 		"AW_CONNECTED": "متصل بـ ActivityWatch",
 		"AW_DISCONNECTED": "تم فصل ActivityWatch",
@@ -8848,7 +8858,15 @@
 		}
 	},
 	"PAGINATION": {
-		"ITEMS": "العناصر"
+		"ITEMS": "العناصر",
+		"LABEL": "الصفحات",
+		"FIRST": "الصفحة الأولى",
+		"PREVIOUS": "الصفحة السابقة",
+		"NEXT": "الصفحة التالية",
+		"LAST": "الصفحة الأخيرة",
+		"PAGE": "الصفحة {{ page }}",
+		"PER_PAGE": "العناصر في كل صفحة",
+		"RANGE": "{{ start }} - {{ end }} من {{ total }}"
 	},
 	"USER_MENU": {
 		"STATUS": "الحالة",

@@ -7,6 +7,11 @@
 
 .status-view {
 	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-primary-default);
+		border-radius: var(--border-radius);
+	}
 }
 
 ::ng-deep nb-popover > span.arrow {

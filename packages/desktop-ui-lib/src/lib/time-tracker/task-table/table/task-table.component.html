@@ -16,6 +16,8 @@
           }
           <angular2-smart-table
             #smartTable
+            [gauzyTableKeyboard]="'TASKS_PAGE.HEADER' | translate"
+            [rowLabel]="rowLabel"
             (userRowSelect)="handleRowSelection($event)"
             [settings]="smartTableSettings"
             [source]="smartTableSource"
