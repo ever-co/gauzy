@@ -64,6 +64,35 @@ describe('CreateTimeSlotHandler new slot', () => {
 
 	afterEach(() => jest.restoreAllMocks());
 
+	it("stores a new slot without the client's activity values where its organization does not measure", async () => {
+		const measuresActivity = jest.fn(async () => false);
+		Object.assign(handler, { _activityMeasurement: { measuresActivity } });
+
+		await handler.execute(
+			new CreateTimeSlotCommand({
+				organizationId: ORGANIZATION,
+				startedAt: '2026-10-22T03:10:00.000Z',
+				duration: 600,
+				keyboard: 12,
+				mouse: 34,
+				overall: 56,
+				kbMouseActivity: { keys: 12 }
+			} as never)
+		);
+
+		expect(measuresActivity).toHaveBeenCalledWith(ORGANIZATION, TENANT);
+		expect(saved[0]).toEqual(
+			expect.objectContaining({
+				duration: 600,
+				keyboard: 0,
+				mouse: 0,
+				overall: 0,
+				kbMouseActivity: null,
+				activityMeasured: false
+			})
+		);
+	});
+
 	it('does not take a row id, owner, tenant or related rows from the body', async () => {
 		await handler.execute(
 			new CreateTimeSlotCommand({

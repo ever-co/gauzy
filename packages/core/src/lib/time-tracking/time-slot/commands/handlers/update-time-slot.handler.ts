@@ -1,3 +1,4 @@
+import { Optional } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import * as moment from 'moment';
 import { ID, ITimeSlot, PermissionsEnum } from '@gauzy/contracts';
@@ -6,6 +7,7 @@ import { Activity } from '../../../activity/activity.entity';
 import { scopeActivitiesForWrite } from '../../../activity/activity-write-scope.helper';
 import { UpdateTimeSlotCommand } from '../update-time-slot.command';
 import { TimeSlot } from './../../time-slot.entity';
+import { ACTIVITY_VALUES, ActivityMeasurementService, withoutActivityValues } from '../../activity-measurement';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { TypeOrmActivityRepository } from '../../../activity/repository/type-orm-activity.repository';
 
@@ -29,7 +31,8 @@ export const UPDATABLE_TIME_SLOT_FIELDS = [
 export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotCommand> {
 	constructor(
 		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
-		private readonly typeOrmActivityRepository: TypeOrmActivityRepository
+		private readonly typeOrmActivityRepository: TypeOrmActivityRepository,
+		@Optional() private readonly _activityMeasurement?: ActivityMeasurementService
 	) {}
 
 	public async execute(command: UpdateTimeSlotCommand): Promise<TimeSlot> {
@@ -68,6 +71,11 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 		}
 
 		const changes = this.collectChanges(input);
+		// An edit adds no activity values to a slot stored without them, nor while its organization does not measure
+		// activity levels; the values a slot holds already are kept
+		if (ACTIVITY_VALUES.some((field) => field in changes) && !(await this.measuresActivityOf(timeSlot))) {
+			withoutActivityValues(changes);
+		}
 
 		if (Object.keys(changes).length) {
 			await this.typeOrmTimeSlotRepository.update({ id: timeSlot.id, tenantId }, changes);
@@ -81,6 +89,19 @@ export class UpdateTimeSlotHandler implements ICommandHandler<UpdateTimeSlotComm
 				activities: true
 			}
 		});
+	}
+
+	/**
+	 * Whether a slot takes activity values: not when it was stored without them, nor while its organization does not
+	 * measure activity levels.
+	 *
+	 * @param timeSlot - The stored slot.
+	 */
+	private async measuresActivityOf(timeSlot: TimeSlot): Promise<boolean> {
+		if (timeSlot.activityMeasured === false) {
+			return false;
+		}
+		return (await this._activityMeasurement?.measuresActivity(timeSlot.organizationId, timeSlot.tenantId)) ?? true;
 	}
 
 	/**

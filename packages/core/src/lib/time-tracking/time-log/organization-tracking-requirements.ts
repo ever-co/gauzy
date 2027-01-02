@@ -18,13 +18,13 @@ export const WEB_TIMER_DISABLED = 'WEB_TIMER_DISABLED';
 export const TASK_PROJECT_MISMATCH_MESSAGE_KEY = 'TIME_TRACKING.TASK_PROJECT_MISMATCH';
 
 /**
- * The organization switches the server holds every time entry to. All are off by default. The other `require*`
- * switches (task, client, description, reason) stay with the clients that check them. `timeFollowsTaskProject`
- * counts only while the time tracking controls feature is on: a caller passes it only then.
+ * The organization switches the server holds time to. The other `require*` switches (task, client, description,
+ * reason) stay with the clients that check them. `timeFollowsTaskProject`, `allowWebTimer` and `measureActivityLevel`
+ * count only while the time tracking controls feature is on (`requirementsUnderControls`).
  */
 export type ITrackingRequirements = Pick<
 	IOrganization,
-	'requireTeam' | 'requireProject' | 'timeFollowsTaskProject' | 'allowWebTimer'
+	'requireTeam' | 'requireProject' | 'timeFollowsTaskProject' | 'allowWebTimer' | 'measureActivityLevel'
 >;
 
 /** The project a tracked time entry is filed under, when time follows the task's project. */
@@ -234,10 +234,10 @@ export interface IFeatureToggles {
 }
 
 /**
- * The organization's switches as an entry meets them: "time follows the task's project" and "timer in the web app"
- * count only while the time tracking controls are on, whatever their stored values. The feature is read only when one
- * of them departs from its default; with nothing to ask, neither applies (time stays under the project sent, and the
- * web app's timer runs).
+ * The organization's switches as time meets them: "time follows the task's project", "timer in the web app" and
+ * "measure activity levels" count only while the time tracking controls are on, whatever their stored values. The
+ * feature is read only when one of them departs from its default; with nothing to ask, none applies (time stays under
+ * the project sent, the web app's timer runs, and activity is measured).
  *
  * @param requirements The organization's switches.
  * @param features Tells whether the time tracking controls are on.
@@ -246,12 +246,17 @@ export async function requirementsUnderControls<T extends ITrackingRequirements>
 	requirements: T | undefined,
 	features: IFeatureToggles | undefined
 ): Promise<T | undefined> {
-	const departsFromDefaults = requirements?.timeFollowsTaskProject === true || requirements?.allowWebTimer === false;
+	const departsFromDefaults =
+		requirements?.timeFollowsTaskProject === true ||
+		requirements?.allowWebTimer === false ||
+		requirements?.measureActivityLevel === false;
 	if (!departsFromDefaults) {
 		return requirements;
 	}
 	const controlsOn = await features?.isFeatureEnabled(FeatureEnum.FEATURE_TIME_TRACKING_CONTROLS);
-	return controlsOn === true ? requirements : { ...requirements, timeFollowsTaskProject: false, allowWebTimer: true };
+	return controlsOn === true
+		? requirements
+		: { ...requirements, timeFollowsTaskProject: false, allowWebTimer: true, measureActivityLevel: true };
 }
 
 /**

@@ -1,8 +1,10 @@
+import { Optional } from '@nestjs/common';
 import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { In } from 'typeorm';
 import * as moment from 'moment';
 import { chain, pluck, where } from 'underscore';
 import { TimeSlot } from './../../time-slot.entity';
+import { ActivityMeasurementService, slotAsMeasured } from '../../activity-measurement';
 import { TimeSlotBulkCreateCommand } from './../time-slot-bulk-create.command';
 import { TimeSlotMergeCommand } from './../time-slot-merge.command';
 import { RequestContext } from '../../../../core/context';
@@ -15,7 +17,8 @@ export class TimeSlotBulkCreateHandler implements ICommandHandler<TimeSlotBulkCr
 	constructor(
 		private readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		private readonly typeOrmTimeSlotRepository: TypeOrmTimeSlotRepository,
-		private readonly commandBus: CommandBus
+		private readonly commandBus: CommandBus,
+		@Optional() private readonly _activityMeasurement?: ActivityMeasurementService
 	) {}
 
 	public async execute(command: TimeSlotBulkCreateCommand): Promise<TimeSlot[]> {
@@ -64,7 +67,10 @@ export class TimeSlotBulkCreateHandler implements ICommandHandler<TimeSlotBulkCr
 			}
 		});
 
+		// Without activity values while the organization does not measure activity levels, whatever the slots carry
+		const measures = (await this._activityMeasurement?.measuresActivity(organizationId, tenantId)) ?? true;
 		slots = slots.map((slot) => {
+			slotAsMeasured(slot, measures);
 			let timeLogIds: any;
 			if (slot.timeLogId instanceof Array) {
 				timeLogIds = slot.timeLogId;

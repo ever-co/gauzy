@@ -11,6 +11,7 @@ import { TimeSlot } from './time-slot.entity';
 import { TimeSlotController } from './time-slot.controller';
 import { TimeSlotResolver } from './time-slot.resolver';
 import { TimeSlotService } from './time-slot.service';
+import { ActivityMeasurementService } from './activity-measurement';
 import { TimeLogModule } from './../time-log/time-log.module';
 import { EmployeeModule } from './../../employee/employee.module';
 import { ActivityModule } from './../activity/activity.module';
@@ -35,6 +36,7 @@ import { MikroOrmTimeSlotMinuteRepository } from './time-slot-minute/repositorie
 	],
 	providers: [
 		TimeSlotService,
+		ActivityMeasurementService,
 		// The GraphQL view of the same resource: declared here because a resolver can only inject
 		// services its own module can reach, and this module is what reaches them.
 		TimeSlotResolver,

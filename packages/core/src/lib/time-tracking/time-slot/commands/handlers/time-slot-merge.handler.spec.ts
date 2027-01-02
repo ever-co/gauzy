@@ -114,6 +114,26 @@ describe('TimeSlotMergeHandler on MikroORM', () => {
 		expect(merged.id).toBe('slot-1');
 	});
 
+	it('stores a group holding a slot without activity values without them, as not measured', async () => {
+		const { em, kept, createNewTimeSlot } = setup();
+
+		await createNewTimeSlot([
+			slot('slot-1', { duration: 300, keyboard: 10, mouse: 20, overall: 30, kbMouseActivity: { keys: 10 } }),
+			slot('slot-2', { duration: 200, keyboard: 0, mouse: 0, overall: 0, activityMeasured: false })
+		]);
+
+		expect(em.assign).toHaveBeenCalledWith(kept, {
+			duration: 500,
+			keyboard: 0,
+			mouse: 0,
+			overall: 0,
+			activityMeasured: false,
+			kbMouseActivity: null,
+			startedAt: expect.any(Date),
+			timeLogs: []
+		});
+	});
+
 	it('a group of one slot is updated without moving any child', async () => {
 		const { em, kept, createNewTimeSlot } = setup();
 
@@ -268,6 +288,40 @@ describe('TimeSlotMergeHandler on TypeORM', () => {
 		expect(merged.id).toBe('slot-1');
 		expect(merged.screenshots.map((shot: any) => shot.id)).toEqual(['shot-1', 'shot-2']);
 		expect(merged.activities.map((activity: any) => activity.id)).toEqual(['activity-2']);
+	});
+
+	it('saves a group holding a slot without activity values without them, as not measured', async () => {
+		const { committedSlots, createNewTimeSlot } = setup();
+
+		await createNewTimeSlot([
+			slot('slot-1', { duration: 300, keyboard: 10, mouse: 20, overall: 30, kbMouseActivity: { keys: 10 } }),
+			slot('slot-2', { duration: 200, keyboard: 0, mouse: 0, overall: 0, activityMeasured: false })
+		]);
+
+		expect(committedSlots).toEqual([
+			expect.objectContaining({
+				id: 'slot-1',
+				keyboard: 0,
+				mouse: 0,
+				overall: 0,
+				kbMouseActivity: null,
+				activityMeasured: false
+			})
+		]);
+	});
+
+	it('keeps the activity values of a group of measured slots', async () => {
+		const { committedSlots, createNewTimeSlot } = setup();
+
+		await createNewTimeSlot([
+			slot('slot-1', { duration: 300, keyboard: 10, mouse: 20, overall: 30 }),
+			slot('slot-2', { duration: 200, keyboard: 10, mouse: 5, overall: 15, activityMeasured: null })
+		]);
+
+		expect(committedSlots).toEqual([
+			expect.objectContaining({ id: 'slot-1', keyboard: 10, mouse: 13, overall: 45 })
+		]);
+		expect(committedSlots[0]).not.toEqual(expect.objectContaining({ activityMeasured: false }));
 	});
 
 	it('a group of one slot is saved without moving any child', async () => {

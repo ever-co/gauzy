@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { CommandBus, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { In } from 'typeorm';
 import * as moment from 'moment';
@@ -17,6 +17,7 @@ import { MikroOrmTimeLogRepository } from '../../../time-log/repository/mikro-or
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { MikroOrmTimeSlotRepository } from '../../repository/mikro-orm-time-slot.repository';
 import { TimeSlot } from './../../time-slot.entity';
+import { ActivityMeasurementService, slotAsMeasured } from '../../activity-measurement';
 
 /**
  * The columns a new slot takes from the request: the tracked values the desktop timer and the agents send, and
@@ -51,7 +52,8 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 		readonly typeOrmTimeLogRepository: TypeOrmTimeLogRepository,
 		readonly mikroOrmTimeLogRepository: MikroOrmTimeLogRepository,
 		readonly typeOrmEmployeeRepository: TypeOrmEmployeeRepository,
-		private readonly _commandBus: CommandBus
+		private readonly _commandBus: CommandBus,
+		@Optional() private readonly _activityMeasurement?: ActivityMeasurementService
 	) {}
 
 	/**
@@ -159,9 +161,11 @@ export class CreateTimeSlotHandler implements ICommandHandler<CreateTimeSlotComm
 				}
 			}
 		} catch (error) {
-			// Create a new TimeSlot instance if not found, from the slot's own values only (see NEW_SLOT_COLUMNS)
+			// Create a new TimeSlot instance if not found, from the slot's own values only (see NEW_SLOT_COLUMNS),
+			// without activity values while the organization does not measure activity levels, whatever was sent
+			const measures = (await this._activityMeasurement?.measuresActivity(organizationId, tenantId)) ?? true;
 			timeSlot = new TimeSlot({
-				...pick(input, NEW_SLOT_COLUMNS),
+				...slotAsMeasured(pick(input, NEW_SLOT_COLUMNS), measures),
 				tenantId,
 				organizationId,
 				employeeId,

@@ -44,7 +44,7 @@ const matches = (row: Record<string, any>, where: Record<string, any>) =>
 		return row[key] === value;
 	});
 
-function createHandler() {
+function createHandler(measures?: boolean) {
 	const timeSlotRepository = {
 		findOne: jest.fn(async ({ where }: any) => SLOTS.find((slot) => matches(slot, where)) ?? null),
 		update: jest.fn(async () => ({ affected: 1 }))
@@ -55,8 +55,14 @@ function createHandler() {
 		metadata: { findRelationWithPropertyPath: (): undefined => undefined },
 		manager: {}
 	};
-	const handler = new UpdateTimeSlotHandler(timeSlotRepository as any, activityRepository as any);
-	return { handler, timeSlotRepository, activityRepository };
+	// Whether the slot's organization measures activity levels; left out, the handler has no one to ask
+	const activityMeasurement = { measuresActivity: jest.fn(async () => measures) };
+	const handler = new UpdateTimeSlotHandler(
+		timeSlotRepository as any,
+		activityRepository as any,
+		(measures === undefined ? undefined : activityMeasurement) as any
+	);
+	return { handler, timeSlotRepository, activityRepository, activityMeasurement };
 }
 
 function asCaller(options: { tenantId?: string | null; employeeId?: string | null; canChangeEmployee?: boolean }) {
@@ -119,6 +125,50 @@ describe('UpdateTimeSlotHandler (GHSA-6qvm-3wg4-26w4)', () => {
 		);
 		expect(UPDATABLE_TIME_SLOT_FIELDS).not.toEqual(
 			expect.arrayContaining(['tenantId', 'organizationId', 'employeeId', 'activities'])
+		);
+	});
+
+	it('takes no activity values in an edit while the organization does not measure activity', async () => {
+		const { handler, timeSlotRepository, activityMeasurement } = createHandler(false);
+		asCaller({ employeeId: 'employee-a' });
+
+		await handler.execute(
+			new UpdateTimeSlotCommand('slot-own', {
+				duration: 600,
+				keyboard: 3,
+				mouse: 4,
+				overall: 5,
+				kbMouseActivity: { keys: 3 }
+			} as any)
+		);
+
+		expect(activityMeasurement.measuresActivity).toHaveBeenCalledWith('org-a', TENANT_A);
+		expect(timeSlotRepository.update).toHaveBeenCalledWith(
+			{ id: 'slot-own', tenantId: TENANT_A },
+			{ duration: 600 }
+		);
+	});
+
+	it('takes no activity values in an edit of a slot stored without them', async () => {
+		const { handler, timeSlotRepository, activityMeasurement } = createHandler(true);
+		asCaller({ employeeId: 'employee-a' });
+		timeSlotRepository.findOne.mockResolvedValueOnce({ ...SLOTS[0], activityMeasured: false } as any);
+
+		await handler.execute(new UpdateTimeSlotCommand('slot-own', { keyboard: 3, overall: 5 } as any));
+
+		expect(activityMeasurement.measuresActivity).not.toHaveBeenCalled();
+		expect(timeSlotRepository.update).not.toHaveBeenCalled();
+	});
+
+	it('takes the activity values of an edit while the organization measures activity', async () => {
+		const { handler, timeSlotRepository } = createHandler(true);
+		asCaller({ employeeId: 'employee-a' });
+
+		await handler.execute(new UpdateTimeSlotCommand('slot-own', { keyboard: 3, overall: 5 } as any));
+
+		expect(timeSlotRepository.update).toHaveBeenCalledWith(
+			{ id: 'slot-own', tenantId: TENANT_A },
+			{ keyboard: 3, overall: 5 }
 		);
 	});
 

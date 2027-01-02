@@ -14,6 +14,7 @@ import { TimesheetRecalculateCommand } from './../../../timesheet/commands/times
 import { TimeSlotMergeCommand } from '../time-slot-merge.command';
 import { TypeOrmTimeSlotRepository } from '../../repository/type-orm-time-slot.repository';
 import { MikroOrmTimeSlotRepository } from '../../repository/mikro-orm-time-slot.repository';
+import { slotAsMeasured } from '../../activity-measurement';
 
 interface IAggregatedTimeSlot {
 	duration: number;
@@ -169,6 +170,12 @@ export class TimeSlotMergeHandler implements ICommandHandler<TimeSlotMergeComman
 			organizationId,
 			employeeId
 		});
+		// A slot of the group stored without activity values leaves the merged slot without them: one slot is not
+		// measured in part
+		slotAsMeasured(
+			newTimeSlot,
+			slots.every((each) => each.activityMeasured !== false)
+		);
 
 		this.debug(() => `Newly Created Time Slot with Aggregated Data: ${JSON.stringify(newTimeSlot)}`);
 		// Save the new time slot to the database
@@ -260,6 +267,7 @@ export class TimeSlotMergeHandler implements ICommandHandler<TimeSlotMergeComman
 			keyboard: newTimeSlot.keyboard,
 			mouse: newTimeSlot.mouse,
 			overall: newTimeSlot.overall,
+			...(newTimeSlot.activityMeasured === false ? { activityMeasured: false, kbMouseActivity: null } : {}),
 			startedAt: newTimeSlot.startedAt,
 			// By id, so the stored time logs are linked rather than rebuilt from their serialized copies
 			timeLogs: pluck(newTimeSlot.timeLogs, 'id')
