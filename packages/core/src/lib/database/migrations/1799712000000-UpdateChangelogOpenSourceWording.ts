@@ -27,22 +27,6 @@ export class UpdateChangelogOpenSourceWording1799712000000 implements MigrationI
 	}
 
 	/**
-	 * True only for the engine's "table/relation does not exist" error, the
-	 * single failure the probe below may swallow. Anything else must fail the
-	 * migration run visibly.
-	 */
-	private isMissingTableError(error: unknown): boolean {
-		const e = error as { code?: string; errno?: number; message?: string };
-		return (
-			e?.code === '42P01' || // postgres: undefined_table
-			e?.code === 'ER_NO_SUCH_TABLE' || // mysql
-			e?.errno === 1146 || // mysql (numeric)
-			/no such table/i.test(e?.message ?? '') || // sqlite
-			/relation .* does not exist/i.test(e?.message ?? '') // postgres (message fallback)
-		);
-	}
-
-	/**
 	 * One UPDATE, shared by all databases. Runs through `queryRunner.query` so
 	 * it stays inside the migration's transaction.
 	 */
@@ -60,14 +44,9 @@ export class UpdateChangelogOpenSourceWording1799712000000 implements MigrationI
 		}
 		const q = (identifier: string) => `${dialect.quote}${identifier}${dialect.quote}`;
 		const table = q('changelog');
-		try {
-			await queryRunner.query(`SELECT 1 FROM ${table} LIMIT 1`);
-		} catch (error) {
-			if (this.isMissingTableError(error)) {
-				console.log('Changelog table not present, skipping the wording update.');
-				return;
-			}
-			throw error;
+		if (!(await queryRunner.hasTable('changelog'))) {
+			console.log('Changelog table not present, skipping the wording update.');
+			return;
 		}
 		await queryRunner.query(
 			`UPDATE ${table} SET ${q('content')} = ${dialect.param(1)} WHERE ${q('title')} = ${dialect.param(2)} AND ${q(
