@@ -243,8 +243,4 @@ export class PluginSubscriptionService extends RegistryTenantAwareCrudService<Pl
 	public saveInAnyTenant(subscription: PluginSubscription): Promise<PluginSubscription> {
 		return this.saveWithoutEnrichment(subscription);
 	}
-
-	public upsert(entity: IPluginSubscription): Promise<IPluginSubscription> {
-		return this.upsert(entity);
-	}
 }
