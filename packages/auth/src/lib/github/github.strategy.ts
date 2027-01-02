@@ -63,10 +63,27 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
 }
 
 /**
+ * Mockatoo (https://mockatoo.globalunderdog.com) mocks GitHub's OAuth App sign-in for local development,
+ * CI and e2e tests. It is opt-in per environment and always refused in production.
+ */
+const isMockatooOAuthEnabled = (): boolean =>
+	process.env.NODE_ENV !== 'production' && process.env.MOCKATOO_OAUTH === 'true';
+
+/** Mockatoo's origin; MOCKATOO_URL overrides the hosted service, e.g. to point at a local mock. */
+const mockatooUrl = (): string => process.env.MOCKATOO_URL || 'https://app.mockatoo.globalunderdog.com';
+
+/** Mockatoo's shared client, standing in for a registered GitHub OAuth App. */
+const MOCKATOO_CLIENT_ID = 'mockatoo';
+const MOCKATOO_CLIENT_SECRET = 'mockatoo-secret';
+
+/**
  * Parses the GitHub OAuth configuration using the provided ConfigService.
  *
  * Retrieves the GitHub client ID, client secret, callback URL, user agent, and additional parameters
  * from the configuration. If any required configuration is missing, a warning is logged and defaults are applied.
+ *
+ * When Mockatoo OAuth is opted in outside production (MOCKATOO_OAUTH=true), the endpoints are redirected
+ * to Mockatoo's GitHub provider, which serves its API at GitHub Enterprise paths under `<MOCKATOO_URL>/github`.
  *
  * @param configService - An instance of the ConfigService to access application configuration.
  * @returns An object containing the GitHub OAuth configuration.
@@ -83,6 +100,28 @@ export const parseGithubConfig = (configService: ConfigService): StrategyOptions
 		userAgent: configService.get<string>('github.userAgent')
 	};
 
+	// The app's own callback route is the same for GitHub and for Mockatoo.
+	const callbackUrl =
+		callbackURL || `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/api/auth/github/callback`;
+
+	// Mockatoo serves the OAuth App flow under /github, with its user API at GitHub Enterprise paths.
+	if (isMockatooOAuthEnabled()) {
+		const url = mockatooUrl();
+		return {
+			clientID: MOCKATOO_CLIENT_ID,
+			clientSecret: MOCKATOO_CLIENT_SECRET,
+			callbackURL: callbackUrl,
+			passReqToCallback: true,
+			scope: ['read:user', 'user:email'],
+			userAgent,
+			allRawEmails: true,
+			authorizationURL: `${url}/github/login/oauth/authorize`,
+			tokenURL: `${url}/github/login/oauth/access_token`,
+			userProfileURL: `${url}/github/api/v3/user`,
+			userEmailURL: `${url}/github/api/v3/user/emails`
+		};
+	}
+
 	// Log a warning if any of the required configuration values are missing.
 	if (!clientId || !clientSecret || !callbackURL) {
 		console.warn('⚠️ GitHub OAuth configuration is incomplete. Defaulting to "disabled".');
@@ -95,7 +134,7 @@ export const parseGithubConfig = (configService: ConfigService): StrategyOptions
 		// Use the retrieved clientSecret, or default to 'disabled' if not provided.
 		clientSecret: clientSecret || 'disabled',
 		// Use the retrieved callbackURL, or default to the API_BASE_URL (or localhost) plus the callback path.
-		callbackURL: callbackURL || `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/api/auth/github/callback`,
+		callbackURL: callbackUrl,
 		// Include the request object in the callback.
 		passReqToCallback: true,
 		// Specify the scope for GitHub OAuth (read user data and user email).
