@@ -40,7 +40,8 @@ Ever Co. LTD sells services for the software:
   Platform, people and AI agents.
 - **Self-Hosted, pay once:** lifetime membership of Ever Platform and access to
   Ever SI for 25 members. Customer support is paid separately.
-- **Cloud**, for the Apps that offer it: we run the App for you. A plan counts everyone who works in the App, people and AI agents.
+- **Cloud**, for the Apps that offer it: we run the App for you. A plan counts
+  everyone who works in the App, people and AI agents.
 
 Plans and prices: <https://gauzy.co/pricing>. Ever Platform itself is not open
 source, the Apps are.
@@ -50,7 +51,12 @@ valid, and its holder is a lifetime
 member of Ever Platform. A commercial license paid as a subscription continues
 as a membership at the same price.
 
-We support the open-source community. Genuine non-profit and open-source projects get membership of Ever Platform free of charge, with no limit on members (AI credits are not included), and we're happy to help with a free hosting option (subject to [acceptance criteria](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)). Feel free to contact us at <mailto:ever@ever.co> to make a request.
+We support the open-source community. Genuine non-profit and open-source
+projects get membership of Ever Platform free of charge, with no limit on
+members (AI credits are not included), and we're happy to help with a free
+hosting option (subject to [acceptance
+criteria](https://github.com/ever-co/gauzy/wiki/Free-license-and-hosting-for-Non-profit-and-Open-Source-projects)).
+Feel free to contact us at <mailto:ever@ever.co> to make a request.
 
 ## Credits
 
