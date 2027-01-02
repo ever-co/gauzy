@@ -3,7 +3,7 @@
 	"productName": "Ever Gauzy MCP Server",
 	"version": "0.1.0",
 	"description": "Ever Gauzy MCP Server",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"homepage": "https://gauzy.co",
 	"repository": {
 		"type": "git",

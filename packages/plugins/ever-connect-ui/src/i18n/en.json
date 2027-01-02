@@ -153,7 +153,7 @@
 		"EXPIRES": "Valid until",
 		"NONE": "No entitlement document yet.",
 		"REFRESH": "Refresh",
-		"LICENCE_ACTIVE": "Licence {{ id }} active",
+		"LICENCE_ACTIVE": "Membership {{ id }} active",
 		"GRACE": "Entitlements could not be refreshed since {{ date }}. Ever Platform features keep working during the grace period.",
 		"PAUSED": "Ever Platform features paused. Reconnect to Ever Platform.",
 		"IMPORT": "Import file"
@@ -246,13 +246,13 @@
 		"SIGN_IN_ELSEWHERE": "Your workspace is ready. Sign in with Ever ID to open it."
 	},
 	"LICENCE": {
-		"TITLE": "Licence",
+		"TITLE": "Membership",
 		"CONNECTION": "Ever Platform",
 		"CONNECTED": "Connected",
 		"NOT_CONNECTED": "Not connected",
-		"LICENCE": "Licence",
-		"NONE": "None (free under AGPL)",
-		"NOT_KNOWN": "Free under AGPL. A licence you bought shows here once this installation is connected.",
+		"LICENCE": "Membership",
+		"NONE": "None (free and open source)",
+		"NOT_KNOWN": "Free and open source. A membership you bought shows here once this installation is connected.",
 		"PLAN": "Plan {{ plan }}",
 		"STATUS": {
 			"grace": "could not be refreshed lately",
@@ -265,14 +265,14 @@
 		"COUNTED": "Active employees: {{ employees }}, active agents: {{ agents }}",
 		"CONNECT": "Connect to Ever Platform",
 		"ADD_MEMBERS": "Add members",
-		"SEE_LICENCES": "See licences",
+		"SEE_LICENCES": "See memberships",
 		"HINT_CONNECT": "To connect, create a connect code in app.ever.co and paste it in the Connection tab below.",
-		"OPTIONAL": "Connecting and a licence are optional. Every feature works without them, for any number of members."
+		"OPTIONAL": "Connecting and a membership are optional. Every feature works without them, for any number of members."
 	},
 	"MEMBERS_NOTICE": {
-		"OVER": "You have {{ members }} members. Your licence covers {{ covered }}. Add {{ extra }} members: ${{ price }} per member per month.",
-		"OVER_ONE": "You have {{ members }} members. Your licence covers {{ covered }}. Add 1 member: ${{ price }} per month.",
-		"NO_LICENCE": "You have {{ members }} members. Free under AGPL. Running it for your business? A licence covers {{ covered }} members, and ${{ price }} per additional member per month.",
+		"OVER": "You have {{ members }} members. Your membership covers {{ covered }}. Add {{ extra }} members: ${{ price }} per member per month.",
+		"OVER_ONE": "You have {{ members }} members. Your membership covers {{ covered }}. Add 1 member: ${{ price }} per month.",
+		"NO_LICENCE": "You have {{ members }} members. Free and open source. Running it for your business? Membership of Ever Platform covers {{ covered }} members, and ${{ price }} per additional member per month.",
 		"DISMISS": "Dismiss"
 	},
 	"CONNECT_CARD": {
@@ -283,7 +283,7 @@
 		"BENEFIT_PROFILE": "A public profile and handle",
 		"BENEFIT_CREDITS": "Free credits",
 		"BENEFIT_EVER_ID": "Sign in with Ever ID",
-		"BENEFIT_LICENCES": "Licences and members in one place",
+		"BENEFIT_LICENCES": "Your membership and members in one place",
 		"CONNECT": "Connect",
 		"NOT_NOW": "Not now",
 		"OPENED": "app.ever.co opened in a new tab. Create a connect code there, then paste it under Integrations > Ever Platform."

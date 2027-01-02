@@ -18,10 +18,10 @@ import { EverConnectLicenceService } from './licence.service';
  * The one licence suggestion of the admin area, a strip above the page for owners and administrators of
  * a self-hosted installation:
  *
- * - more members than the licence covers: "You have 27 members. Your licence covers 25. Add 2 members:
+ * - more members than the licence covers: "You have 27 members. Your membership covers 25. Add 2 members:
  *   $5 per member per month." with "Add members" (app.ever.co);
- * - more than 25 members and no licence: "You have 31 members. Free under AGPL. Running it for your
- *   business? A licence covers 25 members, and $5 per additional member per month." with "See licences";
+ * - more than 25 members and no licence: "You have 31 members. Free and open source. Running it for your
+ *   business? Membership of Ever Platform covers 25 members, and $5 per additional member per month." with "See memberships";
  * - at or under the number: nothing.
  *
  * Dismiss hides it for this person in this browser for at least 30 days, and it comes back only if the

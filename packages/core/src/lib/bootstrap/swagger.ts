@@ -26,8 +26,8 @@ export const setupSwagger = async (
 			email: 'support@ever.co'
 		},
 		license = {
-			name: 'AGPL-3.0-only',
-			url: 'https://opensource.org/license/agpl-v3'
+			name: 'Apache-2.0',
+			url: 'https://www.apache.org/licenses/LICENSE-2.0'
 		},
 		externalDocs = {
 			description: 'Find more info here',

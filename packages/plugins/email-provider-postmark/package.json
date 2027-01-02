@@ -15,7 +15,7 @@
 		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://github.com/ever-co/gauzy/tree/develop/packages/plugins/email-provider-postmark",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"private": true,
 	"type": "commonjs",
 	"main": "./src/index.js",

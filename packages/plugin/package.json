@@ -16,7 +16,7 @@
 		"url": "https://github.com/ever-co/gauzy/issues"
 	},
 	"homepage": "https://ever.co",
-	"license": "AGPL-3.0",
+	"license": "Apache-2.0",
 	"private": true,
 	"type": "commonjs",
 	"main": "./src/index.js",
@@ -55,7 +55,7 @@
 		"modular",
 		"enterprise",
 		"open-source",
-		"agpl",
+		"apache-2.0",
 		"nx",
 		"plugin-system"
 	],

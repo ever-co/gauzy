@@ -41,13 +41,13 @@ What they read is one request to this installation's own API, once per signed-in
 At the top of **Integrations > Ever Platform**, also where the page says the connection is not switched on:
 
 - **Ever Platform**: Connected, or Not connected.
-- **Licence**: the licence certificate ids and the plan of the installation's entitlement document; "None (free under AGPL)" when it is connected without a licence; while it is not connected, that a licence bought shows once it is.
+- **Membership**: the certificate ids and the plan of the installation's entitlement document; "None (free and open source)" when it is connected without a membership. While it is not connected, the line says that a membership you bought shows once it is connected.
 - **Members**: "27 of 25 members" when the licence covers a number, "27 members" otherwise (no licence, an unlimited plan, an expired document), with the active employees and active agents counted.
 
 | State                               | Buttons                                                    |
 | ----------------------------------- | ---------------------------------------------------------- |
-| not connected                       | **Connect to Ever Platform** (app.ever.co), **See licences** |
-| connected, no licence               | **See licences** (the product's pricing page)              |
+| not connected                       | **Connect to Ever Platform** (app.ever.co), **See memberships** |
+| connected, no licence               | **See memberships** (the product's pricing page)              |
 | a licence that covers the members   | **Add members** (app.ever.co), outlined                    |
 | more members than the licence covers | **Add members**, filled                                    |
 
@@ -55,8 +55,8 @@ At the top of **Integrations > Ever Platform**, also where the page says the con
 
 One thin strip above the page of the signed-in layout (extension slot `layout-notices`), in the layout's neutral colours, with one button and **Dismiss**:
 
-- more members than the licence covers: "You have 27 members. Your licence covers 25. Add 2 members: $5 per member per month." with **Add members**;
-- more than 25 members and no licence: "You have 31 members. Free under AGPL. Running it for your business? A licence covers 25 members, and $5 per additional member per month." with **See licences**;
+- more members than the licence covers: "You have 27 members. Your membership covers 25. Add 2 members: $5 per member per month." with **Add members**;
+- more than 25 members and no licence: "You have 31 members. Free and open source. Running it for your business? Membership of Ever Platform covers 25 members, and $5 per additional member per month." with **See memberships**;
 - at or under the number: nothing.
 
 **Dismiss** hides it for at least 30 days, and after that it comes back only if the gap (members above what is covered) is larger than it was when it was dismissed. That is remembered per person and per kind of notice in this browser's `localStorage` (`ever-connect.members-notice.<user id>`), nowhere else. In a browser that keeps nothing, it is hidden for the page.

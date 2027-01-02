@@ -236,4 +236,4 @@ plugins reuse the same helper (`importEsm`).
 
 ## License
 
-AGPL-3.0 — see the repository license.
+Apache-2.0 — see the repository license.

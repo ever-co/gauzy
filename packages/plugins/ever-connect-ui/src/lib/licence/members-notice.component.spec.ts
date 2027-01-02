@@ -79,7 +79,7 @@ describe('MembersNoticeComponent', () => {
 		expect(opened).toHaveBeenCalledWith('https://app.ever.co/o/acme/billing', '_blank', 'noopener,noreferrer');
 	});
 
-	it('more than a licence includes and no licence: the text, and "See licences"', () => {
+	it('more than a licence includes and no licence: the text, and "See memberships"', () => {
 		const { find } = render({ userId: 'u1', summary: summary(NO_LICENCE) });
 		expect(find('members-notice-text')?.textContent).toContain('EVER_CONNECT.MEMBERS_NOTICE.NO_LICENCE');
 		const action = find('members-notice-action') as HTMLButtonElement;
